@@ -66,6 +66,12 @@ respalda. Todo lo que hay en `target/` se regenera, así que su sitio es la cach
   con AGS caído. Es el primer crate con D-Bus (`zbus` 5, API bloqueante) y el único que no lanza
   nadie: lo arranca el bus por activación. Ver `notif-respaldo/CLAUDE.md`. Ruta de compilación en
   `.cargo/config.toml` e `instalar.sh`.
+- **`transicion-fondo/`** (`gigishell-transicion-fondo`, 2026-11-27) dibuja la transición «contagio»
+  entre fondos con EGL/GLES 3 sobre `wayland-client`, encima de awww. Es un binario efímero (vive
+  ~1,8 s por cambio) que lanza `hypr/scripts/wallpaper.sh`; sin él, awww cambia con un fundido. Tiene su
+  propio `.cargo/config.toml` e `instalar.sh` (que pasa los tests antes de instalar) y `opt-level = 3`
+  en release: el mapa de contagio (Dijkstra sobre ~150 000 celdas) y el redimensionado son su ruta
+  caliente. Ver `transicion-fondo/CLAUDE.md`.
 - **La misma ruta está escrita a mano en varios sitios**: en guardian, `.cargo/config.toml`,
   `instalar.sh` y las dos pruebas; en eventd, `.cargo/config.toml` e `instalar.sh`. Si cambia en uno, cambiarla en todos; buscar con
   `grep -rn 'gigishell/cargo' ~/GiGiShell`. Un crate nuevo necesita su propio `.cargo/config.toml`:

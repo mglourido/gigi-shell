@@ -1,5 +1,5 @@
 //! Transición «contagio» entre fondos de escritorio, dibujada encima de awww. Vive solo lo que
-//! dura un cambio (~2,1 s). Diseño: docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md
+//! dura un cambio (~1,8 s). Diseño: docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md
 //!
 //!   gigishell-transicion-fondo --nuevo RUTA   anima de lo que muestra awww a RUTA
 //!   gigishell-transicion-fondo --comprobar    ¿hay layer-shell y EGL/GLES 3? (preflight)
@@ -19,11 +19,14 @@ mod wayland;
 use fallo::Fallo;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const USO: &str = "uso: gigishell-transicion-fondo --nuevo RUTA\n       gigishell-transicion-fondo --comprobar";
-/// Si cargar (Wayland + decodificar + mapas + GL) tarda más, no se enseña nada: el fondo tiene
-/// que cambiar ya, aunque sea con el fundido de awww.
+/// Si cargar (awww + Wayland + decodificar + mapas + GL) tarda más, no se enseña nada y se sale
+/// con 1: el fondo tiene que cambiar ya, aunque sea con el fundido de awww. Lo vigila un hilo
+/// aparte porque lo que se cuelga (awww, un roundtrip, una decodificación) no vuelve a mirar el reloj.
 const CARGA_MAX: Duration = Duration::from_millis(2500);
 /// Sin aviso de fotograma en este tiempo (salida tapada por una ventana a pantalla completa) no se
 /// dibuja: el reloj sigue y la animación acaba igual.
@@ -63,8 +66,22 @@ fn comprobar_soporte() -> Result<(), Fallo> {
     gl::Gl::nuevo(w.conn.backend().display_ptr() as *mut _).map(|_| ())
 }
 
+/// Sale con 1 si, pasado `CARGA_MAX`, la animación aún no ha empezado.
+fn vigilar_carga(cargado: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        std::thread::sleep(CARGA_MAX);
+        if !cargado.load(Ordering::Acquire) {
+            eprintln!("gigishell-transicion-fondo: carga lenta (más de {} ms)", CARGA_MAX.as_millis());
+            // `_exit`, no `exit`: `exit` corre los atexit de Mesa, que esperan a sus hilos de trabajo
+            // y se cuelgan si el principal está atascado dentro del controlador (justo el caso).
+            unsafe { libc::_exit(1) };
+        }
+    });
+}
+
 fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
-    let reloj = Instant::now();
+    let cargado = Arc::new(AtomicBool::new(false));
+    vigilar_carga(cargado.clone());
     let en_awww = awww::consultar()?;
     let mut w = wayland::Wayland::conectar()?;
 
@@ -86,32 +103,60 @@ fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
     w.crear_superficies(&objetivos.iter().map(|o| o.0).collect::<Vec<_>>())?;
     let tamanos: Vec<(u32, u32)> = objetivos.iter().map(|(i, _)| w.tam_fisico(*i)).collect();
 
+    // Se decodifica cada imagen una sola vez: una por ruta distinta de las de awww (lo normal es
+    // que todas las salidas muestren la misma) y la nueva; cada una se escala a los tamaños
+    // distintos que necesitan sus salidas.
+    let mut tamanos_distintos = tamanos.clone();
+    tamanos_distintos.sort_unstable();
+    tamanos_distintos.dedup();
+    let mut grupos: Vec<(&Path, Vec<(u32, u32)>)> = Vec::new();
+    let mut grupo_de: Vec<usize> = Vec::with_capacity(objetivos.len());
+    for ((_, ruta), &tam) in objetivos.iter().zip(&tamanos) {
+        let g = match grupos.iter().position(|(r, _)| *r == ruta.as_path()) {
+            Some(g) => g,
+            None => {
+                grupos.push((ruta, Vec::new()));
+                grupos.len() - 1
+            }
+        };
+        if !grupos[g].1.contains(&tam) {
+            grupos[g].1.push(tam);
+        }
+        grupo_de.push(g);
+    }
+
     let semilla = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
-    let (nuevo_img, viejos) = std::thread::scope(|s| {
-        let h_nuevo = s.spawn(|| imagenes::abrir(nuevo));
-        let h_viejos: Vec<_> = objetivos
+    let hilo_roto = || Fallo::Error("hilo de carga roto".into());
+    // EGL se inicia en este hilo (sus objetos no cambian de hilo) mientras los demás decodifican.
+    let (gl, nuevo_r, viejos_r, mapas_r) = std::thread::scope(|s| {
+        let h_nuevo = s.spawn(|| imagenes::abrir_a_tamanos(nuevo, &tamanos_distintos));
+        let h_viejos: Vec<_> = grupos.iter().map(|(ruta, tams)| s.spawn(move || imagenes::abrir_a_tamanos(ruta, tams))).collect();
+        // Un mapa por salida (su propia semilla y proporción): barato frente a decodificar.
+        let h_mapas: Vec<_> = tamanos
             .iter()
-            .zip(&tamanos)
             .enumerate()
-            .map(|(k, ((_, ruta), &(ancho, alto)))| {
-                s.spawn(move || -> Result<(image::RgbImage, mapa::Mapa), Fallo> {
-                    let viejo = imagenes::cubrir(&imagenes::abrir(ruta)?, ancho, alto);
+            .map(|(k, &(ancho, alto))| {
+                s.spawn(move || {
                     let (gw, gh) = mapa::dimensiones(ancho, alto);
-                    Ok((viejo, mapa::generar(gw, gh, semilla ^ (k as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15))))
+                    mapa::generar(gw, gh, semilla ^ (k as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15))
                 })
             })
             .collect();
-        let nuevo_img = h_nuevo.join().unwrap_or_else(|_| Err(Fallo::Error("hilo".into())));
-        let viejos: Vec<_> = h_viejos.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(Fallo::Error("hilo".into())))).collect();
-        (nuevo_img, viejos)
+        let gl = gl::Gl::nuevo(w.conn.backend().display_ptr() as *mut _);
+        let nuevo_r = h_nuevo.join().unwrap_or_else(|_| Err(hilo_roto()));
+        let viejos_r: Vec<_> = h_viejos.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(hilo_roto()))).collect();
+        let mapas_r: Vec<_> = h_mapas.into_iter().map(|h| h.join().map_err(|_| hilo_roto())).collect();
+        (gl, nuevo_r, viejos_r, mapas_r)
     });
-    let nuevo_img = nuevo_img?;
+    let gl = gl?;
+    let nuevo_r = nuevo_r?;
+    let viejos_r = viejos_r.into_iter().collect::<Result<Vec<_>, _>>()?;
     let mut cargas = Vec::with_capacity(objetivos.len());
-    for (viejo, &(ancho, alto)) in viejos.into_iter().zip(&tamanos) {
-        let (viejo, mapa) = viejo?;
-        cargas.push(gl::Carga { viejo, nuevo: imagenes::cubrir(&nuevo_img, ancho, alto), mapa });
+    for (k, mapa) in mapas_r.into_iter().enumerate() {
+        let tam = tamanos[k];
+        cargas.push(gl::Carga { viejo: viejos_r[grupo_de[k]][&tam].clone(), nuevo: nuevo_r[&tam].clone(), mapa: mapa? });
     }
-    drop(nuevo_img);
+    drop((viejos_r, nuevo_r));
 
     let cache = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -120,63 +165,75 @@ fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
     let brasa = brasa::elegir(&cache, nuevo, &cargas[0].nuevo);
     let semilla_shader = (semilla % 1000) as f32 / 10.0;
 
-    let gl = gl::Gl::nuevo(w.conn.backend().display_ptr() as *mut _)?;
     let mut lienzos = Vec::with_capacity(objetivos.len());
     for ((i, _), (carga, &tam)) in objetivos.iter().zip(cargas.into_iter().zip(&tamanos)) {
         w.aplicar_viewport(*i);
         lienzos.push(gl.lienzo(&w.superficie(*i).wl_surface, tam, carga)?);
     }
-    if reloj.elapsed() > CARGA_MAX {
-        return Err(Fallo::Error(format!("carga lenta ({} ms)", reloj.elapsed().as_millis())));
-    }
 
+    cargado.store(true, Ordering::Release);
     let origen = Instant::now();
     let mut anim = animacion::Animacion::nueva(0.0);
     let mut relevo: Option<std::process::Child> = None;
-    let (mut fotogramas, mut peor, mut ultimo): (u32, f64, Option<f64>) = (0, 0.0, None);
-    loop {
-        let ahora = origen.elapsed().as_secs_f64();
-        if let Some(hijo) = relevo.as_mut() {
-            if let Some(estado) = hijo.try_wait().map_err(|e| Fallo::Error(format!("awww img: {e}")))? {
-                if !estado.success() {
-                    return Err(Fallo::Error("awww img falló durante el relevo".into()));
+    let mut relevo_hecho = false;
+    let resultado = (|| -> Result<(), Fallo> {
+        let (mut fotogramas, mut peor, mut ultimo): (u32, f64, Option<f64>) = (0, 0.0, None);
+        loop {
+            let ahora = origen.elapsed().as_secs_f64();
+            if let Some(hijo) = relevo.as_mut() {
+                if let Some(estado) = hijo.try_wait().map_err(|e| Fallo::Error(format!("awww img: {e}")))? {
+                    if !estado.success() {
+                        return Err(Fallo::Error("awww img falló durante el relevo".into()));
+                    }
+                    anim.relevo_confirmado(ahora);
+                    relevo = None;
+                    relevo_hecho = true;
                 }
-                anim.relevo_confirmado(ahora);
-                relevo = None;
             }
-        }
-        let paso = anim.avanzar(ahora);
-        if paso.pedir_relevo {
-            relevo = Some(awww::lanzar_relevo(nuevo)?);
-        }
-        if paso.terminado {
-            if paso.t >= 1.0 && fotogramas > 0 {
-                eprintln!(
-                    "contagio: {fotogramas} fotogramas en {:.2} s ({:.0} fps), el peor de {:.0} ms",
-                    animacion::DURACION,
-                    fotogramas as f64 / animacion::DURACION,
-                    peor * 1000.0
-                );
+            let paso = anim.avanzar(ahora);
+            if paso.pedir_relevo {
+                relevo = Some(awww::lanzar_relevo(nuevo)?);
             }
-            return if paso.relevo_ok { Ok(()) } else { Err(Fallo::Error("awww no confirmó el relevo".into())) };
-        }
-        if w.alguna_cerrada() {
-            return Err(Fallo::Error("el compositor cerró la capa".into()));
-        }
-        for (k, (i, _)) in objetivos.iter().enumerate() {
-            if w.superficie(*i).frame_pendiente {
-                continue;
-            }
-            w.pedir_fotograma(*i);
-            gl.dibujar(&lienzos[k], paso.t, paso.fade, semilla_shader, brasa)?;
-            if k == 0 && paso.t > 0.0 && paso.t < 1.0 {
-                if let Some(u) = ultimo {
-                    peor = peor.max(ahora - u);
+            if paso.terminado {
+                if paso.t >= 1.0 && fotogramas > 0 {
+                    eprintln!(
+                        "contagio: {fotogramas} fotogramas en {:.2} s ({:.0} fps), el peor de {:.0} ms",
+                        animacion::DURACION,
+                        fotogramas as f64 / animacion::DURACION,
+                        peor * 1000.0
+                    );
                 }
-                ultimo = Some(ahora);
-                fotogramas += 1;
+                return if paso.relevo_ok { Ok(()) } else { Err(Fallo::Error("awww no confirmó el relevo".into())) };
             }
+            if w.alguna_cerrada() {
+                return Err(Fallo::Error("el compositor cerró la capa".into()));
+            }
+            for (k, (i, _)) in objetivos.iter().enumerate() {
+                if w.superficie(*i).frame_pendiente {
+                    continue;
+                }
+                w.pedir_fotograma(*i);
+                gl.dibujar(&lienzos[k], paso.t, paso.fade, semilla_shader, brasa)?;
+                if k == 0 && paso.t > 0.0 && paso.t < 1.0 {
+                    if let Some(u) = ultimo {
+                        peor = peor.max(ahora - u);
+                    }
+                    ultimo = Some(ahora);
+                    fotogramas += 1;
+                }
+            }
+            w.esperar(ESPERA_EVENTOS_MS)?;
         }
-        w.esperar(ESPERA_EVENTOS_MS)?;
+    })();
+    // Si se sale con un `awww img` aún en marcha, se espera a que acabe: wallpaper.sh aplicaría su
+    // fundido en paralelo y las dos órdenes competirían. Si terminó bien, el fondo nuevo ya está.
+    if let Some(mut hijo) = relevo.take() {
+        relevo_hecho = hijo.wait().is_ok_and(|e| e.success());
+    }
+    // Con el relevo hecho awww ya muestra el fondo nuevo: un fallo posterior (capa cerrada, error
+    // al dibujar) solo corta el adorno, no es un fallo del cambio.
+    match resultado {
+        Err(_) if relevo_hecho => Ok(()),
+        r => r,
     }
 }

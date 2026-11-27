@@ -5020,10 +5020,22 @@ límite. Por lo mismo, `auto` **no imprime nada** si lo que toca ya está puesto
 dispararía la transición de `awww`, un parpadeo en cada comprobación.
 
 **Al iniciar sesión el fondo aparece sobre negro** (`grow` desde el centro, 1,5 s; los demás cambios
-siguen con `random`, 1 s). `autostart.lua` borra la caché de `awww` justo antes de lanzar el daemon,
+usan la transición «contagio», ver el párrafo siguiente). `autostart.lua` borra la caché de `awww` justo antes de lanzar el daemon,
 porque con ella repondría solo el último fondo; `--no-cache` no sirve, apaga también la reposición al
 conectar un monitor. Como ya no hay caché que tape un `awww img` perdido, el modo arranque de
 `wallpaper.sh` espera a que `awww query` liste una salida en vez de dormir un tiempo fijo.
+
+**Transición al cambiar de fondo (2026-11-27).** Con la sesión en marcha, `apply()` guarda el estado
+(`save_current`, **antes** de animar) y lanza `gigishell-transicion-fondo --nuevo RUTA` (transición
+«contagio», ver `transicion-fondo/CLAUDE.md`); con cualquier código distinto de 0 y de 143 (SIGTERM:
+lo reemplazó otra llamada) aplica `awww img` con fundido de 0,5 s, y sin el binario instalado
+también. Desapareció `--transition-type random`. El arranque sigue con `grow` y no usa el binario.
+Consecuencias que no se ven a simple vista: `wallpaper.sh` dura ~2,5 s en vez de volver al instante
+(AGS ya serializa las llamadas: una en curso y solo la última pendiente, así que no se encadenan
+animaciones); y como el estado se guarda antes, el acento y el resaltado de Orion cambian cuando la
+animación empieza, no cuando acaba. Para llamadas que no pasan por la cola de AGS, `contagio()` mata
+la transición anterior con `pkill -f` y la ruta del binario (`-x` no casa: el `comm` se trunca a 15
+caracteres).
 
 **Fail-open, y en dos escalones.** Si tras aplicar los filtros no queda **ni un candidato** (todo
 marcado como no apto de noche), se **ignoran los filtros** y se sortea entre todo lo que haya: un

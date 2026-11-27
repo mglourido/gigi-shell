@@ -8,6 +8,7 @@ use glow::HasContext;
 use image::RgbImage;
 use khronos_egl as egl;
 use std::ffi::c_void;
+use std::sync::Arc;
 use wayland_client::{protocol::wl_surface::WlSurface, Proxy};
 use wayland_egl::WlEglSurface;
 
@@ -15,9 +16,11 @@ const VERT: &str = include_str!("pantalla.vert");
 const FRAG: &str = include_str!("contagio.frag");
 const GLOW: f32 = 0.9;
 
+/// Las imágenes van en `Arc`: dos salidas del mismo tamaño que muestran lo mismo comparten el búfer
+/// de CPU hasta que se sube a la GPU.
 pub struct Carga {
-    pub viejo: RgbImage,
-    pub nuevo: RgbImage,
+    pub viejo: Arc<RgbImage>,
+    pub nuevo: Arc<RgbImage>,
     pub mapa: Mapa,
 }
 
