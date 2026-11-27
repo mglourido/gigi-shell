@@ -788,8 +788,10 @@ sabría detectar un juego mejor que el shell.
 disco físico**) y `monitor_units` (4 forks de `systemctl` + awk cada 120 s). `monitor_downloads`
 conserva su propia pausa `dlPauseWhileGaming` — más específica y ya tiene UI —, que es **la más cara
 de todas** (clamscan recarga ~200 MB de firmas por invocación) y por eso **viene ACTIVADA por
-defecto**, al revés que sus dos hermanas (`dlPauseOnBattery`/`dlPauseInPowerSave` siguen en `false`:
-sacrificar seguridad por autonomía lo decide el usuario). De ahí que los defaults sean **por clave**
+defecto**, igual que `dlPauseInPowerSave` (el ahorro congela el mismo sondeo caro que el juego) y al
+revés que `dlPauseOnBattery` (sigue en `false`: pausar siempre que se desenchufa lo decide el
+usuario). `dlPauseInPowerSave` solo pausa **con batería y por debajo del umbral**: no mira el ahorro
+forzado. De ahí que los defaults sean **por clave**
 en `ags/modulos/ajustes/seguridad/preferencias.ts` y no uno común. En bash **no puede leerse con `.dlPauseWhileGaming // true`**:
 el operador `//` de jq trata un `false` literal como ausente, así que apagar la pausa desde la UI no
 habría servido de nada — va con la forma `if has(…)`, el mismo tropiezo ya documentado en
