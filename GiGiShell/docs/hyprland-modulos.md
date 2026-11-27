@@ -5019,6 +5019,12 @@ suspensión, un arranque a mitad de tramo— y sin eso el fondo cambiaría sin h
 límite. Por lo mismo, `auto` **no imprime nada** si lo que toca ya está puesto: reaplicarlo
 dispararía la transición de `awww`, un parpadeo en cada comprobación.
 
+**Al iniciar sesión el fondo aparece sobre negro** (`grow` desde el centro, 1,5 s; los demás cambios
+siguen con `random`, 1 s). `autostart.lua` borra la caché de `awww` justo antes de lanzar el daemon,
+porque con ella repondría solo el último fondo; `--no-cache` no sirve, apaga también la reposición al
+conectar un monitor. Como ya no hay caché que tape un `awww img` perdido, el modo arranque de
+`wallpaper.sh` espera a que `awww query` liste una salida en vez de dormir un tiempo fijo.
+
 **Fail-open, y en dos escalones.** Si tras aplicar los filtros no queda **ni un candidato** (todo
 marcado como no apto de noche), se **ignoran los filtros** y se sortea entre todo lo que haya: un
 fondo "equivocado" es visible y corregible, un escritorio sin fondo no. Y si el selector entero falla

@@ -273,6 +273,9 @@ hl.config({
   misc = {
     force_default_wallpaper = 0,   -- 0 o 1 desactiva los fondos con mascota anime.
     disable_hyprland_logo   = true, -- true quita el logo/anime girl aleatorio. :(
+    -- Negro, como awww-daemon recién arrancado: sin él se ve un salto de gris a
+    -- negro antes de que aparezca el fondo de la sesión.
+    background_color        = "rgb(000000)",
 
     focus_on_activate       = false, -- no roba el foco al abrirse apps
     mouse_move_enables_dpms = true,  -- despierta pantalla al mover ratón, también en suspensión falsa

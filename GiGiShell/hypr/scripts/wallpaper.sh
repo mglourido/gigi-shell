@@ -79,15 +79,28 @@ save_current() {
     fi
 }
 
+# Efecto de los cambios con la sesión en marcha; el modo arranque pone el suyo.
+TRANSICION=(--transition-type random --transition-duration 1)
+
 apply() {
     local wp="$1" grupo="$2"
     [[ -z "$wp" || ! -f "$wp" ]] && return 1
     awww img "$wp" \
-        --transition-type random \
-        --transition-duration 1 \
+        "${TRANSICION[@]}" \
         --transition-fps 60 \
         --transition-step 90
     save_current "$wp" "$grupo"
+}
+
+# `awww-daemon` sale a la vez que este script y arranca sin caché (en negro): una
+# orden enviada antes de tiempo se pierde y el escritorio se queda negro. Se
+# espera a que liste alguna salida, con tope de 5 s.
+esperar_daemon() {
+    local _
+    for _ in {1..50}; do
+        [[ -n "$(awww query 2>/dev/null)" ]] && return 0
+        sleep 0.1
+    done
 }
 
 # Ejecuta el selector y aplica su decisión.
@@ -117,8 +130,9 @@ case "$1" in
         [[ -n "$2" ]] && seleccionar_y_aplicar grupo "$2"
         ;;
     "")
-        # Modo arranque: espera a que awww-daemon esté listo.
-        sleep 0.5
+        # Modo arranque: el fondo se abre en círculo desde el centro, sobre negro.
+        TRANSICION=(--transition-type grow --transition-pos center --transition-duration 1.5)
+        esperar_daemon
         seleccionar_y_aplicar boot || apply "$(pick_random_plano)" ""
         ;;
     *)
