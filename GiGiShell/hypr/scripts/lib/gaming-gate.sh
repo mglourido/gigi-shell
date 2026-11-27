@@ -234,6 +234,15 @@ powersave_freeze_active() {
     _gg_powersave_from "$raw"
 }
 
+# ¿Está el modo ahorro activo AHORA, con independencia de qué congele? 0 = sí.
+# `powerSave` es `powerSaveActive` tal cual (lo usa wallpaper.sh). Misma guarda de pid:
+# sin AGS vivo, "no hay ahorro".
+modo_ahorro_activo() {
+    local raw
+    _gg_read_state raw || return 1
+    [[ "$raw" =~ \"powerSave\"[[:space:]]*:[[:space:]]*true ]]
+}
+
 # ¿Hay un juego delante AHORA? 0 = sí.
 #
 # Sin forks: el fichero es un JSON diminuto que AGS reescribe entero, así que se lee

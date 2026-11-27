@@ -4,7 +4,7 @@
 
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
-import { backgroundJobsSuspended } from "./powerState.ts"
+import { backgroundJobsSuspended, powerSaveActive } from "./powerState.ts"
 import {
   clienteJuegoEnFoco,
   hayJuegosAbiertos,
@@ -53,6 +53,9 @@ function publicarEstado(): void {
     lastGameFocus: ultimoFocoJuego,
     gameScanner: escanerJuegos.get(),
     powerSaveFreeze: backgroundJobsSuspended.get(),
+    // El ahorro a secas, sin combinar con ningún interruptor: wallpaper.sh lo cruza con
+    // su propia preferencia (`transicionFondo: "ahorro"`).
+    powerSave: powerSaveActive.get(),
     pid,
   })
   if (contenido === ultimoEstadoPublicado) return
@@ -80,6 +83,7 @@ export function initGamingState(): void {
   hayJuegosAbiertos.subscribe(publicarEstado)
   clienteJuegoEnFoco.subscribe(publicarEstado)
   backgroundJobsSuspended.subscribe(publicarEstado)
+  powerSaveActive.subscribe(publicarEstado)
   // Tiene suscripción propia: cambiar el escáner sin juegos abiertos no modifica
   // el booleano, pero los lectores deben ver gameScanner actualizado igualmente.
   escanerJuegos.subscribe(publicarEstado)

@@ -1,7 +1,8 @@
 // modulos/ajustes/wallpapers/SeccionWallpapers.tsx — Ajustes > Wallpapers.
 //
-// Por ahora, solo la transición «perfil»: instalar el modelo de recorte, la caché de contornos y
-// una fila por fondo para prepararlo y decidir si lo usa. Toda la lógica está en
+// Qué transición usa el cambio de fondo (las animadas, la de awww, o las animadas salvo en modo
+// ahorro) y la transición «perfil»: instalar el modelo de recorte, la caché de contornos y una
+// fila por fondo para prepararlo y decidir si lo usa. Toda la lógica está en
 // `servicios/fondos/perfilTransicion.ts`; aquí no se lanza nada que el usuario no pulse.
 //
 // Las filas van con `<For id>` y cada una deriva su accessor de `estadoPerfil` por ruta: con clave,
@@ -22,6 +23,8 @@ import {
   type EstadoPerfil, type FondoPerfil, type TrabajoPerfil,
 } from "../../../servicios/fondos/perfilTransicion"
 import { formatearBytes } from "../../../servicios/disco/formato"
+import { setTransicionFondo, transicionFondo, type TransicionFondo } from "../preferences"
+import Segmentado from "../energia/Segmentado"
 import textos from "../../../textos/ajustes/wallpapers.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 
@@ -97,6 +100,21 @@ export default function SeccionWallpapers() {
 
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section"]} hexpand>
+
+      <TarjetaAjustes titulo={textos.transicion.titulo} icono="󰕧">
+        <FilaAjuste titulo={textos.transicion.modo}
+          informacion={transicionFondo((t) => textos.transicion.explicacion[t])}>
+          <Segmentado
+            current={transicionFondo}
+            onSelect={(v) => setTransicionFondo(v as TransicionFondo)}
+            options={[
+              { value: "animada", label: textos.transicion.animada },
+              { value: "ahorro", label: textos.transicion.ahorro },
+              { value: "awww", label: textos.transicion.awww },
+            ]}
+          />
+        </FilaAjuste>
+      </TarjetaAjustes>
 
       <TarjetaAjustes titulo={textos.perfil.titulo} icono="󰸉">
         <box cssClasses={["dev-row"]}>

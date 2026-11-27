@@ -79,8 +79,8 @@ save_current() {
     fi
 }
 
-# Efecto de awww: es solo el RESPALDO de la transición del binario (gigishell-transicion-fondo,
-# «contagio» o «perfil»). El modo arranque cambia los dos: el binario parte de negro, porque no hay
+# Efecto de awww: el RESPALDO de la transición del binario (gigishell-transicion-fondo,
+# «contagio» o «perfil») y lo que se usa cuando Ajustes la apaga (`transicion_permitida`). El modo arranque cambia los dos: el binario parte de negro, porque no hay
 # fondo viejo, y el respaldo es el `grow` de awww.
 TRANSICION=(--transition-type fade --transition-duration 0.5)
 TRANSICION_ARGS=()
@@ -90,8 +90,30 @@ TRANSICION_BIN="$HOME/.local/bin/gigishell-transicion-fondo"
 # ⚠️ Se mata la anterior con `pkill -f` y la ruta, NO con `pkill -x`: el nombre del proceso (comm)
 # se trunca a 15 caracteres («gigishell-trans») y `-x` con el nombre entero no casa nunca.
 # 143 es SIGTERM: otra llamada la reemplazó y esa se encarga del fondo.
+PREFS="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json"
+
+# ¿Toca la transición del binario? Ajustes > Wallpapers (`transicionFondo` en preferences.json):
+# "awww" nunca, "ahorro" solo fuera del modo ahorro, "animada" o sin valor siempre. El ahorro
+# lo dice AGS en runtime-state.json; sin AGS vivo (el arranque suele ir antes) cuenta como
+# apagado. Sin forks: los dos JSON son pequeños y se leen con builtins.
+transicion_permitida() {
+    local prefs=""
+    [[ -r "$PREFS" ]] && { IFS= read -r -d '' prefs < "$PREFS" 2>/dev/null || true; }
+    [[ "$prefs" =~ \"transicionFondo\"[[:space:]]*:[[:space:]]*\"([a-z]+)\" ]] || return 0
+    case "${BASH_REMATCH[1]}" in
+        awww) return 1 ;;
+        ahorro)
+            # shellcheck source=lib/gaming-gate.sh
+            source "$(dirname "$(readlink -f "$0")")/lib/gaming-gate.sh" 2>/dev/null || return 0
+            ! modo_ahorro_activo
+            ;;
+        *) return 0 ;;
+    esac
+}
+
 transicion() {
     [[ -x "$TRANSICION_BIN" ]] || return 1
+    transicion_permitida || return 1
     pkill -f -- "$TRANSICION_BIN " 2>/dev/null
     local rc=0
     "$TRANSICION_BIN" --nuevo "$1" "${TRANSICION_ARGS[@]}" || rc=$?
