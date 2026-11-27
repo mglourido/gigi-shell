@@ -210,7 +210,7 @@
   },
   "vistasPrevias": {
     "titulo": "Pausar vistas previas de espacios de trabajo",
-    "descripcion": "Desactiva las miniaturas de los espacios de trabajo y deja de hacer capturas durante el ahorro. Se recuperan al salir."
+    "descripcion": "Desactiva la vista previa de la barra y deja fijas las imágenes de SUPER+Tab durante el ahorro. Se recuperan al salir."
   },
   "procesosFondo": {
     "titulo": "Reducir procesos en segundo plano",

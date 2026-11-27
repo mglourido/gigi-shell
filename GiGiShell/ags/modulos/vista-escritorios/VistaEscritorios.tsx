@@ -5,10 +5,8 @@ import { execAsync } from "ags/process"
 import System from "system"
 import { type AreaUtilSalida, mismaArea, obtenerAreaUtilSalida } from "../barra/escritorios/areaUtilSalida"
 import { cargarFondoMiniatura } from "../barra/escritorios/fondoMiniatura"
-import { capturarSalidaConGrim } from "../barra/escritorios/respaldoGrim"
 import { wsPreviewSuspended } from "../../servicios/energia/powerState"
 import { obtenerHyprland, suscribirDatosEscritorios } from "../../servicios/escritorios/controlador"
-import { idEscritorioEnfocado } from "../../servicios/escritorios/escritorioEnfocado"
 import { esEscritorioEspecial } from "../../servicios/escritorios/especiales"
 import { enfocarEscritorio } from "../../servicios/escritorios/operaciones"
 import { blurSuave } from "../../utilidades/blurSuave"
@@ -213,11 +211,8 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
   // El área de la apertura anterior. `undefined` = aún no se conoce; `null` = no se pudo saber.
   let areaConocida: AreaUtilSalida | null | undefined
 
-  /** Construye y enseña. Sin ayudante, la foto con grim se toma con la ventana oculta. */
   const mostrar = async (apertura: number, area: AreaUtilSalida | null) => {
-    const { listo, conFoto } = construir(area)
-    if (conFoto) ventana.set_visible(false)
-    await listo
+    await construir(area)
     if (apertura !== secuenciaApertura) return
     ventana.set_visible(true)
   }
@@ -240,9 +235,8 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
     await mostrar(apertura, area)
   }
 
-  /** `listo`: lo que hay que esperar antes de enseñar la ventana. `conFoto`: incluye la foto con grim,
-   * que exige la ventana oculta. */
-  const construir = (area: AreaUtilSalida | null): { listo: Promise<unknown>; conFoto: boolean } => {
+  /** Devuelve lo que hay que esperar antes de enseñar la ventana. */
+  const construir = (area: AreaUtilSalida | null): Promise<unknown> => {
     const geometria = monitorGdk.get_geometry()
     const escala = monitorGdk.get_scale()
     const recorte = area?.recorte ?? [0, 0, 0, 0]
@@ -257,18 +251,8 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
     let idGrande: number | null = null
     let detenerGrande = () => {}
     let filasActuales: number[] = []
-    let vigente = true
-    let construyendo = true
-    let sinAyudante = false
     let cancelarFondo = () => {}
     let dejarDatos = () => {}
-
-    const fotografiarActivo = async () => {
-      const miniatura = miniaturas.get(idEscritorioEnfocado(hyprland) ?? 0)
-      if (!nombreSalida || !miniatura) return
-      const textura = await capturarSalidaConGrim(nombreSalida, fisico.ancho, fisico.alto)
-      if (vigente && textura) miniatura.imagen.set_paintable(textura)
-    }
 
     const captura = iniciarCapturaEscritorios({
       ancho: fisico.ancho,
@@ -282,11 +266,6 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
         if (!miniatura) return
         miniatura.etiqueta.set_visible(false)
         miniatura.imagen.set_paintable(textura)
-      },
-      // Sin el binario esto llega aquí mismo, antes de que exista ninguna miniatura.
-      alNoDisponible: () => {
-        if (construyendo) sinAyudante = true
-        else void fotografiarActivo()
       },
     })
 
@@ -348,7 +327,6 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
         alFotograma: (_clave, textura) => {
           if (grandeVigente) imagen.set_paintable(textura)
         },
-        alNoDisponible: () => {},
       })
       capturaGrande.anadir(id, nombres.get(id) ?? String(id))
       detenerGrande = () => {
@@ -451,7 +429,6 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
     // Antes de suscribir nada: si algo de lo que sigue falla, `abrir` aún puede soltar lo ya creado.
     liberar = () => {
       liberar = () => {}
-      vigente = false
       dejarDatos()
       cancelarFondo()
       cerrarGrande()
@@ -482,11 +459,7 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
     ])
     vistaEnVivo(`vista_en_vivo_fps(${FPS_MINIATURAS})`)
     dejarDatos = suscribirDatosEscritorios(actualizar)
-    construyendo = false
-    // La foto se toma con la ventana aún oculta: si no, grim fotografiaría el propio menú.
-    return sinAyudante
-      ? { listo: Promise.all([blurPuesto, fotografiarActivo()]), conFoto: true }
-      : { listo: blurPuesto, conFoto: false }
+    return blurPuesto
   }
 
   // Deshace el blur que haya dejado un AGS caído con el menú abierto.

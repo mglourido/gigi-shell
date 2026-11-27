@@ -7,7 +7,6 @@ import { execAsync } from "ags/process"
 import { margenBajoBarra } from "../componentes/anclaBarra"
 import { type AreaUtilSalida, obtenerAreaUtilSalida } from "./areaUtilSalida"
 import { cargarFondoMiniatura } from "./fondoMiniatura"
-import { capturarSalidaConGrim } from "./respaldoGrim"
 import { iniciarVistaEnVivo } from "./vistaEnVivo"
 
 const ANCHO_VISTA_PREVIA = 280
@@ -31,7 +30,6 @@ const llamarVistaEnVivo = (llamada: string) => {
 /** Gestiona un único popover por barra, sin referencias compartidas entre monitores. */
 export function crearGestorVistaPreviaEscritorios(
   monitorGdk: Gdk.Monitor,
-  obtenerIdEscritorioActivo: () => number,
   alCambiarVisibilidad: (visible: boolean) => void,
 ) {
   const margenSuperior = margenBajoBarra()
@@ -116,25 +114,16 @@ export function crearGestorVistaPreviaEscritorios(
     const escala = monitorGdk.get_scale()
     const anchoFisico = Math.round(ANCHO_VISTA_PREVIA * escala)
     const altoFisico = Math.round(altoVista * escala)
-    let vigente = true
     const cancelarFondo = nombreSalida
       ? cargarFondoMiniatura(nombreSalida, anchoFisico, altoFisico, (textura) => fondo.set_paintable(textura))
       : () => {}
     const detenerAyudante = iniciarVistaEnVivo(nombreEscritorio, anchoFisico, altoFisico, area?.recorte ?? [0, 0, 0, 0], {
       alFotograma: pintar,
-      alNoDisponible: () => {
-        // Taparía la etiqueta «Escritorio N» de los escritorios ocultos sin respaldo.
-        fondo.set_visible(false)
-        // Sin connector no se puede elegir la salida con seguridad mediante `grim -o`.
-        if (!vigente || !nombreSalida || obtenerIdEscritorioActivo() !== idEscritorio) return
-        void capturarSalidaConGrim(nombreSalida, anchoFisico, altoFisico).then((textura) => {
-          if (vigente && textura) pintar(textura)
-        })
-      },
+      // El fondo taparía la etiqueta «Escritorio N», que es lo único que queda por enseñar.
+      alNoDisponible: () => fondo.set_visible(false),
     })
     llamarVistaEnVivo(`vista_en_vivo(${idEscritorio}, true)`)
     detenerVista = () => {
-      vigente = false
       llamarVistaEnVivo(`vista_en_vivo(${idEscritorio}, false)`)
       cancelarFondo()
       detenerAyudante()

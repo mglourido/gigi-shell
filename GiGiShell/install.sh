@@ -1733,7 +1733,7 @@ configure_default_shell() {
     bash "$GIGISHELL/notif-respaldo/instalar.sh" \
       || warn "No se pudo compilar gigishell-notif-respaldo; con AGS caído las notificaciones se perderán. Reintento: bash ~/GiGiShell/notif-respaldo/instalar.sh"
     # Vista previa en vivo de los escritorios de la barra. Opcional igual: sin el binario, la
-    # miniatura solo muestra una foto con grim del escritorio activo.
+    # miniatura solo muestra la etiqueta «Escritorio N».
     info "Compilando gigishell-vista-escritorio (pasa los tests antes de instalar) ..."
     bash "$GIGISHELL/vista-escritorio/instalar.sh" \
       || warn "No se pudo compilar gigishell-vista-escritorio; las miniaturas de escritorios no irán en vivo. Reintento: bash ~/GiGiShell/vista-escritorio/instalar.sh"

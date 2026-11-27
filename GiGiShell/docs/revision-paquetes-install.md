@@ -35,7 +35,7 @@ La revisión también encontró comandos de cámara usados por el shell que no e
 
 ## Paquetes que parecen duplicados, pero cubren usos diferentes
 
-- **`grim`, `slurp` y `hyprshot`:** `hyprshot` simplifica capturas por atajo, pero el shell invoca `grim` directamente para vistas previas/capturas y `slurp` para seleccionar región al grabar pantalla. Quitarlos exigiría migrar esos usos y comprobar que la captura por monitor, selección y grabación conservan el mismo flujo.
+- **`grim`, `slurp` y `hyprshot`:** `hyprshot` simplifica capturas por atajo, que usa `grim` por debajo (el shell no lo invoca por su cuenta), y el shell invoca `slurp` para seleccionar región al grabar pantalla. Quitarlos exigiría migrar esos usos y comprobar que la captura por monitor, selección y grabación conservan el mismo flujo.
 - **`curl` y `wget`:** no son equivalentes en este árbol. `curl` sí se invoca desde autenticación e integraciones de AGS; `wget` no se invoca. El recorte posible es quitar `wget`, no sustituir `curl`.
 - **`libcanberra` y `sound-theme-freedesktop`:** el primero aporta el reproductor que resuelve `sound-name`; el segundo aporta nombres de sonido del tema. Los cuatro sonidos incluidos cubren los valores actuales de alarma/temporizador y algunos habituales, pero se perdería el fallback para otros nombres de tema si se quita el tema freedesktop. Mantener ambos da compatibilidad más amplia.
 - **`libpulse` y PipeWire:** la interfaz de audio principal va por AstalWp/`wpctl`, pero algunas funciones usan `pactl` para enumerar clientes y clasificar capturas/mover streams. `pipewire-pulse` no hace innecesario el cliente `pactl` (`libpulse`). Quitar cualquiera requiere migrar las llamadas indicadas y validar la clasificación de capturas y el audio por aplicación.

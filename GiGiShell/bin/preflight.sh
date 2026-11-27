@@ -332,8 +332,8 @@ if [[ "$mode" == "--installed" ]]; then
     fi
   fi
 
-  # gigishell-vista-escritorio: opcional; sin él, la miniatura de la barra es una foto con grim
-  # del escritorio activo. Comprueba el compositor, así que fuera de una sesión (código 1 sin
+  # gigishell-vista-escritorio: opcional; sin él, las miniaturas de escritorios no tienen imagen
+  # de las ventanas. Comprueba el compositor, así que fuera de una sesión (código 1 sin
   # WAYLAND_DISPLAY) no hay veredicto sobre el protocolo y basta con la frescura del binario.
   vista_bin="$HOME/.local/bin/gigishell-vista-escritorio"
   if [[ ! -x "$vista_bin" ]]; then

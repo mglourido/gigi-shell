@@ -105,7 +105,6 @@ export default function Escritorios(
 
   const vistaPrevia = crearGestorVistaPreviaEscritorios(
     monitorGdk,
-    obtenerIdEscritorioActivo,
     interaccion.cambiarVistaPrevia,
   )
   const interaccionesBoton: InteraccionesBotonEscritorio = {

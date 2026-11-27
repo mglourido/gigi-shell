@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compila gigishell-vista-escritorio y lo deja en ~/.local/bin, que es donde lo busca
 # ags/modulos/barra/escritorios/vistaEnVivo.ts cada vez que se abre una miniatura; sin él la barra
-# usa su respaldo (ver ags/modulos/barra/CLAUDE.md).
+# solo enseña la etiqueta del escritorio (ver ags/modulos/barra/CLAUDE.md).
 #
 #   vista-escritorio/instalar.sh            compilar, pasar los tests e instalar
 #   vista-escritorio/instalar.sh --quitar   borrar el binario

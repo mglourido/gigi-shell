@@ -10,7 +10,7 @@
 //! En los dos termina al cerrarse stdin (así no sobrevive a AGS).
 //!
 //! Códigos de salida: 0 fin normal · 1 error · 2 uso incorrecto · 3 el compositor no ofrece el
-//! protocolo (la barra usa entonces su respaldo).
+//! protocolo (la barra deja entonces la etiqueta del escritorio).
 
 mod captura;
 mod filtro;
