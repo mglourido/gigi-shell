@@ -1,5 +1,5 @@
 //! Transición «contagio» entre fondos de escritorio, dibujada encima de awww. Vive solo lo que
-//! dura un cambio (~1,8 s). Diseño: docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md
+//! dura un cambio (~1,3 s). Diseño: docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md
 //!
 //!   gigishell-transicion-fondo --nuevo RUTA   anima de lo que muestra awww a RUTA
 //!   gigishell-transicion-fondo --comprobar    ¿hay layer-shell y EGL/GLES 3? (preflight)

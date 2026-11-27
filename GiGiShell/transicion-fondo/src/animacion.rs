@@ -9,8 +9,8 @@
 //!    (`relevo_ok = false`); main.rs espera entonces al hijo y sale con 0 si awww acaba bien.
 //! 5. fundido de salida y fin.
 
-// 1,8 s de pocket-dots acelerado un 40 % (1,8 / 1,4 = 1,286 s).
-pub const DURACION: f64 = 1.286;
+// pocket-dots usa 1,8 s; aquí 0,8 s, a petición del usuario (se hacía lenta).
+pub const DURACION: f64 = 0.8;
 pub const FUNDIDO: f64 = 0.13;
 pub const MARGEN_RELEVO: f64 = 0.04;
 pub const ESPERA_MAX_RELEVO: f64 = 2.5;
@@ -99,7 +99,7 @@ mod tests {
     fn t_avanza_con_el_reloj() {
         let mut a = Animacion::nueva(0.0);
         a.avanzar(0.13);
-        let p = a.avanzar(0.643);
+        let p = a.avanzar(0.4);
         assert!((p.t - 0.5).abs() < 1e-6);
         assert_eq!(p.fade, 1.0);
     }
@@ -117,12 +117,12 @@ mod tests {
         let mut a = Animacion::nueva(0.0);
         a.avanzar(0.13);
         a.relevo_confirmado(0.3);
-        let p = a.avanzar(1.286);
+        let p = a.avanzar(0.8);
         assert_eq!(p.fade, 1.0);
-        let p = a.avanzar(1.286 + 0.065);
+        let p = a.avanzar(0.8 + 0.065);
         assert!(p.fade > 0.0 && p.fade < 1.0);
         // 0.131 y no 0.13: la resta en coma flotante puede quedarse en 0.12999…
-        let p = a.avanzar(1.286 + 0.131);
+        let p = a.avanzar(0.8 + 0.131);
         assert!(p.terminado && p.relevo_ok);
         assert_eq!(p.fade, 0.0);
     }
