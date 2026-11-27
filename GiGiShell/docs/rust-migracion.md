@@ -68,7 +68,7 @@ respalda. Todo lo que hay en `target/` se regenera, así que su sitio es la cach
   `.cargo/config.toml` e `instalar.sh`.
 - **`transicion-fondo/`** (`gigishell-transicion-fondo`, 2026-11-27) dibuja la transición «contagio»
   entre fondos con EGL/GLES 3 sobre `wayland-client`, encima de awww. Es un binario efímero (vive
-  ~1,8 s por cambio) que lanza `hypr/scripts/wallpaper.sh`; sin él, awww cambia con un fundido. Tiene su
+  ~1,3 s por cambio) que lanza `hypr/scripts/wallpaper.sh`; sin él, awww cambia con un fundido. Tiene su
   propio `.cargo/config.toml` e `instalar.sh` (que pasa los tests antes de instalar) y `opt-level = 3`
   en release: el mapa de contagio (Dijkstra sobre ~150 000 celdas) y el redimensionado son su ruta
   caliente. Ver `transicion-fondo/CLAUDE.md`.

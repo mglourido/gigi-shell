@@ -3,7 +3,7 @@
 Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUDE.md)).
 
 `transicion-fondo/` (binario Rust `gigishell-transicion-fondo`): la transición «contagio» entre
-fondos, portada de pocket-dots. Vive solo lo que dura un cambio (~1,8 s); la lanza
+fondos, portada de pocket-dots. Vive solo lo que dura un cambio (~1,3 s); la lanza
 `hypr/scripts/wallpaper.sh` en los cambios con la sesión en marcha. Diseño en
 `docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md`.
 
@@ -51,8 +51,8 @@ fondos, portada de pocket-dots. Vive solo lo que dura un cambio (~1,8 s); la lan
   cambia a los 130 ms, aún no es del todo opaca: un destello leve del fondo nuevo.
 - **El modo arranque no lo usa**: no hay fondo viejo; sigue con `grow` de awww.
 - **Medidas (eDP-1, 1920×1200 físicos):** carga 331–387 ms (awww query + Wayland + decodificar +
-  redimensionar + mapas + EGL); 61 fps y peor fotograma 18–22 ms (medido con la duración original de 1,8 s; hoy dura 1,286 s);
-  `wallpaper.sh` entero ~2,5 s con 1,8 s (~2 s hoy); sin binario, el fundido de awww deja el script en ~0,12 s. RSS
+  redimensionar + mapas + EGL); 61 fps y peor fotograma 18–22 ms (medido con la duración original de 1,8 s; hoy dura 0,8 s);
+  `wallpaper.sh` entero ~2,5 s con 1,8 s (~1,5 s hoy); sin binario, el fundido de awww deja el script en ~0,12 s. RSS
   máximo 204–233 MB, transitorio (~2,5 s): ~107 MB son solo la iniciación de Mesa/EGL
   (`--comprobar`) y ~93 MB las dos decodificaciones completas vivas a la vez (la peor, sekiro.jpg,
   68 MB).
