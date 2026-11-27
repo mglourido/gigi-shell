@@ -19,7 +19,6 @@ export interface OpcionesCapturaEscritorios {
   imagenFija: boolean
   soloRefinado?: boolean
   alFotograma: (clave: number, textura: Gdk.Texture) => void
-  alNoDisponible: () => void
 }
 
 /** Lanza el ayudante en modo `--sesiones`. Si el nombre de un escritorio lleva salto de línea no
@@ -47,14 +46,13 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
       Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
     )
   } catch (_) {
-    o.alNoDisponible()
+    // Sin binario las miniaturas se quedan con el fondo y su rótulo.
     return { anadir: () => {}, quitar: () => {}, detener: () => {} }
   }
 
   const entrada = Gio.BufferedInputStream.new_sized(proceso.get_stdout_pipe()!, BYTES_CABECERA + bytesFotograma)
   const stdin = proceso.get_stdin_pipe()!
   const codificador = new TextEncoder()
-  let fotogramas = 0
   let bytesDesdeRecoleccion = 0
 
   const leer = () => {
@@ -64,7 +62,6 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
       entrada.fill_async(falta, GLib.PRIORITY_DEFAULT, cancelable, (_fuente, resultado) => {
         try {
           if (entrada.fill_finish(resultado) > 0) leer()
-          else if (fotogramas === 0 && !cancelable.is_cancelled()) o.alNoDisponible()
         } catch (_) {
           // Cancelado al cerrar, o el tubo se rompió: la miniatura conserva lo último que tenga.
         }
@@ -76,7 +73,6 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
       const cabecera = entrada.read_bytes(BYTES_CABECERA, null).get_data()!
       const clave = new DataView(cabecera.buffer, cabecera.byteOffset, BYTES_CABECERA).getUint32(0, true)
       const datos = entrada.read_bytes(bytesFotograma, null)
-      fotogramas++
       try {
         o.alFotograma(clave, Gdk.MemoryTexture.new(
           o.ancho, o.alto, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, datos, o.ancho * 4,
@@ -101,7 +97,7 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
     try {
       stdin.write_bytes(new GLib.Bytes(codificador.encode(`${texto}\n`)), null)
     } catch (_) {
-      // El ayudante ya terminó: ya se avisó por `alNoDisponible` o se está cerrando.
+      // El ayudante ya terminó o se está cerrando.
     }
   }
 

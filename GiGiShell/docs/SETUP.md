@@ -254,10 +254,8 @@ sudo pacman -S rofi rofimoji wtype noto-fonts-emoji cliphist wl-clipboard imagem
 Qué usa cada cosa:
 
 - **`hyprshot`** (capturas, `Print` / `Ctrl+Print` en `gigishell/keybinds.lua`) ya trae como
-  dependencias `grim`, `slurp`, `jq`, `libnotify`, `wl-clipboard` — pero como AGS también
-  llama a `grim` directamente (respaldo de la miniatura de escritorio cuando falta
-  `gigishell-vista-escritorio`, ver `modulos/barra/escritorios/respaldoGrim.ts`), instálalo igual
-  explícitamente. Opcional: `hyprpicker`
+  dependencias `grim`, `slurp`, `jq`, `libnotify`, `wl-clipboard`. El shell no llama a `grim`
+  por su cuenta: solo sirve para las capturas del usuario. Opcional: `hyprpicker`
   (congela pantalla durante la captura).
 - **`rofi`** — lanzador de apps (`SUPER+SPACE` → `hypr/scripts/rofi-launch.py`, requiere
   además `python3`, ya lo trae el sistema base — que es también lo que necesita

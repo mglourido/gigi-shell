@@ -6,14 +6,14 @@ Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUD
 de la barra, con `hyprland_workspace_image_capture_source_v1` + `ext-image-copy-capture`. Vive solo
 mientras la miniatura está abierta: `ags/modulos/barra/escritorios/vistaEnVivo.ts` lo lanza y lo mata.
 El menú de escritorios usa el modo `--sesiones`; ver [`ags/modulos/vista-escritorios/CLAUDE.md`](../ags/modulos/vista-escritorios/CLAUDE.md).
-Medidas, límites y respaldo en [`ags/modulos/barra/CLAUDE.md`](../ags/modulos/barra/CLAUDE.md)).
+Medidas y límites en [`ags/modulos/barra/CLAUDE.md`](../ags/modulos/barra/CLAUDE.md)).
 
 - **Captura `windows_only`, no `everything`:** el segundo mete en la imagen todas las capas de AGS
   (barra, títulos flotantes, la propia miniatura). `no_screen_share` en esas capas no es alternativa:
   en capturas normales y al compartir pantalla las pinta como un rectángulo negro. El fondo lo pone la barra debajo.
 - **Contrato con la barra (`--escritorio NOMBRE`):** fotogramas BGRA premultiplicados de `ancho*alto*4` bytes por stdout, sin cabecera,
   y solo cuando la imagen cambia. Termina al cerrarse stdin. Códigos de salida en `src/main.rs`; el 3
-  es «el compositor no ofrece el protocolo». Salir sin fotogramas activa el respaldo de la barra.
+  es «el compositor no ofrece el protocolo». Si sale sin fotogramas, la barra deja la etiqueta «Escritorio N».
 - **Modo `--sesiones` (menú de escritorios, un proceso para todos):** por stdin, una orden por línea,
   `+CLAVE NOMBRE` añade y `-CLAVE` quita (`CLAVE` es un `u32`; un `+` con la clave ya abierta se ignora,
   y un nombre aún no anunciado espera a que exista). Por stdout, `u32` LE con la clave + `ancho*alto*4`

@@ -205,7 +205,7 @@
   },
   "vistaPrevia": {
     "titulo": "Vista previa de workspaces",
-    "descripcion": "Guarda una miniatura al visitar cada workspace y la muestra al hacer clic derecho en su número."
+    "descripcion": "Muestra en vivo las ventanas de un workspace al hacer clic derecho en su número."
   },
   "osd": {
     "volumen": {
