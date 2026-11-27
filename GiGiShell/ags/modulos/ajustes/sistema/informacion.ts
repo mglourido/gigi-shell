@@ -335,9 +335,34 @@ const SONDEOS: Record<string, string> = {
     " sed -n 's/^\\[\\([0-9-]*\\)T\\([0-9:]*\\).*/\\1 \\2/p'",
 }
 
+// Sondeos que DESPIERTAN una GPU dormida por runtime PM (D3cold): `lspci` lee
+// el espacio de configuración PCI de cada dispositivo, y el kernel reanuda el
+// que esté suspendido para servirlo; `vulkaninfo` crea una instancia en todas
+// las GPU; `nvidia-smi` abre el driver. En un portátil híbrido cada visita a
+// Sistema encendía la dGPU unos segundos para volver a decir lo mismo: lo que
+// cuentan (qué tarjetas hay, sus drivers) no cambia entre visitas.
+const DESPIERTAN_GPU = ["pci", "vulkan", "nvidia"]
+
+// Leer `power/runtime_status` no despierta nada (es estado del kernel, no del
+// dispositivo). Solo GPUs: despertar un xhci o el audio cuesta poco; una dGPU no.
+function hayGpuDormida(): boolean {
+  const base = "/sys/bus/pci/devices"
+  return listDir(base).some(n =>
+    readFile(`${base}/${n}/class`).startsWith("0x03")
+    && readFile(`${base}/${n}/power/runtime_status`) === "suspended")
+}
+
 export async function sondear(): Promise<Sondeo> {
+  // Con una GPU dormida se reutiliza lo que ya hay en caché para los sondeos que
+  // la despertarían. Sin caché (primera visita) se sondea igual: un despertar
+  // una vez es mejor que una sección vacía. La caché se refresca entera en la
+  // primera visita con la dGPU ya despierta (jugando, con prime-run…).
+  const previo = hayGpuDormida() ? leerCache() : null
   const keys = Object.keys(SONDEOS)
-  const values = await Promise.all(keys.map(k => command(SONDEOS[k])))
+  const values = await Promise.all(keys.map(k =>
+    previo && DESPIERTAN_GPU.includes(k) && k in previo
+      ? Promise.resolve(previo[k])
+      : command(SONDEOS[k])))
   const probe: Sondeo = { __version: String(CACHE_VERSION) }
   keys.forEach((k, i) => { probe[k] = values[i] })
   return probe

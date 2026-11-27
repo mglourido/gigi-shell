@@ -111,13 +111,25 @@ fuentes_portal() {
 }
 
 # Grabadores locales, por proceso.
+# `comm` está limitado a 15 caracteres: `pgrep -x gpu-screen-recorder` nunca
+# casa. El argv completo con límites de ejecutable cubre nombres cortos y largos
+# sin confundir argumentos de otros procesos.
+# UN solo pgrep con todos los nombres en alternancia, no uno por grabador: este
+# sondeo corre cada INTERVALO segundos toda la sesión, y eran cuatro forks y
+# cuatro barridos de /proc cada 3 s para responder casi siempre «ninguno». Qué
+# grabador casó se decide después, en bash, sobre las pocas líneas devueltas.
+PATRON_GRABADORES="(^|/)($(IFS='|'; printf '%s' "${GRABADORES[*]}"))([[:space:]]|$)"
 fuentes_grabadores() {
-    local grabador
+    local lineas linea grabador
+    lineas=$(pgrep -af "$PATRON_GRABADORES" 2>/dev/null) || return 0
     for grabador in "${GRABADORES[@]}"; do
-        # `comm` está limitado a 15 caracteres: `pgrep -x gpu-screen-recorder`
-        # nunca casa. El argv completo con límites de ejecutable cubre nombres
-        # cortos y largos sin confundir argumentos de otros procesos.
-        pgrep -f "(^|/)${grabador}([[:space:]]|$)" >/dev/null 2>&1 && printf 'record\t%s\n' "$grabador"
+        while IFS= read -r linea; do
+            # `pgrep -a` antepone «PID »; el patrón se aplica al argv, como antes.
+            if [[ "${linea#* }" =~ (^|/)"$grabador"([[:space:]]|$) ]]; then
+                printf 'record\t%s\n' "$grabador"
+                break
+            fi
+        done <<< "$lineas"
     done
 }
 
