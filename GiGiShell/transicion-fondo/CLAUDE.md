@@ -37,6 +37,13 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
 
 ## Contagio y lo común
 
+- **Se puede apagar**: Ajustes > Wallpapers > «Animación» (`transicionFondo` en `preferences.json`):
+  `animada` (de fábrica), `awww` (siempre el fundido de awww) o `ahorro` (el fundido solo con el
+  modo ahorro activo). Lo decide `transicion_permitida` en `wallpaper.sh` antes de lanzar el
+  binario, que no sabe nada de esto. El ahorro sale de `powerSave` en `runtime-state.json`
+  (`servicios/energia/gamingState.ts`) con la guarda de pid de `lib/gaming-gate.sh`: sin AGS vivo,
+  como en casi todos los arranques, cuenta como apagado y se anima.
+
 - **awww sigue siendo el fondo.** La capa solo tapa durante el cambio: fundido de entrada sobre el
   fondo viejo (invisible: es la misma imagen), `awww img --transition-type none` por debajo, el
   contagio, y fundido de salida cuando awww ha confirmado. Cualquier fallo sale con ≠ 0 y

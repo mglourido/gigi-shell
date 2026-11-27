@@ -545,6 +545,17 @@ const [apagadoPreventivoAccion, _setApagadoPreventivoAccion] =
   createState<AccionApagadoPreventivo>("apagar")
 export { apagadoPreventivoAccion }
 
+// Cómo cambia el fondo de escritorio (Ajustes > Wallpapers). "animada" son las
+// transiciones del binario `gigishell-transicion-fondo` («contagio» y «perfil»);
+// "awww", el fundido de awww de siempre; "ahorro", las animadas salvo con el modo
+// ahorro activo. La lee `hypr/scripts/wallpaper.sh` en cada cambio, y con el modo
+// ahorro de por medio mira `powerSave` en runtime-state.json (gamingState.ts).
+export type TransicionFondo = "animada" | "awww" | "ahorro"
+const normalizarTransicionFondo = (valor: unknown): TransicionFondo =>
+  valor === "awww" || valor === "ahorro" ? valor : "animada"
+const [transicionFondo, _setTransicionFondo] = createState<TransicionFondo>("animada")
+export { transicionFondo }
+
 // Acciones retiradas del menú de energía (ids de modulos/menu-energia/acciones.ts).
 // Se guardan las OCULTAS y no las visibles a propósito: así una acción nueva aparece
 // sola en los perfiles que ya existen, en vez de quedarse invisible por no estar en
@@ -733,6 +744,7 @@ function load() {
       _setApagadoPreventivoPct(clampApagadoPreventivoPct(saved.apagadoPreventivoPct))
     }
     _setApagadoPreventivoAccion(normalizarAccionApagadoPreventivo(saved.apagadoPreventivoAccion))
+    _setTransicionFondo(normalizarTransicionFondo(saved.transicionFondo))
     if (typeof saved.tapaIgnorarConPantallaExterna === "boolean") {
       _setTapaIgnorarConPantallaExterna(saved.tapaIgnorarConPantallaExterna)
     }
@@ -815,6 +827,7 @@ function save() {
       apagadoPreventivo: apagadoPreventivo.get(),
       apagadoPreventivoPct: apagadoPreventivoPct.get(),
       apagadoPreventivoAccion: apagadoPreventivoAccion.get(),
+      transicionFondo: transicionFondo.get(),
       accionesEnergiaOcultas: accionesEnergiaOcultas.get(),
     }
     GLib.file_set_contents(PREFS_PATH, JSON.stringify(config, null, 2))
@@ -1192,6 +1205,13 @@ export function setApagadoPreventivoAccion(accion: AccionApagadoPreventivo) {
   const siguiente = normalizarAccionApagadoPreventivo(accion)
   if (apagadoPreventivoAccion.get() === siguiente) return
   _setApagadoPreventivoAccion(siguiente)
+  save()
+}
+// Sin relanzar nada: wallpaper.sh la relee en cada cambio de fondo.
+export function setTransicionFondo(valor: TransicionFondo) {
+  const siguiente = normalizarTransicionFondo(valor)
+  if (transicionFondo.get() === siguiente) return
+  _setTransicionFondo(siguiente)
   save()
 }
 // Sin relanzar nada: battery-monitor.sh relee las tres claves en cada comprobación
