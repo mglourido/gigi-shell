@@ -24,6 +24,13 @@ const HELPER = "/usr/local/bin/gigishell-tlp-apply"
 const ACTIVE_FILE = "/etc/gigishell/tlp/active"
 const PERFIL_FILE = "/run/gigishell-tlp-perfil"
 
+// Cuándo falla el helper con una instalación anterior a una versión del shell: el helper y la
+// regla sudoers solo se actualizan al ejecutar install.sh. Con la regla vieja `sudo -n` responde
+// «se requiere contraseña» (que oculta cualquier pista), y con el helper viejo, «uso: …». El
+// shell nunca pide sudo por su cuenta: es el instalador quien lo pide, una sola vez.
+const AVISO_REINSTALAR = "Si el permiso sudo o el ayudante son de una versión anterior, ejecuta "
+  + "`bash ~/GiGiShell/install.sh --sin-paquetes` (pedirá la contraseña una vez)."
+
 function batteryPresent(): boolean {
   try {
     const bat = AstalBattery.get_default()
@@ -128,9 +135,7 @@ export function setTlpMode(mode: TlpMode): void {
     // El `tlp start` del helper deshace el perfil impuesto, haya salido bien o no.
     _setTlpPerfil(leerPerfil())
     if (!ok) {
-      notify("critical", err
-        ? `No se pudo aplicar el perfil «${mode}»: ${err}`
-        : `No se pudo aplicar el perfil «${mode}». ¿Está la regla sudoers instalada?`)
+      notify("critical", `No se pudo aplicar el perfil «${mode}»: ${err ? `${err}. ` : ""}${AVISO_REINSTALAR}`)
     }
   })
 }
@@ -144,7 +149,6 @@ export function aplicarPerfilTlp(perfil: PerfilTlp, alFallar: () => void): void 
     _setTlpPerfil(ok ? perfil : leerPerfil())
     if (ok) return
     alFallar()
-    notify("critical", `No se pudo cambiar el modo de energía de TLP (${perfil}). `
-      + (err || "Vuelve a ejecutar install.sh para actualizar el ayudante."))
+    notify("critical", `No se pudo cambiar el modo de energía de TLP (${perfil}): ${err ? `${err}. ` : ""}${AVISO_REINSTALAR}`)
   })
 }
