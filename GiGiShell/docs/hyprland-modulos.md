@@ -3154,7 +3154,8 @@ precedencia de XCursor, que solo vive aquí.
 
 ### Perfiles TLP conmutables (`system/tlp/` + `servicios/energia/tlp.ts`)
 
-Ajustes > Energía ofrece un selector **Normal/Ahorro** que cambia el perfil TLP en batería. El
+Ajustes > Energía ofrece un selector **Normal/Ahorro** que cambia la configuración de TLP en batería
+(el perfil de energía SAV/AC que va encima está en «Perfil de energía», más abajo). El
 problema de fondo es el mismo que el del brillo DDC y la regla udev de USB: **`tlp.conf` vive en
 `/etc` y aplicarlo (`tlp start`) necesita root, pero AGS corre como usuario**. La regla de oro del
 repo prohíbe que algo que toca root sea un symlink al árbol escribible por el usuario (escalada
@@ -3226,7 +3227,7 @@ instalados, los perfiles en `/etc/gigishell/tlp/` y la unidad apagada, y el pref
 instalación estaba correcta.
 
 **Por qué es seguro y no una escalada:** todo lo que `sudo` toca es root-owned, y la regla sudoers
-casa el comando **exacto con argumento fijo** (`normal`/`ahorro`), no un script en `~/.config`. Editar
+casa el comando **exacto con argumento fijo** (`normal`/`ahorro`/`sav`/`ac`/`auto`), no un script en `~/.config`. Editar
 la copia del repo no cambia lo que corre como root hasta reinstalar con `sudo` a propósito. El `-n` de
 `sudo` evita colgarse pidiendo contraseña: sin la regla, falla en el acto.
 
@@ -3243,6 +3244,39 @@ El script solo escribe si estaba activado y conserva los demás ajustes, el apun
 los permisos del fichero; lo reemplaza de forma atómica. AGS restaura el valor guardado sin
 limpiarlo: recargar solo AGS conserva el ahorro forzado. Una recarga normal de Hyprland tampoco
 lo desactiva; `hyprctl reload full-reset` repite el autostart y sí lo desactiva.
+
+#### Perfil de energía: SAV con el ahorro, AC con el modo gaming
+
+Encima de la configuración Normal/Ahorro va el **perfil** de TLP, que decide `servicios/energia/tlpPerfil.ts`
+(decisión pura en `tlpPerfilCalculo.ts`, probada con Node):
+
+| Estado | Orden al helper | Comando |
+|---|---|---|
+| Modo gaming | `ac` | `tlp ac` (modo manual) |
+| Modo ahorro con «modo SAV» encendido (`tlpSav`, activado por defecto) | `sav` | `tlp power-saver` |
+| Resto | `auto` | `tlp start` |
+
+- **`tlp auto` no sirve para volver (TLP 1.11).** Conserva el modo manual que deja `tlp ac` y, si la
+  fuente de alimentación no ha cambiado, también conserva SAV. Sale con éxito sin deshacer nada. Solo
+  `tlp start` vuelve a automático.
+- **Todo `tlp start` deshace el perfil**, incluido el del cambio Normal/Ahorro. El helper anota el
+  perfil en `/run/gigishell-tlp-perfil` y borra la anotación antes de cada `tlp start`; el shell compara
+  lo deseado con la anotación y lo vuelve a imponer. La misma comparación recupera el modo AC huérfano
+  de un AGS que murió jugando.
+- **Orden de las suscripciones:** `initTlpAuto()` antes que `initTlpPerfil()`, para que la configuración
+  vaya primero. Con el helper ocupado ninguno decide: `tlpMode` aún no dice lo que va a haber.
+- **Un cambio que falla no se reintenta** hasta que cambie el motivo; reintentar al quedar libre el
+  helper sería un bucle de notificaciones. Con un helper antiguo instalado falla así: hay que volver a
+  ejecutar `install.sh`.
+- **`ahorro.conf` lleva líneas `_ON_SAV`.** Con SAV activo TLP lee esas claves y sus valores de fábrica
+  ahorran menos que los `_ON_BAT` (PCIe `default` frente a `powersupersave`, APM de disco 128 frente a 1)
+  o no heredan nada (`CPU_MAX_PERF`). Al tocar un `_ON_BAT` de ese fichero, revisa su pareja.
+
+**Modo gaming y modo ahorro se excluyen.** Con el botón de gaming activo `powerSaveActive` es falso
+aunque la batería esté baja, y el ahorro forzado se apaga y no vuelve al salir; activar el ahorro a mano
+apaga el modo gaming. Al activar, TLP va antes que el registro de GameMode; al apagar, se suelta el
+registro y después TLP. Dos límites: un juego lanzado con `gamemoderun` sin pulsar el botón no apaga el
+ahorro, y `battery-monitor.sh` sigue avisando por umbral sin saber del modo gaming.
 
 La pastilla de Quick Settings en la barra muestra los iconos de ahorro y GameMode cuando
 están activos, antes de Wake up y Bluetooth, con los títulos «Modo ahorro» y «Modo gaming»
