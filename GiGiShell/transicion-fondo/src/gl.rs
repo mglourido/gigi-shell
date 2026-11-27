@@ -4,6 +4,7 @@
 
 use crate::fallo::Fallo;
 use crate::mapa::Mapa;
+use crate::perfil::{self, MapasPerfil};
 use glow::HasContext;
 use image::RgbImage;
 use khronos_egl as egl;
@@ -13,7 +14,7 @@ use wayland_client::{protocol::wl_surface::WlSurface, Proxy};
 use wayland_egl::WlEglSurface;
 
 const VERT: &str = include_str!("pantalla.vert");
-const FRAG: &str = include_str!("contagio.frag");
+const FRAG: &str = include_str!("transicion.frag");
 const GLOW: f32 = 0.9;
 
 /// Las imágenes van en `Arc`: dos salidas del mismo tamaño que muestran lo mismo comparten el búfer
@@ -21,7 +22,18 @@ const GLOW: f32 = 0.9;
 pub struct Carga {
     pub viejo: Arc<RgbImage>,
     pub nuevo: Arc<RgbImage>,
-    pub mapa: Mapa,
+    pub mapas: Mapas,
+}
+
+pub enum Mapas {
+    Contagio(Mapa),
+    Perfil(Arc<MapasPerfil>),
+}
+
+/// Lo que es igual en todas las salidas de un cambio.
+pub struct Colores {
+    pub brasa: [f32; 3],
+    pub tinta: [f32; 3],
 }
 
 pub struct Lienzo {
@@ -30,11 +42,17 @@ pub struct Lienzo {
     ancho: i32,
     alto: i32,
     texturas: [glow::Texture; 4],
-    celdas: (f32, f32),
+    modo: i32,
+    tam_mapa: (f32, f32),
+    recorte: [f32; 4],
 }
 
 struct Uniformes {
-    celdas: Option<glow::UniformLocation>,
+    modo: Option<glow::UniformLocation>,
+    tam_mapa: Option<glow::UniformLocation>,
+    pantalla: Option<glow::UniformLocation>,
+    recorte: Option<glow::UniformLocation>,
+    tinta: Option<glow::UniformLocation>,
     t: Option<glow::UniformLocation>,
     fade: Option<glow::UniformLocation>,
     glow: Option<glow::UniformLocation>,
@@ -117,7 +135,11 @@ impl Gl {
             gl.uniform_1_i32(gl.get_uniform_location(p, nombre).as_ref(), i as i32);
         }
         let u = Uniformes {
-            celdas: gl.get_uniform_location(p, "celdas"),
+            modo: gl.get_uniform_location(p, "modo"),
+            tam_mapa: gl.get_uniform_location(p, "tamMapa"),
+            pantalla: gl.get_uniform_location(p, "pantalla"),
+            recorte: gl.get_uniform_location(p, "recorte"),
+            tinta: gl.get_uniform_location(p, "tinta"),
             t: gl.get_uniform_location(p, "t"),
             fade: gl.get_uniform_location(p, "fade"),
             glow: gl.get_uniform_location(p, "glow"),
@@ -154,20 +176,35 @@ impl Gl {
             .make_current(self.display, Some(superficie), Some(superficie), Some(self.contexto))
             .map_err(|e| Fallo::Error(format!("eglMakeCurrent: {e}")))?;
         self.egl.swap_interval(self.display, 0).map_err(|e| Fallo::Error(format!("eglSwapInterval: {e}")))?;
-        let (mw, mh) = (carga.mapa.ancho as i32, carga.mapa.alto as i32);
-        let texturas = unsafe {
-            [
-                self.textura(glow::RGB8, ancho, alto, glow::RGB, glow::UNSIGNED_BYTE, carga.viejo.as_raw(), glow::LINEAR)?,
-                self.textura(glow::RGB8, ancho, alto, glow::RGB, glow::UNSIGNED_BYTE, carga.nuevo.as_raw(), glow::LINEAR)?,
-                self.textura(glow::R32F, mw, mh, glow::RED, glow::FLOAT, bytes(&carga.mapa.llegada), glow::NEAREST)?,
-                self.textura(glow::R16F, mw, mh, glow::RED, glow::FLOAT, bytes(&carga.mapa.liso), glow::LINEAR)?,
-            ]
+        let rgb = |img: &RgbImage, filtro: u32| unsafe {
+            self.textura(glow::RGB8, img.width() as i32, img.height() as i32, glow::RGB, glow::UNSIGNED_BYTE, img.as_raw(), filtro)
         };
-        Ok(Lienzo { _ventana: ventana, superficie, ancho, alto, texturas, celdas: (mw as f32, mh as f32) })
+        // `viejo` puede ser un píxel negro (arranque): se sube con su propio tamaño.
+        let (viejo, nuevo) = (rgb(&carga.viejo, glow::LINEAR)?, rgb(&carga.nuevo, glow::LINEAR)?);
+        let (texturas, modo, tam_mapa, recorte) = match &carga.mapas {
+            Mapas::Contagio(m) => {
+                let (mw, mh) = (m.ancho as i32, m.alto as i32);
+                let t = unsafe {
+                    [
+                        viejo,
+                        nuevo,
+                        self.textura(glow::R32F, mw, mh, glow::RED, glow::FLOAT, bytes(&m.llegada), glow::NEAREST)?,
+                        self.textura(glow::R16F, mw, mh, glow::RED, glow::FLOAT, bytes(&m.liso), glow::LINEAR)?,
+                    ]
+                };
+                (t, 0, (mw as f32, mh as f32), [0.0, 0.0, 1.0, 1.0])
+            }
+            Mapas::Perfil(p) => {
+                let (mw, mh) = p.campo.dimensions();
+                let t = [viejo, nuevo, rgb(&p.campo, glow::LINEAR)?, rgb(&p.linea, glow::LINEAR)?];
+                (t, 1, (mw as f32, mh as f32), perfil::recorte((mw, mh), (ancho as u32, alto as u32)))
+            }
+        };
+        Ok(Lienzo { _ventana: ventana, superficie, ancho, alto, texturas, modo, tam_mapa, recorte })
     }
 
     /// Dibuja y hace swap (que es el commit). El `frame` hay que pedirlo ANTES de llamar a esto.
-    pub fn dibujar(&self, l: &Lienzo, t: f32, fade: f32, semilla: f32, brasa: [f32; 3]) -> Result<(), Fallo> {
+    pub fn dibujar(&self, l: &Lienzo, t: f32, fade: f32, semilla: f32, colores: &Colores) -> Result<(), Fallo> {
         self.egl
             .make_current(self.display, Some(l.superficie), Some(l.superficie), Some(self.contexto))
             .map_err(|e| Fallo::Error(format!("eglMakeCurrent: {e}")))?;
@@ -180,12 +217,19 @@ impl Gl {
                 gl.active_texture(glow::TEXTURE0 + i as u32);
                 gl.bind_texture(glow::TEXTURE_2D, Some(*tex));
             }
-            gl.uniform_2_f32(self.u.celdas.as_ref(), l.celdas.0, l.celdas.1);
+            gl.uniform_1_i32(self.u.modo.as_ref(), l.modo);
+            gl.uniform_2_f32(self.u.tam_mapa.as_ref(), l.tam_mapa.0, l.tam_mapa.1);
+            gl.uniform_2_f32(self.u.pantalla.as_ref(), l.ancho as f32, l.alto as f32);
+            let r = l.recorte;
+            gl.uniform_4_f32(self.u.recorte.as_ref(), r[0], r[1], r[2], r[3]);
+            let k = colores.tinta;
+            gl.uniform_3_f32(self.u.tinta.as_ref(), k[0], k[1], k[2]);
             gl.uniform_1_f32(self.u.t.as_ref(), t);
             gl.uniform_1_f32(self.u.fade.as_ref(), fade);
             gl.uniform_1_f32(self.u.glow.as_ref(), GLOW);
             gl.uniform_1_f32(self.u.semilla.as_ref(), semilla);
-            gl.uniform_3_f32(self.u.brasa.as_ref(), brasa[0], brasa[1], brasa[2]);
+            let b = colores.brasa;
+            gl.uniform_3_f32(self.u.brasa.as_ref(), b[0], b[1], b[2]);
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
         }
         self.egl.swap_buffers(self.display, l.superficie).map_err(|e| Fallo::Error(format!("eglSwapBuffers: {e}")))

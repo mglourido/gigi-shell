@@ -1,8 +1,12 @@
-//! Transición «contagio» entre fondos de escritorio, dibujada encima de awww. Vive solo lo que
-//! dura un cambio (~1,3 s). Diseño: docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md
+//! Transiciones «contagio» y «perfil» entre fondos de escritorio, dibujadas encima de awww. Vive
+//! solo lo que dura un cambio (~1–1,5 s). Diseño: docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md
 //!
-//!   gigishell-transicion-fondo --nuevo RUTA   anima de lo que muestra awww a RUTA
-//!   gigishell-transicion-fondo --comprobar    ¿hay layer-shell y EGL/GLES 3? (preflight)
+//!   gigishell-transicion-fondo --nuevo RUTA                 anima de lo que muestra awww a RUTA
+//!   gigishell-transicion-fondo --nuevo RUTA --desde-negro   arranque: anima desde negro
+//!   gigishell-transicion-fondo --comprobar                  ¿hay layer-shell y EGL/GLES 3? (preflight)
+//!
+//! Perfil si RUTA tiene sus mapas en caché (los prepara perfil.py desde Ajustes > Wallpapers) y no
+//! está en la lista de exclusión; contagio en cualquier otro caso.
 //!
 //! Códigos de salida: 0 completada (awww ya muestra RUTA) · 1 fallo (wallpaper.sh aplica el
 //! fundido de awww) · 2 uso incorrecto · 3 el compositor no ofrece layer-shell o no hay EGL.
@@ -14,16 +18,19 @@ mod fallo;
 mod gl;
 mod imagenes;
 mod mapa;
+mod perfil;
 mod wayland;
 
 use fallo::Fallo;
+use gl::Mapas;
+use image::RgbImage;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const USO: &str = "uso: gigishell-transicion-fondo --nuevo RUTA\n       gigishell-transicion-fondo --comprobar";
+const USO: &str = "uso: gigishell-transicion-fondo --nuevo RUTA [--desde-negro]\n       gigishell-transicion-fondo --comprobar";
 /// Si cargar (awww + Wayland + decodificar + mapas + GL) tarda más, no se enseña nada y se sale
 /// con 1: el fondo tiene que cambiar ya, aunque sea con el fundido de awww. Lo vigila un hilo
 /// aparte porque lo que se cuelga (awww, un roundtrip, una decodificación) no vuelve a mirar el reloj.
@@ -36,10 +43,12 @@ fn main() -> ExitCode {
     let mut argumentos = std::env::args().skip(1);
     let mut nuevo: Option<PathBuf> = None;
     let mut comprobar = false;
+    let mut desde_negro = false;
     while let Some(a) = argumentos.next() {
         match a.as_str() {
             "--nuevo" => nuevo = argumentos.next().map(PathBuf::from),
             "--comprobar" => comprobar = true,
+            "--desde-negro" => desde_negro = true,
             _ => nuevo = None,
         }
     }
@@ -47,7 +56,7 @@ fn main() -> ExitCode {
         comprobar_soporte()
     } else {
         match nuevo {
-            Some(n) if n.is_file() => ejecutar(&n),
+            Some(n) if n.is_file() => ejecutar(&n, desde_negro),
             Some(n) => Err(Fallo::Error(format!("no existe: {}", n.display()))),
             None => Err(Fallo::Uso(USO.into())),
         }
@@ -79,22 +88,27 @@ fn vigilar_carga(cargado: Arc<AtomicBool>) {
     });
 }
 
-fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
+fn ejecutar(nuevo: &Path, desde_negro: bool) -> Result<(), Fallo> {
     let cargado = Arc::new(AtomicBool::new(false));
     vigilar_carga(cargado.clone());
     let en_awww = awww::consultar()?;
     let mut w = wayland::Wayland::conectar()?;
 
-    // Solo se animan las salidas en las que awww enseña una imagen que sigue existiendo.
-    let objetivos: Vec<(usize, PathBuf)> = w
+    // Solo se animan las salidas en las que awww enseña una imagen que sigue existiendo. Al arrancar
+    // awww aún no enseña nada (negro): se animan todas las que conoce, desde negro.
+    let objetivos: Vec<(usize, Option<PathBuf>)> = w
         .estado
         .salidas
         .iter()
         .enumerate()
         .filter_map(|(i, s)| {
             let nombre = s.nombre.as_ref()?;
-            let viejo = en_awww.iter().find(|a| &a.nombre == nombre)?.imagen.clone()?;
-            viejo.is_file().then_some((i, viejo))
+            let en_salida = en_awww.iter().find(|a| &a.nombre == nombre)?;
+            if desde_negro {
+                return Some((i, None));
+            }
+            let viejo = en_salida.imagen.clone()?;
+            viejo.is_file().then_some((i, Some(viejo)))
         })
         .collect();
     if objetivos.is_empty() {
@@ -110,8 +124,12 @@ fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
     tamanos_distintos.sort_unstable();
     tamanos_distintos.dedup();
     let mut grupos: Vec<(&Path, Vec<(u32, u32)>)> = Vec::new();
-    let mut grupo_de: Vec<usize> = Vec::with_capacity(objetivos.len());
+    let mut grupo_de: Vec<Option<usize>> = Vec::with_capacity(objetivos.len());
     for ((_, ruta), &tam) in objetivos.iter().zip(&tamanos) {
+        let Some(ruta) = ruta else {
+            grupo_de.push(None);
+            continue;
+        };
         let g = match grupos.iter().position(|(r, _)| *r == ruta.as_path()) {
             Some(g) => g,
             None => {
@@ -122,17 +140,21 @@ fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
         if !grupos[g].1.contains(&tam) {
             grupos[g].1.push(tam);
         }
-        grupo_de.push(g);
+        grupo_de.push(Some(g));
     }
 
     let semilla = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
     let hilo_roto = || Fallo::Error("hilo de carga roto".into());
     // EGL se inicia en este hilo (sus objetos no cambian de hilo) mientras los demás decodifican.
-    let (gl, nuevo_r, viejos_r, mapas_r) = std::thread::scope(|s| {
+    let (gl, nuevo_r, viejos_r, mapas_perfil, mapas_r) = std::thread::scope(|s| {
         let h_nuevo = s.spawn(|| imagenes::abrir_a_tamanos(nuevo, &tamanos_distintos));
         let h_viejos: Vec<_> = grupos.iter().map(|(ruta, tams)| s.spawn(move || imagenes::abrir_a_tamanos(ruta, tams))).collect();
-        // Un mapa por salida (su propia semilla y proporción): barato frente a decodificar.
-        let h_mapas: Vec<_> = tamanos
+        // Los mapas del perfil son dos PNG de ~1280 px: se leen antes de decidir si hacen falta
+        // los del contagio.
+        let mapas_perfil = perfil::buscar(nuevo).map(Arc::new);
+        // Contagio: un mapa por salida (su propia semilla y proporción), barato frente a decodificar.
+        let n_mapas = if mapas_perfil.is_some() { 0 } else { tamanos.len() };
+        let h_mapas: Vec<_> = tamanos[..n_mapas]
             .iter()
             .enumerate()
             .map(|(k, &(ancho, alto))| {
@@ -146,15 +168,24 @@ fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
         let nuevo_r = h_nuevo.join().unwrap_or_else(|_| Err(hilo_roto()));
         let viejos_r: Vec<_> = h_viejos.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(hilo_roto()))).collect();
         let mapas_r: Vec<_> = h_mapas.into_iter().map(|h| h.join().map_err(|_| hilo_roto())).collect();
-        (gl, nuevo_r, viejos_r, mapas_r)
+        (gl, nuevo_r, viejos_r, mapas_perfil, mapas_r)
     });
     let gl = gl?;
     let nuevo_r = nuevo_r?;
     let viejos_r = viejos_r.into_iter().collect::<Result<Vec<_>, _>>()?;
+    let negro = Arc::new(RgbImage::new(1, 1));
+    let mut mapas_r = mapas_r.into_iter();
     let mut cargas = Vec::with_capacity(objetivos.len());
-    for (k, mapa) in mapas_r.into_iter().enumerate() {
-        let tam = tamanos[k];
-        cargas.push(gl::Carga { viejo: viejos_r[grupo_de[k]][&tam].clone(), nuevo: nuevo_r[&tam].clone(), mapa: mapa? });
+    for (k, &tam) in tamanos.iter().enumerate() {
+        let viejo = match grupo_de[k] {
+            Some(g) => viejos_r[g][&tam].clone(),
+            None => negro.clone(),
+        };
+        let mapas = match &mapas_perfil {
+            Some(p) => Mapas::Perfil(p.clone()),
+            None => Mapas::Contagio(mapas_r.next().ok_or_else(hilo_roto)??),
+        };
+        cargas.push(gl::Carga { viejo, nuevo: nuevo_r[&tam].clone(), mapas });
     }
     drop((viejos_r, nuevo_r));
 
@@ -163,6 +194,12 @@ fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
         .unwrap_or_default()
         .join(".cache/gigishell/acento-fondo.json");
     let brasa = brasa::elegir(&cache, nuevo, &cargas[0].nuevo);
+    let colores = gl::Colores { brasa, tinta: brasa::tinta(brasa) };
+    let (nombre_modo, duracion) = match mapas_perfil {
+        Some(_) => ("perfil", animacion::DURACION_PERFIL),
+        None => ("contagio", animacion::DURACION_CONTAGIO),
+    };
+    drop(mapas_perfil);
     let semilla_shader = (semilla % 1000) as f32 / 10.0;
 
     let mut lienzos = Vec::with_capacity(objetivos.len());
@@ -173,7 +210,7 @@ fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
 
     cargado.store(true, Ordering::Release);
     let origen = Instant::now();
-    let mut anim = animacion::Animacion::nueva(0.0);
+    let mut anim = animacion::Animacion::nueva(0.0, duracion);
     let mut relevo: Option<std::process::Child> = None;
     let mut relevo_hecho = false;
     let resultado = (|| -> Result<(), Fallo> {
@@ -197,9 +234,8 @@ fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
             if paso.terminado {
                 if paso.t >= 1.0 && fotogramas > 0 {
                     eprintln!(
-                        "contagio: {fotogramas} fotogramas en {:.2} s ({:.0} fps), el peor de {:.0} ms",
-                        animacion::DURACION,
-                        fotogramas as f64 / animacion::DURACION,
+                        "{nombre_modo}: {fotogramas} fotogramas en {duracion:.2} s ({:.0} fps), el peor de {:.0} ms",
+                        fotogramas as f64 / duracion,
                         peor * 1000.0
                     );
                 }
@@ -213,7 +249,7 @@ fn ejecutar(nuevo: &Path) -> Result<(), Fallo> {
                     continue;
                 }
                 w.pedir_fotograma(*i);
-                gl.dibujar(&lienzos[k], paso.t, paso.fade, semilla_shader, brasa)?;
+                gl.dibujar(&lienzos[k], paso.t, paso.fade, semilla_shader, &colores)?;
                 if k == 0 && paso.t > 0.0 && paso.t < 1.0 {
                     if let Some(u) = ultimo {
                         peor = peor.max(ahora - u);

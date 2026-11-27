@@ -1,0 +1,37 @@
+{
+  "seccion": {
+    "titulo": "Wallpapers"
+  },
+  "perfil": {
+    "titulo": "Transición «perfil»",
+    "explicacion": "Al cambiar a un fondo con personaje, se traza su contorno, se rellena y el resto del fondo sale de él. Los fondos sin preparar, o sin personaje claro, cambian con «contagio». Preparar un fondo recorta su personaje con un modelo de IA: unos 7 segundos y unos 7,5 GB de RAM por fondo, solo la primera vez.",
+    "modelo": "Modelo de recorte",
+    "modeloInstalado": "Instalado (~570 MB en disco).",
+    "modeloNoInstalado": "No instalado. Se descargan ~570 MB.",
+    "instalar": "Instalar",
+    "desinstalar": "Desinstalar",
+    "cache": "Caché de contornos",
+    "cacheUso": "{{usado}} de {{limite}}. Al llenarse se borran los contornos usados hace más tiempo.",
+    "vaciar": "Vaciar",
+    "sinRamActual": "Ahora hay {{disponible}} de RAM libre y preparar un fondo necesita {{necesaria}}. Cierra aplicaciones antes de preparar.",
+    "instalando": "Instalando el modelo…",
+    "desinstalando": "Desinstalando…",
+    "vaciando": "Vaciando la caché…",
+    "preparando": "Preparando {{nombre}} ({{hecho}} de {{total}})…",
+    "avisoSinRam": "Preparación detenida: no hay RAM libre suficiente.",
+    "avisoSinModelo": "Hace falta instalar el modelo de recorte.",
+    "avisoError": "Algo falló. El detalle está en el registro de AGS."
+  },
+  "fondos": {
+    "titulo": "Fondos",
+    "prepararPendientes": "Preparar pendientes",
+    "detener": "Detener",
+    "vacia": "No hay fondos en la carpeta Wallpapers.",
+    "estadoPerfil": "Perfil",
+    "estadoContagio": "Contagio (sin personaje)",
+    "estadoPendiente": "Sin preparar",
+    "estadoPreparando": "Preparando…",
+    "preparar": "Preparar",
+    "usar": "Usar el perfil con este fondo"
+  }
+}

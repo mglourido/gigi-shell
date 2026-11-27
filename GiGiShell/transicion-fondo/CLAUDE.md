@@ -2,10 +2,40 @@
 
 Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUDE.md)).
 
-`transicion-fondo/` (binario Rust `gigishell-transicion-fondo`): la transición «contagio» entre
-fondos, portada de pocket-dots. Vive solo lo que dura un cambio (~1,3 s); la lanza
-`hypr/scripts/wallpaper.sh` en los cambios con la sesión en marcha. Diseño en
-`docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md`.
+`transicion-fondo/` (binario Rust `gigishell-transicion-fondo`): las transiciones «contagio» y
+«perfil» entre fondos, portadas de pocket-dots (`wallfx`). Vive solo lo que dura un cambio
+(~1–1,5 s); la lanza `hypr/scripts/wallpaper.sh` en cada cambio, también al arrancar (desde negro).
+Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md`.
+
+## Perfil
+
+- **Qué es:** con un fondo que tiene personaje, la capa traza su contorno con una línea en la
+  `tinta` (brasa aclarada a l = 0,9), lo rellena y el resto del fondo sale de él (1,2 s; contagio,
+  0,8 s). Un solo shader, `src/transicion.frag`, con `modo` 0/1.
+- **El binario NO recorta nada.** Lee dos PNG de `~/.cache/gigishell/transicion-perfil/<clave>`
+  (`-campo.png`, `-linea.png`, en el espacio de la imagen entera; el shader los recorta con
+  `recorte`, el mismo cubrir-centrado de awww) y una marca `<clave>.json` con `ok`. Sin mapas,
+  contagio y sin esperar. La clave es FNV-1a de «ruta real|tamaño|mtime» y la calculan **igual**
+  `perfil.py` (`clave()`) y `src/perfil.rs` (`clave()`): si cambias una, cambia la otra.
+- **Los prepara `perfil.py`, y SOLO cuando el usuario lo pide** desde Ajustes > Wallpapers
+  (`ags/servicios/fondos/perfilTransicion.ts`). Nada lo lanza en segundo plano a propósito: el
+  recorte es BiRefNet (el modelo de pocket-dots) y pide **~7,5 GB de RAM durante ~7 s** por fondo.
+  Medido: onnxruntime sin arena, 6,7 GB; OpenVINO en CPU, 5 GB y el doble de tiempo; ISNet, 1 GB y
+  1 s pero se quedó con la pancarta de `gojo.png` y dejó fuera el cuerpo. El modelo tiene la entrada
+  fija a 1024², así que bajar la resolución no es opción. `preparar` se niega sin 9 GB disponibles.
+- **Sin rembg**: el venv (`~/.local/share/gigishell/perfil/`, ~570 MB con el modelo) solo lleva
+  onnxruntime, opencv-headless, numpy y pillow. El preprocesado copia el de rembg 2.0.88
+  (`BaseSession.normalize` + `BiRefNetSessionGeneral.predict`), y el modelo se baja de la misma URL
+  con su md5.
+- **Caché con tope de 100 MB** (`LIMITE_CACHE`): ~2,5 MB por fondo con personaje; los demás solo
+  dejan la marca. Se poda por fecha de la marca y **el binario la renueva al usarla**, así que se va
+  primero lo que hace más que no se usa (probado con el tope a 3 MB).
+- **Lista de exclusión** `~/.config/gigishell/fondos-sin-perfil.txt` (un nombre de archivo por
+  línea): el modelo encuentra ALGO en casi cualquier imagen (la aurora de `aurora_borealis.png`) y
+  perfilarlo parece un error. La lee el binario en cada cambio; la escribe `perfil.py usar` desde el
+  interruptor de cada fila. Solo decide el USO: `preparar` prepara igual.
+
+## Contagio y lo común
 
 - **awww sigue siendo el fondo.** La capa solo tapa durante el cambio: fundido de entrada sobre el
   fondo viejo (invisible: es la misma imagen), `awww img --transition-type none` por debajo, el
@@ -49,7 +79,9 @@ fondos, portada de pocket-dots. Vive solo lo que dura un cambio (~1,3 s); la lan
 - **Regla de capa `transicion-fondo-sin-anim`** (`hypr/gigishell/reglas.lua`, `animation = "none"`):
   sin ella Hyprland aplica `layersIn`/`fadeLayersIn` (~180 ms) a la capa nueva y, cuando awww
   cambia a los 130 ms, aún no es del todo opaca: un destello leve del fondo nuevo.
-- **El modo arranque no lo usa**: no hay fondo viejo; sigue con `grow` de awww.
+- **Arranque: `--desde-negro`.** awww acaba de arrancar y enseña `color: 000000`, así que no hay
+  imagen de la que partir: el «viejo» es una textura de 1×1 negra y se animan todas las salidas
+  que awww conoce. Si el binario falla, `wallpaper.sh` cae al `grow` de awww de siempre.
 - **Medidas (eDP-1, 1920×1200 físicos):** carga 331–387 ms (awww query + Wayland + decodificar +
   redimensionar + mapas + EGL); 61 fps y peor fotograma 18–22 ms (medido con la duración original de 1,8 s; hoy dura 0,8 s);
   `wallpaper.sh` entero ~2,5 s con 1,8 s (~1,5 s hoy); sin binario, el fundido de awww deja el script en ~0,12 s. RSS

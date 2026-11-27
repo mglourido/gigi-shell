@@ -17,6 +17,7 @@ import SeccionDiseno from "../personalizacion/SeccionDiseno"
 import SeccionFuncionesShell from "../personalizacion/SeccionFuncionesShell"
 import SeccionSeguridad from "../seguridad/SeccionSeguridad"
 import SeccionSistema from "../sistema/SeccionSistema"
+import SeccionWallpapers from "../wallpapers/SeccionWallpapers"
 import protegido from "../componentes/protegido"
 import { camaras } from "../../../servicios/camara/dispositivos"
 import { estadoCamara } from "../../../servicios/camara/persistencia"
@@ -25,10 +26,11 @@ import textos from "../../../textos/ajustes/general.json" with { type: "json" }
 // El rótulo de Cámara vive con el resto de sus textos y no en `general.json`:
 // es una sección nueva y así todo su idioma cae en un solo fichero.
 import textosCamara from "../../../textos/ajustes/camara.json" with { type: "json" }
+import textosWallpapers from "../../../textos/ajustes/wallpapers.json" with { type: "json" }
 
 export type IdSeccion =
   | "account" | "language" | "datetime" | "location"
-  | "display" | "diseno" | "comportamiento"
+  | "display" | "diseno" | "wallpapers" | "comportamiento"
   | "mouse" | "touchpad" | "keyboard" | "printers" | "camera"
   | "energy" | "games" | "orion" | "clipboard"
   | "startup" | "defaultApps"
@@ -86,6 +88,7 @@ export const SECCIONES_POR_ID: Record<IdSeccion, SeccionNavegacion> = {
   location: { id: "location", label: textos.secciones.ubicacion, icon: "󰍎" },
   display: { id: "display", label: textos.secciones.pantalla, icon: "󰍹" },
   diseno: { id: "diseno", label: textos.secciones.diseno, icon: "󰏘" },
+  wallpapers: { id: "wallpapers", label: textosWallpapers.seccion.titulo, icon: "󰸉" },
   comportamiento: { id: "comportamiento", label: textos.secciones.comportamiento, icon: "󰍜" },
   mouse: { id: "mouse", label: textos.secciones.ratonPuntero, icon: "󰍽" },
   touchpad: { id: "touchpad", label: textos.secciones.touchpad, icon: "󰟸" },
@@ -114,6 +117,7 @@ export const ITEMS_NAVEGACION: ItemNavegacion[] = [
   { id: "general", label: textos.grupos.general, icon: "󰗊", hijos: ["language", "datetime", "location"] },
   { id: "controles", label: textos.grupos.controles, icon: "󰍽", hijos: ["mouse", "keyboard", "touchpad"] },
   SECCIONES_POR_ID.diseno,
+  SECCIONES_POR_ID.wallpapers,
   SECCIONES_POR_ID.comportamiento,
   { id: "dispositivos", label: textos.grupos.dispositivos, icon: "󰍹", hijos: ["display", "printers", "camera"] },
   SECCIONES_POR_ID.energy,
@@ -135,6 +139,7 @@ const FABRICAS_SECCION: Record<IdSeccion, () => unknown> = {
   location: () => <SeccionFechaIdioma vista="ubicacion" />,
   display: () => <SeccionPantalla />,
   diseno: () => <SeccionDiseno />,
+  wallpapers: () => <SeccionWallpapers />,
   comportamiento: () => <SeccionComportamiento />,
   mouse: () => <SeccionDispositivos vista="raton" />,
   touchpad: () => <SeccionDispositivos vista="touchpad" />,
