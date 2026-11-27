@@ -83,7 +83,14 @@ hl.on("hyprland.start", function()
   -- quitar los paneles enteros —imports y construcción— solo baja a ~830 ms,
   -- porque ya se construyen después de la barra. La parte cara no es código
   -- nuestro: es el driver.
-  hl.exec_cmd("awww-daemon")
+  --
+  -- `clear-cache` antes del daemon es para que arranque EN NEGRO y el fondo de la
+  -- sesión aparezca sobre él. Con la caché, awww-daemon repone solo el último
+  -- fondo y la entrada se ve como un cambio entre dos fotos (o no se ve, si toca
+  -- la misma). No vale `--no-cache`: apagaría también la reposición del fondo al
+  -- conectar un monitor en caliente. La caché se rehace con el primer `awww img`.
+  -- Va con `;` para que un fallo al limpiar no deje la sesión sin daemon.
+  hl.exec_cmd("awww clear-cache; exec awww-daemon")
   hl.exec_cmd("~/.config/hypr/scripts/wallpaper.sh")
 
   -- Antes esto era `pkill …; sleep 0.3; ags run`, con el sleep INCONDICIONAL: se
