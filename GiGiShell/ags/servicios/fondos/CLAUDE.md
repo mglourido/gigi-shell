@@ -102,3 +102,11 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     nada — así los resultados de esos no cambian ni un dígito. El `convert("RGB")` **va antes del
     `thumbnail`** a propósito: reducir en modo P resamplea índices con NEAREST y cambia los colores
     que se miden.
+- `servicios/fondos/perfilTransicion.ts` — **la mitad AGS de la transición «perfil»**
+  (`transicion-fondo/CLAUDE.md`): le da órdenes a `transicion-fondo/perfil.py` desde Ajustes >
+  Wallpapers (`modulos/ajustes/wallpapers/SeccionWallpapers.tsx`). **Nunca prepara nada sola**: el
+  recorte pide ~7,5 GB de RAM, así que solo lo lanza el usuario. El trabajo en curso vive en el
+  módulo y no en la sección, para que cerrar Ajustes a mitad de una tanda no pierda el progreso; la
+  tanda va fondo a fondo y «Detener» corta entre dos. Sin temporizadores: el estado se relee al
+  abrir la sección y al acabar cada orden. Los fallos se distinguen por una marca en stderr
+  (`perfil:sin-ram`, `perfil:sin-modelo`), porque `execAsync` no entrega el código de salida.

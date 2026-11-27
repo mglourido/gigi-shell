@@ -59,6 +59,13 @@ pub fn levantar(rgb: [f32; 3]) -> [f32; 3] {
     hsl_a_rgb(h, s.max(0.55), l.clamp(0.62, 0.82))
 }
 
+/// La línea del perfil: el tono más claro de la paleta en pocket-dots. Aquí solo hay acentos, así
+/// que es la brasa aclarada y algo apagada: tiene que leerse tranquila, no encendida.
+pub fn tinta(brasa: [f32; 3]) -> [f32; 3] {
+    let (h, s, _) = rgb_a_hsl(brasa);
+    hsl_a_rgb(h, s.min(0.6), 0.9)
+}
+
 pub fn desde_cache(json: &str, ruta: &str) -> Option<[f32; 3]> {
     let valor: serde_json::Value = serde_json::from_str(json).ok()?;
     valor
@@ -127,6 +134,12 @@ mod tests {
     fn levantar_baja_un_casi_blanco() {
         let (_, _, l) = rgb_a_hsl(levantar([0.95, 0.9, 0.9]));
         assert!((l - 0.82).abs() < 1e-3);
+    }
+
+    #[test]
+    fn tinta_clara_y_apagada() {
+        let (_, s, l) = rgb_a_hsl(tinta(levantar([0.8, 0.1, 0.1])));
+        assert!((l - 0.9).abs() < 1e-3 && s <= 0.6 + 1e-3);
     }
 
     #[test]

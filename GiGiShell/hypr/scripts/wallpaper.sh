@@ -79,22 +79,22 @@ save_current() {
     fi
 }
 
-# Efecto de awww: con la sesión en marcha es solo el RESPALDO de la transición «contagio»
-# (gigishell-transicion-fondo); el modo arranque pone el suyo y no usa el binario, porque al
-# arrancar no hay fondo viejo del que partir.
+# Efecto de awww: es solo el RESPALDO de la transición del binario (gigishell-transicion-fondo,
+# «contagio» o «perfil»). El modo arranque cambia los dos: el binario parte de negro, porque no hay
+# fondo viejo, y el respaldo es el `grow` de awww.
 TRANSICION=(--transition-type fade --transition-duration 0.5)
-CONTAGIO=1
+TRANSICION_ARGS=()
 TRANSICION_BIN="$HOME/.local/bin/gigishell-transicion-fondo"
 
-# La transición «contagio» (ver transicion-fondo/CLAUDE.md). Devuelve 0 si el fondo quedó puesto.
+# La transición del binario (ver transicion-fondo/CLAUDE.md). Devuelve 0 si el fondo quedó puesto.
 # ⚠️ Se mata la anterior con `pkill -f` y la ruta, NO con `pkill -x`: el nombre del proceso (comm)
 # se trunca a 15 caracteres («gigishell-trans») y `-x` con el nombre entero no casa nunca.
 # 143 es SIGTERM: otra llamada la reemplazó y esa se encarga del fondo.
-contagio() {
+transicion() {
     [[ -x "$TRANSICION_BIN" ]] || return 1
     pkill -f -- "$TRANSICION_BIN " 2>/dev/null
     local rc=0
-    "$TRANSICION_BIN" --nuevo "$1" || rc=$?
+    "$TRANSICION_BIN" --nuevo "$1" "${TRANSICION_ARGS[@]}" || rc=$?
     [[ $rc -eq 0 || $rc -eq 143 ]]
 }
 
@@ -104,7 +104,7 @@ apply() {
     # Primero el estado: AGS recalcula el acento mientras corre la animación, y todo el
     # escritorio cambia a la vez.
     save_current "$wp" "$grupo"
-    [[ "$CONTAGIO" == 1 ]] && contagio "$wp" && return 0
+    transicion "$wp" && return 0
     awww img "$wp" \
         "${TRANSICION[@]}" \
         --transition-fps 60 \
@@ -151,8 +151,8 @@ case "$1" in
         [[ -n "$2" ]] && seleccionar_y_aplicar grupo "$2"
         ;;
     "")
-        # Modo arranque: el fondo se abre en círculo desde el centro, sobre negro.
-        CONTAGIO=0
+        # Modo arranque: la transición sale de negro; si falla, awww abre el fondo en círculo.
+        TRANSICION_ARGS=(--desde-negro)
         TRANSICION=(--transition-type grow --transition-pos center --transition-duration 1.5)
         esperar_daemon
         seleccionar_y_aplicar boot || apply "$(pick_random_plano)" ""
