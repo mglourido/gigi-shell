@@ -41,6 +41,13 @@ NEAR_MARGIN=15   # within this many degrees of WARN_TEMP → poll faster
 POLL_IDLE=60     # comfortably cool — most of the time
 POLL_ACTIVE=15   # getting close to WARN_TEMP — more responsive
 
+# Esperas alineadas al reloj (lib/espera.sh): despierta en los múltiplos de su
+# periodo, a la vez que el resto de monitores, y sin fork de `sleep`. Sin la
+# librería, el `sleep` de siempre: peor sincronizado, pero sigue vigilando.
+# shellcheck source=lib/espera.sh
+source "$HOME/.config/hypr/scripts/lib/espera.sh" 2>/dev/null \
+    || esperar_alineado() { sleep "$1"; }
+
 cpu_alerted=false
 gpu_alerted=false
 
@@ -174,8 +181,8 @@ while true; do
     fi
 
     if (( cpu_temp >= WARN_TEMP - NEAR_MARGIN || gpu_temp >= WARN_TEMP - NEAR_MARGIN )); then
-        sleep "$POLL_ACTIVE"
+        esperar_alineado "$POLL_ACTIVE"
     else
-        sleep "$POLL_IDLE"
+        esperar_alineado "$POLL_IDLE"
     fi
 done

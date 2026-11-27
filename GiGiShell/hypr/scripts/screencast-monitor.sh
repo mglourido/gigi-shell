@@ -26,6 +26,15 @@ GRABADORES=(wf-recorder gpu-screen-recorder wl-screenrec obs)
 INTERVALO=3       # segundos entre sondeos de grabadores
 ESPERA_EVENTOS=0.3 # calma tras un evento de PipeWire antes de recalcular
 
+# Esperas alineadas al reloj (lib/espera.sh): el sondeo de grabadores cae en los
+# múltiplos de INTERVALO, a la vez que el resto de monitores y el tic de AGS, en
+# vez de en una fase propia. Sin la librería, plazos fijos sin alinear.
+# shellcheck source=lib/espera.sh
+if ! source "$HOME/.config/hypr/scripts/lib/espera.sh" 2>/dev/null; then
+    esperar_alineado() { sleep "$1"; }
+    segundos_hasta_alineado() { espera_alineada=$1; }
+fi
+
 # jq construye el JSON (escapa bien los nombres); pw-dump es la fuente del estado.
 command -v jq      >/dev/null 2>&1 || { echo "[screencast-monitor] falta jq" >&2; exit 0; }
 command -v pw-dump >/dev/null 2>&1 || { echo "[screencast-monitor] falta pw-dump" >&2; exit 0; }
@@ -278,33 +287,36 @@ emitir
 if ! command -v pw-mon >/dev/null 2>&1; then
     # Sin pw-mon degradamos a un único sondeo combinado: peor, pero funcional.
     while :; do
-        sleep "$INTERVALO"
+        esperar_alineado "$INTERVALO"
         estado_portal=$(fuentes_portal)
         fuentes_grabadores
         emitir
     done
 fi
 
-proxima_revision_grabadores=$((SECONDS + INTERVALO))
+# El plazo de cada `read` se recalcula hasta el PRÓXIMO múltiplo de INTERVALO, así
+# que un evento de PipeWire no corre la fase del sondeo. `bloque` (epoch/INTERVALO)
+# evita la inanición: si los eventos llegan más seguido que INTERVALO, el `read`
+# nunca agotaría su plazo, y al cambiar de bloque se sondea igualmente.
+printf -v ahora '%(%s)T' -1
+bloque_revisado=$(( ahora / INTERVALO ))
 while :; do
-    ahora=$SECONDS
-    if (( ahora >= proxima_revision_grabadores )); then
-        actualizar_grabadores
-        proxima_revision_grabadores=$((SECONDS + INTERVALO))
-        continue
-    fi
-
-    segundos_espera=$((proxima_revision_grabadores - ahora))
-    if IFS= read -r -t "$segundos_espera" -u "$fd_eventos_pipewire" _evento; then
+    segundos_hasta_alineado "$INTERVALO"
+    if IFS= read -r -t "$espera_alineada" -u "$fd_eventos_pipewire" _evento; then
         # Debounce real: cada señal reinicia el plazo; se recalcula una sola vez
         # cuando pasan ESPERA_EVENTOS segundos sin otro evento de vídeo.
         while IFS= read -r -t "$ESPERA_EVENTOS" -u "$fd_eventos_pipewire" _evento; do :; done
         actualizar_portal
-    elif ! kill -0 "$pid_eventos_pipewire" 2>/dev/null; then
+    elif (( $? <= 128 )) && ! kill -0 "$pid_eventos_pipewire" 2>/dev/null; then
         # Si PipeWire se reinicia, no dejamos morir el indicador: sincronizamos
         # el estado, recogemos el coproceso anterior y volvemos a suscribirnos.
         wait "$pid_eventos_pipewire" 2>/dev/null
         actualizar_portal
         iniciar_monitor_pipewire
+    fi
+    printf -v ahora '%(%s)T' -1
+    if (( ahora / INTERVALO != bloque_revisado )); then
+        bloque_revisado=$(( ahora / INTERVALO ))
+        actualizar_grabadores
     fi
 done

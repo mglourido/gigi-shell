@@ -76,6 +76,13 @@ Puntos que conviene recordar sin abrir el documento:
   `hypr/scripts/pedir-ags.sh`**: `ags request` solo falla con AGS caído, espera sin límite con AGS
   congelado, y `unknown request` o `error: …` salen con código 0, así que un `||` no los ve. Límite:
   al agotarse los 2 s, AGS aún puede atender el request cuando se descongele.
+- **Un monitor que sondea no usa `sleep N`: usa `esperar_alineado N` de `scripts/lib/espera.sh`.**
+  Despierta en los múltiplos de N del reloj de pared (con microsegundos, vía `EPOCHREALTIME`), así
+  que todos los periodos que dividen a 60 caen juntos en el segundo :00, a la vez que el tic
+  compartido de AGS (`ags/servicios/sistema/reloj.ts`); y espera con un `read -t` builtin, sin
+  fork. Medido: RAM, temperatura, batería, screencast y AGS despertando en el mismo :00.0. Con
+  `sleep`, cada uno contaba desde su arranque y despertaba la CPU en su propia fase del minuto. En
+  AGS, lo equivalente es colgarse de `ticReloj` en vez de un `timeout_add_seconds(60)` propio.
 - **Editar un `*-monitor.sh` no afecta al que ya está corriendo**: hace falta `pkill -f
   <script>` + relanzarlo, o `hyprctl reload full-reset` (que sí re-ejecuta el autostart; un
   `hyprctl reload` normal no).

@@ -20,6 +20,7 @@ import {
 } from "../../estado/shell"
 import AstalHyprland from "gi://AstalHyprland"
 import { hayJuegosAbiertos, revisionVentanas } from "../juegos/registro"
+import { ticReloj } from "../sistema/reloj"
 import { algunaVentanaCoincide } from "../ventanas/coincidenciaClases"
 import { pausaLuzNocturnaApps, pausaLuzNocturnaJuegos } from "../../modulos/ajustes/preferences"
 
@@ -761,8 +762,13 @@ export function initDisplayService() {
   if (g.vrrMode !== 0) execAsync(["hyprctl", "eval", `hl.config({ misc = { vrr = ${g.vrrMode} } })`]).catch(() => {})
   if (g.allowTearing) execAsync(["hyprctl", "eval", "hl.config({ general = { allow_tearing = true } })"]).catch(() => {})
 
-  // Repaso cada 60 s: aplica los disparos del horario que hayan llegado (temp y brillo)
-  GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => { applyRules(); return GLib.SOURCE_CONTINUE })
+  // Repaso cada minuto: aplica los disparos del horario que hayan llegado (temp y brillo).
+  // Cuelga del tic compartido de `servicios/sistema/reloj.ts` y no de un temporizador
+  // propio: aquel contaba 60 s desde el arranque de AGS, así que despertaba en otra fase
+  // del minuto que el reloj de la barra y los monitores de `hypr/scripts/` (alineados
+  // a :00 por `lib/espera.sh`), y una regla de las 20:00 podía entrar hasta 59 s tarde.
+  // El tic cae en el cambio de minuto y se realinea solo al volver de suspensión.
+  ticReloj.subscribe(applyRules)
 
   // Capacidades de hardware (para ocultar ajustes no soportados por monitor)
   detectCaps()
