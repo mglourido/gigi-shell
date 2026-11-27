@@ -1737,6 +1737,11 @@ configure_default_shell() {
     info "Compilando gigishell-vista-escritorio (pasa los tests antes de instalar) ..."
     bash "$GIGISHELL/vista-escritorio/instalar.sh" \
       || warn "No se pudo compilar gigishell-vista-escritorio; las miniaturas de escritorios no irán en vivo. Reintento: bash ~/GiGiShell/vista-escritorio/instalar.sh"
+    # Transición «contagio» entre fondos. Opcional igual: sin el binario, awww cambia el fondo
+    # con un fundido.
+    info "Compilando gigishell-transicion-fondo (pasa los tests antes de instalar) ..."
+    bash "$GIGISHELL/transicion-fondo/instalar.sh" \
+      || warn "No se pudo compilar gigishell-transicion-fondo; los fondos cambiarán con un fundido. Reintento: bash ~/GiGiShell/transicion-fondo/instalar.sh"
     fi
 
     GUARDIAN_ESTADO="fallido"

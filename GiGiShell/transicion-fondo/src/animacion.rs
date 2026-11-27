@@ -6,10 +6,11 @@
 //! 3. `t` corre de 0 a 1 en DURACION desde el principio, a la vez que el fundido.
 //! 4. con t = 1, se espera a que awww confirme + MARGEN_RELEVO (dos fotogramas para presentar).
 //!    Si awww no confirma en ESPERA_MAX_RELEVO desde que se pidió, la capa se aparta igual
-//!    (`relevo_ok = false`: el llamador sale con 1 y wallpaper.sh aplica el fundido de awww).
+//!    (`relevo_ok = false`); main.rs espera entonces al hijo y sale con 0 si awww acaba bien.
 //! 5. fundido de salida y fin.
 
-pub const DURACION: f64 = 1.8;
+// 1,8 s de pocket-dots acelerado un 40 % (1,8 / 1,4 = 1,286 s).
+pub const DURACION: f64 = 1.286;
 pub const FUNDIDO: f64 = 0.13;
 pub const MARGEN_RELEVO: f64 = 0.04;
 pub const ESPERA_MAX_RELEVO: f64 = 2.5;
@@ -98,7 +99,7 @@ mod tests {
     fn t_avanza_con_el_reloj() {
         let mut a = Animacion::nueva(0.0);
         a.avanzar(0.13);
-        let p = a.avanzar(0.9);
+        let p = a.avanzar(0.643);
         assert!((p.t - 0.5).abs() < 1e-6);
         assert_eq!(p.fade, 1.0);
     }
@@ -116,12 +117,12 @@ mod tests {
         let mut a = Animacion::nueva(0.0);
         a.avanzar(0.13);
         a.relevo_confirmado(0.3);
-        let p = a.avanzar(1.8);
+        let p = a.avanzar(1.286);
         assert_eq!(p.fade, 1.0);
-        let p = a.avanzar(1.8 + 0.065);
+        let p = a.avanzar(1.286 + 0.065);
         assert!(p.fade > 0.0 && p.fade < 1.0);
         // 0.131 y no 0.13: la resta en coma flotante puede quedarse en 0.12999…
-        let p = a.avanzar(1.8 + 0.131);
+        let p = a.avanzar(1.286 + 0.131);
         assert!(p.terminado && p.relevo_ok);
         assert_eq!(p.fade, 0.0);
     }

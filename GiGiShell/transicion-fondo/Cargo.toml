@@ -6,6 +6,7 @@ description = "Transición «contagio» entre fondos de escritorio, dibujada sob
 publish = false
 
 [dependencies]
+fast_image_resize = "6.2.0"
 fastrand = "2"
 glow = "0.16"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }

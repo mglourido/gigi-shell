@@ -253,6 +253,15 @@ hl.layer_rule({
     above_lock = 1,
 })
 
+-- La capa de la transición de fondo cubre a awww y awww cambia por debajo a los
+-- ~130 ms; con el fundido de entrada por defecto (layersIn, ~180 ms) aún no es
+-- opaca y se vería un destello del fondo nuevo. Su fundido lo lleva ella misma.
+hl.layer_rule({
+    name  = "transicion-fondo-sin-anim",
+    match = { namespace = "gigishell-transicion-fondo" },
+    animation = "none",
+})
+
 hl.layer_rule({
     name  = "osd-acrilico",
     match = { namespace = "osd" },

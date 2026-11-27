@@ -1,0 +1,59 @@
+# CLAUDE.md — transicion-fondo
+
+Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUDE.md)).
+
+`transicion-fondo/` (binario Rust `gigishell-transicion-fondo`): la transición «contagio» entre
+fondos, portada de pocket-dots. Vive solo lo que dura un cambio (~1,8 s); la lanza
+`hypr/scripts/wallpaper.sh` en los cambios con la sesión en marcha. Diseño en
+`docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md`.
+
+- **awww sigue siendo el fondo.** La capa solo tapa durante el cambio: fundido de entrada sobre el
+  fondo viejo (invisible: es la misma imagen), `awww img --transition-type none` por debajo, el
+  contagio, y fundido de salida cuando awww ha confirmado. Cualquier fallo sale con ≠ 0 y
+  `wallpaper.sh` aplica el fundido de awww: el fondo cambia siempre. Una vez confirmado el relevo
+  de awww, un fallo posterior (capa cerrada, error al dibujar) devuelve 0: el fondo ya está puesto
+  y solo se corta el adorno.
+- **Capa: `background`.** Hyprland apila la superficie de este proceso encima de la de awww (creada
+  antes) y debajo de todo lo demás; los avisos de fotograma llegan a 61 fps en eDP-1. Región de
+  entrada vacía y zona exclusiva `-1`.
+- **El recorte tiene que ser el de awww** (`--resize crop`: cubrir y recortar centrado,
+  `imagenes::cubrir`). Otro recorte salta de encuadre al apartarse la capa.
+- **Tamaño físico, no lógico.** El `configure` da el tamaño lógico y `wp_fractional_scale` la
+  escala: eDP-1 1536×960 a 1,25 → búfer de 1920×1200, y `wp_viewporter` lo devuelve al lógico.
+- **Redimensionar con `fast_image_resize` (u8, Lanczos3 = el filtro por defecto de awww), no con
+  `image::resize_to_fill`.** Este último construye un intermedio `Rgba32F` de ancho de origen × alto
+  de destino × 16 B (~121 MB con sekiro.jpg, 6300×3600) y el proceso pasaba de 216 MB y de 792 ms de
+  carga. Se decodifica una vez por ruta distinta y se redimensiona una vez por tamaño distinto: dos
+  monitores con el mismo fondo cuestan una decodificación.
+- **Solo jpeg, png y webp** (features de `image`). Cualquier otro formato sale con 1 y awww hace su
+  fundido.
+- **Vigilante de carga: 2,5 s.** Un hilo hace `libc::_exit(1)` (no `exit`: los atexit de Mesa esperan a sus hilos y se cuelgan si el principal está atascado en el controlador) pasado ese tiempo salvo que la carga haya
+  acabado (la marca se pone antes de adjuntar el primer búfer). Cubre un `awww query` o un
+  roundtrip de Wayland colgados, que dejarían bloqueado `wallpaper.sh` y, con él, la cola
+  serializada de AGS. Medido con un awww falso que duerme: rc 1 a los 2,507 s.
+- **`pkill -x gigishell-transicion-fondo` no casa nunca**: el `comm` se trunca a 15 caracteres
+  (`gigishell-trans`). `wallpaper.sh` mata por ruta completa con `pkill -f -- "$TRANSICION_BIN "`.
+- **`swap_interval(0)` y ritmo por `wl_surface.frame`.** Con 1, Mesa bloquea el swap esperando un
+  fotograma que no llega si una ventana a pantalla completa tapa la salida; `t` sale del reloj
+  monotónico, así que la animación acaba a su hora aunque no se dibuje.
+- **Brasa = `acentos[0]` de `~/.cache/gigishell/acento-fondo.json`** para el fondo nuevo, **sin
+  mirar el sello** (limitación conservada a propósito: para un color de borde basta una paleta algo
+  antigua); si falta, el píxel más cromático de la imagen ya redimensionada. Levantada a s ≥ 0,55 y
+  l ∈ [0,62, 0,82].
+- **`save_current` corre antes de la animación**, así que el `FileMonitor` de AGS sobre
+  `wallpaper.json` (acento, resaltado de Orion) reacciona cuando la animación EMPIEZA, no cuando el
+  fondo ya está del todo puesto.
+- **awww tardío.** Si awww no confirma a tiempo la capa se aparta igual; `main.rs` espera al hijo y
+  devuelve 0 si al final acaba bien, así que se ve el fondo viejo un instante tras el fundido de
+  salida y luego un corte seco al nuevo.
+- **Regla de capa `transicion-fondo-sin-anim`** (`hypr/gigishell/reglas.lua`, `animation = "none"`):
+  sin ella Hyprland aplica `layersIn`/`fadeLayersIn` (~180 ms) a la capa nueva y, cuando awww
+  cambia a los 130 ms, aún no es del todo opaca: un destello leve del fondo nuevo.
+- **El modo arranque no lo usa**: no hay fondo viejo; sigue con `grow` de awww.
+- **Medidas (eDP-1, 1920×1200 físicos):** carga 331–387 ms (awww query + Wayland + decodificar +
+  redimensionar + mapas + EGL); 61 fps y peor fotograma 18–22 ms (medido con la duración original de 1,8 s; hoy dura 1,286 s);
+  `wallpaper.sh` entero ~2,5 s con 1,8 s (~2 s hoy); sin binario, el fundido de awww deja el script en ~0,12 s. RSS
+  máximo 204–233 MB, transitorio (~2,5 s): ~107 MB son solo la iniciación de Mesa/EGL
+  (`--comprobar`) y ~93 MB las dos decodificaciones completas vivas a la vez (la peor, sekiro.jpg,
+  68 MB).
+- Compila en `~/.cache/gigishell/cargo/transicion-fondo`, no en `target/` (ver `docs/rust-migracion.md`).

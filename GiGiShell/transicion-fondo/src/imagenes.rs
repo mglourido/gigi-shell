@@ -3,16 +3,49 @@
 //! relevo saltaría de encuadre al apartarse la capa.
 
 use crate::fallo::Fallo;
-use image::{imageops::FilterType, DynamicImage, RgbImage};
+use fast_image_resize::images::{Image, ImageRef};
+use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
+use image::{DynamicImage, RgbImage};
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 pub fn abrir(ruta: &Path) -> Result<DynamicImage, Fallo> {
     image::open(ruta).map_err(|e| Fallo::Error(format!("{}: {e}", ruta.display())))
 }
 
+/// Decodifica `ruta` UNA vez y la cubre a cada uno de los tamaños pedidos; la decodificación
+/// completa se suelta al volver (solo quedan los búferes ya del tamaño de la salida).
+pub fn abrir_a_tamanos(ruta: &Path, tamanos: &[(u32, u32)]) -> Result<HashMap<(u32, u32), Arc<RgbImage>>, Fallo> {
+    let img = abrir(ruta)?;
+    Ok(tamanos.iter().map(|&(ancho, alto)| ((ancho, alto), Arc::new(cubrir(&img, ancho, alto)))).collect())
+}
+
+/// Cubre `ancho`×`alto` recortando al aspecto de la salida (centrado) y escalando en u8 RGB con
+/// Lanczos3, el filtro por defecto de awww. Sin intermedio en coma flotante: el de
+/// `image::resize_to_fill` ocupaba ~120 MB con una foto de 6300×3600.
 pub fn cubrir(img: &DynamicImage, ancho: u32, alto: u32) -> RgbImage {
-    // resize_to_fill escala para cubrir y recorta centrado: lo mismo que awww.
-    img.resize_to_fill(ancho.max(1), alto.max(1), FilterType::Triangle).to_rgb8()
+    let (ancho, alto) = (ancho.max(1), alto.max(1));
+    // Una decodificación ya RGB8 se usa tal cual; solo las demás (RGBA, gris…) se copian.
+    let convertida;
+    let origen: &RgbImage = match img.as_rgb8() {
+        Some(rgb) => rgb,
+        None => {
+            convertida = img.to_rgb8();
+            &convertida
+        }
+    };
+    // Los búferes se crean aquí con el tamaño y el tipo que se declaran: no pueden fallar.
+    let fuente = ImageRef::new(origen.width(), origen.height(), origen.as_raw(), PixelType::U8x3)
+        .expect("búfer RGB8 coherente con sus dimensiones");
+    let mut destino = Image::new(ancho, alto, PixelType::U8x3);
+    let opciones = ResizeOptions::new()
+        .resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3))
+        .fit_into_destination(Some((0.5, 0.5)));
+    Resizer::new()
+        .resize(&fuente, &mut destino, &opciones)
+        .expect("mismo tipo de píxel en origen y destino");
+    RgbImage::from_raw(ancho, alto, destino.into_vec()).expect("destino de ancho × alto × 3 bytes")
 }
 
 #[cfg(test)]

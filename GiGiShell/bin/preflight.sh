@@ -352,6 +352,25 @@ if [[ "$mode" == "--installed" ]]; then
     fi
   fi
 
+  # gigishell-transicion-fondo: opcional; sin él, los fondos cambian con el fundido de awww.
+  # --comprobar necesita la sesión: fuera de ella (código 1 sin WAYLAND_DISPLAY) basta la frescura.
+  trans_bin="$HOME/.local/bin/gigishell-transicion-fondo"
+  if [[ ! -x "$trans_bin" ]]; then
+    warn "gigishell-transicion-fondo no instalado: los fondos cambian con un fundido simple (bash $GIGISHELL/transicion-fondo/instalar.sh)"
+  else
+    trans_rc=0
+    "$trans_bin" --comprobar >/dev/null 2>&1 || trans_rc=$?
+    if [[ $trans_rc -eq 3 ]]; then
+      warn "sin layer-shell o sin EGL/GLES 3: los fondos cambian con un fundido simple"
+    elif [[ $trans_rc -ne 0 && ( $trans_rc -ne 1 || -n "${WAYLAND_DISPLAY:-}" ) ]]; then
+      fail "gigishell-transicion-fondo no arranca: recompila con $GIGISHELL/transicion-fondo/instalar.sh o quítalo con --quitar"
+    elif [[ -n "$(find "$GIGISHELL/transicion-fondo/src" "$GIGISHELL/transicion-fondo/Cargo.toml" -newer "$trans_bin" -print -quit 2>/dev/null)" ]]; then
+      warn "gigishell-transicion-fondo es más viejo que su código: recompila con $GIGISHELL/transicion-fondo/instalar.sh"
+    else
+      ok "gigishell-transicion-fondo instalado y al día"
+    fi
+  fi
+
   # gigishell-guardian (protección de archivos) también es opcional y viene APAGADO.
   # Lo que se vigila es que el binario o las categorías instaladas no se queden atrás
   # del repo: el servicio seguiría aplicando las reglas viejas sin ningún síntoma.

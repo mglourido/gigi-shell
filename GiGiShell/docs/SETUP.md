@@ -786,7 +786,8 @@ El wallpaper lo gestiona `awww` (daemon `awww-daemon`, lanzado en `gigishell/aut
    `"$WALLPAPER_DIR"/*.{jpg,png}`). Si tus imágenes son `.jpeg`, `.webp` o `.gif`,
    renómbralas a `.jpg`/`.png` o edita esa línea del script para añadir la extensión.
 3. Al iniciar sesión, `wallpaper.sh` elige **una al azar** (`shuf -n 1`) de esa carpeta y
-   la aplica con una transición aleatoria (`awww img ... --transition-type random`).
+   la aplica con la transición `grow` de awww. Los cambios de fondo con la sesión en marcha usan la
+   transición «contagio» (`gigishell-transicion-fondo`), con el fundido de awww como respaldo.
 
 **Para cambiarlo sin reiniciar sesión**, tienes dos opciones:
 

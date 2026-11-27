@@ -224,7 +224,8 @@ export function applyWallpaper(path: string) {
 /**
  * Aplica el grupo: la variante la elige el script según la hora, así que aquí no
  * se adelanta ningún resaltado — el FileMonitor de `wallpaper.json` lo trae
- * cuando el fondo ya está puesto de verdad.
+ * cuando empieza el cambio: el script guarda el estado antes de la animación
+ * «contagio» (~2 s), no cuando el fondo ya está puesto del todo.
  */
 export function applyGrupo(gid: string) {
   ejecutarWallpaper(["--grupo", gid])
