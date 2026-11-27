@@ -118,15 +118,20 @@ fuentes_portal() {
 # sondeo corre cada INTERVALO segundos toda la sesión, y eran cuatro forks y
 # cuatro barridos de /proc cada 3 s para responder casi siempre «ninguno». Qué
 # grabador casó se decide después, en bash, sobre las pocas líneas devueltas.
+# Deja el resultado en el global $estado_grabadores en vez de imprimirlo: llamada
+# como `$(fuentes_grabadores)` costaba un fork de bash más en cada vuelta, aparte
+# del de pgrep.
 PATRON_GRABADORES="(^|/)($(IFS='|'; printf '%s' "${GRABADORES[*]}"))([[:space:]]|$)"
 fuentes_grabadores() {
     local lineas linea grabador
+    estado_grabadores=""
     lineas=$(pgrep -af "$PATRON_GRABADORES" 2>/dev/null) || return 0
     for grabador in "${GRABADORES[@]}"; do
         while IFS= read -r linea; do
             # `pgrep -a` antepone «PID »; el patrón se aplica al argv, como antes.
             if [[ "${linea#* }" =~ (^|/)"$grabador"([[:space:]]|$) ]]; then
-                printf 'record\t%s\n' "$grabador"
+                [[ -n "$estado_grabadores" ]] && estado_grabadores+=$'\n'
+                estado_grabadores+="record"$'\t'"$grabador"
                 break
             fi
         done <<< "$lineas"
@@ -241,7 +246,7 @@ actualizar_portal() {
 }
 
 actualizar_grabadores() {
-    estado_grabadores=$(fuentes_grabadores)
+    fuentes_grabadores
     emitir
 }
 
@@ -267,7 +272,7 @@ if command -v pw-mon >/dev/null 2>&1; then
 fi
 
 estado_portal=$(fuentes_portal)
-estado_grabadores=$(fuentes_grabadores)
+fuentes_grabadores
 emitir
 
 if ! command -v pw-mon >/dev/null 2>&1; then
@@ -275,7 +280,7 @@ if ! command -v pw-mon >/dev/null 2>&1; then
     while :; do
         sleep "$INTERVALO"
         estado_portal=$(fuentes_portal)
-        estado_grabadores=$(fuentes_grabadores)
+        fuentes_grabadores
         emitir
     done
 fi
