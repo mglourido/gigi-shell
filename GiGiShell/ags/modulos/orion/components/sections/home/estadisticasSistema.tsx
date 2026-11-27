@@ -20,7 +20,7 @@ const [ramUsed,    setRamUsed]    = createState("0.0")
 const [ramPct,     setRamPct]     = createState(0)
 // iGPU Intel
 const [iGpu,       setIGpu]       = createState({ pct: 0, freq: 0, max: 1300 })
-// NVIDIA dGPU (only shown when PRIME active)
+// NVIDIA dGPU (visible siempre que haya una; dormida pinta 0 %, ver updateNvidia)
 const [nGpuActive, setNGpuActive] = createState(false)
 const [nGpuPct,    setNGpuPct]    = createState(0)
 const [nVramUsed,  setNVramUsed]  = createState("0M")
@@ -68,14 +68,41 @@ function updateRam() {
 // RC6 is a sleep state: the more time in RC6 → more idle
 // delta_rc6_ms / 1000ms = fraction of time idle → GPU usage = 100 - that
 
-const IGPU_CARD = "/sys/class/drm/card2"
+// Nodo DRM de la iGPU, resuelto una vez (`null`: no hay i915 con RC6 y no se
+// vuelve a buscar). Antes era un `card2` fijo: el número de `cardN` depende del
+// orden en que cargan los drivers y cambia entre máquinas (y entre reinicios en
+// una híbrida), así que en un portátil donde la Intel es `card1` la tarjeta se
+// quedaba en 0 % sin dar ningún error. Se identifica por lo que se va a leer:
+// la primera `cardN` con `gt/gt0/rc6_residency_ms`, que solo expone i915.
+let rutaIGpu: string | null | undefined
+
+function buscarIGpu(): string | null {
+  if (rutaIGpu !== undefined) return rutaIGpu
+  rutaIGpu = null
+  try {
+    const nombres: string[] = []
+    const dir = GLib.Dir.open("/sys/class/drm", 0)
+    for (let n = dir.read_name(); n !== null; n = dir.read_name()) {
+      if (/^card\d+$/.test(n)) nombres.push(n)
+    }
+    dir.close()
+    nombres.sort((a, b) => parseInt(a.slice(4)) - parseInt(b.slice(4)))
+    rutaIGpu = nombres
+      .map(n => `/sys/class/drm/${n}`)
+      .find(ruta => GLib.file_test(`${ruta}/gt/gt0/rc6_residency_ms`, GLib.FileTest.EXISTS)) ?? null
+  } catch (_) {}
+  return rutaIGpu
+}
+
 let prevRc6 = -1
 
 function updateIGpu() {
+  const tarjeta = buscarIGpu()
+  if (!tarjeta) return
   try {
-    const curFreq  = parseInt(readFile(`${IGPU_CARD}/gt_cur_freq_mhz`).trim())
-    const maxFreq  = parseInt(readFile(`${IGPU_CARD}/gt_max_freq_mhz`).trim())
-    const rc6Ms    = parseInt(readFile(`${IGPU_CARD}/gt/gt0/rc6_residency_ms`).trim())
+    const curFreq  = parseInt(readFile(`${tarjeta}/gt_cur_freq_mhz`).trim())
+    const maxFreq  = parseInt(readFile(`${tarjeta}/gt_max_freq_mhz`).trim())
+    const rc6Ms    = parseInt(readFile(`${tarjeta}/gt/gt0/rc6_residency_ms`).trim())
 
     let pct = 0
     if (prevRc6 >= 0) {
@@ -114,15 +141,25 @@ function buscarNvidia(): string | null {
 }
 
 // Leer runtime_status no despierta la GPU; nvidia-smi sí, y cada 2 s la tendría
-// encendida mientras Inicio esté abierto. Dormida = sin uso: tarjeta oculta.
+// encendida mientras Inicio esté abierto.
 function nvidiaDormida(ruta: string): boolean {
   try { return readFile(`${ruta}/power/runtime_status`).trim() === "suspended" } catch (_) { return false }
 }
 
+// Con NVIDIA presente las tarjetas se ven siempre. Dormida = sin uso: se pinta
+// 0 % sin preguntar a nvidia-smi, que la sacaría de D3cold para decir lo mismo.
+// Solo se ocultan si no hay NVIDIA o si nvidia-smi falla (driver ausente o roto).
 async function updateNvidia() {
   const ruta = buscarNvidia()
-  if (!ruta || nvidiaDormida(ruta)) {
+  if (!ruta) {
     setNGpuActive(false)
+    return
+  }
+  if (nvidiaDormida(ruta)) {
+    setNGpuActive(true)
+    setNGpuPct(0)
+    setNVramUsed("0M")
+    setNVramPct(0)
     return
   }
   try {
@@ -131,8 +168,8 @@ async function updateNvidia() {
       "--query-gpu=utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits",
     ])
     const [gpu, vramMb, vramTotal] = out.trim().split(", ").map(s => parseFloat(s.trim()))
-    const active = gpu > 0 || vramMb > 100
-    setNGpuActive(active)
+    if (![gpu, vramMb, vramTotal].every(Number.isFinite)) throw new Error(out)
+    setNGpuActive(true)
     setNGpuPct(Math.round(gpu))
     setNVramUsed(vramMb >= 1024 ? `${(vramMb / 1024).toFixed(1)}G` : `${Math.round(vramMb)}M`)
     setNVramPct(Math.round((vramMb / vramTotal) * 100))
