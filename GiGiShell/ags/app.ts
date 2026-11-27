@@ -27,6 +27,7 @@ import { initBrilloAhorro } from "./servicios/energia/brilloAhorro"
 import { initRefrescoAhorro } from "./servicios/energia/refrescoAhorro"
 import { inicializarCamara } from "./servicios/camara/init.ts"
 import { initTlpAuto } from "./servicios/energia/tlpAuto"
+import { initTlpPerfil } from "./servicios/energia/tlpPerfil"
 import { initInactividadAhorro } from "./servicios/pantalla/inactividadAhorro"
 import { inicializarMantenerDespierto } from "./servicios/energia/mantenerDespierto"
 import { initGamemode } from "./servicios/energia/gamemode"
@@ -198,6 +199,7 @@ app.start({
       initBrilloAhorro()
       initRefrescoAhorro()
       initTlpAuto()
+      initTlpPerfil()
       initInactividadAhorro()
       // Vigilante del volumen por aplicación. Aplica los presets de `audioPresets.json`
       // a los streams que aparecen, que hasta ahora SOLO ocurría con el submenú

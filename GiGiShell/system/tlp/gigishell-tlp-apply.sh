@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gigishell-tlp-apply — cambia el perfil TLP activo entre "normal" y "ahorro".
+# gigishell-tlp-apply — cambia la configuración TLP ("normal"/"ahorro") y el perfil de energía.
 #
 # ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-tlp-apply (install.sh paso 6).
 # NO se symlinkea desde ~/GiGiShell: corre como root vía la regla /etc/sudoers.d/gigishell-tlp, y
@@ -8,16 +8,25 @@
 # /etc/gigishell/tlp/, también root-owned; la copia versionada en ~/GiGiShell/system/tlp/ solo se
 # vuelve efectiva al reinstalar con sudo a propósito.
 #
-# Uso:  gigishell-tlp-apply {normal|ahorro|status}
+# Uso:  gigishell-tlp-apply {normal|ahorro|sav|ac|auto|status}
 #   normal|ahorro  copia /etc/gigishell/tlp/<modo>.conf -> /etc/tlp.conf (atómico) y aplica `tlp start`.
+#   sav            perfil de bajo consumo (`tlp power-saver`), sin tocar /etc/tlp.conf.
+#   ac             perfil de corriente en modo manual (`tlp ac`).
+#   auto           vuelve a automático con `tlp start`. NO con `tlp auto`: ese conserva el modo
+#                  manual y, si la fuente de alimentación no ha cambiado, también el perfil SAV.
 #   status         imprime el modo activo (contenido de /etc/gigishell/tlp/active, o "desconocido").
+#
+# sav|ac se anotan en /run/gigishell-tlp-perfil, que AGS lee sin root. Todo `tlp start` deshace ese
+# perfil, así que la anotación se borra siempre que se lanza uno. /run se vacía al reiniciar, igual
+# que el estado de TLP.
 set -euo pipefail
 
 PROFILE_DIR=/etc/gigishell/tlp
 TARGET=/etc/tlp.conf
 ACTIVE_FILE="$PROFILE_DIR/active"
+MARCA=/run/gigishell-tlp-perfil
 
-usage() { echo "uso: $0 {normal|ahorro|status}" >&2; exit 2; }
+usage() { echo "uso: $0 {normal|ahorro|sav|ac|auto|status}" >&2; exit 2; }
 
 [[ $# -eq 1 ]] || usage
 mode="$1"
@@ -27,7 +36,26 @@ if [[ "$mode" == "status" ]]; then
   exit 0
 fi
 
-[[ "$mode" == "normal" || "$mode" == "ahorro" ]] || usage
+case "$mode" in
+  sav|ac|auto)
+    command -v tlp >/dev/null 2>&1 || { echo "tlp no está instalado" >&2; exit 1; }
+    case "$mode" in
+      sav)  tlp power-saver >/dev/null ;;
+      ac)   tlp ac >/dev/null ;;
+      auto) tlp start >/dev/null ;;
+    esac
+    if [[ "$mode" == "auto" ]]; then
+      rm -f "$MARCA"
+    else
+      printf '%s\n' "$mode" > "$MARCA"
+      chmod 644 "$MARCA"
+    fi
+    echo "$mode"
+    exit 0
+    ;;
+  normal|ahorro) ;;
+  *) usage ;;
+esac
 
 src="$PROFILE_DIR/$mode.conf"
 [[ -r "$src" ]] || { echo "perfil no encontrado: $src (¿reinstalaste con install.sh?)" >&2; exit 1; }
@@ -88,6 +116,7 @@ chmod 644 "$tmp"
 mv -f "$tmp" "$TARGET"
 
 # Aplica el nuevo perfil sin reiniciar el servicio. `tlp start` relee /etc/tlp.conf.
+rm -f "$MARCA"
 if ! tlp start >/dev/null; then
   echo "tlp start falló; restauro el perfil anterior" >&2
   restaurar_perfil_anterior || true

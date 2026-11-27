@@ -8,6 +8,11 @@
 // que hay un juego abierto para congelar los sondeos de mantenimiento del shell.
 // Son complementarios y no se hablan.
 //
+// **El botón es el «modo gaming» entero**, no solo GameMode: excluye al modo ahorro
+// (`fijarModoGaming` en `powerState.ts`) y pone TLP en AC (`tlpPerfil.ts`). Orden: al
+// activar, primero TLP y después el registro; al apagar, primero se suelta el registro.
+// Activar el ahorro a mano apaga el modo gaming.
+//
 // **Cómo se enciende, y por qué con un proceso hijo.** GameMode no tiene un
 // "modo global": el demonio lo mantiene activo mientras haya al menos un cliente
 // REGISTRADO, y libera en cuanto ese cliente muere. `gamemoded -r` sin PID es
@@ -33,6 +38,8 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { createState } from "ags"
+import { fijarModoGaming, forcePowerSave } from "./powerState"
+import { cuandoTlpEnAc } from "./tlpPerfil"
 
 const ARGV0 = "gigishell-gamemode"
 
@@ -42,9 +49,13 @@ export const gamemodeAvailable = GLib.find_program_in_path("gamemoded") !== null
 export const [gamemodeActive, setGamemodeActive] = createState(false)
 
 let proc: Gio.Subprocess | null = null
-// Distingue "lo he apagado yo" de "el hijo se ha muerto solo", que es lo único
-// que merece aviso.
-let stopping = false
+/** Hijo al que hemos pedido salir: distingue "lo he apagado yo" de "se ha muerto solo",
+ *  que es lo único que merece aviso. */
+let parando: Gio.Subprocess | null = null
+/** El usuario quiere el modo gaming. Cubre la espera a TLP, cuando aún no hay hijo. */
+let pedido = false
+/** Descarta la espera de una activación anterior ya cancelada. */
+let intento = 0
 
 function notify(urgency: string, body: string): void {
   try {
@@ -58,8 +69,13 @@ function notify(urgency: string, body: string): void {
   }
 }
 
-function start(): void {
-  if (proc) return
+function apagado(): void {
+  pedido = false
+  setGamemodeActive(false)
+  fijarModoGaming(false)
+}
+
+function registrar(): void {
   try {
     // STDERR_PIPE + communicate_utf8_async: el callback se dispara al SALIR el
     // hijo y trae su stderr, así que el mismo camino sirve para (a) enterarnos de
@@ -71,11 +87,9 @@ function start(): void {
   } catch (e) {
     console.error("[gamemode] no se pudo lanzar gamemoded -r:", e)
     notify("critical", "No se pudo activar GameMode.")
+    apagado()
     return
   }
-
-  stopping = false
-  setGamemodeActive(true)
 
   const child = proc
   child.communicate_utf8_async(null, null, (p, res) => {
@@ -88,19 +102,40 @@ function start(): void {
     }
     if (proc !== child) return   // ya lo habíamos reemplazado; nada que hacer
     proc = null
-    setGamemodeActive(false)
-    if (stopping) return
+    if (parando === child) {
+      parando = null
+      // Si entretanto se ha vuelto a pedir, el registro nuevo está por llegar.
+      if (!pedido) apagado()
+      return
+    }
     // Muerte inesperada: el demonio ya ha devuelto el sistema a la normalidad, así
     // que el estado de la UI (apagado) es correcto — pero el usuario había pedido
     // lo contrario y tiene que enterarse.
     console.error("[gamemode] el registro terminó solo:", err)
+    apagado()
     notify("critical", err ? `GameMode se ha desactivado: ${err}` : "GameMode se ha desactivado solo.")
   })
 }
 
+function start(): void {
+  if (pedido) return
+  pedido = true
+  const mio = ++intento
+  setGamemodeActive(true)
+  fijarModoGaming(true)
+  cuandoTlpEnAc().then(() => {
+    if (pedido && mio === intento) registrar()
+  }).catch((e) => console.error("[gamemode] no se pudo activar:", e))
+}
+
 function stop(): void {
-  if (!proc) return
-  stopping = true
+  if (!pedido) return
+  pedido = false
+  if (!proc || proc === parando) {   // aún esperando a TLP: no hay registro que soltar
+    if (!proc) apagado()
+    return
+  }
+  parando = proc
   try {
     proc.send_signal(15)   // SIGTERM; el demonio libera al morir el cliente
   } catch (e) {
@@ -114,10 +149,13 @@ function stop(): void {
  *  muere (unos ms después), así que leer `gamemodeActive` aquí aún diría "on". */
 export function toggleGamemode(): boolean {
   if (!gamemodeAvailable) return false
-  if (proc) { stop(); return false }
+  if (pedido) { stop(); return false }
   start()
-  return gamemodeActive.get()
+  return pedido
 }
+
+// Pedir el ahorro a mano manda sobre el modo gaming.
+forcePowerSave.subscribe(() => { if (forcePowerSave.get()) stop() })
 
 /**
  * Mata registros huérfanos de un AGS anterior. Los pid no valen como guarda aquí

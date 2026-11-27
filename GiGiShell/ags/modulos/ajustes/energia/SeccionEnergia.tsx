@@ -27,6 +27,7 @@ import {
   reduceRefreshInPowerSave, setReduceRefreshInPowerSave,
   powerSaveRefreshHz, setPowerSaveRefreshHz,
   tlpAutoInPowerSave, setTlpAutoInPowerSave,
+  tlpSavInPowerSave, setTlpSavInPowerSave,
   powerSaveActive, batteryStatusText,
 } from "../../../servicios/energia/powerState.ts"
 import { brightnessSupported } from "../../../servicios/pantalla/brightness.ts"
@@ -479,6 +480,12 @@ export default function SeccionEnergia() {
             informacion={textos.tlp.automatico.descripcion}
             activo={tlpAutoInPowerSave}
             alAlternar={() => setTlpAutoInPowerSave(!tlpAutoInPowerSave.get())}
+          />
+          <AjusteInterruptor
+            titulo={textos.tlp.sav.titulo}
+            informacion={textos.tlp.sav.descripcion}
+            activo={tlpSavInPowerSave}
+            alAlternar={() => setTlpSavInPowerSave(!tlpSavInPowerSave.get())}
           />
         </TarjetaAjustes>
       ) : <></>}

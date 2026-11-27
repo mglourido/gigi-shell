@@ -1,25 +1,28 @@
 // servicios/energia/tlp.ts
 //
-// Selector manual del perfil TLP en batería: "normal" (equilibrado) vs "ahorro"
-// (autonomía al máximo). TLP vive en /etc y aplicarlo (`tlp start`) necesita root,
+// Servicio de TLP: la configuración "normal" (equilibrada) o "ahorro" (autonomía al
+// máximo) y, aparte, el perfil de energía impuesto sobre ella (SAV, AC o automático).
+// TLP vive en /etc y aplicarlo (`tlp start`) necesita root,
 // así que AGS NO toca /etc directamente: delega en un helper root-owned instalado
 // por install.sh (/usr/local/bin/gigishell-tlp-apply), autorizado sin contraseña por
-// /etc/sudoers.d/gigishell-tlp SOLO para los dos argumentos fijos. La copia versionada
+// /etc/sudoers.d/gigishell-tlp SOLO para argumentos fijos. La copia versionada
 // vive en ~/GiGiShell/system/tlp/; las de confianza en /etc/gigishell/tlp/, root-owned.
 // Ver la sección "Perfiles TLP conmutables" de docs/hyprland-modulos.md para el porqué de esta separación.
 //
-// Estado inicial = el modo activo que el helper dejó anotado en /etc/gigishell/tlp/active
-// (lectura directa del fichero, world-readable, sin sudo). Ausente = "normal".
+// Estado inicial = lo que el helper dejó anotado en /etc/gigishell/tlp/active (ausente =
+// "normal") y en /run/gigishell-tlp-perfil (ausente = "auto"), ambos legibles sin sudo.
 
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import AstalBattery from "gi://AstalBattery"
 import { createState } from "ags"
+import type { TlpMode, PerfilTlp } from "./tlpPerfilCalculo"
 
-export type TlpMode = "normal" | "ahorro"
+export type { TlpMode, PerfilTlp }
 
 const HELPER = "/usr/local/bin/gigishell-tlp-apply"
 const ACTIVE_FILE = "/etc/gigishell/tlp/active"
+const PERFIL_FILE = "/run/gigishell-tlp-perfil"
 
 function batteryPresent(): boolean {
   try {
@@ -40,20 +43,27 @@ export const tlpAvailable =
   GLib.file_test(HELPER, GLib.FileTest.EXISTS) &&
   batteryPresent()
 
-function readActiveMode(): TlpMode {
+function leerAnotacion(ruta: string): string {
   try {
-    const [ok, content] = GLib.file_get_contents(ACTIVE_FILE)
-    if (ok) {
-      const v = new TextDecoder().decode(content).trim()
-      if (v === "ahorro") return "ahorro"
-    }
+    const [ok, content] = GLib.file_get_contents(ruta)
+    if (ok) return new TextDecoder().decode(content).trim()
   } catch (_) {}
-  return "normal"
+  return ""
+}
+
+function readActiveMode(): TlpMode {
+  return leerAnotacion(ACTIVE_FILE) === "ahorro" ? "ahorro" : "normal"
+}
+
+function leerPerfil(): PerfilTlp {
+  const v = leerAnotacion(PERFIL_FILE)
+  return v === "sav" || v === "ac" ? v : "auto"
 }
 
 export const [tlpMode, _setTlpMode] = createState<TlpMode>(readActiveMode())
+export const [tlpPerfil, _setTlpPerfil] = createState<PerfilTlp>(leerPerfil())
 // Mientras el helper corre, la UI no debe permitir otro cambio (evita carreras
-// entre dos `tlp start`).
+// entre dos órdenes a TLP).
 export const [tlpBusy, _setTlpBusy] = createState(false)
 
 function notify(urgency: string, body: string): void {
@@ -69,31 +79,29 @@ function notify(urgency: string, body: string): void {
 }
 
 /**
- * Cambia el perfil activo. Ejecuta `sudo -n <helper> <mode>` de forma asíncrona;
- * solo actualiza el estado si el helper sale con éxito. `-n` evita colgarse pidiendo
+ * Ejecuta `sudo -n <helper> <orden>` de forma asíncrona. `-n` evita colgarse pidiendo
  * contraseña: si la regla sudoers no está, falla en el acto en vez de bloquear.
+ *
+ * El estado se publica ANTES de soltar `tlpBusy`: quien espera a que el helper quede
+ * libre decide con lo que ya hay puesto, no con lo anterior.
  */
-export function setTlpMode(mode: TlpMode): void {
-  if (!tlpAvailable) return
-  if (tlpBusy.get()) return
-  if (mode === tlpMode.get()) return
-
+function ejecutarHelper(orden: TlpMode | PerfilTlp, alTerminar: (ok: boolean, err: string) => void): void {
   _setTlpBusy(true)
+  const terminar = (ok: boolean, err: string) => {
+    alTerminar(ok, err)
+    _setTlpBusy(false)
+  }
+
   let proc: Gio.Subprocess
   try {
-    proc = Gio.Subprocess.new(
-      ["sudo", "-n", HELPER, mode],
-      Gio.SubprocessFlags.STDERR_PIPE,
-    )
+    proc = Gio.Subprocess.new(["sudo", "-n", HELPER, orden], Gio.SubprocessFlags.STDERR_PIPE)
   } catch (e) {
-    _setTlpBusy(false)
     console.error("[tlp] no se pudo lanzar el helper:", e)
-    notify("critical", "No se pudo cambiar el perfil TLP.")
+    terminar(false, "")
     return
   }
 
   proc.communicate_utf8_async(null, null, (p, res) => {
-    _setTlpBusy(false)
     let ok = false
     let err = ""
     try {
@@ -103,15 +111,40 @@ export function setTlpMode(mode: TlpMode): void {
     } catch (e) {
       console.error("[tlp] no se pudo leer el resultado del helper:", e)
     }
-    if (ok) {
-      _setTlpMode(mode)
-    } else {
-      // El fichero /etc/tlp.conf y el modo activo no han cambiado; releemos por si acaso.
-      _setTlpMode(readActiveMode())
-      console.error("[tlp] el helper falló:", err)
+    if (!ok) console.error("[tlp] el helper falló:", err)
+    terminar(ok, err)
+  })
+}
+
+/** Cambia la configuración activa; `tlpMode` solo la publica si el helper sale con éxito. */
+export function setTlpMode(mode: TlpMode): void {
+  if (!tlpAvailable) return
+  if (tlpBusy.get()) return
+  if (mode === tlpMode.get()) return
+
+  ejecutarHelper(mode, (ok, err) => {
+    // Si falla, /etc/tlp.conf y el modo activo no han cambiado; releemos por si acaso.
+    _setTlpMode(ok ? mode : readActiveMode())
+    // El `tlp start` del helper deshace el perfil impuesto, haya salido bien o no.
+    _setTlpPerfil(leerPerfil())
+    if (!ok) {
       notify("critical", err
         ? `No se pudo aplicar el perfil «${mode}»: ${err}`
         : `No se pudo aplicar el perfil «${mode}». ¿Está la regla sudoers instalada?`)
     }
+  })
+}
+
+/** Impone un perfil de energía o vuelve a automático. Solo lo llama `tlpPerfil.ts`, que
+ *  espera a que el helper esté libre y se entera aquí de si ha fallado. */
+export function aplicarPerfilTlp(perfil: PerfilTlp, alFallar: () => void): void {
+  if (!tlpAvailable || tlpBusy.get()) return
+
+  ejecutarHelper(perfil, (ok, err) => {
+    _setTlpPerfil(ok ? perfil : leerPerfil())
+    if (ok) return
+    alFallar()
+    notify("critical", `No se pudo cambiar el modo de energía de TLP (${perfil}). `
+      + (err || "Vuelve a ejecutar install.sh para actualizar el ayudante."))
   })
 }

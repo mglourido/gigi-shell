@@ -30,7 +30,7 @@
   },
   "forzar": {
     "titulo": "Forzar modo ahorro",
-    "descripcion": "Mantiene el ahorro activo siempre, ignorando el nivel de batería y aunque esté cargando o no haya batería. Útil para reducir consumo o carga a demanda."
+    "descripcion": "Mantiene el ahorro activo siempre, ignorando el nivel de batería y aunque esté cargando o no haya batería. Útil para reducir consumo o carga a demanda. Activarlo apaga el modo gaming; activar el modo gaming lo apaga."
   },
   "tlp": {
     "titulo": "Perfil en batería",
@@ -39,8 +39,12 @@
     "ahorro": "Ahorro",
     "aplicando": "Aplicando…",
     "automatico": {
-      "titulo": "Cambiar al perfil de ahorro automáticamente",
+      "titulo": "Usar el perfil «Ahorro» durante el modo ahorro",
       "descripcion": "Al entrar en modo ahorro aplica el perfil «Ahorro» y devuelve el anterior al salir. Es el mayor ahorro después del brillo: TLP baja de golpe la política de energía de la CPU, el PCIe, los discos, el wifi y el USB. Si cambias el perfil a mano durante el ahorro, se respeta tu elección y no se restaura nada."
+    },
+    "sav": {
+      "titulo": "Activar el modo SAV de TLP durante el modo ahorro",
+      "descripcion": "Al entrar en modo ahorro pone TLP en su modo de bajo consumo (power-saver) y al salir lo devuelve a automático. Es independiente del interruptor anterior: puedes usar uno, los dos o ninguno. El modo gaming pone TLP en modo de corriente (AC) mientras esté activo."
     }
   },
   "brillo": {

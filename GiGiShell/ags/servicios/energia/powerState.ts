@@ -42,7 +42,8 @@ interface PowerConfig {
   brightnessDropPct: number    // puntos porcentuales que se restan al brillo actual, modo "relativo"
   reduceRefresh: boolean       // when true, monitors drop to `refreshHz` during power-save
   refreshHz: number            // tasa de refresco (Hz) a la que bajan los monitores durante el ahorro
-  tlpAuto: boolean             // when true, the TLP profile switches to "ahorro" during power-save
+  tlpAuto: boolean             // when true, the TLP config switches to "ahorro" during power-save
+  tlpSav: boolean              // when true, TLP runs its power-saver (SAV) profile during power-save
   idleOverride: boolean        // when true, hypridle timeouts are replaced by the three below
   idleDpms: TiempoAhorro       // screen off
   idleLock: TiempoAhorro       // lock session
@@ -135,6 +136,7 @@ const DEFAULTS: PowerConfig = {
   reduceRefresh: false,
   refreshHz: 60,
   tlpAuto: false,
+  tlpSav: true,
   idleOverride: false,
   idleDpms: { min: 2, on: true },
   // Apagado por defecto: el listener general de bloqueo también lo está en esta
@@ -192,6 +194,7 @@ function loadConfig(): PowerConfig {
         refreshHz: typeof data.refreshHz === "number" && data.refreshHz >= 1 && data.refreshHz <= 1000
           ? Math.round(data.refreshHz) : DEFAULTS.refreshHz,
         tlpAuto: typeof data.tlpAuto === "boolean" ? data.tlpAuto : DEFAULTS.tlpAuto,
+        tlpSav: typeof data.tlpSav === "boolean" ? data.tlpSav : DEFAULTS.tlpSav,
         idleOverride: typeof data.idleOverride === "boolean" ? data.idleOverride : DEFAULTS.idleOverride,
         idleDpms: leerTiempo(data.idleDpms, DEFAULTS.idleDpms),
         idleLock: leerTiempo(data.idleLock, DEFAULTS.idleLock),
@@ -273,6 +276,7 @@ export const [powerSaveBrightnessDropPct, _setBrightnessDropPct] = createState(i
 export const [reduceRefreshInPowerSave, _setReduceRefresh] = createState(initial.reduceRefresh)
 export const [powerSaveRefreshHz, _setRefreshHz] = createState(initial.refreshHz)
 export const [tlpAutoInPowerSave, _setTlpAuto] = createState(initial.tlpAuto)
+export const [tlpSavInPowerSave, _setTlpSav] = createState(initial.tlpSav)
 export const [idleOverrideInPowerSave, _setIdleOverride] = createState(initial.idleOverride)
 export const [idleDpmsAhorro, _setIdleDpms] = createState(initial.idleDpms)
 export const [idleLockAhorro, _setIdleLock] = createState(initial.idleLock)
@@ -339,6 +343,7 @@ function persistAhora() {
       reduceRefresh: reduceRefreshInPowerSave.get(),
       refreshHz: powerSaveRefreshHz.get(),
       tlpAuto: tlpAutoInPowerSave.get(),
+      tlpSav: tlpSavInPowerSave.get(),
       idleOverride: idleOverrideInPowerSave.get(),
       idleDpms: idleDpmsAhorro.get(),
       idleLock: idleLockAhorro.get(),
@@ -453,6 +458,11 @@ export function setPowerSaveRefreshHz(v: number) {
 }
 export function setTlpAutoInPowerSave(v: boolean) {
   _setTlpAuto(v)
+  recompute()
+  persist()
+}
+export function setTlpSavInPowerSave(v: boolean) {
+  _setTlpSav(v)
   recompute()
   persist()
 }
@@ -594,6 +604,27 @@ export function fijarMotivoSuspensionFalsa(v: boolean): void {
   recompute()
 }
 
+// ── Modo gaming ─────────────────────────────────────────────────────────────
+// Excluye al ahorro: con él activo `powerSaveActive` es falso aunque la batería esté baja,
+// y el ahorro forzado se apaga y NO vuelve al salir. Solo en RAM, como GameMode. Lo fija
+// `gamemode.ts`; la variable va aparte del estado para que quien reaccione a
+// `powerSaveActive` (`tlpPerfil.ts`) ya lea el valor nuevo dentro de ese mismo aviso.
+let gamingActivo = false
+export const [modoGaming, _setModoGaming] = createState(false)
+export const hayModoGaming = (): boolean => gamingActivo
+export function fijarModoGaming(v: boolean): void {
+  // Antes de la guarda: pedir gaming otra vez mientras el registro anterior aún se
+  // apaga (el ahorro forzado pudo encenderse en ese hueco) también lo retira.
+  if (v && forcePowerSave.get()) {
+    _setForcePowerSave(false)
+    persist()
+  }
+  if (gamingActivo === v) return
+  gamingActivo = v
+  recompute()
+  _setModoGaming(v)
+}
+
 function recompute() {
   const present = !!(bat && bat.isPresent)
   const charging = present ? bat!.charging : false
@@ -608,7 +639,7 @@ function recompute() {
   // pct > 0 guards against a transient 0 read before the proxy has the real value.
   // forcePowerSave overrides the battery-derived condition: it turns power-save ON regardless
   // of level/charging/presence, so it also works on a desktop with no battery.
-  const active = !ahorroDesactivadoHastaReinicio
+  const active = !gamingActivo && !ahorroDesactivadoHastaReinicio
     && (forcePowerSave.get() || (present && !charging && pct > 0 && pct <= powerSaveThreshold.get()))
   _setPowerSaveActive(active)
   _setSuspended(active && suspendNotifFilters.get())
