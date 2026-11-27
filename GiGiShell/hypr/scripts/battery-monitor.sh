@@ -57,6 +57,14 @@ POLL_ACTIVE=30
 POLL_IDLE=60
 POLL_CHARGING=90
 
+# Esperas alineadas al reloj (lib/espera.sh), para la red de seguridad y el modo
+# degradado. Sin la librería, plazos contados desde ahora, como antes.
+# shellcheck source=lib/espera.sh
+if ! source "$HOME/.config/hypr/scripts/lib/espera.sh" 2>/dev/null; then
+    esperar_alineado() { sleep "$1"; }
+    segundos_hasta_alineado() { espera_alineada=$1; }
+fi
+
 declare -A notified
 charged_notified=false
 powersave_notified=false
@@ -295,12 +303,12 @@ poll_loop() {
         check_battery
         if [[ "$status" == "Discharging" ]]; then
             if [[ "$near_threshold" == true ]]; then
-                sleep "$POLL_ACTIVE"
+                esperar_alineado "$POLL_ACTIVE"
             else
-                sleep "$POLL_IDLE"
+                esperar_alineado "$POLL_IDLE"
             fi
         else
-            sleep "$POLL_CHARGING"
+            esperar_alineado "$POLL_CHARGING"
         fi
     done
 }
@@ -319,6 +327,10 @@ safety_wait() {
     else
         espera=$SAFETY_CHARGING
     fi
+    # Al múltiplo siguiente del plazo, no al plazo contado desde ahora: así la red
+    # de seguridad despierta a la vez que los demás monitores (lib/espera.sh).
+    segundos_hasta_alineado "$espera"
+    espera=$espera_alineada
 }
 
 command -v udevadm >/dev/null 2>&1 || poll_loop

@@ -57,6 +57,7 @@ eventd/target/
 guardian/target/
 almacenamiento/target/
 vista-escritorio/target/
+transicion-fondo/target/
 
 # --- Desechable ---
 

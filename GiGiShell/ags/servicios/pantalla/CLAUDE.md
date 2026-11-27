@@ -31,8 +31,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     ahí el `0` era un terminador, no un "apagar" (`tempLegacy`). Una regla sin `end` legible se guarda como
     «en adelante»; lo que la tira es no tener `start`.
   - **Cada disparo actúa UNA vez, y al iniciar sesión se REAPLICA el estado de esa hora.** `revisado` guarda,
-    por canal, el minuto (epoch) hasta el que está repasado; el tick de 60 s dispara el último disparo solo
-    si cayó después. Una suspensión que se salte varios aplica solo el último. `revisado = null` (arranque,
+    por canal, el minuto (epoch) hasta el que está repasado; el tick de cada minuto dispara el último disparo solo
+    si cayó después. Ese tick es el compartido de `servicios/sistema/reloj.ts` (en el segundo :00, realineado
+    al reanudar), no un `timeout_add_seconds(60)` propio, que despertaba en otra fase del minuto y aplicaba
+    las reglas hasta 59 s tarde. Una suspensión que se salte varios aplica solo el último. `revisado = null` (arranque,
     editar el horario, encenderlo) ⇒ se reaplica el último disparo aunque el usuario lo hubiera cambiado
     antes de reiniciar — lo pidió así: "al entrar se pone el brillo y luz nocturna del estado establecido
     para esa hora". Apagar el horario o borrar una franja en curso la **salda** como si hubiera terminado

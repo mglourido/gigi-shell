@@ -16,6 +16,13 @@ NEAR_MARGIN_MB=1024      # a <= WARN+este margen, sondear más seguido
 POLL_ACTIVE=10   # cerca del umbral — responsivo
 POLL_IDLE=30     # con margen de sobra — menos despertares, nada agresivo
 
+# Esperas alineadas al reloj (lib/espera.sh): despierta en los múltiplos de su
+# periodo, a la vez que el resto de monitores, y sin fork de `sleep`. Sin la
+# librería, el `sleep` de siempre: peor sincronizado, pero sigue vigilando.
+# shellcheck source=lib/espera.sh
+source "$HOME/.config/hypr/scripts/lib/espera.sh" 2>/dev/null \
+    || esperar_alineado() { sleep "$1"; }
+
 ram_alerted=false
 
 # Sets globals $mem_total_mb and $mem_avail_mb. Bash builtin loop over
@@ -76,8 +83,8 @@ while true; do
     fi
 
     if (( mem_avail_mb <= WARN_AVAILABLE_MB + NEAR_MARGIN_MB )); then
-        sleep "$POLL_ACTIVE"
+        esperar_alineado "$POLL_ACTIVE"
     else
-        sleep "$POLL_IDLE"
+        esperar_alineado "$POLL_IDLE"
     fi
 done
