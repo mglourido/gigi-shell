@@ -79,11 +79,12 @@ const DL_PAUSE_KEYS = DL_PAUSE_ITEMS.map((i) => i.key)
 // prescindible — sin él, activar la congelación dejaba fuera precisamente al
 // consumidor más caro de todos.
 //
-// Las otras dos siguen en false: pausar por batería o por ahorro sacrifica
+// `dlPauseInPowerSave` también: el ahorro congela el mismo sondeo caro que el juego.
+// `dlPauseOnBattery` sigue en false: pausar siempre que se desenchufa sacrifica
 // seguridad por autonomía, y esa es una decisión que debe tomar el usuario.
 // Tope de tamaño en GB (default 1 GB).
 const DL_PAUSE_DEFAULTS: Record<DlPauseKey, boolean> = {
-  dlPauseInPowerSave: false,
+  dlPauseInPowerSave: true,
   dlPauseOnBattery: false,
   dlPauseWhileGaming: true,
 }

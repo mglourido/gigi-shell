@@ -1486,23 +1486,23 @@ monitor_downloads() {
     # _idx/_scanned/seeded. Se invoca por evento (inotify) y por la red de seguridad.
     _dl_sweep() {
         # ── Config en vivo (relee cada barrido → aplica sin reiniciar) ──────────
-        local dl_pause_ahorro=false dl_pause_bateria=false dl_pause_juego=false maxgb=1
+        local dl_pause_ahorro=true dl_pause_bateria=false dl_pause_juego=false maxgb=1
         if command -v jq >/dev/null 2>&1 && [[ -f "$SEC_CONFIG" ]]; then
             # UN solo jq para los cuatro valores, no cuatro: son cuatro procesos y cuatro
             # lecturas del mismo fichero en cada barrido, o sea 5 ms contra 1 ms, y esto se
-            # repite cada 300 s en reposo. `dlPauseWhileGaming` viene ACTIVADA por defecto (las
-            # otras dos no): es la mitad más cara del modo juego. Y NO puede escribirse
+            # repite cada 300 s en reposo. `dlPauseWhileGaming` y `dlPauseInPowerSave` vienen
+            # ACTIVADAS por defecto (`dlPauseOnBattery` no). Y NO puede escribirse
             # `// true`: el operador // de jq trata un `false` literal como ausente, así que
             # apagar la pausa desde la UI no habría servido de nada — el script la seguiría
             # leyendo activada, y por eso su repliegue ante una salida ilegible también es
             # `true` y no `false`: ahí se replica lo que significa "clave ausente", no el valor
             # inicial de la línea de arriba (que es el caso distinto de "no hay jq ni fichero").
             IFS='|' read -r dl_pause_ahorro dl_pause_bateria dl_pause_juego maxgb < <(
-                jq -r '[(.dlPauseInPowerSave // false),
+                jq -r '[(if has("dlPauseInPowerSave") then .dlPauseInPowerSave else true end),
                         (.dlPauseOnBattery // false),
                         (if has("dlPauseWhileGaming") then .dlPauseWhileGaming else true end),
                         (.dlMaxScanGB // 1)] | join("|")' "$SEC_CONFIG" 2>/dev/null)
-            [[ "$dl_pause_ahorro"  == true || "$dl_pause_ahorro"  == false ]] || dl_pause_ahorro=false
+            [[ "$dl_pause_ahorro"  == true || "$dl_pause_ahorro"  == false ]] || dl_pause_ahorro=true
             [[ "$dl_pause_bateria" == true || "$dl_pause_bateria" == false ]] || dl_pause_bateria=false
             [[ "$dl_pause_juego"   == true || "$dl_pause_juego"   == false ]] || dl_pause_juego=true
             [[ "$maxgb" =~ ^[0-9]+([.][0-9]+)?$ ]] || maxgb=1

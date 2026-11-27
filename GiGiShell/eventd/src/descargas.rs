@@ -105,7 +105,7 @@ pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
         .unwrap_or(1.0);
     let bytes = (gb * GIB) as u64;
     AjustesDl {
-        pausa_ahorro: b("dlPauseInPowerSave", false),
+        pausa_ahorro: b("dlPauseInPowerSave", true),
         pausa_bateria: b("dlPauseOnBattery", false),
         // Activada por defecto: `false` explícito la apaga (el `// true` de jq no servía).
         pausa_juego: b("dlPauseWhileGaming", true),
@@ -810,7 +810,8 @@ mod tests {
     fn ajustes() {
         let v = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
         let a = ajustes_de(&v("{}"));
-        assert_eq!(a, AjustesDl { pausa_ahorro: false, pausa_bateria: false, pausa_juego: true, max_bytes: GIB as u64 });
+        assert_eq!(a, AjustesDl { pausa_ahorro: true, pausa_bateria: false, pausa_juego: true, max_bytes: GIB as u64 });
+        assert!(!ajustes_de(&v(r#"{"dlPauseInPowerSave": false}"#)).pausa_ahorro);
         let a = ajustes_de(&v(r#"{"dlPauseWhileGaming": false, "dlMaxScanGB": 2.5, "dlPauseOnBattery": true}"#));
         assert!(!a.pausa_juego && a.pausa_bateria);
         assert_eq!(a.max_bytes, (2.5 * GIB) as u64);
