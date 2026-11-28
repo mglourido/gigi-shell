@@ -5,13 +5,13 @@
   "transicion": {
     "titulo": "Transición al cambiar de fondo",
     "modo": "Animación",
-    "animada": "GiGiShell",
-    "ahorro": "Salvo en ahorro",
-    "awww": "Normal",
+    "animada": "Animada",
+    "ahorro": "Animada, salvo en ahorro",
+    "awww": "Fundido",
     "explicacion": {
-      "animada": "Siempre «contagio» o «perfil».",
-      "ahorro": "«Contagio» o «perfil», salvo con el modo ahorro activo: entonces, el fundido normal de awww.",
-      "awww": "Siempre el fundido normal de awww, que gasta menos."
+      "animada": "Cada cambio de fondo usa la animación propia de GiGiShell («contagio» o «perfil»).",
+      "ahorro": "Animación propia de GiGiShell («contagio» o «perfil»), salvo con el modo ahorro activo: entonces, un fundido simple.",
+      "awww": "Siempre un fundido simple (el de awww), sin animación propia. Gasta menos."
     }
   },
   "perfil": {
@@ -44,6 +44,8 @@
     "estadoPendiente": "Sin preparar",
     "estadoPreparando": "Preparando…",
     "preparar": "Preparar",
+    "borrarCache": "Borrar caché",
+    "borrarCacheAyuda": "Borra los contornos guardados de este fondo; vuelve a «Sin preparar».",
     "usar": "Usar el perfil con este fondo"
   }
 }

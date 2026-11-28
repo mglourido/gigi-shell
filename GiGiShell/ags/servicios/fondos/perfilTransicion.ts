@@ -122,6 +122,17 @@ export function detenerPreparacion() {
   detener = true
 }
 
+/** Borra la caché de un fondo: vuelve a «sin preparar». */
+export async function olvidarFondo(ruta: string): Promise<void> {
+  if (trabajoPerfil.get()) return
+  try {
+    await script("olvidar", ruta)
+  } catch (e) {
+    console.error(`perfil: olvidar: ${e}`)
+  }
+  await refrescarPerfil()
+}
+
 export async function usarPerfil(ruta: string, usar: boolean): Promise<void> {
   try {
     await script("usar", GLib.path_get_basename(ruta), usar ? "si" : "no")
