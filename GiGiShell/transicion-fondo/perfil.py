@@ -278,6 +278,7 @@ def preparar(imagenes):
     fcntl.flock(cerrojo, fcntl.LOCK_EX)
     from PIL import Image
     hechos = set()
+    fallos = 0
     for img, k in pendientes:
         base = os.path.join(CACHE, k)
         if os.path.exists(base + ".json"):
@@ -290,6 +291,7 @@ def preparar(imagenes):
             r = mapas(img, k)
         except Exception as e:                      # una imagen rota no para las demás
             print(f"perfil: {img}: {e}", file=sys.stderr)
+            fallos += 1
             continue
         if r is not None:
             for sufijo, arr in (("-campo.png", r[0]), ("-linea.png", r[1])):
@@ -298,7 +300,8 @@ def preparar(imagenes):
         escribir_atomico(base + ".json", lambda t: open(t, "w").write(meta))
         hechos.add(base)
     podar(hechos)
-    return 0
+    # Con 0, Ajustes no se entera: el fondo seguiría «sin preparar» sin un solo aviso.
+    return 1 if fallos else 0
 
 
 def estado(imagenes):
@@ -399,7 +402,9 @@ def main(argv):
         return usar(resto[0], resto[1] == "si")
     if argv[:1] == ["preparar"] and len(argv) > 1:
         # Las dependencias viven en su venv: si este python no lo es, se le cede el proceso.
-        if os.path.realpath(sys.executable) != os.path.realpath(VENV_PY):
+        # ⚠️ Por `sys.prefix`, NO por `realpath(sys.executable)`: el python de un venv es un
+        # enlace al del sistema, las dos rutas reales coinciden y nunca se cedía (sin cv2).
+        if os.path.realpath(sys.prefix) != os.path.realpath(os.path.dirname(os.path.dirname(VENV_PY))):
             if not os.path.exists(VENV_PY):
                 return sin_modelo()
             os.execv(VENV_PY, [VENV_PY, os.path.abspath(__file__), *argv])

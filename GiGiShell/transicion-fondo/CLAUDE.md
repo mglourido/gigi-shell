@@ -27,6 +27,10 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
   onnxruntime, opencv-headless, numpy y pillow. El preprocesado copia el de rembg 2.0.88
   (`BaseSession.normalize` + `BiRefNetSessionGeneral.predict`), y el modelo se baja de la misma URL
   con su md5.
+- **⚠️ `preparar` se cede al venv comparando `sys.prefix`, no `realpath(sys.executable)`.** El
+  python de un venv es un enlace al del sistema: las dos rutas reales coinciden, nunca se cedía y
+  cada fondo fallaba con «No module named 'cv2'». Además salía con 0, así que Ajustes no avisaba de
+  nada y los fondos se quedaban «sin preparar». Hoy un fondo que falla da rc 1.
 - **Caché con tope de 100 MB** (`LIMITE_CACHE`): ~2,5 MB por fondo con personaje; los demás solo
   dejan la marca. Se poda por fecha de la marca y **el binario la renueva al usarla**, así que se va
   primero lo que hace más que no se usa (probado con el tope a 3 MB).
