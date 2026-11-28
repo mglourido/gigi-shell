@@ -19,7 +19,7 @@ import {
 import { miniatura } from "../../orion/components/sections/rice/comunes"
 import {
   avisoPerfil, desinstalarPerfil, detenerPreparacion, estadoPerfil, instalarPerfil,
-  prepararFondos, refrescarPerfil, trabajoPerfil, usarPerfil, vaciarCachePerfil,
+  olvidarFondo, prepararFondos, refrescarPerfil, trabajoPerfil, usarPerfil, vaciarCachePerfil,
   type EstadoPerfil, type FondoPerfil, type TrabajoPerfil,
 } from "../../../servicios/fondos/perfilTransicion"
 import { formatearBytes } from "../../../servicios/disco/formato"
@@ -80,6 +80,14 @@ function FilaFondo({ inicial }: { inicial: FondoPerfil }) {
         onClicked={() => prepararFondos([ruta])}
       >
         <label label={textos.fondos.preparar} />
+      </BotonAjustes>
+      <BotonAjustes
+        visible={fondo((f) => f.estado !== "pendiente")}
+        sensitive={ocupado((o) => !o)}
+        tooltipText={textos.fondos.borrarCacheAyuda}
+        onClicked={() => olvidarFondo(ruta)}
+      >
+        <label label={textos.fondos.borrarCache} />
       </BotonAjustes>
       <box visible={fondo((f) => f.estado === "perfil")} valign={Gtk.Align.CENTER} tooltipText={textos.fondos.usar}>
         <Interruptor activo={fondo((f) => f.usar)} alAlternar={() => usarPerfil(ruta, !fondo.get().usar)} />

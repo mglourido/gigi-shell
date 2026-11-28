@@ -9,6 +9,7 @@ por dónde va cada punto del contorno (para dibujarlo como un trazo) y en qué o
     perfil.py estado IMG...       JSON para Ajustes > Wallpapers (solo biblioteca estándar)
     perfil.py preparar IMG...     prepara los mapas de esas imágenes si no los tienen
     perfil.py usar NOMBRE si|no   saca o mete NOMBRE en la lista de exclusión
+    perfil.py olvidar IMG         borra la caché de esa imagen (vuelve a «sin preparar»)
     perfil.py vaciar              borra la caché de mapas
     perfil.py instalar            crea el venv y baja el modelo (~570 MB en total)
     perfil.py desinstalar         borra el venv y el modelo
@@ -349,6 +350,16 @@ def usar(nombre, si):
     return 0
 
 
+def olvidar(img):
+    base = os.path.join(CACHE, clave(img))
+    for sufijo in (".json", "-campo.png", "-linea.png"):
+        try:
+            os.unlink(base + sufijo)
+        except OSError:
+            pass
+    return 0
+
+
 def vaciar():
     import shutil
     shutil.rmtree(CACHE, ignore_errors=True)
@@ -394,6 +405,8 @@ def main(argv):
         return instalar()
     if orden == "desinstalar":
         return desinstalar()
+    if orden == "olvidar" and len(resto) == 1:
+        return olvidar(resto[0])
     if orden == "vaciar":
         return vaciar()
     if orden == "estado":
