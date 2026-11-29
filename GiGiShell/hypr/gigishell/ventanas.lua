@@ -273,6 +273,7 @@ hl.config({
   misc = {
     force_default_wallpaper = 0,   -- 0 o 1 desactiva los fondos con mascota anime.
     disable_hyprland_logo   = true, -- true quita el logo/anime girl aleatorio. :(
+    disable_splash_rendering = true, -- y la frase aleatoria de abajo («…contribute…»)
     -- Negro, como awww-daemon recién arrancado: sin él se ve un salto de gris a
     -- negro antes de que aparezca el fondo de la sesión.
     background_color        = "rgb(000000)",
