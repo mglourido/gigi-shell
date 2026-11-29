@@ -149,15 +149,66 @@ esperar_daemon() {
 
 # ⚠️ UN MONITOR EXTERNO NO ENSEÑA IMAGEN NADA MÁS ARRANCAR. Tras el último modeset de Hyprland
 # el monitor aún resincroniza la señal, y eso no lo ve ningún cliente de Wayland: los fotogramas
-# se entregan igual. Medido en el sobremesa (DP-3): último modeset a los 0,9 s de sesión; sin
-# espera la animación empezaba 0,4 s después y acababa con la pantalla aún en negro. Con 2 s se
-# ve entera. Mientras tanto awww ya enseña el fondo predeterminado. Un panel interno
-# (eDP/LVDS/DSI) no pasa por esto y no espera.
-RETRASO_ARRANQUE_EXTERNO=2
+# se entregan igual (medido en el sobremesa, DP-3: sin espera, la animación acababa con la pantalla
+# aún en negro). Como no se puede detectar, la espera es un número: `esperaArranqueFondo` de
+# preferences.json (Ajustes > Wallpapers, que también puede medirlo), en segundos DESDE QUE ARRANCÓ
+# HYPRLAND. Sin él, automática: ESPERA_AUTO_MS con algún monitor externo y 0 con solo un panel
+# interno (eDP/LVDS/DSI), el mismo criterio que enseña Ajustes (TarjetaArranque.tsx). Mientras
+# tanto awww ya enseña el fondo predeterminado.
+ESPERA_AUTO_MS=2800   # = ESPERA_ARRANQUE_AUTO de ags/modulos/ajustes/estado/preferencias.ts
+# Con una medición pendiente (`medirEsperaArranque`), AGS enseña un aviso y guarda la espera cuando
+# el usuario responde (ags/modulos/medicion-arranque/); aquí se espera a que acabe para animar ya
+# con el valor nuevo. Tope en décimas: los 30 s del aviso más el arranque de AGS.
+TOPE_MEDICION=400
+
+# Milisegundos desde que arrancó Hyprland: se sube por los padres hasta el proceso `Hyprland` (el
+# autostart cuelga de él) y se resta su starttime (campo 22 de /proc/<pid>/stat, en tics de 1/100 s)
+# a /proc/uptime. Misma cuenta que ags/modulos/medicion-arranque/edadHyprland.ts. Sin forks.
+edad_hyprland_ms() {
+    local pid=$$ linea nombre uptime _ i
+    local -a campos
+    read -r uptime _ < /proc/uptime || return 1
+    for i in {1..16}; do
+        read -r linea < "/proc/$pid/stat" || return 1
+        nombre="${linea#*(}"; nombre="${nombre%)*}"
+        read -r -a campos <<< "${linea##*) }"
+        if [[ "$nombre" == Hyprland ]]; then
+            echo $(( 10#${uptime/[.,]/} * 10 - campos[19] * 10 ))
+            return 0
+        fi
+        pid="${campos[1]}"
+        (( pid > 1 )) || return 1
+    done
+    return 1
+}
+
+leer_prefs() {
+    PREFS_TXT=""
+    [[ -r "$PREFS" ]] && { IFS= read -r -d '' PREFS_TXT < "$PREFS" 2>/dev/null || true; }
+}
+
 esperar_pantalla() {
-    local salidas
-    salidas="$(awww query 2>/dev/null)"
-    grep -qvE '^: (eDP|LVDS|DSI)-' <<< "$salidas" && sleep "$RETRASO_ARRANQUE_EXTERNO"
+    local i objetivo edad resto fraccion
+    leer_prefs
+    for (( i = 0; i < TOPE_MEDICION; i++ )); do
+        [[ "$PREFS_TXT" =~ \"medirEsperaArranque\"[[:space:]]*:[[:space:]]*true ]] || break
+        sleep 0.1
+        leer_prefs
+    done
+    if [[ "$PREFS_TXT" =~ \"esperaArranqueFondo\"[[:space:]]*:[[:space:]]*([0-9]+)(\.([0-9]+))? ]]; then
+        local dec="${BASH_REMATCH[3]}000"
+        objetivo=$(( 10#${BASH_REMATCH[1]} * 1000 + 10#${dec:0:3} ))
+    elif grep -qvE '^: (eDP|LVDS|DSI)-' <<< "$(awww query 2>/dev/null)"; then
+        objetivo=$ESPERA_AUTO_MS
+    else
+        objetivo=0
+    fi
+    edad="$(edad_hyprland_ms)" || edad=0
+    resto=$(( objetivo - edad ))
+    (( resto > 0 )) || return 0
+    printf -v fraccion '%03d' $(( resto % 1000 ))
+    sleep "$(( resto / 1000 )).$fraccion"
+    return 0
 }
 
 # Fondo predeterminado (hypr/fondo-predeterminado.jpg): lo primero que enseña awww al arrancar, en

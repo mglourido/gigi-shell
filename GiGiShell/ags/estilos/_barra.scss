@@ -1346,6 +1346,14 @@ popover.tray-overflow-popover.closing > contents {
   color: $red;
 }
 
+// Aviso de la medición de la espera del fondo al arrancar (modulos/medicion-arranque/): usa el
+// fondo y la tarjeta de la cuenta atrás; solo cambia el color del icono.
+.medicion-arranque-icono {
+  font-family: $font-icon, monospace;
+  font-size: 44px;
+  color: $blue;
+}
+
 .cuenta-atras-titulo {
   font-size: 17px;
   font-weight: 700;

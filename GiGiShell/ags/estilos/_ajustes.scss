@@ -456,6 +456,13 @@ button.pred-opcion {
   &:focus { border-color: acento(.6); }
 }
 .sp-content entry.sp-num-input { min-height: 28px; padding: 0 9px; font-size: 12px; }
+// Campo numérico de Ajustes > Wallpapers > «Al iniciar sesión»: la caja de `account-entry` con
+// los botones +/- planos dentro.
+spinbutton.sp-espera-arranque {
+  padding: 0 0 0 9px;
+  button { min-height: 0; min-width: 22px; padding: 0; background: transparent; border: none; color: rgba($text, .7); }
+  button:hover { color: $text; }
+}
 .sp-content button.sp-add-rule { min-height: 28px; padding: 0 12px; }
 .sp-content .orion-notis-sugerencias {
   background: transparent;

@@ -1,8 +1,9 @@
 // modulos/ajustes/wallpapers/SeccionWallpapers.tsx — Ajustes > Wallpapers.
 //
 // Qué transición usa el cambio de fondo (las animadas, la de awww, o las animadas salvo en modo
-// ahorro) y la transición «perfil»: instalar el modelo de recorte, la caché de contornos y una
-// fila por fondo para prepararlo y decidir si lo usa. Toda la lógica está en
+// ahorro), la espera de la animación al iniciar sesión (`TarjetaArranque`) y la transición
+// «perfil»: instalar el modelo de recorte, la caché de contornos y una fila por fondo para
+// prepararlo y decidir si lo usa. Toda la lógica está en
 // `servicios/fondos/perfilTransicion.ts`; aquí no se lanza nada que el usuario no pulse.
 //
 // Las filas van con `<For id>` y cada una deriva su accessor de `estadoPerfil` por ruta: con clave,
@@ -25,6 +26,7 @@ import {
 import { formatearBytes } from "../../../servicios/disco/formato"
 import { setTransicionFondo, transicionFondo, type TransicionFondo } from "../preferences"
 import Segmentado from "../energia/Segmentado"
+import TarjetaArranque from "./TarjetaArranque"
 import textos from "../../../textos/ajustes/wallpapers.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 
@@ -123,6 +125,8 @@ export default function SeccionWallpapers() {
           />
         </FilaAjuste>
       </TarjetaAjustes>
+
+      <TarjetaArranque />
 
       <TarjetaAjustes titulo={textos.perfil.titulo} icono="󰸉">
         <box cssClasses={["dev-row"]}>

@@ -14,6 +14,19 @@
       "awww": "Siempre un fundido simple (el de awww), sin animación propia. Gasta menos."
     }
   },
+  "arranque": {
+    "titulo": "Al iniciar sesión",
+    "explicacion": "Tras encender o cambiar de modo, un monitor externo tarda un poco en volver a enseñar imagen, y el ordenador no se entera. La animación del fondo espera este tiempo, contado desde que arranca el escritorio, para que no ocurra con la pantalla aún en negro.",
+    "espera": "Espera antes de la animación",
+    "esperaInfoAuto": "Automática: {{segundos}} s con monitor externo y 0 s con solo la pantalla del portátil.",
+    "esperaInfo": "{{segundos}} s desde que arranca el escritorio.",
+    "automatica": "Automática",
+    "medir": "Medir la espera",
+    "medirInfo": "En el próximo inicio de sesión saldrá un aviso: pulsa una tecla en cuanto lo veas y ese tiempo quedará como espera.",
+    "medirPendiente": "Pendiente: se medirá en el próximo inicio de sesión.",
+    "medirBoton": "Medir en el próximo inicio",
+    "cancelar": "Cancelar"
+  },
   "perfil": {
     "titulo": "Transición «perfil»",
     "explicacion": "Al cambiar a un fondo con personaje, se traza su contorno, se rellena y el resto del fondo sale de él. Los fondos sin preparar, o sin personaje claro, cambian con «contagio». Preparar un fondo recorta su personaje con un modelo de IA: unos 7 segundos y unos 7,5 GB de RAM por fondo, solo la primera vez.",
@@ -47,5 +60,9 @@
     "borrarCache": "Borrar caché",
     "borrarCacheAyuda": "Borra los contornos guardados de este fondo; vuelve a «Sin preparar».",
     "usar": "Usar el perfil con este fondo"
+  },
+  "medicion": {
+    "aviso": "Pulsa cualquier tecla en cuanto veas esto",
+    "ayuda": "Midiendo cuánto tarda la pantalla en enseñar imagen al iniciar sesión, para ajustar la animación del fondo. Esc cancela."
   }
 }

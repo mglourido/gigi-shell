@@ -62,9 +62,10 @@ hl.on("hyprland.start", function()
   -- El fondo va DELANTE del shell, y es una decisión de gusto, no de coste:
   -- preferimos ver el escritorio vestido y que la barra entre encima, antes que
   -- una barra flotando sobre el vacío. Se probó al revés y se descartó.
-  -- Excepción: con un monitor externo `wallpaper.sh` espera 2 s con el fondo
-  -- predeterminado antes de animar (el monitor aún resincroniza tras el último
-  -- modeset), así que ahí la barra sale antes que el fondo de la sesión. Ver
+  -- Excepción: `wallpaper.sh` espera con el fondo predeterminado antes de animar
+  -- (el monitor aún resincroniza tras el último modeset; el tiempo se ajusta o se
+  -- mide en Ajustes > Wallpapers), así que con monitor externo la barra sale
+  -- antes que el fondo de la sesión. Ver
   -- «Arranque» en transicion-fondo/CLAUDE.md.
   --
   -- Tiene un peaje medido, y conviene saberlo antes de tocar este orden:
