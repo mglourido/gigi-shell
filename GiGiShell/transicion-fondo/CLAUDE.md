@@ -90,9 +90,19 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
 - **Regla de capa `transicion-fondo-sin-anim`** (`hypr/gigishell/reglas.lua`, `animation = "none"`):
   sin ella Hyprland aplica `layersIn`/`fadeLayersIn` (~180 ms) a la capa nueva y, cuando awww
   cambia a los 130 ms, aún no es del todo opaca: un destello leve del fondo nuevo.
-- **Arranque: `--desde-negro`.** awww acaba de arrancar y enseña `color: 000000`, así que no hay
-  imagen de la que partir: el «viejo» es una textura de 1×1 negra y se animan todas las salidas
-  que awww conoce. Si el binario falla, `wallpaper.sh` cae al `grow` de awww de siempre.
+- **Arranque: desde el fondo predeterminado.** awww arranca en negro (`clear-cache`) y
+  `wallpaper.sh` pone enseguida `hypr/fondo-predeterminado.jpg` (fuera de `Wallpapers/` para que el
+  sorteo no lo elija; 3840 px de ancho, RGB) con `--transition-type none`; la animación es un cambio
+  normal desde él. Si no se pudo poner, `--desde-negro`: el «viejo» es una textura 1×1 negra y se
+  animan todas las salidas que awww conoce. Si el binario falla, el `grow` de awww.
+- **Arranque con monitor externo: 2 s de espera antes de animar** (`esperar_pantalla` en
+  `wallpaper.sh`). Tras el último modeset el monitor aún resincroniza la señal sin que ningún
+  cliente lo note: los avisos de fotograma llegan igual. Medido en el sobremesa (DP-3, arranque
+  en frío): último modeset a los 0,9 s de sesión; sin espera la animación empezaba 0,4 s después y
+  acababa con la pantalla aún en negro; con 2 s se vio entera. La sospecha de que la regla comodín
+  (8 bits) y la de `display.json` (10 bits) provocaban modesets extra quedó descartada: los dos
+  modesets de ese arranque ya fueron a 10 bits. Con solo un panel interno (eDP/LVDS/DSI) no se
+  espera. Efecto: en el sobremesa la barra aparece antes que el fondo de la sesión.
 - **Medidas (eDP-1, 1920×1200 físicos):** carga 331–387 ms (awww query + Wayland + decodificar +
   redimensionar + mapas + EGL); 61 fps y peor fotograma 18–22 ms (medido con la duración original de 1,8 s; hoy dura 0,8 s);
   `wallpaper.sh` entero ~2,5 s con 1,8 s (~1,5 s hoy); sin binario, el fundido de awww deja el script en ~0,12 s. RSS

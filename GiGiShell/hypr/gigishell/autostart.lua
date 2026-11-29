@@ -62,6 +62,10 @@ hl.on("hyprland.start", function()
   -- El fondo va DELANTE del shell, y es una decisión de gusto, no de coste:
   -- preferimos ver el escritorio vestido y que la barra entre encima, antes que
   -- una barra flotando sobre el vacío. Se probó al revés y se descartó.
+  -- Excepción: con un monitor externo `wallpaper.sh` espera 2 s con el fondo
+  -- predeterminado antes de animar (el monitor aún resincroniza tras el último
+  -- modeset), así que ahí la barra sale antes que el fondo de la sesión. Ver
+  -- «Arranque» en transicion-fondo/CLAUDE.md.
   --
   -- Tiene un peaje medido, y conviene saberlo antes de tocar este orden:
   -- `awww-daemon` inicializa su propio contexto GL, y el arranque de AGS está
@@ -84,8 +88,8 @@ hl.on("hyprland.start", function()
   -- porque ya se construyen después de la barra. La parte cara no es código
   -- nuestro: es el driver.
   --
-  -- `clear-cache` antes del daemon es para que arranque EN NEGRO y el fondo de la
-  -- sesión aparezca sobre él. Con la caché, awww-daemon repone solo el último
+  -- `clear-cache` antes del daemon es para que arranque EN NEGRO; `wallpaper.sh`
+  -- pone enseguida el fondo predeterminado y el de la sesión aparece sobre él. Con la caché, awww-daemon repone solo el último
   -- fondo y la entrada se ve como un cambio entre dos fotos (o no se ve, si toca
   -- la misma). No vale `--no-cache`: apagaría también la reposición del fondo al
   -- conectar un monitor en caliente. La caché se rehace con el primer `awww img`.

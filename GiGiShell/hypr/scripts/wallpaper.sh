@@ -80,8 +80,9 @@ save_current() {
 }
 
 # Efecto de awww: el RESPALDO de la transición del binario (gigishell-transicion-fondo,
-# «contagio» o «perfil») y lo que se usa cuando Ajustes la apaga (`transicion_permitida`). El modo arranque cambia los dos: el binario parte de negro, porque no hay
-# fondo viejo, y el respaldo es el `grow` de awww.
+# «contagio» o «perfil») y lo que se usa cuando Ajustes la apaga (`transicion_permitida`). En el
+# modo arranque el respaldo es el `grow` de awww, y el binario parte del fondo predeterminado (o de
+# negro, si no se pudo poner).
 TRANSICION=(--transition-type fade --transition-duration 0.5)
 TRANSICION_ARGS=()
 TRANSICION_BIN="$HOME/.local/bin/gigishell-transicion-fondo"
@@ -146,6 +147,28 @@ esperar_daemon() {
     done
 }
 
+# ⚠️ UN MONITOR EXTERNO NO ENSEÑA IMAGEN NADA MÁS ARRANCAR. Tras el último modeset de Hyprland
+# el monitor aún resincroniza la señal, y eso no lo ve ningún cliente de Wayland: los fotogramas
+# se entregan igual. Medido en el sobremesa (DP-3): último modeset a los 0,9 s de sesión; sin
+# espera la animación empezaba 0,4 s después y acababa con la pantalla aún en negro. Con 2 s se
+# ve entera. Mientras tanto awww ya enseña el fondo predeterminado. Un panel interno
+# (eDP/LVDS/DSI) no pasa por esto y no espera.
+RETRASO_ARRANQUE_EXTERNO=2
+esperar_pantalla() {
+    local salidas
+    salidas="$(awww query 2>/dev/null)"
+    grep -qvE '^: (eDP|LVDS|DSI)-' <<< "$salidas" && sleep "$RETRASO_ARRANQUE_EXTERNO"
+}
+
+# Fondo predeterminado (hypr/fondo-predeterminado.jpg): lo primero que enseña awww al arrancar, en
+# lugar del negro de un daemon sin caché, y el punto de partida de la animación. Va fuera de
+# Wallpapers/ para que el sorteo no lo elija. No se guarda en wallpaper.json: no es el fondo de la
+# sesión. `awww img` vuelve cuando el daemon lo ha puesto.
+FONDO_PREDETERMINADO="$(readlink -f "$(dirname "$(readlink -f "$0")")/../fondo-predeterminado.jpg")"
+poner_predeterminado() {
+    [[ -f "$FONDO_PREDETERMINADO" ]] && awww img "$FONDO_PREDETERMINADO" --transition-type none 2>/dev/null
+}
+
 # Ejecuta el selector y aplica su decisión.
 #   rc 0 sin línea  -> no hay nada que cambiar (solo lo produce `auto`). Es
 #                      deliberado: reaplicar el mismo fondo dispararía la
@@ -173,10 +196,13 @@ case "$1" in
         [[ -n "$2" ]] && seleccionar_y_aplicar grupo "$2"
         ;;
     "")
-        # Modo arranque: la transición sale de negro; si falla, awww abre el fondo en círculo.
-        TRANSICION_ARGS=(--desde-negro)
+        # Modo arranque: primero el fondo predeterminado, sin transición, y la animación sale de él
+        # hacia el de la sesión. Si no se pudo poner, la animación sale de negro; si la animación
+        # falla, awww abre el fondo en círculo.
         TRANSICION=(--transition-type grow --transition-pos center --transition-duration 1.5)
         esperar_daemon
+        poner_predeterminado || TRANSICION_ARGS=(--desde-negro)
+        esperar_pantalla
         seleccionar_y_aplicar boot || apply "$(pick_random_plano)" ""
         ;;
     *)
