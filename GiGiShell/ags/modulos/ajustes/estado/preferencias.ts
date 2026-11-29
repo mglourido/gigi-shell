@@ -556,6 +556,23 @@ const normalizarTransicionFondo = (valor: unknown): TransicionFondo =>
 const [transicionFondo, _setTransicionFondo] = createState<TransicionFondo>("animada")
 export { transicionFondo }
 
+// Espera del fondo al iniciar sesión (Ajustes > Wallpapers), en segundos DESDE QUE ARRANCA
+// HYPRLAND: tras el último modeset el monitor tarda en volver a enseñar imagen y ningún programa
+// se entera, así que la animación de arranque espera este tiempo. `null` = automático (lo decide
+// `wallpaper.sh`: con monitor externo, ESPERA_ARRANQUE_AUTO; con solo un panel interno, 0).
+// `medirEsperaArranque` pide medirla en el próximo inicio (modulos/medicion-arranque/): el aviso la
+// rellena con lo que tarda el usuario en verlo, y `wallpaper.sh` espera a que acabe antes de animar.
+export const ESPERA_ARRANQUE_MAX = 10
+export const ESPERA_ARRANQUE_AUTO = 2.8
+const normalizarEsperaArranque = (valor: unknown): number | null =>
+  typeof valor === "number" && Number.isFinite(valor)
+    ? Math.round(Math.min(ESPERA_ARRANQUE_MAX, Math.max(0, valor)) * 10) / 10
+    : null
+const [esperaArranqueFondo, _setEsperaArranqueFondo] = createState<number | null>(null)
+export { esperaArranqueFondo }
+const [medirEsperaArranque, _setMedirEsperaArranque] = createState(false)
+export { medirEsperaArranque }
+
 // Acciones retiradas del menú de energía (ids de modulos/menu-energia/acciones.ts).
 // Se guardan las OCULTAS y no las visibles a propósito: así una acción nueva aparece
 // sola en los perfiles que ya existen, en vez de quedarse invisible por no estar en
@@ -745,6 +762,8 @@ function load() {
     }
     _setApagadoPreventivoAccion(normalizarAccionApagadoPreventivo(saved.apagadoPreventivoAccion))
     _setTransicionFondo(normalizarTransicionFondo(saved.transicionFondo))
+    _setEsperaArranqueFondo(normalizarEsperaArranque(saved.esperaArranqueFondo))
+    if (typeof saved.medirEsperaArranque === "boolean") _setMedirEsperaArranque(saved.medirEsperaArranque)
     if (typeof saved.tapaIgnorarConPantallaExterna === "boolean") {
       _setTapaIgnorarConPantallaExterna(saved.tapaIgnorarConPantallaExterna)
     }
@@ -828,6 +847,8 @@ function save() {
       apagadoPreventivoPct: apagadoPreventivoPct.get(),
       apagadoPreventivoAccion: apagadoPreventivoAccion.get(),
       transicionFondo: transicionFondo.get(),
+      esperaArranqueFondo: esperaArranqueFondo.get(),
+      medirEsperaArranque: medirEsperaArranque.get(),
       accionesEnergiaOcultas: accionesEnergiaOcultas.get(),
     }
     GLib.file_set_contents(PREFS_PATH, JSON.stringify(config, null, 2))
@@ -1212,6 +1233,18 @@ export function setTransicionFondo(valor: TransicionFondo) {
   const siguiente = normalizarTransicionFondo(valor)
   if (transicionFondo.get() === siguiente) return
   _setTransicionFondo(siguiente)
+  save()
+}
+// Sin relanzar nada: wallpaper.sh las lee al arrancar la sesión.
+export function setEsperaArranqueFondo(segundos: number | null) {
+  const siguiente = normalizarEsperaArranque(segundos)
+  if (esperaArranqueFondo.get() === siguiente) return
+  _setEsperaArranqueFondo(siguiente)
+  save()
+}
+export function setMedirEsperaArranque(on: boolean) {
+  if (medirEsperaArranque.get() === on) return
+  _setMedirEsperaArranque(on)
   save()
 }
 // Sin relanzar nada: battery-monitor.sh relee las tres claves en cada comprobación

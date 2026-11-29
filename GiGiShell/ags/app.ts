@@ -46,6 +46,7 @@ import { initPresetsDispositivos } from "./servicios/multimedia/presetsDispositi
 import { initGuardian } from "./servicios/seguridad/guardian"
 import { showBrightnessOSD } from "./estado/shell"
 import { atenderRequest } from "./puentes"
+import { iniciarMedicionArranque } from "./modulos/medicion-arranque/MedicionArranque"
 
 // La hoja compilada vive en la caché, no en el repo: la genera
 // scripts/compilar-css.sh antes de cada `ags run`. Se pasa la RUTA, no un
@@ -72,6 +73,9 @@ app.start({
     // teñidas en vez de recibir el color a los 4 s. Con la caché en frío el
     // extractor espera por su cuenta a que pase el arranque (ver `acento.ts`).
     try { initAcentoAdaptativo() } catch (e) { console.error("[app] initAcentoAdaptativo failed:", e) }
+    // Medición de la espera del fondo al arrancar (Ajustes > Wallpapers): solo construye algo si
+    // está pendiente, y va antes que la barra porque mide cuándo el usuario ve la pantalla.
+    try { iniciarMedicionArranque() } catch (e) { console.error("[app] iniciarMedicionArranque failed:", e) }
     app.get_monitors().flatMap(Barra)
     // Mascota puramente cosmética: se monta siempre (ventana barata, oculta por
     // `visible`) para que el toggle de Ajustes se aplique en caliente, igual

@@ -95,14 +95,21 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
   sorteo no lo elija; 3840 px de ancho, RGB) con `--transition-type none`; la animación es un cambio
   normal desde él. Si no se pudo poner, `--desde-negro`: el «viejo» es una textura 1×1 negra y se
   animan todas las salidas que awww conoce. Si el binario falla, el `grow` de awww.
-- **Arranque con monitor externo: 2 s de espera antes de animar** (`esperar_pantalla` en
+- **Arranque: espera antes de animar, contada desde que arranca Hyprland** (`esperar_pantalla` en
   `wallpaper.sh`). Tras el último modeset el monitor aún resincroniza la señal sin que ningún
-  cliente lo note: los avisos de fotograma llegan igual. Medido en el sobremesa (DP-3, arranque
-  en frío): último modeset a los 0,9 s de sesión; sin espera la animación empezaba 0,4 s después y
-  acababa con la pantalla aún en negro; con 2 s se vio entera. La sospecha de que la regla comodín
-  (8 bits) y la de `display.json` (10 bits) provocaban modesets extra quedó descartada: los dos
-  modesets de ese arranque ya fueron a 10 bits. Con solo un panel interno (eDP/LVDS/DSI) no se
-  espera. Efecto: en el sobremesa la barra aparece antes que el fondo de la sesión.
+  cliente lo note: los avisos de fotograma llegan igual. Medido en el sobremesa (DP-3, arranque en
+  frío y también entrando desde el saludador de SDDM): sin espera la animación acababa con la
+  pantalla aún en negro. **No se puede detectar, así que es un número**: `esperaArranqueFondo` de
+  `preferences.json` (Ajustes > Wallpapers > «Al iniciar sesión»). Sin él, automática: 2,8 s con
+  algún monitor externo (equivale a lo que se vio bien) y 0 con solo un panel interno
+  (eDP/LVDS/DSI). **Medirla**: con `medirEsperaArranque`, AGS enseña en el siguiente inicio un aviso
+  (`ags/modulos/medicion-arranque/`) y guarda el tiempo hasta la primera tecla o clic (incluye la
+  reacción del usuario, ~0,2–0,3 s: lado seguro); `wallpaper.sh` espera a que el aviso se cierre
+  (tope 40 s) y anima con el valor nuevo. La edad de Hyprland sale de /proc (cadena de padres hasta
+  `Hyprland`, starttime frente a uptime) y la calculan igual `wallpaper.sh` (`edad_hyprland_ms`) y
+  `edadHyprland.ts`. La sospecha de que la regla comodín (8 bits) y la de `display.json` (10 bits)
+  provocaban modesets extra quedó descartada: los dos modesets medidos ya fueron a 10 bits. Efecto:
+  con monitor externo la barra aparece antes que el fondo de la sesión.
 - **Medidas (eDP-1, 1920×1200 físicos):** carga 331–387 ms (awww query + Wayland + decodificar +
   redimensionar + mapas + EGL); 61 fps y peor fotograma 18–22 ms (medido con la duración original de 1,8 s; hoy dura 0,8 s);
   `wallpaper.sh` entero ~2,5 s con 1,8 s (~1,5 s hoy); sin binario, el fundido de awww deja el script en ~0,12 s. RSS
