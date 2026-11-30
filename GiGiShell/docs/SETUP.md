@@ -2,8 +2,7 @@
 
 ## Instalación recomendada
 
-En una instalación de **Arch Linux o CachyOS**, con conexión a Internet y `paru` o `yay`
-disponible, ejecuta:
+En una instalación de **Arch Linux o CachyOS**, con conexión a Internet, ejecuta:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell/install.sh | bash
@@ -11,6 +10,10 @@ curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell
 
 El instalador se encarga de:
 
+- exigir un ayudante de AUR: usa `yay` (o `paru` si es el único instalado); si no hay ninguno,
+  pregunta cuál quieres (yay por defecto) y lo instala desde AUR. Sin ayudante no continúa;
+- actualizar el sistema e instalar las dependencias en una sola transacción
+  `yay|paru -Syu --needed`, que no reinstala lo que ya está al día;
 - instalar Hyprland, AGS/Astal y las herramientas del escritorio;
 - descargar la rama `main` mediante el repositorio bare `~/.gigishell` (alias `gigishell`).
   Es la rama predeterminada; puede cambiarse con `GIGISHELL_BRANCH`;
