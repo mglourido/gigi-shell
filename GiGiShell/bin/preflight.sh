@@ -934,20 +934,24 @@ EOF
 
   # Hibernación. Solo se comprueba si el usuario la tiene ENCENDIDA en Ajustes: montarla es un
   # paso opcional del instalador (crea un swapfile de varios GiB), así que no tenerla no es un
-  # fallo. Encenderla y que no funcione SÍ lo es, y de la peor manera: `systemctl hibernate`
-  # falla al vencer el temporizador, de madrugada, sin nadie delante y sin dejar más rastro que
-  # una línea en el journal. La UI ya se apaga sola si logind dice que no; esto es para el caso
-  # en que se apagó DESPUÉS (alguien quitó el swapfile, o un cambio de bootloader se llevó el
-  # resume= por delante) y el ajuste quedó encendido creyendo que sigue valiendo.
+  # fallo. Encenderla y que no funcione hay que avisarlo: `systemctl hibernate` falla al vencer
+  # el temporizador, de madrugada, sin nadie delante y sin dejar más rastro que una línea en el
+  # journal. La UI ya se apaga sola si logind dice que no; esto es para el caso en que se apagó
+  # DESPUÉS (alguien quitó el swapfile, o un cambio de bootloader se llevó el resume= por
+  # delante) y el ajuste quedó encendido creyendo que sigue valiendo.
+  # Es AVISO y no error: la hibernación es opcional, el resto del escritorio funciona sin ella y
+  # justo tras prepararla logind dice «na» hasta reiniciar, así que como error tumbaba la
+  # validación de una instalación que había ido bien.
   archivo_hibernacion="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/hibernacion.json"
   if [[ -r "$archivo_hibernacion" ]] && command -v jq >/dev/null 2>&1 &&
      jq -e '.enabled == true' "$archivo_hibernacion" >/dev/null 2>&1; then
     if [[ ! -x /usr/local/bin/gigishell-hibernacion ]]; then
-      fail "la hibernación está activada pero falta su ayudante (sudo bash ~/GiGiShell/system/hibernacion/gigishell-hibernacion-setup.sh)"
+      warn "la hibernación está activada pero falta su ayudante (sudo bash ~/GiGiShell/system/hibernacion/gigishell-hibernacion-setup.sh)"
     else
-      case "$(/usr/local/bin/gigishell-hibernacion estado 2>/dev/null | sed -n 's/^disponible=//p')" in
+      estado_hib="$(/usr/local/bin/gigishell-hibernacion estado 2>/dev/null)"
+      case "$(sed -n 's/^disponible=//p' <<<"$estado_hib")" in
         si) ok "hibernación disponible (tiempo en Ajustes > Pantalla > Suspensión)" ;;
-        *)  fail "la hibernación está activada en Ajustes pero el equipo NO puede hibernar: falta swap persistente o resume= en el kernel (sudo bash ~/GiGiShell/system/hibernacion/gigishell-hibernacion-setup.sh, y reiniciá)" ;;
+        *)  warn "la hibernación está activada en Ajustes pero logind dice que el equipo NO puede hibernar (motivo: $(sed -n 's/^motivo=//p' <<<"$estado_hib")). Si acabas de prepararla, reinicia; si no, revisa swap y resume= (sudo bash ~/GiGiShell/system/hibernacion/gigishell-hibernacion-setup.sh)" ;;
       esac
     fi
     # El otro fallo mudo del par: con la NVIDIA cargada y sin los servicios que conservan la
