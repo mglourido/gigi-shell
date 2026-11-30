@@ -240,6 +240,22 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   bajas.push(suscribirPantallaCompleta(gdkmonitor, setBarTapada))
   bajas.push(barTapada.subscribe(checkVisibility))
 
+  // ── Barra congelada: oculta POR COMPLETO y fuera del modo ahorro ──────────────────
+  // Con pantalla completa real o el atajo, `hideNow()` ya la saca de pantalla y pausa los
+  // sondeos, pero la superficie seguía MAPEADA: su reloj de fotogramas seguía vivo para
+  // las animaciones CSS y los widgets atendían el tic del minuto. Aquí se desmapea (el
+  // `visible` del <window>) y `congelada` avisa a los widgets que aún escuchan ticks.
+  // En modo ahorro NO: desmapear y ponerse al día al volver es un pico que sube los MHz
+  // de la CPU y gasta la ventana de ahorro; ahí basta con la retracción de siempre.
+  // El autoocultado por ratón tampoco entra: reaparece a menudo y va animado.
+  const congeladaAhora = () =>
+    (barTapada.get() || barOcultaPorTecla.get()) && !powerSaveActive.get()
+  const sincronizarCongelada = () => visibilidad.fijarCongelada(congeladaAhora())
+  bajas.push(barTapada.subscribe(sincronizarCongelada))
+  bajas.push(barOcultaPorTecla.subscribe(sincronizarCongelada))
+  bajas.push(powerSaveActive.subscribe(sincronizarCongelada))
+  sincronizarCongelada()
+
   const hyprland = AstalHyprland.get_default()
   const nombreMonitor = gdkmonitor.get_connector() ?? ""
   const esMonitorEnfocado = () => {
@@ -329,7 +345,11 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
     // que la suspensión falsa viene a quitar. El ahorro aquí es de timers y de wakeups de
     // CPU; el de GPU ya lo dio gratis el `dpms off`. Ver «El lever más grande, y es gratis»
     // en docs/suspension-falsa.md.
-    visible={suspensionFalsaActiva((dormido: boolean) => !dormido)}
+    // También desmapeada mientras está `congelada` (ver arriba): mismo ahorro, otra causa.
+    visible={createComputed(
+      [suspensionFalsaActiva, visibilidad.congelada],
+      (dormido, congelada) => !dormido && !congelada,
+    )}
     gdkmonitor={gdkmonitor}
     layer={Astal.Layer.TOP}
     // Con auto-ocultado el bar flota sobre las ventanas (NORMAL): reservar zona

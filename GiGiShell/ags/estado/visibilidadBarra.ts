@@ -11,11 +11,18 @@ export interface EstadoVisibilidadBarra {
   visible: EstadoBooleanoReactivo
   refrescar: EstadoBooleanoReactivo
   menuAbierto: EstadoBooleanoReactivo
+  /**
+   * Barra oculta por completo (pantalla completa real o atajo) y fuera del modo ahorro: la
+   * ventana está desmapeada y los widgets no atienden ni el tic del minuto. Al soltarse se
+   * ponen al día una vez. Lo decide `Barra.tsx`; ver «Barra congelada» en su `CLAUDE.md`.
+   */
+  congelada: EstadoBooleanoReactivo
 }
 
 export interface ControlVisibilidadBarra extends EstadoVisibilidadBarra {
   fijarVisible: (visible: boolean) => void
   fijarRefrescar: (refrescar: boolean) => void
+  fijarCongelada: (congelada: boolean) => void
   retenerPorMenu: () => () => void
 }
 
@@ -29,6 +36,7 @@ export function obtenerControlVisibilidadBarra(monitor: object): ControlVisibili
   const [visible, fijarVisible] = createState(true)
   const [refrescar, fijarRefrescar] = createState(true)
   const [menuAbierto, fijarMenuAbierto] = createState(false)
+  const [congelada, fijarCongelada] = createState(false)
   let menusAbiertos = 0
   const retenerPorMenu = () => {
     menusAbiertos++
@@ -45,8 +53,10 @@ export function obtenerControlVisibilidadBarra(monitor: object): ControlVisibili
     visible,
     refrescar,
     menuAbierto,
+    congelada,
     fijarVisible,
     fijarRefrescar,
+    fijarCongelada,
     retenerPorMenu,
   }
   controlesPorMonitor.set(monitor, control)
