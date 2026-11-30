@@ -136,6 +136,22 @@
     "escaneoForzado": {
       "boton": "Escanear Descargas ahora",
       "descripcion": "El escaneo manual ignora las pausas y el límite automático."
+    },
+    "reintentos": {
+      "activar": {
+        "titulo": "Reintentar archivos sin analizar",
+        "descripcion": "Si el antivirus no puede analizar un archivo (por ejemplo, porque no se puede leer), lo vuelve a intentar más tarde."
+      },
+      "maximo": {
+        "titulo": "Reintentos máximos",
+        "descripcion": "Veces que se reintenta un archivo tras el primer fallo. Con 0 no se reintenta. Agotados, el archivo deja de reintentarse hasta que cambie.",
+        "placeholder": "1",
+        "guardar": "Guardar"
+      },
+      "aviso": {
+        "titulo": "Avisar de archivos sin analizar",
+        "descripcion": "Muestra un aviso con el botón «Volver a analizar» cuando un archivo agota los reintentos."
+      }
     }
   },
   "lanzamientoAislado": {

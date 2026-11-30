@@ -140,6 +140,11 @@ pub struct AjustesDl {
     pub pausa_bateria: bool,
     pub pausa_juego: bool,
     pub max_bytes: u64,
+    /// Reintentos tras el primer fallo de un fichero (ilegible, error del motor con
+    /// ese fichero). 0 = sin reintentos. `dlRetryEnabled: false` también da 0.
+    pub reintentos: u32,
+    /// Avisar cuando un fichero agota los reintentos y queda sin analizar.
+    pub avisar_sin_analizar: bool,
 }
 
 pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
@@ -156,6 +161,12 @@ pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
         // Activada por defecto: `false` explícito la apaga (el `// true` de jq no servía).
         pausa_juego: b("dlPauseWhileGaming", true),
         max_bytes: if bytes < 1 { GIB as u64 } else { bytes },
+        reintentos: if b("dlRetryEnabled", true) {
+            v.get("dlMaxRetries").and_then(|x| x.as_u64()).map_or(1, |n| n.min(u32::MAX as u64) as u32)
+        } else {
+            0
+        },
+        avisar_sin_analizar: b("dlNotifyUnscanned", true),
     }
 }
 
@@ -251,6 +262,10 @@ struct Escaner {
     avisados: HashMap<PathBuf, String>,
     sembrado: bool,
     avisado_motor: bool,
+    /// Fallos por fichero (firma mtime|tamaño, intentos fallidos). Solo en memoria y solo
+    /// mientras haya reintentos pendientes: se libera al analizarse, al agotarlos, al
+    /// cambiar el fichero o al desaparecer.
+    fallos: HashMap<PathBuf, (String, u32)>,
     /// Hubo una pausa y aún no se ha retomado el trabajo.
     tras_pausa: bool,
     /// Primera vez que se vio la pausa levantada; se retoma cuando lleva CALMA_PAUSA así.
@@ -337,6 +352,24 @@ fn ruta_bytes(p: &Path) -> &[u8] {
     p.as_os_str().as_bytes()
 }
 
+/// Lo que devolvió un `clamscan` sobre el lote.
+struct Analisis {
+    /// Ficheros que el motor analizó de verdad.
+    hechos: HashSet<PathBuf>,
+    detecciones: Vec<String>,
+    /// Lo no analizado cuenta contra el límite de reintentos de cada fichero. NO cuenta
+    /// si el análisis lo cortó una pausa o si falló el motor entero (sin firmas, sin
+    /// lanzarse): eso no es culpa del fichero, y agotarle los reintentos lo dejaría
+    /// marcado sin analizar por un problema ajeno.
+    culpa_del_fichero: bool,
+}
+
+impl Analisis {
+    fn sin_motor() -> Self {
+        Analisis { hechos: HashSet::new(), detecciones: vec![], culpa_del_fichero: false }
+    }
+}
+
 impl Escaner {
     fn nuevo(salida: Salida, dir: PathBuf) -> Self {
         let h = home();
@@ -402,6 +435,7 @@ impl Escaner {
             avisados: HashMap::new(),
             sembrado,
             avisado_motor: false,
+            fallos: HashMap::new(),
             tras_pausa: false,
             libre_desde: None,
             idx_file,
@@ -526,6 +560,7 @@ impl Escaner {
         // Podar lo que ya no existe (o que vuelve a tener su temporal al lado).
         let antes = self.idx.len();
         self.idx.retain(|f, _| presentes.contains(f));
+        self.fallos.retain(|f, _| presentes.contains(f));
         cambiado |= self.idx.len() != antes;
 
         self.avisar_grandes(&grandes);
@@ -534,8 +569,39 @@ impl Escaner {
         // ── Fase B: UN clamscan por lote, interrumpible ─────────────────────────
         let lote: Vec<PathBuf> = lote.into_iter().filter(|f| f.is_file()).collect();
         if !lote.is_empty() {
-            let (hechos, detecciones) = self.analizar(&lote, &ajustes);
-            if hechos.len() < lote.len() {
+            let Analisis { hechos, detecciones, culpa_del_fichero } = self.analizar(&lote, &ajustes);
+            for f in &hechos {
+                self.fallos.remove(f);
+            }
+            let mut agotados = vec![];
+            if culpa_del_fichero {
+                for f in lote.iter().filter(|f| !hechos.contains(*f)) {
+                    let Some(sig) = firma(f) else {
+                        self.fallos.remove(f); // ya no existe
+                        continue;
+                    };
+                    let e = self.fallos.entry(f.clone()).or_insert_with(|| (sig.clone(), 0));
+                    if e.0 != sig {
+                        *e = (sig.clone(), 0); // ha cambiado: es otro fichero, cuenta de cero
+                    }
+                    e.1 += 1;
+                    // El primer intento no es un reintento: falla `reintentos + 1` veces.
+                    if e.1 > ajustes.reintentos {
+                        // Se marca SOLO en el índice (mtime|tamaño), nunca su hash: si el
+                        // fichero cambia, vuelve a analizarse; y ese contenido no queda
+                        // sellado como limpio para otra copia.
+                        self.fallos.remove(f);
+                        self.idx.insert(f.clone(), sig);
+                        cambiado = true;
+                        agotados.push(f.clone());
+                        log(&format!("descargas: {} agotó los reintentos; queda marcado sin analizar", nombre_de(f)));
+                    }
+                }
+            }
+            if ajustes.avisar_sin_analizar {
+                self.avisar_sin_analizar(&agotados);
+            }
+            if hechos.len() + agotados.len() < lote.len() {
                 // Cortado por una pausa → se retoma tras la calma; motor roto → ritmo lento.
                 if pausado(&ajustes) {
                     self.tras_pausa = true;
@@ -589,8 +655,8 @@ impl Escaner {
         (dirs, reintento)
     }
 
-    /// Analiza el lote. Devuelve qué ficheros analizó de verdad el motor y las detecciones.
-    fn analizar(&mut self, lote: &[PathBuf], ajustes: &AjustesDl) -> (HashSet<PathBuf>, Vec<String>) {
+    /// Analiza el lote. Ver `Analisis`.
+    fn analizar(&mut self, lote: &[PathBuf], ajustes: &AjustesDl) -> Analisis {
         let mut lista = Vec::new();
         for f in lote {
             lista.extend_from_slice(ruta_bytes(f));
@@ -598,7 +664,7 @@ impl Escaner {
         }
         if let Err(e) = fs::write(&self.lista_file, &lista) {
             log(&format!("descargas: no se pudo escribir la lista del lote: {e}"));
-            return (HashSet::new(), vec![]);
+            return Analisis::sin_motor();
         }
         let mut argv: Vec<&str> = self.prioridad_baja.iter().map(String::as_str).collect();
         argv.extend(self.clam.iter().map(String::as_str));
@@ -611,7 +677,7 @@ impl Escaner {
         let Ok(mut hijo) = hijo else {
             let _ = fs::remove_file(&self.lista_file);
             log("descargas: no se pudo lanzar el antivirus; el lote queda sin marcar");
-            return (HashSet::new(), vec![]);
+            return Analisis::sin_motor();
         };
         // Las salidas se leen en otros hilos: un lote con muchas detecciones (o muchos
         // ficheros desaparecidos, en stderr) llenaría la tubería y clamscan se quedaría
@@ -654,6 +720,7 @@ impl Escaner {
         } else {
             analizados_en(&salida, lote)
         };
+        let mut culpa_del_fichero = false;
         if !cortado && hechos.len() < lote.len() {
             // rc 2 NO es siempre «sin firmas»: un fichero borrado o movido durante el
             // análisis (~13 s cargando firmas) o ilegible da el mismo código. Solo se
@@ -664,18 +731,27 @@ impl Escaner {
                     self.avisar_sin_firmas();
                 }
             } else {
-                let primera = String::from_utf8_lossy(&errores).lines().next().unwrap_or("").to_string();
+                culpa_del_fichero = true;
+                // El motivo puede venir por cualquiera de los dos: «No such file» va a
+                // stderr, pero «ruta: Access denied» a stdout, con los resultados.
+                let (err, out) = (String::from_utf8_lossy(&errores), String::from_utf8_lossy(&salida));
+                let motivo = err
+                    .lines()
+                    .find(|l| !l.trim().is_empty())
+                    .or_else(|| out.lines().find(|l| !l.ends_with(": OK") && !l.ends_with(" FOUND")))
+                    .unwrap_or("");
+                // Sin «se reintentarán»: si se reintenta o se agota lo decide `barrer`.
                 log(&format!(
-                    "descargas: el antivirus dejó {} de {} sin analizar (código {rc:?}: {}); se reintentarán",
+                    "descargas: el antivirus dejó {} de {} sin analizar (código {rc:?}: {})",
                     lote.len() - hechos.len(),
                     lote.len(),
-                    recortar(&primera)
+                    recortar(motivo)
                 ));
             }
         }
         // Se avisa de lo detectado aunque se cortara: lo ya escaneado cuenta.
-        let det = String::from_utf8_lossy(&salida).lines().filter_map(deteccion).collect();
-        (hechos, det)
+        let detecciones = String::from_utf8_lossy(&salida).lines().filter_map(deteccion).collect();
+        Analisis { hechos, detecciones, culpa_del_fichero }
     }
 
     fn avisar_sin_firmas(&self) {
@@ -694,6 +770,40 @@ impl Escaner {
         } else {
             notificar(self.salida, "antivirus.sin-firmas", "critical", "Antivirus sin base de firmas",
                 "ClamAV no puede analizar las descargas. Ejecuta 'sudo freshclam'. Hasta entonces NO se dan por analizadas.", 0);
+        }
+    }
+
+    /// Ficheros que agotaron los reintentos. Mismo patrón que `avisar_grandes`: el botón
+    /// lanza `scan-file.sh`, un análisis manual que notifica su propio resultado y NO
+    /// toca el estado del escáner (ni índice ni reintentos).
+    fn avisar_sin_analizar(&self, agotados: &[PathBuf]) {
+        const EVENTO: &str = "descargas.sin-analizar";
+        if agotados.is_empty() {
+            return;
+        }
+        if agotados.len() > 4 {
+            notificar(self.salida, EVENTO, "normal",
+                &format!("{} archivos de Descargas sin analizar", agotados.len()),
+                "El antivirus no pudo analizarlos y se agotaron los reintentos. Escanéalos desde Ajustes › Seguridad.", 15000);
+            return;
+        }
+        let scan = home().join(".config/hypr/scripts/scan-file.sh");
+        for f in agotados {
+            let nombre = nombre_de(f);
+            if es_ejecutable(&scan) {
+                let (salida, f, scan) = (self.salida, f.clone(), scan.clone());
+                let cuerpo = format!("El antivirus no pudo analizar {nombre} y se agotaron los reintentos.");
+                let _ = std::thread::Builder::new().spawn(move || {
+                    if aviso_con_boton(salida, EVENTO, "normal", "Archivo sin analizar", &cuerpo, 45000,
+                        "scan", "Volver a analizar", None)
+                    {
+                        let _ = Command::new(&scan).arg(&f).status();
+                    }
+                });
+            } else {
+                notificar(self.salida, EVENTO, "normal", "Archivo sin analizar",
+                    &format!("El antivirus no pudo analizar {nombre} — escanéalo desde Ajustes › Seguridad."), 12000);
+            }
         }
     }
 
@@ -953,7 +1063,15 @@ mod tests {
     fn ajustes() {
         let v = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
         let a = ajustes_de(&v("{}"));
-        assert_eq!(a, AjustesDl { pausa_ahorro: true, pausa_bateria: false, pausa_juego: true, max_bytes: GIB as u64 });
+        assert_eq!(a, AjustesDl {
+            pausa_ahorro: true, pausa_bateria: false, pausa_juego: true, max_bytes: GIB as u64,
+            reintentos: 1, avisar_sin_analizar: true,
+        });
+        assert_eq!(ajustes_de(&v(r#"{"dlMaxRetries": 3}"#)).reintentos, 3);
+        assert_eq!(ajustes_de(&v(r#"{"dlMaxRetries": 0}"#)).reintentos, 0);
+        assert_eq!(ajustes_de(&v(r#"{"dlMaxRetries": 3, "dlRetryEnabled": false}"#)).reintentos, 0);
+        assert_eq!(ajustes_de(&v(r#"{"dlMaxRetries": -2}"#)).reintentos, 1);
+        assert!(!ajustes_de(&v(r#"{"dlNotifyUnscanned": false}"#)).avisar_sin_analizar);
         assert!(!ajustes_de(&v(r#"{"dlPauseInPowerSave": false}"#)).pausa_ahorro);
         let a = ajustes_de(&v(r#"{"dlPauseWhileGaming": false, "dlMaxScanGB": 2.5, "dlPauseOnBattery": true}"#));
         assert!(!a.pausa_juego && a.pausa_bateria);

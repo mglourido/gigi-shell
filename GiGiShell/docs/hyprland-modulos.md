@@ -3624,8 +3624,22 @@ la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
   con solo mover una descarga a tiempo. El aviso de firmas exige ahora rc 2, **nada** analizado y una
   línea `LibClamAV Error:` de carga de base en stderr (`error_de_firmas`; solo esas líneas, porque los
   errores de fichero empiezan por la ruta y una descarga `database.sql` no debe parecer la base).
-  Lo demás va al log con la primera línea de stderr. Ojo: un fichero **ilegible** se reintenta cada
-  300 s (relanza `clamscan`) mientras siga ahí, porque no se puede dar por analizado. Darlo por
+  Lo demás va al log con la primera línea de stderr.
+
+  **Reintentos con límite** (`dlRetryEnabled`, `dlMaxRetries` —1 por defecto, 0 = ninguno— y
+  `dlNotifyUnscanned` en `security.json`, desde Ajustes > Seguridad > Descargas). Un fichero que el
+  motor no analiza **por culpa suya** (ilegible, error del motor con ese fichero) se reintenta cada
+  300 s hasta `dlMaxRetries` veces tras el primer fallo; antes se reintentaba para siempre, relanzando
+  `clamscan` (~13 s de CPU) cada 5 min por un solo fichero. Agotados: se marca **solo en
+  `download-index`** (mtime|tamaño), **nunca su hash** —si cambia se vuelve a analizar, y ese contenido
+  no queda sellado como limpio para otra copia—, se libera su contador y, con el aviso activo, sale
+  `descargas.sin-analizar` con el botón «Volver a analizar» (`scan-file.sh`: análisis manual que
+  notifica su resultado y **no** toca índice ni contadores). **No cuentan** contra el límite un lote
+  cortado por una pausa ni un fallo del motor entero (sin firmas, sin poder lanzarse): agotarle los
+  reintentos a cada fichero por un problema ajeno los dejaría marcados sin analizar. Los contadores
+  viven solo en memoria (`Escaner::fallos`) y se podan con el índice; relanzar el daemon los reinicia.
+
+  Darlo por
   limpio era un agujero real: con la base vacía (ClamAV recién instalado y `freshclam` sin ejecutar,
   como se encontró esta máquina) se sellaron 747 hashes con 0 firmas, y como el memo es permanente y
   por contenido esos ficheros no se volvían a analizar **nunca**. El `rc == 2` da además un aviso
