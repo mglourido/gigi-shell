@@ -85,6 +85,7 @@
       {"id": "descargas.malware", "nombre": "Malware detectado en Descargas", "origen": "gigishell-eventd"},
       {"id": "descargas.ejecutable-nuevo", "nombre": "Ejecutable nuevo en Descargas", "origen": "gigishell-eventd"},
       {"id": "descargas.archivo-grande", "nombre": "Archivo grande sin analizar en Descargas", "origen": "gigishell-eventd"},
+      {"id": "descargas.sin-analizar", "nombre": "Archivo de Descargas que no se pudo analizar", "origen": "gigishell-eventd", "nota": "Sale al agotar los reintentos (Ajustes > Seguridad > Descargas). Su botón lanza scan-file.sh, un análisis manual que no toca el estado del escáner."},
       {"id": "antivirus.sin-firmas", "nombre": "Antivirus sin base de firmas", "origen": "gigishell-eventd"},
       {"id": "antivirus.actualizando", "nombre": "Actualizando firmas", "origen": "actualizar-firmas.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "antivirus.actualizacion-en-curso", "nombre": "Ya hay una actualización de firmas en curso", "origen": "actualizar-firmas.sh", "efectos": {"clearOnBoot": true}},

@@ -113,6 +113,21 @@ const [dlMaxScanGBState, _setDlMaxScanGB] = createState(DL_MAX_GB_DEFAULT)
 /** Estado reactivo del tope de tamaño en GB (para binds en JSX). */
 export const dlMaxScanGB = dlMaxScanGBState
 
+// ── Reintentos de lo que el antivirus no pudo analizar ──────────────────────
+// Un fichero ilegible (o con el que el motor falla) se reintenta hasta `dlMaxRetries` veces
+// tras el primer fallo; agotados, gigishell-eventd lo marca en su índice (no por hash: si
+// cambia, se vuelve a analizar), libera su contador y, con `dlNotifyUnscanned`, avisa con
+// el botón «Volver a analizar». El interruptor y el número son independientes a propósito:
+// apagar los reintentos no pierde el número elegido. Por defecto 1 reintento y con aviso.
+const DL_RETRIES_DEFAULT = 1
+const [dlRetryEnabledState, _setDlRetryEnabled] = createState(true)
+const [dlMaxRetriesState, _setDlMaxRetries] = createState(DL_RETRIES_DEFAULT)
+const [dlNotifyUnscannedState, _setDlNotifyUnscanned] = createState(true)
+/** Estados reactivos de los reintentos (para binds en JSX). */
+export const dlRetryEnabled = dlRetryEnabledState
+export const dlMaxRetries = dlMaxRetriesState
+export const dlNotifyUnscanned = dlNotifyUnscannedState
+
 // ── Carga inicial ─────────────────────────────────────────────────────────────
 function load() {
   try {
@@ -127,6 +142,9 @@ function load() {
     }
     if (typeof saved.dlMaxScanGB === "number" && saved.dlMaxScanGB > 0) _setDlMaxScanGB(saved.dlMaxScanGB)
     if (typeof saved.clamavAutoUpdate === "boolean") _setClamavAutoUpdatePref(saved.clamavAutoUpdate)
+    if (typeof saved.dlRetryEnabled === "boolean") _setDlRetryEnabled(saved.dlRetryEnabled)
+    if (Number.isInteger(saved.dlMaxRetries) && saved.dlMaxRetries >= 0) _setDlMaxRetries(saved.dlMaxRetries)
+    if (typeof saved.dlNotifyUnscanned === "boolean") _setDlNotifyUnscanned(saved.dlNotifyUnscanned)
   } catch (_) { /* ausente o corrupto → nos quedamos con los defaults (todo ON) */ }
 }
 
@@ -140,6 +158,9 @@ function save() {
     for (const k of DL_PAUSE_KEYS) config[k] = dlPauseStates[k][0].get()
     config.dlMaxScanGB = dlMaxScanGBState.get()
     config.clamavAutoUpdate = clamavAutoUpdateState.get()
+    config.dlRetryEnabled = dlRetryEnabledState.get()
+    config.dlMaxRetries = dlMaxRetriesState.get()
+    config.dlNotifyUnscanned = dlNotifyUnscannedState.get()
     GLib.file_set_contents(SEC_PATH, JSON.stringify(config, null, 2))
   } catch (_) { /* un fallo de escritura no debe romper la UI */ }
 }
@@ -180,6 +201,25 @@ export function setClamavAutoUpdatePref(on: boolean) {
 export function setDlMaxScanGB(v: number) {
   const n = Number.isFinite(v) && v > 0 ? v : DL_MAX_GB_DEFAULT
   _setDlMaxScanGB(n)
+  save()
+}
+
+/** Activa o desactiva los reintentos y persiste (el número elegido se conserva). */
+export function setDlRetryEnabled(on: boolean) {
+  _setDlRetryEnabled(on)
+  save()
+}
+
+/** Fija el máximo de reintentos (entero ≥ 0; 0 = sin reintentos) y persiste; ignora valores inválidos. */
+export function setDlMaxRetries(v: number) {
+  if (!Number.isInteger(v) || v < 0) return
+  _setDlMaxRetries(v)
+  save()
+}
+
+/** Activa o desactiva el aviso de archivos que se quedaron sin analizar y persiste. */
+export function setDlNotifyUnscanned(on: boolean) {
+  _setDlNotifyUnscanned(on)
   save()
 }
 

@@ -10,6 +10,8 @@ import {
   SECURITY_ITEMS, securityEnabled, setSecurityEnabled, type SecurityKey,
   DL_PAUSE_ITEMS, dlPauseEnabled, setDlPauseEnabled,
   dlMaxScanGB, setDlMaxScanGB,
+  dlRetryEnabled, setDlRetryEnabled, dlMaxRetries, setDlMaxRetries,
+  dlNotifyUnscanned, setDlNotifyUnscanned,
   clamavAutoUpdatePref, setClamavAutoUpdatePref,
 } from "./preferencias"
 import {
@@ -81,12 +83,51 @@ function RecursosDescargas() {
           <button cssClasses={["sp-add-rule"]} onClicked={guardarGb}><label label={textos.recursosDescargas.limite.guardar} /></button>
         </box>
       </box>
+      <ReintentosDescargas />
       <box orientation={Gtk.Orientation.VERTICAL} spacing={6} cssClasses={["dev-row"]}>
         <button cssClasses={["sp-add-rule"]} onClicked={escanearDescargas} halign={Gtk.Align.START}>
           <label label={textos.recursosDescargas.escaneoForzado.boton} />
         </button>
         <TextoInformativo label={textos.recursosDescargas.escaneoForzado.descripcion} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
       </box>
+    </box>
+  )
+}
+
+// Reintentos de lo que el antivirus no pudo analizar. El número solo se ve con los reintentos
+// activados; el aviso es independiente (también aplica con 0 reintentos).
+function ReintentosDescargas() {
+  const textosReintentos = textos.recursosDescargas.reintentos
+  let entradaReintentos: Gtk.Entry
+  const guardarReintentos = () => {
+    const texto = (entradaReintentos?.get_text() ?? "").trim()
+    const valor = /^\d+$/.test(texto) ? Number(texto) : NaN
+    setDlMaxRetries(valor)
+    entradaReintentos.set_text(String(dlMaxRetries.get()))
+  }
+  return (
+    <box orientation={Gtk.Orientation.VERTICAL}>
+      <AjusteInterruptor
+        titulo={textosReintentos.activar.titulo}
+        informacion={textosReintentos.activar.descripcion}
+        activo={dlRetryEnabled}
+        alAlternar={() => setDlRetryEnabled(!dlRetryEnabled.get())}
+      />
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={5} cssClasses={["dev-row"]} visible={dlRetryEnabled}>
+        <TituloAjuste label={textosReintentos.maximo.titulo} halign={Gtk.Align.START} />
+        <TextoInformativo label={textosReintentos.maximo.descripcion} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
+        <box spacing={6} valign={Gtk.Align.CENTER}>
+          <entry cssClasses={["sp-num-input"]} hexpand placeholderText={textosReintentos.maximo.placeholder}
+            $={(self: Gtk.Entry) => { entradaReintentos = self; self.set_text(String(dlMaxRetries.get())) }} onActivate={guardarReintentos} />
+          <button cssClasses={["sp-add-rule"]} onClicked={guardarReintentos}><label label={textosReintentos.maximo.guardar} /></button>
+        </box>
+      </box>
+      <AjusteInterruptor
+        titulo={textosReintentos.aviso.titulo}
+        informacion={textosReintentos.aviso.descripcion}
+        activo={dlNotifyUnscanned}
+        alAlternar={() => setDlNotifyUnscanned(!dlNotifyUnscanned.get())}
+      />
     </box>
   )
 }
