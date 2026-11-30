@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Compila gigishell-transicion-fondo y lo deja en ~/.local/bin, donde lo busca
-# hypr/scripts/wallpaper.sh en cada cambio de fondo con la sesión en marcha; sin él, awww cambia
-# el fondo con un fundido (ver transicion-fondo/CLAUDE.md).
+# hypr/scripts/wallpaper.sh en cada cambio de fondo (ver transicion-fondo/CLAUDE.md).
 #
 #   transicion-fondo/instalar.sh   compilar, pasar los tests e instalar
 #

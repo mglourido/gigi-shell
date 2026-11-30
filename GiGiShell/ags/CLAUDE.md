@@ -161,7 +161,7 @@ Los tres `notif-*` no son intercambiables y conviene no confundirlos: **`notif-r
 
 `config/avisos-sistema.json` es el catálogo de avisos del sistema (ver `modulos/notificaciones/CLAUDE.md`): dato versionado, como `app_icons.json`, y por eso también en el `KEEP_IN_REPO` de `bin/link.sh`. El mapa versionado de glifos de aplicaciones vive en `config/app_icons.json`; se importa desde el propio módulo y no depende de la ubicación del checkout. No es estado runtime y `bin/link.sh` lo excluye de la migración a `~/.config/gigishell/`. Orion guarda sus perfiles en `~/.local/share/orion/`.
 
-`security.json` is written by `modulos/ajustes/seguridad/preferencias.ts` and read once at startup by `hypr/scripts/oom-monitor.sh` — see `modulos/ajustes/seguridad/CLAUDE.md` and `hypr/scripts/oom-monitor.sh` itself for the full list of scanned events and the sandboxed-launch flow.
+`security.json` is written by `modulos/ajustes/seguridad/preferencias.ts` and read (hot-reloaded) by the Rust daemon `gigishell-eventd` — see `modulos/ajustes/seguridad/CLAUDE.md` and `eventd/` (`src/reglas.rs`, `src/descargas.rs`) for the full list of scanned events and the sandboxed-launch flow.
 
 `~/.config/gigishell/spotify-creds.json` y `~/.config/gigishell/google-calendar-creds.json` son **secretos** (client id/secret/refresh token en texto plano, chmod 600) en ese mismo directorio — fuera del repo, y no pueden commitearse ni copiarse dentro. El access token de Google es efímero y vive en `$XDG_RUNTIME_DIR/ags/google-calendar-token.json`, que es tmpfs y desaparece al cerrar sesión: un token de una hora no tiene por qué sobrevivir a un apagado, y así no hay que caducarlo a mano.
 

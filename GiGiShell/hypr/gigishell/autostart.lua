@@ -39,10 +39,10 @@
 -- interruptor tardara 15 s en hacer nada. El retardo es una propiedad del
 -- ARRANQUE, no del script.
 --
--- Excepción: `oom-monitor.sh` se escalona por dentro. No es una unidad — son 6
--- sub-monitores con riesgos distintos: los que siguen el journal (con `-n 0`)
--- no pueden retrasarse sin abrir una ventana ciega; el escaneo de descargas y
--- el sondeo SMART sí. Ver su cabecera.
+-- Excepción: `gigishell-eventd` se escalona por dentro. No es una unidad — son 6
+-- monitores con riesgos distintos: los que siguen el journal no pueden
+-- retrasarse sin abrir una ventana ciega; el escaneo de descargas y el sondeo
+-- SMART sí. Ver eventd/src/main.rs.
 
 hl.on("hyprland.start", function()
 
@@ -163,13 +163,12 @@ hl.on("hyprland.start", function()
   -- VACÍA aunque cliphist sí la guardara — pegar no pegaba nada. Ver la sección
   -- del portapapeles en docs/hyprland-modulos.md.
   hl.exec_cmd("~/.config/hypr/scripts/limpiar-portapapeles.sh al-iniciar; ~/.config/hypr/scripts/clipboard-history.sh persistir; ~/.config/hypr/scripts/clipboard-history.sh start")
-  -- Monitor de eventos de seguridad. Sin retardo: sus seguidores del journal
-  -- (`journalctl -kf -n 0`) no ven el backlog, así que arrancar tarde = ventana
-  -- ciega en OOM/panic/sudo/SSH. Sus partes caras (SMART, unidades, descargas)
-  -- se apartan solas dentro del script. Con gigishell-eventd instalado el script
-  -- le cede el proceso (exec) y todo esto lo hace el daemon Rust, con los mismos
-  -- retardos por dentro — ver docs/rust-migracion.md.
-  hl.exec_cmd("~/.config/hypr/scripts/oom-monitor.sh")
+  -- Monitor de eventos de seguridad (daemon Rust, eventd/). Sin retardo: el
+  -- journal se sigue sin backlog, así que arrancar tarde = ventana ciega en
+  -- OOM/panic/sudo/SSH. Sus partes caras (SMART, unidades, descargas) se apartan
+  -- solas por dentro. La instancia nueva retira a la anterior, así que un
+  -- `hyprctl reload full-reset` no lo duplica — ver docs/rust-migracion.md.
+  hl.exec_cmd("~/.local/bin/gigishell-eventd")
   -- (el escáner de apps de inicio vive en gigishell/escaner-apps.lua, que escucha
   -- `window.open` nativo desde su propio hl.on("hyprland.start") — misma ventana
   -- de 30 s, sin socket ni nc. Su .sh ya no existe: se borró con la migración.)

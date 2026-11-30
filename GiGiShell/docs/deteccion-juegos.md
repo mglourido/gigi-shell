@@ -145,7 +145,7 @@ escritor: sobrescribiría las claves del ahorro. Al cerrar el último juego se p
 también `gameFocused:false`, aunque el registro notifique la retirada del foco después.
 
 `eventd/src/sistema.rs` comparte la lectura y la guarda del PID entre su puerta y
-`hay_juegos_abiertos()`. Descargas en Rust y en el respaldo Bash usan **juego abierto**;
+`hay_juegos_abiertos()`. Descargas usa **juego abierto**;
 SMART, unidades y actualizaciones usan **foco con gracia**. No cambiar una consulta
 por la otra: dejar un juego aparcado permite mantenimiento después de cinco minutos,
 pero sigue pausando el escaneo automático de descargas si su ajuste está activado.
@@ -174,4 +174,4 @@ cargo test --offline
 ```
 
 Tras desplegar estos cambios, reiniciar AGS publica el puente actualizado; recompilar
-con `eventd/instalar.sh` y relanzar `oom-monitor.sh` activa el cambio en el daemon.
+con `eventd/instalar.sh` y relanzar `gigishell-eventd` activa el cambio en el daemon.

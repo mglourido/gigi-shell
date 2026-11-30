@@ -80,7 +80,8 @@ save_current() {
 }
 
 # Efecto de awww: el RESPALDO de la transición del binario (gigishell-transicion-fondo,
-# «contagio» o «perfil») y lo que se usa cuando Ajustes la apaga (`transicion_permitida`). En el
+# «contagio» o «perfil») cuando falla en sesión, y lo que se usa cuando Ajustes la apaga
+# (`transicion_permitida`). En el
 # modo arranque el respaldo es el `grow` de awww, y el binario parte del fondo predeterminado (o de
 # negro, si no se pudo poner).
 TRANSICION=(--transition-type fade --transition-duration 0.5)
@@ -113,7 +114,6 @@ transicion_permitida() {
 }
 
 transicion() {
-    [[ -x "$TRANSICION_BIN" ]] || return 1
     transicion_permitida || return 1
     pkill -f -- "$TRANSICION_BIN " 2>/dev/null
     local rc=0

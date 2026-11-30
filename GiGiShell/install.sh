@@ -679,7 +679,7 @@ install_packages() {
     smartmontools lm_sensors pciutils usbutils udisks2 lsof ntfsprogs dosfstools exfatprogs
     alsa-utils inotify-tools dbus kmod
     networkmanager bluez bluez-utils xdg-user-dirs
-    clamav firejail bubblewrap xxhash file oxipng cups geoclue gamemode
+    clamav firejail bubblewrap file oxipng cups geoclue gamemode
     mesa-utils lshw github-cli
   )
 
@@ -2043,7 +2043,7 @@ fi
 case "$EVENTD_ESTADO" in
   listo) cat <<'EOF'
   • Seguridad: el monitor corre en Rust (gigishell-eventd). En una sesión ya abierta, vuelve
-              a ejecutar ~/.config/hypr/scripts/oom-monitor.sh para que lo use.
+              a ejecutar ~/.local/bin/gigishell-eventd para que lo use.
 EOF
   ;;
   fallido) cat <<'EOF'

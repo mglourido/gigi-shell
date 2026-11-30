@@ -14,7 +14,7 @@
 // escucha, todos preguntan.
 //
 // De ahí este módulo: en vez de añadir un sondeo propio, se aprovecha el `df` que **ya** hace
-// `analizar-almacenamiento.sh` cada vez que se abre Ajustes > Almacenamiento. Coste marginal:
+// `gigishell-almacenamiento analizar` cada vez que se abre Ajustes > Almacenamiento. Coste marginal:
 // cero procesos, cero temporizadores. Cobertura: el aviso deja de ser solo del arranque sin que
 // nada quede corriendo el resto de la sesión.
 //
@@ -66,7 +66,7 @@ export interface Decision {
 }
 
 /**
- * @param discos   los del análisis (`analizar-almacenamiento.sh discos`), ya deduplicados por
+ * @param discos   los del análisis (`gigishell-almacenamiento analizar discos`), ya deduplicados por
  *                 dispositivo — un btrfs con siete subvolúmenes llega como un solo disco.
  * @param previos  punto de montaje → epoch en segundos del último aviso.
  * @param ahora    epoch en segundos.

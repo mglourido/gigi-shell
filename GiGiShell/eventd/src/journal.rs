@@ -1,9 +1,8 @@
 //! Lectura del journal por FFI directa a libsystemd (sd-journal(3)).
 //!
-//! Sustituye a los DOS `journalctl -f` de oom-monitor.sh por un único descriptor:
-//! las dos suscripciones (kernel y los identificadores de auth/systemd) se expresan
-//! como una disyunción de matches, así que es un solo proceso y un solo inotify
-//! sobre /var/log/journal en vez de dos pipes con su subshell cada uno.
+//! Un único descriptor para las dos suscripciones (kernel y los identificadores de
+//! auth/systemd): se expresan como una disyunción de matches, así que es un solo
+//! inotify sobre /var/log/journal y ningún proceso `journalctl` colgando.
 
 use std::ffi::{c_char, c_int, c_void, CString};
 use std::ptr;
@@ -32,8 +31,7 @@ extern "C" {
 
 const SD_JOURNAL_LOCAL_ONLY: c_int = 1;
 
-/// Identificadores que seguía `journalctl -t …` en monitor_system. `sshd-session` es
-/// nuevo: desde OpenSSH 9.8 los "Failed password" los emite ese binario y no `sshd`,
+/// Identificadores del journal que se vigilan (los de `journalctl -t …`). `sshd-session`: desde OpenSSH 9.8 los "Failed password" los emite ese binario y no `sshd`,
 /// así que con `-t sshd` a secas esos eventos no llegaban nunca.
 pub const IDENTIFICADORES: &[&str] = &[
     "sudo",
@@ -51,7 +49,7 @@ pub struct Entrada {
     pub kernel: bool,
     /// La línea reconstruida con el mismo prefijo que imprimía `journalctl` en formato
     /// `short` (sin fecha ni host): `kernel: <msg>` o `<ident>[<pid>]: <msg>`. Las reglas
-    /// heredadas del bash casan contra ese prefijo (p. ej. "sudo" o "sshd" en la línea),
+    /// casan contra ese prefijo (p. ej. "sudo" o "sshd" en la línea),
     /// así que quitarlo cambiaría qué se detecta.
     pub linea: String,
 }

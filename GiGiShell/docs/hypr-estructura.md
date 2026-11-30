@@ -174,7 +174,7 @@ completo en la cabecera de ese módulo y en `../hypr/CLAUDE.md`):
 
 | t= | Script | Por qué ahí |
 | --- | --- | --- |
-| 0 | `wallpaper.sh`, `limpiar-portapapeles.sh` + `clipboard-history.sh start`, `oom-monitor.sh`, `tapa-inhibidor.sh` | se ve, o no puede perder eventos |
+| 0 | `wallpaper.sh`, `limpiar-portapapeles.sh` + `clipboard-history.sh start`, `gigishell-eventd`, `tapa-inhibidor.sh` | se ve, o no puede perder eventos |
 | 3–6,5 | `bt-monitor.sh`, `usb-monitor.sh`, `wifi-monitor.sh`, `screencast-monitor.sh`, `camara-monitor.sh` | dirigidos por eventos, compiten con el servicio al que se enganchan |
 | 8–15 | `ram-monitor.sh`, `temp-monitor.sh`, `battery-monitor.sh`, `disk-monitor.sh` | sondeos de estado, nada urgente al segundo 0 |
 | 20–30 | `updates-monitor.sh`, `boot-healthcheck.sh` | lo caro (red, journal completo, SMART) |
@@ -213,9 +213,9 @@ de daltonismo (`GiGiShell.daltonismo`) y el launcher Orion
 
 **3. Invocados por AGS** (toggles de Ajustes, con `pkill` + re-exec en caliente
 donde aplica): `updates-monitor.sh`, `screencast-monitor.sh` (interruptores
-maestros), `analizar-almacenamiento.sh todo`, `limpiar-almacenamiento.sh <accion>`
-y `limpieza-arranque.sh --ahora` (Ajustes > Almacenamiento; ninguno de los tres
-es residente, así que no llevan `pkill`),
+maestros), `limpieza-arranque.sh --ahora` (Ajustes > Almacenamiento; no es
+residente, así que no lleva `pkill`; el análisis y las limpiezas sueltas los hace
+el binario `gigishell-almacenamiento`),
 `wallpaper.sh <ruta>` / `--random` (Orion), `lanzar-anclado.py`
 (lanzador de Orion).
 
@@ -224,7 +224,7 @@ notificación de conexión) y a `usb-repair.sh` (automático en cuanto detecta u
 volumen sucio, sin botón ni pregunta — ver `hyprland-modulos.md`, sección USB).
 
 **4. Seguridad y sandboxing**, encadenados entre sí más que disparados desde
-fuera: `oom-monitor.sh` (el propio daemon) llama a `run-untrusted.sh` (botón
+fuera: `gigishell-eventd` (el daemon Rust, `eventd/`) llama a `run-untrusted.sh` (botón
 "Lanzar aislado") y a `scan-file.sh` (botón "Escanear" y también usado desde
 Ajustes > Seguridad); `scan-downloads.sh` es el escaneo forzado desde esa misma
 sección.
@@ -234,11 +234,10 @@ observador tanto `rofi-launch.py` como `lanzar-anclado.py` (ver `hyprland-modulo
 sección de anclaje de ventanas).
 
 `scripts/lib/gaming-gate.sh` no es un script ejecutable por sí mismo. Se carga desde
-`updates-monitor.sh` y desde los sub-monitores SMART y de unidades del modo de respaldo Bash de
-`oom-monitor.sh`, para congelar ese sondeo caro mientras juegas o en modo ahorro. Con
-`gigishell-eventd` instalado, el daemon Rust cubre esos monitores y aplica sus propias reglas de
-pausa. `monitor_downloads` (también dentro de `oom-monitor.sh`) usa en cambio su pausa
-independiente (`dlPauseWhileGaming`), no esta librería — ver `../eventd/CLAUDE.md` y
+`updates-monitor.sh` (y `wallpaper.sh` para el modo ahorro), para congelar ese sondeo caro
+mientras juegas o en modo ahorro. Los sondeos SMART y de unidades de `gigishell-eventd` aplican
+la misma regla en Rust (`eventd/src/sistema.rs`), y su escáner de Descargas usa en cambio su
+pausa independiente (`dlPauseWhileGaming`) — ver `../eventd/CLAUDE.md` y
 `docs/rust-migracion.md`.
 
 ## Ver también

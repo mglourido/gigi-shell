@@ -488,7 +488,7 @@ Detalle por script:
 | `temp-monitor.sh` | temp. CPU/GPU altas | CPU: lee directo de sysfs (`/sys/class/hwmon/*/temp1_input` del chip `coretemp`, resuelto una vez al arrancar) — sin forkear `sensors` ni `python3`. GPU: `nvidia-smi` (`nvidia-utils`, solo si hay NVIDIA; se detecta una vez al arrancar, no en cada ciclo). **Requiere haber corrido `sudo sensors-detect` una vez en el PC nuevo** para que el driver `coretemp` esté cargado (específico de CPUs Intel; en AMD el chip se llama distinto y el script simplemente no reportará temp de CPU, sin fallar) |
 | `ram-monitor.sh` | uso de RAM alto | solo `/proc/meminfo`, sin dependencias |
 | `disk-monitor.sh` | espacio en disco bajo | `df`, sin dependencias extra |
-| `oom-monitor.sh` | OOM killer, kernel panic, fallos SSH/sudo, segfaults, ficheros críticos modificados | `journalctl` (systemd) + `inotifywait` (`inotify-tools`) sobre `/etc/passwd /etc/sudoers /etc/hosts` |
+| `gigishell-eventd` (Rust, `eventd/`) | OOM killer, kernel panic, fallos SSH/sudo, segfaults, ficheros críticos modificados, unidades caídas, SMART, Descargas | el journal de systemd (`libsystemd`) e inotify del kernel; `smartctl` (`smartmontools`) para SMART |
 | `wifi-monitor.sh` | desconexión/reconexión WiFi + portal cautivo | `nmcli` (NetworkManager) — event-driven vía `nmcli monitor`, sin polling; detecta interfaz, SSID y estado de conectividad todo por D-Bus, sin `iw`/`iwgetid` |
 | `bt-monitor.sh` | pérdida de conexión Bluetooth | `dbus-monitor` (`dbus`) + `bluetoothctl` (`bluez-utils`) |
 | `usb-monitor.sh` | conectar/desconectar USB | `udevadm` (systemd, ya en el sistema base) |
@@ -497,9 +497,9 @@ Detalle por script:
 
 ### 8.1 Escaneo antivirus, integridad y sandbox
 
-El monitor `oom-monitor.sh` incorpora tres funciones de seguridad adicionales:
+El monitor `gigishell-eventd` incorpora tres funciones de seguridad adicionales:
 
-- vigila cambios en archivos críticos mediante `inotifywait`;
+- vigila cambios en archivos críticos mediante inotify;
 - analiza archivos nuevos o modificados dentro de la carpeta XDG de Descargas con
   ClamAV, deduplicando por hash de contenido;
 - ofrece analizar archivos grandes y lanzar ejecutables no confiables dentro de un
@@ -508,7 +508,7 @@ El monitor `oom-monitor.sh` incorpora tres funciones de seguridad adicionales:
 Instala sus dependencias:
 
 ```sh
-sudo pacman -S --needed clamav firejail bubblewrap xxhash xdg-user-dirs file
+sudo pacman -S --needed clamav firejail bubblewrap xdg-user-dirs file
 # NO hace falta `systemctl enable --now clamav-freshclam`: GiGiShell comprueba las firmas al iniciar
 # sesión y las actualiza si están viejas (ver «Actualizar las firmas al iniciar sesión» en Ajustes >
 # Seguridad > Antivirus). Durante la sesión no queda ningún temporizador.
@@ -517,7 +517,7 @@ sudo freshclam
 
 - `clamav` proporciona `clamscan`. Sin una base de firmas descargada, el programa existe
   pero no puede detectar nada — y esto no falla en silencio: `clamscan` sale con código
-  **2** ("No supported database files found"), que `oom-monitor.sh` interpreta como
+  **2** ("No supported database files found"), que `gigishell-eventd` interpreta como
   "motor no disponible" y por eso **no** marca nada como analizado (ver más abajo).
   Usa el **servicio**, no un `freshclam` suelto de una sola vez: `enable --now` descarga
   la base ya mismo (unos 200 MB; tarda un par de minutos) y además la deja
@@ -533,8 +533,6 @@ sudo freshclam
   decida `run-untrusted.sh`.
 - Firejail y Bubblewrap no son antivirus: contienen el proceso, mientras que ClamAV
   analiza el archivo. **Ninguno convierte un archivo desconocido en seguro.**
-- `xxhash` proporciona `xxh64sum` para evitar volver a escanear contenido idéntico. Si
-  falta, el monitor cae a `sha1sum` o `md5sum` de `coreutils`, pero será más lento.
 - `xdg-user-dirs` permite encontrar `~/Descargas` aunque el sistema use otro idioma.
 - `file` lo usa `bin/verify-files.sh` para detectar ejecutables disfrazados por sus
   magic bytes antes de cada `git push`.
@@ -559,14 +557,13 @@ clamscan --no-summary ~/Descargas/algún-archivo
 
 El estado se guarda en `~/.cache/gigishell/download-index` y
 `~/.cache/gigishell/download-hashes`; es caché regenerable y no se copia al migrar.
-**Si `oom-monitor.sh` ya llevaba corriendo sin base de firmas** (instalaste ClamAV pero
+**Si `gigishell-eventd` ya llevaba corriendo sin base de firmas** (instalaste ClamAV pero
 tardaste en habilitar `clamav-freshclam`), lo escaneado en ese hueco quedó **sin marcar**
-como analizado — el propio script lo detecta (código 2) y no lo sella — así que en
+como analizado — el propio daemon lo detecta (código 2) y no lo sella — así que en
 cuanto las firmas estén listas el siguiente barrido lo recupera solo, sin tocar nada a mano.
 
-Las preferencias viven en `~/.config/gigishell/security.json` y se leen una sola vez al arrancar
-`oom-monitor.sh`: después de cambiar un interruptor de Seguridad hay que cerrar sesión o
-reiniciar manualmente ese script.
+Las preferencias viven en `~/.config/gigishell/security.json` y `gigishell-eventd` las relee en
+caliente: un interruptor de Seguridad surte efecto sin reiniciar nada.
 
 Para que la interfaz y las acciones funcionen, el repo debe contener estos archivos; los
 dos scripts `.sh` deben tener permiso de ejecución:
@@ -871,7 +868,7 @@ migrar y qué se regenera solo.
 | `~/.config/gigishell/notif-history.json` | historial de notificaciones |
 | `~/.config/gigishell/notif-cleanup-state.json` | estado del motor de limpieza de notifs |
 | `~/.config/gigishell/notif-migrated.json` | marca de migración ya aplicada (evita re-migrar) |
-| `~/.config/gigishell/security.json` | interruptores del monitor de seguridad; se leen al iniciar `oom-monitor.sh` |
+| `~/.config/gigishell/security.json` | interruptores del monitor de seguridad; las relee en caliente `gigishell-eventd` |
 | `~/.config/gigishell/calendario.json` | tus eventos del panel de calendario (antes `~/.config/ags/calendar-events.json`, que caía **dentro** del repo; AGS lo migra solo la primera vez y borra el original) |
 | `~/.config/gigishell/reloj.json` | tus alarmas (el temporizador y el cronómetro son de sesión y no se guardan) |
 | `~/.config/gigishell/google-calendar-creds.json` | credenciales de Google Calendar en texto plano (chmod 600, git-ignored); regenerar con `ags/scripts/google-calendar-auth.sh` |

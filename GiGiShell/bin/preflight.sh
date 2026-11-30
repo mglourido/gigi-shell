@@ -271,26 +271,24 @@ if [[ "$mode" == "--installed" ]]; then
   python3 -c 'import PIL' >/dev/null 2>&1 \
     || fail "falta el módulo Python 'PIL' (Arch/CachyOS: sudo pacman -S --needed python-pillow)"
 
-  # gigishell-eventd es opcional (sin él, oom-monitor.sh corre en bash), así que su
-  # ausencia es AVISO. Lo que sí importa es que no esté DESACTUALIZADO: el script le
-  # cede todo al binario, y uno compilado antes de un cambio en eventd/src seguiría
-  # aplicando las reglas viejas sin ningún síntoma.
+  # Binarios Rust del shell: todos obligatorios (no hay respaldo en bash ni TypeScript),
+  # así que su ausencia es FALLO. Igual de importante es que no estén DESACTUALIZADOS:
+  # uno compilado antes de un cambio en su src/ seguiría con el comportamiento viejo sin
+  # ningún síntoma.
   eventd_bin="$HOME/.local/bin/gigishell-eventd"
   if [[ ! -x "$eventd_bin" ]]; then
-    warn "gigishell-eventd no instalado: el monitor de seguridad corre en bash (bash ~/GiGiShell/install.sh)"
-  elif ! "$eventd_bin" --modulos >/dev/null 2>&1; then
-    fail "gigishell-eventd no arranca (--modulos falla): recompila con $GIGISHELL/eventd/instalar.sh"
+    fail "gigishell-eventd no instalado: no hay monitor de seguridad (bash $GIGISHELL/eventd/instalar.sh)"
+  elif ! "$eventd_bin" --version >/dev/null 2>&1; then
+    fail "gigishell-eventd no arranca: recompila con $GIGISHELL/eventd/instalar.sh"
   elif [[ -n "$(find "$GIGISHELL/eventd/src" "$GIGISHELL/eventd/Cargo.toml" -newer "$eventd_bin" -print -quit 2>/dev/null)" ]]; then
     warn "gigishell-eventd es más viejo que su código: recompila con $GIGISHELL/eventd/instalar.sh"
   else
     ok "gigishell-eventd instalado y al día"
   fi
 
-  # gigishell-almacenamiento: mismo criterio. Desactualizado es peor que ausente, porque
-  # analizar/limpiar-almacenamiento.sh le ceden todo y seguiría planificando con reglas viejas.
   alm_bin="$HOME/.local/bin/gigishell-almacenamiento"
   if [[ ! -x "$alm_bin" ]]; then
-    warn "gigishell-almacenamiento no instalado: Ajustes > Almacenamiento usa el respaldo bash (bash $GIGISHELL/almacenamiento/instalar.sh)"
+    fail "gigishell-almacenamiento no instalado: Ajustes > Almacenamiento no analiza ni limpia (bash $GIGISHELL/almacenamiento/instalar.sh)"
   elif ! "$alm_bin" --version >/dev/null 2>&1; then
     fail "gigishell-almacenamiento no arranca: recompila con $GIGISHELL/almacenamiento/instalar.sh"
   elif [[ -n "$(find "$GIGISHELL/almacenamiento/src" "$GIGISHELL/almacenamiento/Cargo.toml" -newer "$alm_bin" -print -quit 2>/dev/null)" ]]; then
@@ -299,12 +297,12 @@ if [[ "$mode" == "--installed" ]]; then
     ok "gigishell-almacenamiento instalado y al día"
   fi
 
-  # gigishell-notif-respaldo: guarda las notificaciones con AGS caído. Opcional. Sin su .service
+  # gigishell-notif-respaldo: guarda las notificaciones con AGS caído. Sin su .service
   # el bus no lo arranca nunca, así que el binario solo no basta.
   nr_bin="$HOME/.local/bin/gigishell-notif-respaldo"
   nr_srv="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.Notifications.service"
   if [[ ! -x "$nr_bin" ]]; then
-    warn "gigishell-notif-respaldo no instalado: con AGS caído las notificaciones se pierden (bash $GIGISHELL/notif-respaldo/instalar.sh)"
+    fail "gigishell-notif-respaldo no instalado: con AGS caído las notificaciones se pierden (bash $GIGISHELL/notif-respaldo/instalar.sh)"
   elif ! grep -qxF "Exec=$nr_bin" "$nr_srv" 2>/dev/null; then
     warn "gigishell-notif-respaldo sin activación D-Bus ($nr_srv): el bus no lo arrancará; reinstala con $GIGISHELL/notif-respaldo/instalar.sh"
   elif [[ -n "$(find "$GIGISHELL/notif-respaldo/src" "$GIGISHELL/notif-respaldo/Cargo.toml" -newer "$nr_bin" -print -quit 2>/dev/null)" ]]; then
@@ -313,11 +311,11 @@ if [[ "$mode" == "--installed" ]]; then
     ok "gigishell-notif-respaldo instalado, al día y con su activación D-Bus"
   fi
 
-  # gigishell-brillo: respaldo de las teclas de brillo sin AGS. Opcional; sus constantes copian
+  # gigishell-brillo: respaldo de las teclas de brillo sin AGS. Sus constantes copian
   # DIM_FLOOR (atenuacion.ts) y el salto (puentes.ts): si difieren, el slider salta al volver AGS.
   bri_bin="$HOME/.local/bin/gigishell-brillo"
   if [[ ! -x "$bri_bin" ]]; then
-    warn "gigishell-brillo no instalado: sin AGS las teclas de brillo no hacen nada (bash $GIGISHELL/brillo/instalar.sh)"
+    fail "gigishell-brillo no instalado: sin AGS las teclas de brillo no hacen nada (bash $GIGISHELL/brillo/instalar.sh)"
   elif ! bri_const=$("$bri_bin" --constantes 2>/dev/null); then
     fail "gigishell-brillo no arranca: recompila con $GIGISHELL/brillo/instalar.sh"
   elif [[ -n "$(find "$GIGISHELL/brillo/src" "$GIGISHELL/brillo/Cargo.toml" -newer "$bri_bin" -print -quit 2>/dev/null)" ]]; then
@@ -332,12 +330,12 @@ if [[ "$mode" == "--installed" ]]; then
     fi
   fi
 
-  # gigishell-vista-escritorio: opcional; sin él, las miniaturas de escritorios no tienen imagen
+  # gigishell-vista-escritorio: sin él, las miniaturas de escritorios no tienen imagen
   # de las ventanas. Comprueba el compositor, así que fuera de una sesión (código 1 sin
   # WAYLAND_DISPLAY) no hay veredicto sobre el protocolo y basta con la frescura del binario.
   vista_bin="$HOME/.local/bin/gigishell-vista-escritorio"
   if [[ ! -x "$vista_bin" ]]; then
-    warn "gigishell-vista-escritorio no instalado: las miniaturas de escritorios no van en vivo (bash $GIGISHELL/vista-escritorio/instalar.sh)"
+    fail "gigishell-vista-escritorio no instalado: las miniaturas de escritorios no van en vivo (bash $GIGISHELL/vista-escritorio/instalar.sh)"
   else
     vista_rc=0
     "$vista_bin" --comprobar >/dev/null 2>&1 || vista_rc=$?
@@ -352,11 +350,12 @@ if [[ "$mode" == "--installed" ]]; then
     fi
   fi
 
-  # gigishell-transicion-fondo: opcional; sin él, los fondos cambian con el fundido de awww.
+  # gigishell-transicion-fondo: las transiciones animadas entre fondos. Si falla en sesión,
+  # wallpaper.sh cae al fundido de awww: el fondo cambia siempre.
   # --comprobar necesita la sesión: fuera de ella (código 1 sin WAYLAND_DISPLAY) basta la frescura.
   trans_bin="$HOME/.local/bin/gigishell-transicion-fondo"
   if [[ ! -x "$trans_bin" ]]; then
-    warn "gigishell-transicion-fondo no instalado: los fondos cambian con un fundido simple (bash $GIGISHELL/transicion-fondo/instalar.sh)"
+    fail "gigishell-transicion-fondo no instalado: los fondos cambian con un fundido simple (bash $GIGISHELL/transicion-fondo/instalar.sh)"
   else
     trans_rc=0
     "$trans_bin" --comprobar >/dev/null 2>&1 || trans_rc=$?

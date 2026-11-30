@@ -1,8 +1,7 @@
 //! Qué se puede tocar y qué no: entorno, preferencias, rutas protegidas y vetadas.
 //!
-//! Es la traducción de `hypr/scripts/lib/limpieza-rutas.sh`. Allí la lista vivía en un fichero que
-//! sourceaban dos scripts para que el análisis y el borrado no discreparan; aquí los dos son el
-//! mismo binario y la discrepancia es imposible por construcción (ver `plan.rs`).
+//! Análisis y borrado son el mismo binario y comparten esta lista, así que no pueden
+//! discrepar por construcción (ver `plan.rs`).
 
 use serde_json::Value;
 use std::fs;

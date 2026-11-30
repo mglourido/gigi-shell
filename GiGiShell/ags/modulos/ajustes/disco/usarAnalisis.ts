@@ -4,7 +4,7 @@
 // `SettingsPanel` se instancia UNA VEZ POR MONITOR (`app.ts`: `app.get_monitors().map(...)`) y
 // `settingsPanelVisible` es global, así que abrir Ajustes > Almacenamiento construye la sección en
 // todas las pantallas a la vez. Con el estado dentro de la vista, cada instancia leía la caché,
-// se suscribía a `revisionLimpieza` y lanzaba SU PROPIO `analizar-almacenamiento.sh todo`: en un
+// se suscribía a `revisionLimpieza` y lanzaba SU PROPIO `gigishell-almacenamiento analizar todo`: en un
 // equipo de dos pantallas eran dos recorridos completos del sistema de ficheros —unos quince `du`
 // cada uno— compitiendo por el mismo disco para medir exactamente lo mismo, más dos escrituras de
 // la caché pisándose. En el equipo donde se escribió esto solo hay un monitor, así que el fallo

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Compila gigishell-eventd y lo deja en ~/.local/bin, que es donde lo busca
-# hypr/scripts/oom-monitor.sh.
+# Compila gigishell-eventd y lo deja en ~/.local/bin, desde donde lo lanza el autostart
+# de Hyprland (hypr/gigishell/autostart.lua).
 #
 #   eventd/instalar.sh   compilar, pasar los tests e instalar
 #
 # Tras instalar hay que relanzar el monitor para que lo note. Basta con volver a
-# ejecutarlo: retira por su cuenta lo que corriera antes, en modo bash o en modo daemon.
-#   setsid -f ~/.config/hypr/scripts/oom-monitor.sh
+# ejecutarlo: la instancia nueva retira a la que corriera (cerrojo en $XDG_RUNTIME_DIR).
+#   setsid -f ~/.local/bin/gigishell-eventd
 set -euo pipefail
 
 DEST="$HOME/.local/bin/gigishell-eventd"

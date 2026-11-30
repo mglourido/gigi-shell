@@ -12,7 +12,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Dónde acaba un aviso. `Simulado` imprime en stdout en vez de notificar: sirve para
-/// correr el daemon EN PARALELO con el bash y comparar sin duplicar avisos.
+/// probar reglas sin mandar avisos ni duplicar los de la instancia real.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Salida {
     Real,
@@ -227,7 +227,7 @@ struct Cola {
     aviso: Option<Arc<OnceLock<u32>>>,
 }
 
-/// A diferencia del bash, cada categoría lleva SU PROPIA ventana: una ráfaga de GPU
+/// Cada categoría lleva SU PROPIA ventana: una ráfaga de GPU
 /// ya no retrasa el aviso de un `sudo` fallido que llegue en medio.
 pub struct Agrupador {
     orden: Vec<&'static str>,

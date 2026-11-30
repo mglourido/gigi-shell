@@ -1,27 +1,21 @@
 //! gigishell-eventd — monitor de eventos de seguridad de GiGiShell.
 //!
-//! Sustituye a los seis sub-monitores de hypr/scripts/oom-monitor.sh: el journal por
-//! sd-journal en el hilo principal, y un hilo para archivos (inotify), unidades, SMART
-//! y el escáner de Descargas. Mismas reglas, mismos ids de aviso y misma agrupación en
-//! ráfaga. Lo lanza oom-monitor.sh, que pregunta con `--modulos` qué cubre este
-//! binario: si lo cubre todo le hace `exec` (no queda ningún bash), si no, lo lanza
-//! como hijo con `--hijo` y corre en bash el resto. Sin el binario instalado, el bash
-//! sigue haciéndolo todo como siempre.
+//! Vigila el journal (sd-journal, en el hilo principal) y, en un hilo cada uno, archivos
+//! críticos (inotify), unidades, SMART y el escáner de Descargas. Lo lanza el autostart de
+//! Hyprland (`hypr/gigishell/autostart.lua`). Avisos con id `x-gigishell-event` y
+//! agrupación en ráfaga.
 //!
-//! DOS procesos, a propósito: un SUPERVISOR mínimo y el TRABAJADOR que hace todo. En el
-//! bash cada monitor era un proceso aparte y uno que muriera no se llevaba a los demás;
-//! aquí van en hilos de un solo proceso, y un aborto en cualquiera (con `panic =
+//! DOS procesos, a propósito: un SUPERVISOR mínimo y el TRABAJADOR que hace todo. Los
+//! monitores van en hilos de un solo proceso, y un aborto en cualquiera (con `panic =
 //! "abort"`, o un OOM) los tumba a todos. Quedarse sin vigilancia SIN SABERLO es el peor
 //! fallo posible de este programa, así que el supervisor relanza al trabajador, avisa
-//! de cada caída y, si cae en bucle, le devuelve el trabajo al bash.
+//! de cada caída y, si cae en bucle, se rinde con un aviso crítico.
 //!
 //! Uso:
 //!   gigishell-eventd              supervisor + trabajador, notificando
 //!   gigishell-eventd --simular    solo el trabajador, imprimiendo los avisos en vez de
 //!                                 mandarlos y sin escribir estado en disco
-//!   gigishell-eventd --hijo       lanzado por oom-monitor.sh junto a monitores bash:
-//!                                 morir con él
-//!   gigishell-eventd --modulos    listar los sub-monitores del bash que sustituye
+//!   gigishell-eventd --version    imprimir la versión y salir (lo usa bin/preflight.sh)
 //!   gigishell-eventd --stdin      leer líneas de stdin ("kernel: …" o "ident[pid]: …")
 //!                                 en vez del journal; implica --simular
 
@@ -44,24 +38,19 @@ use notif::{hilo, log, notificar, Salida};
 use reglas::Monitor;
 use sistema::{home, Config, Real};
 
-/// Contrato con oom-monitor.sh: nombres de sus funciones `monitor_<x>` que este
-/// binario hace. Un binario viejo con un script nuevo (o al revés) nunca deja un
-/// sub-monitor sin nadie que lo corra.
-const MODULOS: &[&str] = &["kernel", "system", "files", "units", "smart", "downloads"];
-
-/// Caídas toleradas en la ventana antes de rendirse y volver al bash.
+/// Caídas toleradas en la ventana antes de rendirse.
 const CAIDAS_MAX: usize = 5;
 const CAIDAS_VENTANA: Duration = Duration::from_secs(600);
 const ESPERA_REINICIO: Duration = Duration::from_secs(5);
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--modulos") {
-        let _ = writeln!(std::io::stdout(), "{}", MODULOS.join(" "));
+    if args.iter().any(|a| a == "--version") {
+        let _ = writeln!(std::io::stdout(), "gigishell-eventd {}", env!("CARGO_PKG_VERSION"));
         return;
     }
     let tiene = |x: &str| args.iter().any(|a| a == x);
-    if let Some(a) = args.iter().find(|a| !matches!(a.as_str(), "--stdin" | "--simular" | "--hijo" | "--trabajador")) {
+    if let Some(a) = args.iter().find(|a| !matches!(a.as_str(), "--stdin" | "--simular" | "--trabajador")) {
         log(&format!("argumento desconocido: {a}"));
         std::process::exit(2);
     }
@@ -87,9 +76,6 @@ fn main() {
         trabajar(Salida::Real);
     }
 
-    if tiene("--hijo") {
-        morir_con_el_padre();
-    }
     instancia_unica();
     supervisar();
 }
@@ -129,9 +115,9 @@ fn supervisar() -> ! {
 
         if caidas.len() >= CAIDAS_MAX {
             notificar(Salida::Real, "monitor.fallo", "critical", "Monitor de seguridad inestable",
-                &format!("gigishell-eventd se ha caído {} veces en 10 minutos (la última: {razon}). Se vuelve a los monitores bash de oom-monitor.sh.", caidas.len()),
+                &format!("gigishell-eventd se ha caído {} veces en 10 minutos (la última: {razon}) y se ha detenido: NO hay vigilancia de seguridad en esta sesión. Reinicia la sesión o relanza gigishell-eventd.", caidas.len()),
                 0);
-            volver_al_bash();
+            std::process::exit(1);
         }
         notificar(Salida::Real, "monitor.fallo", "normal", "Monitor de seguridad reiniciado",
             &format!("gigishell-eventd se cerró inesperadamente ({razon}) y se ha relanzado. Los eventos de esos segundos pueden haberse perdido."),
@@ -140,23 +126,12 @@ fn supervisar() -> ! {
     }
 }
 
-/// Último recurso: cederle el proceso al bash con el daemon desactivado. `exec`
-/// conserva el pid, y el cerrojo (O_CLOEXEC) se suelta solo.
-fn volver_al_bash() -> ! {
-    let script = home().join(".config/hypr/scripts/oom-monitor.sh");
-    let e = Command::new(&script).env("GIGISHELL_EVENTD", "0").exec();
-    log(&format!("no se pudo volver a {}: {e}", script.display()));
-    notificar(Salida::Real, "monitor.fallo", "critical", "Monitor de seguridad detenido",
-        "gigishell-eventd no funciona y no se pudo volver a oom-monitor.sh: NO hay vigilancia de seguridad en esta sesión.",
-        0);
-    std::process::exit(1);
-}
-
 // ── Trabajador ────────────────────────────────────────────────────────────────
 
 fn trabajar(salida: Salida) -> ! {
-    // Los seguidores de eventos enganchan YA (inotify no guarda lo pasado); los
-    // sondeos se retrasan por dentro, como los DELAY_* del bash.
+    // Los seguidores de eventos enganchan YA (journal con `-n 0` e inotify no guardan lo
+    // pasado: llegar tarde sería una ventana ciega); los sondeos (unidades, SMART,
+    // Descargas) se retrasan por dentro para apartarse del pico de arranque.
     hilo("archivos", move || archivos::correr(salida));
     hilo("unidades", move || sondeos::unidades(salida));
     hilo("smart", move || sondeos::smart(salida));
@@ -192,7 +167,7 @@ fn seguir_journal(m: &mut Monitor<Real>) -> Result<(), String> {
 
 // ── Proceso ───────────────────────────────────────────────────────────────────
 
-/// Una sola instancia por usuario, y la NUEVA gana: relanzar oom-monitor.sh (tras
+/// Una sola instancia por usuario, y la NUEVA gana: relanzarlo (tras
 /// editar algo, o un `hyprctl reload full-reset` que re-ejecuta el autostart) sustituye
 /// a la que corría en vez de duplicar todos los avisos. El cerrojo es un `flock` sobre
 /// un fichero con el pid del supervisor: si otro lo tiene, se le manda SIGTERM (su
@@ -228,13 +203,10 @@ fn instancia_unica() {
     std::mem::forget(f);
 }
 
-/// Morir cuando muera el padre (PR_SET_PDEATHSIG). Se pide en dos casos: el trabajador
-/// respecto a su supervisor, y el supervisor lanzado con `--hijo` respecto a
-/// oom-monitor.sh (el bash tuvo que montar traps y `_recoger_huerfanos` porque sus
-/// `journalctl -f` quedaban huérfanos; aquí lo resuelve el kernel). Tras un `exec` NO se
-/// pide: no hay bash que seguir, y el padre que haya (un `sh -c` de paso, un `setsid`)
-/// puede morir en cualquier momento sin que eso signifique nada. Si el padre ya había
-/// muerto antes de pedirlo, se sale.
+/// Morir cuando muera el padre (PR_SET_PDEATHSIG). Solo lo pide el trabajador respecto a
+/// su supervisor: el supervisor no, porque su padre (el `sh -c` del autostart, un
+/// `setsid`) puede morir en cualquier momento sin que eso signifique nada. Si el padre ya
+/// había muerto antes de pedirlo, se sale.
 fn morir_con_el_padre() {
     unsafe {
         let padre = libc::getppid();

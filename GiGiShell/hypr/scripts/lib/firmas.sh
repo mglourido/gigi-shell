@@ -36,8 +36,7 @@ FIRMAS_MARCA="${FIRMAS_MARCA:-$HOME/.cache/gigishell/firmas-auto}"
 #
 # El `has()` NO es adorno: `.clamavAutoUpdate // true` daría `true` también con un `false`
 # guardado, porque el operador `//` de jq trata `false` como ausente — apagar el interruptor desde
-# Ajustes no habría servido de nada (mismo tropiezo ya documentado para `dlPauseWhileGaming` en
-# oom-monitor.sh).
+# Ajustes no habría servido de nada (mismo tropiezo que con `dlPauseWhileGaming`).
 firmas_auto_activa() {
     local v=true
     if command -v jq >/dev/null 2>&1 && [[ -f "$FIRMAS_CONFIG" ]]; then

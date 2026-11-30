@@ -6,8 +6,8 @@
 //!   gigishell-almacenamiento limpiar --validar-ruta <ruta>
 //!   gigishell-almacenamiento limpiar --validar-protegida <ruta>
 //!
-//! Lo lanzan `hypr/scripts/analizar-almacenamiento.sh` y `limpiar-almacenamiento.sh` con `exec`
-//! cuando está instalado en `~/.local/bin`; sin él, esos scripts usan su implementación bash.
+//! Lo llaman Ajustes > Almacenamiento (`ags/servicios/disco/`) y `hypr/scripts/limpieza-arranque.sh`,
+//! desde `~/.local/bin`.
 //! La parte de root sigue siendo `system/limpieza/gigishell-limpieza.sh` (sudoers NOPASSWD): un
 //! binario de usuario no debe ganar privilegios, solo pedir al helper lo que ya tiene permitido.
 

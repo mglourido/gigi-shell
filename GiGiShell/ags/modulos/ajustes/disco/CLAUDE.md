@@ -4,9 +4,9 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
 
 - `modulos/ajustes/disco/SeccionAlmacenamiento.tsx` + `servicios/disco/` — **Ajustes > Almacenamiento**
   («Almacenamiento» = qué ocupa el disco + catálogo de apps por tamaño; «Liberar espacio» = limpiezas
-  manuales y autolimpieza). El trabajo sucio lo hacen tres scripts bash
-  (`hypr/scripts/analizar-almacenamiento.sh`, `limpiar-almacenamiento.sh`, `limpieza-arranque.sh`) y un
-  helper root (`system/limpieza/`); **el porqué de cada decisión está en la sección «Almacenamiento y
+  manuales y autolimpieza). El trabajo sucio lo hacen el binario Rust
+  `gigishell-almacenamiento` (`almacenamiento/`: `analizar` y `limpiar`), el script
+  `hypr/scripts/limpieza-arranque.sh` y un helper root (`system/limpieza/`); **el porqué de cada decisión está en la sección «Almacenamiento y
   autolimpieza» de [`docs/hyprland-modulos.md`](../docs/hyprland-modulos.md) — léela antes de tocar
   nada de esto.** Lo que hay que saber del lado del shell:
   - **El directorio se llama `disco/`, no `almacenamiento/`, y el servicio `servicios/disco/`.** Ese
@@ -26,7 +26,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     avisos por el mero hecho de leer el disco. Va **antes** del `if (referencias > 0)`: con Ajustes
     ya cerrado la medida sigue siendo válida y llenar el disco es justo lo que hay que contar
     aunque no quede nadie mirando la sección. Los tres puntos que deben seguir coincidiendo con el
-    script bash están en `docs/hyprland-modulos.md`.
+    binario están en `docs/hyprland-modulos.md`.
   - **Se pinta llena en el primer frame**, con la caché de `~/.cache/gigishell/almacenamiento.json`
     (síncrona, ~1 ms) mientras el análisis nuevo entra por detrás. Mismo patrón que
     `modulos/ajustes/sistema/informacion.ts`: el análisis tarda ~1,4 s y puede volver con la
@@ -34,7 +34,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
   - **El análisis es UNO para todas las vistas vivas** (`disco/usarAnalisis.ts`): estado a nivel de
     módulo con contador de referencias, no un `createState` por vista. `SettingsPanel` se instancia
     **una vez por monitor** y `settingsPanelVisible` es global, así que con el estado dentro de la
-    vista dos pantallas lanzaban dos `analizar-almacenamiento.sh todo` simultáneos —dos recorridos
+    vista dos pantallas lanzaban dos `gigishell-almacenamiento analizar todo` simultáneos —dos recorridos
     completos del sistema de ficheros para medir lo mismo, compitiendo por el disco— y dos
     escrituras de la caché pisándose. Latente en un equipo de un solo monitor: no da error, solo
     hace que Ajustes tarde más en abrir el día que conectas la segunda pantalla. Al soltar la
@@ -45,7 +45,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     limpiarla).** La estimación de «Liberar espacio» suma **`liberable`**; sumar `bytes` era el
     fallo original — prometía 28,2 GiB donde se liberaban 21,7. Nada aquí recalcula el reparto: lo
     calcula el analizador aplicando las mismas reglas que el borrado, y las tres cachés de
-    `~/.cache` son **disjuntas** por construcción (`hypr/scripts/lib/limpieza-rutas.sh`), así que la
+    `~/.cache` son **disjuntas** por construcción (`almacenamiento/src/rutas.rs`), así que la
     suma es exacta para cualquier combinación de casillas y no hay que descontar solapes en el
     shell. `liberable: null` = «no se ha podido saber» (hoy solo Flatpak): la frase pasa a «se
     liberarían **al menos** X» en vez de tragárselo como un 0. Hay tests para los tres casos.
@@ -71,10 +71,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     cifras de ANTES. La marca la consume el siguiente montaje.
   - **«Borrar lo que yo elija» (`rutasPersonalizadas`) acepta carpetas y ficheros**: de una carpeta
     se borra el contenido (la carpeta sobrevive) y un fichero se borra él mismo. Lo reparte
-    `objetivos_de_ruta` en la lib de bash, compartido con el analizador para que lo medido sea
-    exactamente lo borrado. Valida llamando al script, no con una copia de
-    las reglas en TypeScript.** `limpiar-almacenamiento.sh --validar-ruta` usa el mismo
-    `ruta_personalizada_valida` que después borra; dos criterios acabarían discrepando y aquí
+    `objetivos_de_ruta` (`almacenamiento/src/rutas.rs`), compartido con el analizador para que lo medido sea
+    exactamente lo borrado. Valida llamando al binario, no con una copia de
+    las reglas en TypeScript.** `gigishell-almacenamiento limpiar --validar-ruta` usa la misma
+    validación que después borra; dos criterios acabarían discrepando y aquí
     discrepar significa borrar algo que la pantalla había dado por rechazado. `RutasPersonalizadas.tsx`
     tampoco usa `<For>`: el `Gtk.Entry` vive FUERA de la lista que se reconstruye y las filas solo
     tienen etiqueta y botón, así que no hay nada enfocable dentro cuando la lista cambia — el
@@ -83,7 +83,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     widget con otro verbo: `EditorDeRutas` y `--validar-protegida`). No es solo un "no borrar": si
     proteges algo **dentro** de una carpeta que sí se limpia, el filtro **desciende** y borra el
     resto, así que proteger un fichero de 4 KB no cancela la limpieza del gigabyte que lo rodea. Se
-    aplica en bash (`filtrar_protegidos`), en el punto por el que pasa todo lo que borra el script;
+    aplica en el binario (`filtrar_protegidos`), en el punto por el que pasa todo lo que borra;
     **lo que borran pacman/paru/npm/pip/flatpak no lo respeta** porque no aceptan exclusiones, y eso
     se dice en la UI. Protegerla **descuenta de la estimación**, así que su setter invalida el
     análisis igual que los días y la retención, y al proteger una ruta que estaba en la lista de
@@ -109,8 +109,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     entera bajo `$HOME` sin pedir nada pero cuyo coste no se paga en disco: se paga recompilando en
     la siguiente partida y, en el caso de Steam, **volviendo a descargar** lo que ya tenías. Por eso
     tiene botón y no casilla. Sin el campo, la única forma de dejarla fuera habría sido mentir en
-    `privilegio`; la barrera de verdad sigue siendo la lista blanca de `limpieza-arranque.sh`. Una categoría que llegue del script y no esté catalogada se
-    **ignora**, no se pinta con el id crudo — el bash puede ir por delante del shell.
+    `privilegio`; la barrera de verdad sigue siendo la lista blanca de `limpieza-arranque.sh`. Una categoría que llegue del binario y no esté catalogada se
+    **ignora**, no se pinta con el id crudo — el binario puede ir por delante del shell.
   - **Las acciones de `pkexec` van envueltas en `withPrivilegedPrompt`** (`limpieza.ts`). Sin eso el
     diálogo queda detrás de la ventana de Ajustes, que es una capa OVERLAY, y el botón se queda
     pensando para siempre. Mismo caso que `servicios/dispositivos/printers.ts`.

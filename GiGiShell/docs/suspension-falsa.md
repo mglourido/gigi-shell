@@ -323,7 +323,7 @@ suspender deja de existir, se suspende de verdad, sin que el usuario tenga que v
 - **Por tiempo**: «suspensión falsa 40 min, luego suspender». El ajuste es un número de minutos con
   **0 = desactivado**, no un interruptor aparte.
 - **Por condición**: «suspender de verdad cuando no queden descargas activas». La vigilancia de la
-  carpeta de descargas ya existe en `oom-monitor.sh` (`monitor_downloads`, con la carpeta resuelta
+  carpeta de descargas ya existe en `gigishell-eventd` (`eventd/src/descargas.rs`, con la carpeta resuelta
   por `xdg-user-dir DOWNLOAD` — aquí es `~/Descargas`, no `~/Downloads`).
 
 Ojo: al llegar el momento hay que **salir primero de la suspensión falsa** (deshelar apps,

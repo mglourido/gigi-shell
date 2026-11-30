@@ -1,7 +1,7 @@
 // servicios/disco/limpieza.ts — puente entre los botones de Ajustes y
-// `hypr/scripts/limpiar-almacenamiento.sh`.
+// `gigishell-almacenamiento limpiar` (almacenamiento/).
 //
-// El script ya decide el nivel de privilegio de cada acción y ya mide lo liberado; aquí no se
+// El binario ya decide el nivel de privilegio de cada acción y ya mide lo liberado; aquí no se
 // duplica nada de eso. Lo único que aporta este módulo es traducir su JSON a algo que la UI pueda
 // pintar sin volver a pensar, y **envolver las acciones de pkexec en `withPrivilegedPrompt`**.
 //
@@ -14,7 +14,7 @@ import { execAsync } from "ags/process"
 import { withPrivilegedPrompt } from "../../estado/shell"
 import { accion, type IdAccion } from "./catalogo"
 
-const SCRIPT = `${GLib.get_user_config_dir()}/hypr/scripts/limpiar-almacenamiento.sh`
+const BINARIO = `${GLib.get_home_dir()}/.local/bin/gigishell-almacenamiento`
 
 export type EstadoLimpieza = "ok" | "omitida" | "cancelado" | "sin-permisos" | "error"
 
@@ -26,7 +26,7 @@ export interface ResultadoLimpieza {
   /**
    * Lo que creció de verdad el espacio libre del disco (`statvfs` antes y después). Menor que
    * `liberado` con compresión de btrfs o con instantáneas reteniendo ficheros. `null` si no se
-   * midió (respaldo bash, o la acción no terminó en `ok`).
+   * midió (la acción no terminó en `ok`).
    */
   recuperado: number | null
   mensaje: string
@@ -55,14 +55,14 @@ function normalizar(crudo: unknown): ResultadoLimpieza[] {
 /**
  * Ejecuta una acción y devuelve su resultado.
  *
- * Un fallo de `execAsync` (script ausente, sin permiso de ejecución, JSON ilegible) se convierte
+ * Un fallo de `execAsync` (binario ausente, sin permiso de ejecución, JSON ilegible) se convierte
  * en un `ResultadoLimpieza` con estado `error` en vez de propagarse: quien llama es un `onClicked`,
  * y una promesa rechazada ahí se pierde en la consola dejando el botón en "Limpiando…" para
  * siempre. Todo camino tiene que terminar en algo que se pueda pintar.
  */
 export async function ejecutarLimpieza(id: IdAccion): Promise<ResultadoLimpieza> {
   const meta = accion(id)
-  const invocar = () => execAsync([SCRIPT, id])
+  const invocar = () => execAsync([BINARIO, "limpiar", id])
 
   try {
     const salida = meta?.privilegio === "pkexec"

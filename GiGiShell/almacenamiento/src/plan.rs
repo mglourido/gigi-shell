@@ -1,8 +1,8 @@
 //! El planificador: para cada acción, QUÉ se borraría exactamente y cuánto ocupa.
 //!
 //! ── Por qué existe ──────────────────────────────────────────────────────────
-//! La versión bash tenía un analizador y un limpiador con dos ideas distintas de lo que hacía cada
-//! acción, y la cifra de Ajustes nunca coincidía con lo liberado. El caso peor era la caché del
+//! Un analizador y un limpiador con dos ideas distintas de lo que hace cada acción harían que
+//! la cifra de Ajustes no coincidiera con lo liberado. El caso peor era la caché del
 //! AUR: el análisis prometía la carpeta ENTERA y el borrado delegaba en `yay -Sc`, que se lleva
 //! otra cosa (y que, además, por dentro lanza `sudo pacman -Sc`, se quedaba 5 minutos esperando
 //! una contraseña en una TTY que nadie ve y abortaba sin limpiar nada del AUR).

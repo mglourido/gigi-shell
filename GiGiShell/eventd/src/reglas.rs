@@ -1,7 +1,5 @@
-//! Clasificación de líneas del journal: port 1:1 de las cadenas if/elif de
-//! `monitor_kernel` y `monitor_system` de oom-monitor.sh. El ORDEN de las ramas se
-//! conserva porque es semántico (una línea que case con dos reglas va a la primera).
-//! Los porqués de cada regla están documentados en el bash; aquí solo lo que cambia.
+//! Clasificación de líneas del journal (kernel y sistema). El ORDEN de las ramas es
+//! semántico: una línea que case con dos reglas va a la primera.
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -106,8 +104,7 @@ impl<E: Entorno> Monitor<E> {
         self.cfg.activo(k)
     }
 
-    /// Ruido garantizado de una actualización de drivers (GPU / módulos). Ver
-    /// `_ruido_de_drivers` en el bash.
+    /// Ruido garantizado de una actualización de drivers (GPU / módulos).
     fn ruido_de_drivers(&mut self) -> bool {
         if self.env.pkg_tx_activa() {
             return true;
@@ -238,7 +235,7 @@ impl<E: Entorno> Monitor<E> {
         let ident = identificador(linea);
 
         if self.on("serviceFailure") && has("failed to start") {
-            // Lo que siga roto tras la actualización lo caza monitor_units (bash).
+            // Lo que siga roto tras la actualización lo caza el sondeo de unidades.
             if !self.env.pkg_tx_activa() {
                 self.grupos.encolar("ssvc", linea, ahora);
             }

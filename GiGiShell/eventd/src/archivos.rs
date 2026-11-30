@@ -1,10 +1,9 @@
-//! Integridad de ficheros: port de `monitor_files` de oom-monitor.sh con inotify
-//! nativo en vez de `inotifywait -m` + subshell + tubería.
+//! Integridad de ficheros con inotify nativo.
 //!
 //! Se vigilan los DIRECTORIOS padre y se filtra por nombre, para cazar también los
 //! reemplazos atómicos (write-temp + rename) de passwd/visudo/editores. Mismas rutas,
 //! mismas categorías y misma desviación a «Actualización del sistema» mientras dura
-//! una transacción de paquetes; los porqués están en el bash.
+//! una transacción de paquetes.
 //!
 //! Tres cosas que inotify no da solo y resuelve `Vigilancia::revisar`: subcarpetas
 //! (`systemctl enable` escribe en `*.wants/`), carpetas que aparecen después de arrancar
@@ -372,7 +371,7 @@ pub fn correr(salida: Salida) {
 
     let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
     if fd < 0 {
-        notificar(salida, "monitor.sin-inotify", "normal", "oom-monitor",
+        notificar(salida, "monitor.sin-inotify", "normal", "Monitor de seguridad",
             "No se pudo iniciar inotify. Vigilancia de archivos desactivada.", 10000);
         return;
     }

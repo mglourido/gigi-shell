@@ -1,10 +1,8 @@
-//! Escáner de Descargas: port de `monitor_downloads` de oom-monitor.sh. Los porqués
-//! de cada decisión (barrido con find en vez de inotify recursivo, memo por
-//! mtime|tamaño + hash de CONTENIDO, un solo clamscan por lote, pausas, rc == 2 que
-//! no marca nada…) están documentados en el bash; aquí solo lo que cambia:
+//! Escáner de Descargas. Decisiones de fondo: memo por mtime|tamaño + hash de CONTENIDO, un
+//! solo clamscan por lote, pausas, y un `clamscan` con rc == 2 (sin firmas) que no marca nada.
 //!
-//! - inotify es solo el DESPERTADOR, igual que antes, pero con watches propios
-//!   (recursivos, se reponen en cada barrido) en vez de relanzar `inotifywait -r`.
+//! - inotify es solo el DESPERTADOR, con watches propios (recursivos, se reponen en cada
+//!   barrido).
 //! - El hash (XXH64, idéntico a `xxh64sum`) se calcula en proceso, en un hilo con
 //!   prioridad `nice 19` + E/S idle creado para cada lote. Un hilo aparte y no este:
 //!   la prioridad se hereda, y el botón «Lanzar aislado» lanza la app del usuario
@@ -15,7 +13,7 @@
 //!   pasa a llevar U+FFFD y deja de existir: no se hasheaba, no se avisaba y ClamAV no
 //!   lo veía NUNCA, en silencio. Solo se pasa a texto lo que se enseña en un aviso.
 //! - Con `--simular` no se escribe ningún estado en disco (índice, hashes): así puede
-//!   correr junto al bash sin pisarle el índice.
+//!   correr junto a la instancia real sin pisarle el índice.
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -113,21 +111,21 @@ pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
     }
 }
 
-/// Umbral del modo ahorro. El bash casaba `"thresholdPct": <dígitos>` con una regex:
-/// un decimal se quedaba en su parte entera y una cadena no casaba (→ 15).
+/// Umbral del modo ahorro: un decimal se trunca a su parte entera y una cadena
+/// no vale (→ 15).
 pub fn umbral_de(v: &serde_json::Value) -> u64 {
     v.get("thresholdPct").and_then(|x| x.as_f64()).filter(|x| *x >= 0.0).map(|x| x as u64).unwrap_or(15)
 }
 
 /// ¿Cuenta como batería DEL SISTEMA? `scope=Device` es un periférico (el ratón); un
 /// `type` distinto de Battery es el cargador. Sin `type`, o vacío, cuenta (BAT0 de
-/// portátil sin esos atributos), igual que en el bash.
+/// portátil sin esos atributos).
 pub fn es_bateria_del_sistema(scope: Option<&str>, tipo: Option<&str>) -> bool {
     scope != Some("Device") && tipo.is_none_or(|t| t.is_empty() || t == "Battery")
 }
 
 /// Avisos de malware del lote: misma deduplicación, recorte a 300 caracteres y tope de
-/// entradas que la agrupación del bash (`notif_encolar`).
+/// entradas de la agrupación.
 pub fn items_malware(detecciones: &[String]) -> (Vec<(String, usize)>, usize) {
     let mut items: Vec<(String, usize)> = vec![];
     for d in detecciones {
@@ -175,8 +173,8 @@ fn leer_json(p: &Path) -> serde_json::Value {
 }
 
 /// ¿Debe pausarse AHORA el escaneo automático? Fail-open. OJO: aquí «jugando» es el
-/// `gaming` a secas, sin la gracia de foco de la puerta de los sondeos — es lo que
-/// hacía `_dl_paused` y tiene su propio interruptor en la UI.
+/// `gaming` a secas, sin la gracia de foco de la puerta de los sondeos — y tiene su
+/// propio interruptor en la UI.
 fn pausado(a: &AjustesDl) -> bool {
     let h = home();
     if a.pausa_juego && hay_juegos_abiertos() {
@@ -307,7 +305,7 @@ impl Escaner {
         } else {
             vec![]
         };
-        // Solo si existen, como en el bash: sin `nice` o `ionice` el spawn fallaría y el
+        // Solo si existen: sin `nice` o `ionice` el spawn fallaría y el
         // lote no se analizaría nunca.
         let mut prioridad_baja = vec![];
         if en_path("nice") {
@@ -378,8 +376,8 @@ impl Escaner {
         recorrer(&self.dir, &mut todos, &mut dirs);
         let bases_temp: HashSet<PathBuf> =
             todos.iter().filter(|(f, _)| es_temporal(f)).map(|(f, _)| sin_extension(f)).collect();
-        // Lo que cuenta como "presente" para podar el índice es lo que el bash metía en
-        // `_now`: ni los temporales ni el final cuyo temporal sigue ahí.
+        // Lo que cuenta como "presente" para podar el índice son los ficheros
+        // sin temporal: ni los temporales ni el final cuyo temporal sigue ahí.
         let considerados: Vec<&(PathBuf, String)> =
             todos.iter().filter(|(f, _)| !es_temporal(f) && !bases_temp.contains(f)).collect();
         let presentes: HashSet<&PathBuf> = considerados.iter().map(|(f, _)| f).collect();
@@ -821,7 +819,7 @@ mod tests {
     }
 
     #[test]
-    fn umbral_como_el_bash() {
+    fn umbral_truncado() {
         let v = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
         assert_eq!(umbral_de(&v(r#"{"thresholdPct": 20}"#)), 20);
         assert_eq!(umbral_de(&v(r#"{"thresholdPct": 12.9}"#)), 12);
