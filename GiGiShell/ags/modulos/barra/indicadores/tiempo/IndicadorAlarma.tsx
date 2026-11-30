@@ -9,6 +9,7 @@ import {
   lineaAvisoAlarma,
 } from "../../../calendario/reloj/planificadorAlarmas.ts"
 import { tituloBarra } from "../../componentes/tituloBarra"
+import type { EstadoVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 
 /**
  * Aviso de alarma próxima. Vive DENTRO de la pastilla del reloj, a la izquierda de la hora.
@@ -29,7 +30,7 @@ import { tituloBarra } from "../../componentes/tituloBarra"
  * minuto los cruza siempre dentro del mismo minuto en que ocurren. Sondear por segundo aquí sería
  * repintar sesenta veces para el mismo resultado, y en todos los monitores.
  */
-export default function IndicadorAlarma(): Gtk.Widget {
+export default function IndicadorAlarma({ visibilidad }: { visibilidad: EstadoVisibilidadBarra }): Gtk.Widget {
   const cicloVida = crearCicloVida()
 
   const calcular = () => {
@@ -54,7 +55,9 @@ export default function IndicadorAlarma(): Gtk.Widget {
 
   // Las dos fuentes hacen falta: el paso del tiempo acerca las alarmas ya puestas, y editar la lista
   // puede meter o sacar una de la ventana sin que el reloj haya avanzado.
-  cicloVida.suscribir(ticReloj, sincronizar)
+  // Con la barra congelada se salta el tic y se recalcula una vez al soltarse.
+  cicloVida.suscribir(ticReloj, () => { if (!visibilidad.congelada.get()) sincronizar() })
+  cicloVida.suscribir(visibilidad.congelada, (congelada) => { if (!congelada) sincronizar() })
   cicloVida.suscribir(alarmas, sincronizar)
 
   return (

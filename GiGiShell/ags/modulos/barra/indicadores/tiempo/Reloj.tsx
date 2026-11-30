@@ -161,7 +161,9 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
 
   // Repinta al instante cuando el usuario cambia el formato en Ajustes > Región, fecha y hora.
   cicloVida.suscribir(timeFormat, sincronizar)
-  cicloVida.suscribir(ticReloj, sincronizar)
+  // Congelada no atiende ni el tic del minuto: al soltarse, el efecto de `refrescar` de abajo
+  // vuelve a sincronizar (la barra reaparece por `showNow()`, que lo enciende).
+  cicloVida.suscribir(ticReloj, () => { if (!visibilidad.congelada.get()) sincronizar() })
   cicloVida.suscribir(cronometro, sincronizar)
   cicloVida.suscribir(temporizador, sincronizar)
 
@@ -221,7 +223,7 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
 
             El aviso de alarma abre la pastilla y NO lleva separador detrás: aquí el `│` divide
             cifras que si no se leerían como una sola, y un icono no se confunde con un número. */}
-        <IndicadorAlarma />
+        <IndicadorAlarma visibilidad={visibilidad} />
         <label
           valign={Gtk.Align.CENTER}
           label={vistaVisible((v) => v.hora)}
