@@ -1404,3 +1404,13 @@ popover.tray-overflow-popover.closing > contents {
     color: $white;
   }
 }
+
+// Confirmación de acciones sin vuelta atrás (modulos/confirmacion/): la tarjeta de la cuenta atrás
+// con dos botones. El de la acción solo se tiñe de rojo al apuntarlo, como «Desinstalar» en Orion.
+.cuenta-atras-cancelar.confirmacion-aceptar {
+  &:hover,
+  &:focus-visible {
+    background: $red;
+    color: $bg-bar;
+  }
+}
