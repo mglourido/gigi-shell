@@ -49,6 +49,10 @@ const CALMA_PAUSA: Duration = Duration::from_secs(15);
 /// solo la revisión por si se para sin renombrar, y el tope para no retrasar lo listo.
 const SEGUIMIENTO: Duration = Duration::from_secs(15);
 const ENLACE_TOPE: Duration = Duration::from_secs(45);
+/// RAM mínima para lanzar `clamscan`: cargar la base son ~970 MB de pico (medido, ClamAV
+/// 1.5.4). Con menos DISPONIBLE se aplaza; con menos TOTAL el escáner no corre (Ajustes
+/// tampoco deja activarlo, `RAM_MINIMA_ANTIVIRUS` en preferencias.ts).
+const RAM_MINIMA: u64 = 1536 * 1024 * 1024;
 const CLAM_TOPE: u64 = 2_147_483_647;
 const GIB: f64 = 1_073_741_824.0;
 const CAP_LISTA: usize = 300;
@@ -306,6 +310,19 @@ fn porcentaje_bateria() -> u64 {
         .unwrap_or(100)
 }
 
+/// Un campo de `/proc/meminfo` en bytes (`MemTotal:  16314464 kB`).
+pub fn meminfo_bytes(texto: &str, clave: &str) -> Option<u64> {
+    let resto = texto.lines().find_map(|l| l.strip_prefix(clave)?.strip_prefix(':'))?;
+    let kib: u64 = resto.split_whitespace().next()?.parse().ok()?;
+    Some(kib * 1024)
+}
+
+/// RAM del sistema según `/proc/meminfo`. Ilegible → `None`, y quien llama no bloquea
+/// nada (fail-open: un `/proc` raro no debe apagar el antivirus en silencio).
+fn ram(clave: &str) -> Option<u64> {
+    meminfo_bytes(&fs::read_to_string("/proc/meminfo").ok()?, clave)
+}
+
 fn leer_json(p: &Path) -> serde_json::Value {
     fs::read_to_string(p).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(serde_json::Value::Null)
 }
@@ -341,6 +358,8 @@ struct Escaner {
     avisados: HashMap<PathBuf, Firma>,
     sembrado: bool,
     avisado_motor: bool,
+    /// Ya se dejó en el log que falta RAM (una vez por racha, no cada 5 min).
+    avisado_ram: bool,
     /// Fallos por fichero (firma, intentos fallidos), solo mientras haya reintentos
     /// pendientes: se libera al analizarse, al agotarlos, al cambiar el fichero o al
     /// desaparecer. Persiste en `fallos_file` para que reiniciar el daemon no los regale.
@@ -533,6 +552,7 @@ impl Escaner {
             avisados: HashMap::new(),
             sembrado,
             avisado_motor: false,
+            avisado_ram: false,
             fallos,
             fallos_sucios: false,
             tras_pausa: false,
@@ -555,6 +575,15 @@ impl Escaner {
         if !self.cfg.activo("downloadScan") {
             // Apagado: al volver a encenderlo no hay evento de Descargas que lo note.
             return (dirs, Some(RED_SEGURIDAD));
+        }
+        if ram("MemTotal").is_some_and(|t| t < RAM_MINIMA) {
+            // Equipo sin RAM para cargar la base: como apagado, aunque security.json diga
+            // otra cosa (Ajustes no deja activarlo, pero el fichero puede venir de otro equipo).
+            if !self.avisado_ram {
+                self.avisado_ram = true;
+                log("descargas: menos de 1,5 GB de RAM total; el escáner automático no corre");
+            }
+            return (dirs, Some(RED_LARGA));
         }
         let ajustes = ajustes_de(&leer_json(&home().join(".config/gigishell/security.json")));
         // Techo real = min(tope del usuario, lo máximo que clamscan escanea).
@@ -829,6 +858,22 @@ impl Escaner {
 
     /// Analiza el lote. Ver `Analisis`.
     fn analizar(&mut self, lote: &[PathBuf], ajustes: &AjustesDl) -> Analisis {
+        // El hash de arriba puede haber tardado (ficheros grandes): si en ese rato se abrió
+        // un juego, ni se lanza. Cargar la base son ~1 GB que el juego necesita.
+        if pausado(ajustes) {
+            return Analisis::sin_motor();
+        }
+        // Sin ~1,5 GB libres, cargar la base empujaría a swap o al OOM-killer lo que esté
+        // abierto (también un juego que AGS aún no haya detectado). Se aplaza: `barrer` lo
+        // ve como lote sin analizar y vuelve en RED_SEGURIDAD; no gasta reintentos.
+        if let Some(libre) = ram("MemAvailable").filter(|l| *l < RAM_MINIMA) {
+            if !self.avisado_ram {
+                self.avisado_ram = true;
+                log(&format!("descargas: solo {} MB de RAM disponible; el análisis se aplaza", libre / 1_048_576));
+            }
+            return Analisis::sin_motor();
+        }
+        self.avisado_ram = false;
         let mut lista = Vec::new();
         for f in lote {
             lista.extend_from_slice(ruta_bytes(f));
@@ -861,6 +906,10 @@ impl Escaner {
                 s
             })
         }
+        // Si falta RAM, que el OOM-killer se lleve a clamscan antes que al juego. Bajar la
+        // prioridad (subir el valor) está permitido sin privilegios; `nice`/`ionice` hacen
+        // `exec`, así que el pid es ya el de clamscan.
+        let _ = fs::write(format!("/proc/{}/oom_score_adj", hijo.id()), "1000");
         let lector_out = lector(hijo.stdout.take().unwrap());
         let lector_err = lector(hijo.stderr.take().unwrap());
         let mut cortado = false;
@@ -873,7 +922,9 @@ impl Escaner {
                         cortado = true;
                         break hijo.wait().ok();
                     }
-                    std::thread::sleep(Duration::from_secs(2));
+                    // Cada segundo de más con un juego arrancando es un segundo con ~1 GB
+                    // retenido; mirar la pausa son dos lecturas de ficheros diminutos.
+                    std::thread::sleep(Duration::from_secs(1));
                 }
                 Err(_) => break None,
             }
@@ -903,7 +954,9 @@ impl Escaner {
                     self.avisar_sin_firmas();
                 }
             } else {
-                culpa_del_fichero = true;
+                // Muerto por una señal (el OOM-killer, ahora el primero en caer) o no
+                // lanzable (126/127): no es culpa del fichero y no gasta sus reintentos.
+                culpa_del_fichero = !matches!(rc, None | Some(126) | Some(127));
                 // El motivo puede venir por cualquiera de los dos: «No such file» va a
                 // stderr, pero «ruta: Access denied» a stdout, con los resultados.
                 let (err, out) = (String::from_utf8_lossy(&errores), String::from_utf8_lossy(&salida));
@@ -1272,6 +1325,16 @@ mod tests {
         assert!(fallos_de_json(&serde_json::Value::Null).is_empty());
         assert_eq!(Firma::leer(b"12", b"34"), Some(Firma { mtime: 12, tam: 34 }));
         assert_eq!(Firma::leer(b"x", b"34"), None);
+    }
+
+    #[test]
+    fn meminfo() {
+        let t = "MemTotal:       16314464 kB\nMemFree:  100 kB\nMemAvailable:    1048576 kB\n";
+        assert_eq!(meminfo_bytes(t, "MemTotal"), Some(16314464 * 1024));
+        assert_eq!(meminfo_bytes(t, "MemAvailable"), Some(1024 * 1024 * 1024));
+        assert!(meminfo_bytes(t, "MemAvailable").unwrap() < RAM_MINIMA);
+        assert_eq!(meminfo_bytes(t, "Mem"), None, "no casa por prefijo");
+        assert_eq!(meminfo_bytes("MemTotal: x kB", "MemTotal"), None);
     }
 
     #[test]

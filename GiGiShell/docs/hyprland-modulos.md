@@ -3655,6 +3655,22 @@ la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
   de retener), y el tope de 45 s (`ENLACE_TOPE`) evita que una descarga larga retrase lo listo. La
   decisión va **antes** del hash, para no rehashear en cada revisión.
 
+  **Juegos y RAM de `clamscan`.** Lo que retiene ~1 GB es el `clamscan`, así que todo va a que no
+  coincida con un juego: (1) la pausa se vuelve a mirar **justo antes de lanzarlo**, porque el hash
+  previo de ficheros grandes puede tardar y el juego abrirse en medio; (2) mientras corre se mira
+  **cada segundo** (antes cada 2 s) y, si hay pausa, se mata en el acto: lo ya analizado cuenta y lo
+  demás se retoma tras la histéresis de 15 s; (3) `clamscan` sale con **`oom_score_adj` 1000**, el
+  primero al que el OOM-killer mata si la RAM se agota — antes podía caer el juego —; y (4) muerto por
+  una señal o no lanzable (126/127) **no gasta reintentos** del fichero: no es culpa suya. Lo que no
+  se puede acortar es lo que tarda AGS en marcar `gaming` al abrirse la ventana del juego; para ese
+  hueco está la guarda de RAM: (5) **con menos de 1,5 GB `MemAvailable` no se lanza** (`RAM_MINIMA`;
+  se aplaza a la red de 300 s sin gastar reintentos, y el log lo dice una vez por racha). Con menos
+  de 1,5 GB de RAM **total** el escáner no corre aunque `security.json` lo tenga activado, y Ajustes
+  › Seguridad › Descargas pinta el interruptor apagado y bloqueado, con el motivo
+  (`ramSuficienteAntivirus` en `preferencias.ts`, que lee `MemTotal` una vez). Ilegible
+  `/proc/meminfo` → se permite: un `/proc` raro no debe dejar el antivirus apagado en silencio. El
+  análisis manual (`scan-file.sh`, `scan-downloads.sh`) no lleva la guarda: lo pide el usuario.
+
   **RAM del daemon.** El índice guarda `mtime|tamaño` como dos números (`Firma`, 16 B) y los hashes
   como `u64`, no como texto: antes eran ~22k + ~19k cadenas en el heap. Los ficheros en disco no
   cambian de formato. Tras cada barrido se llama a `malloc_trim(0)` (solo glibc): el recorrido

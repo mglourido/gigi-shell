@@ -1,4 +1,5 @@
 // Protección del sistema: vigilancia continua y un único destino para escaneos y aislamiento.
+import { createState } from "ags"
 import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
@@ -13,6 +14,7 @@ import {
   dlRetryEnabled, setDlRetryEnabled, dlMaxRetries, setDlMaxRetries,
   dlNotifyUnscanned, setDlNotifyUnscanned,
   dlLinkDownloads, setDlLinkDownloads,
+  ramSuficienteAntivirus,
   clamavAutoUpdatePref, setClamavAutoUpdatePref,
 } from "./preferencias"
 import {
@@ -140,6 +142,19 @@ function ReintentosDescargas() {
 }
 
 function Descargas() {
+  // Sin RAM para cargar la base de firmas, el escáner no se puede activar: el interruptor sale
+  // apagado y bloqueado, con el motivo en lugar de la descripción. El daemon tampoco lo corre
+  // aunque security.json diga lo contrario, así que no hace falta reescribir ese fichero.
+  if (!ramSuficienteAntivirus) {
+    const item = buscarElemento("downloadScan")
+    const [apagado] = createState(false)
+    return (
+      <TarjetaAjustes titulo={textos.tarjetas.descargas} icono="󰇚">
+        <AjusteInterruptor titulo={item.label} informacion={textos.ramInsuficiente}
+          activo={apagado} sensible={false} alAlternar={() => {}} />
+      </TarjetaAjustes>
+    )
+  }
   return (
     <TarjetaAjustes titulo={textos.tarjetas.descargas} icono="󰇚">
       <ElementoProteccion item={buscarElemento("downloadScan")} />
