@@ -3360,8 +3360,8 @@ manda SIGTERM a la vieja), así que un `hyprctl reload full-reset` no duplica av
   instalado no se sondea ni se avisa.
 - La lista del lote de `clamscan` va a `$XDG_RUNTIME_DIR`, no a `/tmp` con nombre predecible
   (otro usuario podía crearla antes y, con `protected_regular`, el escáner no escribía nunca).
-- La raíz de Descargas se vigila SIEMPRE, también cuando un barrido cae en pausa: si no, lo
-  descargado al salir de la pausa esperaba a la red de seguridad (5 min) en vez de ~3 s.
+- La raíz de Descargas se vigila SIEMPRE, también cuando un barrido cae en pausa: un barrido en
+  pausa no recorre nada y no devuelve carpetas, y sin la raíz nadie despertaría al bucle.
 - **El trabajador muere con su supervisor por `PR_SET_PDEATHSIG`**, así que no quedan huérfanos. El supervisor no lo pide: su padre (el `sh -c` del
   autostart, un `setsid`) puede morir en cualquier momento sin que signifique nada.
 
@@ -3575,8 +3575,18 @@ la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
 - **Descargas** — barrido del directorio de descargas del usuario (`xdg-user-dir DOWNLOAD`, con
   `~/Downloads`/`~/Descargas` de respaldo; aquí `~/Descargas`). **inotify es un *despertador*, no el
   escáner**: ante un evento espera ~3 s de calma (tope 30 s) para que extraer un juego sea *un*
-  barrido y no miles, y a los 300 s barre igualmente (red de seguridad frente a desbordes de inotify
-  y subcarpetas nuevas: el barrido es la autoridad). En reposo está bloqueado, ~0 % de CPU.
+  barrido y no miles. **Solo se barre si hay algo que hacer**: un evento de inotify (también
+  `IN_Q_OVERFLOW`, que despierta igual) o algo que el barrido anterior dejó **pendiente**, y
+  `barrer()` devuelve cuándo volver: un fichero aún asentándose → justo cuando cumple 15 s; en pausa
+  → cada 30 s, mirando solo las banderas, sin recorrer; lote sin analizar por motor roto, mtime en el
+  futuro, escáner apagado o un watch negado por límite (`ENOSPC`) → 300 s. Sin nada pendiente, el hilo
+  queda bloqueado en `poll()` hasta 1 h (última red). Antes barría a ciegas cada 300 s: con ~22k
+  ficheros son ~80 ms de CPU, 288 veces al día para nada. Ojo: el debounce (3 s) es más corto que
+  `SETTLE` (15 s), así que **una descarga recién cerrada cae siempre en «asentándose»** y no llega otro
+  evento: sin el reintento a los 15 s quedaba esperando a la red de seguridad (hasta 5 min antes; 1 h
+  ahora). **Histéresis al salir de una pausa**: no se retoma hasta que la pausa lleva 15 s levantada
+  (`CALMA_PAUSA`); salir del juego y volver a entrar no arranca un barrido + `clamscan` (~13 s solo de
+  cargar firmas) que la pausa mataría enseguida.
 
   **Dedup por hash de contenido.** Dos ficheros de estado en `~/.cache/gigishell/`: `download-index`
   (`mtime|tamaño|ruta`, memo barato por fichero, **podado** a lo que existe en cada pasada) y
@@ -3604,10 +3614,18 @@ la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
   `boot-healthcheck.sh` tiene el mismo patrón en su `HAS_BATTERY` (`grep -i bat` también casa con el
   ratón), inofensivo ahí de milagro porque el bucle que sigue busca `BAT*`.
 
-  **Un `clamscan` que FALLA no es un `clamscan` limpio.** Solo marca el lote como analizado un
-  `clamscan` que sale con **0 (limpio) o 1 (virus, ya notificado)**; con **2 (ERROR**: sin base de
-  firmas, permisos, fichero ilegible), muerto por una señal (OOM: ClamAV 1.x ronda 1 GB) o con
-  126/127 (desinstalado a mitad de sesión) **no se marca nada** y el lote se reintenta. Darlo por
+  **Un `clamscan` que FALLA no es un `clamscan` limpio.** Un `clamscan` que sale con **0 (limpio)
+  o 1 (virus, ya notificado)** marca el lote entero. Con **2 (ERROR)**, muerto por una señal (OOM:
+  ClamAV 1.x ronda 1 GB), 126/127 (desinstalado a mitad de sesión) o cortado por una pausa, **solo se
+  marca lo que trae su línea de resultado completa** en stdout (`ruta: OK` / `ruta: Firma FOUND`,
+  `analizados_en`, sobre bytes) y el resto se reintenta. **rc 2 NO es «sin firmas»**: un fichero
+  borrado o movido durante el análisis (~13 s cargando firmas) o ilegible da el mismo código, y
+  `clamscan` analiza el resto igual. Tratarlo todo como «sin firmas» daba un aviso crítico falso
+  con solo mover una descarga a tiempo. El aviso de firmas exige ahora rc 2, **nada** analizado y una
+  línea `LibClamAV Error:` de carga de base en stderr (`error_de_firmas`; solo esas líneas, porque los
+  errores de fichero empiezan por la ruta y una descarga `database.sql` no debe parecer la base).
+  Lo demás va al log con la primera línea de stderr. Ojo: un fichero **ilegible** se reintenta cada
+  300 s (relanza `clamscan`) mientras siga ahí, porque no se puede dar por analizado. Darlo por
   limpio era un agujero real: con la base vacía (ClamAV recién instalado y `freshclam` sin ejecutar,
   como se encontró esta máquina) se sellaron 747 hashes con 0 firmas, y como el memo es permanente y
   por contenido esos ficheros no se volvían a analizar **nunca**. El `rc == 2` da además un aviso
