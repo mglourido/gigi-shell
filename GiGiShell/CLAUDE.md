@@ -182,6 +182,12 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 - Evita dependencias obsoletas si hay alternativa mantenida y compatible. Si cambian dependencias,
   rutas o la estructura de instalación, revisa también `install.sh`, `bin/link.sh` y la
   documentación afectada.
+- **`README.md` de este directorio y `~/.github/` también son documentación** (`README.md`,
+  `DEVELOPMENT.md`, `pull_request_template.md`, `ISSUE_TEMPLATE/`, `workflows/`): son lo que ve
+  quien llega al repo, no solo los `CLAUDE.md` y `docs/`. Si un cambio altera lo que describen
+  (componentes, binarios, requisitos de instalación, flujo de validación o de pruebas, rutas),
+  actualízalos en el mismo cambio. `~/.github/` está fuera de este árbol: no lo recoge un commit de
+  `GiGiShell/`, así que avisa al usuario de lo que hayas editado allí.
 
 **Estilo y nombres.** Español consistente en los nombres y la documentación orientados al código
 (variables, funciones, comentarios), salvo que una API, dependencia o interfaz externa exija otro

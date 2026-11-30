@@ -1,9 +1,9 @@
 # GiGiShell
 
 A personal, daily-driven **Hyprland** desktop for Arch Linux / CachyOS — a full rice built
-from scratch: a custom **AGS v2 (Astal)** shell, a **Lua-native Hyprland config**, and a pile of
-background daemons that quietly handle security, power, USB safety, wallpapers and more so the
-desktop stays fast, pretty and out of your way.
+from scratch: a custom **AGS v2 (Astal)** shell, a **Lua-native Hyprland config**, a set of small
+**Rust** binaries, and a pile of background daemons that quietly handle security, power, USB safety,
+wallpapers and more so the desktop stays fast, pretty and out of your way.
 
 This is not a minimal "here's my `hyprland.conf`" rice — it's a whole small **operating layer**
 on top of Hyprland: real services with JSON state, real settings UI, real safety nets. Everything
@@ -63,8 +63,22 @@ lives in this one repository and is deployed to your `$HOME` via symlinks, dotfi
 - Anchor-desktop workspace (go-to/return-to a "home" desktop), gaps/border toggle, colorblind
   filters, compacting desktop IDs — all exposed as instant keybinds or shell toggles.
 
+### Rust binaries (`eventd/`, `almacenamiento/`, `brillo/`, `notif-respaldo/`, `vista-escritorio/`, `transicion-fondo/`, `guardian/`)
+Everything that is heavy, concurrent or must survive a shell crash is a compiled binary installed to
+`~/.local/bin` (the root guardian goes to `/usr/local/bin`). **Rust is required — there is no shell/TypeScript fallback for any of them.**
+- **`gigishell-eventd`** — the security monitor (see below), one supervised process.
+- **`gigishell-almacenamiento`** — disk analysis and cleanup behind Settings > Storage; the
+  estimate shown is computed by the same planner that deletes.
+- **`gigishell-brillo`** and **`gigishell-notif-respaldo`** — safety nets that work while AGS is
+  down: brightness keys, and notifications saved via D-Bus activation and replayed when AGS returns.
+- **`gigishell-vista-escritorio`** and **`gigishell-transicion-fondo`** — live desktop thumbnails
+  (bar and `SUPER+Tab`) and animated wallpaper transitions; if the transition fails the wallpaper
+  still changes with a plain fade.
+- **`gigishell-guardian`** — optional root file-protection daemon (BPF LSM + fanotify), installed
+  **off**; needs `clang`, `bpftool` and a kernel with BPF LSM.
+
 ### Background safety & maintenance daemons (`hypr/scripts/`)
-- **Security monitor** — kernel/journal/file watchers for OOM kills, panics, disk I/O errors,
+- **Security monitor** (`gigishell-eventd`) — kernel/journal/file watchers for OOM kills, panics, disk I/O errors,
   hardware errors, unsigned kernel modules, privilege escalations (with a curated allow-list so
   GameMode doesn't spam you), sudo/SSH auth events, `/etc/passwd`-class file tampering, SMART
   failures, failed systemd units.
@@ -124,6 +138,9 @@ This will:
    for DDC/CI brightness, TLP profile switch helper + sudoers rule, ClamAV update helper +
    sudoers rule, handing the power button over to Hyprland) — and kick off the ~200 MB ClamAV
    signature download **in the background**, so it overlaps with everything below.
+   Rust is required: if `cargo` is missing the installer sets up `rustup`, then compiles and tests
+   every binary above into `~/.local/bin`. One that fails to build does not stop the install; it is
+   listed in the final summary with what stops working.
 5. Select the right Kitty/Firefox profile for this machine (or force it, see below).
 6. Compile the shell's SCSS, rebuild the Dolphin thumbnail cache.
 7. Enable the services the desktop needs (NetworkManager, Bluetooth, and — on a laptop —
