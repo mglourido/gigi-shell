@@ -31,7 +31,7 @@ fi
 # `actualizar-firmas.sh --auto`); a mitad de sesión descargar ~200 MB porque un análisis falló es
 # una decisión del usuario, y aquí basta con un clic derecho sobre el popup. `firmas_aviso_con_boton`
 # bloquea hasta el clic o su techo de espera, pero este script ya ha terminado su trabajo, así que
-# se deja en primer plano (a diferencia de oom-monitor.sh, donde detendría el barrido).
+# se deja en primer plano (a diferencia de gigishell-eventd, donde detendría el barrido).
 UPDATE_SIGS="$HOME/.config/hypr/scripts/actualizar-firmas.sh"
 # shellcheck source=lib/firmas.sh
 if ! source "$HOME/.config/hypr/scripts/lib/firmas.sh" 2>/dev/null; then

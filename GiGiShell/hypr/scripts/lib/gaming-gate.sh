@@ -11,17 +11,17 @@
 #
 #   Se congela (sondeo de mantenimiento: caro, y nada de lo que mira es urgente)
 #     · updates-monitor.sh   → red + sincronizar una BD temporal de pacman
-#     · oom-monitor monitor_smart → smartctl DESPIERTA cada disco físico
-#     · oom-monitor monitor_units → 4 forks de systemctl + awk cada 120 s
-#     · oom-monitor monitor_downloads → ya tenía su propia pausa (dlPauseWhileGaming);
+#     · gigishell-eventd, sondeo SMART → smartctl DESPIERTA cada disco físico
+#     · gigishell-eventd, sondeo de unidades → systemctl cada 120 s
+#     · gigishell-eventd, Descargas → ya tenía su propia pausa (dlPauseWhileGaming);
 #       es la más cara de todas (clamscan recarga ~200 MB de firmas POR invocación)
 #
 #   NO se congela, y no es un olvido:
-#     · monitor_kernel / monitor_system / monitor_files — son SEGUIDORES de eventos
-#       (journalctl -f, inotifywait). No recuperan el pasado: leen con `-n 0` a
+#     · journal, archivos críticos — son SEGUIDORES de eventos de gigishell-eventd
+#       (sd-journal, inotify). No recuperan el pasado: leen desde el final a
 #       propósito. Congelarlos no ahorraría nada (están bloqueados, ~0 % de CPU) y
 #       convertiría un OOM, un sudo fallido o un cambio en /etc/shadow en una
-#       VENTANA CIEGA — justo lo que el script existe para evitar.
+#       VENTANA CIEGA — justo lo que el monitor existe para evitar.
 #     · temp-monitor.sh — jugar es exactamente cuando la CPU y la GPU se cuecen.
 #       Congelar el termómetro apaga la alarma en el único momento que importa.
 #     · ram-monitor.sh / battery-monitor.sh — bucle de builtins puros, cero forks
@@ -36,8 +36,7 @@
 # Lo decide AGS y llega ya combinado como `powerSaveFreeze` en el mismo fichero (ahorro
 # activo Y el interruptor de Ajustes > Energía > "Reducir procesos en segundo plano").
 # Aquí NO se rederiva: mirar /sys/class/power_supply a mano ya salió mal una vez —lista
-# también la pila del ratón, que reporta `Discharging` para siempre; ver _is_system_battery
-# en oom-monitor.sh—, y AGS ya tiene la respuesta buena vía upower.
+# también la pila del ratón, que reporta `Discharging` para siempre; —, y AGS ya tiene la respuesta buena vía upower.
 # Ojo: este motivo NO pasa por `gamingFreeze`. Son dos interruptores distintos, cada uno
 # con su UI; apagar la congelación al jugar no debe apagar la del ahorro.
 #
@@ -82,7 +81,7 @@ GAMING_GATE_SLEEP="${GAMING_GATE_SLEEP:-sleep}"
 # Durmiente sin forks y que NO difiere señales.
 #
 # Medido, porque es el motivo entero de que esto exista: con un trap instalado —y los
-# sub-monitores de oom-monitor.sh instalan uno (TERM/INT/HUP)— bash APLAZA el handler
+# monitores de hypr/scripts suelen instalar uno (TERM/INT/HUP)— bash APLAZA el handler
 # hasta que termina el hijo en primer plano. Un `sleep 15` retrasó el trap 15 s; un
 # `read -t 300` lo atendió en cuanto llegó la señal. Con /usr/bin/sleep, alargar la
 # espera habría costado exactamente ese retraso en el apagado; con el builtin, la

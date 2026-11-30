@@ -11,7 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 // ── security.json ─────────────────────────────────────────────────────────────
 
-/// Claves que entiende oom-monitor.sh. Solo un `false` explícito desactiva; ausente o
+/// Claves de security.json que se entienden. Solo un `false` explícito desactiva; ausente o
 /// fichero ilegible = todo encendido.
 pub const CLAVES: &[&str] = &[
     "oomKiller", "kernelPanic", "hungTask", "hwErrors", "kernelModules", "cpuThrottling",
@@ -19,8 +19,8 @@ pub const CLAVES: &[&str] = &[
     "privEsc", "ssh", "appCrash", "fileIntegrity", "downloadScan", "sandboxLaunch",
 ];
 
-/// Ajustes con recarga en caliente: a diferencia del bash (que leía el fichero UNA vez
-/// y había que relanzar el script), se revisa el mtime como mucho una vez por segundo.
+/// Ajustes con recarga en caliente: se revisa el mtime como mucho una vez por segundo,
+/// así que un cambio desde Ajustes surte efecto sin relanzar nada.
 pub struct Config {
     ruta: PathBuf,
     apagadas: Vec<String>,
@@ -68,7 +68,7 @@ pub fn apagadas_de(json: &str) -> Vec<String> {
 
 // ── Puerta de juego / ahorro (port de lib/gaming-gate.sh) ─────────────────────
 //
-// Solo la usan los SONDEOS (unidades, SMART), igual que en el bash: congelar a los
+// Solo la usan los SONDEOS (unidades, SMART): congelar a los
 // seguidores de eventos abriría una ventana ciega y no ahorraría nada. Fail-open: sin
 // estado legible, o con el AGS que lo escribió muerto (`pid`), se trabaja.
 

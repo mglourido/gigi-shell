@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Compila gigishell-almacenamiento y lo deja en ~/.local/bin, que es donde lo buscan
-# hypr/scripts/analizar-almacenamiento.sh y limpiar-almacenamiento.sh: con el binario presente le
-# ceden todo con `exec`; sin él siguen con su implementación bash (respaldo, ver docs).
+# Compila gigishell-almacenamiento y lo deja en ~/.local/bin, desde donde lo llaman Ajustes >
+# Almacenamiento (ags/servicios/disco/) y hypr/scripts/limpieza-arranque.sh.
 #
 #   almacenamiento/instalar.sh   compilar, pasar los tests e instalar
 #
-# No hay nada que relanzar: los scripts se ejecutan bajo demanda y ven el binario en la siguiente
-# llamada.
+# No hay nada que relanzar: se ejecuta bajo demanda y la siguiente llamada ya usa el nuevo.
 set -euo pipefail
 
 DEST="$HOME/.local/bin/gigishell-almacenamiento"

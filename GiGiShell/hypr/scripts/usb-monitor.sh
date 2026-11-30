@@ -426,8 +426,7 @@ next_deadline_wait() {
 }
 
 # Aviso de almacenamiento conectado, con botón de expulsión segura.
-# notify-send --wait -A bloquea hasta el clic/cierre → subshell en 2º plano, mismo
-# idiom que download_alert() en oom-monitor.sh.
+# notify-send --wait -A bloquea hasta el clic/cierre → subshell en 2º plano.
 notify_storage() {
     local disk=$1 name=$2
     # "Abrir" va PRIMERA a propósito: el shell trata la primera acción visible como

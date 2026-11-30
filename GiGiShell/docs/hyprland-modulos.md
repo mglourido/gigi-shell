@@ -77,8 +77,8 @@ nadie espera su resultado, y cuando sí toca limpiar es lo más pesado del arran
 **El retardo vive en el punto de llamada, no dentro de los scripts**, y eso es deliberado:
 `screencast-monitor` y `updates-monitor` también los lanza AGS en caliente desde sus
 interruptores de Ajustes (setter maestro = `pkill` + re-exec), así que un `sleep` interno haría
-que encender el interruptor tardara y pareciera roto. La excepción es `oom-monitor.sh`, que se
-escalona por dentro porque sus sub-monitores no corren el mismo riesgo (ver su sección).
+que encender el interruptor tardara y pareciera roto. La excepción es `gigishell-eventd`, que se
+escalona por dentro porque sus monitores no corren el mismo riesgo (ver su sección).
 
 **Editar un `*-monitor.sh` NO afecta al que ya está corriendo — hay que matarlo y relanzarlo.**
 Son `exec-once`, así que viven desde el login; una recarga normal (`hyprctl reload`) **no** los
@@ -733,8 +733,7 @@ autenticación (`ssudo`, `spriv`, `sssh`) la calma era llegar tarde: con un sudo
 salía 4 s después del ÚLTIMO intento, unos 10 s en total, cuando la terminal lo había dicho al
 instante. Ahí el primer evento se avisa en el acto y el resumen de la ráfaga **sustituye esa misma
 tarjeta** (`notify-send -p` para obtener el id, `-r` para reemplazarla; AGS retira el popup y la
-entrada con el mismo id). El id se recoge en segundo plano —en el bash, a un fichero en
-`$XDG_RUNTIME_DIR`—, porque esperarlo en línea colgaría el monitor si el demonio de notificaciones
+entrada con el mismo id). El id se recoge en segundo plano porque esperarlo en línea colgaría el monitor si el demonio de notificaciones
 no contesta; sin id el resumen sale como tarjeta nueva. La lectura del journal no era el cuello de
 botella: medido, una línea llega al lector en ~0,34 s.
 
@@ -757,11 +756,11 @@ reposo el bucle sigue costando ~0 % de CPU y **no hay ningún temporizador de fo
 extra**. `rc > 128` es el vencimiento; cualquier otro fallo es fin de la tubería → volcar y salir.
 
 **No todos los usuarios necesitan la ventana.** Cuando el lote ya existe por otro motivo, se usan
-solo `notif_encolar` + `notif_volcar` y el reloj sobra: `monitor_units` vuelca al final de cada
+solo `notif_encolar` + `notif_volcar` y el reloj sobra: unidades vuelca al final de cada
 pasada de `systemctl --failed`, el escáner de descargas al terminar de leer la salida de un
 `clamscan`, `disk-monitor.sh` al acabar el barrido de `df`. Ahí agrupar **no retrasa nada**.
 
-Quien la usa hoy: `oom-monitor.sh` (kernel, sistema, ficheros, unidades, malware), `usb-monitor.sh`,
+Quien la usa hoy: `usb-monitor.sh`,
 `bt-monitor.sh` y `disk-monitor.sh`. **Excepciones deliberadas**: el **kernel panic** no se agrupa
 (el sistema se está yendo y 4 s pueden ser más de lo que le queda a la sesión, y además no llega
 en ráfaga), y la **tormenta de crashes** tampoco (ya es un resumen, con su propio límite de 1/60 s).
@@ -784,8 +783,8 @@ es la otra mitad — se **sourcea** (no se ejecuta) y expone `gaming_active` / `
 sabría detectar un juego mejor que el shell.
 
 **Qué se congela** — solo sondeo de mantenimiento, caro y sin nada urgente que mirar:
-`updates-monitor.sh` (red + BD temporal de pacman), `monitor_smart` (smartctl **despierta cada
-disco físico**) y `monitor_units` (4 forks de `systemctl` + awk cada 120 s). `monitor_downloads`
+`updates-monitor.sh` (red + BD temporal de pacman), SMART (smartctl **despierta cada
+disco físico**) y unidades (4 forks de `systemctl` + awk cada 120 s). el escáner de Descargas
 conserva su propia pausa `dlPauseWhileGaming` — más específica y ya tiene UI —, que es **la más cara
 de todas** (clamscan recarga ~200 MB de firmas por invocación) y por eso **viene ACTIVADA por
 defecto**, igual que `dlPauseInPowerSave` (el ahorro congela el mismo sondeo caro que el juego) y al
@@ -797,8 +796,8 @@ el operador `//` de jq trata un `false` literal como ausente, así que apagar la
 habría servido de nada — va con la forma `if has(…)`, el mismo tropiezo ya documentado en
 `battery-monitor.sh`.
 
-**Qué NO se congela, y no es un olvido.** Los tres **seguidores** de eventos (`monitor_kernel`,
-`monitor_system`, `monitor_files`) leen con `-n 0` a propósito y **no recuperan el pasado**:
+**Qué NO se congela, y no es un olvido.** Los tres **seguidores** de eventos (kernel,
+sistema, archivos) leen con `-n 0` a propósito y **no recuperan el pasado**:
 congelarlos convertiría un OOM, un `sudo` fallido o un cambio en `/etc/shadow` en una **ventana
 ciega**, y encima no ahorraría nada — bloqueados en `journalctl -f`/`inotifywait` ya cuestan ~0 %
 de CPU. `temp-monitor.sh` tampoco: jugar es exactamente cuando la CPU y la GPU se cuecen, así que
@@ -832,7 +831,7 @@ un `clamscan` es justo el tirón que se nota al volver al escritorio. No le impo
 hay detrás del gate (el sondeo más frecuente es de 120 s) y **solo se paga si hubo congelación**: el
 camino sin juego sale antes, sin dormir ni forkear.
 
-**En `monitor_units` el gate se salta la PRIMERA pasada, y esa condición no sobra.**
+**En unidades el gate se salta la PRIMERA pasada, y esa condición no sobra.**
 `systemctl --failed` es estado de **nivel**, no de flanco: una unidad que caiga durante la partida
 sigue en la lista al reanudar y se avisa entonces. Pero si el gate atrapara la pasada de **siembra**,
 todo lo que hubiera fallado durante esas horas se sembraría como "preexistente" y no se notificaría
@@ -864,7 +863,7 @@ escritores se pisarían; lo publica `gamingState.ts`, suscrito al estado de `pow
 
 **Bash NO rederiva "¿estoy en ahorro?", y esa es la decisión.** Mirar `/sys/class/power_supply` a
 mano ya salió mal una vez —lista también la pila del **ratón**, que reporta `Discharging` para
-siempre (ver `_is_system_battery` en `oom-monitor.sh`)—, mientras que AGS ya tiene la respuesta
+siempre (en `/sys/class/power_supply`)—, mientras que AGS ya tiene la respuesta
 buena por upower y con el umbral que enseña la UI. Una sola fuente de verdad, y el error de
 paralaje entre lo que dice Ajustes y lo que hace el gate deja de ser posible.
 
@@ -986,7 +985,7 @@ quitar. El peaje aceptado es que la corrección llega a los 30 s, no al instante
 **Se registra a t=0, y es la excepción al calendario escalonado**: escucha las aperturas de ventana
 desde el propio `hyprland.start`, y las apps de autostart abren **exactamente ahí**. Retrasarlo no
 es apartarlo del pico de carga, es perderse las ventanas que existe para seguir — el mismo motivo
-por el que `oom-monitor` no se retrasa entero. Ya no cuesta ni un proceso: es un callback del
+por el que `gigishell-eventd` no se retrasa entero. Ya no cuesta ni un proceso: es un callback del
 compositor, y a los 30 s se desuscribe (`sub:remove()`) en vez de morir un `nc`.
 
 **La dirección del evento viene SIN el `0x`** que sí trae `hyprctl clients` (`openwindow>>ADDRESS,
@@ -1223,7 +1222,7 @@ usuario **mira** algo y no mientras el equipo está en reposo.
 trae una sola clave, `forzada`, que AGS escribe ya combinada (**modo ahorro activo Y ajuste
 encendido**) — mismo criterio que `powerSaveFreeze` en `runtime-state.json`, y por el mismo motivo:
 rederivar aquí «¿hay ahorro?» obligaría a mirar `/sys/class/power_supply`, que lista también la pila
-del ratón (ver la sección de `oom-monitor.sh`). Fichero **ausente o corrupto → la opacidad de
+del ratón (ver la sección del security monitor). Fichero **ausente o corrupto → la opacidad de
 siempre**; nunca una sesión con las ventanas opacas sin haberlo pedido.
 
 **Son dos caminos y hacen falta los dos:**
@@ -2968,11 +2967,11 @@ Dos consecuencias que se arrastraban de aquí:
   desmontado. Ahora hay un `remontar()` que se llama en todas las salidas, y solo remonta **si el
   desmontaje fue nuestro**: en el camino automático el volumen nunca estuvo montado y montarlo sería
   cambiarle el estado del escritorio al usuario sin pedirlo.
-- **El aviso de «extracción insegura» mentía.** `oom-monitor.sh` clasificaba cualquier `i/o error` en un
+- **El aviso de «extracción insegura» mentía.** El monitor de seguridad clasificaba cualquier `i/o error` en un
   extraíble como *«se quitó con escrituras pendientes»*, sin mirar la operación. Al tirar del pendrive
   mientras **nuestro propio fsck lo estaba leyendo**, el kernel suelta decenas de `op 0x0:(READ)` y el
   aviso afirmaba que podía haber archivos incompletos. No había ninguno: no se había escrito nada. Ver
-  la sección de `oom-monitor.sh`.
+  la sección del security monitor.
 
 **Por qué udisks y no `fsck`/`ntfsfix` directos**: van a un dispositivo `root:disk 660`, harían falta
 privilegios, y escalarlos vía pkexec desde un script de `~/.config` (escribible por el usuario) sería
@@ -3285,51 +3284,37 @@ correspondiente. En el ahorro, desactiva también la activación automática por
 hasta el próximo arranque de AGS; activar el ahorro manualmente desde el panel retira esa
 excepción. La excepción vive solo en RAM y conserva el umbral y las medidas configuradas.
 
-### Security monitor (`oom-monitor.sh`) + sandboxed launcher (`run-untrusted.sh`)
+### Security monitor (`gigishell-eventd`) + sandboxed launcher (`run-untrusted.sh`)
 
-Despite the filename, `hypr/scripts/oom-monitor.sh` is the general **security event monitor** —
-OOM killer is just one of ~16 scanned event types. Five sub-monitors run in parallel (`&` + `wait`):
+El **monitor de eventos de seguridad** es el daemon Rust `gigishell-eventd` (crate en `eventd/`,
+plan e historia en [`rust-migracion.md`](rust-migracion.md)). OOM killer is just one of ~16 scanned
+event types. Seis monitores en un solo proceso: kernel, sistema, archivos, unidades, SMART y Descargas.
 
 **No se retrasa entero desde `gigishell/autostart.lua` — se escalona por dentro, y la asimetría es el
-diseño.** Sus sub-monitores no corren el mismo riesgo si empiezan tarde. Los que **siguen**
-(`journalctl -kf`/`-f` con `-n 0`, que salta el backlog a propósito, e `inotifywait`) no
-recuperan lo pasado: retrasarlos convertiría un OOM, un `sudo` fallido o un cambio en
-`/etc/shadow` en una **ventana ciega** — justo lo que el script existe para evitar. Los que
-**sondean** leen un estado que sigue ahí cuando lo mires, así que apartarlos no pierde nada y son
-además los caros: `DELAY_UNITS=25` (su primera pasada solo siembra, no notifica: retrasarla es
-literalmente invisible), `DELAY_SMART=45` (despierta cada disco; el sondeo es horario) y
-`DELAY_DOWNLOADS=60` (el más caro: recorre Descargas y, ante un fichero nuevo, lo hashea y lo pasa
-por ClamAV, que recarga ~200 MB de firmas **por invocación**). Los `sleep` van **dentro de cada
-función y tras sus guardas**, para no dejar uno colgando por un monitor apagado. Medido en vivo:
-los tres seguidores enganchan a t=0 y las pasadas caen en t=25/45/60.
+diseño.** Sus monitores no corren el mismo riesgo si empiezan tarde. Los que **siguen** (el journal,
+que salta el backlog a propósito, e inotify) no recuperan lo pasado: retrasarlos convertiría un OOM,
+un `sudo` fallido o un cambio en `/etc/shadow` en una **ventana ciega** — justo lo que el monitor
+existe para evitar. Los que **sondean** leen un estado que sigue ahí cuando lo mires, así que
+apartarlos no pierde nada y son además los caros: unidades a los 25 s (su primera pasada solo
+siembra, no notifica: retrasarla es literalmente invisible), SMART a los 45 s (despierta cada disco;
+el sondeo es horario) y Descargas a los 60 s (el más caro: recorre Descargas y, ante un fichero
+nuevo, lo hashea y lo pasa por ClamAV, que recarga ~200 MB de firmas **por invocación**).
 
-**Los seis sub-monitores tienen sustituto en Rust: `gigishell-eventd`** (crate en `eventd/`,
-plan completo en [`rust-migracion.md`](rust-migracion.md)). Si `~/.local/bin/gigishell-eventd`
-existe, `oom-monitor.sh` le **pregunta** qué cubre (`gigishell-eventd --modulos`): si lo cubre todo
-le cede el proceso con **`exec`** y no queda ningún bash; si cubre solo una parte (un binario de
-una fase anterior), lo lanza como hijo (`--hijo`) y corre en bash el resto, así que nunca queda un
-monitor sin nadie. Sin el binario, o con `GIGISHELL_EVENTD=0`, corren todas las funciones bash de
-siempre. **Relanzar = volver a ejecutar `oom-monitor.sh`**, en cualquier modo: el script retira
-al arrancar lo que corriera antes (`_retirar_anteriores`), tanto un `oom-monitor.sh` en modo bash
-como un daemon que ya hizo `exec` —cuya línea de órdenes ya no dice «oom-monitor.sh», así que
-`pkill -f oom-monitor.sh` no lo encuentra—. Sin eso, instalar el binario y relanzar dejaba el bash
-viejo vivo junto al daemon (avisos duplicados, dos `clamscan` por descarga, dos escritores del
-índice), y quitarlo dejaba el daemon junto al bash nuevo. El daemon además lleva su cerrojo
-(`$XDG_RUNTIME_DIR/gigishell-eventd.pid`, `flock`: la instancia nueva manda SIGTERM a la vieja),
-así que un `hyprctl reload full-reset` no duplica avisos. Pararlo: `pkill -x gigishell-event`
-(el nombre de proceso se corta a 15 caracteres). Qué cambia y qué NO:
+**Lo lanza `hypr/gigishell/autostart.lua`** (`~/.local/bin/gigishell-eventd`). **Relanzar = volver a
+ejecutarlo**: lleva un cerrojo (`$XDG_RUNTIME_DIR/gigishell-eventd.pid`, `flock`: la instancia nueva
+manda SIGTERM a la vieja), así que un `hyprctl reload full-reset` no duplica avisos. Pararlo:
+`pkill -x gigishell-event` (el nombre de proceso se corta a 15 caracteres). Decisiones y contrato:
 
 - **Mismo contrato de cara a AGS**: mismas reglas en el mismo orden, mismos ids
   `x-gigishell-event`, mismos títulos/cuerpos, misma agrupación (calma 4 s, tope 20 s, lista de 8,
   cap 300; en archivos, ventana ancha 30 s/900 s durante una actualización y «un texto repetido
-  = un cambio»). Los tests (`cargo test` en `eventd/`) fijan los casos que el bash documenta.
-- **Dos procesos: un supervisor y un trabajador con cinco hilos**, en vez de un bash por
-  monitor con sus `journalctl -f` e `inotifywait -m` colgando. El supervisor existe porque en el
-  bash cada monitor iba aislado y aquí no: un aborto en cualquier hilo (`panic = "abort"`) o un
+  = un cambio»). Los tests (`cargo test` en `eventd/`) fijan los casos documentados aquí.
+- **Dos procesos: un supervisor y un trabajador con cinco hilos.** El supervisor existe porque los
+  monitores comparten proceso: un aborto en cualquier hilo (`panic = "abort"`) o un
   OOM tumba los seis a la vez, y quedarse sin vigilancia SIN SABERLO es el peor fallo posible.
   Si el trabajador muere, lo relanza a los 5 s y avisa (`monitor.fallo`); tras **5 caídas en
-  10 min** avisa en crítico y se convierte (`exec`, mismo pid) en `oom-monitor.sh` con
-  `GIGISHELL_EVENTD=0`, o sea, en los monitores bash. El trabajador se relanza como
+  10 min** avisa en crítico («NO hay vigilancia de seguridad en esta sesión») y se detiene: no
+  hay respaldo. El trabajador se relanza como
   `/proc/self/exe`, no por ruta: `instalar.sh` sustituye el fichero y la ruta vieja pasaría a
   «(deleted)». Tampoco se usa `eprintln!`/`thread::spawn` a pelo: los dos hacen panic si fallan
   (stderr roto, sin hilos) y eso abortaría todo por una línea de diagnóstico. Dentro del
@@ -3344,11 +3329,11 @@ así que un `hyprctl reload full-reset` no duplica avisos. Pararlo: `pkill -x gi
   contiene, solo el prefijo.
 - **`security.json` se relee en caliente** (mtime, como mucho una vez por segundo) en los cinco.
   Apagar `serviceHealth` y volver a encenderlo **resiembra** las unidades: lo que cayó mientras
-  estaba apagado no llega de golpe como nuevo. `monitor_downloads` sigue leyéndolo en cada barrido.
+  estaba apagado no llega de golpe como nuevo. el escáner de Descargas sigue leyéndolo en cada barrido.
 - **Los discos para SMART salen de `/sys/block/*/device`** (sin `lsblk | awk`): descarta zram,
   loop, dm y md porque no tienen `device`, y los ópticos por prefijo.
 - **Se vigila también `sshd-session`**: desde OpenSSH 9.8 los «Failed password» salen con ese
-  identificador y el `-t sshd` del bash no los veía.
+  identificador y un filtro solo por `sshd` no los vería.
 - **Cada categoría tiene su propia ventana de agrupación**: una ráfaga de NVRM ya no retrasa el
   aviso de un `sudo` fallido que llegue en medio.
 - **Escáner de Descargas**: mismo índice (`download-index`, `mtime|tamaño|ruta`) y mismos hashes
@@ -3365,38 +3350,28 @@ así que un `hyprctl reload full-reset` no duplica avisos. Pararlo: `pkill -x gi
 - **Si el journal no se puede abrir, el proceso NO sale**: los hilos de archivos y sondeos no
   dependen de él y seguirían muertos con él. Pero lo **avisa en crítico** (`monitor.fallo`): sin
   journal no hay avisos de OOM, sudo, SSH ni errores de disco.
-- **Si el `exec` del script falla** (binario corrupto, sin permiso), `shopt -s execfail` evita
-  que el bash termine —sin él un bash no interactivo SALE—, se avisa y corren los seis monitores
-  bash.
 - **Rutas de Descargas como bytes, nunca como texto**: un nombre no UTF-8 (un `.zip` de Windows
   extraído sin `-O`) pasado a `String` llevaba U+FFFD y dejaba de existir: ni hash, ni aviso, ni
-  ClamAV, en silencio y en cada barrido. El bash sí lo analizaba.
-- **Solo un `clamscan` que sale con 0 o 1 marca el lote como analizado.** El bash solo excluía
-  el 2 (sin firmas); un `clamscan` matado por el OOM (ClamAV 1.x ronda 1 GB) o un 126/127
-  (desinstalado a mitad de sesión) se daba por limpio PARA SIEMPRE, porque el memo va por hash
-  de contenido. `nice`/`ionice` se anteponen solo si existen, como en el bash.
-- **SMART sin permisos ahora SÍ avisa** (`disco.smart-sin-permisos`, una vez por sesión). El bash
-  lo esperaba de una salida vacía, pero sin root `smartctl` imprime su cabecera y «Permission
-  denied» en stdout: el aviso no salía nunca y el sondeo no hacía nada sin decirlo. Sin
-  `smartctl` instalado no se sondea ni se avisa (el bash hacía `return`).
+  ClamAV, en silencio y en cada barrido.
+- **Solo un `clamscan` que sale con 0 o 1 marca el lote como analizado** (ver «Un `clamscan` que
+  FALLA…» más arriba). `nice`/`ionice` se anteponen solo si existen.
+- **SMART sin permisos SÍ avisa** (`disco.smart-sin-permisos`, una vez por sesión): sin root
+  `smartctl` no sale vacío, imprime su cabecera y «Permission denied» en stdout. Sin `smartctl`
+  instalado no se sondea ni se avisa.
 - La lista del lote de `clamscan` va a `$XDG_RUNTIME_DIR`, no a `/tmp` con nombre predecible
   (otro usuario podía crearla antes y, con `protected_regular`, el escáner no escribía nunca).
 - La raíz de Descargas se vigila SIEMPRE, también cuando un barrido cae en pausa: si no, lo
   descargado al salir de la pausa esperaba a la red de seguridad (5 min) en vez de ~3 s.
-- **Como hijo (`--hijo`) muere con su padre por `PR_SET_PDEATHSIG`**, así que no necesita la red
-  de huérfanos. Tras el `exec` NO se pide: no hay bash que seguir, y el padre que haya (un
-  `sh -c` de paso, un `setsid`) puede morir en cualquier momento sin que signifique nada.
-- Ojo con `pkill -f oom-monitor.sh` en el modo con bash: lanzado desde un shell cuya propia línea
-  de órdenes contiene ese texto (un `bash -c '…'`, o la herramienta de un agente) se mata también
-  a sí mismo antes de relanzar nada.
+- **El trabajador muere con su supervisor por `PR_SET_PDEATHSIG`**, así que no quedan huérfanos. El supervisor no lo pide: su padre (el `sh -c` del
+  autostart, un `setsid`) puede morir en cualquier momento sin que signifique nada.
 
 Compilar e instalar: `eventd/instalar.sh` o `bash install.sh` (pasan los tests
-antes; `preflight.sh --installed` avisa si el binario es más viejo que `eventd/src`). Para comparar con el bash sin avisos duplicados:
-`GIGISHELL_EVENTD=0` al lanzar el monitor y, a la vez, `gigishell-eventd --simular`, que imprime
-por stdout lo que habría notificado y **no escribe ningún estado en disco** (índice, hashes), así
-que no le pisa el índice al bash. Sí lanza `clamscan` sobre lo nuevo.
+antes; `preflight.sh --installed` falla si falta y avisa si es más viejo que `eventd/src`). Para
+probar reglas sin avisos: `gigishell-eventd --simular`, que imprime por stdout lo que habría
+notificado y **no escribe ningún estado en disco** (índice, hashes), así que puede correr junto a
+la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
 
-- `monitor_kernel` — `journalctl -kf` (kernel-only, avoids matching app logs): OOM, panic,
+- **Kernel** — el journal del kernel (sin mezclar logs de apps): OOM, panic,
   hung tasks, disk I/O errors, hardware errors (MCE/ECC/EDAC), unsigned/out-of-tree kernel
   modules, GPU/NVIDIA errors, CPU throttling, segfaults.
   **Cada tipo es su propia categoría agrupada** (`lib/notif-agrupar.sh`): una GPU atragantada repite
@@ -3406,8 +3381,7 @@ que no le pisa el índice al bash. Sí lanza `clamscan` sobre lo nuevo.
   nada nuevo cada 200 ms), la agrupación decide **cómo se presenta**; sin cooldown, agrupar solo
   cambiaría "40 popups" por "un popup cada 20 s, para siempre". **El kernel panic no se agrupa**: el
   sistema se está yendo y la ventana de calma puede ser más de lo que le queda a la sesión.
-  **`gpuError` es una lista blanca** (`fallo_gpu` en `eventd/src/reglas.rs`, `_fallo_gpu` en el
-  bash), no subcadenas sueltas. La regla vieja (`nvrm`, o `gpu`/`nvidia` junto a `error`) avisaba
+  **`gpuError` es una lista blanca** (`fallo_gpu` en `eventd/src/reglas.rs`), no subcadenas sueltas. La regla vieja (`nvrm`, o `gpu`/`nvidia` junto a `error`) avisaba
   en crítico del `NVRM: loading …` de cada carga del módulo, contaba las líneas `NVRM: GPU at PCI…`
   y `Board Serial` que acompañan a cada Xid (una caída salía como «3 errores»), y se tragaba el
   `i2c timeout error` del controlador USB-C de las NVIDIA (`nvidia-gpu`) y cualquier `*ERROR*` de
@@ -3449,7 +3423,7 @@ que no le pisa el índice al bash. Sí lanza `clamscan` sobre lo nuevo.
   siempre una lectura, que es la que más readahead genera— se comía los 30 s y **ocultaba las
   escrituras**, que son las que sí importan. La ambigüedad se resuelve a favor de no alarmar: una línea
   que no diga de qué tipo es cuenta como lectura.
-- `monitor_system` — `journalctl -f` filtered by `-t` identifier (sudo, sshd, su, pkexec,
+- **Sistema** — el journal filtrado por identificador (sudo, sshd, su, pkexec,
   polkitd, systemd, systemd-coredump): failed-to-start services, sudo/su/polkit auth failures,
   SSH accepted/failed, coredumps, and a sliding-window "crash storm" detector (≥3 coredumps
   in <60s).
@@ -3470,7 +3444,7 @@ que no le pisa el índice al bash. Sí lanza `clamscan` sobre lo nuevo.
   (`pizarra_workspa` → `pizarra_workspace`): el proceso sigue vivo mientras se vuelca. Solo se usa
   si prolonga el `comm`, porque el exe de un script es el intérprete. La tarjeta dice la señal
   (`ABRT`, `SEGV`…) y de quién es el proceso si no es del usuario (`root`, `usuario N`).
-  **La línea `segfault` del kernel (`monitor_kernel`) calla si `core_pattern` es
+  **La línea `segfault` del kernel (kernel) calla si `core_pattern` es
   `|…systemd-coredump`**: con ese manejador el coredump ya cubre todas las señales con el nombre
   del proceso, y la del kernel trae el del hilo (`QSGRenderThread`) y daba una segunda tarjeta por
   el mismo crash. Coste asumido: el crash de un proceso no volcable (setuid, `PR_SET_DUMPABLE=0`)
@@ -3495,7 +3469,7 @@ que no le pisa el índice al bash. Sí lanza `clamscan` sobre lo nuevo.
   se invocara pkexec para una acción `allow_active=yes` (sin prompt, como hace UDisks para
   removibles — ver la sección de USB para por qué esa ruta deliberadamente NO pasa por pkexec),
   esa escalada también callaría sin haber pasado por una contraseña.
-- `monitor_files` — `inotifywait` on the *parent directories* of critical paths (not the files
+- **Archivos** — inotify sobre los *directorios padre* of critical paths (not the files
   themselves, so atomic write+rename replacements like `visudo`/`passwd` are still caught). Críticos:
   `/etc/passwd`, `shadow`, `group`, `gshadow`, `hosts`, `sudoers`, `ld.so.preload`, `ld.so.conf`,
   `nsswitch.conf`, `environment`, `ssh/sshd_config`. Persistencia: `crontab`, `profile`,
@@ -3525,11 +3499,7 @@ que no le pisa el índice al bash. Sí lanza `clamscan` sobre lo nuevo.
      `PKG_TOPE`. Sin ese registro (otros gestores), margen de ±`PKG_TOPE` sobre su base de datos.
 
   El daemon repasa también al instante si inotify avisa de una carpeta creada (y suelta el watch de
-  una renombrada, que seguiría informando con la ruta vieja). El bash espera a la revisión: `inotifywait
-  -m -t 600` termina tras 10 min sin eventos y se relanza con la lista al día, con un hueco de unos ms
-  sin vigilancia en cada relanzamiento, aceptado por ser un respaldo. Sus patrones de
-  `_recoger_huerfanos` copian esa línea de órdenes: **si cambia el `inotifywait`, cambia el patrón**,
-  que además es regex (el `|` del `--format` va entre corchetes).
+  una renombrada, que seguiría informando con la ruta vieja).
 
   **Temporales de editor** (`.foo.swp`, `4913`, `.foo.kate-swp`, `.#foo`) se descartan: editar un
   `.desktop` daba un crítico sin autocierre por el `.swp`. Ningún lector de estas rutas carga un oculto;
@@ -3556,7 +3526,7 @@ que no le pisa el índice al bash. Sí lanza `clamscan` sobre lo nuevo.
      dice lo contrario de lo que significa. Es el fichero de las capturas del usuario
      (`/etc/pam.d/chpasswd.pacnew`).
   2. Mientras hay **transacción de paquetes en curso** (`pkg_tx_activa`) cada ruta vigilada cae en uno
-     de tres sitios (`destino()` en `eventd/src/archivos.rs`, `_archivos_atender` en el bash):
+     de tres sitios (`destino()` en `eventd/src/archivos.rs`):
      - **Se calla** lo que los paquetes reescriben en cada actualización suya: `/boot`, `profile.d`,
        `xdg/autostart`, `ld.so.conf.d`, `cron.*`.
      - **`archivos.actualizacion`** (`low`, autocierre a 15 s) lo que un paquete rara vez toca: cuentas,
@@ -3596,143 +3566,90 @@ que no le pisa el índice al bash. Sí lanza `clamscan` sobre lo nuevo.
   en el acto, también fuera de una actualización, y un resumen posterior sustituye esa tarjeta
   (`-r`), así que una ráfaga sigue siendo una sola. Solo ese resumen espera a la ventana.
 
-- `monitor_smart` — hourly `smartctl -H -A` polling per physical disk (zram/loop/dm-/sr
-  excluded); warns once if it can't read SMART (permissions), alerts on `FAILED`/`FAILING_NOW`.
-- `monitor_units` — polls `systemctl --failed` (system *and* user buses) every 120s; the first
-  pass only seeds state so pre-existing failures aren't reported as new. Tras un apagón sucio o una
-  actualización caen **varias unidades a la vez** y la pasada las devuelve todas juntas: **la pasada
-  es el lote**, se encolan y se vuelcan al terminarla — agrupar aquí no cuesta ni un segundo de
-  retraso, porque no hace falta ninguna ventana de tiempo.
-- `monitor_downloads` — **event-driven `find` sweep** of the locale-aware Downloads dir
-  (`xdg-user-dir DOWNLOAD`, falling back to `~/Downloads`/`~/Descargas`; this machine's is
-  `~/Descargas`). **inotify is a *wakeup*, not the scanner**: the body is `_dl_sweep` (a nested
-  function that sees the persistent state — `_idx`/`_scanned`/`seeded`/`dir` — via bash dynamic
-  scope), and the loop blocks on `inotifywait -q -r -t <safety> -e create,close_write,moved_to,moved_from,delete`.
-  On an event it **debounces** (~3s of quiet, 30s hard cap) so extracting a game = *one* sweep, not
-  thousands; on the `<safety>`=300s timeout it sweeps anyway (net for inotify `IN_Q_OVERFLOW` / the
-  `-r` new-subdir blind spot — the sweep is authoritative regardless of which events inotify dropped).
-  Idle = blocked, ~zero CPU (vs the old fixed 30s poll). Falls back to a plain 30s poll if
-  `inotify-tools` is absent, and degrades to it on inotify errors (rc=1, e.g. watch-limit).
-  **Content-hash dedup** (replaced the old permanent `path|size` scheme in `download-seen`, whose
-  append-only, never-pruned, reboot-surviving state meant a file was scanned exactly once *ever* —
-  re-adding it, even a *different* file of the same size at the same path, was silently skipped).
-  Two state files under `~/.cache/gigishell/`: `download-index` (`mtime|size|path`, a cheap per-file
-  memo, **pruned** to currently-existing files each pass so it can't grow unbounded) and
-  `download-hashes` (one `xxh64sum` per already-analyzed *content*, persistent — append-only but
-  **capped**: once it passes 10 MB it's truncated to the last 100 entries via `tail -n 100` and the
-  in-memory `_scanned` set is rebuilt to match; ~17 B/entry so this is a years-away hard valve, not
-  routine). Rule: memo hit
-  (`mtime|size` unchanged) → skip without hashing; changed/new → hash it — if that content hash was
-  already analyzed, skip (same file re-added ≠ re-scan), else scan it (different content = different
-  hash = scanned, even at the same path/size). `download-seen` is deleted on startup by the new code.
-  Two jobs: (1) **flags new executables** (`is_runnable`: `+x`, ELF magic, `.appimage/.run/.exe/…`)
-  with a "Lanzar aislado" action button — seeded silently on first run to avoid a flood; (2)
-  **ClamAV-scans ALL new files** (not just executables — a virus can be a `.com`, document, etc.).
-  Prefers `clamscan` (standalone) over `clamdscan` (needs the `clamd` daemon running). NB: the first
-  sweep after the state is reset (or after this migration) hashes+scans every existing download once
-  — a one-time heavier pass.
-  **Resource controls (all live-read from `security.json` each sweep — no reboot needed, unlike the
-  event toggles):** hashing and ClamAV run under `nice -n19 ionice -c3` (idle). `_dl_paused` defers
-  the *whole* sweep when an enabled pause gate is active *now* — `dlPauseOnBattery` / `dlPauseInPowerSave`
-  (battery read from `/sys/class/power_supply`, ver el aviso de abajo; threshold from
-  `~/.config/power-save/config.json`) /
-  `dlPauseWhileGaming` (reads `~/.config/gigishell/runtime-state.json` `{gaming}`, written by AGS
-  `servicios/energia/gamingState.ts`, which reuses the `isGameClient` heuristic — `ags/modulos/barra/juegos/`,
-  ver `ags/servicios/juegos/CLAUDE.md`). Deferred work marks nothing, so
-  it's picked up when the gate clears. The size cap is `dlMaxScanGB` (default 1 GB), also live.
+- **SMART** — `smartctl -H -A` cada hora a cada disco físico (zram/loop/dm/sr fuera); avisa una vez
+  si no puede leerlo (permisos) y en cada `FAILED`/`FAILING_NOW`.
+- **Unidades** — `systemctl --failed` (bus de sistema *y* de usuario) cada 120 s; la primera pasada
+  solo siembra, para no avisar de fallos preexistentes. Tras un apagón sucio o una actualización caen
+  **varias unidades a la vez**: **la pasada es el lote**, se encolan y se vuelcan al terminarla, sin
+  ninguna ventana de tiempo.
+- **Descargas** — barrido del directorio de descargas del usuario (`xdg-user-dir DOWNLOAD`, con
+  `~/Downloads`/`~/Descargas` de respaldo; aquí `~/Descargas`). **inotify es un *despertador*, no el
+  escáner**: ante un evento espera ~3 s de calma (tope 30 s) para que extraer un juego sea *un*
+  barrido y no miles, y a los 300 s barre igualmente (red de seguridad frente a desbordes de inotify
+  y subcarpetas nuevas: el barrido es la autoridad). En reposo está bloqueado, ~0 % de CPU.
 
-  **`/sys/class/power_supply/` NO lista solo la batería del equipo, y creerlo rompía la pausa por
-  batería en un sobremesa.** El ratón inalámbrico aparece ahí (aquí un Logitech G305 →
-  `hidpp_battery_0`) y reporta `status=Discharging` **siempre**: un ratón sin cable siempre tira de
-  su pila. `_on_battery`/`_battery_pct` recorrían el directorio entero y se quedaban con el primero
-  que casara, así que este sobremesa se creía **"a batería" de forma permanente** y el % era el del
-  **ratón**. Con `dlPauseOnBattery` activado eso habría pausado el escáner de descargas **para
-  siempre**, en silencio y sin nada en la UI que lo delatara (no llegó a saltar solo porque esa
-  pausa está en `false`). El kernel ya lo distingue y `_is_system_battery()` lo usa: fuera
-  `scope=Device` (así marca las pilas de periféricos; la del equipo es `scope=System` o **no trae
-  `scope`**, como los `BAT0` de portátil) y fuera `type != Battery` (el adaptador es `type=Mains`).
-  Verificado con A/B (viejo: "con batería" = sí; nuevo: no) y con un BAT0 simulado para no romper
-  el portátil. Mismo patrón en el `HAS_BATTERY` de `boot-healthcheck.sh`, que hace `grep -i bat`
-  sobre esa lista y **también** casa con el ratón — ahí sale inofensivo de milagro, porque el bucle
-  que va detrás globa `BAT*` y no encuentra nada.
-  **Un `clamscan` que FALLA no es un `clamscan` limpio — y darlo por limpio era un agujero real.**
-  El lote va a `2>/dev/null` y solo se leían las líneas `FOUND`, sin mirar el código de salida
-  (0 = limpio, 1 = virus, **2 = ERROR**: sin base de firmas, permisos, fichero ilegible). Con la
-  DB vacía —ClamAV recién instalado y `freshclam` **sin ejecutar nunca**, que es como se encontró
-  esta máquina: `/var/lib/clamav` a 0 ficheros— `clamscan` salía con 2 y cero `FOUND`, así que el
-  lote caía en la rama de "terminó bien" y **se marcaba como analizado**. Y como el memo va por
-  **hash de contenido y es permanente**, esos ficheros no se volverían a analizar **nunca**, ni
-  después de instalar las firmas: el escáner era un sello de "analizado" que no analizaba nada
-  (medido aquí: **747 hashes** sellados con 0 firmas cargadas). Hoy `rc == 2` → `engine_ok=false`
-  → **no se marca `_idx` ni `_scanned`** (el lote se reintenta solo cuando haya motor) + un aviso
-  crítico **una vez por proceso** (`_dl_warned_engine`, mismo patrón que `warned_perm` en
-  `monitor_smart`; sin el freno sería un aviso por barrido). Un `rc=1` **sí** marca: el análisis
-  ocurrió y el hallazgo ya se notificó. Al arreglarlo aparece un efecto de segundo orden que
-  obliga a `_alerted`: si no se marca `_idx`, el mismo ejecutable vuelve a entrar en `new_exec`
-  en **cada** barrido (uno cada 5 min por la red de seguridad de inotify), así que
-  `_alerted` (solo RAM, clave `ruta` → firma `mtime|tamaño`) da **un aviso por fichero y sesión**,
-  y vuelve a avisar si el fichero cambia. En el camino sano `_alerted` no hace nada: allí `_idx`
-  ya salta el fichero. **Lo ya sellado en falso NO se reevalúa solo**: tras instalar las firmas hay que borrar
-  **los dos** ficheros de caché, `~/.cache/gigishell/download-index` **y** `download-hashes` (se
-  reconstruyen). Borrar solo `download-hashes` **no sirve** y es un error fácil: la primera guarda
-  del barrido es `_idx` (`download-index`, memo `mtime|tamaño`) y hace `continue` **antes** de
-  llegar a hashear, así que el fichero se saltaría igual. La alternativa sin borrar nada es el
-  escaneo forzado de Ajustes (`scan-downloads.sh`), que ignora el memo — pero tampoco lo
-  actualiza, así que el escáner automático los seguirá dando por analizados. Verificado con A/B sobre un `clamscan` simulado (rc 0/1/2) y con 3 barridos
-  seguidos para el spam.
+  **Dedup por hash de contenido.** Dos ficheros de estado en `~/.cache/gigishell/`: `download-index`
+  (`mtime|tamaño|ruta`, memo barato por fichero, **podado** a lo que existe en cada pasada) y
+  `download-hashes` (un XXH64 por *contenido* ya analizado, persistente y con tope: pasados 10 MB se
+  trunca a las últimas 100 entradas). Regla: memo intacto → se salta sin hashear; nuevo o cambiado →
+  se hashea y, si ese contenido ya se analizó, se salta (el mismo fichero re-añadido no se reescanea);
+  si no, se analiza. Dos trabajos: (1) **avisar de ejecutables nuevos** (`+x`, magia ELF,
+  `.appimage/.run/.exe/…`) con el botón «Lanzar aislado» —la primera vez siembra en silencio para no
+  inundar— y (2) **pasar ClamAV a TODO lo nuevo** (un virus puede ser un `.com` o un documento).
+  Prefiere `clamscan` (autónomo) a `clamdscan` (necesita `clamd`). Tras resetear el estado, el primer
+  barrido hashea y analiza todo lo existente una vez.
 
-  **Coste en REPOSO del barrido, y las dos cosas que lo dominaban.** El bucle está dirigido por
-  eventos y en reposo el proceso queda bloqueado en `inotifywait`, pero la red de seguridad lo
-  despierta cada 300 s pase lo que pase, y ese barrido "vacío" costaba mucho más de lo que parece:
-  (1) **un `stat` por fichero** en la fase A.2 — con 67 ficheros en Descargas, **40 ms y 67 forks**
-  cada vez; hoy el `find` de la fase A.1 trae `mtime` y tamaño con `-printf '%T@|%s|%p'` y la fase
-  A.2 los lee del array `_stat`: **2 ms y ningún fork** (el `stat` queda solo como repliegue para un
-  fichero aparecido entre medias). `%T@` trae fracción, que se trunca sin fork para conservar el
-  formato entero `mtime|tamaño` del índice en disco, y el troceo va a mano porque **la ruta puede
-  llevar `|`**. (2) **cuatro `jq` sobre `security.json`** para leer las tres pausas y el tope, o sea
-  cuatro procesos y cuatro lecturas del mismo fichero por barrido: hoy es **un solo `jq`** con
-  `join("|")` (5 ms → 1 ms). Un barrido en reposo pasa así de ~45 ms y ~72 procesos a ~4 ms y ~3.
-  Ojo con el repliegue de `dlPauseWhileGaming` ante una salida ilegible: es `true`, porque replica
-  lo que significa "clave ausente", y no el `false` de la inicialización (que es el caso distinto de
-  "no hay ni jq ni fichero"). (3) **`_dl_paused` ya no forkea `jq`**: además de una vez por barrido,
-  se consulta **cada 2 s durante todo el `clamscan`** del lote (ver la Fase B), y cada llamada
-  forkeaba uno o dos `jq` sobre ficheros de tres líneas. Ahora se leen con `read` y una expresión
-  regular de bash — el mismo idioma que ya usa `lib/gaming-gate.sh` para ese mismo
-  `runtime-state.json`— y no cuesta ningún proceso.
+  **Controles de recursos** (releídos de `security.json` en cada barrido): el hash y ClamAV corren con
+  `nice -n19 ionice -c3`. Se aplaza el barrido **entero** si una pausa está activa *ahora*:
+  `dlPauseOnBattery`, `dlPauseInPowerSave` (umbral en `~/.config/power-save/config.json`) o
+  `dlPauseWhileGaming` (`runtime-state.json` `{gaming}`, que escribe AGS desde
+  `servicios/energia/gamingState.ts`; ver `ags/servicios/juegos/CLAUDE.md`). Lo aplazado no marca nada,
+  así que se recupera al levantarse la pausa. El tope de tamaño es `dlMaxScanGB` (1 GB por defecto).
 
-  **Interruptible scan**: `clamscan` reloads its ~200 MB signature DB on *every* invocation (~13 s
-  here), so the batch is **not** chunked — one `clamscan --file-list` over the whole batch runs in the
-  background while a `_dl_paused` poll (every 2 s) `kill`s it if a gate activates mid-scan (latency
-  ~2 s). Completing marks `_idx`+hashes for all; a kill marks nothing, so the batch re-scans on
-  resume (FOUND lines already printed before the kill still alert). **In-progress downloads**
-  are skipped: browser/manager temp markers (`.part`/`.crdownload`/`.aria2`/`.!qB`/… *and their base
-  name*) plus anything modified in the last 15s (still being written); a file moved out of Downloads
-  mid-scan is skipped by a per-file existence recheck. Files over the cap raise a "Escanear"
-  notification (wired to `scan-file.sh`). `scan-downloads.sh` is the **forced** full scan (Settings
-  button) that ignores the master toggle, the pauses and the cap — it resolves the dir and delegates
-  to `scan-file.sh` (now also `nice`/`ionice`-wrapped).
+  **`/sys/class/power_supply/` NO lista solo la batería del equipo.** Un ratón inalámbrico aparece ahí
+  (aquí un Logitech G305 → `hidpp_battery_0`) y reporta `status=Discharging` **siempre**: un sobremesa
+  se creería «a batería» de forma permanente y con `dlPauseOnBattery` pausaría el escáner para siempre
+  y sin pista en la UI. La batería del equipo es `scope=System` o **no trae `scope`** (los `BAT0` de
+  portátil); fuera `scope=Device` (periféricos) y fuera `type != Battery` (el adaptador es `Mains`).
+  `boot-healthcheck.sh` tiene el mismo patrón en su `HAS_BATTERY` (`grep -i bat` también casa con el
+  ratón), inofensivo ahí de milagro porque el bucle que sigue busca `BAT*`.
+
+  **Un `clamscan` que FALLA no es un `clamscan` limpio.** Solo marca el lote como analizado un
+  `clamscan` que sale con **0 (limpio) o 1 (virus, ya notificado)**; con **2 (ERROR**: sin base de
+  firmas, permisos, fichero ilegible), muerto por una señal (OOM: ClamAV 1.x ronda 1 GB) o con
+  126/127 (desinstalado a mitad de sesión) **no se marca nada** y el lote se reintenta. Darlo por
+  limpio era un agujero real: con la base vacía (ClamAV recién instalado y `freshclam` sin ejecutar,
+  como se encontró esta máquina) se sellaron 747 hashes con 0 firmas, y como el memo es permanente y
+  por contenido esos ficheros no se volvían a analizar **nunca**. El `rc == 2` da además un aviso
+  crítico **una vez por proceso** y un aviso por fichero y sesión (se vuelve a avisar si cambia) para
+  que un ejecutable no repetido en cada barrido no sea un spam. **Lo ya sellado en falso NO se
+  reevalúa solo**: tras instalar las firmas hay que borrar **los dos** ficheros de caché
+  (`download-index` **y** `download-hashes`; solo `download-hashes` no sirve, porque el memo
+  `mtime|tamaño` salta el fichero antes de hashearlo) y relanzar `gigishell-eventd`. La alternativa
+  sin borrar nada es el escaneo forzado de Ajustes (`scan-downloads.sh`), que ignora el memo pero
+  tampoco lo actualiza.
+
+  **Escaneo interrumpible**: `clamscan` recarga ~200 MB de firmas en *cada* invocación (~13 s aquí),
+  así que el lote **no** se trocea: un solo `clamscan --file-list` sobre todo el lote, y cada 2 s se
+  comprueba si una pausa se ha activado, en cuyo caso se mata (latencia ~2 s). Si acaba, se marcan
+  índice y hashes de todo; si se mata, no se marca nada (las líneas `FOUND` ya emitidas sí avisan).
+  Se saltan las **descargas en curso** (temporales de navegador/gestor —`.part`/`.crdownload`/
+  `.aria2`/`.!qB`…— *y su nombre base*, y lo modificado en los últimos 15 s) y lo movido fuera
+  durante el escaneo. Lo que pasa del tope avisa con el botón «Escanear» (`scan-file.sh`).
+  `scan-downloads.sh` es el escaneo **forzado** (botón de Ajustes): ignora el interruptor maestro, las
+  pausas y el tope, resuelve la carpeta y delega en `scan-file.sh` (con `nice`/`ionice`).
 
   **Un `.zip` lleno de muestras daba una crítica `-t 0` por firma.** Las líneas `FOUND` se encolan y
-  se vuelcan **al terminar de leer la salida de ese `clamscan`**: el lote del escaneo es el grupo
-  natural, así que no hay ventana de tiempo ni retraso. Los **archivos grandes sin analizar** siguen
-  el mismo tope que los ejecutables nuevos (≤4 individuales con su botón «Escanear igualmente», más
-  → un resumen sin botón): el botón es **por fichero**, así que agrupar cuesta el botón, y hasta
-  cuatro compensa; descomprimir un juego suelta media docena de archivos enormes de golpe, y eso son
-  seis popups con botón que nadie va a pulsar uno por uno.
+  se vuelcan **al terminar de leer la salida de ese `clamscan`**: el lote es el grupo natural, así que
+  no hay ventana de tiempo ni retraso. Los **archivos grandes sin analizar** siguen el mismo tope que
+  los ejecutables nuevos (≤4 individuales con su botón «Escanear igualmente», más → un resumen sin
+  botón): el botón es **por fichero**, así que agrupar cuesta el botón, y hasta cuatro compensa;
+  descomprimir un juego suelta media docena de archivos enormes de golpe, y eso son seis popups con
+  botón que nadie va a pulsar uno por uno.
 
 #### El mismo gate, en los otros cuatro monitores
 
-`pkg_tx_activa` no es solo cosa de `monitor_files`: una actualización hace ruido en casi todos, y
+`pkg_tx_activa` no es solo cosa de archivos: una actualización hace ruido en casi todos, y
 **solo se silencia lo que una actualización provoca por definición**. Lo que sigue avisando durante
 una actualización: OOM, errores de E/S, MCE/ECC, kernel panic, throttling, sudo/pkexec/SSH. Lo que
 se descarta mientras dura la transacción (+`PKG_GRACIA`):
 
 | Monitor | Evento silenciado | Por qué es ruido |
 |---|---|---|
-| `monitor_kernel` | `gpu.error`, `kernel.modulo-sin-firmar` | reemplazar el `.ko` de nvidia bajo una sesión viva escupe NVRM/`nvidia_drm` *ERROR*; dkms recompilando loguea "loading out-of-tree module" |
-| `monitor_kernel` | `app.crash` (segfault) | cambiarle las `.so` a un proceso vivo lo tumba; se descarta **antes** del cooldown, para no gastarlo en un crash que no se iba a notificar |
-| `monitor_system` | `servicio.fallo-arranque`, coredumps y la tormenta de crashes | las units se reinician con los binarios a medio reemplazar |
-| `monitor_units` | la pasada **entera** | no se filtra el aviso: se salta el barrido sin tocar `_known`, así que una unidad que quede rota se reporta en la pasada siguiente — filtrando solo el aviso se habría sembrado como "preexistente" y no habría avisado nunca |
+| kernel | `gpu.error`, `kernel.modulo-sin-firmar` | reemplazar el `.ko` de nvidia bajo una sesión viva escupe NVRM/`nvidia_drm` *ERROR*; dkms recompilando loguea "loading out-of-tree module" |
+| kernel | `app.crash` (segfault) | cambiarle las `.so` a un proceso vivo lo tumba; se descarta **antes** del cooldown, para no gastarlo en un crash que no se iba a notificar |
+| sistema | `servicio.fallo-arranque`, coredumps y la tormenta de crashes | las units se reinician con los binarios a medio reemplazar |
+| unidades | la pasada **entera** | no se filtra el aviso: se salta el barrido sin tocar `_known`, así que una unidad que quede rota se reporta en la pasada siguiente — filtrando solo el aviso se habría sembrado como "preexistente" y no habría avisado nunca |
 
 **La GPU necesita algo más que la ventana de la transacción, y ese es el caso que motivó todo esto.**
 Al actualizar `nvidia`/`linux` los módulos del disco se reemplazan pero el cargado sigue siendo el
@@ -3745,52 +3662,17 @@ se vuelve a comprobar: sin reiniciar no puede dejar de ser cierto. **No calla en
 primera vez emite `sistema.reinicio-pendiente` ("Reinicio pendiente", `normal`, autocierre),
 que es a la vez la explicación del silencio y la acción que lo arregla.
 
-**Apagado limpio: matar el monitor dejaba un `inotifywait -m` vivo PARA SIEMPRE.** Los seis
-sub-monitores son hijos directos (`func &`) y comparten la línea de órdenes del padre, así que
-`pkill -f oom-monitor.sh` —la forma documentada de relanzarlo tras editarlo, y por donde pasa
-`hyprctl reload full-reset`— sí se los lleva. Sus **nietos** no: el `inotifywait -m` de
-`monitor_files` no tiene `-t`, se queda bloqueado esperando eventos, lo adopta `init` y ahí sigue,
-vigilando `/etc`, `/boot` y `~/.ssh` con sus watches y ~3,7 MB de RSS, sin nadie al otro lado de la
-tubería. Muere solo, pero solo al **primer evento** (el SIGPIPE al escribir en una tubería sin
-lector), y en `/etc` eso puede tardar días. Medido: un huérfano de 1 h 48 min de una instancia
-anterior, y uno nuevo por cada ciclo de matar/relanzar. Los `journalctl -f` de
-`monitor_kernel`/`monitor_system` tienen la misma forma.
-
-Hicieron falta **tres** piezas, y se llegó a ellas en ese orden porque cada una destapó el límite de
-la anterior:
-1. **`trap` en el padre** (`_limpiar_al_salir` → `_matar_descendientes`, matando de abajo arriba:
-   al revés el padre muere primero y al nieto ya no lo encuentra ningún `pgrep -P`).
-2. **Las tres tuberías largas van en 2º plano con `wait`.** El trap por sí solo no llegaba a
-   correr: **bash aplaza las señales mientras espera a un hijo en primer plano**, y esos hijos son
-   un `journalctl -f` y un `inotifywait -m` que no terminan nunca. Con `{ tubería; } & wait $!` la
-   espera es interrumpible y el trap se atiende al instante. Es el mismo patrón que el envoltorio
-   `blocking` de `updates-monitor.sh`, que ya lo documentaba para su `inotifywait`, y el que
-   `screencast-monitor.sh` resuelve con `coproc` + `exec -a`. `monitor_downloads` usa la misma idea
-   con `_esperar_evento`: allí el hijo sí acaba solo, pero un SIGTERM podía quedarse pendiente hasta
-   cinco minutos y durante ese rato el barrido aún podía arrancar un `clamscan` que ya no quiere
-   nadie.
-3. **Recogida de huérfanos, al arrancar y como ÚLTIMO paso de la limpieza.** Tampoco bastaba con
-   (1)+(2): `pkill -f` casa con **todos** los niveles de bash a la vez —el principal, los seis
-   sub-monitores y el subshell de cada tubería—, así que cuando el trap del padre corre, el subshell
-   intermedio ya puede estar muerto y su `inotifywait` reparentado a init, fuera del alcance de
-   `pgrep -P`. Un huérfano recién hecho sí es reconocible sin ambigüedad: mismo usuario, **ppid 1** y
-   la línea de órdenes exacta que emitimos. Los patrones son literales a propósito: un `pgrep -f
-   inotifywait` a secas se llevaría por delante el vigilante de pacman de `updates-monitor.sh`.
-
-Verificado con tres ciclos de arrancar/`pkill`/contar: **0 huérfanos** en los tres, contra uno por
-ciclo antes.
-
 **Config**: every scanned category is gated by a boolean in `~/.config/gigishell/security.json`
-(written by `ags/modulos/ajustes/seguridad/SeccionSeguridad.tsx`, absent key = enabled). The bash reads it
-**once at process start** — toggling a switch in the AGS Seguridad tab only takes effect after
-a reboot or manually restarting this script (the UI says so). Journal reads use `-n 0` to skip
-backlog, so a fresh login doesn't re-fire notifications for old events.
+(written by `ags/modulos/ajustes/seguridad/SeccionSeguridad.tsx`, absent key = enabled). The daemon
+**re-reads it hot** (mtime, at most once per second), so toggling a switch in the AGS Seguridad tab
+takes effect without restarting anything. The journal is followed from its end, so a fresh login
+doesn't re-fire notifications for old events.
 
 **`hypr/scripts/run-untrusted.sh`** — launches a single file through scan-then-contain: ClamAV
 first (`clamdscan` preferred, falls back to `clamscan` if the daemon isn't running; a positive
 hit blocks the launch entirely, an inconclusive scan warns but still proceeds), then Firejail
 (`--whitelist`-only home, `--noroot --nodbus --net=none`). It does **not** disinfect the file —
-it contains blast radius if the file turns out to be malicious. Wired into `monitor_downloads`:
+it contains blast radius if the file turns out to be malicious. Wired into el escáner de Descargas:
 new-executable notifications carry a `notify-send -A` action button that invokes it. Requires
 `firejail` (and `wine` for `.exe`/`.msi`) to actually be installed — otherwise it notifies and
 refuses to launch rather than running unsandboxed.
@@ -3807,7 +3689,7 @@ across engines, and both surface a clear "run `sudo freshclam`" hint when the si
 Los tres consumidores de ClamAV (el barrido de descargas, `scan-file.sh`, `run-untrusted.sh`)
 detectan la base ausente y dicen "ejecuta `sudo freshclam` (o activa clamav-freshclam.service)",
 pero eso llega por `notify-send` y hay que acordarse. Peor: mientras tanto el barrido **no marca
-nada** (rc 2 → no se sella; ver la sección de `monitor_downloads`), así que la función queda
+nada** (rc 2 → no se sella; ver la sección de el escáner de Descargas), así que la función queda
 parada esperando a un gesto que no está en ninguna UI. Ajustes > Seguridad > Antivirus tiene ahora
 la tarjeta **Base de firmas**: fecha de la última actualización, el interruptor «Mantener las firmas
 al día» y un botón que actualiza **ahora**.
@@ -3841,7 +3723,7 @@ por detrás mientras el usuario trabaja es justo el trabajo de fondo que se quie
 una en la que el barrido de descargas, al ver `rc 2`, disparaba la actualización en silencio. Se
 retiró: convertía un barrido de fondo en un disparador de 200 MB, y reintentarlo barrido tras
 barrido —aunque fuera con antirrebote— era exactamente el periodo que se acababa de quitar. Hoy los
-tres consumidores (`oom-monitor.sh`, `scan-file.sh`, `run-untrusted.sh`) solo **avisan con botón**
+tres consumidores (`gigishell-eventd`, `scan-file.sh`, `run-untrusted.sh`) solo **avisan con botón**
 (`firmas_aviso_con_boton`): a mitad de sesión actualizar es un gesto del usuario, y es de un clic.
 
 **En el arranque no se notifica NADA**, ni al empezar, ni al acabar, ni al fallar: el interruptor
@@ -3901,7 +3783,7 @@ ClamAV no hay firmas de las que hablar.
 **El aviso de "no puedo analizar" lleva BOTÓN, y ese es el punto**: es el único fallo de esta
 familia con una cura de un solo gesto, y un popup que dice "ejecuta `sudo freshclam`" y se va en un
 minuto le pide al usuario que se acuerde de algo cuando ya esté en una terminal. Las tres
-notificaciones que lo reportan —el `rc == 2` del barrido de descargas (`oom-monitor.sh`), y el "no
+notificaciones que lo reportan —el `rc == 2` del barrido de descargas (`gigishell-eventd`), y el "no
 se pudo analizar" de `scan-file.sh` y `run-untrusted.sh`— llevan ahora
 `-A "update=Actualizar firmas"` → **`hypr/scripts/actualizar-firmas.sh`**, el lado de usuario
 del helper. Se pulsa con **clic derecho** sobre el popup (ver `ags/modulos/notificaciones/CLAUDE.md`, "Acciones D-Bus en el
@@ -3927,18 +3809,18 @@ sudoers, `sudo -n` falla en el acto y el script traduce el error a "ejecuta `ins
 enseñar el mensaje crudo de sudo — colgarse pidiendo contraseña sería lo peor de todo, porque esto
 sale de un clic en un popup y no hay terminal donde teclearla.
 
-**En `oom-monitor.sh` el `--wait -A` va en subshell de fondo, y no es opcional**: bloquea hasta el
+**En `gigishell-eventd` el `--wait -A` espera en un hilo propio, y no es opcional**: bloquea hasta el
 clic o el cierre, así que en primer plano detendría el barrido entero hasta que alguien mirase el
-popup (mismo motivo que en `download_alert`). En `run-untrusted.sh` también, y ahí por otra razón:
+popup. En `run-untrusted.sh` también, y ahí por otra razón:
 el usuario ha pedido **lanzar** algo y esperar a que mire el popup retrasaría el lanzamiento. En
 `scan-file.sh` sí va en primer plano — su trabajo ya terminó cuando notifica.
 
 **Al arreglar las firmas, lo ya sellado en falso NO se reevalúa solo.** Es la secuela documentada en
-`monitor_downloads`: si el barrido llegó a correr con la base vacía *antes* del arreglo de `rc == 2`,
+el escáner de Descargas: si el barrido llegó a correr con la base vacía *antes* del arreglo de `rc == 2`,
 esos ficheros quedaron marcados como analizados **para siempre**. Hay que borrar **los dos** ficheros
-de caché (`~/.cache/gigishell/download-index` **y** `download-hashes`) y relanzar `oom-monitor.sh`
-(`pkill` + `setsid nohup`), porque el índice y el conjunto de hashes se cargan en RAM al arrancar el
-script: borrarlos en caliente no sirve de nada.
+de caché (`~/.cache/gigishell/download-index` **y** `download-hashes`) y relanzar `gigishell-eventd`
+(`setsid -f ~/.local/bin/gigishell-eventd`), porque el índice y el conjunto de hashes se cargan en
+RAM al arrancar: borrarlos en caliente no sirve de nada.
 
 ### Protección de archivos (`guardian/` + `system/guardian/`)
 
@@ -4174,29 +4056,30 @@ guardan una foto, cierran sin limpiar y la reponen. Ver `ags/modulos/orion/CLAUD
 tiene: qué pasa si el usuario reabre Orion por su cuenta, por qué la ficha del panel derecho solo se
 suelta tras un `ok`, y por qué `externo` **descarta** la foto en vez de olvidarla.
 
-**Cada desinstalación pasa por pkexec, y `oom-monitor.sh` NO avisa de ello.** `pkexec` loguea su
+**Cada desinstalación pasa por pkexec, y `gigishell-eventd` NO avisa de ello.** `pkexec` loguea su
 `COMMAND=`, y desde que esa rama calla todo pkexec autenticado con contraseña (ver la sección de
-`monitor_system` → `privEsc`), una desinstalación no genera «Escalada de privilegios»: el usuario
+sistema → `privEsc`), una desinstalación no genera «Escalada de privilegios»: el usuario
 acaba de autorizarla a mano, así que no hay nada que señalar.
 
-### Almacenamiento y autolimpieza (`analizar-almacenamiento.sh`, `limpiar-almacenamiento.sh`, `limpieza-arranque.sh` + `system/limpieza/`)
+### Almacenamiento y autolimpieza (`gigishell-almacenamiento`, `limpieza-arranque.sh` + `system/limpieza/`)
 
 Ajustes > **Almacenamiento** (qué ocupa el disco, catálogo de apps por tamaño) y **Liberar espacio**
 (limpiezas manuales y autolimpieza). Cuatro piezas, y están separadas a propósito:
 
 | Pieza | Qué hace | Privilegio |
 | --- | --- | --- |
-| `analizar-almacenamiento.sh` | mide y emite JSON. **No borra nada.** | usuario (+ `sudo -n` solo para contar instantáneas) |
-| `limpiar-almacenamiento.sh` | ejecuta una o varias acciones, emite JSON con lo liberado | mezcla, ver abajo |
+| `gigishell-almacenamiento analizar` | mide y emite JSON. **No borra nada.** | usuario (+ `sudo -n` solo para contar instantáneas) |
+| `gigishell-almacenamiento limpiar` | ejecuta una o varias acciones, emite JSON con lo liberado | mezcla, ver abajo |
 | `limpieza-arranque.sh` | comprobación de un disparo al iniciar sesión: decide si toca | ninguno propio |
 | `system/limpieza/gigishell-limpieza.sh` | la parte de root, root-owned + sudoers NOPASSWD | root |
-| `hypr/scripts/lib/limpieza-rutas.sh` | **la lista única de qué borra cada acción**; la sourcean el analizador y el limpiador | (se sourcea) |
-| `almacenamiento/` (crate Rust `gigishell-almacenamiento`) | **la implementación vigente** de analizador y limpiador; los dos `.sh` le ceden todo con `exec` si está en `~/.local/bin` | usuario |
+| `almacenamiento/src/rutas.rs` | **la lista única de qué borra cada acción**; la usan el analizador y el limpiador | — |
 
-#### La reescritura en Rust (2026-10-25): un planificador, no dos scripts
+El binario (`almacenamiento/`, en `~/.local/bin`) lo llaman directamente AGS y `limpieza-arranque.sh`.
 
-Tres síntomas reportados, una causa común — el análisis y la limpieza eran dos programas con dos
-ideas distintas de lo que hacía cada acción:
+#### Un planificador, no dos programas
+
+Tres síntomas que comparten causa: si el análisis y la limpieza son dos programas con dos
+ideas distintas de lo que hace cada acción, las cifras y los tiempos no se corresponden con lo que pasa:
 
 1. **La autolimpieza tardaba muchísimo: cinco minutos exactos por `cacheAur`.** Delegaba en
    `yay -Sc --noconfirm`, que **antes** de tocar el AUR lanza `sudo pacman -Sc`. AGS hereda la TTY
@@ -4216,9 +4099,7 @@ El arreglo es de arquitectura, no de lenguaje: **`plan::planificar(acción)` es 
 decide qué se borra, y la llaman las dos mitades.** Para las acciones que borra el propio binario,
 `liberable` es la suma de los objetivos del plan y limpiar es borrar *esos* objetivos — prometido y
 liberado salen de la misma lista (verificado: miniaturas, 3 657 728 prometidos, 3 657 728 liberados,
-0 después). Rust se eligió por lo que la versión bash ya pagaba caro: la paridad dependía de un
-`lib` sourceado por dos scripts, el filtro de rutas que decide un `rm -rf` no tenía pruebas (ahora
-`cargo test`, que `instalar.sh` exige antes de instalar) y medir era un enjambre de `du`/`find`/`jq`.
+0 después). Rust da pruebas al filtro de rutas que decide un `rm -rf` (`cargo test`, que `instalar.sh` exige antes de instalar) y mide con un solo programa en vez de un enjambre de `du`/`find`/`jq`.
 El análisis pasó de 1,1 s a 0,33 s (las categorías se miden en paralelo).
 
 Qué cambió en cada pieza:
@@ -4228,8 +4109,6 @@ Qué cambió en cada pieza:
   (`git ls-files`: PKGBUILD, .SRCINFO, parches) y el `.pkg.tar*` **de la versión instalada**, y se
   borra el resto (versiones viejas, `.deb`/tarballs descargados, `src/`, `pkg/`). En esta máquina
   `visual-studio-code-bin` guardaba nueve `.deb` y nueve paquetes: 4,8 GB para conservar 290 MB.
-  El respaldo bash sigue usando el helper, pero con `--aur` y bajo `setsid` (sin TTY, sudo falla
-  al instante en vez de esperar).
 - **Bloques asignados, no tamaño aparente**, con cada inodo contado una vez. El helper root mide
   igual (`du --block-size=1`, antes `-b`).
 - **Dos cifras al limpiar: `liberado` (lo borrado) y `recuperado`** (lo que creció el disponible
@@ -4267,60 +4146,11 @@ Qué cambió en cada pieza:
 - **`cacheDesarrollo`** mide y vacía `~/.npm/_cacache`, no `~/.npm` entero (lo de fuera no lo tocaba
   `npm cache clean` y se prometía igual).
 - El **aviso** de la autolimpieza lo da ahora `limpieza-arranque.sh` a partir del JSON (el binario no
-  notifica), así sale igual con cualquiera de las dos implementaciones.
+  notifica), así sale igual con cualquier acción.
 
 **El helper root hay que reinstalarlo** tras actualizar (`sudo install -Dm755
 ~/GiGiShell/system/limpieza/gigishell-limpieza.sh /usr/local/bin/gigishell-limpieza`, o el paso del
-instalador): no se symlinkea a propósito. Lo de abajo describe la versión bash, que sigue siendo el
-respaldo sin Rust; donde discrepe de esta subsección, manda esta.
-
-**Un solo volcado de paquetes para todo el análisis, y lo produce `expac`.** El inventario lo piden
-tres consumidores —el total instalado, los huérfanos y el catálogo de aplicaciones— y antes cada uno
-lanzaba su propio `pacman -Qi`: sobre 1632 paquetes son **~285 ms cada vez**, o sea casi 0,6 s del
-análisis gastados en volver a preguntar lo mismo. Primero se pasó a volcar `pacman -Qi` una sola vez
-a un temporal (**1,03 s → 0,72 s de CPU**); hoy ese volcado lo genera **`expac -Q '%n\t%m\t%w\t%l\t%d'`**,
-que cuesta **~18 ms** —quince veces menos— porque lee la base de datos local y emite solo los cinco
-campos pedidos, en vez de formatear veinte por paquete para que awk descarte quince.
-
-El formato del volcado es **TSV, una línea por paquete**: `nombre · bytes · explicit|dependency ·
-fecha · descripción`. Los bytes llegan **ya en bytes** (`%m`); el volcado de `pacman -Qi` los daba
-formateados (`"12,34 MiB"`) y cada consumidor tenía que deshacer la unidad —trabajo, y un redondeo a
-dos decimales sumado 1600 veces—. `pacman -Qi` **sigue como respaldo** (expac es un paquete aparte,
-no viene con pacman) y produce el mismo TSV, así que la conversión de unidades vive solo ahí y nada
-aguas abajo sabe de dónde salió el volcado. Con el TSV, los huérfanos se filtran **dentro de awk**
-contra un conjunto en vez de con `pacman -Qi -- pkg…`, la cuenta de paquetes es un `wc -l` y el
-catálogo de apps es un `print` de columnas en vez de una máquina de estados sobre bloques.
-
-Medido en este equipo (1619 paquetes, caché caliente), verbo `todo`: **0,74 s → 0,41 s de reloj y
-1,02 s → 0,67 s de CPU**, con salida equivalente —las cifras de expac son *más* exactas: 120 KB de
-diferencia sobre 21 GB, que es el redondeo que `pacman -Qi` introducía—. Lo que queda del coste ya
-no es el inventario sino `pacman -Qmq` (~245 ms, AUR), `pacman -Qtdq` (~170 ms, huérfanos) y
-`paccache` en simulación (~146 ms), que corren en paralelo entre los tres sondeos.
-
-Un aviso al tocar el respaldo: `pacman -Qi` sale traducido, y todo este parseo depende del
-`export LC_ALL=C` de la cabecera del script. Sin él el awk no casa ni un campo y el volcado sale
-**vacío** —sin error—, con `paquetes`/`huerfanos` en `null` y `apps` en lista vacía.
-
-El volcado se genera **antes** de forkear los tres sondeos paralelos del verbo `todo`: una variable asignada dentro de un subshell no vuelve al padre, así que con creación
-perezosa habrían seguido siendo tres invocaciones, solo que simultáneas — la misma CPU con mejor
-pinta en el reloj de pared. Su `trap` de borrado se **encadena** con el de los tres temporales de
-salida: un `trap` nuevo sustituye al anterior, y sin eso el volcado se quedaba en `/tmp`.
-
-**La creación perezosa dejaba ROTOS los verbos `categorias` y `apps`, y nadie lo vio porque la UI
-usa `todo`.** El volcado se creaba desde `$(_volcado_qi)`, o sea dentro de una **sustitución de
-órdenes**: el subshell creaba el temporal *y su propio `trap EXIT`*, y ese trap lo borraba al
-terminar la sustitución — justo antes de que el padre fuera a leerlo. La salida era literal:
-
-```
-$ analizar-almacenamiento.sh categorias
-grep: /tmp/gigishell-qi.OjK6sR: No such file or directory
-awk: fatal: cannot open file `/tmp/gigishell-qi.M5T47Z' for reading
-```
-
-con `paquetes` y `huerfanos` en `bytes: null` (la sección los pintaba «—») y `apps` devolviendo una
-lista **vacía**. El verbo `todo` se salvaba por casualidad: ya llamaba al volcado desde el padre por
-otro motivo. Hoy la creación es explícita (`_preparar_qi`, siempre desde el padre) y `_volcado_qi`
-solo imprime la ruta — una función que únicamente imprime es segura dentro de `$( )`.
+instalador): no se symlinkea a propósito.
 
 **El análisis se cachea en `~/.cache/gigishell/almacenamiento.json` y por eso la sección se pinta llena
 en el primer frame**, igual que Ajustes > Sistema: recorrer `~/.cache`, `/var/cache/pacman` y el hogar
@@ -4380,11 +4210,11 @@ El reparto lo hace `objetivos_de_ruta` (en la lib), **compartido con el analizad
 expandiera la ruta por su cuenta volveríamos al problema de origen de toda esta sección — dos ideas
 distintas de qué se borra y una cifra que no describe nada. Nada de esto pasa por la papelera.
 
-El filtro es `ruta_personalizada_valida`, en `lib/limpieza-rutas.sh`, y **vive ahí y no en la UI a
+El filtro es `personalizada_valida`, en `almacenamiento/src/rutas.rs`, y **vive ahí y no en la UI a
 propósito**: el JSON se puede editar a mano, restaurar de un backup viejo o venir de otro equipo
 donde esa ruta significaba otra cosa. Quien borra es quien valida. Ajustes llama al **mismo** filtro
-con `limpiar-almacenamiento.sh --validar-ruta` para dar el error al momento; dos implementaciones
-—una en TypeScript para avisar y otra en bash para borrar— acabarían discrepando, y discrepar aquí
+con `gigishell-almacenamiento limpiar --validar-ruta` para dar el error al momento; dos implementaciones
+—una en TypeScript para avisar y otra aparte para borrar— acabarían discrepando, y discrepar aquí
 significa borrar algo que la interfaz había dado por rechazado.
 
 Qué rechaza, y por qué cada cosa:
@@ -4478,49 +4308,6 @@ dar el mismo formato que `formatearBytes` (TypeScript) —`3,9 MiB`: unidades bi
 espacio y coma decimal—, porque las dos cifras acaban una al lado de la otra en la misma sección.
 `--to=iec` no vale: cuenta en 1024 pero rotula `MB`.
 
-**El borrado enumera primero y mide UNA vez, en vez de recorrer el directorio dos veces.** El patrón
-original de cada acción era `antes=$(du dir); …borrar…; liberado=$((antes - $(du dir)))`. Tenía dos
-costes y un defecto:
-
-- **Dos travesías completas del directorio**, incluida la parte que nunca se toca: en `cacheUsuario`
-  eso son `~/.cache/nvidia` (1 GB) y `~/.cache/yay` (557 MB) recorridos dos veces para nada, y en
-  `descargas` la carpeta entera —que puede tener decenas de GB— para averiguar cuánto pesaban cuatro
-  ficheros viejos. Con la caché de inodos caliente son 9 ms y da igual; esto corre en el **arranque
-  de sesión**, con la caché fría, que es donde `du` cuesta segundos.
-- **Un fork por ruta dentro de `_tam`** (un `du` *y* un `awk` cada una): dieciséis procesos para
-  sumar los cuatro directorios de `cacheDesarrollo`.
-- **La resta iba sobre un blanco móvil**: entre las dos pasadas el navegador reescribe su caché, así
-  que podía salir negativa y había que recortarla a 0.
-
-Hoy `_borrar_medido` enumera lo que se va a borrar, lo mide una sola vez, lo borra y descuenta lo que
-haya sobrevivido —comprobación que normalmente no recorre nada, porque no sobrevive nada—. No puede
-salir negativa. Se sigue midiendo antes y después **solo** en las cuatro acciones donde borra un
-tercero y no hay lista que enumerar: `paru -Sc`, `npm cache clean`/`pip cache purge`, `pacman -Scc` y
-`flatpak uninstall --unused`.
-
-**El vaciado de la papelera por antigüedad forkeaba una vez por elemento.** Un `while read` con un
-`basename` **y** un `rm` dentro: con 2000 elementos, cuatro mil procesos para borrar dos mil cosas.
-Hoy un único `find -printf '%p\0…/info/%f.trashinfo\0'` emite ya el par (fichero, `.trashinfo`) sin
-`basename` —`%f` es el nombre a secas— y el borrado va por `xargs -0`, que además trocea solo y no se
-pasa de `ARG_MAX`. Medido sobre una papelera de 2000 elementos, con resultado idéntico:
-
-```
-antes   1757 ms   415 procesos externos
-ahora    112 ms    17 procesos externos
-```
-
-**De paso se arregló que `cacheUsuario` borrara el DIRECTORIO `~/.cache/thumbnails`, no su
-contenido.** Su `find … -exec rm -rf` operaba sobre las entradas de primer nivel, así que se llevaba
-la carpeta entera — exactamente el fallo contra el que avisa el comentario de `_vaciar` (sin ese
-directorio, GTK deja de generar miniaturas hasta el siguiente login). Ya no aplica porque
-`thumbnails` está en la lista de preservados, pero la enumeración por entradas hace que el caso ni
-se pueda volver a dar.
-
-**Las preferencias se leen con UN `jq`, no con uno por clave.** Eran tres procesos (~10 ms cada uno)
-pagados siempre, también al ejecutar una acción que no mira ninguna de las tres. Mismo patrón que ya
-usaban `limpieza-arranque.sh` y el analizador; los valores por defecto tienen que coincidir entre los
-tres ficheros o vuelve a haber dos verdades sobre la misma configuración.
-
 **Ninguna herramienta informa de forma fiable de cuánto liberó** (`paccache` imprime texto libre,
 `journalctl --vacuum-size` no imprime nada útil, `rm` menos), así que el espacio liberado se mide con
 `du` **antes y después**. Como `du` mide un blanco móvil —el navegador reescribe su caché entre las
@@ -4532,7 +4319,7 @@ coinciden, y las diferencias no son de redondeo:
 
 | Categoría | Por qué `liberable` < `bytes` |
 | --- | --- |
-| `cachePaquetes` | se conserva la versión instalada de cada paquete (ya no con `paccache`, ver «La reescritura en Rust») |
+| `cachePaquetes` | se conserva la versión instalada de cada paquete (sin `paccache`, ver «Un planificador, no dos programas») |
 | `registros` | el journal se recorta a `retenerJournal`; **por debajo de ese tamaño libera 0** |
 | `temporales` | mide `/tmp` + `/var/tmp`, pero `/tmp` es tmpfs (RAM) y no se toca: solo cuenta `/var/tmp`, y solo lo anterior a un día |
 | `cacheUsuario` | el borrado respeta las cachés de GPU, las de GiGiShell y todo lo que tiene botón propio |
@@ -4556,20 +4343,9 @@ incluidas—, que es lo que se hacía antes, era la sobrestimación más grande 
 casilla así marcada la frase cambia a «se liberarían **al menos** X», en vez de presentar una
 estimación incompleta como si fuera exacta.
 
-**Deduplicar la simulación de `paccache` no es cosmético.** Las dos listas de candidatos **se
-solapan**: `-k1` propone borrar las versiones viejas de todo paquete con más de una, y `-uk0` todas
-las versiones de lo que ya no está instalado — un paquete desinstalado con dos versiones en caché
-sale en las dos. Sumar sin `sort -u` daba **24,94 GB liberables sobre un directorio de 23,23 GB**:
-la estimación prometía más espacio del que existe. Por lo mismo no vale leer los dos «disk space
-saved» que imprime paccache y sumarlos (13,08 + 10,15 GiB = 23,23 GiB, más que el directorio
-entero); además vienen redondeados a dos decimales de GiB, con un error de hasta 10 MB por
-invocación. Se suman los tamaños reales de los ficheros candidatos, y `_cat` aplica de todos modos
-un **tope duro** (`liberable` nunca puede superar a `bytes`) como red frente a las dos medidas
-tomadas en instantes distintos.
-
 **El analizador lee las preferencias, y tiene que leerlas.** `retenerJournal`, `diasPapelera` y
-`diasDescargas` no deciden solo *cómo* se limpia: deciden *cuánto*. Un solo `jq` al arrancar, con
-los mismos valores por defecto que `limpiar-almacenamiento.sh` — si los dos cayeran a defaults
+`diasDescargas` no deciden solo *cómo* se limpia: deciden *cuánto*. Una sola lectura al arrancar, con
+los mismos valores por defecto que el limpiador (`rutas::Preferencias`) — si los dos cayeran a defaults
 distintos volveríamos a tener dos verdades. Consecuencia en el shell: cambiar cualquiera de esos
 tres campos **invalida el análisis en caché**, que sigue siendo «reciente» dentro de su ventana de
 diez minutos. `preferencias.ts` publica un contador (`revisionLimpieza`) al que la sección se
@@ -4584,7 +4360,7 @@ resto del estado compartido, y son dos piezas que evitan trabajo *repetido*, no 
 
 - **`enVuelo`** deduplica el sondeo: dos vistas montando a la vez —lo normal, porque `SettingsPanel`
   se instancia una vez por monitor— o el botón «Volver a analizar» pulsado durante un análisis se
-  enganchan al que ya corre en vez de forkear otro `analizar-almacenamiento.sh` sobre el mismo disco;
+  enganchan al que ya corre en vez de forkear otro `gigishell-almacenamiento analizar` sobre el mismo disco;
 - **`pendiente`** recuerda lo que llegó mientras tanto. Engancharse no es lo mismo que descartar:
   dedupar a secas es correcto para dos vistas que quieren lo mismo, pero un cambio de
   `revisionLimpieza` durante un sondeo es justamente la señal de que ese sondeo está midiendo con
@@ -4644,10 +4420,7 @@ son literalmente el mismo directorio, y medirlo dos veces habría duplicado la c
 Verificado en un `$HOME` de juguete con las dos rutas apuntando al mismo sitio: 750 KB medidos, 750
 KB liberados, no 1,15 MB.
 
-**La lista vive en `hypr/scripts/lib/limpieza-rutas.sh`, que sourcean los dos scripts.** Antes cada
-uno tenía su idea de qué entra y qué no: el limpiador con sus `! -name` escritos a mano y el
-analizador sin enterarse de ninguno. Con la lista repartida, la cifra que enseña Ajustes es una
-ficción en cuanto alguien toca una de las dos mitades — que es exactamente cómo empezó esta avería.
+**La lista vive en un solo sitio, `almacenamiento/src/rutas.rs`**, y la usan análisis y limpieza. Con la lista repartida, la cifra que enseña Ajustes es una ficción en cuanto alguien toca una de las dos mitades.
 
 **La autolimpieza NO es un daemon, y esto es una corrección de la primera versión.** Empezó siendo
 `limpieza-monitor.sh`: dormía 60 s, comprobaba y se quedaba en un `while :; do pasada; sleep 3600;
@@ -4678,7 +4451,7 @@ relanzar la limpieza entera en cada inicio de sesión para siempre. El umbral se
 del intervalo y sin tocar la marca: con el disco holgado no hay nada que hacer, pero un disco que
 se llena mañana no debe esperar un ciclo entero.
 
-**Guarda de «en uso» (`almacenamiento/src/en_uso.rs`, y `_ocupada_por` en el respaldo bash).**
+**Guarda de «en uso» (`almacenamiento/src/en_uso.rs`).**
 Varias acciones borraban lo que un proceso en marcha estaba usando, sin ningún error visible:
 `cacheAur` se llevaba entero el clon de un paquete que yay/paru compilaban **por primera vez** (aún
 no instalado = resto, para el planificador) y, en una actualización, su `src/`, `pkg/` y el
@@ -4707,8 +4480,8 @@ aviso. Las claves **booleanas** se leen con `if (… | has("clave")) then …`; 
 usar `//` porque en jq un `0` es truthy.
 
 **Configuración y defaults.** `~/.config/gigishell/almacenamiento.json`, escrito por
-`servicios/disco/preferencias.ts` y releído por los scripts **en cada pasada** (a diferencia de
-`security.json`, que `oom-monitor.sh` lee una sola vez al arrancar). La autolimpieza nace **apagada
+`servicios/disco/preferencias.ts` y releído por los scripts **en cada pasada** (igual que
+`security.json`, que `gigishell-eventd` relee en caliente). La autolimpieza nace **apagada
 y con todas las casillas sin marcar**, al revés que `security.json` —donde todo viene ON—: allí los
 defaults deciden si algo se *vigila*, aquí si algo se *borra sin preguntar*. Encender o apagar el
 interruptor no lanza ni mata nada: la comprobación de arranque leerá el valor nuevo en la
@@ -5162,7 +4935,7 @@ largo con margen de sobra) para reducir despertares. Los tres leen su interrupto
 
   **La cobertura del resto de la sesión NO sale de un sondeo nuevo, sale de reaprovechar un `df`
   que ya se pagaba.** `ags/servicios/disco/alerta.ts` emite **este mismo aviso** a partir del
-  análisis de Ajustes > Almacenamiento, que ya corría `analizar-almacenamiento.sh discos` en cada
+  análisis de Ajustes > Almacenamiento, que ya corría `gigishell-almacenamiento analizar discos` en cada
   apertura de la sección. Coste marginal: **cero procesos residentes, cero temporizadores, cero
   forks de más**. Lo que se decide es puro y está testeado (`servicios/disco/vigilancia.ts` +
   `vigilancia.test.ts`); el efecto —marca, `notify-send`— vive en `alerta.ts`, y la llamada se

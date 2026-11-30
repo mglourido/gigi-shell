@@ -30,4 +30,4 @@ un AGS congelado, `unknown request` o `error:` salen con código 0 y el `||` no 
 - **Límite conocido: con AGS congelado más de 2 s pueden aplicarse dos pasos.** El respaldo actúa y,
   al descongelarse, AGS atiende la petición que ya estaba en su socket (mismo límite que
   documenta `pedir-ags.sh`).
-- Instalar: `brillo/instalar.sh` (pasa los tests). Opcional: sin binario y sin AGS, la tecla no hace nada.
+- Instalar: `brillo/instalar.sh` (pasa los tests). Sin binario y sin AGS, la tecla no hace nada (`bin/preflight.sh --installed` lo marca como fallo).

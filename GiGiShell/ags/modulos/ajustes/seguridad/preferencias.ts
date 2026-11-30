@@ -2,12 +2,10 @@
 //
 // Preferencias de la sección "Protección" del panel de ajustes general
 // (modulos/ajustes/SettingsPanel.tsx). Cada clave activa/desactiva un tipo de evento que
-// vigila hypr/scripts/oom-monitor.sh.
+// vigila gigishell-eventd (eventd/).
 //
-// IMPORTANTE: el script bash lee este archivo UNA sola vez al arrancar (nada de
-// polling), igual que batteryMonitor/tempMonitor en preferences.ts. Por eso un
-// cambio aquí solo surte efecto reiniciando el sistema (o relanzando el script);
-// la UI lo avisa de forma destacada.
+// El daemon relee este archivo en caliente (revisa su mtime como mucho una vez por
+// segundo, `Config` en eventd/src/sistema.rs): un cambio surte efecto sin relanzar nada.
 //
 // Se persiste en su PROPIO archivo ~/.config/gigishell/security.json para no
 // mezclarlo con las preferencias de personalización (preferences.json).
@@ -57,8 +55,8 @@ for (const k of KEYS) states[k] = createState(true)
 // ── Escáner de descargas: recursos y pausas ─────────────────────────────────
 // Prefs heterogéneas (3 pausas + un número de GB) que se pintan en su PROPIA
 // pestaña Descargas de SecuritySection, no en la lista de eventos de arriba. A
-// DIFERENCIA de los toggles de eventos, hypr/scripts/oom-monitor.sh relee estas
-// EN CADA BARRIDO (no solo al arrancar): cambiarlas surte efecto sin reiniciar.
+// DIFERENCIA de los toggles de eventos, gigishell-eventd relee estas
+// EN CADA BARRIDO: cambiarlas surte efecto sin reiniciar.
 export type DlPauseKey = "dlPauseInPowerSave" | "dlPauseOnBattery" | "dlPauseWhileGaming"
 
 const pausasDescargas = textos.recursosDescargas.pausas

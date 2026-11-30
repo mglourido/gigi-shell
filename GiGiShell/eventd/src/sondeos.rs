@@ -1,10 +1,8 @@
-//! Los dos SONDEOS de oom-monitor.sh: `monitor_units` (unidades en `failed`) y
-//! `monitor_smart` (disco a punto de fallar). Cada uno en su hilo, con su retardo de
-//! arranque (DELAY_UNITS / DELAY_SMART del bash) y detrás de la puerta de juego.
+//! Los dos SONDEOS: unidades en `failed` y SMART (disco a punto de fallar). Cada uno en su hilo, con su retardo de
+//! arranque (25 s / 45 s) y detrás de la puerta de juego.
 //!
 //! Siguen llamando a `systemctl` y `smartctl`: el trabajo está en esos programas y el
-//! fork cada 2 min / cada hora no cuesta nada. Lo que se gana es no tener dos bash
-//! residentes con su `sleep`.
+//! fork cada 2 min / cada hora no cuesta nada.
 
 use std::collections::HashSet;
 use std::fs;
@@ -110,7 +108,7 @@ pub fn unidades(salida: Salida) {
 // ── SMART ─────────────────────────────────────────────────────────────────────
 
 /// Discos físicos: en /sys/block, con `device` (descarta zram, loop, dm, md) y sin
-/// ópticos. Sustituye al `lsblk | awk` del bash.
+/// ópticos.
 fn discos() -> Vec<String> {
     let Ok(dir) = fs::read_dir("/sys/block") else { return vec![] };
     let mut v: Vec<String> = dir
@@ -123,7 +121,7 @@ fn discos() -> Vec<String> {
     v
 }
 
-/// ¿smartctl no pudo leer el disco? Sin root no sale VACÍO, como suponía el bash: imprime
+/// ¿smartctl no pudo leer el disco? Sin root no sale VACÍO: imprime
 /// su cabecera y «Permission denied» en stdout, así que el aviso de permisos no llegaba
 /// nunca y el sondeo SMART no hacía nada sin decirlo.
 pub fn smart_sin_permiso(informe: &str) -> bool {
@@ -139,7 +137,7 @@ pub fn smart_falla(informe: &str) -> bool {
 }
 
 pub fn smart(salida: Salida) {
-    // Sin smartctl no hay nada que sondear (el bash hacía `return`): no es un problema
+    // Sin smartctl no hay nada que sondear : no es un problema
     // de permisos y avisarlo como tal en cada inicio de sesión sería mentir.
     if !en_path("smartctl") {
         return;

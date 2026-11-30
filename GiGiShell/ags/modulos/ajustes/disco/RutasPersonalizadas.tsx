@@ -6,15 +6,15 @@
 // separarlos habría duplicado el componente entero para cambiar dos parámetros — con la garantía de
 // que al retocar uno el otro se quedara atrás. La lista de protegidas es la respuesta a «no borres
 // esto» sin tener que renunciar a limpiar la carpeta que lo contiene: el filtro desciende dentro de
-// lo protegido en vez de saltárselo entero (ver `filtrar_protegidos` en lib/limpieza-rutas.sh).
+// lo protegido en vez de saltárselo entero (ver almacenamiento/src/rutas.rs).
 //
 // Es la única parte de Ajustes > Liberar espacio donde el usuario escribe el OBJETIVO de un borrado
 // en vez de marcar una casilla, así que tiene dos particularidades que no comparte con el resto de
 // la sección.
 //
-// ── 1. Valida llamando al script, no con una copia de las reglas en TypeScript ──────────────
-// `limpiar-almacenamiento.sh --validar-ruta` / `--validar-protegida` usan exactamente los mismos
-// `ruta_personalizada_valida` / `ruta_protegida_valida` que después gobiernan el borrado. Reimplementar el filtro aquí «para avisar antes» habría creado
+// ── 1. Valida llamando al binario, no con una copia de las reglas en TypeScript ──────────────
+// `gigishell-almacenamiento limpiar --validar-ruta` / `--validar-protegida` usan exactamente las
+// mismas reglas (almacenamiento/src/rutas.rs) que después gobiernan el borrado. Reimplementar el filtro aquí «para avisar antes» habría creado
 // dos criterios que acaban discrepando, y discrepar aquí significa borrar algo que esta pantalla
 // había dado por rechazado. El precio es un proceso por pulsación de «Añadir», que es un gesto
 // deliberado y poco frecuente.
@@ -38,7 +38,7 @@ import {
 import textos from "../../../textos/ajustes/almacenamiento.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 
-const LIMPIAR = `${GLib.get_user_config_dir()}/hypr/scripts/limpiar-almacenamiento.sh`
+const BINARIO = `${GLib.get_home_dir()}/.local/bin/gigishell-almacenamiento`
 
 type TextosLista = {
   titulo: string
@@ -53,7 +53,7 @@ type TextosLista = {
 
 type Editor = {
   t: TextosLista
-  /** Modo de `limpiar-almacenamiento.sh` que valida y canonicaliza. */
+  /** Modo de `gigishell-almacenamiento limpiar` que valida y canonicaliza. */
   validador: "--validar-ruta" | "--validar-protegida"
   rutas: Accessor<string[]>
   anadir: (ruta: string) => boolean
@@ -102,7 +102,7 @@ function EditorDeRutas({ t, validador, rutas, anadir: guardar, quitar, claseAvis
   const anadir = () => {
     const escrito = campo?.get_text().trim() ?? ""
     if (!escrito) return
-    execAsync([LIMPIAR, validador, escrito])
+    execAsync([BINARIO, "limpiar", validador, escrito])
       .then(canonica => {
         if (!vivo) return
         // Se guarda la ruta CANÓNICA, no lo tecleado: así la lista no puede tener dos entradas que

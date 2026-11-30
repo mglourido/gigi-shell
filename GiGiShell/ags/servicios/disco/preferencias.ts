@@ -1,13 +1,12 @@
 // servicios/disco/preferencias.ts — configuración de la autolimpieza.
 //
 // Se persiste en su PROPIO fichero, `~/.config/gigishell/almacenamiento.json`, y no en
-// `preferences.json`, por la misma razón que `security.json`: **lo lee un script bash**
-// (`hypr/scripts/limpieza-arranque.sh` y `limpiar-almacenamiento.sh`, con `jq`). Un fichero
-// compartido con las preferencias del shell obligaría a esos scripts a conocer claves que no les
+// `preferences.json`, por la misma razón que `security.json`: **lo leen procesos de fuera de AGS**
+// (`hypr/scripts/limpieza-arranque.sh` con `jq`, y `gigishell-almacenamiento`). Un fichero
+// compartido con las preferencias del shell obligaría a esos procesos a conocer claves que no les
 // incumben, y a este módulo a no pisar las que escribe otro.
 //
-// A DIFERENCIA de `security.json` —que `oom-monitor.sh` lee UNA vez al arrancar—, aquí no hay nada
-// cacheado en ningún proceso: `limpieza-arranque.sh` no es un daemon, así que cada ejecución suya
+// Aquí no hay nada cacheado en ningún proceso: ni `limpieza-arranque.sh` ni el binario son daemons, así que cada ejecución suya
 // parte de leer este fichero. Guardar es toda la sincronización que existe; no hay ningún vigilante
 // al que avisar ni que relanzar.
 import GLib from "gi://GLib"
@@ -51,7 +50,7 @@ export const [descargasAPapelera, _setDescargasAPapelera] = createState(false)
  *
  * **Aquí NO se validan, y es deliberado.** La validación de verdad —resolver symlinks, rechazar
  * `/`, `$HOME`, `~/.config` y el árbol del sistema— vive en `ruta_personalizada_valida`
- * (`hypr/scripts/lib/limpieza-rutas.sh`), porque quien borra es quien tiene que validar: este JSON
+ * (`almacenamiento/src/rutas.rs`), porque quien borra es quien tiene que validar: este JSON
  * se puede editar a mano, restaurar de un backup viejo o venir de otro equipo donde esa ruta
  * significaba otra cosa. La UI llama a esa misma función antes de añadir para dar el error al
  * momento, pero eso es cortesía, no la barrera.
@@ -62,7 +61,7 @@ export const [rutasPersonalizadas, _setRutasPersonalizadas] = createState<string
  * Carpetas y archivos que NINGUNA limpieza puede tocar. La otra mitad de `rutasPersonalizadas`:
  * allí se escribe qué borrar, aquí qué no.
  *
- * Existe porque la lista de exclusiones fija (`CACHE_PRESERVADO`, en `lib/limpieza-rutas.sh`) la
+ * Existe porque la lista de exclusiones fija (`CACHE_PRESERVADO`, en `almacenamiento/src/rutas.rs`) la
  * decide el repositorio y cada equipo tiene su propia carpeta que técnicamente es caché pero cuesta
  * cara de perder — el perfil de un navegador que guarda la sesión bajo `~/.cache`, la caché de
  * compilación del proyecto de esta semana. Sin esto, salvarla obligaba a desmarcar la acción entera
@@ -82,7 +81,7 @@ export const [rutasProtegidas, _setRutasProtegidas] = createState<string[]>([])
  * `retenerJournal`, `diasPapelera` y `diasDescargas` no deciden solo cómo se limpia: deciden la
  * cifra. Con la retención en 200M el journal de 100 MiB libera 0, y subiéndola a 50M pasa a
  * liberar 50 MiB; con «Descargas» a 0 días la acción no borra nada y a 30 días borra lo del mes
- * pasado. Esas cifras las calcula `analizar-almacenamiento.sh` leyendo este mismo JSON, así que
+ * pasado. Esas cifras las calcula `gigishell-almacenamiento analizar` leyendo este mismo JSON, así que
  * tocar el campo deja el análisis en caché desfasado — y la estimación se quedaba enseñando el
  * número anterior sin nada que la volviera a disparar, porque la caché sigue siendo "reciente".
  *

@@ -2,7 +2,7 @@
 name = "gigishell-almacenamiento"
 version = "0.1.0"
 edition = "2021"
-description = "Análisis y limpieza de disco de Ajustes > Almacenamiento (sustituye a analizar/limpiar-almacenamiento.sh)"
+description = "Análisis y limpieza de disco de Ajustes > Almacenamiento"
 publish = false
 
 [dependencies]

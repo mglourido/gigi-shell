@@ -1,8 +1,8 @@
 // servicios/disco/catalogo.ts — qué categorías existen, qué acción limpia cada una y en qué
 // grupo se pintan. Puro, sin GTK ni procesos.
 //
-// ES LA ÚNICA LISTA. `hypr/scripts/analizar-almacenamiento.sh` emite ids de categoría y
-// `hypr/scripts/limpiar-almacenamiento.sh` acepta ids de acción; este fichero es el que los une
+// ES LA ÚNICA LISTA. `gigishell-almacenamiento analizar` emite ids de categoría y
+// `gigishell-almacenamiento limpiar` acepta ids de acción; este fichero es el que los une
 // con su nombre, su icono y su explicación. Una categoría que llegue del script y no esté aquí se
 // IGNORA en vez de pintarse con el id crudo: un `cacheLoQueSea` en la interfaz no le dice nada a
 // nadie, y el script puede ir por delante del shell tras una actualización a medias.
@@ -79,7 +79,7 @@ export const ACCIONES: Accion[] = [
   { id: "descargas",          etiqueta: a.descargas.etiqueta,          descripcion: a.descargas.descripcion,          privilegio: "usuario", peligrosa: true },
   { id: "flatpak",            etiqueta: a.flatpak.etiqueta,            descripcion: a.flatpak.descripcion,            privilegio: "usuario" },
   // `peligrosa` porque es la única cuyo objetivo lo escribe el usuario: no hay forma de que este
-  // catálogo sepa qué hay dentro. Las barreras de verdad están en `hypr/scripts/lib/limpieza-rutas.sh`
+  // catálogo sepa qué hay dentro. Las barreras de verdad están en `almacenamiento/src/rutas.rs`
   // —quien borra es quien valida—, no aquí.
   { id: "rutasPersonalizadas", etiqueta: a.rutasPersonalizadas.etiqueta, descripcion: a.rutasPersonalizadas.descripcion, privilegio: "usuario", peligrosa: true },
 ]
@@ -119,7 +119,7 @@ export function accion(id: string): Accion | undefined {
   return ACCION_POR_ID.get(id as IdAccion)
 }
 
-/** Lo que puede correr sin nadie delante. Debe coincidir con `AUTOMATIZABLES` del monitor bash. */
+/** Lo que puede correr sin nadie delante. Debe coincidir con la lista blanca de `limpieza-arranque.sh`. */
 export const ACCIONES_AUTOMATIZABLES: IdAccion[] = ACCIONES
   .filter(acc => acc.privilegio !== "pkexec" && !acc.manual)
   .map(acc => acc.id)
@@ -155,7 +155,7 @@ export interface MedidaCategoria {
   /**
    * Lo que se LIBERARÍA al limpiarla, que casi nunca es `bytes`: el journal se recorta a un
    * tamaño de retención, `~/.cache` conserva las cachés de GPU, «Descargas» sin días configurados
-   * no borra nada… Lo calcula `analizar-almacenamiento.sh` aplicando las mismas reglas que el
+   * no borra nada… Lo calcula `gigishell-almacenamiento analizar` aplicando las mismas reglas que el
    * borrado; ver el comentario de `_cat` allí.
    *
    * `null` = no se ha podido saber (hoy solo Flatpak, que no ofrece simulación de
@@ -226,7 +226,7 @@ export interface Estimacion {
  * días configurados habría prometido la carpeta entera por una limpieza que no toca un fichero.
  *
  * Las categorías ya no se solapan entre sí —`cacheUsuario` respeta lo que tiene botón propio, ver
- * `hypr/scripts/lib/limpieza-rutas.sh`—, así que la suma es exacta para cualquier combinación de
+ * `almacenamiento/src/rutas.rs`—, así que la suma es exacta para cualquier combinación de
  * casillas y no hace falta descontar nada aquí.
  */
 export function estimarLiberable(medidas: MedidaCategoria[], acciones: IdAccion[]): Estimacion {

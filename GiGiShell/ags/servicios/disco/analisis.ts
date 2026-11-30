@@ -45,30 +45,28 @@ export interface Analisis {
   apps: App[]
 }
 
-// 2: cada categoría lleva además `liberable` (lo que se liberaría al limpiarla, no lo que ocupa).
-// 3: lo produce `gigishell-almacenamiento` (Rust): añade `nota` por categoría y `compresion`, y
-//    `liberable` sale del MISMO plan que ejecuta la limpieza. El respaldo bash sigue emitiendo la 2,
-//    así que se aceptan las dos; cualquier otra (la 1, sin `liberable`) se descarta y se vuelve a
-//    medir, en vez de dejar la estimación en "no se ha podido calcular" para siempre.
+// 3: lo produce `gigishell-almacenamiento` (Rust): `nota` por categoría, `compresion`, y
+//    `liberable` sale del MISMO plan que ejecuta la limpieza. Una caché de otra versión se
+//    descarta y se vuelve a medir, en vez de dejar la estimación en "no se ha podido calcular"
+//    para siempre.
 const VERSION_CACHE = 3
-const VERSIONES_VALIDAS = [2, 3]
 const CACHE = GLib.build_filenamev([GLib.get_user_cache_dir(), "gigishell", "almacenamiento.json"])
-const SCRIPT = `${GLib.get_user_config_dir()}/hypr/scripts/analizar-almacenamiento.sh`
+const BINARIO = `${GLib.get_home_dir()}/.local/bin/gigishell-almacenamiento`
 
 export const ANALISIS_VACIO: Analisis = {
   version: VERSION_CACHE, epoch: 0, compresion: false, discos: [], categorias: [], apps: [],
 }
 
 /**
- * Normaliza lo que venga del script o de la caché. Todo campo ausente cae a un valor neutro en vez
- * de propagar `undefined` a la UI: el script es un contrato de texto, no de tipos, y una versión
+ * Normaliza lo que venga del binario o de la caché. Todo campo ausente cae a un valor neutro en vez
+ * de propagar `undefined` a la UI: el binario es un contrato de texto, no de tipos, y una versión
  * antigua suya (o una caché de antes de un cambio de formato) tiene que degradar a "no medido", no
  * romper la sección entera.
  */
 function normalizar(crudo: unknown): Analisis | null {
   if (!crudo || typeof crudo !== "object") return null
   const o = crudo as Record<string, unknown>
-  if (typeof o.version !== "number" || !VERSIONES_VALIDAS.includes(o.version)) return null
+  if (typeof o.version !== "number" || o.version !== VERSION_CACHE) return null
 
   const lista = <T>(valor: unknown, mapa: (item: Record<string, unknown>) => T | null): T[] => {
     if (!Array.isArray(valor)) return []
@@ -132,11 +130,11 @@ function guardarCache(analisis: Analisis): void {
 }
 
 /**
- * Lanza el análisis y guarda el resultado. Rechaza solo si el script no llegó a producir JSON;
+ * Lanza el análisis y guarda el resultado. Rechaza solo si el binario no llegó a producir JSON;
  * un análisis parcial (categorías que salen a `null` porque `du` agotó su timeout) es un éxito.
  */
 export async function analizar(): Promise<Analisis> {
-  const salida = await execAsync([SCRIPT, "todo"])
+  const salida = await execAsync([BINARIO, "analizar", "todo"])
   const analisis = normalizar(JSON.parse(salida))
   if (!analisis) throw new Error("análisis de almacenamiento ilegible")
   guardarCache(analisis)

@@ -28,7 +28,7 @@ export LC_ALL=C
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/almacenamiento.json"
 ESTADO="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/limpieza.json"
-LIMPIAR="$HOME/.config/hypr/scripts/limpiar-almacenamiento.sh"
+ALMACENAMIENTO="$HOME/.local/bin/gigishell-almacenamiento"
 
 # Debe coincidir con `ACCIONES_AUTOMATIZABLES` de ags/servicios/disco/catalogo.ts, que a su vez se
 # deriva de excluir las acciones de pkexec **y las marcadas `manual`**. La lista se repite aquí —y
@@ -135,7 +135,7 @@ printf '{"ultima":%d,"ultimaAuto":%d,"ultimaManual":%d}\n' "$ahora" "$ultimaAuto
 # con compresión, o con instantáneas de snapper reteniendo ficheros, la segunda es menor — y es la
 # que el usuario ve luego en el disco. Contar solo la primera es lo que hacía que «se han liberado
 # 24 GB» acabara siendo 13.
-salida=$("$LIMPIAR" "${lote[@]}" 2>/dev/null)
+salida=$("$ALMACENAMIENTO" limpiar "${lote[@]}" 2>/dev/null)
 
 # Una acción saltada porque yay, pacman o cargo estaban en marcha (`reintentar`, ver
 # `almacenamiento/src/en_uso.rs`) no cuenta como hecha: se devuelve la marca automática a como

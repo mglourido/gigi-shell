@@ -2,7 +2,7 @@
 //!
 //! Se lee directamente la base de datos local (`/var/lib/pacman/local/*/desc`) en vez de lanzar
 //! `expac` o `pacman -Qi`: es lo mismo que leen ellos, sin depender de que expac esté instalado ni
-//! del idioma de la salida de pacman (el respaldo bash se rompía en silencio sin `LC_ALL=C`).
+//! del idioma de la salida de pacman (que cambia con el locale).
 //! Lo que no está en la base local —qué paquetes son del AUR, cuáles son huérfanos— se sigue
 //! preguntando a pacman: reconstruirlo sería una segunda implementación de sus reglas.
 

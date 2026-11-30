@@ -14,7 +14,7 @@ Este archivo es el índice. Lo detallado vive en `CLAUDE.md` de subcarpetas y en
 | `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara…) | `system/CLAUDE.md` |
 | `system/sddm/` | plantilla del saludador y su tema | `system/sddm/CLAUDE.md`, `system/sddm/tema/README.md` |
 | `system/hibernacion/` | helper y preparación de la hibernación | `system/hibernacion/CLAUDE.md` |
-| `eventd/` | daemon Rust que sustituye a los sub-monitores de `oom-monitor.sh` | `eventd/CLAUDE.md`, `docs/rust-migracion.md` |
+| `eventd/` | daemon Rust del monitor de eventos de seguridad (journal, archivos críticos, unidades, SMART, Descargas) | `eventd/CLAUDE.md`, `docs/rust-migracion.md` |
 | `almacenamiento/` | binario Rust de análisis y limpieza de disco | `almacenamiento/CLAUDE.md` |
 | `guardian/` | daemon Rust root de protección de archivos | `guardian/CLAUDE.md` |
 | `brillo/` | binario Rust de respaldo de las teclas de brillo cuando AGS no corre | `brillo/CLAUDE.md` |
@@ -61,10 +61,10 @@ Directorios de apoyo (cada uno con su `CLAUDE.md` o README donde importa; ver el
 - `Wallpapers/` — usado directamente por `wallpaper.sh`, sin symlink.
 - `audio/` — sonidos de alarmas y notificaciones, también sin symlink (se leen de `~/GiGiShell/audio`): un `sound-name` se resuelve **primero** contra esta carpeta y solo si falta se delega en el tema de sonidos del sistema, que sin `sound-theme-freedesktop` instalado deja la alarma muda sin dar ningún error. Ver `audio/README.md`.
 - `bin/link.sh` (gestor de symlinks), `bin/preflight.sh`, `install.sh` (bootstrap de una máquina nueva) y `docs/` (specs, planes y guías).
-- `eventd/` — daemon Rust `gigishell-eventd`: sustituye a los seis sub-monitores de `oom-monitor.sh` cuando está instalado en `~/.local/bin`; una regla de seguridad cambiada en un sitio hay que cambiarla en el otro. Ver `eventd/CLAUDE.md` y `docs/rust-migracion.md`.
-- `almacenamiento/` — binario Rust `gigishell-almacenamiento`: análisis y limpieza de Ajustes > Almacenamiento; los scripts de `hypr/scripts/` le ceden el proceso con `exec` y, sin binario, corren su respaldo bash. Ver `almacenamiento/CLAUDE.md`.
-- `vista-escritorio/` — binario Rust `gigishell-vista-escritorio`: la miniatura en vivo de un escritorio de la barra y el menú de SUPER+Tab, incluidos los ocultos; solo existe mientras se ven y, sin binario, la barra enseña una foto con `grim` del escritorio activo. Ver `vista-escritorio/CLAUDE.md`.
-- `transicion-fondo/` — binario Rust `gigishell-transicion-fondo`: las transiciones «contagio» y «perfil» al cambiar de fondo, también al arrancar; lo lanza `hypr/scripts/wallpaper.sh` y, sin binario, si falla o si Ajustes > Wallpapers lo apaga (siempre o en modo ahorro), awww cambia con un fundido. Ver `transicion-fondo/CLAUDE.md`.
+- `eventd/` — daemon Rust `gigishell-eventd`: el monitor de eventos de seguridad (journal, archivos críticos, unidades, SMART y Descargas); lo lanza el autostart de Hyprland. Ver `eventd/CLAUDE.md` y `docs/rust-migracion.md`.
+- `almacenamiento/` — binario Rust `gigishell-almacenamiento`: análisis y limpieza de Ajustes > Almacenamiento; lo llaman AGS (`ags/servicios/disco/`) y `hypr/scripts/limpieza-arranque.sh`. Ver `almacenamiento/CLAUDE.md`.
+- `vista-escritorio/` — binario Rust `gigishell-vista-escritorio`: la miniatura en vivo de un escritorio de la barra y el menú de SUPER+Tab, incluidos los ocultos; solo existe mientras se ven y, si no da imagen (p. ej. Hyprland sin el protocolo), la barra enseña la etiqueta del escritorio. Ver `vista-escritorio/CLAUDE.md`.
+- `transicion-fondo/` — binario Rust `gigishell-transicion-fondo`: las transiciones «contagio» y «perfil» al cambiar de fondo, también al arrancar; lo lanza `hypr/scripts/wallpaper.sh` y, si falla o si Ajustes > Wallpapers lo apaga (siempre o en modo ahorro), awww cambia con un fundido. Ver `transicion-fondo/CLAUDE.md`.
 - `notif-respaldo/` — binario Rust `gigishell-notif-respaldo`: con AGS caído, el bus lo arranca por **activación D-Bus** al llegar una notificación y la guarda en `~/.config/gigishell/notif-pendientes.json`; sale en cuanto aparece `io.Astal.ags`, y AGS mete lo guardado en el panel (sin popup ni sonido) por la misma ingesta. Con AGS vivo no corre. Ver `notif-respaldo/CLAUDE.md`.
 - `guardian/` — daemon Rust root `gigishell-guardian`, la **protección de archivos** (BPF LSM + fanotify); se instala **apagado** y su política vive en `/var/lib/gigishell-guardian/`, no en `~/.config`. Ver `guardian/CLAUDE.md`.
 - `system/` — ficheros para `/etc` y `/usr/local/bin` que **no** se symlinkean: se instalan con `sudo`. Ver `system/CLAUDE.md`; la plantilla de SDDM y su tema, en `system/sddm/CLAUDE.md`; la hibernación, en `system/hibernacion/CLAUDE.md`.
@@ -216,8 +216,8 @@ los `exec-once`; `hyprctl reload full-reset` los reinicia y vuelve a ejecutar
 
 User/runtime state is **not** versioned. It lives in `~/.config/gigishell/` (`display.json`,
 `system_state.json`, `notifications.json`, `preferences.json`, `almacenamiento.json` —la
-autolimpieza de disco, que además leen `hypr/scripts/limpiar-almacenamiento.sh` y
-`limpieza-arranque.sh` con `jq`—, `acento.json` —los ajustes avanzados del acento adaptativo; sus
+autolimpieza de disco, que además leen `gigishell-almacenamiento` y
+`hypr/scripts/limpieza-arranque.sh` con `jq`—, `acento.json` —los ajustes avanzados del acento adaptativo; sus
 valores de fábrica son `ags/config/acento-parametros.json`, versionado—, `apps-inicio.json` —las apps que se abren al iniciar sesión, que
 lee `inicializador/apps-inicio.sh`—, `apps-predeterminadas.json` —el terminal elegido en Ajustes >
 Apps predeterminadas, que lee `hypr/scripts/abrir-terminal.sh` en cada SUPER+Q; el resto de esa

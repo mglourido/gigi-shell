@@ -2,7 +2,7 @@
 # scan-downloads.sh — escaneo FORZADO de toda la carpeta de descargas, a demanda.
 #
 # Lo dispara el botón "Escanear Descargas ahora" de Ajustes › Seguridad. A
-# diferencia del escaneo automático de oom-monitor.sh, IGNORA todo: el toggle
+# diferencia del escaneo automático de gigishell-eventd, IGNORA todo: el toggle
 # maestro (downloadScan), las pausas (ahorro/batería/juego) y el tope de tamaño.
 # Es el "escanea igualmente aunque lo tenga desactivado o esté con batería".
 #
@@ -27,7 +27,7 @@ if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
     }
 fi
 
-# Carpeta de descargas locale-aware (misma lógica que monitor_downloads).
+# Carpeta de descargas locale-aware (misma lógica que el escáner de eventd).
 dir=""
 command -v xdg-user-dir >/dev/null 2>&1 && dir=$(xdg-user-dir DOWNLOAD 2>/dev/null)
 [[ -n "$dir" && "$dir" != "$HOME" && -d "$dir" ]] || dir=""

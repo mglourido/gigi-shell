@@ -2,7 +2,7 @@
 name = "gigishell-eventd"
 version = "0.1.0"
 edition = "2021"
-description = "Monitor de eventos del journal de GiGiShell (sustituye monitor_kernel + monitor_system de oom-monitor.sh)"
+description = "Monitor de eventos del journal de GiGiShell (journal, archivos críticos, unidades, SMART y Descargas)"
 publish = false
 
 [dependencies]

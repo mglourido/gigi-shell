@@ -538,8 +538,8 @@ export const [spotifyBarSuspended, _setSpotifyBarSuspended] = createState(false)
 // A diferencia de los tres de arriba, este NO lo consume ningún widget: lo publica
 // gamingState.ts en runtime-state.json para el lado BASH (lib/gaming-gate.sh), que congela
 // el mismo sondeo prescindible que ya congela al jugar (actualizaciones, SMART, unidades).
-// Se combina aquí, y no en bash, a propósito: rederivar allí "¿ahorro activo?" ya salió mal
-// una vez —/sys/class/power_supply lista también la pila del ratón (ver oom-monitor.sh)— y
+// Se combina aquí, y no en los scripts, a propósito: rederivar allí "¿ahorro activo?" ya salió mal
+// una vez —/sys/class/power_supply lista también la pila del ratón— y
 // AstalBattery/upower ya distingue la batería del equipo. Una sola fuente de verdad.
 export const [backgroundJobsSuspended, _setBackgroundJobsSuspended] = createState(false)
 // spectrumSuspended: powerSaveActive AND the user opted in to dropping the audio analysis.

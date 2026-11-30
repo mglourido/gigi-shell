@@ -3,7 +3,7 @@
 // Base de firmas de ClamAV: estado + botón "actualizar ahora".
 //
 // POR QUÉ EXISTE: sin firmas, `clamscan` sale con código 2 y el escáner de descargas
-// (hypr/scripts/oom-monitor.sh) NO da nada por analizado — avisa una vez por sesión y se queda
+// (gigishell-eventd, eventd/src/descargas.rs) NO da nada por analizado — avisa una vez por sesión y se queda
 // esperando. Ese aviso decía "ejecuta sudo freshclam (o activa clamav-freshclam.service)" y no
 // había ningún sitio en la UI donde hacerlo: había que acordarse de abrir una terminal.
 //
