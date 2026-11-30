@@ -41,7 +41,7 @@ for c in cargo clang bpftool; do
     command -v "$c" >/dev/null 2>&1 || faltan+=("$c")
 done
 if (( ${#faltan[@]} )); then
-    echo "Faltan: ${faltan[*]} (sudo pacman -S --needed rustup clang bpf)" >&2
+    echo "Faltan: ${faltan[*]} (sudo pacman -S --needed clang bpf)" >&2
     exit 1
 fi
 if ! grep -qw bpf /sys/kernel/security/lsm 2>/dev/null; then

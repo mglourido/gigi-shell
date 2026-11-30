@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Compila gigishell-notif-respaldo, lo deja en ~/.local/bin y registra su activación D-Bus.
 #
-#   notif-respaldo/instalar.sh            compilar, pasar los tests e instalar
-#   notif-respaldo/instalar.sh --quitar   borrar el binario y la activación (con AGS caído, las
-#                                         notificaciones vuelven a perderse)
+#   notif-respaldo/instalar.sh   compilar, pasar los tests e instalar
 #
 # No hay nada que relanzar: el bus lo arranca solo cuando llega una notificación y AGS no tiene
 # org.freedesktop.Notifications. Con AGS vivo no corre nunca.
@@ -24,15 +22,8 @@ recargar_bus() {
         >/dev/null 2>&1 || echo "Aviso: no se pudo recargar el bus; surtirá efecto en la próxima sesión" >&2
 }
 
-if [[ "${1:-}" == --quitar ]]; then
-    rm -f "$DEST" "$SERVICIO"
-    recargar_bus
-    echo "Quitados $DEST y $SERVICIO"
-    exit 0
-fi
-
 export PATH="$HOME/.cargo/bin:$PATH"
-command -v cargo >/dev/null || { echo "Falta cargo (sudo pacman -S rustup && rustup default stable)" >&2; exit 1; }
+command -v cargo >/dev/null || { echo "Falta cargo: instala Rust con curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh" >&2; exit 1; }
 
 # Fuera del repo; la misma ruta que fija notif-respaldo/.cargo/config.toml.
 export CARGO_TARGET_DIR="$HOME/.cache/gigishell/cargo/notif-respaldo"

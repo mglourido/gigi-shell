@@ -445,6 +445,40 @@ asegurar_ayudante_aur() {
   AYUDANTE_AUR="$eleccion"
 }
 
+# Rust es OBLIGATORIO: los procesos del shell que pasaron a Rust (eventd, almacenamiento,
+# brillo, notif-respaldo, vista-escritorio, transicion-fondo) ya no tienen versión bash o
+# TypeScript de respaldo, así que sin compilarlos el shell queda a medias. Si falta, se
+# instala con el instalador oficial de rustup; si después sigue sin haber, se cancela.
+# (Cuando la distribución traiga Rust como trae gcc para C, esto pasará a ser un paquete
+# más de la lista.)
+#
+# Se comprueba `cargo --version` y no solo `command -v cargo`: el paquete `rustup` de
+# pacman deja el proxy `cargo` sin toolchain, y ese proxy existe pero no compila nada.
+rust_listo() { cargo --version >/dev/null 2>&1; }
+asegurar_rust() {
+  # rustup deja cargo en ~/.cargo/bin, que no siempre está en el PATH de un script no
+  # interactivo; se añade para no dar por ausente algo que sí está.
+  export PATH="$HOME/.cargo/bin:$PATH"
+  if ! rust_listo; then
+    if command -v rustup >/dev/null 2>&1; then
+      info "rustup está instalado pero sin toolchain; instalando la estable (rustup default stable) ..."
+      rustup default stable || true
+    else
+      warn "Rust no está instalado y GiGiShell lo necesita para compilar sus procesos."
+      ((INTERACTIVE || ASSUME_YES)) \
+        || die "Necesito una terminal interactiva para instalar Rust. Instálalo con: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+      local -a opciones=()
+      ((ASSUME_YES)) && opciones=(-s -- -y)
+      info "Instalando Rust con rustup (curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh) ..."
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh "${opciones[@]}" || true
+    fi
+  fi
+  rust_listo \
+    || die "Rust sigue sin estar disponible (cargo no responde); se cancela la instalación del shell. Instálalo y vuelve a ejecutar bash ~/GiGiShell/install.sh"
+  command -v cc >/dev/null 2>&1 \
+    || die "Hay Rust pero no un enlazador (cc); se cancela la instalación del shell. Instala base-devel y vuelve a ejecutar bash ~/GiGiShell/install.sh"
+}
+
 PAQUETES_FALLIDOS=()
 
 # UNA transacción para todo: sincronización, actualización del sistema, repos oficiales y AUR.
@@ -915,6 +949,8 @@ configure_default_shell() {
   fi
 
   command -v git >/dev/null || die "git no está instalado."
+  # Antes de tocar nada del shell (repo, symlinks, /etc): sin Rust no se instala.
+  asegurar_rust
 
   # --- 1. Clonar el repo bare (o reutilizar) ---
   # Migración de instalaciones anteriores, que dejaban el bare en ~/.dotfiles. Ése es el nombre
@@ -1662,73 +1698,43 @@ configure_default_shell() {
     fi
     fi
 
+  # --- Procesos en Rust ---
+    #
+    # Rust y el enlazador ya están garantizados (asegurar_rust). Cada `instalar.sh` corre
+    # `cargo test` y solo instala si pasan. Ninguno tiene ya respaldo en bash ni en
+    # TypeScript: uno que no compile deja su función sin hacer, y sale en el resumen final.
     EVENTD_ESTADO="fallido"
-  # --- Monitor de seguridad en Rust (gigishell-eventd) ---
-    #
-    # Es OPCIONAL a propósito: `oom-monitor.sh` pregunta al binario qué sabe hacer y, si no
-    # existe, corre sus funciones bash de siempre. Por eso este paso nunca instala por su
-    # cuenta la cadena de Rust (~500 MB para compilar un binario de 500 KB): si no hay
-    # `cargo`, lo dice y sigue. Ver docs/rust-migracion.md.
-    #
-    # rustup instalado a mano deja cargo en ~/.cargo/bin, que no siempre está en el PATH de
-    # un script no interactivo; se añade aquí para no dar por ausente algo que sí está.
-    export PATH="$HOME/.cargo/bin:$PATH"
-    if ! command -v cargo >/dev/null 2>&1; then
-    EVENTD_ESTADO="sin-cargo"
-    warn "No hay cargo: el monitor de seguridad seguirá en bash. Instala Rust y vuelve a ejecutar bash ~/GiGiShell/install.sh para compilarlo."
-    elif ! command -v cc >/dev/null 2>&1; then
-    EVENTD_ESTADO="sin-cargo"
-    warn "Hay cargo pero no un enlazador (cc): instala base-devel y vuelve a ejecutar bash ~/GiGiShell/install.sh para compilarlo."
-    else
-    info "Compilando gigishell-eventd (pasa los tests antes de instalar) ..."
-    # `instalar.sh` corre `cargo test` y solo instala si pasan: un binario que no cumple
-    # las reglas del bash es peor que ningún binario, porque el script le cede todo.
-    if bash "$GIGISHELL/eventd/instalar.sh"; then
-      EVENTD_ESTADO="listo"
-    else
-      warn "No se pudo compilar gigishell-eventd; el monitor de seguridad seguirá en bash. Reintento: bash ~/GiGiShell/install.sh"
-    fi
-    # Análisis y limpieza de disco (Ajustes > Almacenamiento). Opcional igual que eventd: sin el
-    # binario, analizar/limpiar-almacenamiento.sh siguen en bash. Mismo cargo y mismo enlazador.
-    info "Compilando gigishell-almacenamiento (pasa los tests antes de instalar) ..."
-    bash "$GIGISHELL/almacenamiento/instalar.sh" \
-      || warn "No se pudo compilar gigishell-almacenamiento; Ajustes > Almacenamiento seguirá en bash. Reintento: bash ~/GiGiShell/almacenamiento/instalar.sh"
-    # Respaldo de las teclas de brillo cuando AGS no corre. Opcional: sin el binario, sin AGS la tecla no hace nada.
-    info "Compilando gigishell-brillo (pasa los tests antes de instalar) ..."
-    bash "$GIGISHELL/brillo/instalar.sh" \
-      || warn "No se pudo compilar gigishell-brillo; sin AGS las teclas de brillo no harán nada. Reintento: bash ~/GiGiShell/brillo/instalar.sh"
-    # Guarda las notificaciones que llegan con AGS caído (lo arranca el bus por activación D-Bus).
-    # Opcional: sin el binario, con AGS caído las notificaciones se pierden, como antes.
-    info "Compilando gigishell-notif-respaldo (pasa los tests antes de instalar) ..."
-    bash "$GIGISHELL/notif-respaldo/instalar.sh" \
-      || warn "No se pudo compilar gigishell-notif-respaldo; con AGS caído las notificaciones se perderán. Reintento: bash ~/GiGiShell/notif-respaldo/instalar.sh"
-    # Vista previa en vivo de los escritorios de la barra. Opcional igual: sin el binario, la
-    # miniatura solo muestra la etiqueta «Escritorio N».
-    info "Compilando gigishell-vista-escritorio (pasa los tests antes de instalar) ..."
-    bash "$GIGISHELL/vista-escritorio/instalar.sh" \
-      || warn "No se pudo compilar gigishell-vista-escritorio; las miniaturas de escritorios no irán en vivo. Reintento: bash ~/GiGiShell/vista-escritorio/instalar.sh"
-    # Transición «contagio» entre fondos. Opcional igual: sin el binario, awww cambia el fondo
-    # con un fundido.
-    info "Compilando gigishell-transicion-fondo (pasa los tests antes de instalar) ..."
-    bash "$GIGISHELL/transicion-fondo/instalar.sh" \
-      || warn "No se pudo compilar gigishell-transicion-fondo; los fondos cambiarán con un fundido. Reintento: bash ~/GiGiShell/transicion-fondo/instalar.sh"
-    fi
+    for binario in eventd almacenamiento brillo notif-respaldo vista-escritorio transicion-fondo; do
+      info "Compilando gigishell-$binario (pasa los tests antes de instalar) ..."
+      if bash "$GIGISHELL/$binario/instalar.sh"; then
+        [[ "$binario" == eventd ]] && EVENTD_ESTADO="listo"
+        continue
+      fi
+      case "$binario" in
+        eventd)           motivo="el monitor de seguridad no correrá" ;;
+        almacenamiento)   motivo="Ajustes > Almacenamiento no podrá analizar ni limpiar" ;;
+        brillo)           motivo="sin AGS las teclas de brillo no harán nada" ;;
+        notif-respaldo)   motivo="con AGS caído las notificaciones se perderán" ;;
+        vista-escritorio) motivo="no habrá miniaturas en vivo de los escritorios" ;;
+        transicion-fondo) motivo="no habrá transiciones animadas entre fondos" ;;
+      esac
+      warn "No se pudo compilar gigishell-$binario: $motivo. Reintento: bash ~/GiGiShell/$binario/instalar.sh"
+    done
 
     GUARDIAN_ESTADO="fallido"
   # --- Protección de archivos (gigishell-guardian) ---
     #
     # Se instala APAGADA: el servicio queda en /etc/systemd/system sin habilitar, y se
     # enciende desde Ajustes > Protección de archivos. Apagada no engancha nada en el
-    # kernel (coste cero). Como eventd, no instala por su cuenta la cadena de Rust ni
-    # clang/bpftool: si faltan, lo dice y sigue. Necesita BPF LSM ('bpf' en
+    # kernel (coste cero). Rust ya está garantizado; clang y bpftool no se instalan por su
+    # cuenta: si faltan, lo dice y sigue. Necesita BPF LSM ('bpf' en
     # /sys/kernel/security/lsm); sin él no se puede usar en este kernel.
     if ! grep -qw bpf /sys/kernel/security/lsm 2>/dev/null; then
     GUARDIAN_ESTADO="sin-bpf"
     warn "El kernel no tiene BPF LSM activo: la protección de archivos no se puede usar en este equipo."
-    elif ! command -v cargo >/dev/null 2>&1 || ! command -v clang >/dev/null 2>&1 \
-      || ! command -v bpftool >/dev/null 2>&1; then
+    elif ! command -v clang >/dev/null 2>&1 || ! command -v bpftool >/dev/null 2>&1; then
     GUARDIAN_ESTADO="sin-herramientas"
-    warn "Faltan cargo, clang o bpftool: no se compila la protección de archivos (sudo pacman -S --needed rustup clang bpf y vuelve a ejecutar bash ~/GiGiShell/install.sh)."
+    warn "Faltan clang o bpftool: no se compila la protección de archivos (${AYUDANTE_AUR:-yay} -S --needed clang bpf y vuelve a ejecutar bash ~/GiGiShell/install.sh)."
     else
     info "Compilando gigishell-guardian (pasa los tests antes de instalar) ..."
     sudo_prime
@@ -2040,9 +2046,9 @@ case "$EVENTD_ESTADO" in
               a ejecutar ~/.config/hypr/scripts/oom-monitor.sh para que lo use.
 EOF
   ;;
-  sin-cargo|fallido) cat <<'EOF'
-  • Seguridad: el monitor sigue en bash (no se compiló gigishell-eventd). Funciona igual;
-              para pasarlo a Rust: bash ~/GiGiShell/install.sh
+  fallido) cat <<'EOF'
+  • Seguridad: no se compiló gigishell-eventd; el monitor de seguridad no correrá.
+              Reintento: bash ~/GiGiShell/eventd/instalar.sh
 EOF
   ;;
 esac
