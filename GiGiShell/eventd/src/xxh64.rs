@@ -98,8 +98,9 @@ impl Xxh64 {
     }
 }
 
-/// Hash de un fichero en el mismo formato que imprime `xxh64sum` (16 hex).
-pub fn fichero(ruta: &std::path::Path) -> Option<String> {
+/// Hash de un fichero. Como número (8 B en memoria); `{:016x}` da el texto de `xxh64sum`.
+/// `None` si no se puede abrir o leer.
+pub fn fichero(ruta: &std::path::Path) -> Option<u64> {
     use std::io::Read;
     let mut f = std::fs::File::open(ruta).ok()?;
     let mut h = Xxh64::default();
@@ -111,7 +112,7 @@ pub fn fichero(ruta: &std::path::Path) -> Option<String> {
         }
         h.update(&buf[..n]);
     }
-    Some(format!("{:016x}", h.digest()))
+    Some(h.digest())
 }
 
 #[cfg(test)]
@@ -145,6 +146,6 @@ mod tests {
     fn igual_que_xxh64sum() {
         let Ok(o) = std::process::Command::new("xxh64sum").arg("Cargo.toml").output() else { return };
         let esperado = String::from_utf8_lossy(&o.stdout).split_whitespace().next().unwrap_or("").to_string();
-        assert_eq!(fichero(std::path::Path::new("Cargo.toml")).unwrap(), esperado);
+        assert_eq!(format!("{:016x}", fichero(std::path::Path::new("Cargo.toml")).unwrap()), esperado);
     }
 }

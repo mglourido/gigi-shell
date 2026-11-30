@@ -43,11 +43,87 @@ const RED_LARGA: Duration = Duration::from_secs(3600);
 const REVISION_PAUSA: Duration = Duration::from_secs(30);
 /// Tiempo mínimo con la pausa levantada antes de retomar el análisis.
 const CALMA_PAUSA: Duration = Duration::from_secs(15);
+/// Enlazar descargas: con una descarga aún en curso, lo ya listo espera para ir en el mismo
+/// `clamscan` (cada uno carga la base entera: ~1 GB de RAM y ~5 s de CPU, medido). Sin
+/// sondear: el fin de la descarga (renombrar el temporal) despierta por inotify; esto es
+/// solo la revisión por si se para sin renombrar, y el tope para no retrasar lo listo.
+const SEGUIMIENTO: Duration = Duration::from_secs(15);
+const ENLACE_TOPE: Duration = Duration::from_secs(45);
 const CLAM_TOPE: u64 = 2_147_483_647;
 const GIB: f64 = 1_073_741_824.0;
 const CAP_LISTA: usize = 300;
 
 // ── Utilidades puras (con tests) ──────────────────────────────────────────────
+
+/// `mtime|tamaño` de un fichero: lo que dice si cambió. 16 B sin asignación (antes, un
+/// `String` por fichero en el índice y otro por fichero en cada barrido).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Firma {
+    mtime: i64,
+    tam: u64,
+}
+
+impl Firma {
+    fn de(m: &fs::Metadata) -> Self {
+        Firma { mtime: m.mtime(), tam: m.size() }
+    }
+
+    /// `"mtime|tamaño"`, el formato del índice en disco.
+    fn leer(m: &[u8], s: &[u8]) -> Option<Self> {
+        Some(Firma { mtime: std::str::from_utf8(m).ok()?.parse().ok()?, tam: std::str::from_utf8(s).ok()?.parse().ok()? })
+    }
+
+    /// Segundos desde la última escritura (negativo: mtime en el futuro).
+    fn edad(&self, ahora: i64) -> i64 {
+        ahora - self.mtime
+    }
+}
+
+/// Ruta como texto JSON. Una ruta no UTF-8 va en hex (`rutaHex`): convertida a texto
+/// perdería bytes y dejaría de existir (ver la cabecera).
+fn ruta_a_json(p: &Path) -> (&'static str, String) {
+    match p.to_str() {
+        Some(s) => ("ruta", s.to_string()),
+        None => ("rutaHex", ruta_bytes(p).iter().map(|b| format!("{b:02x}")).collect()),
+    }
+}
+
+fn ruta_de_json(v: &serde_json::Value) -> Option<PathBuf> {
+    if let Some(s) = v.get("ruta").and_then(|x| x.as_str()) {
+        return Some(PathBuf::from(s));
+    }
+    let h = v.get("rutaHex")?.as_str()?;
+    if h.len() % 2 != 0 {
+        return None;
+    }
+    let b: Option<Vec<u8>> = (0..h.len()).step_by(2).map(|i| u8::from_str_radix(h.get(i..i + 2)?, 16).ok()).collect();
+    Some(PathBuf::from(OsString::from_vec(b?)))
+}
+
+/// Contadores de reintentos → JSON de `download-reintentos.json`.
+pub fn fallos_a_json(fallos: &HashMap<PathBuf, (Firma, u32)>) -> serde_json::Value {
+    let archivos: Vec<serde_json::Value> = fallos
+        .iter()
+        .map(|(f, (sig, n))| {
+            let (clave, ruta) = ruta_a_json(f);
+            serde_json::json!({ clave: ruta, "mtime": sig.mtime, "tamano": sig.tam, "fallos": n })
+        })
+        .collect();
+    serde_json::json!({ "version": 1, "archivos": archivos })
+}
+
+/// Inverso de `fallos_a_json`. Una entrada ilegible se descarta (cuenta de cero).
+pub fn fallos_de_json(v: &serde_json::Value) -> HashMap<PathBuf, (Firma, u32)> {
+    let Some(archivos) = v.get("archivos").and_then(|a| a.as_array()) else { return HashMap::new() };
+    archivos
+        .iter()
+        .filter_map(|e| {
+            let sig = Firma { mtime: e.get("mtime")?.as_i64()?, tam: e.get("tamano")?.as_u64()? };
+            let n = u32::try_from(e.get("fallos")?.as_u64()?).ok()?;
+            Some((ruta_de_json(e)?, (sig, n)))
+        })
+        .collect()
+}
 
 fn termina_en_ci(p: &Path, sufijos: &[&str]) -> bool {
     let b = p.as_os_str().as_bytes().to_ascii_lowercase();
@@ -145,6 +221,8 @@ pub struct AjustesDl {
     pub reintentos: u32,
     /// Avisar cuando un fichero agota los reintentos y queda sin analizar.
     pub avisar_sin_analizar: bool,
+    /// Enlazar descargas simultáneas en un solo análisis (ver `ENLACE_TOPE`).
+    pub enlazar: bool,
 }
 
 pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
@@ -167,6 +245,7 @@ pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
             0
         },
         avisar_sin_analizar: b("dlNotifyUnscanned", true),
+        enlazar: b("dlLinkDownloads", true),
     }
 }
 
@@ -257,21 +336,25 @@ struct Escaner {
     dir: PathBuf,
     clam: Vec<String>,
     prioridad_baja: Vec<String>,
-    idx: HashMap<PathBuf, String>,
-    analizados: HashSet<String>,
-    avisados: HashMap<PathBuf, String>,
+    idx: HashMap<PathBuf, Firma>,
+    analizados: HashSet<u64>,
+    avisados: HashMap<PathBuf, Firma>,
     sembrado: bool,
     avisado_motor: bool,
-    /// Fallos por fichero (firma mtime|tamaño, intentos fallidos). Solo en memoria y solo
-    /// mientras haya reintentos pendientes: se libera al analizarse, al agotarlos, al
-    /// cambiar el fichero o al desaparecer.
-    fallos: HashMap<PathBuf, (String, u32)>,
+    /// Fallos por fichero (firma, intentos fallidos), solo mientras haya reintentos
+    /// pendientes: se libera al analizarse, al agotarlos, al cambiar el fichero o al
+    /// desaparecer. Persiste en `fallos_file` para que reiniciar el daemon no los regale.
+    fallos: HashMap<PathBuf, (Firma, u32)>,
+    fallos_sucios: bool,
     /// Hubo una pausa y aún no se ha retomado el trabajo.
     tras_pausa: bool,
     /// Primera vez que se vio la pausa levantada; se retoma cuando lleva CALMA_PAUSA así.
     libre_desde: Option<Instant>,
+    /// Desde cuándo espera lo listo a que acabe otra descarga (ver `ENLACE_TOPE`).
+    enlace_desde: Option<Instant>,
     idx_file: PathBuf,
     hash_file: PathBuf,
+    fallos_file: PathBuf,
     lista_file: PathBuf,
     cfg: Config,
 }
@@ -299,16 +382,35 @@ fn segundos_epoch() -> u64 {
     SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-fn firma(p: &Path) -> Option<String> {
-    let m = fs::symlink_metadata(p).ok()?;
-    Some(format!("{}|{}", m.mtime(), m.size()))
+fn firma(p: &Path) -> Option<Firma> {
+    fs::symlink_metadata(p).ok().map(|m| Firma::de(&m))
+}
+
+/// `download-hashes`: un XXH64 en hex por línea. Lo ilegible se ignora.
+fn leer_hashes(p: &Path) -> HashSet<u64> {
+    let mut s: HashSet<u64> = fs::read_to_string(p)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| u64::from_str_radix(l.trim(), 16).ok())
+        .collect();
+    s.shrink_to_fit();
+    s
+}
+
+/// Devuelve al sistema lo que el barrido dejó libre: el recorrido materializa todo el
+/// árbol (~22 000 rutas aquí) y glibc se queda esas páginas en la arena del hilo.
+fn devolver_memoria() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    unsafe {
+        libc::malloc_trim(0);
+    }
 }
 
 /// `find DIR -type f -printf '%T@|%s|%p'`: ficheros regulares, sin seguir enlaces.
 /// Devuelve también los directorios, para reponer los watches. ITERATIVO a propósito:
 /// con recursión, un árbol absurdamente profundo desbordaría la pila del hilo y
 /// (con `panic = "abort"`) se llevaría el proceso entero.
-fn recorrer(raiz: &Path, ficheros: &mut Vec<(PathBuf, String)>, dirs: &mut Vec<PathBuf>) {
+fn recorrer(raiz: &Path, ficheros: &mut Vec<(PathBuf, Firma)>, dirs: &mut Vec<PathBuf>) {
     let mut pila = vec![raiz.to_path_buf()];
     while let Some(dir) = pila.pop() {
         let Ok(rd) = fs::read_dir(&dir) else { continue };
@@ -318,14 +420,15 @@ fn recorrer(raiz: &Path, ficheros: &mut Vec<(PathBuf, String)>, dirs: &mut Vec<P
             if m.is_dir() {
                 pila.push(e.path());
             } else if m.is_file() {
-                ficheros.push((e.path(), format!("{}|{}", m.mtime(), m.size())));
+                ficheros.push((e.path(), Firma::de(&m)));
             }
         }
     }
 }
 
-/// Hashea en un hilo de prioridad mínima (CPU nice 19 + E/S idle).
-fn hashear_en_segundo_plano(rutas: Vec<PathBuf>) -> HashMap<PathBuf, String> {
+/// Hashea en un hilo de prioridad mínima (CPU nice 19 + E/S idle). Una ruta sin hash no
+/// se pudo leer. `None` = no hubo hilo, así que no se sabe nada de ninguna.
+fn hashear_en_segundo_plano(rutas: Vec<PathBuf>) -> Option<HashMap<PathBuf, u64>> {
     let trabajo = move || {
         unsafe {
             let tid = libc::gettid() as libc::id_t;
@@ -341,11 +444,8 @@ fn hashear_en_segundo_plano(rutas: Vec<PathBuf>) -> HashMap<PathBuf, String> {
             })
             .collect()
     };
-    match std::thread::Builder::new().spawn(trabajo) {
-        Ok(h) => h.join().unwrap_or_default(),
-        // Sin hilo no hay hash: el lote se analiza entero, que es lo seguro.
-        Err(_) => HashMap::new(),
-    }
+    // Sin hilo no hay hash: el lote se analiza entero, que es lo seguro.
+    std::thread::Builder::new().spawn(trabajo).ok()?.join().ok()
 }
 
 fn ruta_bytes(p: &Path) -> &[u8] {
@@ -412,18 +512,16 @@ impl Escaner {
         for l in fs::read(&idx_file).unwrap_or_default().split(|&b| b == b'\n') {
             let mut p = l.splitn(3, |&b| b == b'|');
             if let (Some(m), Some(s), Some(f)) = (p.next(), p.next(), p.next()) {
-                if !f.is_empty() {
-                    let sig = format!("{}|{}", String::from_utf8_lossy(m), String::from_utf8_lossy(s));
+                // Una firma ilegible se descarta: el fichero se vuelve a mirar.
+                if let Some(sig) = Firma::leer(m, s).filter(|_| !f.is_empty()) {
                     idx.insert(PathBuf::from(OsString::from_vec(f.to_vec())), sig);
                 }
             }
         }
-        let analizados = fs::read_to_string(&hash_file)
-            .unwrap_or_default()
-            .lines()
-            .filter(|l| !l.is_empty())
-            .map(String::from)
-            .collect();
+        idx.shrink_to_fit();
+        let analizados = leer_hashes(&hash_file);
+        let fallos_file = cache.join("download-reintentos.json");
+        let fallos = if persistir { fallos_de_json(&leer_json(&fallos_file)) } else { HashMap::new() };
         Escaner {
             salida,
             persistir,
@@ -435,11 +533,14 @@ impl Escaner {
             avisados: HashMap::new(),
             sembrado,
             avisado_motor: false,
-            fallos: HashMap::new(),
+            fallos,
+            fallos_sucios: false,
             tras_pausa: false,
             libre_desde: None,
+            enlace_desde: None,
             idx_file,
             hash_file,
+            fallos_file,
             lista_file: privado.join(format!("gigishell-eventd-lote.{}", std::process::id())),
             cfg: Config::new(h.join(".config/gigishell/security.json")),
         }
@@ -463,6 +564,7 @@ impl Escaner {
             // recoge al levantarse la pausa sin esperar a un evento nuevo.
             self.tras_pausa = true;
             self.libre_desde = None;
+            self.enlace_desde = None;
             return (dirs, Some(REVISION_PAUSA));
         }
         if self.tras_pausa {
@@ -487,42 +589,45 @@ impl Escaner {
             todos.iter().filter(|(f, _)| es_temporal(f)).map(|(f, _)| sin_extension(f)).collect();
         // Lo que cuenta como "presente" para podar el índice son los ficheros
         // sin temporal: ni los temporales ni el final cuyo temporal sigue ahí.
-        let considerados: Vec<&(PathBuf, String)> =
+        let considerados: Vec<&(PathBuf, Firma)> =
             todos.iter().filter(|(f, _)| !es_temporal(f) && !bases_temp.contains(f)).collect();
         let presentes: HashSet<&PathBuf> = considerados.iter().map(|(f, _)| f).collect();
-        let ahora = segundos_epoch();
+        let ahora = segundos_epoch() as i64;
+        let settle = SETTLE as i64;
         let mut cambiado = false;
+        // ¿Hay algo aún escribiéndose? Un temporal con escritura reciente es una descarga en
+        // curso; uno quieto (pausada, abortada) no retiene nada.
+        let mut en_curso = todos.iter().any(|(f, s)| es_temporal(f) && (0..settle).contains(&s.edad(ahora)));
 
         // ── Fase A.2: clasificar ───────────────────────────────────────────────
         let mut a_hashear = vec![];
         let mut grandes = vec![];
         let mut ejecutables = vec![];
-        for (f, sig) in &considerados {
-            let (mtime, sz) = sig
-                .split_once('|')
-                .map(|(m, s)| (m.parse::<u64>().unwrap_or(0), s.parse::<u64>().unwrap_or(0)))
-                .unwrap_or((0, 0));
-            if self.idx.get(f) == Some(sig) {
+        for (f, sig) in considerados.iter().map(|e| (&e.0, e.1)) {
+            if self.idx.get(f) == Some(&sig) {
                 continue; // sin cambios
             }
-            if mtime > ahora {
+            let edad = sig.edad(ahora);
+            if edad < 0 {
                 // mtime en el futuro (reloj desajustado, extraído con fechas raras): no
                 // asienta nunca por edad; se reintenta al ritmo lento.
                 pendiente(RED_SEGURIDAD);
                 continue;
             }
-            if ahora - mtime < SETTLE {
+            if edad < settle {
                 // Aún escribiéndose. El debounce (3 s) es más corto que SETTLE, así que
                 // una descarga recién cerrada cae SIEMPRE aquí y no llega otro evento:
                 // se vuelve justo cuando asienta.
-                pendiente(Duration::from_secs(SETTLE - (ahora - mtime) + 1));
+                pendiente(Duration::from_secs((settle - edad) as u64 + 1));
+                en_curso = true;
                 continue;
             }
+            let sz = sig.tam;
             let lanzable = || self.sembrado && es_lanzable(f);
             if !self.clam.is_empty() && sz > 0 && sz < clam_max {
                 a_hashear.push(f.clone());
             } else if !self.clam.is_empty() && sz >= clam_max {
-                self.idx.insert(f.clone(), sig.clone());
+                self.idx.insert(f.clone(), sig);
                 cambiado = true;
                 if self.sembrado {
                     grandes.push((f.clone(), sz));
@@ -531,21 +636,44 @@ impl Escaner {
                     ejecutables.push(f.clone());
                 }
             } else {
-                self.idx.insert(f.clone(), sig.clone());
+                self.idx.insert(f.clone(), sig);
                 cambiado = true;
                 if lanzable() {
                     ejecutables.push(f.clone());
                 }
             }
         }
-        let firmas: HashMap<&PathBuf, &String> = considerados.iter().map(|(f, s)| (f, s)).collect();
-        let hashes = hashear_en_segundo_plano(a_hashear.clone());
+
+        // Enlazar: lo listo espera a la descarga en curso para compartir un `clamscan`.
+        // Antes de hashear, para no rehashear en cada revisión. El fin de la descarga
+        // despierta por inotify; SEGUIMIENTO solo cubre una que se pare sin terminar.
+        if ajustes.enlazar && !a_hashear.is_empty() && en_curso {
+            let espera = self.enlace_desde.get_or_insert_with(Instant::now).elapsed();
+            if espera < ENLACE_TOPE {
+                pendiente(SEGUIMIENTO.min(ENLACE_TOPE - espera));
+                a_hashear.clear();
+            }
+        }
+        if !a_hashear.is_empty() {
+            self.enlace_desde = None;
+        }
+
+        let firmas: HashMap<&PathBuf, Firma> = considerados.iter().map(|(f, s)| (f, *s)).collect();
+        let hashes = if a_hashear.is_empty() { Some(HashMap::new()) } else { hashear_en_segundo_plano(a_hashear.clone()) };
         let mut lote = vec![];
+        let mut ilegibles = vec![];
         for f in a_hashear {
-            let sig = firmas.get(&f).map(|s| s.to_string()).unwrap_or_default();
-            if hashes.get(&f).is_some_and(|h| self.analizados.contains(h)) {
+            let Some(&sig) = firmas.get(&f) else { continue };
+            let hash = hashes.as_ref().map(|h| h.get(&f));
+            if hash.flatten().is_some_and(|h| self.analizados.contains(h)) {
                 self.idx.insert(f, sig); // contenido ya analizado: marcar y saltar
                 cambiado = true;
+                continue;
+            }
+            if hash == Some(None) {
+                // No se pudo leer para el hash: clamscan, que corre como el mismo usuario,
+                // tampoco podrá. Cuenta como fallo sin cargar la base (~1 GB, ~5 s).
+                ilegibles.push(f);
                 continue;
             }
             // Un aviso por fichero y proceso: con el motor roto no se marca idx y sin
@@ -558,50 +686,40 @@ impl Escaner {
         }
 
         // Podar lo que ya no existe (o que vuelve a tener su temporal al lado).
-        let antes = self.idx.len();
+        let antes = (self.idx.len(), self.fallos.len());
         self.idx.retain(|f, _| presentes.contains(f));
         self.fallos.retain(|f, _| presentes.contains(f));
-        cambiado |= self.idx.len() != antes;
+        cambiado |= self.idx.len() != antes.0;
+        self.fallos_sucios |= self.fallos.len() != antes.1;
 
         self.avisar_grandes(&grandes);
         self.avisar_ejecutables(&ejecutables);
+
+        let mut agotados = vec![];
+        if !ilegibles.is_empty() {
+            log(&format!("descargas: {} archivo(s) no se pueden leer; no se lanza el antivirus para ellos", ilegibles.len()));
+            let (a, quedan) = self.contar_fallos(&ilegibles, ajustes.reintentos);
+            agotados.extend(a);
+            if quedan {
+                pendiente(RED_SEGURIDAD);
+            }
+        }
 
         // ── Fase B: UN clamscan por lote, interrumpible ─────────────────────────
         let lote: Vec<PathBuf> = lote.into_iter().filter(|f| f.is_file()).collect();
         if !lote.is_empty() {
             let Analisis { hechos, detecciones, culpa_del_fichero } = self.analizar(&lote, &ajustes);
             for f in &hechos {
-                self.fallos.remove(f);
+                self.fallos_sucios |= self.fallos.remove(f).is_some();
             }
-            let mut agotados = vec![];
+            let mut agotados_lote = 0;
             if culpa_del_fichero {
-                for f in lote.iter().filter(|f| !hechos.contains(*f)) {
-                    let Some(sig) = firma(f) else {
-                        self.fallos.remove(f); // ya no existe
-                        continue;
-                    };
-                    let e = self.fallos.entry(f.clone()).or_insert_with(|| (sig.clone(), 0));
-                    if e.0 != sig {
-                        *e = (sig.clone(), 0); // ha cambiado: es otro fichero, cuenta de cero
-                    }
-                    e.1 += 1;
-                    // El primer intento no es un reintento: falla `reintentos + 1` veces.
-                    if e.1 > ajustes.reintentos {
-                        // Se marca SOLO en el índice (mtime|tamaño), nunca su hash: si el
-                        // fichero cambia, vuelve a analizarse; y ese contenido no queda
-                        // sellado como limpio para otra copia.
-                        self.fallos.remove(f);
-                        self.idx.insert(f.clone(), sig);
-                        cambiado = true;
-                        agotados.push(f.clone());
-                        log(&format!("descargas: {} agotó los reintentos; queda marcado sin analizar", nombre_de(f)));
-                    }
-                }
+                let fallidos: Vec<PathBuf> = lote.iter().filter(|f| !hechos.contains(*f)).cloned().collect();
+                let (a, _) = self.contar_fallos(&fallidos, ajustes.reintentos);
+                agotados_lote = a.len();
+                agotados.extend(a);
             }
-            if ajustes.avisar_sin_analizar {
-                self.avisar_sin_analizar(&agotados);
-            }
-            if hechos.len() + agotados.len() < lote.len() {
+            if hechos.len() + agotados_lote < lote.len() {
                 // Cortado por una pausa → se retoma tras la calma; motor roto → ritmo lento.
                 if pausado(&ajustes) {
                     self.tras_pausa = true;
@@ -630,10 +748,9 @@ impl Escaner {
                     let Some(sig) = firma(f) else { continue };
                     self.idx.insert(f.clone(), sig);
                     cambiado = true;
-                    if let Some(h) = hashes.get(f) {
-                        if self.analizados.insert(h.clone()) {
-                            nuevos.push_str(h);
-                            nuevos.push('\n');
+                    if let Some(&h) = hashes.as_ref().and_then(|m| m.get(f)) {
+                        if self.analizados.insert(h) {
+                            nuevos.push_str(&format!("{h:016x}\n"));
                         }
                     }
                 }
@@ -647,12 +764,67 @@ impl Escaner {
             }
         }
 
+        cambiado |= !agotados.is_empty();
+        if ajustes.avisar_sin_analizar {
+            self.avisar_sin_analizar(&agotados);
+        }
         if cambiado {
             self.guardar_indice();
+        }
+        if self.fallos_sucios {
+            self.guardar_fallos();
         }
         self.valvula_hashes();
         self.sembrado = true;
         (dirs, reintento)
+    }
+
+    /// Apunta un intento fallido a cada fichero. Devuelve los que agotaron los reintentos
+    /// (ya marcados en el índice) y si queda alguno por reintentar.
+    fn contar_fallos(&mut self, fallidos: &[PathBuf], reintentos: u32) -> (Vec<PathBuf>, bool) {
+        let mut agotados = vec![];
+        let mut quedan = false;
+        for f in fallidos {
+            self.fallos_sucios = true;
+            let Some(sig) = firma(f) else {
+                self.fallos.remove(f); // ya no existe
+                continue;
+            };
+            let e = self.fallos.entry(f.clone()).or_insert((sig, 0));
+            if e.0 != sig {
+                *e = (sig, 0); // ha cambiado: es otro fichero, cuenta de cero
+            }
+            e.1 += 1;
+            // El primer intento no es un reintento: falla `reintentos + 1` veces.
+            if e.1 > reintentos {
+                // Se marca SOLO en el índice (mtime|tamaño), nunca su hash: si el fichero
+                // cambia, vuelve a analizarse; y ese contenido no queda sellado como
+                // limpio para otra copia.
+                self.fallos.remove(f);
+                self.idx.insert(f.clone(), sig);
+                agotados.push(f.clone());
+                log(&format!("descargas: {} agotó los reintentos; queda marcado sin analizar", nombre_de(f)));
+            } else {
+                quedan = true;
+            }
+        }
+        (agotados, quedan)
+    }
+
+    /// `download-reintentos.json`. Sin contadores no queda fichero: borrarlo es el estado vacío.
+    fn guardar_fallos(&mut self) {
+        self.fallos_sucios = false;
+        if !self.persistir {
+            return;
+        }
+        if self.fallos.is_empty() {
+            let _ = fs::remove_file(&self.fallos_file);
+            return;
+        }
+        let tmp = self.fallos_file.with_extension("tmp");
+        if fs::write(&tmp, fallos_a_json(&self.fallos).to_string()).is_ok() {
+            let _ = fs::rename(&tmp, &self.fallos_file);
+        }
     }
 
     /// Analiza el lote. Ver `Analisis`.
@@ -872,8 +1044,7 @@ impl Escaner {
         }
         let mut s: Vec<u8> = Vec::new();
         for (f, sig) in &self.idx {
-            s.extend_from_slice(sig.as_bytes());
-            s.push(b'|');
+            s.extend_from_slice(format!("{}|{}|", sig.mtime, sig.tam).as_bytes());
             s.extend_from_slice(ruta_bytes(f));
             s.push(b'\n');
         }
@@ -894,7 +1065,7 @@ impl Escaner {
         let ultimas = &lineas[lineas.len().saturating_sub(100)..];
         let tmp = self.hash_file.with_extension("tmp");
         if fs::write(&tmp, ultimas.join("\n") + "\n").is_ok() && fs::rename(&tmp, &self.hash_file).is_ok() {
-            self.analizados = ultimas.iter().map(|s| s.to_string()).collect();
+            self.analizados = ultimas.iter().filter_map(|s| u64::from_str_radix(s.trim(), 16).ok()).collect();
         }
     }
 }
@@ -958,11 +1129,13 @@ pub fn correr(salida: Salida) {
     let mut e = Escaner::nuevo(salida, dir.clone());
     let despertador = Despertador::nuevo();
     let (mut dirs, mut reintento) = e.barrer();
+    devolver_memoria();
     let Some(d) = despertador else {
         // Sin inotify: sondeo clásico de 30 s.
         loop {
             std::thread::sleep(Duration::from_secs(30));
             e.barrer();
+            devolver_memoria();
         }
     };
     // Barrer es la parte cara (recorre y hace stat de TODO el árbol): solo se barre si
@@ -985,6 +1158,7 @@ pub fn correr(salida: Salida) {
             while d.esperar(DEBOUNCE) && t0.elapsed() < DEBOUNCE_TOPE {}
         }
         (dirs, reintento) = e.barrer();
+        devolver_memoria();
     }
 }
 
@@ -1065,8 +1239,9 @@ mod tests {
         let a = ajustes_de(&v("{}"));
         assert_eq!(a, AjustesDl {
             pausa_ahorro: true, pausa_bateria: false, pausa_juego: true, max_bytes: GIB as u64,
-            reintentos: 1, avisar_sin_analizar: true,
+            reintentos: 1, avisar_sin_analizar: true, enlazar: true,
         });
+        assert!(!ajustes_de(&v(r#"{"dlLinkDownloads": false}"#)).enlazar);
         assert_eq!(ajustes_de(&v(r#"{"dlMaxRetries": 3}"#)).reintentos, 3);
         assert_eq!(ajustes_de(&v(r#"{"dlMaxRetries": 0}"#)).reintentos, 0);
         assert_eq!(ajustes_de(&v(r#"{"dlMaxRetries": 3, "dlRetryEnabled": false}"#)).reintentos, 0);
@@ -1079,6 +1254,24 @@ mod tests {
         // Basura → valores por defecto (juego activada).
         assert!(ajustes_de(&v(r#"{"dlPauseWhileGaming": "no"}"#)).pausa_juego);
         assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 0}"#)).max_bytes, GIB as u64);
+    }
+
+    #[test]
+    fn reintentos_en_json_ida_y_vuelta() {
+        let mut fallos = HashMap::new();
+        fallos.insert(p("/d/normal: con raro|.zip"), (Firma { mtime: 1_700_000_000, tam: 42 }, 1));
+        let latin1 = PathBuf::from(OsString::from_vec(b"/d/Instalaci\xf3n.exe".to_vec()));
+        fallos.insert(latin1.clone(), (Firma { mtime: -5, tam: 0 }, 3));
+        let texto = fallos_a_json(&fallos).to_string();
+        let v: serde_json::Value = serde_json::from_str(&texto).unwrap();
+        assert_eq!(fallos_de_json(&v), fallos);
+        assert!(texto.contains("rutaHex"), "lo no UTF-8 va en hex");
+        // Basura y entradas a medias → se descartan sin romper.
+        let v: serde_json::Value = serde_json::from_str(r#"{"archivos":[{"ruta":"/x","mtime":1},{"rutaHex":"zz","mtime":1,"tamano":1,"fallos":1}]}"#).unwrap();
+        assert!(fallos_de_json(&v).is_empty());
+        assert!(fallos_de_json(&serde_json::Value::Null).is_empty());
+        assert_eq!(Firma::leer(b"12", b"34"), Some(Firma { mtime: 12, tam: 34 }));
+        assert_eq!(Firma::leer(b"x", b"34"), None);
     }
 
     #[test]

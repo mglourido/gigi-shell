@@ -133,6 +133,10 @@
       "placeholder": "1",
       "guardar": "Guardar"
     },
+    "enlazar": {
+      "titulo": "Analizar juntas las descargas simultáneas",
+      "descripcion": "Si otra descarga sigue en curso, lo ya descargado la espera (hasta 45 s) para analizarse en una sola pasada. Cada análisis carga entera la base de firmas (~1 GB de RAM)."
+    },
     "escaneoForzado": {
       "boton": "Escanear Descargas ahora",
       "descripcion": "El escaneo manual ignora las pausas y el límite automático."
