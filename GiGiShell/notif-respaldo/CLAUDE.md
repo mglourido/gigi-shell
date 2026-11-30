@@ -47,7 +47,7 @@ nada y no suena: con AGS caído no hay pantalla donde verlas, así que tampoco d
   `/usr/share`, así que con dos `.service` para el mismo nombre gana este. No se ha probado con
   dunst instalado; enmascarar el rival (`docs/SETUP.md` §2) sigue siendo lo correcto.
 - Instalar: `notif-respaldo/instalar.sh` (pasa los tests y recarga el bus con `ReloadConfig`).
-  `--quitar` borra binario y `.service`. Sin el binario, con AGS caído las notificaciones se pierden.
+  Sin el binario, con AGS caído las notificaciones se pierden.
 - Probar: `ags quit`, varios `notify-send` (`busctl --user status org.freedesktop.Notifications`
   debe dar `Comm=gigishell-notif`), mirar el fichero y luego `ags run ~/.config/ags/`: el respaldo
   sale en cuanto aparece AGS, y unos 4 s después las notificaciones están en el panel, sin popup.

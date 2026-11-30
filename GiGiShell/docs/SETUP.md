@@ -14,6 +14,9 @@ El instalador se encarga de:
   pregunta cuál quieres (yay por defecto) y lo instala desde AUR. Sin ayudante no continúa;
 - actualizar el sistema e instalar las dependencias en una sola transacción
   `yay|paru -Syu --needed`, que no reinstala lo que ya está al día;
+- exigir Rust: si `cargo` no responde, lanza el instalador oficial de rustup
+  (`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`); si después sigue sin
+  haberlo, cancela la instalación del shell. Con Rust compila los procesos `gigishell-*`;
 - instalar Hyprland, AGS/Astal y las herramientas del escritorio;
 - descargar la rama `main` mediante el repositorio bare `~/.gigishell` (alias `gigishell`).
   Es la rama predeterminada; puede cambiarse con `GIGISHELL_BRANCH`;

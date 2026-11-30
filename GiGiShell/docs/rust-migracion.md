@@ -15,8 +15,10 @@ lenguaje correcto para orquestar programas.
 
 - Crate en `eventd/` (raíz de GiGiShell, sin symlink: no es config). Binario en
   `~/.local/bin/gigishell-eventd`, instalado con `eventd/instalar.sh` o con el paso del
-  instalador `bash install.sh`. El paso **no instala Rust por su cuenta** (~500 MB
-  de cadena para un binario de 500 KB): sin `cargo` avisa y el monitor sigue en bash.
+  instalador `bash install.sh`. **Rust es obligatorio** para instalar el shell: sin `cargo`
+  el instalador lanza el instalador oficial de rustup (`curl … https://sh.rustup.rs | sh`) y,
+  si sigue sin haberlo, cancela la instalación (`asegurar_rust`). Ya no hay paso «sin cargo,
+  sigue en bash». (Los respaldos en bash/TypeScript del propio shell se retiran aparte.)
 - `bin/preflight.sh --installed` avisa si el binario falta y, sobre todo, si es **más viejo que
   `eventd/src`**: el script le cede todo, así que un binario sin recompilar tras cambiar una regla
   seguiría aplicando la vieja sin ningún síntoma.

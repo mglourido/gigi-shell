@@ -279,7 +279,7 @@ if [[ "$mode" == "--installed" ]]; then
   if [[ ! -x "$eventd_bin" ]]; then
     warn "gigishell-eventd no instalado: el monitor de seguridad corre en bash (bash ~/GiGiShell/install.sh)"
   elif ! "$eventd_bin" --modulos >/dev/null 2>&1; then
-    fail "gigishell-eventd no arranca (--modulos falla): recompila con $GIGISHELL/eventd/instalar.sh o quítalo con --quitar"
+    fail "gigishell-eventd no arranca (--modulos falla): recompila con $GIGISHELL/eventd/instalar.sh"
   elif [[ -n "$(find "$GIGISHELL/eventd/src" "$GIGISHELL/eventd/Cargo.toml" -newer "$eventd_bin" -print -quit 2>/dev/null)" ]]; then
     warn "gigishell-eventd es más viejo que su código: recompila con $GIGISHELL/eventd/instalar.sh"
   else
@@ -292,7 +292,7 @@ if [[ "$mode" == "--installed" ]]; then
   if [[ ! -x "$alm_bin" ]]; then
     warn "gigishell-almacenamiento no instalado: Ajustes > Almacenamiento usa el respaldo bash (bash $GIGISHELL/almacenamiento/instalar.sh)"
   elif ! "$alm_bin" --version >/dev/null 2>&1; then
-    fail "gigishell-almacenamiento no arranca: recompila con $GIGISHELL/almacenamiento/instalar.sh o quítalo con --quitar"
+    fail "gigishell-almacenamiento no arranca: recompila con $GIGISHELL/almacenamiento/instalar.sh"
   elif [[ -n "$(find "$GIGISHELL/almacenamiento/src" "$GIGISHELL/almacenamiento/Cargo.toml" -newer "$alm_bin" -print -quit 2>/dev/null)" ]]; then
     warn "gigishell-almacenamiento es más viejo que su código: recompila con $GIGISHELL/almacenamiento/instalar.sh"
   else
@@ -319,7 +319,7 @@ if [[ "$mode" == "--installed" ]]; then
   if [[ ! -x "$bri_bin" ]]; then
     warn "gigishell-brillo no instalado: sin AGS las teclas de brillo no hacen nada (bash $GIGISHELL/brillo/instalar.sh)"
   elif ! bri_const=$("$bri_bin" --constantes 2>/dev/null); then
-    fail "gigishell-brillo no arranca: recompila con $GIGISHELL/brillo/instalar.sh o quítalo con --quitar"
+    fail "gigishell-brillo no arranca: recompila con $GIGISHELL/brillo/instalar.sh"
   elif [[ -n "$(find "$GIGISHELL/brillo/src" "$GIGISHELL/brillo/Cargo.toml" -newer "$bri_bin" -print -quit 2>/dev/null)" ]]; then
     warn "gigishell-brillo es más viejo que su código: recompila con $GIGISHELL/brillo/instalar.sh"
   else
@@ -344,7 +344,7 @@ if [[ "$mode" == "--installed" ]]; then
     if [[ $vista_rc -eq 3 ]]; then
       warn "el compositor no ofrece hyprland_workspace_image_capture_source_v1 (Hyprland < 0.57): las miniaturas de escritorios no van en vivo"
     elif [[ $vista_rc -ne 0 && ( $vista_rc -ne 1 || -n "${WAYLAND_DISPLAY:-}" ) ]]; then
-      fail "gigishell-vista-escritorio no arranca: recompila con $GIGISHELL/vista-escritorio/instalar.sh o quítalo con --quitar"
+      fail "gigishell-vista-escritorio no arranca: recompila con $GIGISHELL/vista-escritorio/instalar.sh"
     elif [[ -n "$(find "$GIGISHELL/vista-escritorio/src" "$GIGISHELL/vista-escritorio/Cargo.toml" -newer "$vista_bin" -print -quit 2>/dev/null)" ]]; then
       warn "gigishell-vista-escritorio es más viejo que su código: recompila con $GIGISHELL/vista-escritorio/instalar.sh"
     else
@@ -363,7 +363,7 @@ if [[ "$mode" == "--installed" ]]; then
     if [[ $trans_rc -eq 3 ]]; then
       warn "sin layer-shell o sin EGL/GLES 3: los fondos cambian con un fundido simple"
     elif [[ $trans_rc -ne 0 && ( $trans_rc -ne 1 || -n "${WAYLAND_DISPLAY:-}" ) ]]; then
-      fail "gigishell-transicion-fondo no arranca: recompila con $GIGISHELL/transicion-fondo/instalar.sh o quítalo con --quitar"
+      fail "gigishell-transicion-fondo no arranca: recompila con $GIGISHELL/transicion-fondo/instalar.sh"
     elif [[ -n "$(find "$GIGISHELL/transicion-fondo/src" "$GIGISHELL/transicion-fondo/Cargo.toml" -newer "$trans_bin" -print -quit 2>/dev/null)" ]]; then
       warn "gigishell-transicion-fondo es más viejo que su código: recompila con $GIGISHELL/transicion-fondo/instalar.sh"
     else
