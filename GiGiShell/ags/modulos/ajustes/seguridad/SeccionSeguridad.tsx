@@ -12,6 +12,7 @@ import {
   dlMaxScanGB, setDlMaxScanGB,
   dlRetryEnabled, setDlRetryEnabled, dlMaxRetries, setDlMaxRetries,
   dlNotifyUnscanned, setDlNotifyUnscanned,
+  dlLinkDownloads, setDlLinkDownloads,
   clamavAutoUpdatePref, setClamavAutoUpdatePref,
 } from "./preferencias"
 import {
@@ -83,6 +84,12 @@ function RecursosDescargas() {
           <button cssClasses={["sp-add-rule"]} onClicked={guardarGb}><label label={textos.recursosDescargas.limite.guardar} /></button>
         </box>
       </box>
+      <AjusteInterruptor
+        titulo={textos.recursosDescargas.enlazar.titulo}
+        informacion={textos.recursosDescargas.enlazar.descripcion}
+        activo={dlLinkDownloads}
+        alAlternar={() => setDlLinkDownloads(!dlLinkDownloads.get())}
+      />
       <ReintentosDescargas />
       <box orientation={Gtk.Orientation.VERTICAL} spacing={6} cssClasses={["dev-row"]}>
         <button cssClasses={["sp-add-rule"]} onClicked={escanearDescargas} halign={Gtk.Align.START}>

@@ -3637,7 +3637,29 @@ la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
   notifica su resultado y **no** toca índice ni contadores). **No cuentan** contra el límite un lote
   cortado por una pausa ni un fallo del motor entero (sin firmas, sin poder lanzarse): agotarle los
   reintentos a cada fichero por un problema ajeno los dejaría marcados sin analizar. Los contadores
-  viven solo en memoria (`Escaner::fallos`) y se podan con el índice; relanzar el daemon los reinicia.
+  (`Escaner::fallos`) se guardan en `~/.cache/gigishell/download-reintentos.json` —escrito solo cuando
+  cambian, borrado cuando quedan vacíos— para que relanzar el daemon no regale reintentos; se podan con
+  el índice. Las rutas no UTF-8 van en `rutaHex` (convertidas a texto perderían bytes).
+
+  **Ilegible = fallo sin `clamscan`.** Lo nuevo se hashea antes de analizar; si no se puede abrir o
+  leer para el hash, `clamscan` (mismo usuario) tampoco podrá, así que cuenta como intento fallido sin
+  lanzarlo. Cada `clamscan` carga la base entera: **~970 MB de RAM de pico y ~5,4 s de CPU**, medido
+  con ClamAV 1.5.4 y un fichero de 5 bytes (`--bytecode=no` no cambia nada). Si el hilo del hash no se
+  pudo crear, no se sabe nada y el lote va entero a `clamscan`, como antes.
+
+  **Enlazar descargas simultáneas** (`dlLinkDownloads`, activado por defecto). Si hay algo aún
+  escribiéndose —un temporal (`.part`, `.crdownload`…) escrito hace menos de 15 s, o un fichero que
+  todavía asienta—, lo ya listo **espera** para ir en el mismo `clamscan` en vez de pagar dos cargas de
+  la base. No sondea: el fin de la descarga (renombrar el temporal) despierta por inotify; la revisión
+  de cada 15 s (`SEGUIMIENTO`) solo cubre una descarga que se para sin terminar (un temporal quieto deja
+  de retener), y el tope de 45 s (`ENLACE_TOPE`) evita que una descarga larga retrase lo listo. La
+  decisión va **antes** del hash, para no rehashear en cada revisión.
+
+  **RAM del daemon.** El índice guarda `mtime|tamaño` como dos números (`Firma`, 16 B) y los hashes
+  como `u64`, no como texto: antes eran ~22k + ~19k cadenas en el heap. Los ficheros en disco no
+  cambian de formato. Tras cada barrido se llama a `malloc_trim(0)` (solo glibc): el recorrido
+  materializa el árbol entero (~22k rutas) y glibc se quedaba esas páginas en la arena del hilo
+  (~17 MB de RSS anónimo medidos antes del cambio).
 
   Darlo por
   limpio era un agujero real: con la base vacía (ClamAV recién instalado y `freshclam` sin ejecutar,

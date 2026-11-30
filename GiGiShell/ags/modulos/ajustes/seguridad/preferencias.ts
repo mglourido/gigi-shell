@@ -128,6 +128,13 @@ export const dlRetryEnabled = dlRetryEnabledState
 export const dlMaxRetries = dlMaxRetriesState
 export const dlNotifyUnscanned = dlNotifyUnscannedState
 
+// ── Enlazar descargas simultáneas ───────────────────────────────────────────
+// Con otra descarga en curso, lo ya listo la espera (hasta 45 s, revisando cada 15 s; el
+// fin de la descarga despierta al daemon por inotify) para compartir un solo clamscan:
+// cada uno carga la base entera (~1 GB de RAM, ~5 s de CPU). Activado por defecto.
+const [dlLinkDownloadsState, _setDlLinkDownloads] = createState(true)
+export const dlLinkDownloads = dlLinkDownloadsState
+
 // ── Carga inicial ─────────────────────────────────────────────────────────────
 function load() {
   try {
@@ -145,6 +152,7 @@ function load() {
     if (typeof saved.dlRetryEnabled === "boolean") _setDlRetryEnabled(saved.dlRetryEnabled)
     if (Number.isInteger(saved.dlMaxRetries) && saved.dlMaxRetries >= 0) _setDlMaxRetries(saved.dlMaxRetries)
     if (typeof saved.dlNotifyUnscanned === "boolean") _setDlNotifyUnscanned(saved.dlNotifyUnscanned)
+    if (typeof saved.dlLinkDownloads === "boolean") _setDlLinkDownloads(saved.dlLinkDownloads)
   } catch (_) { /* ausente o corrupto → nos quedamos con los defaults (todo ON) */ }
 }
 
@@ -161,6 +169,7 @@ function save() {
     config.dlRetryEnabled = dlRetryEnabledState.get()
     config.dlMaxRetries = dlMaxRetriesState.get()
     config.dlNotifyUnscanned = dlNotifyUnscannedState.get()
+    config.dlLinkDownloads = dlLinkDownloadsState.get()
     GLib.file_set_contents(SEC_PATH, JSON.stringify(config, null, 2))
   } catch (_) { /* un fallo de escritura no debe romper la UI */ }
 }
@@ -220,6 +229,11 @@ export function setDlMaxRetries(v: number) {
 /** Activa o desactiva el aviso de archivos que se quedaron sin analizar y persiste. */
 export function setDlNotifyUnscanned(on: boolean) {
   _setDlNotifyUnscanned(on)
+  save()
+}
+/** Enciende o apaga el enlace de descargas simultáneas y persiste. */
+export function setDlLinkDownloads(on: boolean) {
+  _setDlLinkDownloads(on)
   save()
 }
 
