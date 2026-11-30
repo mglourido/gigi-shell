@@ -106,8 +106,9 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
    * de ningún sitio — se le está quitando la vista por un motivo técnico. Al
    * terminar se repone donde estaba.
    *
-   * No hay pantalla de confirmación: la confirmación es el propio diálogo de
-   * contraseña, que no se puede saltar. El resultado —incluido el motivo cuando
+   * La confirmación es el diálogo de contraseña de polkit cuando lo hay; cuando
+   * no (Flatpak de usuario, ficheros en `$HOME`…), `desinstalarApp` enseña su
+   * propia tarjeta, y rechazarla vuelve como `cancelado`. El resultado —incluido el motivo cuando
    * no se puede— lo cuenta la notificación del script, que sigue viva cuando
    * Orion ya no lo está.
    */

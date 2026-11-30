@@ -7,11 +7,13 @@
 # Los dos verbos reciben LOS MISMOS argumentos y detectan por su cuenta, así que
 # `desinstalar` no depende de que nadie le haya llamado antes.
 #
-# **`detectar` NO lo usa la UI**: Orion desinstala de un clic, sin pantalla de
-# confirmación (la confirmación es el diálogo de contraseña de polkit, que no se
-# puede saltar). Se conserva como entrada de DIAGNÓSTICO — es la forma de
-# responder «¿por qué eligió este método?» o «¿qué se llevaría por delante?» sin
-# borrar nada, y es con lo que se prueban los cinco caminos de detección.
+# **Orion llama a `detectar` antes de desinstalar para leer `confirmar`**: cuando
+# el método pasa por un diálogo de contraseña de polkit, ese diálogo ES la
+# confirmación y no se pregunta dos veces; cuando no lo hay (Flatpak de usuario,
+# borrado manual dentro de $HOME, o una regla de polkit que concede sin pedir
+# contraseña), Orion enseña su propia tarjeta de confirmación. El resto del JSON
+# sirve de DIAGNÓSTICO — «¿por qué eligió este método?» o «¿qué se llevaría por
+# delante?» sin borrar nada — y es con lo que se prueban los cinco caminos.
 #
 # ── Por qué pkexec y no sudo, paru o yay ─────────────────────────────────────
 # Esto sale de un clic en una interfaz gráfica: no hay terminal donde teclear una
@@ -116,15 +118,16 @@ _helper_aur() {
 
 # JSON de salida. Siempre se emite un objeto completo — la UI no tiene que
 # distinguir "clave ausente" de "vacío".
-_emitir() {  # $1 metodo $2 objetivo $3 etiqueta $4 aviso $5 error ; paquetes/ficheros por stdin (uno por línea, en $6/$7)
+_emitir() {  # $1 metodo $2 objetivo $3 etiqueta $4 aviso $5 error $6 paquetes $7 ficheros (uno por línea) $8 confirmar (true|false)
     jq -n \
         --arg metodo "$1" --arg objetivo "$2" --arg etiqueta "$3" \
         --arg aviso "$4" --arg error "$5" \
         --arg helper "$(_helper_aur)" \
         --arg paquetes "${6:-}" --arg ficheros "${7:-}" \
+        --argjson confirmar "${8:-true}" \
         '{
             metodo: $metodo, objetivo: $objetivo, etiqueta: $etiqueta,
-            aviso: $aviso, error: $error, helper: $helper,
+            aviso: $aviso, error: $error, helper: $helper, confirmar: $confirmar,
             paquetes: ($paquetes | split("\n") | map(select(length > 0))),
             ficheros: ($ficheros | split("\n") | map(select(length > 0)))
         }'
@@ -271,6 +274,49 @@ _detectar() {
     done
 }
 
+# ── ¿Hace falta que Orion pregunte? ──────────────────────────────────────────
+# El diálogo de contraseña de polkit ya es una confirmación que no se puede
+# saltar; preguntar además antes sería un segundo «¿seguro?» delante del primero.
+# Pero no todos los caminos pasan por él, y en esos el clic borraba sin más.
+#
+# `pkcheck` sin `--allow-user-interaction` responde sin abrir nada: rc=2 es
+# «hace falta autenticarse» (medido: `polkit.result=auth_admin`), y es el ÚNICO
+# resultado que nos libra de preguntar. rc=0 (una regla concede sin contraseña,
+# o hay una autorización recordada), una acción no registrada o pkcheck ausente
+# → se pregunta: fail-safe, como el resto del script. Limitación conocida: un
+# usuario sin privilegios no puede pasarle a pkcheck los detalles de pkexec
+# (`program`), así que una regla que conceda sin contraseña SOLO para
+# /usr/bin/pacman no se ve aquí y no se preguntaría.
+_polkit_pedira_contrasena() {  # $1 = id de acción
+    command -v pkcheck >/dev/null 2>&1 || return 1
+    pkcheck --action-id "$1" --process $$ >/dev/null 2>&1
+    (($? == 2))
+}
+
+_requiere_confirmacion() {
+    # Con error no se desinstala nada (lo notifica `desinstalar`), y Steam abre su
+    # propio diálogo de confirmación.
+    [[ -n "$det_error" ]] && return 1
+    case "$det_metodo" in
+        steam) return 1 ;;
+        pacman|aur) ! _polkit_pedira_contrasena org.freedesktop.policykit.exec ;;
+        manual)
+            local f
+            while IFS= read -r f; do
+                [[ -n "$f" && "$f" != "$HOME"/* ]] && { ! _polkit_pedira_contrasena org.freedesktop.policykit.exec; return; }
+            done <<<"$det_ficheros"
+            return 0
+            ;;
+        flatpak)
+            # Una instalación de usuario no escala nunca. Una de sistema pasa por
+            # la acción de polkit del propio Flatpak.
+            flatpak info --user -- "$det_objetivo" >/dev/null 2>&1 && return 0
+            ! _polkit_pedira_contrasena org.freedesktop.Flatpak.app-uninstall
+            ;;
+        *) return 0 ;;
+    esac
+}
+
 # ── Ejecución ────────────────────────────────────────────────────────────────
 
 # pkexec devuelve 126 cuando se cierra el diálogo o la autenticación falla, y
@@ -381,13 +427,15 @@ desktop=${3:-}
 exec_raw=${4:-}
 nombre=${5:-$app_id}
 
-command -v jq >/dev/null 2>&1 || { echo '{"metodo":"desconocido","objetivo":"","etiqueta":"","aviso":"","error":"Falta jq.","helper":"","paquetes":[],"ficheros":[]}'; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo '{"metodo":"desconocido","objetivo":"","etiqueta":"","aviso":"","error":"Falta jq.","helper":"","confirmar":true,"paquetes":[],"ficheros":[]}'; exit 1; }
 
 case "$verbo" in
     detectar)
         _detectar "$app_id" "$desktop" "$exec_raw"
+        confirmar=false
+        _requiere_confirmacion && confirmar=true
         _emitir "$det_metodo" "$det_objetivo" "$det_etiqueta" "$det_aviso" "$det_error" \
-                "$det_paquetes" "$det_ficheros"
+                "$det_paquetes" "$det_ficheros" "$confirmar"
         ;;
     # El desenlace viaja SIEMPRE por stdout (`ok`/`cancelado`/`error`) con rc=0.
     # Codificarlo en el código de salida obligaría a AGS a leerlo del rechazo de

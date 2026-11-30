@@ -32,3 +32,31 @@ export function interpretarSalida(salida: string): ResultadoDesinstalacion {
   const palabra = salida.trim().split(/\s+/).pop() ?? ""
   return CONOCIDOS.includes(palabra) ? (palabra as ResultadoDesinstalacion) : "error"
 }
+
+/** Lo que la tarjeta de confirmación necesita de `desinstalar-app.sh detectar`. */
+export interface Deteccion {
+  /** `true` si ningún diálogo de contraseña va a hacer de confirmación. */
+  confirmar: boolean
+  /** Cómo está instalada («Flatpak», «Paquete del AUR»…); puede ir vacía. */
+  etiqueta: string
+  /** Advertencia que el script quiere que se lea antes de confirmar. */
+  aviso: string
+}
+
+/**
+ * Lee el JSON de `detectar`. Fail-safe: si la salida no se entiende, o
+ * `confirmar` no es exactamente `false`, se pregunta — lo peor que cuesta es un
+ * clic de más; lo contrario sería desinstalar sin preguntar a nadie.
+ */
+export function interpretarDeteccion(salida: string): Deteccion {
+  try {
+    const d = JSON.parse(salida)
+    return {
+      confirmar: d?.confirmar !== false,
+      etiqueta: typeof d?.etiqueta === "string" ? d.etiqueta : "",
+      aviso: typeof d?.aviso === "string" ? d.aviso : "",
+    }
+  } catch (_) {
+    return { confirmar: true, etiqueta: "", aviso: "" }
+  }
+}

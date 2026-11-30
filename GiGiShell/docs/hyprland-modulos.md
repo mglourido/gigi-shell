@@ -3391,8 +3391,7 @@ así que un `hyprctl reload full-reset` no duplica avisos. Pararlo: `pkill -x gi
   a sí mismo antes de relanzar nada.
 
 Compilar e instalar: `eventd/instalar.sh` o `bash install.sh` (pasan los tests
-antes; `preflight.sh --installed` avisa si el binario es más viejo que `eventd/src`); quitar:
-`eventd/instalar.sh --quitar`. Para comparar con el bash sin avisos duplicados:
+antes; `preflight.sh --installed` avisa si el binario es más viejo que `eventd/src`). Para comparar con el bash sin avisos duplicados:
 `GIGISHELL_EVENTD=0` al lanzar el monitor y, a la vez, `gigishell-eventd --simular`, que imprime
 por stdout lo que habría notificado y **no escribe ningún estado en disco** (índice, hashes), así
 que no le pisa el índice al bash. Sí lanza `clamscan` sobre lo nuevo.
@@ -4068,15 +4067,22 @@ dos verbos que reciben **los mismos argumentos**: `detectar` (solo consulta, dev
 `desinstalar` (hace el trabajo). Los dos detectan por su cuenta, así que `desinstalar` no depende de
 que nadie haya llamado antes a `detectar`.
 
-**Se desinstala DE UN CLIC: no hay pantalla de confirmación, y `detectar` NO lo usa la UI.** Hubo una
-—con el método, el paquete y la lista completa de lo que `-Rs` se llevaría— y se quitó a petición del
-usuario. El razonamiento por el que se acepta: **la confirmación es el propio diálogo de contraseña
-de polkit**, que no se puede saltar, sale con el nombre del comando y hay que atender de todas
-formas; una pantalla previa era un segundo "¿seguro?" delante de otro que ya existe. `detectar` se
-conserva como entrada de **diagnóstico** — es la forma de responder «¿por qué eligió este método?» o
-«¿qué se llevaría por delante?» sin borrar nada, y es con lo que se prueban los cinco caminos.
-Peaje asumido y explícito: en los métodos que **no** pasan por pkexec (Flatpak de usuario, Steam,
-y el borrado manual **dentro de `$HOME`**) no hay ninguna confirmación de por medio — el clic borra.
+**Se confirma una vez, nunca dos: el diálogo de contraseña o, si no lo hay, la tarjeta de Orion.**
+Durante un tiempo fue de un clic —la confirmación era el diálogo de polkit, que no se puede saltar—,
+pero los métodos que **no** pasan por pkexec (Flatpak de usuario y el borrado manual **dentro de
+`$HOME`**) borraban sin preguntar a nadie, y un clic por error no tenía vuelta atrás. Ahora
+`detectar` devuelve `confirmar` y Orion lo consulta antes de `desinstalar`: con `true` enseña la
+tarjeta de `ags/modulos/confirmacion/` (la de la cuenta atrás, sin botón por defecto: Intro no
+confirma, Esc cancela). `confirmar` es `false` **solo** si `pkcheck` sin interacción responde rc=2
+(«hace falta autenticarse») para la acción que se va a usar (`org.freedesktop.policykit.exec` para
+pacman/AUR y para los ficheros fuera de `$HOME`, `org.freedesktop.Flatpak.app-uninstall` para un
+Flatpak de sistema), o con Steam, que abre su propio diálogo. Cualquier otra respuesta —una regla que
+concede sin contraseña, una autorización recordada, la acción sin registrar, `pkcheck` ausente— pide
+confirmación. **Limitación**: un usuario sin privilegios no puede pasarle a pkcheck los detalles de
+pkexec (`program`; da `Only trusted callers … can pass details`, medido), así que una regla que
+conceda sin contraseña solo para `/usr/bin/pacman` no se detecta. El resto del JSON de `detectar`
+sigue siendo el **diagnóstico** —«¿por qué eligió este método?», «¿qué se llevaría por delante?»— y
+con él se prueban los cinco caminos.
 
 **Es FAIL-SAFE, al revés que casi todo el repo.** El resto de scripts de GiGiShell son fail-open —ante
 la duda, hacen el trabajo—. Aquí toda ambigüedad termina en "no se desinstala nada" con el motivo

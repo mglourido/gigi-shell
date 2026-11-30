@@ -19,10 +19,14 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   `hypr/scripts/desinstalar-app.sh` (pacman/AUR, Flatpak, Steam o borrado de ficheros, con `pkexec`
   para el diálogo gráfico de contraseña); aquí solo hay E/S (`data/uninstall.ts`) y la lectura del
   desenlace (`data/uninstall.parse.ts`, **puro y con test**). Detalle del script en `docs/hyprland-modulos.md` § «Desinstalar apps desde Orion (`desinstalar-app.sh`)».
-  - **Es de UN CLIC: no hay pantalla de confirmación.** Hubo una (método, paquete y lista completa de
-    lo que `-Rs` se llevaría) y se quitó a petición del usuario; se acepta porque la confirmación
-    real es el **diálogo de contraseña de polkit**, que no se puede saltar. Si vuelve a hacer falta,
-    el verbo `detectar` del script sigue devolviendo todos esos datos — hoy nadie lo llama desde la UI.
+  - **Se confirma UNA vez, nunca dos.** Cuando hay diálogo de contraseña de polkit, ese diálogo es la
+    confirmación (no se puede saltar) y no se pregunta antes. Cuando no lo hay —Flatpak de usuario,
+    borrado manual dentro de `$HOME`, o una regla de polkit que concede sin contraseña— el clic
+    borraba sin más, así que `desinstalarApp` llama antes al verbo `detectar` del script, lee su
+    `confirmar` (`interpretarDeteccion`, fail-safe: lo que no se entiende pregunta) y enseña la
+    tarjeta de `modulos/confirmacion/` (la de la cuenta atrás). Rechazarla vuelve como `cancelado` y
+    Orion se repone tal cual. **La tarjeta se pide DESPUÉS de `esperarOrionOculto()`**: también es
+    OVERLAY con teclado exclusivo; la detección sí corre en paralelo con la animación de salida.
   - **`desinstalar()` APARTA ORION ANTES DE LANZAR NADA, y no es cortesía.** El diálogo de polkit es
     una ventana normal y Orion es una layer-shell **`OVERLAY`**, capa que va por encima de todas las
     ventanas normales por definición del protocolo (y con keymode `ON_DEMAND`, peleando además por el

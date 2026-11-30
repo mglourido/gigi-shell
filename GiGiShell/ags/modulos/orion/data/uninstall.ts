@@ -8,7 +8,8 @@
 import GLib from "gi://GLib"
 import app from "ags/gtk4/app"
 import { execAsync } from "ags/process"
-import { interpretarSalida, type ResultadoDesinstalacion } from "./uninstall.parse"
+import { interpretarDeteccion, interpretarSalida, type Deteccion, type ResultadoDesinstalacion } from "./uninstall.parse"
+import { pedirConfirmacion } from "../../confirmacion/Confirmacion"
 
 const SCRIPT = `${GLib.get_user_config_dir()}/hypr/scripts/desinstalar-app.sh`
 
@@ -68,10 +69,40 @@ export function esperarOrionOculto(): Promise<void> {
   })
 }
 
+function detectar(objetivo: AppDesinstalable): Promise<Deteccion> {
+  return execAsync([
+    SCRIPT, "detectar", objetivo.appId, objetivo.desktopFile, objetivo.execRaw, objetivo.name,
+  ]).then(interpretarDeteccion, () => interpretarDeteccion(""))
+}
+
 /**
- * Desinstala la app. **No pregunta nada**: la confirmación es el propio diálogo
- * de contraseña de polkit, que no se puede saltar y que el usuario tiene que
- * atender de todas formas.
+ * ¿Confirma el usuario? Solo se pregunta cuando el script dice que ningún diálogo
+ * de contraseña de polkit va a hacer de confirmación (`confirmar` de
+ * `detectar`): Flatpak de usuario, borrado manual dentro de `$HOME`, o una regla
+ * de polkit que concede sin contraseña. Con contraseña de por medio, ese diálogo
+ * ya es la confirmación y preguntar antes sería un segundo «¿seguro?». Si
+ * `detectar` falla, se pregunta (fail-safe, ver `interpretarDeteccion`).
+ */
+async function confirmar(objetivo: AppDesinstalable, deteccion: Promise<Deteccion>): Promise<boolean> {
+  const d = await deteccion
+  if (!d.confirmar) return true
+  const detalle = [
+    d.etiqueta,
+    "No se pedirá contraseña: se desinstalará en cuanto confirmes.",
+    d.aviso,
+  ].filter(Boolean).join("\n")
+  return pedirConfirmacion({
+    icono: "󰆴",
+    titulo: `¿Desinstalar «${objetivo.name}»?`,
+    detalle,
+    aceptar: "Desinstalar",
+  })
+}
+
+/**
+ * Desinstala la app. Pide confirmación solo si no va a haber diálogo de
+ * contraseña (ver `confirmar`); si el usuario la rechaza devuelve `cancelado`,
+ * igual que al cerrar el diálogo de polkit, y Orion vuelve tal cual estaba.
  *
  * Quien llama debe haber cerrado Orion ya (`hidePanel()`); aquí se espera a que
  * la superficie desaparezca antes de lanzar nada, por el motivo de arriba.
@@ -94,7 +125,12 @@ export async function desinstalarApp(objetivo: AppDesinstalable): Promise<Result
     ]).catch(() => {})
     return "error"
   }
+  // La detección corre mientras Orion termina de apartarse, pero la tarjeta se
+  // pide DESPUÉS: también es OVERLAY con teclado exclusivo y no puede salir con
+  // Orion todavía en pantalla.
+  const deteccion = detectar(objetivo)
   await esperarOrionOculto()
+  if (!(await confirmar(objetivo, deteccion))) return "cancelado"
   try {
     return interpretarSalida(await execAsync([
       SCRIPT, "desinstalar", objetivo.appId, objetivo.desktopFile, objetivo.execRaw, objetivo.name,
