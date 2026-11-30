@@ -29,8 +29,8 @@
 #                    si ya existe nuestra configuración, conserva Ajustes > Cuenta > Inicio de sesión.
 #   ASSUME_YES       1 confirma pacman y omite la revisión de PKGBUILD de paru/yay
 #
-# PAQUETES: fuerza la sincronización de las bases y actualiza el sistema con `pacman -Syyu`.
-#          Después instala las dependencias en una sola operación.
+# PAQUETES: exige yay o paru (si falta, pregunta cuál y lo instala). Sincroniza, actualiza e
+#          instala las dependencias en UNA transacción `-Syu --needed`.
 # DESCARGAS: pkgfile y las firmas de ClamAV se descargan en segundo plano.
 # REPETICIÓN: puedes volver a ejecutar el instalador; los fallos recuperables se resumen al final.
 set -euo pipefail
@@ -359,7 +359,7 @@ resumen_degradado() {
     echo
     printf '\033[1;33mPaquetes que no se pudieron instalar (%d):\033[0m\n' "${#PAQUETES_FALLIDOS[@]}"
     printf '  - %s\n' "${PAQUETES_FALLIDOS[@]}"
-    printf '  Reintento: sudo pacman -S --needed %s\n' "${PAQUETES_FALLIDOS[*]}"
+    printf '  Reintento: %s -S --needed %s\n' "${AYUDANTE_AUR:-yay}" "${PAQUETES_FALLIDOS[*]}"
   fi
   if ((${#DEGRADED[@]})); then
     echo
@@ -402,115 +402,106 @@ instalar_sudoers() {
   return "$resultado"
 }
 
-# Instala paquetes SIN que uno malo se lleve por delante al resto.
-#
-# Antes era un único `pacman -S --needed "${official[@]}"` con `set -e` detrás: si un
-# solo nombre de la lista había desaparecido de los repos, cambiado de nombre o tenía un
-# conflicto, pacman salía != 0, el instalador moría ahí mismo y no llegaba a hacer NI LOS
-# SYMLINKS. Un paquete renombrado río arriba dejaba el escritorio sin instalar.
-#
-# Ahora: (1) se descartan los nombres que los repos configurados no ofrecen — eso solo es
-# un aviso, no un fallo; (2) se intenta la instalación en lote, que es lo rápido y lo que
-# resuelve bien las dependencias; (3) si el lote falla, se reintenta paquete a paquete
-# para aislar al culpable, y se sigue con todos los demás. Lo que no entre se anota y sale
-# en el resumen final.
-# El ayudante de AUR, detectado UNA vez. Si existe, es también quien instala los
-# paquetes de repo: `paru`/`yay` resuelven repos y AUR en la MISMA transacción, así que
-# no hay que decidir por adelantado de dónde sale cada nombre ni encadenar dos
-# instalaciones con dos confirmaciones.
+# El ayudante de AUR es OBLIGATORIO: instala los paquetes de repo y los de AUR en la MISMA
+# transacción, así que no hay que decidir por adelantado de dónde sale cada nombre. Ya no
+# existe la vía «solo pacman»: dejaba fuera AGS/Astal (son de AUR) y terminaba en un
+# escritorio sin shell. Si hay los dos se usa yay. Lo fija `asegurar_ayudante_aur`.
 AYUDANTE_AUR=""
-if command -v paru >/dev/null 2>&1; then AYUDANTE_AUR=paru
-elif command -v yay >/dev/null 2>&1; then AYUDANTE_AUR=yay
-fi
+
+# Detecta yay/paru y, si no hay ninguno, pregunta cuál instalar y lo instala.
+#
+# Se instala desde AUR el `-bin` (makepkg solo reempaqueta el binario publicado, no compila
+# Go/Rust). base-devel y git se piden con `-Syu`, no `-Sy`: instalar contra bases recién
+# bajadas sin actualizar es una actualización parcial.
+asegurar_ayudante_aur() {
+  if command -v yay >/dev/null 2>&1; then AYUDANTE_AUR=yay; return 0; fi
+  if command -v paru >/dev/null 2>&1; then AYUDANTE_AUR=paru; return 0; fi
+
+  local eleccion=yay respuesta dir
+  warn "GiGiShell necesita un ayudante de AUR (yay o paru) y no hay ninguno instalado."
+  if ((INTERACTIVE)); then
+    read -r -p "¿Cuál instalo? [1] yay (predeterminado)  [2] paru: " respuesta </dev/tty || respuesta=
+    case "${respuesta,,}" in
+      2|paru) eleccion=paru ;;
+      ""|1|yay) ;;
+      *) die "Respuesta no válida: '$respuesta'. Vuelve a ejecutar el instalador y elige 1 o 2." ;;
+    esac
+  fi
+
+  local -a confirmar=()
+  ((ASSUME_YES)) && confirmar=(--noconfirm)
+  info "Instalando $eleccion desde AUR ($eleccion-bin) ..."
+  run_interactive sudo pacman -Syu --needed "${confirmar[@]}" base-devel git \
+    || die "No se pudieron instalar base-devel y git, necesarios para compilar $eleccion."
+  dir="$(mktemp -d)" || die "No pude crear un directorio temporal para compilar $eleccion."
+  if ! git clone --depth 1 "https://aur.archlinux.org/$eleccion-bin.git" "$dir/$eleccion-bin" \
+    || ! (cd "$dir/$eleccion-bin" && run_interactive makepkg -si "${confirmar[@]}"); then
+    rm -rf "$dir"
+    die "No se pudo compilar $eleccion-bin desde AUR; instálalo a mano y vuelve a ejecutar el instalador."
+  fi
+  rm -rf "$dir"
+  command -v "$eleccion" >/dev/null 2>&1 \
+    || die "$eleccion no quedó instalado; instálalo a mano y vuelve a ejecutar el instalador."
+  AYUDANTE_AUR="$eleccion"
+}
 
 PAQUETES_FALLIDOS=()
 
-# UNA transacción para todo: repos oficiales + AUR.
+# UNA transacción para todo: sincronización, actualización del sistema, repos oficiales y AUR.
 #
-# Antes eran dos pasadas: `sudo pacman -S` con la lista oficial y, después,
-# `paru/yay -S aylurs-gtk-shell-git libastal-meta` aparte. Eso costaba dos
-# confirmaciones, dos resoluciones de dependencias y —lo caro de verdad— una
-# COMPILACIÓN desde AUR de `libastal-meta` (una quincena de bibliotecas Vala/C) que en
-# muchas máquinas NO HACÍA FALTA: con `chaotic-aur` configurado, `aylurs-gtk-shell-git`
-# y `libastal-meta` existen ya como BINARIO. Al mezclarlo todo en una lista, el ayudante
-# coge la versión de repositorio cuando la hay y solo compila lo que de verdad es exclusivo de AUR.
+# Antes eran tres pasadas: `sudo pacman -Syyu` (con -yy, que vuelve a bajar TODAS las bases
+# aunque estén al día), `sudo pacman -S` con la lista oficial y `paru/yay -S` con AGS/Astal.
+# Tres confirmaciones, tres resoluciones de dependencias y la base sincronizada dos veces.
+# Con `-Syu --needed` en el ayudante: las bases se bajan solo si cambiaron, lo ya instalado y
+# al día no se reinstala, y si un repo configurado ofrece AGS/Astal como binario
+# (chaotic-aur) se coge esa versión en vez de compilar `libastal-meta`.
+# Contrapartida asumida: el ayudante, con -u, también actualiza los paquetes de AUR.
 #
-# Sin ayudante instalado se cae a `sudo pacman` con lo que haya en los repos y se avisa
-# de lo que quede fuera: es exactamente el comportamiento anterior, no una regresión.
+# Un solo paquete malo no se lleva por delante al resto: antes, con `set -e`, un nombre
+# renombrado río arriba tumbaba el instalador antes de los symlinks. Si el lote falla
+# (un nombre renombrado, un conflicto) se reintenta paquete a paquete con `-S --needed`
+# —la base ya está sincronizada— para aislar al culpable y seguir con los demás. Lo que no
+# entre se anota y sale en el resumen final.
+#
+# Pero rechazar la confirmación TAMBIÉN sale con 1: pacman, yay y paru no distinguen «el
+# usuario dijo que no» de «un paquete falló». Sin preguntar, un «no» acababa en el bucle de
+# reintentos, con la salida tapada y cada paquete esperando una confirmación invisible:
+# parecía colgado. Así que, con alguien delante, se le pregunta; «no» (el predeterminado)
+# detiene el instalador. Con ASSUME_YES=1 nadie pudo rechazar nada: fue un fallo real.
 paquetes_instalar() {
-  local -a deseados=("$@") disponibles=() ausentes=() fallidos=()
+  local -a disponibles=("$@") fallidos=()
   local paquete
-  local -a gestor flags=(-S --needed)
-  if [[ -n "$AYUDANTE_AUR" ]]; then
-    gestor=("$AYUDANTE_AUR")
-    # Sin esto, un paquete AUR abre tres preguntas por PKGBUILD (ver diff, editar,
-    # limpiar) que en `curl | bash` no puede contestar nadie. Solo con ASSUME_YES=1: por
-    # defecto se respeta que el usuario quiera revisar lo que se compila.
-    if ((ASSUME_YES)); then
-      flags+=(--noconfirm)
-      case "$AYUDANTE_AUR" in
-        paru) flags+=(--skipreview) ;;
-        yay)  flags+=(--answerdiff=None --answeredit=None --answerclean=None --removemake) ;;
-      esac
-    fi
-  else
-    gestor=(sudo pacman)
-    ((ASSUME_YES)) && flags+=(--noconfirm)
-  fi
-
-  # DOS llamadas a pacman, no dos por paquete. Con ~150 paquetes el bucle de
-  # `pacman -Si` + `pacman -Qq` uno a uno tardaba más de medio minuto SIN IMPRIMIR NADA
-  # entre el "Comprobando la disponibilidad ..." y la primera línea de pacman: parecía
-  # colgado y invitaba a un Ctrl+C en mitad del instalador. En lote son décimas.
-  #
-  # LC_ALL=C es obligatorio: el campo se llama "Name" en inglés y "Nombre" en español, y
-  # el parseo depende de él. Sin fijar el locale, en una máquina en español TODOS los
-  # paquetes salían como ausentes.
-  #
-  # `pacman -Si` con un nombre inexistente en la lista NO aborta: informa de los que
-  # encuentra y manda el resto a stderr (que se descarta), así que un nombre renombrado
-  # río arriba sigue detectándose como ausente en vez de tumbar la comprobación entera.
-  info "Comprobando la disponibilidad de ${#deseados[@]} paquetes ..."
-  local -A conocidos=()
-  while IFS= read -r paquete; do
-    [[ -n "$paquete" ]] && conocidos["$paquete"]=1
-  done < <(
-    { LC_ALL=C pacman -Si "${deseados[@]}" 2>/dev/null | awk -F': +' '/^Name +:/ { print $2 }'
-      LC_ALL=C pacman -Qq "${deseados[@]}" 2>/dev/null; } | sort -u
-  )
-  for paquete in "${deseados[@]}"; do
-    if [[ -n "${conocidos[$paquete]:-}" ]]; then
-      disponibles+=("$paquete")
-    else
-      ausentes+=("$paquete")
-    fi
-  done
-  # Lo que no está en ningún repo NO es necesariamente un error: puede ser AUR-only. Con
-  # ayudante se le pasa igual y que lo resuelva él; sin ayudante sí es lo que falta.
-  if ((${#ausentes[@]})); then
-    if [[ -n "$AYUDANTE_AUR" ]]; then
-      info "No se encontraron en los repositorios configurados; los buscaré en AUR con $AYUDANTE_AUR: ${ausentes[*]}"
-      disponibles+=("${ausentes[@]}")
-    else
-      warn "No se encontraron en los repositorios configurados: ${ausentes[*]}. Comprueba los nombres o instala paru/yay si son paquetes de AUR."
-    fi
-  fi
+  # Sin estas opciones, un paquete AUR abre las preguntas de revisión del PKGBUILD, que en
+  # `curl | bash` no puede contestar nadie. yay y paru comparten la orden y todas las
+  # opciones salvo esa: paru la salta con una opción y yay con sus tres respuestas.
+  local -a flags=(--needed) sin_preguntas=(--noconfirm --removemake)
+  [[ "$AYUDANTE_AUR" == paru ]] && sin_preguntas+=(--skipreview) \
+    || sin_preguntas+=(--answerdiff=None --answeredit=None --answerclean=None)
+  # Solo con ASSUME_YES=1: por defecto se respeta que el usuario quiera revisar lo que se
+  # compila y confirmar la transacción.
+  ((ASSUME_YES)) && flags+=("${sin_preguntas[@]}")
   ((${#disponibles[@]})) || { warn "No hay paquetes instalables; omito esta operación."; return 0; }
 
-  if run_interactive "${gestor[@]}" "${flags[@]}" "${disponibles[@]}"; then
+  if run_interactive "$AYUDANTE_AUR" -Syu "${flags[@]}" "${disponibles[@]}"; then
     return 0
   fi
 
+  if (( ! ASSUME_YES )); then
+    preguntar_si_no "La instalación de paquetes no se completó. Si la rechazaste, responde que no y el instalador se detiene. ¿Reintento paquete a paquete para localizar el fallo?" no \
+      || die "Instalación detenida: no se completó la actualización e instalación de paquetes."
+  fi
+  # Aceptar el reintento ya es la confirmación: cada paquete va sin preguntas, porque su
+  # salida está tapada y una pregunta ahí no la vería nadie.
   warn "Falló la instalación conjunta; reintento paquete a paquete para localizar el problema."
   for paquete in "${disponibles[@]}"; do
     pacman -Qq "$paquete" >/dev/null 2>&1 && continue
-    run_interactive "${gestor[@]}" "${flags[@]}" "$paquete" >/dev/null 2>&1 \
+    run_interactive "$AYUDANTE_AUR" -S --needed "${sin_preguntas[@]}" "$paquete" >/dev/null 2>&1 \
       || fallidos+=("$paquete")
   done
   if ((${#fallidos[@]})); then
     PAQUETES_FALLIDOS+=("${fallidos[@]}")
     warn "No se pudieron instalar: ${fallidos[*]}"
-    warn "Reintenta luego con: ${gestor[*]} -S --needed ${fallidos[*]}"
+    warn "Reintenta luego con: $AYUDANTE_AUR -S --needed ${fallidos[*]}"
   fi
   return 0
 }
@@ -663,15 +654,8 @@ install_packages() {
   comprobar_pacman_libre
   sudo_prime
 
-  # Mantener sincronizadas las bases y los paquetes antes de instalar dependencias.
-  # Arch es una distribución rolling release y una instalación parcial (-Sy o -S sin
-  # -u) puede dejar una mezcla de versiones incompatible. ASSUME_YES también confirma esta
-  # actualización; en el modo normal pacman conserva su confirmación interactiva.
-  local -a flags_actualizacion=(-Syyu)
-  ((ASSUME_YES)) && flags_actualizacion+=(--noconfirm)
-  info "Actualizando el sistema (sudo pacman ${flags_actualizacion[*]}) ..."
-  run_interactive sudo pacman "${flags_actualizacion[@]}" \
-    || die "No se pudo actualizar el sistema con pacman -Syyu; se detiene la instalación de dependencias."
+  # Antes de sincronizar nada: sin yay/paru no se sigue (ver asegurar_ayudante_aur).
+  asegurar_ayudante_aur
 
   # Pacman acepta paquetes -git como proveedores de hyprutils/hyprlang. Si ya
   # están presentes, instalar Hyprland estable puede abrir un diálogo de
@@ -697,19 +681,9 @@ install_packages() {
     pacman -Si "$optional_official" >/dev/null 2>&1 && official+=("$optional_official")
   done
 
-  # bibata-cursor-theme no está en los repos oficiales (vive en chaotic-aur y en AUR), y
-  # va aparte porque en un Arch puro SIN ayudante haría fallar el `pacman -S` ENTERO y
-  # con él el resto de dependencias. Pero el gate era `pacman -Si` a secas, que NO VE AUR:
-  # en una máquina con paru/yay y sin chaotic-aur el paquete se descartaba pudiendo
-  # instalarse, Bibata no llegaba nunca, y el paso 10 moría con "no pude generar el tema
-  # hyprcursor 'Bibata-Modern-Ice'" — un aviso que culpaba al tema cuando lo que faltaba
-  # era el paquete. Con ayudante se añade y que lo resuelva él (paquetes_instalar ya
-  # trata los AUR-only sin abortar); sin ayudante se mantiene el gate de siempre.
-  if [[ -n "$AYUDANTE_AUR" ]] || pacman -Si bibata-cursor-theme >/dev/null 2>&1; then
-    official+=(bibata-cursor-theme)
-  else
-    info "bibata-cursor-theme no está en los repositorios y falta paru/yay; usaré otro tema instalado."
-  fi
+  # bibata-cursor-theme no está en los repos oficiales (vive en chaotic-aur y en AUR);
+  # el ayudante lo resuelve desde donde esté.
+  official+=(bibata-cursor-theme)
   command -v code >/dev/null 2>&1 || official+=(code)
 
   # TLP solo en portátiles. El paso 9 instala sus perfiles conmutables ÚNICAMENTE si
@@ -772,12 +746,8 @@ install_packages() {
     PKGFILE_PID=$!
   fi
 
-  info "Instalando ${#official[@]} paquetes en una operación${AYUDANTE_AUR:+ con $AYUDANTE_AUR} ..."
+  info "Actualizando el sistema e instalando ${#official[@]} paquetes en una operación con $AYUDANTE_AUR ..."
   paquetes_instalar "${official[@]}"
-
-  if [[ -z "$AYUDANTE_AUR" ]] && ! command -v ags >/dev/null 2>&1; then
-    warn "No se pudo instalar AGS/Astal porque falta paru o yay. Instala uno y repite bash ~/GiGiShell/install.sh --solo-paquetes; el resto continúa."
-  fi
 
   # Uno por uno y no en una sola orden: `systemctl enable --now a b` falla ENTERO si una
   # de las dos unidades no existe (bluez no instalado, por ejemplo), y entonces la red

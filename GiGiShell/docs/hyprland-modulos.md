@@ -3128,8 +3128,8 @@ chaotic-aur el paquete se descartaba **pudiendo instalarse**, Bibata no llegaba 
 terminaba con «no pude generar el tema hyprcursor 'Bibata-Modern-Ice'. Elegí otro con --list» — un
 aviso que culpa al tema y manda a elegir otro cuando lo que falta es un paquete. Tres cambios:
 
-- El gate acepta el ayudante de AUR (`[[ -n "$AYUDANTE_AUR" ]] || pacman -Si …`); `paquetes_instalar`
-  ya sabe pasarle los AUR-only sin abortar.
+- Ya no hay gate: el instalador exige yay o paru (`asegurar_ayudante_aur`), así que
+  `bibata-cursor-theme` entra siempre en la lista y el ayudante lo resuelve desde repo o AUR.
 - Un tema por defecto ausente ya **no es un fallo**: se cae al primer tema instalado
   (`breeze_cursors`, `Adwaita`, o el primero que liste el generador). Generar la mitad hyprcursor de
   otro tema **no le cambia el puntero a nadie** —eso sigue siendo `temaCursor` en `devices.json`—,
