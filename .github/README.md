@@ -7,8 +7,9 @@ at its real, final path in the home directory. No stow, no copying: `git --git-d
 `~/.dotfiles`, so it can live next to your own dotfiles bare repo without touching it.
 
 The centerpiece is **[GiGiShell](../GiGiShell/)** — a complete Hyprland/Wayland desktop rice (custom AGS
-shell, a Lua-native Hyprland config, and a suite of background daemons for security, power and USB
-safety). Everything else in this repo is the shell/terminal/tooling layer it runs on top of.
+shell, a Lua-native Hyprland config, a set of small **Rust** binaries and a suite of background
+daemons for security, power and USB safety). Everything else in this repo is the shell/terminal/tooling
+layer it runs on top of.
 
 ---
 
@@ -28,7 +29,13 @@ detailed feature tour of the desktop itself; **[GiGiShell/docs/SETUP.md](../GiGi
 the full step-by-step + troubleshooting.
 Collision files are automatically backed up.
 
-## 🗂️ What's in here (updated 31/08/2026)
+**Rust is required.** The installer sets up `rustup` if `cargo` is missing and compiles every Rust
+component into `~/.local/bin` (`gigishell-eventd`, `-almacenamiento`, `-brillo`, `-notif-respaldo`,
+`-vista-escritorio`, `-transicion-fondo`, plus the optional file-protection daemon). There is no
+shell or TypeScript fallback for them: a binary that fails to build is reported in the final summary
+with what stops working, and `GiGiShell/bin/preflight.sh --installed` flags a missing or outdated one.
+
+## 🗂️ What's in here (updated 30/11/2026)
 
 `.config/` here holds only the pieces that are **plain dotfiles** (shell, terminal, Firefox,
 fastfetch, MangoHud) — everything Hyprland/AGS-related lives under `GiGiShell/` and is symlinked into
@@ -69,9 +76,12 @@ runs `bin/verify-files.sh` on every `git ls-files` before a push:
 
 Every push/PR runs (`.github/workflows/gigishell-validate.yml`):
 
-- `GiGiShell/bin/preflight.sh` — validates files, scripts, required commands and symlink targets.
-- The pure-TypeScript test suite under `GiGiShell/ags/widget/**/*.test.ts` (Node's built-in test
-  runner — no AGS/Hyprland runtime needed to run these).
+- `GiGiShell/bin/preflight.sh` — validates files, scripts, required commands and symlink targets
+  (checkout mode: no Node, Hyprland or Rust toolchain needed).
+
+There is deliberately no test step in CI: tests (`*.test.*`, and the Rust crates' `cargo test`) are
+development-time and not versioned, so they run on the machine where they are written
+(`node --test path/to/file.test.ts`, and `eventd/instalar.sh` & co. run `cargo test` before installing).
 
 ## 📖 More documentation
 
