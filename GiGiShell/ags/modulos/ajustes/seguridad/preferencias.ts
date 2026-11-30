@@ -128,6 +128,28 @@ export const dlRetryEnabled = dlRetryEnabledState
 export const dlMaxRetries = dlMaxRetriesState
 export const dlNotifyUnscanned = dlNotifyUnscannedState
 
+// ── RAM mínima del antivirus ────────────────────────────────────────────────
+// Cada `clamscan` carga la base de firmas entera: ~970 MB de pico (medido, ClamAV 1.5.4).
+// Con menos de 1,5 GB de RAM TOTAL no se deja activar el escáner automático: robaría casi
+// toda la memoria al resto del escritorio. El daemon aplica lo mismo por su cuenta
+// (`RAM_MINIMA` en eventd/src/descargas.rs) y además aplaza el análisis mientras haya menos
+// de 1,5 GB DISPONIBLES. Se lee una vez: la RAM instalada no cambia en una sesión.
+export const RAM_MINIMA_ANTIVIRUS_BYTES = 1536 * 1024 * 1024
+
+function ramTotalBytes(): number | null {
+  try {
+    const [ok, contenido] = GLib.file_get_contents("/proc/meminfo")
+    if (!ok) return null
+    const m = /^MemTotal:\s+(\d+)\s+kB/m.exec(new TextDecoder().decode(contenido))
+    return m ? Number(m[1]) * 1024 : null
+  } catch (_) {
+    return null
+  }
+}
+// Ilegible → se permite (fail-open): un /proc raro no debe dejar el antivirus inactivable.
+const ramTotal = ramTotalBytes()
+export const ramSuficienteAntivirus = ramTotal === null || ramTotal >= RAM_MINIMA_ANTIVIRUS_BYTES
+
 // ── Enlazar descargas simultáneas ───────────────────────────────────────────
 // Con otra descarga en curso, lo ya listo la espera (hasta 45 s, revisando cada 15 s; el
 // fin de la descarga despierta al daemon por inotify) para compartir un solo clamscan:

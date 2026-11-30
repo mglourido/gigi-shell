@@ -1,4 +1,5 @@
 {
+  "ramInsuficiente": "Este equipo tiene menos de 1,5 GB de RAM y no se puede activar: cada análisis carga la base de firmas de ClamAV, que ocupa cerca de 1 GB.",
   "seccion": {
     "titulo": "Protección",
     "descripcion": "Los interruptores de vigilancia se aplican en la próxima sesión. Las pausas, el límite y las acciones manuales de Descargas se aplican sin cerrar sesión."
