@@ -1,5 +1,6 @@
 //! Escáner de Descargas. Decisiones de fondo: memo por mtime|tamaño + hash de CONTENIDO, un
-//! solo clamscan por lote, pausas, y un `clamscan` con rc == 2 (sin firmas) que no marca nada.
+//! solo clamscan por lote, pausas, y un `clamscan` que no acaba en 0/1 solo marca lo que
+//! trae su línea de resultado (rc 2 también es un fichero borrado a mitad, no solo «sin firmas»).
 //!
 //! - inotify es solo el DESPERTADOR, con watches propios (recursivos, se reponen en cada
 //!   barrido).
@@ -32,7 +33,16 @@ const DELAY: Duration = Duration::from_secs(60);
 const SETTLE: u64 = 15;
 const DEBOUNCE: Duration = Duration::from_secs(3);
 const DEBOUNCE_TOPE: Duration = Duration::from_secs(30);
+/// Reintento de lo que no pudo cerrarse por un fallo (motor sin firmas, clamscan
+/// caído, inotify sin watches): el ritmo de antes, sin martillear.
 const RED_SEGURIDAD: Duration = Duration::from_secs(300);
+/// Sin nada pendiente solo despierta inotify; esto es la última red frente a lo que
+/// inotify no ve (un cambio sin cierre de escritura).
+const RED_LARGA: Duration = Duration::from_secs(3600);
+/// En pausa (juego, ahorro, batería) solo se miran las banderas, sin recorrer nada.
+const REVISION_PAUSA: Duration = Duration::from_secs(30);
+/// Tiempo mínimo con la pausa levantada antes de retomar el análisis.
+const CALMA_PAUSA: Duration = Duration::from_secs(15);
 const CLAM_TOPE: u64 = 2_147_483_647;
 const GIB: f64 = 1_073_741_824.0;
 const CAP_LISTA: usize = 300;
@@ -83,6 +93,44 @@ pub fn deteccion(linea: &str) -> Option<String> {
     let l = linea.strip_suffix(" FOUND")?;
     let (f, firma) = (l.split(": ").next()?, l.rsplit(": ").next()?);
     Some(format!("{f}: {firma}"))
+}
+
+/// Ficheros del lote que el motor analizó DE VERDAD: los que tienen su línea de
+/// resultado completa (`ruta: OK` o `ruta: Firma FOUND`). Un `clamscan` con rc 2 por
+/// un fichero desaparecido o ilegible analiza el resto igual, y uno cortado por una
+/// pausa deja hechos los primeros: esos cuentan; lo demás se reintenta. Sobre BYTES,
+/// como las rutas. Una última línea sin `\n` (proceso muerto a mitad) no cuenta.
+pub fn analizados_en(salida: &[u8], lote: &[PathBuf]) -> HashSet<PathBuf> {
+    let rutas: HashSet<&[u8]> = lote.iter().map(|f| ruta_bytes(f)).collect();
+    let mut lineas: Vec<&[u8]> = salida.split(|&b| b == b'\n').collect();
+    lineas.pop(); // lo que sigue al último \n: vacío o una línea a medias
+    let mut hechos = HashSet::new();
+    for l in lineas {
+        let (cuerpo, encontrado) = match l.strip_suffix(b" FOUND") {
+            Some(c) => (c, true),
+            None => (l, false),
+        };
+        // La ruta puede llevar ": "; la firma y el "OK", no: se corta por el ÚLTIMO.
+        let Some(i) = cuerpo.windows(2).rposition(|w| w == b": ") else { continue };
+        let (ruta, resto) = (&cuerpo[..i], &cuerpo[i + 2..]);
+        if (encontrado || resto == b"OK") && rutas.contains(ruta) {
+            hechos.insert(PathBuf::from(OsString::from_vec(ruta.to_vec())));
+        }
+    }
+    hechos
+}
+
+/// ¿El stderr de un rc 2 es la base de firmas (ausente, vacía o corrupta) y no un
+/// fichero suelto? `LibClamAV Error: cli_loaddbdir: No supported database files
+/// found`, `cl_load()`… Solo en líneas de la librería: los errores de fichero empiezan
+/// por la RUTA, y una descarga llamada `database.sql` no debe parecer la base.
+pub fn error_de_firmas(stderr: &[u8]) -> bool {
+    String::from_utf8_lossy(stderr).lines().any(|l| {
+        l.strip_prefix("LibClamAV Error:").is_some_and(|r| {
+            let r = r.to_lowercase();
+            r.contains("database") || r.contains("load")
+        })
+    })
 }
 
 /// Ajustes del escáner que se releen en cada barrido (aplican sin reiniciar).
@@ -203,6 +251,10 @@ struct Escaner {
     avisados: HashMap<PathBuf, String>,
     sembrado: bool,
     avisado_motor: bool,
+    /// Hubo una pausa y aún no se ha retomado el trabajo.
+    tras_pausa: bool,
+    /// Primera vez que se vio la pausa levantada; se retoma cuando lleva CALMA_PAUSA así.
+    libre_desde: Option<Instant>,
     idx_file: PathBuf,
     hash_file: PathBuf,
     lista_file: PathBuf,
@@ -350,6 +402,8 @@ impl Escaner {
             avisados: HashMap::new(),
             sembrado,
             avisado_motor: false,
+            tras_pausa: false,
+            libre_desde: None,
             idx_file,
             hash_file,
             lista_file: privado.join(format!("gigishell-eventd-lote.{}", std::process::id())),
@@ -357,19 +411,40 @@ impl Escaner {
         }
     }
 
-    /// Un barrido completo. Devuelve los directorios vistos (para los watches).
-    fn barrer(&mut self) -> Vec<PathBuf> {
+    /// Un barrido completo. Devuelve los directorios vistos (para los watches) y, si
+    /// algo quedó PENDIENTE, cuándo volver a barrer aunque inotify no diga nada:
+    /// `None` = todo cerrado, basta con esperar al próximo evento.
+    fn barrer(&mut self) -> (Vec<PathBuf>, Option<Duration>) {
         self.cfg.recargar(Instant::now());
         let mut dirs = vec![];
         if !self.cfg.activo("downloadScan") {
-            return dirs;
+            // Apagado: al volver a encenderlo no hay evento de Descargas que lo note.
+            return (dirs, Some(RED_SEGURIDAD));
         }
         let ajustes = ajustes_de(&leer_json(&home().join(".config/gigishell/security.json")));
         // Techo real = min(tope del usuario, lo máximo que clamscan escanea).
         let clam_max = ajustes.max_bytes.min(CLAM_TOPE);
         if pausado(&ajustes) {
-            return dirs; // difiere TODO: nada se marca, se recoge al reanudar
+            // Difiere TODO sin recorrer: nada se marca y queda pendiente, así que se
+            // recoge al levantarse la pausa sin esperar a un evento nuevo.
+            self.tras_pausa = true;
+            self.libre_desde = None;
+            return (dirs, Some(REVISION_PAUSA));
         }
+        if self.tras_pausa {
+            // Histéresis: salir del juego y volver a entrar no debe arrancar un barrido
+            // + clamscan (~13 s solo de cargar firmas) que la pausa mataría enseguida.
+            // Se retoma cuando la pausa lleva CALMA_PAUSA levantada; si vuelve antes,
+            // la rama de arriba reinicia la cuenta.
+            let libre = self.libre_desde.get_or_insert_with(Instant::now).elapsed();
+            if libre < CALMA_PAUSA {
+                return (dirs, Some(CALMA_PAUSA - libre));
+            }
+            self.tras_pausa = false;
+            self.libre_desde = None;
+        }
+        let mut reintento: Option<Duration> = None;
+        let mut pendiente = |d: Duration| reintento = Some(reintento.map_or(d, |r| r.min(d)));
 
         // ── Fase A.1: rutas + temporales (y su nombre base) ─────────────────────
         let mut todos = vec![];
@@ -393,8 +468,21 @@ impl Escaner {
                 .split_once('|')
                 .map(|(m, s)| (m.parse::<u64>().unwrap_or(0), s.parse::<u64>().unwrap_or(0)))
                 .unwrap_or((0, 0));
-            if ahora.saturating_sub(mtime) < SETTLE || self.idx.get(f) == Some(sig) {
-                continue; // aún escribiéndose, o sin cambios
+            if self.idx.get(f) == Some(sig) {
+                continue; // sin cambios
+            }
+            if mtime > ahora {
+                // mtime en el futuro (reloj desajustado, extraído con fechas raras): no
+                // asienta nunca por edad; se reintenta al ritmo lento.
+                pendiente(RED_SEGURIDAD);
+                continue;
+            }
+            if ahora - mtime < SETTLE {
+                // Aún escribiéndose. El debounce (3 s) es más corto que SETTLE, así que
+                // una descarga recién cerrada cae SIEMPRE aquí y no llega otro evento:
+                // se vuelve justo cuando asienta.
+                pendiente(Duration::from_secs(SETTLE - (ahora - mtime) + 1));
+                continue;
             }
             let lanzable = || self.sembrado && es_lanzable(f);
             if !self.clam.is_empty() && sz > 0 && sz < clam_max {
@@ -446,7 +534,16 @@ impl Escaner {
         // ── Fase B: UN clamscan por lote, interrumpible ─────────────────────────
         let lote: Vec<PathBuf> = lote.into_iter().filter(|f| f.is_file()).collect();
         if !lote.is_empty() {
-            let (marcar, detecciones) = self.analizar(&lote, &ajustes);
+            let (hechos, detecciones) = self.analizar(&lote, &ajustes);
+            if hechos.len() < lote.len() {
+                // Cortado por una pausa → se retoma tras la calma; motor roto → ritmo lento.
+                if pausado(&ajustes) {
+                    self.tras_pausa = true;
+                    pendiente(REVISION_PAUSA);
+                } else {
+                    pendiente(RED_SEGURIDAD);
+                }
+            }
             if !detecciones.is_empty() {
                 let g = Grupo {
                     evento: "descargas.malware",
@@ -461,9 +558,9 @@ impl Escaner {
                 let (t, c) = formatear(&g, &items, total);
                 notificar(self.salida, g.evento, g.urgencia, &t, &c, g.tmo_ms);
             }
-            if marcar {
+            if !hechos.is_empty() {
                 let mut nuevos = String::new();
-                for f in &lote {
+                for f in lote.iter().filter(|f| hechos.contains(*f)) {
                     let Some(sig) = firma(f) else { continue };
                     self.idx.insert(f.clone(), sig);
                     cambiado = true;
@@ -489,11 +586,11 @@ impl Escaner {
         }
         self.valvula_hashes();
         self.sembrado = true;
-        dirs
+        (dirs, reintento)
     }
 
-    /// Analiza el lote. Devuelve (se puede marcar como analizado, detecciones).
-    fn analizar(&mut self, lote: &[PathBuf], ajustes: &AjustesDl) -> (bool, Vec<String>) {
+    /// Analiza el lote. Devuelve qué ficheros analizó de verdad el motor y las detecciones.
+    fn analizar(&mut self, lote: &[PathBuf], ajustes: &AjustesDl) -> (HashSet<PathBuf>, Vec<String>) {
         let mut lista = Vec::new();
         for f in lote {
             lista.extend_from_slice(ruta_bytes(f));
@@ -501,7 +598,7 @@ impl Escaner {
         }
         if let Err(e) = fs::write(&self.lista_file, &lista) {
             log(&format!("descargas: no se pudo escribir la lista del lote: {e}"));
-            return (false, vec![]);
+            return (HashSet::new(), vec![]);
         }
         let mut argv: Vec<&str> = self.prioridad_baja.iter().map(String::as_str).collect();
         argv.extend(self.clam.iter().map(String::as_str));
@@ -510,21 +607,24 @@ impl Escaner {
         let mut arg_lista = OsString::from("--file-list=");
         arg_lista.push(self.lista_file.as_os_str());
         c.arg(arg_lista);
-        let hijo = c.stdout(Stdio::piped()).stderr(Stdio::null()).stdin(Stdio::null()).spawn();
+        let hijo = c.stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null()).spawn();
         let Ok(mut hijo) = hijo else {
             let _ = fs::remove_file(&self.lista_file);
             log("descargas: no se pudo lanzar el antivirus; el lote queda sin marcar");
-            return (false, vec![]);
+            return (HashSet::new(), vec![]);
         };
-        // La salida se lee en otro hilo: un lote con muchas detecciones llenaría la
-        // tubería y clamscan se quedaría bloqueado escribiendo.
-        let mut stdout = hijo.stdout.take().unwrap();
-        let leer = move || {
-            let mut s = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut stdout, &mut s);
-            String::from_utf8_lossy(&s).into_owned()
-        };
-        let lector = std::thread::Builder::new().spawn(leer);
+        // Las salidas se leen en otros hilos: un lote con muchas detecciones (o muchos
+        // ficheros desaparecidos, en stderr) llenaría la tubería y clamscan se quedaría
+        // bloqueado escribiendo.
+        fn lector<R: std::io::Read + Send + 'static>(mut r: R) -> std::io::Result<std::thread::JoinHandle<Vec<u8>>> {
+            std::thread::Builder::new().spawn(move || {
+                let mut s = Vec::new();
+                let _ = r.read_to_end(&mut s);
+                s
+            })
+        }
+        let lector_out = lector(hijo.stdout.take().unwrap());
+        let lector_err = lector(hijo.stderr.take().unwrap());
         let mut cortado = false;
         let estado = loop {
             match hijo.try_wait() {
@@ -540,30 +640,42 @@ impl Escaner {
                 Err(_) => break None,
             }
         };
-        let salida = match lector {
-            Ok(h) => h.join().unwrap_or_default(),
-            Err(_) => String::new(),
-        };
+        let leido = |l: std::io::Result<std::thread::JoinHandle<Vec<u8>>>| l.ok().and_then(|h| h.join().ok()).unwrap_or_default();
+        let (salida, errores) = (leido(lector_out), leido(lector_err));
         let _ = fs::remove_file(&self.lista_file);
         let rc = estado.and_then(|s| s.code());
-        // SOLO 0 (limpio) y 1 (encontrado) son "el motor analizó". Un 2 es "sin firmas";
-        // morir por una señal (el OOM se lleva a clamscan: ClamAV 1.x ronda 1 GB) o un
-        // 126/127 (desinstalado a mitad de sesión) tampoco analizó nada, y marcarlo lo
-        // daría por limpio PARA SIEMPRE, porque el memo va por hash de contenido.
-        let motor_ok = matches!(rc, Some(0) | Some(1));
-        if !cortado {
-            if rc == Some(2) {
+        // 0 (limpio) y 1 (encontrado) sin cortar: el motor analizó TODO el lote. Con
+        // cualquier otro final (rc 2, muerto por una señal —el OOM se lleva a clamscan:
+        // ClamAV 1.x ronda 1 GB—, 126/127, cortado por una pausa) solo cuenta lo que
+        // trae su línea de resultado: marcar el resto lo daría por limpio PARA SIEMPRE,
+        // porque el memo va por hash de contenido.
+        let hechos: HashSet<PathBuf> = if !cortado && matches!(rc, Some(0) | Some(1)) {
+            lote.iter().cloned().collect()
+        } else {
+            analizados_en(&salida, lote)
+        };
+        if !cortado && hechos.len() < lote.len() {
+            // rc 2 NO es siempre «sin firmas»: un fichero borrado o movido durante el
+            // análisis (~13 s cargando firmas) o ilegible da el mismo código. Solo se
+            // avisa si no se analizó nada Y el error es de la base de firmas.
+            if rc == Some(2) && hechos.is_empty() && error_de_firmas(&errores) {
                 if !self.avisado_motor {
                     self.avisado_motor = true;
                     self.avisar_sin_firmas();
                 }
-            } else if !motor_ok {
-                log(&format!("descargas: el antivirus terminó sin analizar (código {rc:?}); se reintentará"));
+            } else {
+                let primera = String::from_utf8_lossy(&errores).lines().next().unwrap_or("").to_string();
+                log(&format!(
+                    "descargas: el antivirus dejó {} de {} sin analizar (código {rc:?}: {}); se reintentarán",
+                    lote.len() - hechos.len(),
+                    lote.len(),
+                    recortar(&primera)
+                ));
             }
         }
         // Se avisa de lo detectado aunque se cortara: lo ya escaneado cuenta.
-        let det = salida.lines().filter_map(deteccion).collect();
-        (!cortado && motor_ok, det)
+        let det = String::from_utf8_lossy(&salida).lines().filter_map(deteccion).collect();
+        (hechos, det)
     }
 
     fn avisar_sin_firmas(&self) {
@@ -700,11 +812,19 @@ impl Despertador {
     /// Añadir un watch a un directorio ya vigilado devuelve el mismo: reponer todos
     /// en cada barrido cubre las subcarpetas creadas después (el punto ciego de
     /// `inotifywait -r`, que obligó a barrer con find).
-    fn vigilar(&self, dirs: &[PathBuf]) {
+    /// false si el kernel negó algún watch por límite (`ENOSPC`/`ENOMEM`): esa carpeta
+    /// quedaría ciega y el bucle vuelve a la red de seguridad corta. Una carpeta borrada
+    /// entre el barrido y el watch (`ENOENT`) no cuenta: ya no hay nada que vigilar.
+    fn vigilar(&self, dirs: &[PathBuf]) -> bool {
         let m = libc::IN_CREATE | libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_MOVED_FROM | libc::IN_DELETE;
+        let mut completo = true;
         for d in dirs {
-            unsafe { libc::inotify_add_watch(self.fd, c_ruta(d).as_ptr(), m) };
+            if unsafe { libc::inotify_add_watch(self.fd, c_ruta(d).as_ptr(), m) } < 0 {
+                let e = std::io::Error::last_os_error().raw_os_error();
+                completo &= !matches!(e, Some(libc::ENOSPC) | Some(libc::ENOMEM));
+            }
         }
+        completo
     }
 
     /// Espera hasta `plazo`; true si hubo eventos (y los vacía).
@@ -727,7 +847,7 @@ pub fn correr(salida: Salida) {
     let Some(dir) = carpeta_descargas(&home()) else { return };
     let mut e = Escaner::nuevo(salida, dir.clone());
     let despertador = Despertador::nuevo();
-    let dirs = e.barrer();
+    let (mut dirs, mut reintento) = e.barrer();
     let Some(d) = despertador else {
         // Sin inotify: sondeo clásico de 30 s.
         loop {
@@ -735,21 +855,26 @@ pub fn correr(salida: Salida) {
             e.barrer();
         }
     };
-    // La raíz SIEMPRE: un barrido en pausa (juego, batería) o con el escáner apagado no
-    // recorre nada y devuelve la lista vacía; sin esto, lo que se descargara al salir de
-    // la pausa esperaría a la red de seguridad (hasta 5 min) en vez de ~3 s.
-    d.vigilar(std::slice::from_ref(&dir));
-    d.vigilar(&dirs);
+    // Barrer es la parte cara (recorre y hace stat de TODO el árbol): solo se barre si
+    // inotify avisó de un cambio o si el barrido anterior dejó algo pendiente (pausa,
+    // fichero aún asentándose, lote sin analizar). Sin nada de eso el hilo queda
+    // bloqueado en poll() hasta RED_LARGA.
     loop {
-        if d.esperar(RED_SEGURIDAD) {
+        // La raíz SIEMPRE: un barrido en pausa o con el escáner apagado no recorre nada
+        // y devuelve la lista vacía; sin ella, lo descargado al salir de la pausa no
+        // despertaría a nadie.
+        let vigilado = d.vigilar(std::slice::from_ref(&dir)) & d.vigilar(&dirs);
+        let mut plazo = reintento.unwrap_or(RED_LARGA);
+        if !vigilado {
+            plazo = plazo.min(RED_SEGURIDAD);
+        }
+        if d.esperar(plazo) {
             // Debounce: extraer un juego son miles de eventos. Calma de 3 s, tope 30 s
             // (una descarga larga escribe sin parar).
             let t0 = Instant::now();
             while d.esperar(DEBOUNCE) && t0.elapsed() < DEBOUNCE_TOPE {}
         }
-        let dirs = e.barrer();
-        d.vigilar(std::slice::from_ref(&dir));
-        d.vigilar(&dirs);
+        (dirs, reintento) = e.barrer();
     }
 }
 
@@ -802,6 +927,26 @@ mod tests {
             Some("/home/u/Descargas/eicar.com: Win.Test.EICAR_HDB-1")
         );
         assert_eq!(deteccion("/home/u/Descargas/a.txt: OK"), None);
+    }
+
+    #[test]
+    fn analizados_solo_con_linea_completa() {
+        let lote = vec![p("/d/a.txt"), p("/d/raro: b.exe"), p("/d/borrado"), p("/d/ilegible"), p("/d/cortado")];
+        let mut salida = b"/d/a.txt: OK\n/d/raro: b.exe: Win.Test.EICAR_HDB-1 FOUND\n".to_vec();
+        salida.extend_from_slice(b"/d/ilegible: Access denied\n/d/otro-fuera-del-lote: OK\n/d/cortado: O");
+        let hechos = analizados_en(&salida, &lote);
+        assert_eq!(hechos, HashSet::from([p("/d/a.txt"), p("/d/raro: b.exe")]));
+        // Ruta no UTF-8: se compara por bytes.
+        let raro = PathBuf::from(OsString::from_vec(b"/d/caf\xe9.zip".to_vec()));
+        assert!(analizados_en(b"/d/caf\xe9.zip: OK\n", std::slice::from_ref(&raro)).contains(&raro));
+    }
+
+    #[test]
+    fn firmas_frente_a_fichero_suelto() {
+        assert!(error_de_firmas(b"LibClamAV Error: cli_loaddbdir: No supported database files found in /var/lib/clamav\nERROR: Can't open file or directory\n"));
+        assert!(!error_de_firmas(b"/d/x.txt: No such file or directory\nWARNING: /d/x.txt: Can't access file\n"));
+        assert!(!error_de_firmas(b"ERROR: Could not connect to clamd on LocalSocket /run/clamav/clamd.ctl\n"));
+        assert!(!error_de_firmas(b"/d/database.sql: No such file or directory\nWARNING: /d/database.sql: Can't access file\n"));
     }
 
     #[test]
