@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Battery monitor daemon — notifies on charging/discharging transitions,
-# on entering power-save mode (mirrors ags' threshold), on low-battery
-# steps every 2% from 10% to 0% while discharging, and on reaching 100%
-# while charging. No battery/power-save warnings are ever sent while charging.
+# on entering power-save mode (umbral de AGS, y solo si AGS lo da por activo; ver
+# ahorro_segun_ags), on low-battery steps every 2% from 10% to 0% while
+# discharging, and on reaching 100% while charging. No battery/power-save warnings
+# are ever sent while charging.
+#
+# Es el ÚNICO emisor de los avisos de batería y del apagado preventivo, con AGS vivo o
+# caído: el icono de la barra solo pinta. Por eso no depende de AGS para nada crítico;
+# de AGS solo toma, cuando está vivo, si el modo ahorro está activo.
 #
 # Perf notes: everything in the hot path uses bash builtins only (no forks).
 # The only external process spawned during steady state is notify-send, and only
@@ -120,14 +125,18 @@ read_battery() {
     read -r status      < "$BATTERY/status"      2>/dev/null || status=Unknown
 }
 
-# Ceiling-rounded percentage using globals from read_battery, matching AGS.
+# Porcentaje redondeado AL MÁS CERCANO con los globales de read_battery, igual que AGS
+# (`Math.round(percentage * 100)` en powerState.ts y Bateria.tsx). Antes era techo con un
+# comentario que decía «matching AGS»: el icono pasaba a «baja» y a parpadear hasta medio
+# punto antes de que saliera el aviso, y el apagado preventivo saltaba medio punto después
+# de lo que mostraba el icono.
 # Sets global $capacity — no echo/command-substitution, no subshell fork.
 get_capacity() {
     if (( energy_full <= 0 )); then
         read -r capacity < "$BATTERY/capacity" 2>/dev/null || capacity=0
         return
     fi
-    capacity=$(( (energy_now * 100 + energy_full - 1) / energy_full ))
+    capacity=$(( (energy_now * 100 + energy_full / 2) / energy_full ))
 }
 
 # Human-readable time estimate using globals from read_battery (no I/O, no fork).
@@ -187,6 +196,25 @@ threshold_urgency() {
     fi
 }
 
+# El aviso de «Modo ahorro activado» lo da este script (único emisor de los avisos de
+# batería, con AGS vivo o caído), pero la DECISIÓN de que hay ahorro es de AGS:
+# `powerSaveActive` no se enciende con el modo gaming ni tras «desactivar hasta
+# reiniciar», y el umbral por sí solo lo avisaba igualmente. Se consulta por la lib del
+# gate (con guarda de pid). Sin la lib, o con AGS caído, manda el umbral, como antes:
+# degradar a «avisar de más» y nunca a perder el aviso.
+# shellcheck source=lib/gaming-gate.sh
+if ! source "$HOME/.config/hypr/scripts/lib/gaming-gate.sh" 2>/dev/null; then
+    ahorro_segun_ags() { return 2; }
+fi
+# Con AGS vivo y aún sin ahorro, el aviso se aplaza sin latchearse y se reintenta pronto
+# (AGS puede ir unos segundos por detrás de sysfs). Tope de reintentos rápidos por cruce:
+# con el modo gaming puesto el «no» es legítimo y no hay que sondear cada 10 s para siempre;
+# pasado el tope manda la red de seguridad, que sigue comprobando sin latchear.
+AHORRO_REINTENTO_SECS=10
+AHORRO_REINTENTOS=6
+ahorro_pendiente=false
+reintentos_ahorro=0
+
 NOTIF_APP="Batería"
 # shellcheck source=lib/notif.sh
 if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
@@ -237,6 +265,7 @@ leer_apagado() {
 check_battery() {
     read_battery
     get_capacity
+    ahorro_pendiente=false
 
     # ── Status transitions ────────────────────────────────────────────────────
     # [E] Treating prev_status="" as a valid prior state lets the first-boot
@@ -285,10 +314,16 @@ check_battery() {
 
         if [[ "$powersave_notified" == false ]] \
                 && (( capacity > 0 && capacity <= power_save_threshold )); then
-            powersave_notified=true
-            send_notif bateria.modo-ahorro normal power-profile-power-saver-symbolic \
-                "Modo ahorro de energía activado" \
-                "Batería ${capacity}% (umbral: ${power_save_threshold}%)"
+            # Con los avisos apagados no hay nada que decidir: ni consulta ni reintentos.
+            if [[ "$avisos" == true ]]; then ahorro_segun_ags; ags_ahorro=$?; else ags_ahorro=2; fi
+            if (( ags_ahorro == 1 )); then
+                ahorro_pendiente=true   # AGS vivo y sin ahorro: no avisar ni latchear
+            else
+                powersave_notified=true
+                send_notif bateria.modo-ahorro normal power-profile-power-saver-symbolic \
+                    "Modo ahorro de energía activado" \
+                    "Batería ${capacity}% (umbral: ${power_save_threshold}%)"
+            fi
         elif (( capacity > power_save_threshold )); then
             powersave_notified=false
         fi
@@ -320,6 +355,7 @@ check_battery() {
         fi
     fi
 
+    [[ "$ahorro_pendiente" == true ]] || reintentos_ahorro=0
     prev_status=$status
 }
 
@@ -374,7 +410,14 @@ check_battery
 # corta, y al vencer se comprueba) o la red de seguridad (ventana larga).
 pendiente=0
 while :; do
-    if (( pendiente )); then espera=$COALESCE_SECS; else safety_wait; fi
+    if (( pendiente )); then
+        espera=$COALESCE_SECS
+    elif [[ "$ahorro_pendiente" == true ]] && (( reintentos_ahorro < AHORRO_REINTENTOS )); then
+        espera=$AHORRO_REINTENTO_SECS
+        (( reintentos_ahorro++ ))
+    else
+        safety_wait
+    fi
     IFS= read -r -t "$espera" line; rc=$?
     if (( rc == 0 )); then
         # Solo la línea de cabecera del evento cuenta como "algo se movió": no

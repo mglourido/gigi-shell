@@ -4957,6 +4957,30 @@ seguridad de un bucle por eventos (ver abajo). Los tres leen su interruptor de
   "cargador desconectado" en el login. La detección de "carga completa" cubre tanto `status=Full`
   como `Charging` al 100 % — hay baterías que nunca reportan `Full`.
 
+  **Reparto con AGS: el script es el ÚNICO emisor** de los avisos de batería y del apagado
+  preventivo, con AGS vivo o caído; el icono de la barra solo pinta (ver `Bateria.tsx`). Se
+  descartó que AGS avise y el script quede de respaldo: habría que escribir en AGS un emisor que
+  hoy no existe, detectar si AGS vive para no avisar dos veces, y el apagado preventivo seguiría
+  teniendo que vivir fuera de AGS. Dos puntos donde antes el script rehacía lo que decide AGS:
+  - **«Modo ahorro activado» pregunta a AGS si hay ahorro.** El umbral por sí solo avisaba aunque
+    `powerSaveActive` no se hubiera encendido (modo gaming, «desactivar hasta reiniciar»). Se
+    consulta `ahorro_segun_ags` (`lib/gaming-gate.sh`: `runtime-state.json` con guarda de pid), que
+    tiene **tres** respuestas porque `modo_ahorro_activo` juntaba «AGS vivo sin ahorro» y «AGS
+    caído». Con AGS vivo y sin ahorro **no se avisa ni se latchea**; con AGS caído, sin fichero o
+    sin la lib manda el umbral, como siempre: degradar a avisar de más, nunca a perder el aviso.
+    AGS puede ir unos segundos por detrás de sysfs, así que ese «no» se reintenta cada 10 s, como
+    mucho 6 veces por cruce (medido con un `BAT0` falso: 7 consultas y luego solo la red de
+    seguridad; con el modo gaming puesto el «no» es legítimo y no se sondea para siempre). El umbral
+    se sigue leyendo de `power-save/config.json` porque además marca la cadencia de la red de
+    seguridad y el texto del aviso, y porque el ahorro **forzado** a mano con la batería alta no
+    debe avisar de «batería». Con «Monitor de batería» apagado no se consulta nada. Pega:
+    un pid reciclado de un AGS muerto vetaría el aviso de ahorro (solo ese; los de batería baja y
+    el apagado no pasan por aquí).
+  - **El porcentaje se redondea al más cercano**, como AGS (`Math.round(percentage * 100)`). Era
+    techo con un comentario que decía «matching AGS»: el icono pasaba a «baja» y parpadeaba hasta
+    medio punto antes del aviso, y el apagado preventivo saltaba medio punto después de lo que
+    enseñaba el icono.
+
   **Apagado preventivo** (Ajustes > Energía, `apagadoPreventivo`/`apagadoPreventivoPct` en
   `preferences.json`, encendido al 3 % de fábrica). Al llegar a ese porcentaje descargando, el
   monitor lanza `apagado-preventivo.sh` con `setsid` (un `pkill` del monitor no debe cancelar un
