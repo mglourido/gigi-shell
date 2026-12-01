@@ -4978,9 +4978,20 @@ largo con margen de sobra) para reducir despertares. Los tres leen su interrupto
   avisaba nunca) y la lista de GPUs por clase PCI en sysfs. Cada GPU se lee de su propio hwmon
   (`temp1` = `edge` en amdgpu: el `junction` va 20 °C más alto por diseño y saltaría el umbral con
   carga normal); NVIDIA no expone hwmon y es la única que lanza `nvidia-smi`. **Una GPU con
-  `power/runtime_status` = `suspended` no se lee**: `nvidia-smi` o el hwmon la despertarían, y en un
+  `power/runtime_status` = `suspended` (o `suspending`) no se lee**: `nvidia-smi` o el hwmon la despertarían, y en un
   portátil híbrido eso era encender la dGPU cada minuto. Leer `runtime_status` no la despierta.
   Histéresis 85 °C/80 °C, sondeo 15 s cerca del umbral, 60 s en reposo.
+
+  **Coste medido y alternativas descartadas** (sobremesa Intel + RX 9070, 2026-12). Una vuelta son
+  ~1 ms de reloj y casi nada de CPU: la lectura de `coretemp` ~0,12 ms y la del hwmon de amdgpu
+  0,2-1,1 ms en frío, porque es un mensaje a la SMU; el bash alrededor, ~50 µs. El proceso: 5 MB de
+  RSS, de los que ~1 MB es privado. No hay fuente de eventos que quite el sondeo: el **CPU** podría
+  avisar por interrupción con los dos trip points escribibles de `x86_pkg_temp` (hoy a -274000,
+  apagados) y la familia genetlink de `thermal`, pero exige root para fijar los trips, un oyente
+  netlink que bash no puede ser y solo existe en Intel; y la **GPU** no publica ningún evento de
+  temperatura a userspace (ni amdgpu ni NVIDIA), así que el despertar seguiría. Como además cae en
+  el :00 compartido de `esperar_alineado`, su coste marginal en despertares es ~0. **`nvidia-smi -l`
+  persistente tampoco**: mantiene NVML abierto y la dGPU de un híbrido no volvería a D3cold.
 - **`ram-monitor.sh`** — usa `MemAvailable` de `/proc/meminfo`, no un porcentaje de uso: es la
   estimación del propio kernel de lo reutilizable sin llegar a swap (descuenta caché reclamable), así
   que no confunde el cacheo agresivo normal de Linux con memoria realmente agotada. Umbral absoluto en
