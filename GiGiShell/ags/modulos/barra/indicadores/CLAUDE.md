@@ -2,6 +2,23 @@
 
 Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE.md)). Aquí: actualizaciones, micrófono y capturas, cadena de estado y captura de pantalla.
 
+- `modulos/barra/indicadores/energia/Bateria.tsx` — el icono de batería. Tres cosas que no se
+  deducen del código:
+  - **Los dos `createState` de clases llevan `equals` por contenido** (`mismasClases` y
+    `mismosSegmentos`, en `datosBateria.ts`). `sincronizar()` construye arrays nuevos y el `<For>`
+    de los segmentos indexa por identidad, así que con el `Object.is` de fábrica cada señal de
+    UPower destruía y rehacía las cinco cajas, con su `pulsar()`, en cada monitor, aunque no
+    cambiara ni una clase. Es el mismo fallo que el `<For>` de los escritorios (ver
+    `modulos/barra/CLAUDE.md`).
+  - **Las señales van en dos grupos.** `percentage`, `charging`, `state` e `is-present` cambian lo
+    que se ve, y solo se atienden con `refrescar` activo: la suscripción a `refrescar` sincroniza
+    al volver. `energy-rate`, `time-to-empty` y `time-to-full` solo alimentan el tooltip, y UPower
+    los cambia en casi cada refresco descargando, así que se ignoran sin el puntero encima.
+  - **La potencia instantánea** (`servicios/energia/potenciaBateria.ts`) solo se sondea con el
+    puntero encima, cada 4 s, y se lee de forma **asíncrona**: en una batería ACPI, `power_now`
+    evalúa `_BST` contra el controlador embebido y puede tardar, y eso bloqueaba el hilo de GTK. La
+    ruta se resuelve una vez. Mientras llega la primera lectura, el tooltip usa el `energyRate` de
+    UPower.
 - `modulos/barra/indicadores/sistema/Actualizaciones.tsx` — renderiza dos iconos independientes: núcleo (Tux naranja) y controladores de GPU (verde). Cada uno solo aparece cuando su categoría tiene pendientes; el resto figura como contexto dentro del popover. No sondea: `hypr/scripts/updates-monitor.sh` escribe `~/.config/gigishell/updates.json` y un `Gio.FileMonitor` compartido alimenta ambos iconos. Cada popover retiene únicamente la barra de su monitor mediante `ControlVisibilidadBarra`. `Barra.tsx` lo condiciona con `updatesMonitorEnabled`.
 - `modulos/barra/indicadores/audio/Microfono.tsx` + `servicios/multimedia/capturasMicrofono.ts`
   (lógica pura, con test) + `servicios/multimedia/origenCapturas.ts` (el `pactl`) — el icono de

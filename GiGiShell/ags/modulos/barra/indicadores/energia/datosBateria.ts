@@ -16,6 +16,24 @@ export function claseEstadoBateria(porcentaje: number, cargando: boolean): strin
   return "normal"
 }
 
+/** Igualdad por CONTENIDO para los `createState` de clases de `Bateria.tsx`. Cada pasada
+ *  construye arrays nuevos y, con el `Object.is` de fábrica, el `<For>` de los segmentos
+ *  (que indexa por identidad) destruía y rehacía sus cinco cajas en cada señal de UPower
+ *  aunque no cambiara ni una clase. */
+export function mismasClases(a: readonly string[], b: readonly string[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
+export function mismosSegmentos(a: readonly string[][], b: readonly string[][]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (!mismasClases(a[i], b[i])) return false
+  return true
+}
+
 export function clasesSegmentosBateria(
   porcentaje: number,
   cargando: boolean,

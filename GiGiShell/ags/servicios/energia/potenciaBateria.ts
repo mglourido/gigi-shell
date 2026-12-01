@@ -1,35 +1,36 @@
 import AstalBattery from "gi://AstalBattery"
+import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 
 type ConsumidorPotencia = (vatios: number | null) => void
 
 const INTERVALO_LECTURA_MS = 4000
 const consumidores = new Set<ConsumidorPotencia>()
+const decodificador = new TextDecoder()
 let temporizador: number | null = null
 let potenciaInstantanea: number | null = null
+let lecturaEnCurso = false
+// La ruta no cambia mientras la batería siga ahí: se resuelve una vez y no se vuelve a
+// comprobar en cada vuelta. Solo se guarda si existe, así que una batería que aparezca
+// después (o un fallo transitorio) se reintenta en la siguiente lectura.
+let rutaPotencia: string | null = null
 
 function obtenerRutaPotencia(): string | null {
+  if (rutaPotencia) return rutaPotencia
   const bateria = AstalBattery.get_default()
   const candidatas = [
     bateria?.nativePath ? `${bateria.nativePath}/power_now` : "",
     "/sys/class/power_supply/BAT0/power_now",
   ]
-  return candidatas.find((ruta) => ruta && GLib.file_test(ruta, GLib.FileTest.EXISTS)) ?? null
+  rutaPotencia = candidatas.find((ruta) => ruta && GLib.file_test(ruta, GLib.FileTest.EXISTS)) ?? null
+  return rutaPotencia
 }
 
-function leerPotenciaInstantanea(): number | null {
-  const ruta = obtenerRutaPotencia()
-  if (!ruta) return null
-  try {
-    const [correcto, bytes] = GLib.file_get_contents(ruta)
-    if (!correcto) return null
-    const microvatios = Number(new TextDecoder().decode(bytes).trim())
-    return Number.isFinite(microvatios) && microvatios >= 0
-      ? microvatios / 1_000_000
-      : null
-  } catch (_) {
-    return null
-  }
+function interpretarMicrovatios(bytes: Uint8Array): number | null {
+  const microvatios = Number(decodificador.decode(bytes).trim())
+  return Number.isFinite(microvatios) && microvatios >= 0
+    ? microvatios / 1_000_000
+    : null
 }
 
 function notificarConsumidores() {
@@ -42,9 +43,42 @@ function notificarConsumidores() {
   }
 }
 
-function actualizarPotencia() {
-  potenciaInstantanea = leerPotenciaInstantanea()
+function publicar(vatios: number | null) {
+  potenciaInstantanea = vatios
   notificarConsumidores()
+}
+
+/**
+ * Lee `power_now` sin bloquear el hilo de GTK: en una batería ACPI esa lectura evalúa
+ * `_BST`, que pasa por el controlador embebido y puede tardar. Si una lectura sigue en
+ * vuelo al vencer la siguiente, se salta esa vuelta en vez de apilar otra.
+ */
+function actualizarPotencia() {
+  if (lecturaEnCurso) return
+  const ruta = obtenerRutaPotencia()
+  if (!ruta) {
+    publicar(null)
+    return
+  }
+  lecturaEnCurso = true
+  try {
+    Gio.File.new_for_path(ruta).load_contents_async(null, (archivo, resultado) => {
+      lecturaEnCurso = false
+      let vatios: number | null = null
+      try {
+        const [correcto, bytes] = archivo!.load_contents_finish(resultado)
+        if (correcto) vatios = interpretarMicrovatios(bytes)
+      } catch (_) {
+        rutaPotencia = null
+      }
+      // Sin nadie escuchando (el puntero salió mientras se leía) no se publica nada.
+      if (consumidores.size > 0) publicar(vatios)
+    })
+  } catch (_) {
+    lecturaEnCurso = false
+    rutaPotencia = null
+    publicar(null)
+  }
 }
 
 function detenerTemporizador() {
@@ -75,7 +109,8 @@ function iniciarTemporizador() {
 
 /**
  * Comparte una sola lectura periodica de `power_now` entre todas las barras.
- * La primera suscripcion lee inmediatamente y la ultima en cerrarse detiene el sondeo.
+ * La primera suscripcion lanza una lectura inmediata (asíncrona: hasta que llega, el
+ * consumidor tira de `energyRate` de UPower) y la ultima en cerrarse detiene el sondeo.
  */
 export function suscribirPotenciaBateria(consumidor: ConsumidorPotencia): () => void {
   consumidores.add(consumidor)
