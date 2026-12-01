@@ -9,6 +9,16 @@
 # per tick. The poll interval is adaptive: it widens when RAM is comfortably
 # above the warning line, and only tightens up when getting close to it.
 
+# Ajuste "Monitor de memoria RAM" (Ajustes > Sistema > Supervisión). Se lee UNA vez al
+# arrancar: apagado, el script sale y no queda nada sondeando. AGS lo aplica en el acto
+# (lo mata al apagarlo y lo relanza al encenderlo), así que no hace falta releerlo.
+# Sin `//` de jq: trataría un `false` literal como ausente (ver temp-monitor.sh).
+if command -v jq >/dev/null 2>&1; then
+    enabled=$(jq -r 'if has("ramMonitor") then (.ramMonitor|tostring) else "true" end' \
+        "$HOME/.config/gigishell/preferences.json" 2>/dev/null)
+    [[ "$enabled" == "false" ]] && exit 0
+fi
+
 WARN_AVAILABLE_MB=2048   # avisar cuando lo disponible cae a esto o menos
 COOL_AVAILABLE_MB=3072   # no re-armar el aviso hasta que suba a esto o más (histéresis)
 NEAR_MARGIN_MB=1024      # a <= WARN+este margen, sondear más seguido

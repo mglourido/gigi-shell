@@ -5088,7 +5088,14 @@ seguridad de un bucle por eventos (ver abajo). Los tres leen su interruptor de
   que no confunde el cacheo agresivo normal de Linux con memoria realmente agotada. Umbral absoluto en
   MB (no %) porque el mismo porcentaje significa márgenes reales muy distintos en un portátil de 4 GB
   que en un sobremesa de 32 GB. El parseo aprovecha que `MemAvailable` sale entre las primeras líneas
-  del fichero para cortar el bucle en cuanto aparece.
+  del fichero para cortar el bucle en cuanto aparece. **Se puede apagar** (`ramMonitor` en
+  `preferences.json`, Ajustes > Sistema > Supervisión): con 4 GB o menos, 2 GB disponibles es el
+  estado normal y el aviso sería ruido. Apagado, el script sale al arrancar y no sondea nada; el
+  setter de AGS lo aplica en caliente como el de `updatesMonitor` (`pkill` al apagar, `pkill` +
+  `setsid -f` al encender). **Son dos `execAsync` con argv, sin `bash -c` que los junte**: esa
+  orden lleva la ruta del script en su propia línea de órdenes y `pkill -f` la mataba antes del
+  `setsid`; y `pkill -x ram-monitor.sh` no encuentra nada, porque con el shebang `env bash` el
+  proceso se llama `bash`.
 - **`disk-monitor.sh`** — **no es un daemon**: corre una vez al login y sale. El espacio libre no
   tiene fuente de eventos y quedarse sin él es raro, así que una sola comprobación al arrancar es el
   compromiso correcto — coste cero el resto de la sesión.
