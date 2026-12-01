@@ -22,8 +22,14 @@ let started = false
 let sweepTimer: number | null = null
 let sweeping = false
 
+// Instante (epoch ms) al que apunta `sweepTimer`. Casi todo cambio del almacén (una notificación
+// nueva, «marcar como leída») deja la próxima limpieza donde estaba —la marca la notificación más
+// antigua, a 7 días—, y rearmar igualmente era un `source_remove` + `timeout_add` por cambio.
+let wakeArmado: number | null = null
+
 function stopTimer(): void {
   if (sweepTimer !== null) { GLib.source_remove(sweepTimer); sweepTimer = null }
+  wakeArmado = null
 }
 
 /** Remove everything that has expired or aged out right now. */
@@ -47,15 +53,21 @@ function runSweep(): void {
 /** Arm a single one-shot timer at the next removal boundary, or none if unneeded. */
 function scheduleNext(): void {
   if (sweeping) return // runSweep re-arms once at the end; ignore its own mutations
-  stopTimer()
-  if (notifProcessingSuspended.get()) return
+  if (notifProcessingSuspended.get()) { stopTimer(); return }
   const now = Date.now()
   const wake = nextWakeAt(notifications.get(), now)
+  // El que ya está armado vence en el mismo instante (o antes, si lo acotó MAX_DELAY_MS, y
+  // entonces el barrido recalcula y rearma): no hay nada que cambiar. Un `wake` ya vencido
+  // (`nextWakeAt` lo sube a `now`) nunca coincide, así que ese caso sigue barriendo en el acto.
+  if (sweepTimer !== null && wake !== null && wake === wakeArmado) return
+  stopTimer()
   if (wake === null) return
   // Acotado: un `expiresAt` absurdo daba NaN o un retardo fuera del rango de `guint` de GLib.
   const delay = Number.isFinite(wake - now) ? Math.min(Math.max(0, wake - now), MAX_DELAY_MS) : MAX_DELAY_MS
+  wakeArmado = wake
   sweepTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
     sweepTimer = null
+    wakeArmado = null
     runSweep()
     return GLib.SOURCE_REMOVE
   })

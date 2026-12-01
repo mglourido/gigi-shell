@@ -47,6 +47,12 @@ const contadores = new Map<number, number>()
 const bajoCursor = new Set<number>()
 const caducadas = new Set<number>()
 const contadoresPendientes = new Map<number, number>()
+// Altura medida de la cabeza de la cola cuando NO cupo. `drenarCola()` corre al retirarse cada
+// popup y en cada cambio de margen (con el autoocultado, cada vez que el ratón revela o esconde la
+// barra): sin esto, mientras la cola estuviera atascada por altura, cada pasada construía la
+// tarjeta GTK entera solo para medirla y tirarla. Se identifica por OBJETO, no por id: una
+// notificación que reemplaza a otra con el mismo id trae otro texto y otra altura.
+let alturaCabezaSinSitio: { notificacion: StoredNotification; contador: number; altura: number } | null = null
 
 function cancelarTemporizador(id: number): void {
   const temporizador = temporizadores.get(id)
@@ -180,6 +186,18 @@ function expulsarPara(notificacion: StoredNotification): boolean {
   return true
 }
 
+function cabe(altura: number): boolean {
+  return canFitPopup(
+    Array.from(alturas.values()),
+    altura,
+    alturaDisponible(),
+    MAXIMO_POPUPS,
+    ESPACIADO_POPUPS,
+    POPUPS_GARANTIZADOS,
+    PRESUPUESTO_PILA,
+  )
+}
+
 function drenarCola(): void {
   if (!contenedor || notifPanelVisible.get()) return
 
@@ -199,6 +217,15 @@ function drenarCola(): void {
     }
 
     const contador = contadoresPendientes.get(notificacion.id) ?? 1
+    const alturaConocida = alturaCabezaSinSitio?.notificacion === notificacion
+      && alturaCabezaSinSitio.contador === contador
+      ? alturaCabezaSinSitio.altura
+      : null
+    if (alturaConocida !== null && !cabe(alturaConocida)) {
+      if (expulsarPara(notificacion)) continue
+      break
+    }
+
     // Si la tarjeta no se puede construir, se descarta ESA: quedarse en cabeza de la cola la
     // haría fallar en cada `drenarCola()` y no volvería a salir ningún popup en la sesión.
     let construido: ReturnType<typeof construirElemento>
@@ -213,15 +240,9 @@ function drenarCola(): void {
     }
     const { elemento, desecharAmbito } = construido
 
-    if (!canFitPopup(
-      Array.from(alturas.values()),
-      medirAltura(elemento),
-      alturaDisponible(),
-      MAXIMO_POPUPS,
-      ESPACIADO_POPUPS,
-      POPUPS_GARANTIZADOS,
-      PRESUPUESTO_PILA,
-    )) {
+    const altura = medirAltura(elemento)
+    if (!cabe(altura)) {
+      alturaCabezaSinSitio = { notificacion, contador, altura }
       callbacksDescarte.delete(notificacion.id)
       desecharAmbito()
       if (expulsarPara(notificacion)) continue
@@ -230,6 +251,7 @@ function drenarCola(): void {
 
     pendientes.shift()
     contadoresPendientes.delete(notificacion.id)
+    alturaCabezaSinSitio = null
     registrarVisible(notificacion, elemento, desecharAmbito, contador)
     contenedor.append(elemento)
   }
