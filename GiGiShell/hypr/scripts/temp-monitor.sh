@@ -13,7 +13,7 @@
 #     config space, which wakes a dGPU in D3cold). Each one is read from its own
 #     hwmon node (amdgpu `edge`, xe…) with a builtin `read`; NVIDIA exposes no
 #     hwmon temp, so only it forks `nvidia-smi`.
-#   - A GPU whose `power/runtime_status` is `suspended` is SKIPPED, not read:
+#   - A GPU whose `power/runtime_status` is `suspended` (or `suspending`) is SKIPPED, not read:
 #     reading that attribute does not wake it, but `nvidia-smi` or a hwmon read
 #     would — on a hybrid laptop that was a dGPU wake every minute. Asleep means
 #     cold, so nothing is lost.
@@ -116,7 +116,9 @@ get_gpu_temp() {
     for i in "${!GPU_ID[@]}"; do
         if [[ -n "${GPU_PM[i]}" ]]; then
             read -r estado < "${GPU_PM[i]}" 2>/dev/null || estado=""
-            [[ "$estado" == suspended ]] && continue
+            # suspend* = `suspended` y también `suspending`: leerla a mitad de
+            # dormirse la reanudaría justo después (nvidia-smi seguro).
+            [[ "$estado" == suspend* ]] && continue
         fi
         if [[ -n "${GPU_TEMP[i]}" ]]; then
             read -r t < "${GPU_TEMP[i]}" 2>/dev/null || continue
@@ -125,7 +127,9 @@ get_gpu_temp() {
             t=$(nvidia-smi -i "${GPU_ID[i]}" --query-gpu=temperature.gpu --format=csv,noheader 2>/dev/null)
             t=${t//[[:space:]]/}
         fi
-        [[ "$t" =~ ^[0-9]+$ ]] && (( t > gpu_temp )) && gpu_temp=$t
+        # Glob y no `=~`: bash recompila la regex en cada evaluación, y con
+        # locale UTF-8 eso son ~13 µs por vuelta frente a ~0 del glob.
+        [[ -n "$t" && "$t" != *[!0-9]* ]] && (( t > gpu_temp )) && gpu_temp=$t
     done
 }
 
