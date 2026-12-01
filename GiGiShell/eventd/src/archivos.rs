@@ -270,6 +270,10 @@ struct Vigilancia {
     fd: i32,
     watches: Vec<(i32, String)>,
     mtimes: HashMap<PathBuf, SystemTime>,
+    /// El kernel tiró eventos (`IN_Q_OVERFLOW`, cola llena) desde la última vez que se miró.
+    /// Repasar las carpetas no los recupera: solo descubre carpetas nuevas, no qué fichero
+    /// cambió. Lo único honesto es decirlo (ver `correr`).
+    perdidos: bool,
 }
 
 impl Vigilancia {
@@ -350,7 +354,10 @@ impl Vigilancia {
             } else if ev.mask & libc::IN_IGNORED != 0 {
                 self.watches.retain(|(w, _)| *w != ev.wd);
                 repasar = true;
-            } else if ev.mask & (libc::IN_ISDIR | libc::IN_Q_OVERFLOW) != 0 {
+            } else if ev.mask & libc::IN_Q_OVERFLOW != 0 {
+                self.perdidos = true;
+                repasar = true;
+            } else if ev.mask & libc::IN_ISDIR != 0 {
                 repasar = true;
             } else if let Some((_, dir)) = self.watches.iter().find(|(wd, _)| *wd == ev.wd) {
                 if !nombre.is_empty() {
@@ -376,7 +383,10 @@ pub fn correr(salida: Salida) {
         return;
     }
     let raices = raices(&home);
-    let mut vig = Vigilancia { fd, watches: vec![], mtimes: HashMap::new() };
+    let mut vig = Vigilancia { fd, watches: vec![], mtimes: HashMap::new(), perdidos: false };
+    // Un desbordamiento llega en ráfaga (uno por cada lectura con la cola llena): un aviso
+    // por REVISION como mucho.
+    let mut avisado_perdidos: Option<Instant> = None;
     vig.revisar(&raices, true);
 
     let mut a = Agrupador::new(salida);
@@ -441,7 +451,14 @@ pub fn correr(salida: Salida) {
             rutas.extend(h.nuevas);
             ciegas = h.ciegas;
         }
+        let perdidos = std::mem::take(&mut vig.perdidos);
         if cfg.activo("fileIntegrity") {
+            if perdidos && avisado_perdidos.is_none_or(|t| ahora.duration_since(t) >= REVISION) {
+                avisado_perdidos = Some(ahora);
+                notificar(salida, "archivos.vigilancia-incompleta", "normal", "Vigilancia de archivos incompleta",
+                    "El kernel descartó avisos de cambios de archivos (cola de inotify llena). Puede haber modificaciones en /etc, /boot o ~/.ssh que no se han avisado.",
+                    0);
+            }
             for ruta in rutas {
                 if es_artefacto_de_paquetes(&ruta) || es_temporal_de_editor(&ruta) {
                     continue;
@@ -612,7 +629,19 @@ mod tests {
     fn vigilancia() -> Vigilancia {
         let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC | libc::IN_NONBLOCK) };
         assert!(fd >= 0);
-        Vigilancia { fd, watches: vec![], mtimes: HashMap::new() }
+        Vigilancia { fd, watches: vec![], mtimes: HashMap::new(), perdidos: false }
+    }
+
+    #[test]
+    fn cola_desbordada_marca_eventos_perdidos() {
+        let mut v = vigilancia();
+        let ev = libc::inotify_event { wd: -1, mask: libc::IN_Q_OVERFLOW, cookie: 0, len: 0 };
+        let buf = unsafe {
+            std::slice::from_raw_parts((&ev as *const libc::inotify_event).cast::<u8>(), std::mem::size_of_val(&ev))
+        };
+        let (rutas, repasar) = v.leer(buf);
+        assert!(rutas.is_empty() && repasar);
+        assert!(v.perdidos);
     }
 
     fn eventos(v: &mut Vigilancia) -> (Vec<String>, bool) {

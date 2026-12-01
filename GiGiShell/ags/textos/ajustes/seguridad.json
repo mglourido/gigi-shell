@@ -64,7 +64,7 @@
     },
     "erroresDisco": {
       "titulo": "Errores de disco",
-      "descripcion": "Avisa ante errores de E/S y distingue fallos de discos internos de extracciones inseguras de unidades externas."
+      "descripcion": "Avisa ante errores de E/S y de la corrupción que detecta Btrfs, y distingue fallos de discos internos de extracciones inseguras de unidades externas."
     },
     "saludDisco": {
       "titulo": "Salud del disco (SMART)",

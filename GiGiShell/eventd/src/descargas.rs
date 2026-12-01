@@ -17,7 +17,7 @@
 //!   correr junto a la instancia real sin pisarle el índice.
 
 use std::collections::{HashMap, HashSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::Write;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -72,11 +72,6 @@ impl Firma {
         Firma { mtime: m.mtime(), tam: m.size() }
     }
 
-    /// `"mtime|tamaño"`, el formato del índice en disco.
-    fn leer(m: &[u8], s: &[u8]) -> Option<Self> {
-        Some(Firma { mtime: std::str::from_utf8(m).ok()?.parse().ok()?, tam: std::str::from_utf8(s).ok()?.parse().ok()? })
-    }
-
     /// Segundos desde la última escritura (negativo: mtime en el futuro).
     fn edad(&self, ahora: i64) -> i64 {
         ahora - self.mtime
@@ -116,12 +111,13 @@ pub fn fallos_a_json(fallos: &HashMap<PathBuf, (Firma, u32)>) -> serde_json::Val
     serde_json::json!({ "version": 1, "archivos": archivos })
 }
 
-/// Inverso de `fallos_a_json`. Una entrada ilegible se descarta (cuenta de cero).
-pub fn fallos_de_json(v: &serde_json::Value) -> HashMap<PathBuf, (Firma, u32)> {
-    let Some(archivos) = v.get("archivos").and_then(|a| a.as_array()) else { return HashMap::new() };
-    archivos
+/// Inverso de `fallos_a_json`. `None` si algo no se entiende, aunque sea una sola
+/// entrada: la caché entera se borra (ver `cargar_cache`).
+pub fn fallos_de_json(v: &serde_json::Value) -> Option<HashMap<PathBuf, (Firma, u32)>> {
+    v.get("archivos")?
+        .as_array()?
         .iter()
-        .filter_map(|e| {
+        .map(|e| {
             let sig = Firma { mtime: e.get("mtime")?.as_i64()?, tam: e.get("tamano")?.as_u64()? };
             let n = u32::try_from(e.get("fallos")?.as_u64()?).ok()?;
             Some((ruta_de_json(e)?, (sig, n)))
@@ -129,9 +125,70 @@ pub fn fallos_de_json(v: &serde_json::Value) -> HashMap<PathBuf, (Firma, u32)> {
         .collect()
 }
 
+/// `download-hashes`: un XXH64 en hex por línea. `None` si alguna línea no lo es.
+fn hashes_de(b: &[u8]) -> Option<HashSet<u64>> {
+    let mut s: HashSet<u64> = std::str::from_utf8(b)
+        .ok()?
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| u64::from_str_radix(l.trim(), 16).ok())
+        .collect::<Option<_>>()?;
+    s.shrink_to_fit();
+    Some(s)
+}
+
+/// `download-index`: la cabecera y, por fichero, 24 B en little-endian: clave de la ruta
+/// (`clave`), mtime y tamaño. Ni rutas ni texto: ~0,5 MB con 22 000 ficheros, donde el
+/// formato de texto con la ruta entera pesaba 4 MB y había que reescribirlo en cada cambio.
+const INDICE_CABECERA: &[u8; 8] = b"GGDIDX1\n";
+const INDICE_REGISTRO: usize = 24;
+
+fn indice_de(b: &[u8]) -> Option<HashMap<u64, Firma>> {
+    let (registros, resto) = b.strip_prefix(INDICE_CABECERA.as_slice())?.as_chunks::<INDICE_REGISTRO>();
+    if !resto.is_empty() {
+        return None;
+    }
+    let n = |r: &[u8; INDICE_REGISTRO], i: usize| {
+        let mut a = [0u8; 8];
+        a.copy_from_slice(&r[i..i + 8]);
+        u64::from_le_bytes(a)
+    };
+    let mut idx = HashMap::with_capacity(registros.len());
+    for r in registros {
+        idx.insert(n(r, 0), Firma { mtime: n(r, 8) as i64, tam: n(r, 16) });
+    }
+    Some(idx)
+}
+
+fn indice_a_bytes(idx: &HashMap<u64, Firma>) -> Vec<u8> {
+    let mut s = Vec::with_capacity(INDICE_CABECERA.len() + idx.len() * INDICE_REGISTRO);
+    s.extend_from_slice(INDICE_CABECERA);
+    for (k, sig) in idx {
+        s.extend_from_slice(&k.to_le_bytes());
+        s.extend_from_slice(&sig.mtime.to_le_bytes());
+        s.extend_from_slice(&sig.tam.to_le_bytes());
+    }
+    s
+}
+
+/// Clave de una ruta en el índice: el XXH64 de sus BYTES. 8 B en vez de la ruta entera
+/// (~170 B de media aquí): con 22 000 ficheros el índice pasó de ~5 MB en memoria, más lo
+/// que dejaba fragmentado cada barrido, a menos de 1 MB. Una colisión solo haría saltarse
+/// un fichero si además coincidieran su mtime y su tamaño; y el memo de contenido ya
+/// confía en este mismo hash.
+fn clave(ruta: &[u8]) -> u64 {
+    let mut h = crate::xxh64::Xxh64::default();
+    h.update(ruta);
+    h.digest()
+}
+
+/// Sufijo sin distinguir mayúsculas y sin copiar la ruta: va una vez por fichero en cada
+/// barrido.
 fn termina_en_ci(p: &Path, sufijos: &[&str]) -> bool {
-    let b = p.as_os_str().as_bytes().to_ascii_lowercase();
-    sufijos.iter().any(|s| b.ends_with(s.as_bytes()))
+    let b = p.as_os_str().as_bytes();
+    sufijos
+        .iter()
+        .any(|s| b.len() >= s.len() && b[b.len() - s.len()..].eq_ignore_ascii_case(s.as_bytes()))
 }
 
 pub fn es_temporal(p: &Path) -> bool {
@@ -142,10 +199,8 @@ pub fn es_temporal(p: &Path) -> bool {
 }
 
 /// `${f%.*}`: quita desde el ÚLTIMO punto de la ruta entera.
-pub fn sin_extension(p: &Path) -> PathBuf {
-    let b = p.as_os_str().as_bytes();
-    let corte = b.iter().rposition(|&c| c == b'.').unwrap_or(b.len());
-    PathBuf::from(OsString::from_vec(b[..corte].to_vec()))
+pub fn sin_extension(b: &[u8]) -> &[u8] {
+    &b[..b.iter().rposition(|&c| c == b'.').unwrap_or(b.len())]
 }
 
 pub fn extension_lanzable(p: &Path) -> bool {
@@ -353,7 +408,8 @@ struct Escaner {
     dir: PathBuf,
     clam: Vec<String>,
     prioridad_baja: Vec<String>,
-    idx: HashMap<PathBuf, Firma>,
+    /// Firma de cada fichero ya cerrado, por la clave de su ruta (`clave`).
+    idx: HashMap<u64, Firma>,
     analizados: HashSet<u64>,
     avisados: HashMap<PathBuf, Firma>,
     sembrado: bool,
@@ -405,19 +461,28 @@ fn firma(p: &Path) -> Option<Firma> {
     fs::symlink_metadata(p).ok().map(|m| Firma::de(&m))
 }
 
-/// `download-hashes`: un XXH64 en hex por línea. Lo ilegible se ignora.
-fn leer_hashes(p: &Path) -> HashSet<u64> {
-    let mut s: HashSet<u64> = fs::read_to_string(p)
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|l| u64::from_str_radix(l.trim(), 16).ok())
-        .collect();
-    s.shrink_to_fit();
-    s
+/// Lee una caché del escáner. Si existe pero no se puede leer o no se entiende (formato
+/// viejo, corrupta, cortada a medias), se BORRA y se empieza de cero: es regenerable, y
+/// aprovechar media caché daría estados que nadie escribió. `None` = no hay caché. Con
+/// `--simular` (`persistir == false`) no se borra nada.
+fn cargar_cache<T>(ruta: &Path, persistir: bool, leer: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
+    let motivo = match fs::read(ruta) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(e) => e.to_string(),
+        Ok(b) => match leer(&b) {
+            Some(v) => return Some(v),
+            None => "formato no reconocido".into(),
+        },
+    };
+    if persistir {
+        let _ = fs::remove_file(ruta);
+        log(&format!("descargas: {} inválida ({motivo}); se borra y se regenera", nombre_de(ruta)));
+    }
+    None
 }
 
-/// Devuelve al sistema lo que el barrido dejó libre: el recorrido materializa todo el
-/// árbol (~22 000 rutas aquí) y glibc se queda esas páginas en la arena del hilo.
+/// Devuelve al sistema lo que el barrido dejó libre (la lista de carpetas, los ficheros
+/// cambiados): glibc se queda esas páginas en la arena del hilo.
 fn devolver_memoria() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     unsafe {
@@ -425,29 +490,64 @@ fn devolver_memoria() {
     }
 }
 
+/// Lo que deja un recorrido de Descargas. Solo lo que no coincide con el índice lleva su
+/// ruta; del resto basta la clave, sin una asignación por fichero.
+#[derive(Default)]
+struct Recorrido {
+    /// Clave de cada fichero que no es temporal.
+    claves: Vec<u64>,
+    /// Ficheros (no temporales) cuya firma no es la del índice: nuevos o cambiados.
+    cambiados: Vec<(PathBuf, u64, Firma)>,
+    /// Por cada temporal (`x.zip.part`), la clave de su nombre final (`x.zip`) y su firma.
+    temporales: Vec<(u64, Firma)>,
+    /// Los directorios, para reponer los watches.
+    dirs: Vec<PathBuf>,
+}
+
 /// `find DIR -type f -printf '%T@|%s|%p'`: ficheros regulares, sin seguir enlaces.
-/// Devuelve también los directorios, para reponer los watches. ITERATIVO a propósito:
-/// con recursión, un árbol absurdamente profundo desbordaría la pila del hilo y
-/// (con `panic = "abort"`) se llevaría el proceso entero.
-fn recorrer(raiz: &Path, ficheros: &mut Vec<(PathBuf, Firma)>, dirs: &mut Vec<PathBuf>) {
+/// ITERATIVO a propósito: con recursión, un árbol absurdamente profundo desbordaría la
+/// pila del hilo y (con `panic = "abort"`) se llevaría el proceso entero.
+fn recorrer(raiz: &Path, idx: &HashMap<u64, Firma>) -> Recorrido {
+    let mut r = Recorrido::default();
     let mut pila = vec![raiz.to_path_buf()];
+    // Un solo búfer para la ruta de cada entrada: `<dir>/<nombre>`, como `Path::join`.
+    let mut ruta: Vec<u8> = Vec::new();
     while let Some(dir) = pila.pop() {
         let Ok(rd) = fs::read_dir(&dir) else { continue };
-        dirs.push(dir);
+        ruta.clear();
+        ruta.extend_from_slice(ruta_bytes(&dir));
+        if ruta.last() != Some(&b'/') {
+            ruta.push(b'/');
+        }
+        let base = ruta.len();
+        r.dirs.push(dir);
         for e in rd.flatten() {
             let Ok(m) = e.metadata() else { continue }; // DirEntry::metadata no sigue enlaces
+            ruta.truncate(base);
+            ruta.extend_from_slice(e.file_name().as_bytes());
             if m.is_dir() {
-                pila.push(e.path());
+                pila.push(PathBuf::from(OsString::from_vec(ruta.clone())));
             } else if m.is_file() {
-                ficheros.push((e.path(), Firma::de(&m)));
+                let sig = Firma::de(&m);
+                if es_temporal(Path::new(OsStr::from_bytes(&ruta))) {
+                    r.temporales.push((clave(sin_extension(&ruta)), sig));
+                    continue;
+                }
+                let k = clave(&ruta);
+                if idx.get(&k) != Some(&sig) {
+                    r.cambiados.push((PathBuf::from(OsString::from_vec(ruta.clone())), k, sig));
+                }
+                r.claves.push(k);
             }
         }
     }
+    r
 }
 
-/// Hashea en un hilo de prioridad mínima (CPU nice 19 + E/S idle). Una ruta sin hash no
-/// se pudo leer. `None` = no hubo hilo, así que no se sabe nada de ninguna.
-fn hashear_en_segundo_plano(rutas: Vec<PathBuf>) -> Option<HashMap<PathBuf, u64>> {
+/// Hashea en un hilo de prioridad mínima (CPU nice 19 + E/S idle). Devuelve un hash por
+/// ruta, en el mismo orden; `None` en una ruta = no se pudo leer. `None` entero = no hubo
+/// hilo, así que no se sabe nada de ninguna.
+fn hashear_en_segundo_plano(rutas: Vec<PathBuf>) -> Option<Vec<Option<u64>>> {
     let trabajo = move || {
         unsafe {
             let tid = libc::gettid() as libc::id_t;
@@ -455,13 +555,7 @@ fn hashear_en_segundo_plano(rutas: Vec<PathBuf>) -> Option<HashMap<PathBuf, u64>
             // IOPRIO_WHO_PROCESS = 1, IOPRIO_CLASS_IDLE = 3 << 13
             libc::syscall(libc::SYS_ioprio_set, 1, tid, 3 << 13);
         }
-        rutas
-            .into_iter()
-            .filter_map(|r| {
-                let h = crate::xxh64::fichero(&r)?;
-                Some((r, h))
-            })
-            .collect()
+        rutas.iter().map(|r| crate::xxh64::fichero(r)).collect()
     };
     // Sin hilo no hay hash: el lote se analiza entero, que es lo seguro.
     std::thread::Builder::new().spawn(trabajo).ok()?.join().ok()
@@ -524,23 +618,19 @@ impl Escaner {
         let privado = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_dir()).unwrap_or(cache.clone());
         let idx_file = cache.join("download-index");
         let hash_file = cache.join("download-hashes");
-        let mut idx = HashMap::new();
-        let sembrado = idx_file.exists();
-        // mtime|tamaño|ruta — la ruta puede llevar '|' (y bytes no UTF-8): todo lo que
-        // sigue al 2º '|' es la ruta, tal cual.
-        for l in fs::read(&idx_file).unwrap_or_default().split(|&b| b == b'\n') {
-            let mut p = l.splitn(3, |&b| b == b'|');
-            if let (Some(m), Some(s), Some(f)) = (p.next(), p.next(), p.next()) {
-                // Una firma ilegible se descarta: el fichero se vuelve a mirar.
-                if let Some(sig) = Firma::leer(m, s).filter(|_| !f.is_empty()) {
-                    idx.insert(PathBuf::from(OsString::from_vec(f.to_vec())), sig);
-                }
-            }
-        }
-        idx.shrink_to_fit();
-        let analizados = leer_hashes(&hash_file);
+        // Sin índice válido no hay siembra: el primer barrido lo reconstruye sin avisar de
+        // ejecutables ni de grandes, que ya estaban ahí.
+        let idx = cargar_cache(&idx_file, persistir, indice_de);
+        let sembrado = idx.is_some();
+        let idx = idx.unwrap_or_default();
+        let analizados = cargar_cache(&hash_file, persistir, hashes_de).unwrap_or_default();
         let fallos_file = cache.join("download-reintentos.json");
-        let fallos = if persistir { fallos_de_json(&leer_json(&fallos_file)) } else { HashMap::new() };
+        let fallos = if persistir {
+            cargar_cache(&fallos_file, persistir, |b| fallos_de_json(&serde_json::from_slice(b).ok()?))
+        } else {
+            None
+        }
+        .unwrap_or_default();
         Escaner {
             salida,
             persistir,
@@ -611,30 +701,27 @@ impl Escaner {
         let mut reintento: Option<Duration> = None;
         let mut pendiente = |d: Duration| reintento = Some(reintento.map_or(d, |r| r.min(d)));
 
-        // ── Fase A.1: rutas + temporales (y su nombre base) ─────────────────────
-        let mut todos = vec![];
-        recorrer(&self.dir, &mut todos, &mut dirs);
-        let bases_temp: HashSet<PathBuf> =
-            todos.iter().filter(|(f, _)| es_temporal(f)).map(|(f, _)| sin_extension(f)).collect();
+        // ── Fase A.1: claves + temporales (y su nombre base) ────────────────────
+        let recorrido = recorrer(&self.dir, &self.idx);
+        dirs = recorrido.dirs;
+        let bases_temp: HashSet<u64> = recorrido.temporales.iter().map(|(k, _)| *k).collect();
         // Lo que cuenta como "presente" para podar el índice son los ficheros
         // sin temporal: ni los temporales ni el final cuyo temporal sigue ahí.
-        let considerados: Vec<&(PathBuf, Firma)> =
-            todos.iter().filter(|(f, _)| !es_temporal(f) && !bases_temp.contains(f)).collect();
-        let presentes: HashSet<&PathBuf> = considerados.iter().map(|(f, _)| f).collect();
+        let presentes: HashSet<u64> = recorrido.claves.into_iter().filter(|k| !bases_temp.contains(k)).collect();
         let ahora = segundos_epoch() as i64;
         let settle = SETTLE as i64;
         let mut cambiado = false;
         // ¿Hay algo aún escribiéndose? Un temporal con escritura reciente es una descarga en
         // curso; uno quieto (pausada, abortada) no retiene nada.
-        let mut en_curso = todos.iter().any(|(f, s)| es_temporal(f) && (0..settle).contains(&s.edad(ahora)));
+        let mut en_curso = recorrido.temporales.iter().any(|(_, s)| (0..settle).contains(&s.edad(ahora)));
 
-        // ── Fase A.2: clasificar ───────────────────────────────────────────────
+        // ── Fase A.2: clasificar lo que no coincide con el índice ──────────────
         let mut a_hashear = vec![];
         let mut grandes = vec![];
         let mut ejecutables = vec![];
-        for (f, sig) in considerados.iter().map(|e| (&e.0, e.1)) {
-            if self.idx.get(f) == Some(&sig) {
-                continue; // sin cambios
+        for (f, k, sig) in recorrido.cambiados {
+            if bases_temp.contains(&k) {
+                continue; // su temporal sigue ahí: la descarga no ha terminado
             }
             let edad = sig.edad(ahora);
             if edad < 0 {
@@ -652,24 +739,18 @@ impl Escaner {
                 continue;
             }
             let sz = sig.tam;
-            let lanzable = || self.sembrado && es_lanzable(f);
             if !self.clam.is_empty() && sz > 0 && sz < clam_max {
-                a_hashear.push(f.clone());
-            } else if !self.clam.is_empty() && sz >= clam_max {
-                self.idx.insert(f.clone(), sig);
-                cambiado = true;
-                if self.sembrado {
-                    grandes.push((f.clone(), sz));
-                }
-                if lanzable() {
-                    ejecutables.push(f.clone());
-                }
-            } else {
-                self.idx.insert(f.clone(), sig);
-                cambiado = true;
-                if lanzable() {
-                    ejecutables.push(f.clone());
-                }
+                a_hashear.push((f, k, sig));
+                continue;
+            }
+            self.idx.insert(k, sig);
+            cambiado = true;
+            let lanzable = self.sembrado && es_lanzable(&f);
+            if self.sembrado && !self.clam.is_empty() && sz >= clam_max {
+                grandes.push((f.clone(), sz));
+            }
+            if lanzable {
+                ejecutables.push(f);
             }
         }
 
@@ -687,15 +768,19 @@ impl Escaner {
             self.enlace_desde = None;
         }
 
-        let firmas: HashMap<&PathBuf, Firma> = considerados.iter().map(|(f, s)| (f, *s)).collect();
-        let hashes = if a_hashear.is_empty() { Some(HashMap::new()) } else { hashear_en_segundo_plano(a_hashear.clone()) };
-        let mut lote = vec![];
+        let hashes = if a_hashear.is_empty() {
+            Some(vec![])
+        } else {
+            hashear_en_segundo_plano(a_hashear.iter().map(|(f, _, _)| f.clone()).collect())
+        };
+        // (ruta, hash de contenido) de lo que va a clamscan.
+        let mut lote: Vec<(PathBuf, Option<u64>)> = vec![];
         let mut ilegibles = vec![];
-        for f in a_hashear {
-            let Some(&sig) = firmas.get(&f) else { continue };
-            let hash = hashes.as_ref().map(|h| h.get(&f));
-            if hash.flatten().is_some_and(|h| self.analizados.contains(h)) {
-                self.idx.insert(f, sig); // contenido ya analizado: marcar y saltar
+        for (i, (f, k, sig)) in a_hashear.into_iter().enumerate() {
+            // Sin hilo (`None`) no se sabe nada; `Some(None)`, no se pudo leer.
+            let hash = hashes.as_ref().map(|h| h.get(i).copied().flatten());
+            if hash.flatten().is_some_and(|h| self.analizados.contains(&h)) {
+                self.idx.insert(k, sig); // contenido ya analizado: marcar y saltar
                 cambiado = true;
                 continue;
             }
@@ -711,13 +796,13 @@ impl Escaner {
                 self.avisados.insert(f.clone(), sig);
                 ejecutables.push(f.clone());
             }
-            lote.push(f);
+            lote.push((f, hash.flatten()));
         }
 
         // Podar lo que ya no existe (o que vuelve a tener su temporal al lado).
         let antes = (self.idx.len(), self.fallos.len());
-        self.idx.retain(|f, _| presentes.contains(f));
-        self.fallos.retain(|f, _| presentes.contains(f));
+        self.idx.retain(|k, _| presentes.contains(k));
+        self.fallos.retain(|f, _| presentes.contains(&clave(ruta_bytes(f))));
         cambiado |= self.idx.len() != antes.0;
         self.fallos_sucios |= self.fallos.len() != antes.1;
 
@@ -735,8 +820,9 @@ impl Escaner {
         }
 
         // ── Fase B: UN clamscan por lote, interrumpible ─────────────────────────
-        let lote: Vec<PathBuf> = lote.into_iter().filter(|f| f.is_file()).collect();
+        lote.retain(|(f, _)| f.is_file());
         if !lote.is_empty() {
+            let (lote, contenidos): (Vec<PathBuf>, Vec<Option<u64>>) = lote.into_iter().unzip();
             let Analisis { hechos, detecciones, culpa_del_fichero } = self.analizar(&lote, &ajustes);
             for f in &hechos {
                 self.fallos_sucios |= self.fallos.remove(f).is_some();
@@ -773,11 +859,11 @@ impl Escaner {
             }
             if !hechos.is_empty() {
                 let mut nuevos = String::new();
-                for f in lote.iter().filter(|f| hechos.contains(*f)) {
+                for (f, contenido) in lote.iter().zip(&contenidos).filter(|(f, _)| hechos.contains(*f)) {
                     let Some(sig) = firma(f) else { continue };
-                    self.idx.insert(f.clone(), sig);
+                    self.idx.insert(clave(ruta_bytes(f)), sig);
                     cambiado = true;
-                    if let Some(&h) = hashes.as_ref().and_then(|m| m.get(f)) {
+                    if let Some(h) = *contenido {
                         if self.analizados.insert(h) {
                             nuevos.push_str(&format!("{h:016x}\n"));
                         }
@@ -830,7 +916,7 @@ impl Escaner {
                 // cambia, vuelve a analizarse; y ese contenido no queda sellado como
                 // limpio para otra copia.
                 self.fallos.remove(f);
-                self.idx.insert(f.clone(), sig);
+                self.idx.insert(clave(ruta_bytes(f)), sig);
                 agotados.push(f.clone());
                 log(&format!("descargas: {} agotó los reintentos; queda marcado sin analizar", nombre_de(f)));
             } else {
@@ -1095,14 +1181,8 @@ impl Escaner {
         if !self.persistir {
             return;
         }
-        let mut s: Vec<u8> = Vec::new();
-        for (f, sig) in &self.idx {
-            s.extend_from_slice(format!("{}|{}|", sig.mtime, sig.tam).as_bytes());
-            s.extend_from_slice(ruta_bytes(f));
-            s.push(b'\n');
-        }
         let tmp = self.idx_file.with_extension("tmp");
-        if fs::write(&tmp, s).is_ok() {
+        if fs::write(&tmp, indice_a_bytes(&self.idx)).is_ok() {
             let _ = fs::rename(&tmp, &self.idx_file);
         }
     }
@@ -1229,24 +1309,88 @@ mod tests {
         assert!(es_temporal(&p("/d/x.crdownload")));
         assert!(es_temporal(&p("/d/peli.mkv.!qB")));
         assert!(!es_temporal(&p("/d/x.zip")));
-        assert_eq!(sin_extension(&p("/d/juego.zip.part")), p("/d/juego.zip"));
+        assert_eq!(sin_extension(b"/d/juego.zip.part"), b"/d/juego.zip");
+        assert_eq!(sin_extension(b"/d/sin"), b"/d/sin");
+    }
+
+    fn carpeta_de_prueba(nombre: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("eventd-test-{nombre}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
     }
 
     #[test]
     fn rutas_no_utf8_sobreviven() {
         // "Instalaci\xf3n.exe" en Latin-1: no es UTF-8 válido.
-        let dir = std::env::temp_dir().join(format!("eventd-test-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
+        let dir = carpeta_de_prueba("utf8");
         let mut nombre = b"Instalaci".to_vec();
         nombre.extend_from_slice(b"\xf3n.exe");
         let f = dir.join(OsString::from_vec(nombre));
         fs::write(&f, b"MZ").unwrap();
-        let (mut fs_, mut ds) = (vec![], vec![]);
-        recorrer(&dir, &mut fs_, &mut ds);
-        assert_eq!(fs_.len(), 1);
-        assert!(fs_[0].0.is_file(), "la ruta recorrida tiene que seguir existiendo");
-        assert!(es_lanzable(&fs_[0].0));
-        assert!(crate::xxh64::fichero(&fs_[0].0).is_some());
+        let r = recorrer(&dir, &HashMap::new());
+        assert_eq!(r.cambiados.len(), 1);
+        let (ruta, k, _) = &r.cambiados[0];
+        assert_eq!(ruta, &f, "la ruta recorrida es la de `Path::join`");
+        assert!(ruta.is_file(), "la ruta recorrida tiene que seguir existiendo");
+        assert_eq!(*k, clave(ruta_bytes(&f)));
+        assert!(es_lanzable(ruta));
+        assert!(crate::xxh64::fichero(ruta).is_some());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn recorrido_solo_materializa_lo_cambiado() {
+        let dir = carpeta_de_prueba("recorrido");
+        fs::create_dir_all(dir.join("sub")).unwrap();
+        for f in ["igual.txt", "nuevo.txt", "sub/hondo.txt", "juego.zip.part"] {
+            fs::write(dir.join(f), b"x").unwrap();
+        }
+        let sig = |f: &str| Firma::de(&fs::symlink_metadata(dir.join(f)).unwrap());
+        let idx = HashMap::from([(clave(ruta_bytes(&dir.join("igual.txt"))), sig("igual.txt"))]);
+        let r = recorrer(&dir, &idx);
+        let mut cambiados: Vec<PathBuf> = r.cambiados.into_iter().map(|(f, _, _)| f).collect();
+        cambiados.sort();
+        assert_eq!(cambiados, vec![dir.join("nuevo.txt"), dir.join("sub/hondo.txt")]);
+        assert_eq!(r.claves.len(), 3, "los temporales no cuentan como fichero");
+        assert_eq!(r.temporales.iter().map(|(k, _)| *k).collect::<Vec<_>>(), vec![clave(ruta_bytes(&dir.join("juego.zip")))]);
+        assert_eq!(r.dirs.len(), 2);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn indice_ida_y_vuelta_y_formatos_rotos() {
+        let idx = HashMap::from([(7u64, Firma { mtime: -3, tam: 42 }), (u64::MAX, Firma { mtime: 1_700_000_000, tam: 0 })]);
+        let b = indice_a_bytes(&idx);
+        assert_eq!(b.len(), 8 + 2 * INDICE_REGISTRO);
+        assert_eq!(indice_de(&b), Some(idx));
+        assert_eq!(indice_de(INDICE_CABECERA), Some(HashMap::new()));
+        assert_eq!(indice_de(&b[..b.len() - 1]), None, "registro cortado");
+        assert_eq!(indice_de(b"1700000000|42|/d/x.zip\n"), None, "formato de texto viejo");
+        assert_eq!(indice_de(b""), None);
+    }
+
+    #[test]
+    fn hashes_validos_o_nada() {
+        assert_eq!(hashes_de(b"00000000000000ff\n\nABCDEF0123456789\n"), Some(HashSet::from([0xff, 0xabcdef0123456789])));
+        assert_eq!(hashes_de(b""), Some(HashSet::new()));
+        assert_eq!(hashes_de(b"00000000000000ff\nbasura\n"), None);
+        assert_eq!(hashes_de(b"\xff\xfe"), None);
+    }
+
+    #[test]
+    fn cache_invalida_se_borra() {
+        let dir = carpeta_de_prueba("cache");
+        let f = dir.join("download-index");
+        assert_eq!(cargar_cache(&f, true, indice_de), None, "sin fichero no hay caché");
+        fs::write(&f, b"1700000000|42|/d/x.zip\n").unwrap();
+        assert_eq!(cargar_cache(&f, false, indice_de), None);
+        assert!(f.exists(), "con --simular no se borra nada");
+        assert_eq!(cargar_cache(&f, true, indice_de), None);
+        assert!(!f.exists(), "la caché que no se entiende se borra");
+        fs::write(&f, indice_a_bytes(&HashMap::new())).unwrap();
+        assert_eq!(cargar_cache(&f, true, indice_de), Some(HashMap::new()));
+        assert!(f.exists());
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1317,14 +1461,13 @@ mod tests {
         fallos.insert(latin1.clone(), (Firma { mtime: -5, tam: 0 }, 3));
         let texto = fallos_a_json(&fallos).to_string();
         let v: serde_json::Value = serde_json::from_str(&texto).unwrap();
-        assert_eq!(fallos_de_json(&v), fallos);
+        assert_eq!(fallos_de_json(&v), Some(fallos));
         assert!(texto.contains("rutaHex"), "lo no UTF-8 va en hex");
-        // Basura y entradas a medias → se descartan sin romper.
-        let v: serde_json::Value = serde_json::from_str(r#"{"archivos":[{"ruta":"/x","mtime":1},{"rutaHex":"zz","mtime":1,"tamano":1,"fallos":1}]}"#).unwrap();
-        assert!(fallos_de_json(&v).is_empty());
-        assert!(fallos_de_json(&serde_json::Value::Null).is_empty());
-        assert_eq!(Firma::leer(b"12", b"34"), Some(Firma { mtime: 12, tam: 34 }));
-        assert_eq!(Firma::leer(b"x", b"34"), None);
+        // Una sola entrada a medias invalida el fichero entero (y `cargar_cache` lo borra).
+        let v: serde_json::Value = serde_json::from_str(r#"{"archivos":[{"ruta":"/x","mtime":1,"tamano":1,"fallos":1},{"rutaHex":"zz","mtime":1,"tamano":1,"fallos":1}]}"#).unwrap();
+        assert_eq!(fallos_de_json(&v), None);
+        assert_eq!(fallos_de_json(&serde_json::Value::Null), None);
+        assert_eq!(fallos_de_json(&serde_json::json!({"archivos": []})), Some(HashMap::new()));
     }
 
     #[test]

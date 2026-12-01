@@ -3321,8 +3321,10 @@ manda SIGTERM a la vieja), así que un `hyprctl reload full-reset` no duplica av
   trabajador: journal por sd-journal (FFI, disyunción `_TRANSPORT=kernel` OR los
   identificadores), inotify nativo, y los dos sondeos (`systemctl --failed` cada 120 s y
   `smartctl` cada hora, con sus retardos de 25 s y 45 s y la puerta de juego portada de
-  `lib/gaming-gate.sh`), más el escáner de Descargas. Anon ~0,4 MB; el resto del RSS (~20 MB) son páginas de los ficheros del
-  journal mapeadas, caché compartida y reclamable, igual que le pasaba a `journalctl`.
+  `lib/gaming-gate.sh`), más el escáner de Descargas. Anon ~2,9 MB con 22 393 ficheros en Descargas
+  (medido 2026-12-01; casi todo es el índice del escáner, ~24 B por fichero; con la ruta entera en el
+  índice eran 16,6 MB); el resto del RSS (~21 MB) son páginas de los ficheros del journal mapeadas,
+  caché compartida y reclamable, igual que le pasaba a `journalctl`.
 - **La línea que ven las reglas del journal ya no lleva fecha ni host**: se reconstruye como
   `kernel: <msg>` o `<ident>[<pid>]: <msg>`. El prefijo `ident[pid]:` hay que conservarlo: la
   regla de sudo busca «sudo» en la línea y el mensaje de «3 incorrect password attempts» no lo
@@ -3336,8 +3338,8 @@ manda SIGTERM a la vieja), así que un `hyprctl reload full-reset` no duplica av
   identificador y un filtro solo por `sshd` no los vería.
 - **Cada categoría tiene su propia ventana de agrupación**: una ráfaga de NVRM ya no retrasa el
   aviso de un `sudo` fallido que llegue en medio.
-- **Escáner de Descargas**: mismo índice (`download-index`, `mtime|tamaño|ruta`) y mismos hashes
-  (`download-hashes`) en `~/.cache/gigishell/`, así que el cambio no vuelve a analizar nada. El
+- **Escáner de Descargas**: índice (`download-index`) y hashes (`download-hashes`) en
+  `~/.cache/gigishell/`; formato y reglas en la sección del escáner, más abajo. El
   hash XXH64 se calcula **en proceso** y da byte a byte lo mismo que `xxh64sum` (un test lo
   compara con el binario); en una máquina que caía a `sha1sum`/`md5sum` por no tener xxhash, lo
   ya analizado se analiza una vez más. Se hashea en un hilo de vida corta con `nice 19` + E/S
@@ -3400,6 +3402,15 @@ la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
   clave compartida entre redacciones del mismo hecho (Xid 79 y «fallen off the bus»; «GPU reset
   begin» y «succeeded»): sin él, una GPU caída sacaba una crítica cada 20 s mientras siguiera
   escribiendo. Ninguna regla lee la GPU, solo el journal: no despierta una dGPU dormida.
+  **`diskError` avisa también de la corrupción que detecta Btrfs** (`disco.corrupcion-btrfs`,
+  crítico sin autocierre; `es_corrupcion_btrfs()` en `eventd/src/reglas.rs`). Btrfs comprueba la
+  suma de cada bloque al leerlo, pero al encontrar uno malo no escribe «i/o error», sino
+  `csum failed`, `checksum error` (scrub), `corrupt leaf/node`, `parent transid verify failed` o
+  `forced readonly`, así que la regla de E/S no lo veía y la corrupción pasaba sin aviso. **No** se
+  casa con el contador `bdev … errs: … corrupt N`: sale detrás de cada error (sería el mismo suceso
+  dos veces) y también al montar, con los contadores de siempre. Ojo: esto es corrupción del disco,
+  no seguridad. Btrfs da por buena cualquier escritura legítima, maliciosa o no; de eso se ocupa el
+  monitor de integridad de archivos.
   **`diskError` clasifica el dispositivo antes de alarmar.** Casaba `*"i/o error"*` a pelo contra
   cualquier línea del kernel, así que arrancar un pendrive sin expulsarlo (que suelta un
   `Buffer I/O error on dev sdb1 … lost async page write` por cada página no volcada) disparaba una
@@ -3498,6 +3509,12 @@ la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
      próxima actualización abriría una ventana ciega de horas. Una transacción sin cerrar dura
      `PKG_TOPE`. Sin ese registro (otros gestores), margen de ±`PKG_TOPE` sobre su base de datos.
 
+  **Cola de inotify desbordada → aviso `archivos.vigilancia-incompleta`.** Con la cola llena el kernel
+  tira eventos y manda un `IN_Q_OVERFLOW`. Antes solo provocaba un repaso de carpetas, que descubre
+  carpetas nuevas pero no qué fichero cambió: los cambios perdidos no se avisaban nunca, en silencio.
+  Ahora sale un aviso (sin autocierre, como mucho uno cada 10 min) diciendo que puede haber cambios
+  sin avisar en `/etc`, `/boot` o `~/.ssh`.
+
   El daemon repasa también al instante si inotify avisa de una carpeta creada (y suelta el watch de
   una renombrada, que seguiría informando con la ruta vieja).
 
@@ -3588,8 +3605,22 @@ la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
   (`CALMA_PAUSA`); salir del juego y volver a entrar no arranca un barrido + `clamscan` (~13 s solo de
   cargar firmas) que la pausa mataría enseguida.
 
+  **El índice no guarda rutas, sino su XXH64** (`clave()` en `eventd/src/descargas.rs`): binario,
+  cabecera `GGDIDX1\n` y 24 B por fichero (clave, mtime, tamaño). Con la ruta entera (~170 B de media,
+  22 393 ficheros en esta máquina) el índice ocupaba ~5 MB de RAM, cada barrido creaba otra ruta por
+  fichero, la arena del hilo se quedaba en ~15 MB residentes, y cualquier cambio reescribía 4 MB en
+  disco. Ahora el recorrido calcula la clave sobre un búfer reutilizado y **solo crea la ruta de lo que
+  no coincide con el índice**. Una colisión solo saltaría un fichero si además coincidieran mtime y
+  tamaño; el memo de contenido ya confía en el mismo hash.
+
+  **Una caché que no se entiende se borra entera** (`cargar_cache`): índice con otra cabecera o
+  registros cortados, una línea de `download-hashes` que no sea hex, o un `download-reintentos.json`
+  con una sola entrada ilegible. Se regenera; no hay migración de formatos viejos. Sin índice válido el
+  primer barrido **no siembra avisos** (ejecutables, grandes) y vuelve a hashear lo que haya en
+  Descargas, con prioridad idle; lo que ya esté en `download-hashes` no pasa por `clamscan`.
+
   **Dedup por hash de contenido.** Dos ficheros de estado en `~/.cache/gigishell/`: `download-index`
-  (`mtime|tamaño|ruta`, memo barato por fichero, **podado** a lo que existe en cada pasada) y
+  (memo barato `mtime|tamaño` por fichero, **podado** a lo que existe en cada pasada) y
   `download-hashes` (un XXH64 por *contenido* ya analizado, persistente y con tope: pasados 10 MB se
   trunca a las últimas 100 entradas). Regla: memo intacto → se salta sin hashear; nuevo o cambiado →
   se hashea y, si ese contenido ya se analizó, se salta (el mismo fichero re-añadido no se reescanea);
