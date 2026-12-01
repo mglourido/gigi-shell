@@ -30,7 +30,12 @@ export default function BotonNotificaciones({ cadena }: { cadena: CadenaEstado }
   const [unread,      setUnread]      = createState(resumenInicial.noLeidas)
   const [panelOpen,   setPanelOpen]   = createState(getPanelOpen())
   const [iconLabel,   setIconLabel]   = createState(getIconLabel(resumenInicial.noLeidas))
-  const [iconClasses, setIconClasses] = createState(getIconClasses(resumenInicial.noLeidas))
+  // Por contenido y no por identidad: `getIconClasses` da un array nuevo en cada llamada, y con el
+  // `Object.is` por defecto cada notificación reasignaba las clases del icono —y GTK lo reestilaba—
+  // aunque fueran las mismas.
+  const [iconClasses, setIconClasses] = createState(getIconClasses(resumenInicial.noLeidas), {
+    equals: (a, b) => a.length === b.length && a.every((clase, i) => clase === b[i]),
+  })
   const [hasNotifs,   setHasNotifs]   = createState(resumenInicial.hayNotificaciones)
 
   const update = () => {
@@ -42,7 +47,11 @@ export default function BotonNotificaciones({ cadena }: { cadena: CadenaEstado }
     setHasNotifs(resumen.hayNotificaciones)
   }
 
-  cicloVida.conectarSenales(notifd, ["notify::dont-disturb", "notified", "resolved"], update)
+  // Sin "notified" ni "resolved" de Astal: el recuento sale del almacén del shell, y la ingesta
+  // lo cambia (y dispara la suscripción de abajo) dentro de la misma señal "notified". Con las tres
+  // fuentes, cada notificación recalculaba el botón tres veces, y el cierre de la copia de Astal
+  // (`notificaciones/daemon/copiaAstal.ts`) emite un "resolved" que no cambia nada aquí.
+  cicloVida.conectarSenales(notifd, ["notify::dont-disturb"], update)
   cicloVida.suscribir(notifications, update)
   cicloVida.suscribir(notifPanelVisible, update)
 

@@ -16,6 +16,7 @@ import { recordNotification } from "../history/historyStore.ts"
 import { reproducirSonidoNotificacion } from "../sonido/reproductor.ts"
 import { notificacionPermitida } from "../autoDnd/watcher.ts"
 import { esPopupDuplicado } from "../popup/pila.ts"
+import { cerrarCopiaAstalAlTerminar } from "../daemon/copiaAstal.ts"
 // El estado de la suspensión falsa entra por la puerta más estrecha posible: una función del
 // EFECTOR (`servicios/energia/suspensionFalsa/dnd.ts`), no el orquestador. Importar
 // `suspensionFalsa.ts` desde aquí arrastraría `estado/shell` —que monta los paneles, y algunos
@@ -47,11 +48,17 @@ export function disposeConditions(id: number): void {
 
 // Las notificaciones también desaparecen desde el panel y desde cleanupEngine. Observar el
 // estado aquí cubre esas rutas sin hacer que almacen.ts dependa de este módulo de ingesta.
+// Un solo recorrido por cambio para las dos cosas que mueren con la notificación: sus vigilantes
+// de condiciones y su copia en AstalNotifd (ver `daemon/copiaAstal.ts`).
+let idsAnteriores = new Set(notifications.get().map(({ id }) => id))
 notifications.subscribe(() => {
   const idsActivos = new Set(notifications.get().map(({ id }) => id))
-  for (const id of conditionDisposers.keys()) {
-    if (!idsActivos.has(id)) disposeConditions(id)
+  for (const id of idsAnteriores) {
+    if (idsActivos.has(id)) continue
+    disposeConditions(id)
+    cerrarCopiaAstalAlTerminar(id)
   }
+  idsAnteriores = idsActivos
 })
 
 function scheduleConditions(stored: StoredNotification): void {
@@ -80,7 +87,9 @@ function scheduleConditions(stored: StoredNotification): void {
  */
 export function ingest(n: NotifEntrante): StoredNotification | null {
   // Bridge: honor existing per-app mute (appSettings) until Phase 3 migrates it to rules.
-  if (appSettings.get()[n.appName]?.muted) return null
+  // Lo que no llega al almacén (app silenciada, regla `suppress`) no tiene tarjeta desde la que
+  // usar su copia de Astal: se cierra ya, o se quedaría en dconf para siempre.
+  if (appSettings.get()[n.appName]?.muted) { cerrarCopiaAstalAlTerminar(n.id); return null }
 
   // Origen e identidad se leen ANTES de evaluar: las reglas casan por ambos (`match.source`,
   // `match.event`). Del primero depende la builtin que da el skin dunst a lo que sale de
@@ -100,7 +109,7 @@ export function ingest(n: NotifEntrante): StoredNotification | null {
     event,
   }
   const { meta, suppress, rewrite, soundFile: sonidoRegla } = evaluate(input, ruleIndex.get(), n.timestamp)
-  if (suppress) return null
+  if (suppress) { cerrarCopiaAstalAlTerminar(n.id); return null }
 
   // Text rewriting: placeholders resolve against the ORIGINAL notification fields + its hints.
   // appName === "" omits the app name; matching/dedup already used the original above.
