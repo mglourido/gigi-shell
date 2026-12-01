@@ -4,10 +4,10 @@ import type { NotifEntrante } from "./entrante.ts"
 
 /** Unpack a notification's D-Bus hints (a{sv}) into a flat string map for rewrite placeholders.
  *  Only string/number/boolean hint values are kept; complex values (images, byte arrays) skipped. */
-function extractHints(n: AstalNotifd.Notification): Record<string, string> {
+function extractHints(hints: any): Record<string, string> {
   const out: Record<string, string> = {}
   try {
-    const raw = (n as any).hints?.recursiveUnpack?.()
+    const raw = hints?.recursiveUnpack?.()
     if (raw && typeof raw === "object") {
       for (const [k, v] of Object.entries(raw)) {
         if (typeof v === "string") out[k] = v
@@ -23,18 +23,18 @@ function extractHints(n: AstalNotifd.Notification): Record<string, string> {
  *  materializarlos en JS por cada notificación saldría caro. `lookup_value` desenvuelve la 'v'
  *  él solo. Es como se leen `x-gigishell-source` / `x-gigishell-event` (los ponen los scripts de
  *  `hypr/scripts/` vía `lib/notif.sh`) y los hints de sonido. */
-function readStringHint(n: AstalNotifd.Notification, key: string): string | undefined {
+function readStringHint(hints: any, key: string): string | undefined {
   try {
-    const v = (n as any).hints?.lookup_value?.(key, null)
+    const v = hints?.lookup_value?.(key, null)
     if (!v) return undefined
     return (v.get_type_string() === "s" ? v.get_string()[0] : String(v.deep_unpack())) || undefined
   } catch (_) { return undefined }
 }
 
 /** `suppress-sound` viaja como booleano en el spec, pero hay emisores que mandan 0/1 o "true". */
-function readBoolHint(n: AstalNotifd.Notification, key: string): boolean {
+function readBoolHint(hints: any, key: string): boolean {
   try {
-    const v = (n as any).hints?.lookup_value?.(key, null)
+    const v = hints?.lookup_value?.(key, null)
     if (!v) return false
     const raw = v.deep_unpack()
     return raw === true || raw === 1 || raw === "true" || raw === "1"
@@ -42,6 +42,18 @@ function readBoolHint(n: AstalNotifd.Notification, key: string): boolean {
 }
 
 export function desdeAstal(n: AstalNotifd.Notification): NotifEntrante {
+  // La propiedad `hints` se lee UNA vez: la ingesta pide hasta cinco hints sueltos por
+  // notificación (origen, evento y los tres de sonido), y cada acceso a la propiedad cruzaba a
+  // GObject para devolver otra vez el mismo `a{sv}`. Es una referencia, no una copia.
+  let hints: unknown
+  let hintsLeidos = false
+  const obtenerHints = () => {
+    if (!hintsLeidos) {
+      hintsLeidos = true
+      try { hints = (n as any).hints } catch (_) { hints = undefined }
+    }
+    return hints
+  }
   return {
     id: n.id,
     appName: n.app_name || "",
@@ -56,8 +68,8 @@ export function desdeAstal(n: AstalNotifd.Notification): NotifEntrante {
     image: n.image_path || undefined,
     timestamp: Date.now(),
     diferida: false,
-    hint: (clave) => readStringHint(n, clave),
-    hintBool: (clave) => readBoolHint(n, clave),
-    hintsTexto: () => extractHints(n),
+    hint: (clave) => readStringHint(obtenerHints(), clave),
+    hintBool: (clave) => readBoolHint(obtenerHints(), clave),
+    hintsTexto: () => extractHints(obtenerHints()),
   }
 }
