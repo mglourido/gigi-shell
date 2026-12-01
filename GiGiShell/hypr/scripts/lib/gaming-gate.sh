@@ -242,6 +242,21 @@ modo_ahorro_activo() {
     [[ "$raw" =~ \"powerSave\"[[:space:]]*:[[:space:]]*true ]]
 }
 
+# El modo ahorro según AGS, con TRES respuestas, porque `modo_ahorro_activo` junta dos
+# cosas distintas en su `return 1`: «AGS vivo y sin ahorro» y «AGS caído». Quien hace de
+# RESPALDO de AGS (battery-monitor.sh) necesita distinguirlas: con AGS vivo manda su
+# decisión —que además tiene en cuenta el modo gaming y el «desactivar hasta reiniciar»—
+# y sin AGS no hay decisión que respetar.
+#   0 = AGS vivo y el ahorro está activo
+#   1 = AGS vivo y el ahorro NO está activo
+#   2 = no se sabe (AGS caído, sin fichero o sin pid)
+ahorro_segun_ags() {
+    local raw
+    _gg_read_state raw || return 2
+    [[ "$raw" =~ \"powerSave\"[[:space:]]*:[[:space:]]*true ]] && return 0
+    return 1
+}
+
 # ¿Hay un juego delante AHORA? 0 = sí.
 #
 # Sin forks: el fichero es un JSON diminuto que AGS reescribe entero, así que se lee
