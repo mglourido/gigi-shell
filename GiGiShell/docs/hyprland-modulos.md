@@ -4925,18 +4925,34 @@ esto no cambia nada hasta que se configura. Ver `ags/modulos/orion/CLAUDE.md` pa
 
 ### Monitores de recursos restantes (`battery-monitor.sh`, `temp-monitor.sh`, `ram-monitor.sh`, `disk-monitor.sh`, `bt-monitor.sh`)
 
-Los tres primeros comparten un mismo molde: bucle de sondeo con **solo builtins de bash** en el
-camino caliente (sin forks salvo `notify-send`/`jq` cuando de verdad hay algo que decir), histéresis
-para no oscilar en el umbral, e **intervalo de sondeo adaptativo** (más corto cerca del umbral, más
-largo con margen de sobra) para reducir despertares. Los tres leen su interruptor de
+Los tres primeros comparten un mismo molde: **solo builtins de bash** en el camino caliente (sin
+forks salvo `notify-send`/`jq` cuando de verdad hay algo que decir), histéresis para no oscilar en
+el umbral, e **intervalo adaptativo** (más corto cerca del umbral, más largo con margen de sobra)
+para reducir despertares — en el de batería ese intervalo ya no es el mecanismo sino la red de
+seguridad de un bucle por eventos (ver abajo). Los tres leen su interruptor de
 `preferences.json` **una sola vez al arrancar** con el mismo cuidado repetido por todo el repo: NO
 `.claveMonitor // true`, porque el operador `//` de `jq` trata un `false` literal como ausente y ese
 "apagado" nunca surtiría efecto — se lee con `if has(...)`.
 
-- **`battery-monitor.sh`** — sondeo adaptativo (30/60/90 s) de `/sys/class/power_supply/BAT0`. Nunca
+- **`battery-monitor.sh`** — vigila `/sys/class/power_supply/BAT0` **por eventos**: el reloj del
+  bucle es `udevadm monitor --subsystem-match=power_supply` (el kernel emite un uevent `change` en
+  cada cambio de estado o de capacidad), con 2 s para agrupar la ráfaga de un mismo enchufe y una
+  **red de seguridad** por si el firmware se salta uevents (45 s a pocos puntos del apagado
+  preventivo, 180 s cerca de un umbral, 600 s descargando con margen, 900 s cargando). Sin
+  `udevadm`, o si su stream muere, cae al sondeo de antes (30/60/90 s). Medido en el sobremesa: la
+  pila de un ratón Logitech (`hidpp_battery_0`) no emitió ningún uevent en 120 s, así que los
+  periféricos no despiertan el bucle y no hace falta filtrarlos. Nunca
   avisa de modo ahorro ni de batería baja mientras carga (se resetean los flags al pasar a
   `Charging`). Espeja el umbral de ahorro de energía de AGS leyendo
-  `~/.config/power-save/config.json` cada 10 min como mucho. El primer estado tras arrancar
+  `~/.config/power-save/config.json`, y el apagado preventivo de `preferences.json`, **solo cuando
+  el fichero ha cambiado** (`config_cambiada`): `[[ config -nt marca ]]` compara mtimes dentro de
+  bash y `: > marca` re-marca sin lanzar procesos, así que el `jq` corre una vez por cambio y no en
+  cada comprobación (antes, por debajo del 20 %, había uno por uevent y por cada vuelta de la red de
+  seguridad, justo con la batería más baja). Las marcas van a `$XDG_RUNTIME_DIR`. La primera lectura de cada
+  ejecución no las consulta, porque una marca vieja más reciente que la config dejaría los valores de
+  fábrica. Y la marca se pone **antes** de leer: una escritura que coincida con la lectura provoca
+  como mucho una relectura de más, nunca un cambio perdido. Efecto lateral: un cambio de umbral se
+  aplica al momento, no en 10 min. El primer estado tras arrancar
   (`prev_status=""`) se trata como válido en vez de como un caso aparte, para no disparar un falso
   "cargador desconectado" en el login. La detección de "carga completa" cubre tanto `status=Full`
   como `Charging` al 100 % — hay baterías que nunca reportan `Full`.

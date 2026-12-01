@@ -6,8 +6,8 @@
 #
 # Perf notes: everything in the hot path uses bash builtins only (no forks).
 # The only external process spawned during steady state is notify-send, and only
-# when an actual notification fires. jq (to read the power-save threshold) is
-# invoked at most once every THRESHOLD_REFRESH_SECS.
+# when an actual notification fires. jq (umbral de ahorro, apagado preventivo) solo
+# corre cuando su JSON ha cambiado desde la última lectura: ver config_cambiada.
 #
 # ── Dirigido por eventos, no por polling ──────────────────────────────────────
 # El kernel emite un uevent de `change` en el subsistema `power_supply` cada vez
@@ -42,7 +42,13 @@ POWER_SAVE_CONFIG="$HOME/.config/power-save/config.json"
 AGS_PREFS_CONFIG="$HOME/.config/gigishell/preferences.json"
 LOW_THRESHOLDS=(10 8 6 4 2 0)
 DEFAULT_POWER_SAVE_THRESHOLD=15
-THRESHOLD_REFRESH_SECS=600   # re-read power-save config at most every 10min
+# Marcas de «leído hasta aquí» de cada config (ver config_cambiada). En tmpfs: solo
+# importa su mtime, y que una marca de una ejecución anterior sobreviva no confunde a
+# nadie, porque la primera lectura de cada ejecución no la consulta.
+MARCA_AHORRO="${XDG_RUNTIME_DIR:-/tmp}/gigishell-bateria-ahorro.marca"
+MARCA_PREFS="${XDG_RUNTIME_DIR:-/tmp}/gigishell-bateria-prefs.marca"
+umbral_leido=false
+prefs_leidas=false
 
 # Red de seguridad del bucle por eventos (ver cabecera). Solo entra en juego si el
 # driver no emitió el uevent que tocaba; en marcha normal nunca vence.
@@ -70,7 +76,6 @@ charged_notified=false
 powersave_notified=false
 prev_status=""
 power_save_threshold=$DEFAULT_POWER_SAVE_THRESHOLD
-last_threshold_check=-$THRESHOLD_REFRESH_SECS
 
 # Sin batería (sobremesa) no hay nada que vigilar.
 [[ -d "$BATTERY" ]] || exit 0
@@ -143,12 +148,31 @@ get_time_label() {
     if (( h > 0 )); then time_label="${h}h ${m}min"; else time_label="${m}min"; fi
 }
 
+# ¿Hay que releer $1? Sí la primera vez de esta ejecución ($3 = nombre del global que
+# lo recuerda) y después solo si su mtime es posterior a la marca $2. `-nt` compara
+# mtimes dentro del propio bash y `: >` re-marca sin lanzar procesos, así que la
+# pregunta no cuesta un fork; el `jq` solo corre si de verdad cambió algo.
+# La marca se pone ANTES de leer: una escritura que coincida con la lectura provoca
+# como mucho una relectura de más, nunca un cambio perdido. Sin sitio donde dejar la
+# marca, responde siempre que sí — leer de más, como antes, en vez de no leer.
+# Los locales llevan `_cc_` porque $3 es un NOMBRE de variable: un local que se llamara
+# igual que el global pasado lo taparía, y `${!…}` leería el local.
+config_cambiada() {
+    local _cc_config=$1 _cc_marca=$2 _cc_leida=$3
+    if [[ ${!_cc_leida} == true && -e "$_cc_marca" ]] && ! [[ "$_cc_config" -nt "$_cc_marca" ]]; then
+        return 1
+    fi
+    # El 2>/dev/null va DELANTE: las redirecciones se aplican en orden, y detrás no
+    # llegaría a tapar el error de no poder crear la marca.
+    : 2>/dev/null > "$_cc_marca"
+    printf -v "$_cc_leida" true
+    return 0
+}
+
 # Mirrors ags' powerSaveActive threshold (~/.config/power-save/config.json).
-# Only forks jq at most once every THRESHOLD_REFRESH_SECS — updates global
-# $power_save_threshold in place, config changes are rare so this is plenty fresh.
+# Updates global $power_save_threshold in place; jq only when the file changed.
 refresh_power_save_threshold() {
-    (( SECONDS - last_threshold_check < THRESHOLD_REFRESH_SECS )) && return
-    last_threshold_check=$SECONDS
+    config_cambiada "$POWER_SAVE_CONFIG" "$MARCA_AHORRO" umbral_leido || return 0
     local thr
     thr=$(jq -e '.thresholdPct' "$POWER_SAVE_CONFIG" 2>/dev/null) || thr=$DEFAULT_POWER_SAVE_THRESHOLD
     [[ "$thr" =~ ^[0-9]+$ ]] && power_save_threshold=$thr
@@ -187,8 +211,11 @@ send_notif() {
 
 # Deja en $apagado_pct el umbral vigente (0 si está desactivado) y en
 # $apagado_accion qué hacer al llegar. Solo se llama
-# por debajo de APAGADO_TECHO, así que el fork de jq no toca la marcha normal.
+# por debajo de APAGADO_TECHO, así que el fork de jq no toca la marcha normal; y
+# ahí tampoco se repite en cada comprobación: solo si preferences.json cambió
+# (config_cambiada), y si no, siguen valiendo los globales de la última lectura.
 leer_apagado() {
+    config_cambiada "$AGS_PREFS_CONFIG" "$MARCA_PREFS" prefs_leidas || return 0
     local v
     v=$(jq -r '[(if has("apagadoPreventivo") then .apagadoPreventivo else true end),
                 (.apagadoPreventivoPct // '"$DEFAULT_APAGADO_PCT"'),

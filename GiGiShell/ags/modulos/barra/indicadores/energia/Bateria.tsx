@@ -8,6 +8,8 @@ import {
   claseEstadoBateria,
   clasesSegmentosBateria,
   formatearTiempoBateria,
+  mismasClases,
+  mismosSegmentos,
 } from "./datosBateria"
 import type { EstadoVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 import { tituloBarra } from "../../componentes/tituloBarra"
@@ -41,12 +43,14 @@ export default function Bateria({ visibilidad }: { visibilidad: EstadoVisibilida
   }
 
   const [presente, establecerPresente] = createState(!!bateria?.isPresent)
+  // `equals` por contenido: ver `mismasClases` en datosBateria.ts.
   const [clasesCuerpo, establecerClasesCuerpo] = createState([
     "battery-body",
     claseEstadoBateria(porcentaje(), !!bateria?.charging),
-  ])
+  ], { equals: mismasClases })
   const [clasesSegmentos, establecerClasesSegmentos] = createState(
     clasesSegmentosBateria(porcentaje(), !!bateria?.charging, estaCompleta()),
+    { equals: mismosSegmentos },
   )
   const [tooltip, establecerTooltip] = createState(crearTooltip())
 
@@ -77,18 +81,27 @@ export default function Bateria({ visibilidad }: { visibilidad: EstadoVisibilida
   cicloVida.registrar(dejarDeConsumirPotencia)
 
   if (bateria) {
+    // Lo que se VE: nivel, carga y presencia. Con la barra sin refrescar no se pinta nada,
+    // y la suscripción a `refrescar` de abajo sincroniza al volver.
     cicloVida.conectarSenales(bateria, [
       "notify::percentage",
       "notify::charging",
       "notify::state",
-      "notify::time-to-empty",
-      "notify::time-to-full",
-      "notify::energy-rate",
       "notify::is-present",
     ], () => {
+      if (!visibilidad.refrescar.get()) return
       sincronizar()
       if (bateria.isPresent) empezarAConsumirPotencia()
       else dejarDeConsumirPotencia()
+    })
+    // Solo alimentan el tooltip, y UPower los cambia en casi cada refresco descargando:
+    // sin el puntero encima no hay nada que recalcular.
+    cicloVida.conectarSenales(bateria, [
+      "notify::time-to-empty",
+      "notify::time-to-full",
+      "notify::energy-rate",
+    ], () => {
+      if (punteroDentro) establecerTooltip(crearTooltip())
     })
   }
 
