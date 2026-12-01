@@ -3383,6 +3383,26 @@ la instancia real sin pisarle el índice. Sí lanza `clamscan` sobre lo nuevo.
   nada nuevo cada 200 ms), la agrupación decide **cómo se presenta**; sin cooldown, agrupar solo
   cambiaría "40 popups" por "un popup cada 20 s, para siempre". **El kernel panic no se agrupa**: el
   sistema se está yendo y la ventana de calma puede ser más de lo que le queda a la sesión.
+  **Cada suceso cuenta una vez, aunque el kernel lo cuente en varias líneas** (antes un OOM salía
+  como «2 procesos matados», un cuelgue como «2 procesos colgados» y un módulo como «2 módulos»):
+  el OOM se cuenta solo por la línea `Killed process N (x)` (ni el `X invoked oom-killer`, que es
+  quien pidió la memoria y no quien muere, ni el `Kill process` de los kernels viejos ni el
+  `oom_reaper`); el cuelgue solo por `blocked for more than` (la palabra `hung_task` sale únicamente
+  en la pista `"echo 0 > …/hung_task_timeout_secs"` que sigue a cada informe), con el nombre de la
+  tarea como texto y **30 min de enfriamiento por tarea** (`ENFRIAR_TAREA`): mientras siga
+  bloqueada, el kernel la reinforma cada `hung_task_timeout_secs` (120 s) hasta agotar
+  `hung_task_warnings` (10, global), o sea ~20 min de una crítica cada 2 min por el mismo cuelgue; y el módulo, por su nombre (`marcar_unica`), porque uno de fuera del árbol y sin
+  firma escribe `loading out-of-tree module` y `module verification failed`. Las dos líneas salen
+  solo con el **primer** módulo de cada tipo del arranque (el kernel ya queda marcado), así que con
+  nvidia cargado al arrancar es raro que la regla vuelva a dispararse en la sesión.
+  **`systemd-oomd` también cuenta como OOM** (`oomKiller`): donde está activo mata por presión de
+  memoria antes que el kernel, sin ninguna línea de kernel, así que su identificador está entre los
+  que se siguen y `Killed <cgroup> due to …` avisa con el nombre de la unidad.
+  **`hwErrors` no casa `mce:` a secas ni cualquier línea de EDAC** (`es_error_hardware`): `mce:` es
+  el prefijo de todo el subsistema MCE, avisos térmicos de Intel incluidos (`Core temperature is
+  above threshold…` iba a error de hardware crítico en vez de a throttling, y su `temperature/speed
+  normal` también), y EDAC escribe líneas de carga (`EDAC MC: Ver: 3.0.0`). Los errores reales llevan
+  `[Hardware Error]`/`Machine Check`, o `CE`/`UE` en las de EDAC.
   **`gpuError` es una lista blanca** (`fallo_gpu` en `eventd/src/reglas.rs`), no subcadenas sueltas. La regla vieja (`nvrm`, o `gpu`/`nvidia` junto a `error`) avisaba
   en crítico del `NVRM: loading …` de cada carga del módulo, contaba las líneas `NVRM: GPU at PCI…`
   y `Board Serial` que acompañan a cada Xid (una caída salía como «3 errores»), y se tragaba el
