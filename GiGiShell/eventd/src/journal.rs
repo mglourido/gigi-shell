@@ -32,7 +32,9 @@ extern "C" {
 const SD_JOURNAL_LOCAL_ONLY: c_int = 1;
 
 /// Identificadores del journal que se vigilan (los de `journalctl -t …`). `sshd-session`: desde OpenSSH 9.8 los "Failed password" los emite ese binario y no `sshd`,
-/// así que con `-t sshd` a secas esos eventos no llegaban nunca.
+/// así que con `-t sshd` a secas esos eventos no llegaban nunca. `systemd-oomd`: donde
+/// está activo mata por presión de memoria ANTES de que llegue el OOM del kernel, sin
+/// ninguna línea de kernel, así que sin él esas muertes no avisaban.
 pub const IDENTIFICADORES: &[&str] = &[
     "sudo",
     "sshd",
@@ -42,6 +44,7 @@ pub const IDENTIFICADORES: &[&str] = &[
     "polkitd",
     "systemd",
     "systemd-coredump",
+    "systemd-oomd",
 ];
 
 /// Una entrada ya reducida a lo que usan las reglas.

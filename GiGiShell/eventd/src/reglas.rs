@@ -16,6 +16,7 @@ pub struct Monitor<E: Entorno> {
     cooldown_io: HashMap<String, Instant>,
     cooldown_core: HashMap<String, Instant>,
     cooldown_gpu: HashMap<String, Instant>,
+    cooldown_tarea: HashMap<String, Instant>,
     /// Crashes recientes por PID: deduplica las líneas de un mismo volcado y cuenta la
     /// tormenta por crashes, no por líneas (ver la rama de coredump).
     coredumps: Vec<(u32, Instant)>,
@@ -44,7 +45,7 @@ impl<E: Entorno> Monitor<E> {
         let mut a = Agrupador::new(salida);
         // kernel
         a.registrar("koom", g("kernel.oom", "critical", 10000, "OOM Killer", "procesos matados por OOM", "Proceso: ", ""));
-        a.registrar("khung", g("kernel.tarea-colgada", "critical", 15000, "Proceso colgado", "procesos colgados", "", ""));
+        a.registrar("khung", g("kernel.tarea-colgada", "critical", 15000, "Proceso colgado", "procesos colgados", "Proceso: ", ""));
         a.registrar("kdisk", g("disco.error-es", "critical", 15000, "Error de disco", "errores de disco", "", ""));
         // Sin autocierre: es pérdida de datos, y la línea dice qué dispositivo (y a veces qué fichero).
         a.registrar("kbtrfs", g("disco.corrupcion-btrfs", "critical", 0, "Corrupción detectada en Btrfs", "errores de integridad de Btrfs", "", ""));
@@ -53,7 +54,11 @@ impl<E: Entorno> Monitor<E> {
         a.registrar("kusbr", g("usb.extraccion-en-lectura", "normal", 10000, "Se retiró mientras se leía", "dispositivos retirados mientras se leían",
             "Se quitó ", " mientras se leía de él. No había escrituras pendientes, así que no debería faltar nada; lo que estuviera leyéndolo (una copia, una comprobación) se quedó a medias."));
         a.registrar("khw", g("hardware.error", "critical", 15000, "Error de hardware", "errores de hardware", "", ""));
-        a.registrar("kmod", g("kernel.modulo-sin-firmar", "critical", 15000, "Módulo de kernel sin firmar", "módulos de kernel sin firmar", "", ""));
+        a.registrar("kmod", g("kernel.modulo-sin-firmar", "critical", 15000, "Módulo de kernel sin firmar", "módulos de kernel sin firmar", "Módulo: ", ""));
+        // La carga de un módulo de fuera del árbol y sin firma escribe DOS líneas
+        // («loading out-of-tree module» y «module verification failed»): mismo módulo,
+        // un solo suceso.
+        a.marcar_unica("kmod");
         a.registrar("kgpu", g("gpu.error", "critical", 15000, "Error GPU", "errores de GPU", "", ""));
         a.registrar("kgpuapp", g("gpu.error", "normal", 10000, "Fallo de GPU en una app", "fallos de GPU en apps", "Proceso: ", ""));
         a.registrar("kthrottle", g("cpu.throttling", "normal", 10000, "CPU Throttling", "avisos de CPU throttling", "", ""));
@@ -77,6 +82,7 @@ impl<E: Entorno> Monitor<E> {
             cooldown_io: HashMap::new(),
             cooldown_core: HashMap::new(),
             cooldown_gpu: HashMap::new(),
+            cooldown_tarea: HashMap::new(),
             coredumps: vec![],
             tormenta: None,
             aviso_reinicio: false,
@@ -127,17 +133,24 @@ impl<E: Entorno> Monitor<E> {
         let l = linea.to_lowercase();
         let has = |s: &str| l.contains(s);
 
-        if self.on("oomKiller") && (has("oom-killer") || has("out of memory") || has("killed process")) {
-            let proceso = proceso_entre_parentesis(linea, "Killed process ")
-                .or_else(|| proceso_entre_parentesis(linea, "Kill process "))
-                .or_else(|| disparador_oom(linea).map(|p| format!("{p} (disparador)")))
-                .unwrap_or_else(|| "desconocido".into());
+        if self.on("oomKiller") && has("killed process") {
+            // Solo la línea de la MUERTE. Un OOM escribe antes `X invoked oom-killer` (quién
+            // pidió la memoria, no quién muere) y los kernels viejos además `Kill process N
+            // (X)`: contarlas convertía una muerte en «2 procesos matados». `oom_reaper:
+            // reaped process` es el mismo proceso y tampoco entra.
+            let proceso = proceso_entre_parentesis(linea, "Killed process ").unwrap_or_else(|| "desconocido".into());
             self.grupos.encolar("koom", &proceso, ahora);
         } else if self.on("kernelPanic") && has("kernel panic") {
             // Único evento que NO se agrupa: la sesión puede no durar la ventana.
             notificar(self.salida, "kernel.panic", "critical", "Kernel Panic", "El sistema va a reiniciar", 0);
-        } else if self.on("hungTask") && (has("hung_task") || has("blocked for more than")) {
-            self.grupos.encolar("khung", linea, ahora);
+        } else if self.on("hungTask") && has("blocked for more than") {
+            // No `hung_task`: esa palabra solo sale en la pista que sigue a cada informe
+            // (`"echo 0 > …/hung_task_timeout_secs" disables this message.`), que contaba
+            // como un segundo proceso colgado.
+            let tarea = tarea_colgada(linea).unwrap_or_else(|| linea.to_string());
+            if enfriado(&mut self.cooldown_tarea, tarea.clone(), ahora, ENFRIAR_TAREA) {
+                self.grupos.encolar("khung", &tarea, ahora);
+            }
         } else if self.on("diskError") && has("i/o error") {
             let dev = dispositivo_io(linea).unwrap_or_default();
             let base = self.env.disco_base(&dev);
@@ -154,9 +167,7 @@ impl<E: Entorno> Monitor<E> {
             }
         } else if self.on("diskError") && es_corrupcion_btrfs(&l) {
             self.grupos.encolar("kbtrfs", linea, ahora);
-        } else if self.on("hwErrors")
-            && ["machine check", "mce:", "hardware error", "edac", "memory error"].iter().any(|s| has(s))
-        {
+        } else if self.on("hwErrors") && es_error_hardware(&l) {
             self.grupos.encolar("khw", linea, ahora);
         } else if self.on("kernelModules")
             && ["tainting kernel", "module verification failed", "loading out-of-tree module", "unsigned module"]
@@ -164,7 +175,7 @@ impl<E: Entorno> Monitor<E> {
                 .any(|s| has(s))
         {
             if !self.ruido_de_drivers() {
-                self.grupos.encolar("kmod", linea, ahora);
+                self.grupos.encolar("kmod", &modulo_de(linea).unwrap_or_else(|| linea.to_string()), ahora);
             }
         } else if let Some(f) = self.on("gpuError").then(|| fallo_gpu(linea, &l)).flatten() {
             if !self.ruido_de_drivers() && enfriado(&mut self.cooldown_gpu, f.clave, ahora, ENFRIAR_GPU) {
@@ -242,6 +253,13 @@ impl<E: Entorno> Monitor<E> {
             // Lo que siga roto tras la actualización lo caza el sondeo de unidades.
             if !self.env.pkg_tx_activa() {
                 self.grupos.encolar("ssvc", linea, ahora);
+            }
+        } else if ident == "systemd-oomd" {
+            // `Killed <cgroup> due to memory pressure for … / due to swap used …`: mata la
+            // unidad entera (la app con todos sus procesos), no un PID.
+            if self.on("oomKiller") && has(": killed ") && has(" due to ") {
+                let unidad = unidad_oomd(linea).unwrap_or_else(|| "desconocido".into());
+                self.grupos.encolar("koom", &format!("{unidad} (systemd-oomd)"), ahora);
             }
         } else if ident == "sudo" {
             // Toda línea de sudo se queda aquí: antes caía a las ramas siguientes por
@@ -369,6 +387,12 @@ fn enfriado(m: &mut HashMap<String, Instant>, clave: String, ahora: Instant, seg
 /// en cada fotograma escriben la misma línea durante minutos, y la agrupación sola
 /// sacaba entonces una tarjeta crítica cada `TOPE` segundos, sin fin.
 const ENFRIAR_GPU: u64 = 300;
+
+/// Una misma tarea colgada no se repite antes de esto. Mientras siga bloqueada, el kernel
+/// la vuelve a informar cada `hung_task_timeout_secs` (120 s por defecto) hasta agotar
+/// `hung_task_warnings` (10, para todo el sistema): unos 20 minutos de una crítica cada
+/// 2 minutos por el mismo cuelgue. 30 minutos lo cubren entero con margen.
+const ENFRIAR_TAREA: u64 = 1800;
 
 pub struct FalloGpu {
     /// Cooldown: un mismo suceso dice lo mismo en varias líneas (Xid 79 y «fallen off
@@ -498,11 +522,44 @@ pub fn proceso_entre_parentesis(linea: &str, prefijo: &str) -> Option<String> {
     None
 }
 
-/// `([^[:space:]]+) invoked oom-killer`
-pub fn disparador_oom(linea: &str) -> Option<String> {
-    let i = linea.find(" invoked oom-killer")?;
-    let tok = linea[..i].rsplit(char::is_whitespace).next()?;
-    (!tok.is_empty()).then(|| tok.to_string())
+/// `INFO: task <comm>:<pid> blocked for more than N seconds.` → `<comm>`. El nombre puede
+/// llevar espacios y dos puntos (`kworker/u16:2`): se corta solo el `:<pid>` final.
+pub fn tarea_colgada(linea: &str) -> Option<String> {
+    let resto = &linea[linea.find("task ")? + 5..];
+    let tarea = &resto[..resto.find(" blocked for more than")?];
+    let nombre = tarea.rsplit_once(':').filter(|(_, p)| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())).map_or(tarea, |(n, _)| n);
+    (!nombre.is_empty()).then(|| nombre.to_string())
+}
+
+/// `systemd-oomd[N]: Killed /user.slice/…/app.slice/app-firefox@1a2b.service due to …` →
+/// `app-firefox@1a2b`: el último tramo del cgroup sin el tipo de unidad.
+pub fn unidad_oomd(linea: &str) -> Option<String> {
+    let resto = &linea[linea.find(": Killed ")? + 9..];
+    let cgroup = &resto[..resto.find(" due to ")?];
+    let ultimo = cgroup.trim_end_matches('/').rsplit('/').next()?;
+    let nombre = [".scope", ".service", ".slice"].iter().find_map(|s| ultimo.strip_suffix(s)).unwrap_or(ultimo);
+    (!nombre.is_empty()).then(|| nombre.to_string())
+}
+
+/// `kernel: <módulo>: …` → `<módulo>`: el prefijo con que el kernel firma las líneas de
+/// carga de un módulo. Sin él (o con espacios, que un nombre de módulo no lleva) no hay
+/// módulo que dar.
+pub fn modulo_de(linea: &str) -> Option<String> {
+    let msg = linea.strip_prefix("kernel: ")?;
+    let m = &msg[..msg.find(": ")?];
+    (!m.is_empty() && !m.contains(char::is_whitespace)).then(|| m.to_string())
+}
+
+/// ¿Error de hardware de verdad? `lower` en minúsculas. Sin el `mce:` a secas: es el
+/// prefijo de TODO lo que escribe el subsistema MCE, incluidos los avisos térmicos de
+/// Intel (`mce: CPU3: Core temperature is above threshold, cpu clock is throttled` y su
+/// `temperature/speed normal`), que salían como error de hardware crítico en vez de
+/// llegar a la regla de throttling. Los errores reales llevan `[Hardware Error]` o
+/// `Machine Check`. Y EDAC solo cuando informa de un error corregido (CE) o no (UE): sus
+/// líneas de carga (`EDAC MC: Ver: 3.0.0`, `EDAC amd64: … detected`) también se avisaban.
+pub fn es_error_hardware(lower: &str) -> bool {
+    ["machine check", "hardware error", "memory error"].iter().any(|s| lower.contains(s))
+        || (lower.contains("edac") && (lower.contains(" ce ") || lower.contains(" ue ")))
 }
 
 /// `(on dev|, dev) ([a-zA-Z0-9_-]+)` — "sdb1", "nvme0n1p2"…
@@ -612,7 +669,10 @@ mod tests {
             proceso_entre_parentesis("kernel: Out of memory: Killed process 4242 (firefox) total-vm:1kB", "Killed process ").as_deref(),
             Some("firefox")
         );
-        assert_eq!(disparador_oom("kernel: Web invoked oom-killer: gfp_mask=0x0").as_deref(), Some("Web"));
+        assert_eq!(tarea_colgada("kernel: INFO: task kworker/u16:2:123 blocked for more than 122 seconds.").as_deref(), Some("kworker/u16:2"));
+        assert_eq!(tarea_colgada("kernel: INFO: task Web Content:77 blocked for more than 245 seconds.").as_deref(), Some("Web Content"));
+        assert_eq!(modulo_de("kernel: v4l2loopback: loading out-of-tree module taints kernel.").as_deref(), Some("v4l2loopback"));
+        assert_eq!(modulo_de("kernel: Disabling lock debugging due to kernel taint"), None);
         assert_eq!(
             dispositivo_io("kernel: Buffer I/O error on dev sdb1, logical block 786432, lost async page write").as_deref(),
             Some("sdb1")
@@ -905,5 +965,106 @@ mod tests {
             m.procesar(false, &format!("systemd-coredump[1]: Process {i} ({app}) of user 1000 dumped core."), t);
         }
         assert!(m.tormenta.is_some());
+    }
+
+    /// Un OOM de verdad, con todas sus líneas: UNA muerte.
+    #[test]
+    fn oom_cuenta_una_muerte() {
+        let mut m = monitor(Falso::default());
+        let t = Instant::now();
+        for l in [
+            "kernel: stress invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=0",
+            "kernel:  out_of_memory+0x1d1/0x4f0",
+            "kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task=stress,pid=4242,uid=1000",
+            "kernel: Out of memory: Killed process 4242 (stress) total-vm:9000000kB, anon-rss:8000000kB, UID:1000 oom_score_adj:0",
+            "kernel: oom_reaper: reaped process 4242 (stress), now anon-rss:0kB, file-rss:0kB, shmem-rss:0kB",
+        ] {
+            m.procesar(true, l, t);
+        }
+        assert_eq!(m.grupos.total("koom"), 1);
+        // Kernels viejos: `Kill process` antes del `Killed process` del mismo PID.
+        let mut m = monitor(Falso::default());
+        m.procesar(true, "kernel: Out of memory: Kill process 7 (x) score 900 or sacrifice child", t);
+        m.procesar(true, "kernel: Killed process 7 (x) total-vm:1kB, anon-rss:1kB, file-rss:0kB", t);
+        assert_eq!(m.grupos.total("koom"), 1);
+    }
+
+    #[test]
+    fn oomd_avisa_la_app() {
+        let mut m = monitor(Falso::default());
+        let l = "systemd-oomd[612]: Killed /user.slice/user-1000.slice/user@1000.service/app.slice/app-firefox@1a2b.service due to memory pressure for /user.slice/user-1000.slice/user@1000.service being 81.20% > 50.00% for > 20s with reclaim activity";
+        assert_eq!(unidad_oomd(l).as_deref(), Some("app-firefox@1a2b"));
+        m.procesar(false, l, Instant::now());
+        assert_eq!(m.grupos.total("koom"), 1);
+        m.procesar(false, "systemd-oomd[612]: Considered 12 cgroups for killing, top candidates were:", Instant::now());
+        assert_eq!(m.grupos.total("koom"), 1);
+    }
+
+    #[test]
+    fn tarea_colgada_cuenta_una() {
+        let mut m = monitor(Falso::default());
+        let t = Instant::now();
+        for l in [
+            "kernel: INFO: task kworker/u16:2:123 blocked for more than 122 seconds.",
+            "kernel:       Not tainted 6.12.1 #1",
+            "kernel: \"echo 0 > /proc/sys/kernel/hung_task_timeout_secs\" disables this message.",
+            "kernel: task:kworker/u16:2   state:D stack:0     pid:123   tgid:123   ppid:2      flags:0x00004000",
+        ] {
+            m.procesar(true, l, t);
+        }
+        assert_eq!(m.grupos.total("khung"), 1);
+    }
+
+    #[test]
+    fn modulo_sin_firmar_cuenta_uno() {
+        let mut m = monitor(Falso::default());
+        let t = Instant::now();
+        m.procesar(true, "kernel: v4l2loopback: loading out-of-tree module taints kernel.", t);
+        m.procesar(true, "kernel: v4l2loopback: module verification failed: signature and/or required key missing - tainting kernel", t);
+        assert_eq!(m.grupos.total("kmod"), 1);
+    }
+
+    #[test]
+    fn hardware_sin_falsos_positivos() {
+        for l in [
+            "kernel: EDAC MC: Ver: 3.0.0",
+            "kernel: EDAC amd64: F19h_M50h detected (node 0).",
+            "kernel: mce: CPU0: Thermal monitoring enabled (TM1)",
+            "kernel: mce: CPU3: Core temperature/speed normal (total events = 4)",
+        ] {
+            let mut m = monitor(Falso::default());
+            m.procesar(true, l, Instant::now());
+            assert_eq!(m.grupos.total("khw"), 0, "{l}");
+        }
+        for l in [
+            "kernel: mce: [Hardware Error]: Machine check events logged",
+            "kernel: EDAC MC0: 1 CE memory read error on CPU_SrcID#0_Ha#0_Chan#0_DIMM#0 (channel:0 slot:0 page:0x0 offset:0x0 grain:32)",
+            "kernel: EDAC MC0: 1 UE memory scrubbing error on DIMM_A1",
+        ] {
+            let mut m = monitor(Falso::default());
+            m.procesar(true, l, Instant::now());
+            assert_eq!(m.grupos.total("khw"), 1, "{l}");
+        }
+        // El aviso térmico de Intel va a throttling, no a error de hardware.
+        let mut m = monitor(Falso::default());
+        m.procesar(true, "kernel: mce: CPU3: Core temperature is above threshold, cpu clock is throttled (total events = 4)", Instant::now());
+        assert_eq!((m.grupos.total("khw"), m.grupos.total("kthrottle")), (0, 1));
+    }
+
+    /// El mismo cuelgue informado otra vez a los 2 minutos no vuelve a avisar; otra tarea sí.
+    #[test]
+    fn tarea_colgada_no_se_repite() {
+        let mut m = monitor(Falso::default());
+        let t = Instant::now();
+        m.procesar(true, "kernel: INFO: task kworker/u16:2:123 blocked for more than 122 seconds.", t);
+        m.volcar(t, true);
+        let t2 = t + Duration::from_secs(120);
+        m.procesar(true, "kernel: INFO: task kworker/u16:2:123 blocked for more than 245 seconds.", t2);
+        assert!(!pendientes(&m));
+        m.procesar(true, "kernel: INFO: task btrfs-transacti:456 blocked for more than 122 seconds.", t2);
+        assert_eq!(m.grupos.total("khung"), 1);
+        let t3 = t + Duration::from_secs(ENFRIAR_TAREA);
+        m.procesar(true, "kernel: INFO: task kworker/u16:2:123 blocked for more than 122 seconds.", t3);
+        assert_eq!(m.grupos.total("khung"), 2);
     }
 }
