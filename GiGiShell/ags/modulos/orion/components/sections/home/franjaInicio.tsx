@@ -45,6 +45,7 @@ import { activarDobleClic } from "../../shared/dobleClic"
 import { vaciarCaja } from "../../shared/gtkUtils"
 import { mostrarEnBusqueda } from "../../shell/SearchBar"
 import { execAsync } from "ags/process"
+import { escalaDeWidget, hzDeWidget, intervaloPorPixel } from "../../../../../utilidades/fpsRecorrido"
 import { clientesJuego, clienteJuegoEnFoco } from "../../../../../servicios/juegos/registro"
 import { describirJuego, GLIFO_JUEGO } from "../../../../../servicios/juegos/iconos"
 import { extraerInicioProceso } from "../../../../../servicios/aplicaciones/procesos"
@@ -902,18 +903,19 @@ function TarjetaSonando(): Gtk.Widget {
   // (ease-out). Cubre una búsqueda, el cambio de pista (vuelve hacia el
   // principio) y el de reproductor.
   //
-  // **Va a 30 fps con un temporizador propio, NO con el reloj de frames.** Un
-  // tick callback corre a la frecuencia del monitor: a 240 Hz, animar 450 ms en
-  // cada segundo de reproducción eran ~108 redibujados por segundo mientras
-  // sonaba algo, y el coste crecía con los Hz de la pantalla. Con el temporizador
-  // la ventana solo se redibuja cuando se pide (30 veces por segundo como mucho,
-  // tenga el monitor los Hz que tenga).
+  // **Va con un temporizador propio, NO con el reloj de frames, y a la cadencia que
+  // pide el salto.** Un tick callback corre a la frecuencia del monitor: a 240 Hz,
+  // animar 450 ms en cada segundo de reproducción eran ~108 redibujados por segundo
+  // mientras sonaba algo. El intervalo sale de `intervaloPorPixel`: una actualización
+  // por píxel físico en el tramo más rápido del ease-out (3× la velocidad media),
+  // sin pasar de los Hz del monitor. Un salto de 3 px se anima a ~20 fps; uno que
+  // cruza la barra, a la frecuencia de la pantalla. No pasa por `topeFps()`: es un
+  // movimiento que sigue la vista, no una animación de fondo.
   //
   // Y el avance normal de cada segundo NO se anima: en una pista de 3 min la
   // barra avanza menos de un píxel por segundo, así que animarlo sería gastar
   // redibujados en algo invisible. Solo se anima un salto de más de ~2 px.
   const DURACION_ANIM_US = 450_000
-  const FPS_ANIM = 30
   const SALTO_MIN_PX = 2
   let mostrada: number | null = null
   let animDesde = 0
@@ -938,8 +940,10 @@ function TarjetaSonando(): Gtk.Widget {
     animDesde = mostrada
     animHasta = fraccion
     animInicioUs = GLib.get_monotonic_time()
-    if (tickAnim !== null) return
-    tickAnim = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.round(1000 / FPS_ANIM), () => {
+    // Un salto nuevo a media animación reprograma: su recorrido puede pedir otra cadencia.
+    pararAnimacion()
+    const pxPorSegundo = 3 * salto * escalaDeWidget(progreso) / (DURACION_ANIM_US / 1e6)
+    tickAnim = GLib.timeout_add(GLib.PRIORITY_DEFAULT, intervaloPorPixel(pxPorSegundo, hzDeWidget(progreso)), () => {
       const t = Math.min(1, (GLib.get_monotonic_time() - animInicioUs) / DURACION_ANIM_US)
       const suave = 1 - Math.pow(1 - t, 3)
       mostrada = animDesde + (animHasta - animDesde) * suave

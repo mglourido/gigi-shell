@@ -114,6 +114,55 @@ global. UI uses JetBrainsMono Nerd Font glyphs throughout for icons.
 
 Palette: `#08080c` bar bg; `#cba6f7` violet, `#89b4fa` blue, `#f38ba8` red, `#fab387` orange, `#f9e2af` yellow, `#a6e3a1` green, `#94e2d5` teal.
 
+### Animaciones y límite de fps
+
+**Norma: todo lo que se actualice de forma continua lleva un tope de frecuencia** (ver «Cómo
+trabajar aquí» en el `CLAUDE.md` raíz). Lo que hay que saber para cumplirla:
+
+- **GTK solo repinta lo que cambia.** Un widget quieto cuesta 0 frames y un reloj que cambia cada
+  minuto (o segundo) cuesta un frame por cambio, tenga el monitor los Hz que tenga. Lo que sí se
+  ata a la tasa del monitor es el **reloj de frames** mientras algo lo pide: una animación o
+  transición CSS en curso, un `add_tick_callback`, un `Gtk.Spinner`.
+- **Las animaciones de movimiento que provoca el usuario NO llevan tope, a propósito**: entrada y
+  salida de paneles (Quick Settings, calendario, notificaciones, Orion, con sus `add_tick_callback`
+  de preparación), popups, menús, hover, arrastres y transiciones CSS. Son ráfagas cortas y es
+  donde el usuario quiere notar los Hz de su pantalla; no las pases por `topeFps()`. El tope es para
+  lo **ambiental y repetitivo** (latidos, ondas, bordes que giran). Tampoco habría cómo limitar las
+  CSS: GTK 4 no tiene API ni variable de entorno para su reloj de frames y Hyprland no limita los
+  frame callbacks de una capa.
+- **Un tope nunca cambia la duración**: toda animación avanza por tiempo transcurrido
+  (`get_frame_time`, `get_monotonic_time`), no por frames contados, así que con menos fps se ve
+  menos suave pero dura lo mismo. Una animación nueva debe seguir esa regla.
+- **Prohibido `animation: … infinite` en CSS.** Mantiene el reloj de frames a 240 Hz todo el tiempo
+  que se ve (horas, con la batería cargando o en una videollamada). Los latidos y parpadeos usan
+  **`pulsar(widget, tipo, activo?)`** (`modulos/barra/componentes/pulso.ts`): un único
+  `GLib.timeout` compartido a `topeFps(30)` que cambia `set_opacity`, vivo solo mientras haya algún
+  widget registrado mapeado, activo y con su barra a la vista (la barra retraída sigue mapeada). Para
+  un tipo nuevo, añade su curva a `CURVAS`. Medido (micro en uso, pulso visible, 2 rondas
+  alternas, 100 % = un núcleo): CSS infinito a 240 Hz 10-11 % de AGS; temporizador a 30 fps
+  2,9-3,1 %; sin pulso 0,1 %.
+- **Toda animación por JS pasa por `topeFps(propio)`** (`servicios/pantalla/fps.ts`): devuelve el
+  menor entre el tope propio de la animación y el techo del usuario (`fpsAnimaciones`, 120 por
+  defecto, y `fpsAnimacionesJuego`, 30, con un juego EN FOCO según `clienteJuegoEnFoco`; Ajustes >
+  Pantallas > Fluidez y juegos). Un tick callback lo consulta en cada frame y salta los que sobran;
+  un temporizador fija su intervalo con él y, si vive mucho, se reajusta con `suscribirTopeFps`.
+  Ojo: con `add_tick_callback` GTK sigue **invocando** el callback a la tasa del monitor aunque
+  salga temprano (se ahorra el dibujo, no la llamada; ver la medida de la onda de Spotify): para
+  algo que dure horas, mejor un temporizador. Usuarios hoy: onda y borde de Spotify, ondas de Quick
+  Settings y los pulsos de la barra.
+- **Una barra de progreso se actualiza una vez por píxel físico que avanza, ni más ni menos**
+  (`utilidades/fpsRecorrido.ts`: `intervaloPorPixel(pxPorSegundo, hzDeWidget(w))`, acotado a los Hz
+  de su monitor). Más actualizaciones que píxeles no se ven; menos, se ve a saltos. Los píxeles son
+  **físicos**: `anchoFisico`/`escalaDeWidget` usan la escala fraccionaria de la superficie, **no
+  `get_scale_factor()`**, que es entero y redondea 1,25 a 2 (contaba un 60 % de píxeles de más;
+  medido en la cuenta atrás: 7 ms en vez de 11). Con easing, usa la velocidad del tramo más rápido
+  (ease-out cúbico = 3× la media). Medido en la cuenta atrás (barra de 450 px físicos): 5 s → 11 ms,
+  60 s → 125 ms; antes, 50 ms fijos en ambos. El salto animado de «Sonando» en Orion hace lo mismo
+  por salto. Si además muestra un texto (mm:ss), la cadencia la pone el texto cuando es más exigente:
+  por eso la barra de Quick Settings sigue a 1 s.
+- **Fuera de esta norma**: las tasas de captura o de datos (cava a 30 fps, miniaturas en vivo de
+  escritorios, cámara de gestos), que son del proceso externo y no animaciones del shell.
+
 ## Mapa de áreas: cada una vive en el `CLAUDE.md` de su carpeta
 
 Los `CLAUDE.md` de subcarpetas se cargan al leer un archivo de esa carpeta, pero no antes: **antes de editar en un área, lee su `CLAUDE.md`**. Casi todos documentan un fallo silencioso ya medido (efecto sin error visible) que se repite si no se conoce. Las rutas de abajo son relativas a `ags/`.

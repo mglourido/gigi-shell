@@ -45,7 +45,7 @@ GiGiShell
 ├── Ajustes
 │   ├── Cuenta: foto de perfil, inicio de sesión automático
 │   ├── Idioma, región, fecha y hora, ubicación
-│   ├── Pantalla: resolución, Hz, escala, VRR, luz nocturna, horarios
+│   ├── Pantalla: resolución, Hz, escala, VRR, fps máximos de animaciones (normal / jugando), luz nocturna, horarios
 │   ├── Inactividad: apagar pantalla, bloquear, suspender, hibernar
 │   ├── Personalización: diseño, comportamiento, acento, daltonismo
 │   ├── Wallpapers

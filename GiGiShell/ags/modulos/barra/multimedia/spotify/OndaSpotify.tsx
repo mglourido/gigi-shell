@@ -3,6 +3,7 @@ import { Gtk } from "ags/gtk4"
 import cairo from "gi://cairo"
 import { powerSaveActive, spectrumSuspended } from "../../../../servicios/energia/powerState"
 import { clienteJuegoEnFoco } from "../../../../servicios/juegos/registro"
+import { topeFps } from "../../../../servicios/pantalla/fps"
 import { estadoSpotify } from "../../../../servicios/multimedia/mpris"
 import {
   BANDAS,
@@ -120,7 +121,7 @@ export default function OndaSpotify({ visibilidad, alAnimar }: {
     const transcurrido = ultimoFrameUs ? (ahoraUs - ultimoFrameUs) / 1e6 : 1 / 60
     ultimoFrameUs = ahoraUs
     acumulado += Math.min(0.1, transcurrido)
-    if (acumulado < 1 / (powerSaveActive.get() ? FPS_AHORRO : FPS_MAXIMO)) return true
+    if (acumulado < 1 / topeFps(powerSaveActive.get() ? FPS_AHORRO : FPS_MAXIMO)) return true
     const delta = acumulado
     acumulado = 0
     tiempo += delta

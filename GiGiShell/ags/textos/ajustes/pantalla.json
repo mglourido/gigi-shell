@@ -114,6 +114,13 @@
         "soloPantallaCompleta": "Solo pantalla completa",
         "soloVideojuegos": "Solo videojuegos"
       }
+    },
+    "fps": {
+      "titulo": "FPS máximos de las animaciones",
+      "tituloJuego": "FPS máximos con un juego en foco",
+      "descripcion": "Techo para las animaciones de fondo que se repiten sin parar: onda y borde de Spotify, ondas del reproductor, pulsos de la barra… Cada una tiene ya su propio tope (la mayoría 30 o 60), así que bajar de ahí ahorra CPU y subir no la acelera. Los movimientos que provocas tú (abrir paneles, menús, arrastrar) no se limitan: van siempre a la frecuencia de tu pantalla.",
+      "descripcionJuego": "Se usa mientras la ventana enfocada es un juego (requiere la detección de Ajustes > Juegos).",
+      "opcion": "{{fps}} fps"
     }
   },
   "suspension": {

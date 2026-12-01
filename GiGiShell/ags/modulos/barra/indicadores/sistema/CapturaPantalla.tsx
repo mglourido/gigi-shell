@@ -14,6 +14,7 @@ import { datosCapturaPantalla } from "../../../../servicios/pantalla/captura"
 import { tooltipCaptura } from "../../../../servicios/pantalla/capturaDatos"
 import { ESLABON, SensorCadena, type CadenaEstado } from "../../componentes/cadenaEstado"
 import { tituloBarra } from "../../componentes/tituloBarra"
+import { pulsar } from "../../componentes/pulso"
 
 export default function CapturaPantalla({ cadena }: { cadena: CadenaEstado }) {
   const indice = ESLABON.capturaPantalla
@@ -33,7 +34,11 @@ export default function CapturaPantalla({ cadena }: { cadena: CadenaEstado }) {
         halign={Gtk.Align.CENTER}
         valign={Gtk.Align.CENTER}
       >
-        <label cssClasses={["recording", "screencast-indicator"]} label="󰑊" />
+        <label
+          cssClasses={["recording", "screencast-indicator"]}
+          label="󰑊"
+          $={(self: Gtk.Widget) => pulsar(self, "captura")}
+        />
       </box>
     </box>
   )

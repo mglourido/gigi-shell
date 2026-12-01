@@ -7,12 +7,11 @@
 
 // Indicador de "cámara en uso" (`modulos/barra/indicadores/sistema/Camara.tsx`).
 //
-// Casi todo lo hereda de `.recording`, que ya define en `_barra.scss` el rojo y el
-// `animation: pulse 1s infinite` que comparten el micro y la captura de pantalla:
-// las tres cosas significan lo mismo —algo te está captando ahora— y deben verse
-// iguales. Duplicar aquí el color sería crear una segunda verdad sobre ese rojo,
-// que además `.bar-hidden` apaga por su nombre de clase (con la barra retraída la
-// animación seguiría repintando a 240 Hz fuera de pantalla; ver esa regla).
+// Casi todo lo hereda de `.recording`, que ya define en `_barra.scss` el rojo que
+// comparten el micro y la captura de pantalla (y el latido, que mueve
+// `modulos/barra/componentes/pulso.ts`): las tres cosas significan lo mismo —algo te
+// está captando ahora— y deben verse iguales. Duplicar aquí el color sería crear una
+// segunda verdad sobre ese rojo.
 //
 // Lo único propio es la MÉTRICA del glifo, que es la misma de `.mic-indicator`
 // para que los dos iconos de la pastilla del sistema queden alineados y del mismo

@@ -72,6 +72,7 @@ import {
 import { applyBrightness, brightnessSupported } from "../../servicios/pantalla/brightness"
 import { gamemodeAvailable, gamemodeActive, toggleGamemode } from "../../servicios/energia/gamemode"
 import { forcePowerSave, setForcePowerSave, powerSaveActive } from "../../servicios/energia/powerState"
+import { topeFps } from "../../servicios/pantalla/fps"
 import { GLIFO_JUEGO as GAME_GLYPH } from "../../servicios/juegos/iconos"
 import { clipWindowInputToContent } from "../../utilidades/inputRegion"
 import * as Spotify from "../../servicios/spotify/SpotifyService"
@@ -2403,7 +2404,7 @@ function QsMedia() {
     const transcurrido = ultimoFrameOndas ? (ahoraUs - ultimoFrameOndas) / 1e6 : 1 / 60
     ultimoFrameOndas = ahoraUs
     acumuladoOndas += Math.min(0.1, transcurrido)
-    if (acumuladoOndas < 1 / (powerSaveActive.get() ? ONDA_FPS_AHORRO : ONDA_FPS)) return true
+    if (acumuladoOndas < 1 / topeFps(powerSaveActive.get() ? ONDA_FPS_AHORRO : ONDA_FPS)) return true
     const delta = acumuladoOndas
     acumuladoOndas = 0
     tiempoOndas += delta

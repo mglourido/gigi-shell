@@ -3,6 +3,7 @@ import { Gtk } from "ags/gtk4"
 import cairo from "gi://cairo"
 import type { EstadoVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 import { estadoSpotify } from "../../../../servicios/multimedia/mpris"
+import { topeFps } from "../../../../servicios/pantalla/fps"
 import { bordeRgbCaratulaSpotify } from "../../../ajustes/preferences"
 import { COLORES_ONDA_RGB } from "./coloresOnda"
 
@@ -91,8 +92,9 @@ export function crearBordeCaratulaSpotify(
       if (desmontado || !widget.get_visible() || !degradadoDisponible) return
       fase = (fase + delta / VUELTA_SEGUNDOS) % 1
       acumulado += delta
-      if (acumulado < 1 / FPS_MAXIMO) return
-      acumulado %= 1 / FPS_MAXIMO
+      const periodo = 1 / topeFps(FPS_MAXIMO)
+      if (acumulado < periodo) return
+      acumulado %= periodo
       widget.queue_draw()
     },
   }
