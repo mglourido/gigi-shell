@@ -320,6 +320,10 @@
     "temperatura": {
       "titulo": "Monitor de temperatura",
       "descripcion": "Avisa al superar 85 °C en una CPU Intel o GPU NVIDIA y al volver a enfriarse."
+    },
+    "memoria": {
+      "titulo": "Monitor de memoria RAM",
+      "descripcion": "Avisa cuando quedan 2 GB de RAM disponibles o menos y cuando vuelve a haber margen. Con poca RAM (4 GB o menos) eso es lo normal: desactívalo y la memoria deja de comprobarse."
     }
   },
   "noMolestar": {

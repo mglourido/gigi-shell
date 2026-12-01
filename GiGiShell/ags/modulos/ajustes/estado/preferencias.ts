@@ -271,6 +271,13 @@ export { batteryMonitorEnabled }
 const [tempMonitorEnabled, _setTempMonitorEnabled] = createState(true)
 export { tempMonitorEnabled }
 
+// Monitor de RAM (scripts/ram-monitor.sh). Avisa con 2 GB disponibles o menos, que en un
+// equipo de 4 GB es el estado normal: ahí apagarlo es la opción buena, y apagado no
+// sondea nada (el script sale al arrancar). A diferencia de los dos de arriba se aplica en
+// el acto: el setter mata o relanza el script. Default: activado.
+const [ramMonitorEnabled, _setRamMonitorEnabled] = createState(true)
+export { ramMonitorEnabled }
+
 // Historial del portapapeles (wl-paste + cliphist). Al desactivarlo se detiene
 // la captura de nuevas copias y se limpia lo ya guardado. Default: activado.
 const [clipboardHistoryEnabled, _setClipboardHistoryEnabled] = createState(true)
@@ -690,6 +697,7 @@ function load() {
     }
     if (typeof saved.batteryMonitor === "boolean") _setBatteryMonitorEnabled(saved.batteryMonitor)
     if (typeof saved.tempMonitor === "boolean") _setTempMonitorEnabled(saved.tempMonitor)
+    if (typeof saved.ramMonitor === "boolean") _setRamMonitorEnabled(saved.ramMonitor)
     if (typeof saved.clipboardHistory === "boolean") _setClipboardHistoryEnabled(saved.clipboardHistory)
     if (typeof saved.limpiezaPortapapelesAlIniciar === "boolean") {
       _setLimpiezaPortapapelesAlIniciar(saved.limpiezaPortapapelesAlIniciar)
@@ -826,6 +834,7 @@ function save() {
       acentoAdaptativo: acentoAdaptativoEnabled.get(),
       batteryMonitor: batteryMonitorEnabled.get(),
       tempMonitor: tempMonitorEnabled.get(),
+      ramMonitor: ramMonitorEnabled.get(),
       clipboardHistory: clipboardHistoryEnabled.get(),
       limpiezaPortapapelesAlIniciar: limpiezaPortapapelesAlIniciar.get(),
       anclarVentanasRofi: anclarVentanasRofi.get(),
@@ -1050,6 +1059,23 @@ export function setBatteryMonitorEnabled(on: boolean) {
 export function setTempMonitorEnabled(on: boolean) {
   _setTempMonitorEnabled(on)
   save()
+}
+// Dos pasos y sin shell: un `bash -c "pkill -f …; setsid -f …/ram-monitor.sh"` lleva la
+// ruta del script en su propia línea de órdenes y `pkill -f` lo mataba antes de relanzar
+// (medido). Tampoco vale `pkill -x`: con el shebang `env bash` el proceso se llama `bash`.
+// El `[.]` hace que el patrón no case su propia línea de órdenes. `setsid -f` + stdio a
+// /dev/null por lo mismo que `reinicioHypridle.ts`: un demonio colgado de los pipes de AGS
+// no deja resolver el execAsync o muere por SIGPIPE.
+const SCRIPT_MONITOR_RAM = `${GLib.get_home_dir()}/.config/hypr/scripts/ram-monitor.sh`
+export function setRamMonitorEnabled(on: boolean) {
+  if (ramMonitorEnabled.get() === on) return
+  _setRamMonitorEnabled(on)
+  save()
+  // pkill sale con 1 si no había ninguno: no es un fallo, se relanza igual.
+  execAsync(["pkill", "-f", "hypr/scripts/ram-monitor[.]sh"]).catch(() => {}).then(() => {
+    if (!ramMonitorEnabled.get()) return
+    execAsync(["setsid", "-f", "sh", "-c", 'exec "$0" </dev/null >/dev/null 2>&1', SCRIPT_MONITOR_RAM]).catch(() => {})
+  })
 }
 export function setClipboardHistoryEnabled(on: boolean) {
   _setClipboardHistoryEnabled(on)

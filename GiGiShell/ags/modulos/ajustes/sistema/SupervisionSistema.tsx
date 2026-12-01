@@ -4,6 +4,7 @@ import { AjusteInterruptor, EntradaTextoAjustes, ListaAjustes, TarjetaAjustes, T
 import {
   batteryMonitorEnabled, setBatteryMonitorEnabled,
   tempMonitorEnabled, setTempMonitorEnabled,
+  ramMonitorEnabled, setRamMonitorEnabled,
   updatesMonitorEnabled, setUpdatesMonitorEnabled,
   updatesPeriodicEnabled, setUpdatesPeriodicEnabled,
   updatesIntervalHours, setUpdatesIntervalHours,
@@ -94,6 +95,7 @@ export default function SupervisionSistema() {
       <TarjetaAjustes titulo={textos.seccionesNuevas.sistema.supervision} icono="󰓅">
         <AjusteInterruptor titulo={textos.monitores.bateria.titulo} informacion={textos.monitores.bateria.descripcion} activo={batteryMonitorEnabled} alAlternar={() => setBatteryMonitorEnabled(!batteryMonitorEnabled.get())} />
         <AjusteInterruptor titulo={textos.monitores.temperatura.titulo} informacion={textos.monitores.temperatura.descripcion} activo={tempMonitorEnabled} alAlternar={() => setTempMonitorEnabled(!tempMonitorEnabled.get())} />
+        <AjusteInterruptor titulo={textos.monitores.memoria.titulo} informacion={textos.monitores.memoria.descripcion} activo={ramMonitorEnabled} alAlternar={() => setRamMonitorEnabled(!ramMonitorEnabled.get())} />
       </TarjetaAjustes>
       <AjustesActualizaciones />
     </box>
