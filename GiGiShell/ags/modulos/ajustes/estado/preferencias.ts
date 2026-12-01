@@ -216,6 +216,19 @@ export { barraAvisoBateriaPct }
 const clampAvisoBateriaPct = (valor: number): number =>
   Math.max(BARRA_AVISO_BATERIA_MIN, Math.min(BARRA_AVISO_BATERIA_MAX, Math.round(valor)))
 
+// Techo de fps de las animaciones del shell (Ajustes > Pantallas > Fluidez y juegos), uno
+// normal y otro con un juego EN FOCO. No limita GTK entero —no hay forma: ni API ni variable
+// de entorno, y Hyprland no limita capas—, sino las animaciones que el shell anima por su
+// cuenta (onda y borde de Spotify, ondas de Quick Settings, pulsos de la barra…), que leen
+// el tope vigente con `topeFps()` (`servicios/pantalla/fps.ts`). Solo valores de la lista:
+// un número libre invita a 0 o a 1000, y ninguno de los dos tiene sentido aquí.
+export const OPCIONES_FPS_ANIMACIONES = [20, 30, 60, 120, 144, 240] as const
+const [fpsAnimaciones, _setFpsAnimaciones] = createState(120)
+const [fpsAnimacionesJuego, _setFpsAnimacionesJuego] = createState(30)
+export { fpsAnimaciones, fpsAnimacionesJuego }
+const esOpcionFps = (valor: unknown): valor is number =>
+  (OPCIONES_FPS_ANIMACIONES as readonly unknown[]).includes(valor)
+
 // Fondo común de las superficies principales. Se representa mediante una clase
 // reactiva en cada ventana para aplicarlo en caliente sin recompilar ni recargar AGS.
 // Negro conserva el aspecto histórico; Grafito ofrece la alternativa más clara.
@@ -669,6 +682,8 @@ function load() {
     if (typeof saved.barraAvisoBateriaPct === "number" && Number.isFinite(saved.barraAvisoBateriaPct)) {
       _setBarraAvisoBateriaPct(clampAvisoBateriaPct(saved.barraAvisoBateriaPct))
     }
+    if (esOpcionFps(saved.fpsAnimaciones)) _setFpsAnimaciones(saved.fpsAnimaciones)
+    if (esOpcionFps(saved.fpsAnimacionesJuego)) _setFpsAnimacionesJuego(saved.fpsAnimacionesJuego)
     _setFondoShell(normalizarFondoShell(saved.fondoShell))
     if (typeof saved.acentoAdaptativo === "boolean") {
       _setAcentoAdaptativoEnabled(saved.acentoAdaptativo)
@@ -805,6 +820,8 @@ function save() {
       barraAvisoBateria: barraAvisoBateria.get(),
       barraAvisoBateriaUsaUmbralAhorro: barraAvisoBateriaUsaUmbralAhorro.get(),
       barraAvisoBateriaPct: barraAvisoBateriaPct.get(),
+      fpsAnimaciones: fpsAnimaciones.get(),
+      fpsAnimacionesJuego: fpsAnimacionesJuego.get(),
       fondoShell: fondoShell.get(),
       acentoAdaptativo: acentoAdaptativoEnabled.get(),
       batteryMonitor: batteryMonitorEnabled.get(),
@@ -993,6 +1010,16 @@ export function setBarraAvisoBateria(on: boolean) {
 export function setBarraAvisoBateriaUsaUmbralAhorro(on: boolean) {
   if (barraAvisoBateriaUsaUmbralAhorro.get() === on) return
   _setBarraAvisoBateriaUsaUmbralAhorro(on)
+  save()
+}
+export function setFpsAnimaciones(valor: number) {
+  if (!esOpcionFps(valor) || fpsAnimaciones.get() === valor) return
+  _setFpsAnimaciones(valor)
+  save()
+}
+export function setFpsAnimacionesJuego(valor: number) {
+  if (!esOpcionFps(valor) || fpsAnimacionesJuego.get() === valor) return
+  _setFpsAnimacionesJuego(valor)
   save()
 }
 export function setBarraAvisoBateriaPct(valor: number) {

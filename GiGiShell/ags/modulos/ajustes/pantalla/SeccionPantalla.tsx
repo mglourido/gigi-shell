@@ -22,6 +22,9 @@ import {
   TRANSFORMS, CM_MODES, computeRelativePosition,
 } from "../../../servicios/pantalla/modes"
 import { settingsPanelVisible } from "../../../estado/shell"
+import {
+  fpsAnimaciones, setFpsAnimaciones, fpsAnimacionesJuego, setFpsAnimacionesJuego,
+} from "../preferences"
 import textos from "../../../textos/ajustes/pantalla.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear.ts"
 import FilaReglaHorario, {
@@ -32,6 +35,7 @@ import FilaReglaHorario, {
   TEMPERATURA_REGLA_PREDETERMINADA,
 } from "./HorarioPantalla.tsx"
 import ControlesLuz from "./ControlesLuz.tsx"
+import SelectorFps from "./SelectorFps.tsx"
 
 // Las entradas y filas del horario viven en HorarioPantalla.tsx.
 const ETIQUETAS_TRANSFORMACION = [
@@ -382,9 +386,8 @@ export default function SeccionPantalla() {
       </box>
 
       {/* ── Globales ── */}
-      {/* Solo hay VRR dentro: sin ningún monitor compatible se oculta el grupo con su título. */}
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={10} cssClasses={["sp-field"]}
-        visible={anyVrr}>
+      {/* El VRR se oculta sin ningún monitor compatible; el tope de fps está siempre. */}
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={10} cssClasses={["sp-field"]}>
         <TituloSubseccion label={textos.globales.titulo} halign={Gtk.Align.START} />
 
         <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={anyVrr}>
@@ -410,6 +413,19 @@ export default function SeccionPantalla() {
             halign={Gtk.Align.START} wrap xalign={0}
           />
         </box>
+
+        <SelectorFps
+          titulo={textos.globales.fps.titulo}
+          descripcion={textos.globales.fps.descripcion}
+          valor={fpsAnimaciones}
+          alElegir={setFpsAnimaciones}
+        />
+        <SelectorFps
+          titulo={textos.globales.fps.tituloJuego}
+          descripcion={textos.globales.fps.descripcionJuego}
+          valor={fpsAnimacionesJuego}
+          alElegir={setFpsAnimacionesJuego}
+        />
 
       </box>
 

@@ -45,20 +45,6 @@
 
 .bar-hidden {
   opacity: 0;
-
-  // El bar oculto SIGUE MAPEADO (baja con un `marginTop` negativo, no se desmapea),
-  // así que una `animation: … infinite` de dentro mantiene vivo su reloj de frames
-  // y repinta a la tasa del monitor —240 Hz aquí— con el bar fuera de pantalla. Es
-  // el mismo problema que OndaSpotify resuelve gateando su `add_tick_callback`
-  // con la visibilidad local, pero las animaciones CSS se saltan ese control: son del
-  // stylesheet, no de JS. Se paran aquí, que es el único sitio que las alcanza.
-  // Cubre micro en uso / captura de pantalla (`.recording`) y batería cargando o
-  // baja (`battery-seg-blink`) — las tres condiciones pueden durar horas.
-  .recording,
-  .battery-seg.charging-blink,
-  .battery-seg.low-blink {
-    animation: none;
-  }
 }
 
 .bar-visible {
@@ -429,12 +415,10 @@ window.ws-preview-window.background {
 
     &.charging-blink {
       background-color: acento-turquesa();
-      animation: battery-seg-blink 900ms ease-in-out infinite;
     }
 
     &.low-blink {
       background-color: rgb(245, 50, 105);
-      animation: battery-seg-blink 1400ms ease-in-out infinite;
     }
 
     &.warn {
@@ -469,16 +453,6 @@ window.ws-preview-window.background {
 
   &:hover .battery-cap {
     background-color: rgba(205, 214, 244, 0.85);
-  }
-}
-
-@keyframes battery-seg-blink {
-  0%, 100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.25;
   }
 }
 
@@ -1052,23 +1026,13 @@ popover.tray-overflow-popover.closing > contents {
   font-weight: 400;
 }
 
-@keyframes pulse {
-
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.4;
-  }
-}
-
 .recording {
   color: $red;
   padding: 0 5px;
   margin: 4px 0;
-  animation: pulse 1s infinite;
+  // El latido no va aquí: una `animation` infinita repintaba a la tasa del monitor (240 Hz)
+  // todo el tiempo que se veía. Lo mueve `modulos/barra/componentes/pulso.ts` con tope de fps;
+  // igual el parpadeo de `.battery-seg.charging-blink` / `.low-blink`.
 }
 
 // Wake up activo: el PC no se va a suspender. Estático y en teal — no comparte el
@@ -1101,7 +1065,6 @@ popover.tray-overflow-popover.closing > contents {
 // pulsante (que implica "captando"). Gris atenuado y estático.
 .mic-indicator.muted {
   color: $text-dim;
-  animation: none;
 }
 
 .mic-indicator .icon {

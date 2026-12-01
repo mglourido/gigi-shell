@@ -1,4 +1,5 @@
 import { Gtk, Gdk } from "ags/gtk4"
+import { pulsar } from "../../componentes/pulso"
 import { createState } from "ags"
 import AstalWp from "gi://AstalWp"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
@@ -124,6 +125,7 @@ export default function Microfono() {
         <box
             visible={visible}
             valign={Gtk.Align.CENTER}
+            $={(self: Gtk.Widget) => pulsar(self, "captura", isMuted((m) => !m))}
             cssClasses={isMuted((m) =>
                 m ? ["recording", "mic-indicator", "muted"] : ["recording", "mic-indicator"],
             )}

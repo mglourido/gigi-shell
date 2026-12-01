@@ -11,6 +11,7 @@ import {
 } from "./datosBateria"
 import type { EstadoVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 import { tituloBarra } from "../../componentes/tituloBarra"
+import { pulsar } from "../../componentes/pulso"
 
 export default function Bateria({ visibilidad }: { visibilidad: EstadoVisibilidadBarra }) {
   const cicloVida = crearCicloVida()
@@ -129,7 +130,15 @@ export default function Bateria({ visibilidad }: { visibilidad: EstadoVisibilida
         valign={Gtk.Align.CENTER}
       >
         <For each={clasesSegmentos}>
-          {(clases) => <box cssClasses={clases} />}
+          {(clases) => (
+            <box
+              cssClasses={clases}
+              $={(self: Gtk.Widget) => {
+                if (clases.includes("charging-blink")) pulsar(self, "carga")
+                else if (clases.includes("low-blink")) pulsar(self, "bateriaBaja")
+              }}
+            />
+          )}
         </For>
       </box>
       <box cssClasses={["battery-cap"]} valign={Gtk.Align.CENTER} />

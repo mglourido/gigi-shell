@@ -25,14 +25,16 @@
 //
 // Con dos cuentas a la vez queda visible la que termina más tarde: la otra sigue
 // corriendo en su dueño, y su cierre no puede quitar la visible porque lleva otro id.
-import { createComputed, createState } from "ags"
+import { createComputed, createState, onCleanup } from "ags"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import app from "ags/gtk4/app"
 import GLib from "gi://GLib"
 import AstalHyprland from "gi://AstalHyprland"
+import { anchoFisico, hzDeWidget, intervaloPorPixel } from "../../utilidades/fpsRecorrido"
 
 const MARGEN_CIERRE_MS = 2500
-const TICK_MS = 50
+/** Cadencia de arranque, solo hasta que la barra tiene ancho y se puede calcular la justa. */
+const TICK_INICIAL_MS = 50
 
 interface DescripcionAccion { icono: string; texto: string }
 
@@ -72,7 +74,33 @@ const [cuenta, setCuenta] = createState<CuentaActiva | null>(null)
 const [restanteUs, setRestanteUs] = createState(0)
 
 let tick: number | null = null
+let tickAjustado = false
 let cierreSeguridad: number | null = null
+/** Las barras de todas las ventanas (una por monitor): la cadencia la pide la más exigente. */
+const barras = new Set<Gtk.ProgressBar>()
+
+/**
+ * La barra se vacía de forma lineal: una actualización por píxel físico que recorre es todo lo
+ * que se puede ver (5 s sobre 450 px = 90 por segundo; 60 s = 8). Hasta que alguna barra tiene
+ * ancho no se sabe cuánto es, y se arranca a `TICK_INICIAL_MS`.
+ */
+function programarTick(fin: number, totalUs: number, intervaloMs: number) {
+  if (tick !== null) clearInterval(tick)
+  tick = setInterval(() => {
+    setRestanteUs(Math.max(0, fin - GLib.get_monotonic_time()))
+    if (tickAjustado) return
+    let intervalo = 0
+    for (const barra of barras) {
+      const ancho = anchoFisico(barra)
+      if (ancho <= 0) continue
+      const justo = intervaloPorPixel(ancho / (totalUs / 1e6), hzDeWidget(barra))
+      intervalo = intervalo ? Math.min(intervalo, justo) : justo
+    }
+    if (!intervalo) return
+    tickAjustado = true
+    if (intervalo !== intervaloMs) programarTick(fin, totalUs, intervalo)
+  }, intervaloMs)
+}
 
 function pararTemporizadores() {
   if (tick !== null) clearInterval(tick)
@@ -99,9 +127,8 @@ export function mostrarCuentaAtras({ accion, segundos, id, ayuda, cancelar }: Op
   pararTemporizadores()
   setRestanteUs(totalUs)
   setCuenta({ accion: descripcion, id, ayuda, cancelar, fin, totalUs, monitor: monitorEnfocado() })
-  tick = setInterval(() => {
-    setRestanteUs(Math.max(0, fin - GLib.get_monotonic_time()))
-  }, TICK_MS)
+  tickAjustado = false
+  programarTick(fin, totalUs, TICK_INICIAL_MS)
   cierreSeguridad = setTimeout(() => cerrarCuentaAtras(id), segundos * 1000 + MARGEN_CIERRE_MS)
   return true
 }
@@ -172,7 +199,14 @@ export default function CuentaAtras(monitorGdk: Gdk.Monitor) {
           <label cssClasses={["cuenta-atras-icono"]} label={cuenta((c) => c?.accion.icono ?? "")} />
           <label cssClasses={["cuenta-atras-titulo"]} label={cuenta((c) => c ? `${c.accion.texto} en` : "")} />
           <label cssClasses={["cuenta-atras-numero"]} label={segundos} />
-          <Gtk.ProgressBar cssClasses={["cuenta-atras-progreso"]} fraction={fraccion} />
+          <Gtk.ProgressBar
+            cssClasses={["cuenta-atras-progreso"]}
+            fraction={fraccion}
+            $={(self: Gtk.ProgressBar) => {
+              barras.add(self)
+              onCleanup(() => barras.delete(self))
+            }}
+          />
           <label
             cssClasses={["cuenta-atras-ayuda"]}
             label={cuenta((c) => c?.ayuda ?? "")}

@@ -164,6 +164,18 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   desperdiciados, no.
 - Prefiere actualizaciones por eventos (estado, suscripciones, señales existentes) a sondeos o
   temporizadores.
+- **Todo lo que se actualice de forma continua lleva un límite de frecuencia; lo que el usuario
+  provoca y sigue con la vista, no.** Las animaciones de movimiento (entrada y salida de paneles,
+  popups, menús, hover, arrastres) van a los Hz de la pantalla a propósito: ahí es donde se nota
+  la fluidez. Lo de fondo no se repinta a la tasa del monitor (aquí 240 Hz) porque sí: una animación ambiental o un refresco nuevo declara el tope
+  que tiene sentido para él (un latido de 1 s no gana nada por encima de 30 fps; un reloj, uno
+  por cambio) y lo pasa por `topeFps()` de `ags/servicios/pantalla/fps.ts`, que además aplica el
+  techo que elige el usuario en Ajustes > Pantallas (uno normal y otro con un juego en foco).
+  **Nunca una `animation: … infinite` en CSS**: GTK no deja limitarla y engancha el reloj de
+  frames a la tasa del monitor todo el tiempo que se ve. Para latidos y parpadeos usa `pulsar()`
+  de `ags/modulos/barra/componentes/pulso.ts`; una barra de progreso se actualiza una vez por
+  píxel físico que avanza (`ags/utilidades/fpsRecorrido.ts`). Detalle y medidas en `ags/CLAUDE.md` § «Animaciones
+  y límite de fps».
 - Mantén corto lo síncrono y saca lo costoso de render y de eventos frecuentes, para no congelar la
   interfaz.
 - Contén o trata de forma defensiva todo error posible (`try/catch`, degradar con seguridad) para
