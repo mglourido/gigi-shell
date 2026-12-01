@@ -46,6 +46,8 @@ impl<E: Entorno> Monitor<E> {
         a.registrar("koom", g("kernel.oom", "critical", 10000, "OOM Killer", "procesos matados por OOM", "Proceso: ", ""));
         a.registrar("khung", g("kernel.tarea-colgada", "critical", 15000, "Proceso colgado", "procesos colgados", "", ""));
         a.registrar("kdisk", g("disco.error-es", "critical", 15000, "Error de disco", "errores de disco", "", ""));
+        // Sin autocierre: es pérdida de datos, y la línea dice qué dispositivo (y a veces qué fichero).
+        a.registrar("kbtrfs", g("disco.corrupcion-btrfs", "critical", 0, "Corrupción detectada en Btrfs", "errores de integridad de Btrfs", "", ""));
         a.registrar("kusb", g("usb.extraccion-insegura", "normal", 12000, "Extracción insegura", "extracciones inseguras",
             "Se quitó ", " con escrituras pendientes. Puede haber archivos incompletos o el sistema de ficheros marcado como sucio. Expúlsalo antes de retirarlo."));
         a.registrar("kusbr", g("usb.extraccion-en-lectura", "normal", 10000, "Se retiró mientras se leía", "dispositivos retirados mientras se leían",
@@ -150,6 +152,8 @@ impl<E: Entorno> Monitor<E> {
                     self.grupos.encolar("kusbr", &dev, ahora);
                 }
             }
+        } else if self.on("diskError") && es_corrupcion_btrfs(&l) {
+            self.grupos.encolar("kbtrfs", linea, ahora);
         } else if self.on("hwErrors")
             && ["machine check", "mce:", "hardware error", "edac", "memory error"].iter().any(|s| has(s))
         {
@@ -513,6 +517,26 @@ pub fn dispositivo_io(linea: &str) -> Option<String> {
     (!dev.is_empty()).then_some(dev)
 }
 
+/// ¿Btrfs ha visto datos o metadatos que no cuadran con su suma de comprobación? La regla
+/// de E/S no lo caza: Btrfs no escribe «i/o error» al detectar corrupción. Se casa con los
+/// síntomas, no con el contador `bdev … errs: … corrupt N`, que sale después de cada uno
+/// (sería el mismo suceso dos veces) y también al montar con contadores antiguos.
+/// `lower` es la línea en minúsculas.
+pub fn es_corrupcion_btrfs(lower: &str) -> bool {
+    lower.contains("btrfs")
+        && [
+            "csum failed",                  // lectura de datos con suma distinta
+            "checksum error",               // hallazgo de un scrub
+            "unable to fixup",              // scrub sin copia buena con la que reparar
+            "corrupt leaf",                 // tree-checker: metadatos corruptos
+            "corrupt node",
+            "parent transid verify failed", // metadatos de otra transacción (escritura perdida)
+            "forced readonly",              // transacción abortada: el volumen pasa a solo lectura
+        ]
+        .iter()
+        .any(|s| lower.contains(s))
+}
+
 /// ¿La E/S que falló era una escritura? Ante la duda, lectura (no alarmar).
 pub fn io_es_escritura(lower: &str) -> bool {
     lower.contains("(write)") || lower.contains("page write") || lower.contains("write error")
@@ -807,6 +831,26 @@ mod tests {
         assert!(!m.cooldown_io.contains_key("sdb:r"));
         assert!(m.cooldown_io.contains_key("sdb:w"));
         assert!(m.cooldown_io.contains_key("nvme0n1:r"));
+    }
+
+    #[test]
+    fn corrupcion_btrfs() {
+        let es = |l: &str| es_corrupcion_btrfs(&l.to_lowercase());
+        assert!(es("kernel: BTRFS warning (device nvme0n1p2): csum failed root 5 ino 257 off 0 csum 0x8941f998 expected csum 0x00000000 mirror 1"));
+        assert!(es("kernel: BTRFS warning (device sda2): checksum error at logical 1234 on dev /dev/sda2, physical 5678, root 5, inode 257, offset 0, length 4096, links 1 (path: foo)"));
+        assert!(es("kernel: BTRFS critical (device sda2): corrupt leaf: root=1 block=30588928 slot=0"));
+        assert!(es("kernel: BTRFS error (device sda2): parent transid verify failed on 30588928 wanted 9 found 7"));
+        assert!(es("kernel: BTRFS: error (device sda2) in btrfs_commit_transaction:2418: errno=-5 IO failure (Error while writing out transaction) — forced readonly"));
+        // El contador que acompaña a cada error, y lo que no es corrupción, no.
+        assert!(!es("kernel: BTRFS error (device sda2): bdev /dev/sda2 errs: wr 0, rd 0, flush 0, corrupt 1, gen 0"));
+        assert!(!es("kernel: BTRFS info (device sda2): scrub: finished on devid 1 with status: 0"));
+        assert!(!es("kernel: EXT4-fs error: checksum error in something"));
+
+        let mut m = monitor(Falso::default());
+        let t = Instant::now();
+        m.procesar(true, "kernel: BTRFS warning (device sda2): csum failed root 5 ino 257 off 0 csum 0x1 expected csum 0x2 mirror 1", t);
+        assert_eq!(m.grupos.total("kbtrfs"), 1);
+        assert_eq!(m.grupos.total("kdisk"), 0);
     }
 
     #[test]
