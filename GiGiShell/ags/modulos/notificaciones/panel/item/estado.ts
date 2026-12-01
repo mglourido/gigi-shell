@@ -9,9 +9,11 @@ const [idsExpandidos, establecerIdsExpandidos] = createState<Set<number>>(new Se
 const botonesNotificacion = new Map<number, Gtk.Button>()
 
 // No conservar IDs de notificaciones que ya hayan sido eliminadas.
+// Lo normal es no tener ninguna expandida: entonces no hay nada que podar y no se recorre la lista.
 notifications.subscribe(() => {
-  const idsValidos = new Set(notifications.get().map((notificacion) => notificacion.id))
   const actuales = idsExpandidos.get()
+  if (actuales.size === 0) return
+  const idsValidos = new Set(notifications.get().map((notificacion) => notificacion.id))
   if (![...actuales].some((id) => !idsValidos.has(id))) return
   establecerIdsExpandidos(new Set([...actuales].filter((id) => idsValidos.has(id))))
 })

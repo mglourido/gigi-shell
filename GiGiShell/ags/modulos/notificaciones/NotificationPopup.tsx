@@ -20,6 +20,7 @@ import { ingest } from "./procesamiento/ingesta.ts"
 import { desdeAstal } from "./procesamiento/desdeAstal.ts"
 import { drenarPendientes } from "./procesamiento/drenado.ts"
 import { alSerNuestroElNombre } from "./daemon/comprobacion.ts"
+import { purgarCopiasHuerfanas } from "./daemon/copiaAstal.ts"
 import {
   crearResumenRafaga, crearResumenReanudacion, PRIORIDAD_CRITICA, prioridadPopup,
 } from "./popup/logica.ts"
@@ -188,6 +189,9 @@ export default function NotificationPopup(monitor: Gdk.Monitor) {
     // Lo que guardó `notif-respaldo/` con AGS caído entra por la misma ingesta en cuanto el nombre
     // D-Bus vuelve a ser nuestro. Sin popup ni sonido: ver `procesamiento/drenado.ts`.
     alSerNuestroElNombre(drenarPendientes)
+    // Y Astal suelta las copias que el almacén ya no tiene (ver `daemon/copiaAstal.ts`). Con el nombre
+    // en otras manos AstalNotifd sería cliente de otro daemon: cerrarlas sería tocar las suyas.
+    alSerNuestroElNombre(purgarCopiasHuerfanas)
     // Barrera de todo el camino de entrada: lo que llegue por D-Bus lo manda cualquier proceso
     // de la sesión, y un fallo con UNA notificación no puede dejar el handler a medias.
     daemonNotificaciones.connect("notified", (_daemon, id) => {
