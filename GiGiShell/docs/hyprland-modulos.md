@@ -3819,7 +3819,7 @@ al día» y un botón que actualiza **ahora**.
 freshclam está en `/var/log/clamav` y gestionar el servicio con `systemctl` es de root, así que AGS
 no toca nada: delega en `/usr/local/bin/gigishell-clamav-update` (root-owned, instalado por **`install.sh` paso 9**
 desde `system/clamav/gigishell-clamav-update.sh`), autorizado sin contraseña por
-`/etc/sudoers.d/gigishell-clamav` **solo** para los dos verbos internos (`update` y `auto-off`); el
+`/etc/sudoers.d/gigishell-clamav` **solo** para los tres verbos internos (`update`, `auto-off` y `purge`); el
 helper no ofrece comandos que puedan *encender* el servicio periódico. Ni el helper ni la regla se
 symlinkean: apuntar algo que corre como root al árbol escribible por el usuario sería la escalada
 silenciosa contra la que avisan las secciones de USB, i2c-dev y TLP.
@@ -3867,8 +3867,8 @@ periódico** heredado está corriendo (`systemctl is-active`). Ese segundo dato 
 helper — no hay `setInterval` ni `Gio.FileMonitor` en `servicios/seguridad/clamav.ts`. Si algún día
 aparece uno, será el primer temporizador de ClamAV del sistema y hay que justificarlo ahí.
 
-**El helper solo ofrece `update` y `auto-off`, que son los verbos internos usados desde AGS y los
-scripts de arranque.** `auto-off` sigue teniendo un consumidor: si `clamav-freshclam` quedó
+**El helper solo ofrece `update`, `auto-off` y `purge`, que son los verbos internos usados desde AGS y
+los scripts de arranque.** `auto-off` sigue teniendo un consumidor: si `clamav-freshclam` quedó
 corriendo de la etapa anterior (o lo arranca una reinstalación del paquete), `refreshClamavState`
 lo detecta y lo **apaga una vez, en silencio** — si no, volvería a haber un actualizador periódico,
 y encima invisible. El botón "Actualizar ahora" y el del popup usan los dos `update` a secas;
@@ -3938,10 +3938,27 @@ el usuario ha pedido **lanzar** algo y esperar a que mire el popup retrasaría e
 
 **Al arreglar las firmas, lo ya sellado en falso NO se reevalúa solo.** Es la secuela documentada en
 el escáner de Descargas: si el barrido llegó a correr con la base vacía *antes* del arreglo de `rc == 2`,
-esos ficheros quedaron marcados como analizados **para siempre**. Hay que borrar **los dos** ficheros
-de caché (`~/.cache/gigishell/download-index` **y** `download-hashes`) y relanzar `gigishell-eventd`
-(`setsid -f ~/.local/bin/gigishell-eventd`), porque el índice y el conjunto de hashes se cargan en
-RAM al arrancar: borrarlos en caliente no sirve de nada.
+esos ficheros quedaron marcados como analizados **para siempre**. Para eso está el botón **«Borrar
+caché del escáner»** (tarjeta Escáner automático): `hypr/scripts/borrar-cache-antivirus.sh` borra
+`download-index`, `download-hashes`, `download-reintentos.json`, la marca `firmas-auto` y la lista de
+lote huérfana, y relanza `gigishell-eventd`. **El orden es lo que importa**: el índice y los hashes
+viven en RAM y se reescriben tras cada barrido, así que primero se **mata** el daemon (SIGTERM al pid
+de su cerrojo, `$XDG_RUNTIME_DIR/gigishell-eventd.pid`; se esperan supervisor, trabajador y el
+`clamscan` en curso, que no lleva PDEATHSIG) y **después** se borra. Al revés, un barrido que
+terminase entre el borrado y la muerte volvería a escribir la caché vieja y la instancia nueva la
+cargaría. Por pid y no con `pkill -x`, para no llevarse un `--simular` abierto en una terminal. Solo
+se relanza si estaba corriendo: un supervisor detenido tras 5 caídas no se resucita desde un botón
+de caché. `clamav-*.sha256` **no** se toca: es la caché de `bin/verify-files.sh`, no del escritorio.
+
+**«Borrar firmas» (tarjeta Base de firmas) borra y NO repone**, por decisión del usuario: verbo
+`purge` del helper, que borra los ficheros regulares de primer nivel de `/var/lib/clamav` (también
+`freshclam.dat`) con `find -maxdepth 1 -type f -delete` — sin seguir enlaces, porque corre como root
+sobre un directorio de `clamav`. Desde ahí ClamAV sale con `rc 2` y los escáneres avisan con botón
+hasta «Actualizar firmas ahora» o el siguiente inicio de sesión con el automático encendido. Los
+dos botones son de **doble pulsación** (`modulos/ajustes/componentes/BotonConfirmar.tsx`). El helper
+de `/usr/local/bin` es una copia: uno anterior a `purge` no lo conoce y la regla sudoers tampoco lo
+autoriza, así que `clamavPurgeDisponible` lee el helper instalado (world-readable) una vez y, sin el
+verbo, el botón cede el sitio a la orden de reinstalar.
 
 ### Protección de archivos (`guardian/` + `system/guardian/`)
 

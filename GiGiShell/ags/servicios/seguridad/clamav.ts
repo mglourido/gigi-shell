@@ -10,7 +10,7 @@
 // /var/lib/clamav es de `clamav` y gestionar el servicio es de root, así que AGS no actualiza
 // nada por su cuenta: delega en un helper root-owned instalado por install.sh
 // (/usr/local/bin/gigishell-clamav-update), autorizado sin contraseña por /etc/sudoers.d/gigishell-clamav
-// SOLO para sus dos argumentos fijos. Mismo esquema que servicios/energia/tlp.ts; ver la sección
+// SOLO para sus verbos fijos (update, auto-off, purge). Mismo esquema que servicios/energia/tlp.ts; ver la sección
 // "Firmas de ClamAV" de docs/hyprland-modulos.md.
 //
 // LEER el estado, en cambio, NO necesita sudo y por eso no pasa por el helper: la fecha sale del
@@ -60,6 +60,23 @@ export const clamavPresent = GLib.find_program_in_path("freshclam") !== null
  */
 export const clamavHelperInstalled = GLib.file_test(HELPER, GLib.FileTest.EXISTS)
 
+/**
+ * ¿El helper instalado conoce `purge` (botón «Borrar firmas»)? El de /usr/local/bin es una COPIA
+ * que solo se renueva al reinstalar con sudo, así que puede ser anterior al verbo; con él, la regla
+ * sudoers tampoco lo autoriza (se instalan juntos). Se lee una vez: es world-readable y pequeño, y
+ * cambiarlo exige reinstalar, que no ocurre con Ajustes abierto. Sin el verbo, el botón cede el
+ * sitio a la orden de reinstalación — mismo criterio que `clamavHelperInstalled`.
+ */
+export const clamavPurgeDisponible = (() => {
+  if (!clamavHelperInstalled) return false
+  try {
+    const [ok, bytes] = GLib.file_get_contents(HELPER)
+    return ok && new TextDecoder().decode(bytes).includes("purge)")
+  } catch (_) {
+    return false
+  }
+})()
+
 /** Fecha (epoch, segundos) de la base más reciente; `null` si no hay ninguna. */
 function readDbEpoch(): number | null {
   let newest: number | null = null
@@ -85,7 +102,8 @@ export const [clamavDbEpoch, _setClamavDbEpoch] = createState<number | null>(rea
 export const [clamavServicioPeriodico, _setClamavServicioPeriodico] = createState<boolean | null>(null)
 export const [clamavBusy, _setClamavBusy] = createState(false)
 
-function notify(urgency: string, body: string): void {
+/** Aviso de las acciones del antivirus pedidas desde Ajustes (evento `antivirus.estado`). */
+export function notificarAntivirus(urgency: string, body: string): void {
   try {
     Gio.Subprocess.new(
       ["notify-send", "-a", "Antivirus", "-u", urgency, "-h", "string:x-gigishell-source:system",
@@ -151,7 +169,7 @@ function runHelper(arg: string, exito: string, fallo: string): void {
   } catch (e) {
     _setClamavBusy(false)
     console.error("[clamav] no se pudo lanzar el helper:", e)
-    notify("critical", fallo)
+    notificarAntivirus("critical", fallo)
     return
   }
 
@@ -170,10 +188,10 @@ function runHelper(arg: string, exito: string, fallo: string): void {
     // suponer que la orden hizo lo que decía.
     refreshClamavState()
     if (ok) {
-      notify("normal", exito)
+      notificarAntivirus("normal", exito)
     } else {
       console.error("[clamav] el helper falló:", err)
-      notify("critical", err
+      notificarAntivirus("critical", err
         ? `${fallo} ${err}`
         : `${fallo} ¿Está la regla sudoers instalada (install.sh)?`)
     }
@@ -188,6 +206,19 @@ export function updateClamavDb(): void {
   runHelper("update",
     "Firmas de ClamAV actualizadas. El escáner de descargas ya puede analizar.",
     "No se pudieron actualizar las firmas de ClamAV.")
+}
+
+/**
+ * Borra la base de firmas entera y NO la repone: desde aquí ClamAV no analiza nada (código 2) y el
+ * escáner de Descargas avisa con botón, hasta «Actualizar firmas ahora» o el próximo inicio de
+ * sesión con el automático encendido. Comparte `clamavBusy` con `update`: borrar a mitad de una
+ * descarga dejaría a freshclam escribiendo en una base que se está vaciando.
+ */
+export function borrarFirmasClamav(): void {
+  if (!clamavPurgeDisponible) return
+  runHelper("purge",
+    "Firmas de ClamAV borradas. El antivirus no analizará nada hasta que las vuelvas a descargar.",
+    "No se pudieron borrar las firmas de ClamAV.")
 }
 
 /**

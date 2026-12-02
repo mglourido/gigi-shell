@@ -68,7 +68,7 @@ GiGiShell
 │   └── Atajos de teclado
 ├── Seguridad
 │   ├── Monitor de eventos (binario Rust)
-│   ├── Antivirus ClamAV
+│   ├── Antivirus ClamAV (actualizar o borrar firmas, borrar la caché del escáner)
 │   ├── Escáner de Descargas
 │   ├── Lanzador aislado (Firejail)
 │   ├── Protección de archivos (BPF LSM, opcional)

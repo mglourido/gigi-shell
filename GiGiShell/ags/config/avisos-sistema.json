@@ -94,7 +94,7 @@
       {"id": "antivirus.firmas-actualizadas", "nombre": "Firmas actualizadas", "origen": "actualizar-firmas.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "antivirus.fallo-actualizacion", "nombre": "No se pudieron actualizar las firmas", "origen": "actualizar-firmas.sh"},
       {"id": "antivirus.falta-ayudante", "nombre": "Falta el ayudante de firmas", "origen": "actualizar-firmas.sh"},
-      {"id": "antivirus.estado", "nombre": "Estado del antivirus (desde Ajustes)", "origen": "servicios/seguridad/clamav.ts", "efectos": {"clearOnBoot": true}},
+      {"id": "antivirus.estado", "nombre": "Estado del antivirus (desde Ajustes)", "origen": "servicios/seguridad/clamav.ts y cacheAntivirus.ts", "efectos": {"clearOnBoot": true}},
       {"id": "analisis.analizando", "nombre": "Analizando archivo", "origen": "scan-file.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "analisis.limpio", "nombre": "Análisis limpio", "origen": "scan-file.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "analisis.malware", "nombre": "Malware detectado en el análisis", "origen": "scan-file.sh"},

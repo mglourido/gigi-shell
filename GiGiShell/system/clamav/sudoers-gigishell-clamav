@@ -4,7 +4,7 @@
 # escalada. Lo instala install.sh (paso 9) sustituyendo __GIGISHELL_USER__ por el usuario real
 # y validándolo con `visudo -cf` antes de moverlo a su sitio.
 #
-# El grant es DELIBERADAMENTE mínimo: solo el helper root-owned y solo con los DOS argumentos que
+# El grant es DELIBERADAMENTE mínimo: solo el helper root-owned y solo con los TRES argumentos que
 # alguien llega a usar. No es una escalada porque /usr/local/bin/gigishell-clamav-update es
 # root-owned; el usuario no puede alterar lo que corre como root sin ser root ya.
 #
@@ -13,9 +13,12 @@
 #   auto-off  lo usa AGS UNA vez, si se encuentra `clamav-freshclam` activo de una instalación
 #             anterior: sin él quedaría un actualizador periódico invisible (ver
 #             servicios/seguridad/clamav.ts).
+#   purge     el botón «Borrar firmas» de Ajustes > Seguridad > Antivirus: borra la base y no
+#             la repone (lo hará «Actualizar firmas ahora» o el próximo inicio de sesión).
 #
-# El helper solo ofrece estos dos verbos internos. No se autoriza ningún comando que pueda
+# El helper solo ofrece estos tres verbos internos. No se autoriza ningún comando que pueda
 # **encender** el servicio periódico: la actualización automática se gestiona desde AGS.
 Cmnd_Alias GIGISHELL_CLAMAV = /usr/local/bin/gigishell-clamav-update update, \
-                           /usr/local/bin/gigishell-clamav-update auto-off
+                           /usr/local/bin/gigishell-clamav-update auto-off, \
+                           /usr/local/bin/gigishell-clamav-update purge
 __GIGISHELL_USER__ ALL=(root) NOPASSWD: GIGISHELL_CLAMAV
