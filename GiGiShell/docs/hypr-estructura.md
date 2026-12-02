@@ -227,7 +227,8 @@ volumen sucio, sin botón ni pregunta — ver `hyprland-modulos.md`, sección US
 fuera: `gigishell-eventd` (el daemon Rust, `eventd/`) llama a `run-untrusted.sh` (botón
 "Lanzar aislado") y a `scan-file.sh` (botón "Escanear" y también usado desde
 Ajustes > Seguridad); `scan-downloads.sh` es el escaneo forzado desde esa misma
-sección.
+sección, y `borrar-cache-antivirus.sh` su botón «Borrar caché del escáner» (para eventd, borra
+su caché y lo relanza).
 
 `anclaje.py` es aparte: no lo lanza nadie directamente, lo importan como
 observador tanto `rofi-launch.py` como `lanzar-anclado.py` (ver `hyprland-modulos.md`,

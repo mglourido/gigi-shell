@@ -4,7 +4,7 @@ import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import {
-  AjusteInterruptor, TarjetaAjustes, TextoInformativo,
+  AjusteInterruptor, BotonConfirmar, TarjetaAjustes, TextoInformativo,
   TituloAjuste, TituloSubseccion,
 } from "../componentes"
 import {
@@ -18,9 +18,10 @@ import {
   clamavAutoUpdatePref, setClamavAutoUpdatePref,
 } from "./preferencias"
 import {
-  clamavPresent, clamavHelperInstalled, clamavDbEpoch, clamavServicioPeriodico, clamavBusy,
-  refreshClamavState, updateClamavDb,
+  clamavPresent, clamavHelperInstalled, clamavPurgeDisponible, clamavDbEpoch, clamavServicioPeriodico,
+  clamavBusy, refreshClamavState, updateClamavDb, borrarFirmasClamav,
 } from "../../../servicios/seguridad/clamav"
+import { borrarCacheAntivirus, cacheAntivirusOcupado } from "../../../servicios/seguridad/cacheAntivirus"
 import textos from "../../../textos/ajustes/seguridad.json" with { type: "json" }
 
 type VistaProteccion = "vigilancia" | "escaneos"
@@ -159,6 +160,18 @@ function Descargas() {
     <TarjetaAjustes titulo={textos.tarjetas.descargas} icono="󰇚">
       <ElementoProteccion item={buscarElemento("downloadScan")} />
       <RecursosDescargas />
+      {/* Fuera de RecursosDescargas a propósito: la caché sigue en disco con el escáner apagado,
+          y vaciarla antes de volver a encenderlo es justo un caso de uso. */}
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={6} cssClasses={["dev-row"]}>
+        <BotonConfirmar
+          etiqueta={textos.recursosDescargas.borrarCache.boton}
+          etiquetaConfirmar={textos.recursosDescargas.borrarCache.confirmar}
+          etiquetaOcupado={textos.recursosDescargas.borrarCache.ocupado}
+          ocupado={cacheAntivirusOcupado}
+          alConfirmar={borrarCacheAntivirus}
+        />
+        <TextoInformativo label={textos.recursosDescargas.borrarCache.descripcion} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
+      </box>
     </TarjetaAjustes>
   )
 }
@@ -258,6 +271,22 @@ function Firmas() {
           <label label={clamavBusy((b) => b ? textos.firmas.actualizando : textos.firmas.boton)} />
         </button>
         <TextoInformativo label={textos.firmas.sinAyudante} visible={!clamavHelperInstalled}
+          halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} selectable />
+      </box>
+      {/* Sin helper, `sinAyudante` de arriba ya dice qué instalar; con un helper anterior a
+          `purge`, el botón fallaría en sudo, así que cede el sitio a la orden de reinstalar. */}
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={6} cssClasses={["dev-row"]} visible={clamavHelperInstalled}>
+        <TituloSubseccion label={textos.firmas.borrar.titulo} halign={Gtk.Align.START} />
+        <TextoInformativo label={textos.firmas.borrar.descripcion} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
+        <BotonConfirmar
+          visible={clamavPurgeDisponible}
+          etiqueta={textos.firmas.borrar.boton}
+          etiquetaConfirmar={textos.firmas.borrar.confirmar}
+          etiquetaOcupado={textos.firmas.borrar.ocupado}
+          ocupado={clamavBusy}
+          alConfirmar={borrarFirmasClamav}
+        />
+        <TextoInformativo label={textos.firmas.borrar.sinVerbo} visible={!clamavPurgeDisponible}
           halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} selectable />
       </box>
     </TarjetaAjustes>

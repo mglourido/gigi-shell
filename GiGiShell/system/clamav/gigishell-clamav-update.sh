@@ -5,10 +5,10 @@
 # OJO AL LEER LO DE ABAJO: desde el cambio a un interruptor booleano, "mantener las firmas al día"
 # ya NO es este servicio. Lo hace `hypr/scripts/actualizar-firmas.sh --auto` cuando hace falta (al
 # iniciar sesión, o cuando un análisis se encuentra la base ausente o vieja), leyendo
-# `clamavAutoUpdate` de ~/.config/gigishell/security.json. Este helper solo expone dos verbos internos:
-# `update` (los dos botones y el arranque) y `auto-off` (AGS apaga el servicio si lo encuentra
-# activo, para no dejar un actualizador periódico invisible). Ver "Firmas de ClamAV desde la UI"
-# en docs/hyprland-modulos.md.
+# `clamavAutoUpdate` de ~/.config/gigishell/security.json. Este helper solo expone tres verbos
+# internos: `update` (los dos botones y el arranque), `auto-off` (AGS apaga el servicio si lo
+# encuentra activo, para no dejar un actualizador periódico invisible) y `purge` (el botón «Borrar
+# firmas»). Ver "Firmas de ClamAV desde la UI" en docs/hyprland-modulos.md.
 #
 # ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-clamav-update (install.sh paso 9).
 # NO se symlinkea desde ~/GiGiShell: corre como root vía /etc/sudoers.d/gigishell-clamav, y apuntar a un
@@ -20,10 +20,14 @@
 # freshclam suelta privilegios él solo (DatabaseOwner), pero necesita poder escribir ahí; detener,
 # iniciar y deshabilitar el servicio son operaciones de root.
 #
-# Uso interno: gigishell-clamav-update {update|auto-off}
+# Uso interno: gigishell-clamav-update {update|auto-off|purge}
 #   update        detiene el servicio (si corre), actualiza SÍNCRONAMENTE con freshclam y lo deja
 #                 COMO ESTABA. Imprime el resultado; sale != 0 si la actualización falló.
 #   auto-off      deshabilita y detiene el servicio periódico heredado.
+#   purge         borra la base de firmas entera (todos los ficheros de primer nivel de
+#                 $DB_DIR, incluido freshclam.dat) y NO la vuelve a bajar: ClamAV queda sin motor
+#                 hasta el próximo `update`. No toca el servicio: si alguien mantiene
+#                 clamav-freshclam encendido a mano, él la repondrá en su siguiente pasada.
 set -uo pipefail
 
 UNIT=clamav-freshclam.service
@@ -54,7 +58,16 @@ case "${1:-}" in
     # interno del demonio corriendo hasta el próximo reinicio.
     systemctl disable --now "$UNIT" >/dev/null 2>&1 || { echo "no pude deshabilitar $UNIT" >&2; exit 1; }
     echo disabled; exit 0 ;;
-  *) echo "uso interno: $0 {update|auto-off}" >&2; exit 2 ;;
+  purge)
+    [[ -d "$DB_DIR" && ! -L "$DB_DIR" ]] || { echo "no existe $DB_DIR" >&2; exit 1; }
+    # Solo ficheros regulares de primer nivel, sin seguir enlaces: el directorio es de `clamav`,
+    # y un root que siguiera un symlink plantado ahí borraría lo que no debe. `-delete` trabaja
+    # relativo al descriptor del directorio. Los subdirectorios (los tmp.* de un freshclam
+    # interrumpido) se dejan: freshclam los limpia solo y aquí no hacen daño.
+    find "$DB_DIR" -mindepth 1 -maxdepth 1 -type f -delete \
+      || { echo "no pude borrar la base de firmas de $DB_DIR" >&2; exit 1; }
+    echo "base de firmas borrada"; exit 0 ;;
+  *) echo "uso interno: $0 {update|auto-off|purge}" >&2; exit 2 ;;
 esac
 
 command -v freshclam >/dev/null 2>&1 || { echo "freshclam no está instalado" >&2; exit 1; }

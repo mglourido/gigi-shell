@@ -29,6 +29,14 @@
     "sinAyudante": "Falta el ayudante con permisos de root (helper + regla sudoers), así que ni el botón ni la actualización automática pueden funcionar todavía. Instálalo una vez con «bash ~/GiGiShell/install.sh» y vuelve a abrir Ajustes. Mientras tanto, «sudo freshclam» en una terminal hace el mismo trabajo.",
     "boton": "Actualizar firmas ahora",
     "actualizando": "Actualizando… (puede tardar)",
+    "borrar": {
+      "titulo": "Borrar firmas",
+      "descripcion": "Borra la base de firmas entera y no la vuelve a descargar. Hasta que pulses «Actualizar firmas ahora» (o el próximo inicio de sesión, si la actualización automática está activada), ClamAV no analizará nada.",
+      "boton": "Borrar firmas",
+      "confirmar": "Pulsa otra vez para borrar las firmas",
+      "ocupado": "Trabajando con las firmas…",
+      "sinVerbo": "El ayudante instalado es anterior a este botón. Reinstálalo una vez con «bash ~/GiGiShell/install.sh» y vuelve a abrir Ajustes."
+    },
     "servicioPeriodico": "El servicio periódico clamav-freshclam está corriendo y actualiza por su cuenta cada pocas horas. Al activar el interruptor de arriba se apaga: las firmas se comprueban al iniciar sesión y nada queda corriendo durante ella."
   },
   "grupos": {
@@ -141,6 +149,12 @@
     "escaneoForzado": {
       "boton": "Escanear Descargas ahora",
       "descripcion": "El escaneo manual ignora las pausas y el límite automático."
+    },
+    "borrarCache": {
+      "boton": "Borrar caché del escáner",
+      "confirmar": "Pulsa otra vez para borrar la caché",
+      "ocupado": "Borrando caché…",
+      "descripcion": "Olvida qué archivos de Descargas ya se analizaron y reinicia el escáner: el siguiente barrido vuelve a analizar la carpeta entera."
     },
     "reintentos": {
       "activar": {

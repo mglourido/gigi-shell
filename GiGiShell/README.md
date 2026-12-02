@@ -87,7 +87,8 @@ Everything that is heavy, concurrent or must survive a shell crash is a compiled
 - **Downloads scanner** — event-driven (inotify, not polling), content-hash deduplicated, flags new
   executables with a **"launch sandboxed"** action (Firejail + ClamAV pre-scan), and ClamAV-scans
   every new file, with battery/power-save/gaming-aware pausing.
-- **ClamAV signature management** from the Settings UI — see freshness, update on demand, and a
+- **ClamAV signature management** from the Settings UI — see freshness, update or wipe on demand
+  (plus a button that resets the Downloads scanner cache for a full rescan), and a
   single "refresh signatures at login" toggle. **No periodic service and no timer of any kind**:
   signatures are checked once when the session starts and downloaded silently only if they are
   missing or over a day old, all via a tightly-scoped root helper (no interactive `sudo`, no shell
