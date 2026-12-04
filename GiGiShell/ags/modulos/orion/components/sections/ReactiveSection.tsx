@@ -3,6 +3,7 @@
 // `../../state.ts`, que redirige aquí y recuerda de dónde venías).
 
 import { Gtk } from "ags/gtk4"
+import Pango from "gi://Pango"
 import {
   searchResults,
   setSection,
@@ -147,7 +148,13 @@ export function ReactiveSection(
 ) {
   const contenido = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: ["rx-content"] })
 
-  const etiquetaVacia = new Gtk.Label({ label: "Sin resultados", cssClasses: ["rx-empty"] })
+  // Con ajuste de línea y techo de ancho: un aviso largo (el motivo de un error
+  // de lectura) no puede ensanchar la layer, que no vuelve a encogerse sola.
+  const etiquetaVacia = new Gtk.Label({
+    label: "Sin resultados", cssClasses: ["rx-empty"],
+    wrap: true, wrapMode: Pango.WrapMode.WORD_CHAR, maxWidthChars: 60,
+    justify: Gtk.Justification.CENTER,
+  })
   etiquetaVacia.visible = false
   contenido.append(etiquetaVacia)
 
@@ -159,15 +166,12 @@ export function ReactiveSection(
   // handlers de foco ya conectados— sobrevive; solo se reordena.
   const filas = new Map<string, { contenedor: Gtk.Box; navegable: ElementoNavegacionBusqueda }>()
 
-  function reconstruir(resultados: SearchResult[]) {
-    if (resultados.length === 0) {
-      for (const fila of filas.values()) contenido.remove(fila.contenedor)
-      filas.clear()
-      navegacion.establecerResultados([])
-      etiquetaVacia.visible = true
-      return
-    }
-    etiquetaVacia.visible = false
+  function reconstruir(todos: SearchResult[]) {
+    // Un resultado `soloTexto` no es una fila: es lo que dice la etiqueta.
+    const aviso = todos.find(r => r.soloTexto)
+    const resultados = todos.filter(r => !r.soloTexto)
+    etiquetaVacia.label = aviso?.title ?? "Sin resultados"
+    etiquetaVacia.visible = !!aviso || resultados.length === 0
 
     const idsNuevos = new Set(resultados.map(r => r.id))
     for (const [id, fila] of filas) {
@@ -178,7 +182,7 @@ export function ReactiveSection(
     }
 
     const navegables: ElementoNavegacionBusqueda[] = []
-    let anterior: Gtk.Widget = etiquetaVacia
+    let anterior: Gtk.Widget | null = null // `null` = al principio de la caja
     for (const resultado of resultados) {
       let fila = filas.get(resultado.id)
       if (!fila) {
@@ -190,6 +194,8 @@ export function ReactiveSection(
       anterior = fila.contenedor
       navegables.push(fila.navegable)
     }
+    // El texto va debajo de las filas que haya (la carpeta actual, si está vacía).
+    contenido.reorder_child_after(etiquetaVacia, anterior)
     navegacion.establecerResultados(navegables)
   }
 

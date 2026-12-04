@@ -270,8 +270,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   propia carpeta y debajo su contenido; a medias (`~/Descargas/jue`) sale lo de la carpeta de arriba
   que empieza por, o contiene, lo tecleado. Los ocultos solo si lo tecleado tras la última `/`
   empieza por `.`. **No hay lista de rutas permitidas**: se lista lo que el usuario pueda leer, y lo
-  que no (necesita root) da una fila «No tienes permisos para buscar en esta ruta», no una lista
-  vacía. Lo que no se deduce del código:
+  que no (necesita root) dice «No tienes permisos para buscar en esta ruta». **Sin contenido que
+  enseñar (permisos, no existe, carpeta vacía, nada coincide, cargando) no hay fila sino texto**, el
+  mismo de «Sin resultados» de la lista (`SearchResult.soloTexto`): sin selección ni clic, y debajo
+  de la carpeta actual si esa fila sale. Lo que no se deduce del código:
   - **Mientras la consulta es una ruta, el explorador es el ÚNICO handler** (`search/index.ts`):
     `~/doc.pdf` dispararía si no la búsqueda por extensión y las apps casarían por subsecuencia.
   - **El listado es asíncrono y se cachea por carpeta (2 s)**, como el índice de ficheros: el
