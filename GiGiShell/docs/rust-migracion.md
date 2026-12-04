@@ -84,6 +84,30 @@ respalda. Todo lo que hay en `target/` se regenera, así que su sitio es la cach
   (`~/.local/bin/gigishell-eventd`, `/usr/local/bin/gigishell-guardian`) son copias. El precio es
   una compilación desde cero (~15 s guardian, menos eventd) en el siguiente `instalar.sh`.
 
+### Binarios optimizados para la CPU del equipo
+
+`install.sh` pregunta «¿Crear binarios optimizados para la CPU de este equipo?» (o lo toma de
+`RUST_NATIVO=0|1`). Con «sí», todos los `instalar.sh` compilan con `-C target-cpu=native`: el
+instalador compila en el equipo donde se usa, así que el binario no tiene que correr en otro.
+
+- **La elección se guarda** en `~/.config/gigishell/compilacion-rust.conf` (`nativo=`, `cpu=`), con
+  `install.sh` como único escritor. La lee `bin/rust-optimizacion.sh`, que cargan con `source` los
+  siete `instalar.sh`. No pasa por una variable de `install.sh` porque los avisos de reintento y
+  de preflight mandan recompilar con `bash <crate>/instalar.sh` a mano, y ese reintento volvería sin
+  aviso a un binario genérico. `GIGISHELL_RUST_NATIVO=0|1` pisa el fichero para una compilación suelta.
+- **`target-cpu=native` y no `x86-64-v3`/`v4`**: native activa todas las extensiones de la CPU
+  (AVX2, AVX-512, BMI2, FMA…) y su modelo de planificación. Es un superconjunto de cualquier nivel;
+  añadir un nivel solo podría quitar extensiones.
+- **El `opt-level` no cambia**: cada `Cargo.toml` elige `3` donde hay ruta caliente
+  (vista-escritorio, transicion-fondo) y `"s"` en los daemons que pasan el día dormidos, donde
+  pesa más la RAM. LTO, `codegen-units = 1` y `panic = "abort"` ya estaban en todos.
+- **Sin PGO ni BOLT**: piden una carga representativa y `llvm-profdata`/`llvm-bolt`, y ninguno de
+  estos binarios tiene una ruta caliente que lo amortice. `-Z build-std` exige nightly.
+- **El BPF de guardian no cambia**: lo compila clang para el target `bpf`; `RUSTFLAGS` no le llega.
+- **Riesgo aceptado**: en otra CPU un binario nativo puede morir con SIGILL, y no necesariamente al
+  arrancar. `bin/preflight.sh` compara `cpu=` con el modelo actual y pide volver a ejecutar
+  `install.sh` si cambió. Cargo guarda las flags en su huella: cambiar de elección recompila solo.
+
 ## Qué se queda en shell
 
 Aparte y **sin Rust**: `screencast-monitor.sh` y `updates-monitor.sh` pueden pasar a servicios

@@ -15,6 +15,8 @@ command -v cargo >/dev/null || { echo "Falta cargo: instala Rust con curl --prot
 
 # Fuera del repo; la misma ruta que fija brillo/.cargo/config.toml.
 export CARGO_TARGET_DIR="$HOME/.cache/gigishell/cargo/brillo"
+# Binarios para la CPU de este equipo si install.sh lo eligió (ver el propio fichero).
+source ../bin/rust-optimizacion.sh
 cargo test --release --quiet
 cargo build --release --quiet
 install -Dm755 "$CARGO_TARGET_DIR/release/gigishell-brillo" "$DEST"
