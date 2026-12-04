@@ -15,6 +15,12 @@ export interface SearchResult {
   navigateTo?: SectionId
   /** Extra metadata passed to result renderers (e.g. app exec, app id) */
   meta?: Record<string, string>
+  /**
+   * Activar la fila NO cierra Orion: entrar en una carpeta del explorador de
+   * rutas escribe su ruta en el buscador, y una fila informativa («Sin
+   * permisos…») no hace nada.
+   */
+  mantieneAbierto?: boolean
   action: () => void
 }
 

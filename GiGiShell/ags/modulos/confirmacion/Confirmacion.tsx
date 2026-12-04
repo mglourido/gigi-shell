@@ -15,7 +15,7 @@
 
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import AstalHyprland from "gi://AstalHyprland"
+import { monitorEnfocado } from "./monitor"
 
 export interface OpcionesConfirmacion {
   /** Glifo Nerd Font. */
@@ -37,16 +37,6 @@ function cerrar(si: boolean) {
     ventana = null
   }
   responder?.(si)
-}
-
-function monitorEnfocado(): Gdk.Monitor | undefined {
-  const monitores = app.get_monitors()
-  try {
-    const nombre = AstalHyprland.get_default()?.get_focused_monitor()?.name
-    const m = monitores.find((g) => g.get_connector() === nombre)
-    if (m) return m
-  } catch (_) {}
-  return monitores[0]
 }
 
 function Tarjeta(monitor: Gdk.Monitor, o: OpcionesConfirmacion) {

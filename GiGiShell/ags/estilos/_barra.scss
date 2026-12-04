@@ -1377,3 +1377,33 @@ popover.tray-overflow-popover.closing > contents {
     color: $bg-bar;
   }
 }
+
+// Petición de un nombre (modulos/confirmacion/PedirNombre.tsx): la misma tarjeta con un campo.
+// Renombrar es reversible, así que el icono y el botón de aceptar van en azul, no en rojo.
+.pedir-nombre-icono {
+  color: $blue;
+}
+
+.pedir-nombre-tarjeta {
+  min-width: 420px;
+}
+
+.pedir-nombre-entrada {
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: rgba($text, 0.08);
+  color: $text;
+
+  &:focus-within {
+    background: rgba($text, 0.12);
+  }
+}
+
+.pedir-nombre-error {
+  font-size: 12px;
+  color: $red;
+}

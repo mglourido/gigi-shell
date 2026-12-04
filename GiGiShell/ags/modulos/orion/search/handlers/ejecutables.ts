@@ -59,7 +59,8 @@ function nombreDe(ruta: string): string {
   return ruta.slice(ruta.lastIndexOf("/") + 1)
 }
 
-function crearResultado(f: FicheroEjecutable): SearchResult {
+/** Fila de un fichero; la reutiliza el explorador de rutas (`rutas.ts`). */
+export function crearResultado(f: FicheroEjecutable): SearchResult {
   const nombre = nombreDe(f.ruta)
   // Un binario no tiene tipo que adivinar por el nombre (saldría
   // `application/octet-stream`): se pinta como ejecutable.

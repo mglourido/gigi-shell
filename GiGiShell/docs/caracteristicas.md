@@ -12,6 +12,7 @@ GiGiShell
 │   └── Mantener despierto (Wake up)
 ├── Orion (lanzador)
 │   ├── Buscador avanzado de apps y ejecutables
+│   ├── Explorador de rutas: listar, autocompletar, renombrar, mandar a la papelera
 │   ├── Favoritos, historial y apps en juego
 │   ├── Navegador de atajos (lee el Lua en vivo)
 │   ├── Cambiador de temas y fondos (franjas horarias, grupos)
