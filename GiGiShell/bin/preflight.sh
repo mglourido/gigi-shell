@@ -829,7 +829,24 @@ EOF
         esac
       done
       case "$gpu_perfil" in
-        sobremesa-nvidia|laptop-hibrida)
+        laptop-hibrida)
+          # Un portátil híbrido puede tener la NVIDIA APAGADA (MUX o BIOS en modo
+          # «solo integrada»): entonces desaparece del bus PCI y `NVRM: No NVIDIA GPU
+          # found` sale en el kernel, pero vuelve al cambiar el modo. No es un perfil
+          # obsoleto, y laptop-hibrida.lua no exporta nada: sobre la iGPU sola se
+          # comporta igual que `integrada`, sin coste de rendimiento. Avisar aquí era
+          # un falso positivo en cada arranque con la dGPU apagada (issue #369).
+          # Solo se avisa si ni siquiera hay módulo `nvidia`: eso sí apunta a un
+          # perfil que viajó de otra máquina. El perfil lo cambia el usuario, nunca esto.
+          if (( ! gpu_hay_nvidia )); then
+            if modinfo -n nvidia >/dev/null 2>&1; then
+              ok "la NVIDIA no está en el bus (¿dGPU apagada por MUX/BIOS?); 'laptop-hibrida' no exporta nada y funciona igual sobre la iGPU"
+            else
+              warn "el perfil de GPU 'laptop-hibrida' asume una NVIDIA, y aquí no hay ninguna ni su driver. Si esta máquina no la tiene: echo integrada > $gpu_perfil_ruta"
+            fi
+          fi
+          ;;
+        sobremesa-nvidia)
           if (( ! gpu_hay_nvidia )); then
             gpu_perfil_recomendado=integrada
             (( gpu_hay_amd )) && gpu_perfil_recomendado=sobremesa-amd
