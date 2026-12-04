@@ -22,13 +22,17 @@ Puntos que conviene recordar sin abrir el documento:
   clase PCI en `/sys`) y **nunca pisa uno que ya exista**. `integrada.lua` es el perfil vacío a
   propósito de una Intel/AMD sola: con el fichero ausente, `gpu.lua` avisa en pantalla en cada
   inicio de sesión porque no puede distinguir «no hay nada que configurar» de «no lo he elegido».
+  `laptop-hibrida.lua` tampoco exporta nada, así que sirve igual con la NVIDIA apagada por MUX/BIOS
+  (desaparece del bus PCI): el preflight solo avisa si además falta el módulo `nvidia`. El perfil
+  lo elige siempre el usuario; nada lo cambia solo según el estado de la dGPU.
 - `gigishell/dispositivos.lua`, `gigishell/pantalla.lua` y `gigishell/env.lua` leen JSON de
   `~/.config/gigishell/` (dispositivos, pantalla, idioma) escrito por AGS — ausencia de clave = no se
   aplica nada, nunca un valor de fábrica que sorprenda en otra máquina.
 - `render.cm_enabled` está deliberadamente **off**: `hyprsunset` posee la CTM de KMS para la luz
   nocturna, y el color management de Hyprland encima lava la imagen.
-- El arranque (`gigishell/autostart.lua`) está **escalonado a propósito** (t=0 lo visible, t=3..6
-  eventos, t=8..15 sondeos, t=20..30 lo caro) — no captures ese detalle sin leer el documento si vas
+- El arranque (`gigishell/autostart.lua`) está **escalonado a propósito** (t=0 lo visible, t=1..3,5
+  eventos, t=4..5,5 sondeos, t=5..10 lo caro, eventd t=9..13 y la autolimpieza t=15: todo en pie
+  a los 15 s, issue #367) — no captures ese detalle sin leer el documento si vas
   a tocar los tiempos.
 - **Nadie llama a `hyprlock` directamente**: los cuatro sitios que bloquean la sesión pasan por
   `hypr/scripts/bloquear.sh`, que sortea el fondo del bloqueo (un wallpaper al azar, vía un symlink

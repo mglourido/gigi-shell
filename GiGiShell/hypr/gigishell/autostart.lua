@@ -280,7 +280,7 @@ hl.on("hyprland.start", function()
   -- peor compañero posible para los primeros segundos de sesión.
   hl.exec_cmd("sleep 10 && ~/.config/hypr/scripts/actualizar-firmas.sh --auto")
 
-  -- ── t=45 · autolimpieza de disco ──────────────────────────────────────────
+  -- ── t=15 · autolimpieza de disco ──────────────────────────────────────────
   -- **No es un daemon.** Lee un JSON, decide, y o limpia o se muere: en el caso
   -- normal (todavía no toca) son 2,9 ms y UN solo proceso `jq`, y no queda nada
   -- en `ps`. Antes era un bucle que despertaba cada hora forkeando hasta quince
@@ -291,11 +291,14 @@ hl.on("hyprland.start", function()
   -- 2360 paquetes y un `du` del hogar no deben coincidir con nada del arranque.
   -- Cuando no toca limpiar —lo normal, 23 de cada 24 sesiones con el intervalo
   -- por defecto— el retardo no cuesta nada, porque el script tampoco.
-  -- 45 s y no pegado al resto (t=12 hasta 2026-11): cuando sí toca limpiar, que
-  -- empiece con la sesión ya asentada y no encima de las apps de inicio ni de
-  -- freshclam (t=10). Es la excepción al calendario comprimido de
-  -- docs/hyprland-modulos.md: aquí esperar no le cuesta nada a nadie.
-  hl.exec_cmd("sleep 45 && ~/.config/hypr/scripts/limpieza-arranque.sh")
+  -- Historia: t=12 hasta 2026-11, t=45 después (para no pisar las apps de inicio
+  -- ni freshclam), y t=15 desde 2026-12 (issue #367: todo en pie a los 15 s). Lo
+  -- que hizo posible volver cerca del resto no es el hueco sino la PRIORIDAD: el
+  -- propio script lanza la limpieza automática con `nice -n 19` + `ionice -c 3`,
+  -- así que cuando coincide con algo del usuario cede la CPU y el disco en vez
+  -- de dar tirones (en un equipo modesto es lo que importa). Sigue siendo el
+  -- último: detrás del healthcheck, de freshclam (t=10) y de eventd (t≤13).
+  hl.exec_cmd("sleep 15 && ~/.config/hypr/scripts/limpieza-arranque.sh")
 
   -- (KWallet retirado) Las credenciales de Spotify viven en texto plano en
   -- ~/.config/gigishell/spotify-creds.json — no se arranca ningún ksecretd/KWallet.

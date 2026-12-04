@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # limpieza-arranque.sh — decide al iniciar sesión si toca autolimpiar, y si no, sale.
 #
-# Lo lanza gigishell/autostart.lua (t=45). **No es un daemon: no hay bucle ni proceso residente.**
+# Lo lanza gigishell/autostart.lua (t=15). **No es un daemon: no hay bucle ni proceso residente.**
 #
 #   limpieza-arranque.sh          comprobación de arranque (lo que corre en la sesión)
 #   limpieza-arranque.sh --ahora  limpia ya, saltándose intervalo y umbral (botón "Ejecutar ahora")
@@ -135,7 +135,15 @@ printf '{"ultima":%d,"ultimaAuto":%d,"ultimaManual":%d}\n' "$ahora" "$ultimaAuto
 # con compresión, o con instantáneas de snapper reteniendo ficheros, la segunda es menor — y es la
 # que el usuario ve luego en el disco. Contar solo la primera es lo que hacía que «se han liberado
 # 24 GB» acabara siendo 13.
-salida=$("$ALMACENAMIENTO" limpiar "${lote[@]}" 2>/dev/null)
+# La automática corre a t=15, todavía cerca del arranque y de las apps de inicio: va con la
+# prioridad más baja de CPU y de E/S para ceder ante cualquier cosa del usuario en vez de dar
+# tirones (lo que cuenta en un equipo modesto). «Ejecutar ahora» no: alguien espera el resultado.
+prioridad=()
+if (( ! forzar )); then
+    command -v nice >/dev/null && prioridad+=(nice -n 19)
+    command -v ionice >/dev/null && prioridad+=(ionice -c 3)
+fi
+salida=$("${prioridad[@]}" "$ALMACENAMIENTO" limpiar "${lote[@]}" 2>/dev/null)
 
 # Una acción saltada porque yay, pacman o cargo estaban en marcha (`reintentar`, ver
 # `almacenamiento/src/en_uso.rs`) no cuenta como hecha: se devuelve la marca automática a como

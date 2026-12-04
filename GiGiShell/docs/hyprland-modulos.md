@@ -67,12 +67,14 @@ calendario entero.** Todo esto salía a la vez y competía con la carga de Hyprl
 fría. La regla: lo que se ve (wallpaper, AGS, `init.sh`) o lo que no puede perder eventos va a
 t=0; lo que solo consulta el estado del PC se aparta — eventos a t=1..3,5 (bt, usb, wifi,
 screencast, cámara, apps de inicio), sondeos a t=4..5,5 (ram, temp, batería, disco), y lo caro al
-final (updates t=5, `boot-healthcheck` t=8, que antes esperaba 5 s por dentro). El calendario está
-comprimido a propósito respecto al original (que llegaba a t=45): este equipo absorbe la carga, y
-esperar medio minuto por el aviso de actualizaciones no compensaba. Van a segundos DISTINTOS a
+final (updates t=5, `boot-healthcheck` t=3..8, firmas t=10). El calendario está comprimido a
+propósito respecto al original (que llegaba a t=45): **todo está en pie a los 15 s** (issue #367),
+eventd incluido (sus sondeos a t=9..13) y la autolimpieza la última (t=15). Van a segundos DISTINTOS a
 propósito: darles a todos el mismo `sleep` solo movería la avalancha unos segundos más tarde.
-La excepción es la autolimpieza de disco (`limpieza-arranque.sh`), que sale a t=45 a propósito:
-nadie espera su resultado, y cuando sí toca limpiar es lo más pesado del arranque.
+La autolimpieza de disco (`limpieza-arranque.sh`) estuvo en t=45 porque, cuando sí toca limpiar,
+es lo más pesado del arranque. Volvió a t=15 porque ahora lanza la limpieza automática con
+`nice -n 19` + `ionice -c 3`: cede ante el usuario en vez de dar tirones, que es lo que de verdad
+importa en un equipo modesto. «Ejecutar ahora» va a prioridad normal (alguien espera).
 
 **El retardo vive en el punto de llamada, no dentro de los scripts**, y eso es deliberado:
 `screencast-monitor` y `updates-monitor` también los lanza AGS en caliente desde sus
@@ -3295,9 +3297,10 @@ diseño.** Sus monitores no corren el mismo riesgo si empiezan tarde. Los que **
 que salta el backlog a propósito, e inotify) no recuperan lo pasado: retrasarlos convertiría un OOM,
 un `sudo` fallido o un cambio en `/etc/shadow` en una **ventana ciega** — justo lo que el monitor
 existe para evitar. Los que **sondean** leen un estado que sigue ahí cuando lo mires, así que
-apartarlos no pierde nada y son además los caros: unidades a los 25 s (su primera pasada solo
-siembra, no notifica: retrasarla es literalmente invisible), SMART a los 45 s (despierta cada disco;
-el sondeo es horario) y Descargas a los 60 s (el más caro: recorre Descargas y, ante un fichero
+apartarlos no pierde nada y son además los caros: unidades a los 9 s (su primera pasada solo
+siembra, no notifica: retrasarla es literalmente invisible), SMART a los 11 s (despierta cada disco;
+el sondeo es horario) y Descargas a los 13 s (hasta 2026-12 eran 25/45/60 s; se comprimieron para
+que todo esté en pie a los 15 s, issue #367. Descargas sigue siendo el último por ser el más caro: recorre Descargas y, ante un fichero
 nuevo, lo hashea y lo pasa por ClamAV, que recarga ~200 MB de firmas **por invocación**).
 
 **Lo lanza `hypr/gigishell/autostart.lua`** (`~/.local/bin/gigishell-eventd`). **Relanzar = volver a
@@ -3320,7 +3323,7 @@ manda SIGTERM a la vieja), así que un `hyprctl reload full-reset` no duplica av
   (stderr roto, sin hilos) y eso abortaría todo por una línea de diagnóstico. Dentro del
   trabajador: journal por sd-journal (FFI, disyunción `_TRANSPORT=kernel` OR los
   identificadores), inotify nativo, y los dos sondeos (`systemctl --failed` cada 120 s y
-  `smartctl` cada hora, con sus retardos de 25 s y 45 s y la puerta de juego portada de
+  `smartctl` cada hora, con sus retardos de 9 s y 11 s y la puerta de juego portada de
   `lib/gaming-gate.sh`), más el escáner de Descargas. Anon ~2,9 MB con 22 393 ficheros en Descargas
   (medido 2026-12-01; casi todo es el índice del escáner, ~24 B por fichero; con la ruta entera en el
   índice eran 16,6 MB); el resto del RSS (~21 MB) son páginas de los ficheros del journal mapeadas,
@@ -4568,7 +4571,7 @@ más un `df`, y casi siempre para responder «todavía no toca»: con el interva
 23 de cada 24 despertares no hacían nada salvo forkear quince veces y volverse a dormir. Encima
 dejaba un bash residente por sesión.
 
-Hoy `limpieza-arranque.sh` corre **una vez**, desde el autostart (t=45), y su camino normal es
+Hoy `limpieza-arranque.sh` corre **una vez**, desde el autostart (t=15), y su camino normal es
 **una lectura y un `if`**: un solo `jq -n --slurpfile` que abre los dos JSON (configuración y
 estado) y emite una línea TSV con todo lo que hace falta decidir. Medido: **2,9 ms** y cero
 procesos residentes cuando no toca limpiar. `command -v jq` no cuenta — es un builtin de bash— y
