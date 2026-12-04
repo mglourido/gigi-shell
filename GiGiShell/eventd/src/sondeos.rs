@@ -1,5 +1,5 @@
 //! Los dos SONDEOS: unidades en `failed` y SMART (disco a punto de fallar). Cada uno en su hilo, con su retardo de
-//! arranque (25 s / 45 s) y detrás de la puerta de juego.
+//! arranque (9 s / 11 s; antes 25/45, comprimidos en el issue #367) y detrás de la puerta de juego.
 //!
 //! Siguen llamando a `systemctl` y `smartctl`: el trabajo está en esos programas y el
 //! fork cada 2 min / cada hora no cuesta nada.
@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 use crate::notif::{notificar, Salida};
 use crate::sistema::{en_path, esperar_puerta, home, Config, Entorno, Real};
 
-const DELAY_UNITS: Duration = Duration::from_secs(25);
-const DELAY_SMART: Duration = Duration::from_secs(45);
+const DELAY_UNITS: Duration = Duration::from_secs(9);
+const DELAY_SMART: Duration = Duration::from_secs(11);
 const PASADA_UNITS: Duration = Duration::from_secs(120);
 const PASADA_SMART: Duration = Duration::from_secs(3600);
 

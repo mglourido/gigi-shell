@@ -29,7 +29,7 @@ use std::time::{Duration, Instant, SystemTime};
 use crate::notif::{aviso_con_boton, formatear, log, notificar, recortar, Grupo, Salida};
 use crate::sistema::{en_path, hay_juegos_abiertos, home, Config};
 
-const DELAY: Duration = Duration::from_secs(60);
+const DELAY: Duration = Duration::from_secs(13);
 const SETTLE: u64 = 15;
 const DEBOUNCE: Duration = Duration::from_secs(3);
 const DEBOUNCE_TOPE: Duration = Duration::from_secs(30);
@@ -1255,8 +1255,9 @@ impl Despertador {
 }
 
 pub fn correr(salida: Salida) {
-    // El más caro del arranque (hash + ClamAV de lo nuevo): nada se descarga en el
-    // primer minuto de sesión y `find` lo ve igual después.
+    // El más caro del arranque (hash + ClamAV de lo nuevo), así que es el último de
+    // eventd (t=13, antes 60: issue #367). Lo descargado mientras espera lo ve igual el
+    // primer barrido, y el hash ya corre con nice 19 + E/S idle y clamscan con nice/ionice.
     std::thread::sleep(DELAY);
     let Some(dir) = carpeta_descargas(&home()) else { return };
     let mut e = Escaner::nuevo(salida, dir.clone());
