@@ -9,6 +9,7 @@ import {
   hidePanel,
   showAppContext,
   hideRightPanel,
+  contextoDeCarpeta,
 } from "../../state"
 import type { SearchResult } from "../../search"
 import { activarDobleClic } from "../shared/dobleClic"
@@ -20,6 +21,10 @@ import type {
 } from "../shared/NavegacionBusqueda"
 
 function mostrarContextoApp(resultado: SearchResult): void {
+  if (resultado.meta?.rutaCarpeta) {
+    showAppContext(contextoDeCarpeta(resultado))
+    return
+  }
   const nombreEjecutable = resultado.meta?.execName ?? ""
   showAppContext({
     id: resultado.id,
@@ -31,6 +36,7 @@ function mostrarContextoApp(resultado: SearchResult): void {
     appId: resultado.meta?.appId ?? resultado.id,
     desktopFile: resultado.meta?.desktopFile ?? "",
     rutaEjecutable: resultado.meta?.rutaEjecutable,
+    enExplorador: !!resultado.meta?.explorador,
     launch: () => resultado.action(),
   })
 }
@@ -46,15 +52,22 @@ function activarResultado(resultado: SearchResult): void {
     navegarDesde(resultado, resultado.navigateTo)
     return
   }
+  ejecutar(resultado)
+}
+
+/** Ejecuta la fila y cierra Orion, salvo las que lo mantienen abierto (entrar en una carpeta). */
+function ejecutar(resultado: SearchResult): void {
   resultado.action()
-  hidePanel()
+  if (!resultado.mantieneAbierto) hidePanel()
 }
 
 function crearFila(
   resultado: SearchResult,
   navegacion: NavegacionBusqueda,
 ): { contenedor: Gtk.Box; navegable: ElementoNavegacionBusqueda } {
-  const esApp = !!resultado.meta?.exec
+  // Una carpeta del explorador de rutas se comporta como una app: clic = ficha,
+  // doble clic = abrir (entrar en ella).
+  const esApp = !!resultado.meta?.exec || !!resultado.meta?.rutaCarpeta
 
   const contenedor = new Gtk.Box({ cssClasses: ["rx-result-row"] })
   const boton = new Gtk.Button({ cssClasses: ["rx-item"], hexpand: true })
@@ -73,14 +86,15 @@ function crearFila(
     // caracteres en `carpetaCorta`), en letra más pequeña. La elipsis va en
     // medio y no al final: de una ruta interesan el principio y la carpeta que
     // lo contiene, y `maxWidthChars` impide que una ruta larga ensanche Orion.
-    const esRuta = !!resultado.meta?.rutaEjecutable
+    const rutaCompleta = resultado.meta?.rutaEjecutable ?? resultado.meta?.rutaCarpeta
+    const esRuta = !!rutaCompleta
     columnaTexto.append(new Gtk.Label({
       label: resultado.subtitle,
       cssClasses: esRuta ? ["rx-subtitle", "rx-ruta"] : ["rx-subtitle"],
       halign: Gtk.Align.START,
       ellipsize: esRuta ? 2 : 3,
       maxWidthChars: esRuta ? 44 : -1,
-      tooltipText: esRuta ? resultado.meta!.rutaEjecutable : null,
+      tooltipText: esRuta ? rutaCompleta : null,
     }))
   }
   fila.append(columnaTexto)
@@ -108,8 +122,7 @@ function crearFila(
   const estaSuprimido = esApp
     ? activarDobleClic(boton, () => {
       navegacion.seleccionarResultado(navegable, false)
-      resultado.action()
-      hidePanel()
+      ejecutar(resultado)
     })
     : null
 
@@ -119,8 +132,7 @@ function crearFila(
     if (resultado.navigateTo) {
       navegarDesde(resultado, resultado.navigateTo)
     } else if (!esApp) {
-      resultado.action()
-      hidePanel()
+      ejecutar(resultado)
     } else {
       mostrarContextoApp(resultado)
     }

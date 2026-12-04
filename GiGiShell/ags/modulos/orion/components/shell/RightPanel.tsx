@@ -21,6 +21,8 @@ import {
   lanzarComoRoot, comandoDe, execDeApp, mostrarUbicacion, ubicacionDeApp, seEjecuta,
 } from "../../data/ejecutables"
 import { carpetaCorta, extensionDe } from "../../data/ejecutables.modelo"
+import { abrirEnExplorador, entrarEnCarpeta, permisosDe } from "../../data/rutas"
+import { renombrarDesdeOrion, borrarDesdeOrion } from "./accionesRuta"
 import { crearIconoApp } from "../shared/tarjetaApp"
 import {
   enfocarVentana, traerVentanaAqui, alternarPantallaCompletaVentana,
@@ -178,6 +180,47 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
     inner.append(acts)
   }
 
+  /**
+   * Ficha de una carpeta del explorador de rutas. «Abrir» entra en ella desde
+   * el buscador y deja Orion abierto; renombrar y mover a la papelera apartan
+   * Orion para pedir el nombre o la confirmación (ver `accionesRuta.ts`).
+   */
+  function accionesDeCarpeta(ruta: string) {
+    const acts = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: ["rp-actions"] })
+    const agregar = (icono: string, etiqueta: string, alActivar: () => void, clases: string[] = []) => {
+      const { boton, navegable } = crearAccion(icono, etiqueta, alActivar, clases)
+      acts.append(boton)
+      accionesActuales.push(navegable)
+    }
+    agregar("go-next-symbolic", "Abrir", () => entrarEnCarpeta(ruta))
+    agregar("system-file-manager-symbolic", "Abrir en el explorador", () => {
+      abrirEnExplorador(ruta)
+      hidePanel()
+    })
+    agregarRenombrarYPapelera(ruta, true, agregar, acts)
+    inner.append(acts)
+  }
+
+  /**
+   * Las dos acciones de escritura del explorador de rutas, solo si el sistema
+   * las permite (`permisosDe`). La papelera va la última y separada, como
+   * «Desinstalar»: es la acción destructiva de la ficha.
+   */
+  function agregarRenombrarYPapelera(
+    ruta: string, esCarpeta: boolean,
+    agregar: (icono: string, etiqueta: string, alActivar: () => void, clases?: string[]) => void,
+    acts: Gtk.Box,
+  ) {
+    const permisos = permisosDe(ruta)
+    if (permisos.renombrar) {
+      agregar("document-edit-symbolic", "Renombrar", () => renombrarDesdeOrion(ruta, esCarpeta))
+    }
+    if (permisos.papelera) {
+      acts.append(new Gtk.Box({ cssClasses: ["rp-action-sep"] }))
+      agregar("user-trash-symbolic", "Mover a la papelera", () => borrarDesdeOrion(ruta), ["destructiva"])
+    }
+  }
+
   function rebuild() {
     const app = rightPanelApp.get()
     vaciarCaja(inner)
@@ -192,7 +235,9 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
     const eyebrow = new Gtk.Label({
       label: app.ventana
         ? `VENTANA · ESCRITORIO ${app.ventana.escritorio.toUpperCase()}`
-        : app.rutaEjecutable
+        : app.rutaCarpeta
+          ? "CARPETA"
+          : app.rutaEjecutable
           ? `${seEjecuta(app.rutaEjecutable) ? "EJECUTABLE" : "ARCHIVO"} · ${tipoDeFichero(app.rutaEjecutable)}`
           : "APLICACIÓN",
       cssClasses: ["rp-eyebrow"], halign: Gtk.Align.START,
@@ -208,11 +253,12 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
       cssClasses: ["rp-app-name"], ellipsize: 3, maxWidthChars: 13,
     }))
     inner.append(header)
-    if (app.rutaEjecutable) {
+    const rutaFicha = app.rutaEjecutable ?? app.rutaCarpeta
+    if (rutaFicha) {
       inner.append(new Gtk.Label({
-        label: carpetaCorta(app.rutaEjecutable, GLib.get_home_dir(), 26),
+        label: carpetaCorta(rutaFicha, GLib.get_home_dir(), 26),
         halign: Gtk.Align.START, cssClasses: ["rp-ventana-titulo", "rp-ruta"],
-        ellipsize: 2, maxWidthChars: 26, tooltipText: app.rutaEjecutable,
+        ellipsize: 2, maxWidthChars: 26, tooltipText: rutaFicha,
       }))
     }
         if (app.ventana?.titulo) {
@@ -225,6 +271,12 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
 
     if (app.ventana) {
       accionesDeVentana(app.ventana.direccion)
+      sincronizarAcciones()
+      return
+    }
+
+    if (app.rutaCarpeta) {
+      accionesDeCarpeta(app.rutaCarpeta)
       sincronizarAcciones()
       return
     }
@@ -269,6 +321,8 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
     // favorito que guardar (los favoritos se resuelven por id de `.desktop`),
     // ni paquete que desinstalar.
     if (app.rutaEjecutable) {
+      const ruta = app.rutaEjecutable
+      if (app.enExplorador) agregarRenombrarYPapelera(ruta, false, agregarAccion, acts)
       inner.append(acts)
       sincronizarAcciones()
       return

@@ -4,7 +4,8 @@
 // módulo en vez de pasarse como prop.
 
 import { Gtk } from "ags/gtk4"
-import { setQuery, setSearchQuery, orionVisible } from "../../state"
+import { setQuery, setSearchQuery, searchQuery, orionVisible } from "../../state"
+import { registrarBuscador } from "../../data/rutas"
 
 let _entry: Gtk.Entry | null = null
 let _sinResolver = false
@@ -42,6 +43,18 @@ export default function SearchBar() {
   entry.placeholder_text = "Buscador inteligente"
   entry.hexpand = true
   _entry = entry
+  // El explorador de rutas escribe aquí al entrar en una carpeta. Pasa por
+  // `changed` como si se hubiera tecleado, debounce incluido.
+  registrarBuscador({
+    leer: () => entry.text,
+    escribir: (texto) => {
+      entry.text = texto
+      // Sin seleccionar: `grab_focus` lo seleccionaría todo y la siguiente
+      // tecla borraría la ruta en vez de seguir escribiéndola.
+      entry.grab_focus_without_selecting()
+      entry.set_position(-1)
+    },
+  })
 
   let debounce: number | null = null
   function cancelarDebounce() {
@@ -64,8 +77,15 @@ export default function SearchBar() {
     // La búsqueda se conserva durante la salida para que el contenido no cambie
     // mientras Orion baja. Se limpia al comenzar la siguiente apertura.
     if (!orionVisible.get()) return
-    entry.text = ""
-    entry.grab_focus()
+    // Una apertura normal llega con la consulta ya vaciada (`preparePanelOpen`);
+    // al reanudar tras apartarse (desinstalar, renombrar, borrar) llega con la
+    // que había, y vaciar aquí el campo la borraba: su `changed` resolvía ""
+    // y tiraba los resultados repuestos. Se escribe SIN resolver.
+    _sinResolver = true
+    entry.text = searchQuery.get()
+    _sinResolver = false
+    entry.grab_focus_without_selecting()
+    entry.set_position(-1)
   })
 
   return (

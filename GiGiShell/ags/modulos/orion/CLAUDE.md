@@ -264,6 +264,44 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     caracteres) **y** lleva `maxWidthChars`: una ruta larga no puede ensanchar la layer, que no
     vuelve a encogerse sola.
 
+  **Explorador de rutas (issue #366: `data/rutas.ts` + `rutas.modelo.ts`, puro y con test; handler
+  `search/handlers/rutas.ts`).** Una consulta que empiece por `/`, `~/` o sea `~` lista esa carpeta,
+  como el Tab de una terminal: con `/` final (o si lo tecleado es exactamente una carpeta) sale la
+  propia carpeta y debajo su contenido; a medias (`~/Descargas/jue`) sale lo de la carpeta de arriba
+  que empieza por, o contiene, lo tecleado. Los ocultos solo si lo tecleado tras la última `/`
+  empieza por `.`. **No hay lista de rutas permitidas**: se lista lo que el usuario pueda leer, y lo
+  que no (necesita root) da una fila «No tienes permisos para buscar en esta ruta», no una lista
+  vacía. Lo que no se deduce del código:
+  - **Mientras la consulta es una ruta, el explorador es el ÚNICO handler** (`search/index.ts`):
+    `~/doc.pdf` dispararía si no la búsqueda por extensión y las apps casarían por subsecuencia.
+  - **El listado es asíncrono y se cachea por carpeta (2 s)**, como el índice de ficheros: el
+    handler corre síncrono en cada tecla. Al terminar, `state.ts` repite la consulta **solo si el
+    contenido cambió** (firma de nombres): repetirla reabre la ficha del primer resultado y un
+    reescaneo idéntico pisaría la que el usuario tenga abierta. Saber si lo tecleado es una carpeta
+    sale del listado del padre, sin un `stat` síncrono por tecla.
+  - Las filas de carpeta llevan `meta.rutaCarpeta` y `mantieneAbierto`: clic = ficha, doble clic o
+    Intro = **entrar** (escribir su ruta en el buscador, con `~` si se venía escribiendo así), sin
+    cerrar Orion. El buscador se registra en `data/rutas.ts` (`registrarBuscador`) para que ni el
+    motor ni `state.ts` importen el componente (ciclo de imports).
+  - Ficha de carpeta: Abrir, Abrir en el explorador (`xdg-open`, respeta el gestor predeterminado),
+    Renombrar y Mover a la papelera. Los ficheros listados aquí tienen la ficha de siempre **más**
+    esas dos últimas (`enExplorador`), y **con un id propio (`ruta-f:`)**: con el `exe:` de la
+    búsqueda por extensión, la lista y el panel reutilizarían la fila o la ficha sin ellas. En la
+    búsqueda por extensión no se ofrecen: su índice tarda 30 s en caducar y enseñaría el nombre viejo.
+    Las dos se ocultan si GIO dice que no se puede (`access::can-rename`/`can-trash`) y nunca salen
+    en `/` ni en la carpeta de casa.
+  - **Renombrar y borrar apartan Orion** (`components/shell/accionesRuta.ts`) con la misma pareja que
+    desinstalar —`suspenderPanel` + `esperarOrionOculto`—, porque la tarjeta (`PedirNombre.tsx` o
+    `Confirmacion.tsx` de `modulos/confirmacion/`) es otra OVERLAY con teclado exclusivo. Al volver,
+    si la consulta estaba dentro de lo renombrado o borrado se corrige (`consultaTrasCambio`) para no
+    volver a una ruta que ya no existe. Renombrar **nunca pisa**: comprueba el destino y usa `move`
+    sin `OVERWRITE` (un `rename()` a pelo sobrescribiría en silencio). Borrar es `trash_async`,
+    recuperable, tras la tarjeta de confirmación.
+  - **Reanudar vaciaba el buscador**: `SearchBar` ponía `entry.text =
+    ""` en cada apertura y su `changed` resolvía la consulta vacía, tirando los resultados que
+    `reanudarPanel` acababa de reponer (también tras desinstalar). Ahora escribe `searchQuery` sin
+    resolver; en una apertura normal ya llega vacía por `preparePanelOpen`.
+
   Un `execAsync` nuevo con `sh -c` para abrir una app es el modo de fallo aquí: no da error, solo
   deja de anclar. El interruptor es `anclarVentanasRofi` y lo lee el script, no este lado — dos
   lecturas del mismo ajuste podrían discrepar. Si el script falta, `launchApp` cae al `sh -c` de

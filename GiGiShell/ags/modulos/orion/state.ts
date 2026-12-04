@@ -15,6 +15,8 @@ import { clienteJuegoEnFoco } from "../../servicios/juegos/registro"
 import { escritorioTieneJuego, esRofi } from "../../servicios/juegos/cierreRofi"
 import { alActualizarEjecutables } from "./data/ejecutables"
 import { separarConsulta } from "./data/ejecutables.modelo"
+import { alActualizarRutas } from "./data/rutas"
+import { esConsultaRuta } from "./data/rutas.modelo"
 
 export type SectionId =
   | "inicio" | "apps" | "rice" | "keybinds" | "reactivo"
@@ -129,7 +131,7 @@ export function descartarSuspension(): void {
  * Si el usuario volvió a abrir Orion por su cuenta mientras tanto, la foto se
  * descarta sin tocar nada: lo que él acaba de hacer manda sobre lo que había.
  */
-export function reanudarPanel(opciones: { soltarApp?: boolean } = {}): void {
+export function reanudarPanel(opciones: { soltarApp?: boolean; consulta?: string } = {}): void {
   const foto = suspendido
   suspendido = null
   if (!foto) return
@@ -143,13 +145,15 @@ export function reanudarPanel(opciones: { soltarApp?: boolean } = {}): void {
     setSearchResults(foto.resultados)
     setRightPanelApp(foto.app)
     setRightPanelVisible(foto.panelDerecho)
-  } else if (foto.consulta.trim()) {
+  } else if ((opciones.consulta ?? foto.consulta).trim()) {
     // La app ya no existe, así que unos resultados congelados la seguirían
     // listando y al pulsarla no pasaría nada — el mismo fantasma que evita
     // `data/catalogo.ts` en la rejilla. Se repite la consulta, que con el
     // catálogo ya invalidado devuelve la lista sin ella (y reabre el panel
     // derecho sobre el primer resultado, como en cualquier búsqueda).
-    setQuery(foto.consulta)
+    // Tras renombrar o borrar desde el explorador de rutas la consulta puede
+    // apuntar a una ruta que ya no existe: quien llama pasa la corregida.
+    setQuery(opciones.consulta ?? foto.consulta)
   } else {
     setSearchQuery("")
     setSearchResults([])
@@ -305,7 +309,9 @@ export function setQuery(query: string) {
   // Auto-preview: if the first result is an app (the list can now mix apps and
   // shortcuts), open its context in the right panel.
   const first = resolved.results[0]
-  if (first?.meta?.exec) {
+  if (first?.meta?.rutaCarpeta) {
+    showAppContext(contextoDeCarpeta(first))
+  } else if (first?.meta?.exec) {
     const execName = first.meta?.execName ?? (first.meta?.exec ?? "").split(" ")[0].split("/").pop() ?? ""
     showAppContext({
       id:       first.id,
@@ -317,6 +323,7 @@ export function setQuery(query: string) {
       appId:    first.meta?.appId ?? first.id,
       desktopFile: first.meta?.desktopFile ?? "",
       rutaEjecutable: first.meta?.rutaEjecutable,
+      enExplorador: !!first.meta?.explorador,
       launch:   () => first.action(),
     })
   } else {
@@ -334,6 +341,28 @@ alActualizarEjecutables((ext) => {
   const q = searchQuery.get()
   if (orionVisible.get() && q.trim() && (separarConsulta(q)?.ext ?? null) === ext) setQuery(q)
 })
+
+// Igual con el explorador de rutas: el listado llega después de la tecla que lo
+// pidió. Solo avisa si el contenido cambió (ver `data/rutas.ts`).
+alActualizarRutas(() => {
+  const q = searchQuery.get()
+  if (orionVisible.get() && esConsultaRuta(q)) setQuery(q)
+})
+
+/** Ficha del panel derecho para una fila de carpeta del explorador de rutas. */
+export function contextoDeCarpeta(r: SearchResult): AppContextItem {
+  return {
+    id: r.id,
+    name: r.title,
+    iconName: r.iconName ?? "folder",
+    gicon: r.icon ?? null,
+    execRaw: "",
+    execName: "",
+    appId: r.id,
+    rutaCarpeta: r.meta?.rutaCarpeta,
+    launch: () => r.action(),
+  }
+}
 
 // ── App context / right panel ─────────────────────────────────────────────────
 
@@ -359,6 +388,14 @@ export interface AppContextItem {
    * suelto (.AppImage, .jar, .sh, .py)— ejecutar como root.
    */
   rutaEjecutable?: string
+  /**
+   * Si viene, la ficha es de una CARPETA del explorador de rutas: abrir (entrar
+   * en ella desde el buscador), abrirla en el gestor de archivos, renombrar y
+   * mover a la papelera.
+   */
+  rutaCarpeta?: string
+  /** Fichero listado por el explorador de rutas: su ficha permite renombrar y mover a la papelera. */
+  enExplorador?: boolean
   launch: () => void
   /**
    * Si viene, la ficha es de una VENTANA abierta (página "Abiertas" de Inicio) y
