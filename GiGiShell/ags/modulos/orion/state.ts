@@ -360,6 +360,7 @@ export function contextoDeCarpeta(r: SearchResult): AppContextItem {
     execName: "",
     appId: r.id,
     rutaCarpeta: r.meta?.rutaCarpeta,
+    carpetaActual: !!r.meta?.carpetaActual,
     launch: () => r.action(),
   }
 }
@@ -394,6 +395,8 @@ export interface AppContextItem {
    * mover a la papelera.
    */
   rutaCarpeta?: string
+  /** La carpeta de la ficha es la que ya se está listando: no hay en qué «entrar». */
+  carpetaActual?: boolean
   /** Fichero listado por el explorador de rutas: su ficha permite renombrar y mover a la papelera. */
   enExplorador?: boolean
   launch: () => void

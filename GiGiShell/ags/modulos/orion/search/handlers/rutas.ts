@@ -15,7 +15,7 @@ import GLib from "gi://GLib"
 import type { HandlerMatch, SearchHandler, SearchResult } from "../types"
 import { MAX_RESULTADOS } from "../engine"
 import { crearResultado } from "./ejecutables"
-import { listarCarpeta, entrarEnCarpeta, type EstadoListado } from "../../data/rutas"
+import { listarCarpeta, entrarEnCarpeta, abrirEnExplorador, type EstadoListado } from "../../data/rutas"
 import { carpetaCorta } from "../../data/ejecutables.modelo"
 import {
   interpretarRuta, filtrarEntradas, unirRuta, nombreDeRuta, type EntradaCarpeta,
@@ -32,6 +32,23 @@ function filaCarpeta(ruta: string): SearchResult {
     meta: { rutaCarpeta: ruta },
     mantieneAbierto: true,
     action: () => entrarEnCarpeta(ruta),
+  }
+}
+
+/**
+ * Fila de la carpeta que YA se está listando: «entrar» solo repetiría la misma
+ * búsqueda, así que activarla la abre en el gestor de archivos y cierra Orion.
+ * Id propio: con el de `filaCarpeta`, tras entrar con Intro la lista
+ * reutilizaría la fila anterior y su acción de entrar.
+ */
+function filaCarpetaActual(ruta: string): SearchResult {
+  const fila = filaCarpeta(ruta)
+  return {
+    ...fila,
+    id: `ruta-actual:${ruta}`,
+    meta: { ...fila.meta, carpetaActual: "1" },
+    mantieneAbierto: false,
+    action: () => abrirEnExplorador(ruta),
   }
 }
 
@@ -88,10 +105,21 @@ function contenido(carpeta: string, prefijo: string, reservadas: number): Search
   return filas
 }
 
+/**
+ * La carpeta pedida y debajo su contenido. Si no existe, o aún no se sabe, solo
+ * el aviso: un Intro no debe intentar abrir una ruta que no está.
+ */
+function carpetaConContenido(carpeta: string): SearchResult[] {
+  const filas = contenido(carpeta, "", 1)
+  const { estado } = listarCarpeta(carpeta)
+  if (estado === "no-existe" || estado === "cargando") return filas
+  return [filaCarpetaActual(carpeta), ...filas]
+}
+
 function resolver(query: string): SearchResult[] {
   const r = interpretarRuta(query, CASA)
   if (!r) return []
-  if (!r.prefijo) return [filaCarpeta(r.carpeta), ...contenido(r.carpeta, "", 1)]
+  if (!r.prefijo) return carpetaConContenido(r.carpeta)
 
   // Sin `/` final: si lo tecleado es exactamente una carpeta, se entra en ella;
   // si no, se autocompleta contra la de arriba. Se sabe por el listado del
@@ -99,10 +127,7 @@ function resolver(query: string): SearchResult[] {
   const padre = listarCarpeta(r.carpeta)
   if (padre.estado === "ok") {
     const exacta = padre.entradas.find(e => e.nombre === r.prefijo && e.carpeta)
-    if (exacta) {
-      const ruta = unirRuta(r.carpeta, exacta.nombre)
-      return [filaCarpeta(ruta), ...contenido(ruta, "", 1)]
-    }
+    if (exacta) return carpetaConContenido(unirRuta(r.carpeta, exacta.nombre))
   }
   return contenido(r.carpeta, r.prefijo, 0)
 }
