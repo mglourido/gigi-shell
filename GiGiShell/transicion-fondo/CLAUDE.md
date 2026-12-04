@@ -55,7 +55,7 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
   de awww, un fallo posterior (capa cerrada, error al dibujar) devuelve 0: el fondo ya está puesto
   y solo se corta el adorno.
 - **Capa: `background`.** Hyprland apila la superficie de este proceso encima de la de awww (creada
-  antes) y debajo de todo lo demás; los avisos de fotograma llegan a 61 fps en eDP-1. Región de
+  antes) y debajo de todo lo demás. Los avisos de fotograma llegan a la tasa del monitor, y la animación va a esa tasa **sin tope propio, a propósito**: es movimiento que el usuario sigue con la vista (ver «Recursos y fiabilidad» del `CLAUDE.md` raíz). Medido en eDP-1 (1920×1200 físicos, 0,8 s de contagio): a 60 Hz, 49 fotogramas («61 fps» en el log; el redondeo de contar ambos extremos); a 144 Hz, 115–116 fotogramas (144 fps) con el peor de 8–11 ms. Región de
   entrada vacía y zona exclusiva `-1`.
 - **El recorte tiene que ser el de awww** (`--resize crop`: cubrir y recortar centrado,
   `imagenes::cubrir`). Otro recorte salta de encuadre al apartarse la capa.
