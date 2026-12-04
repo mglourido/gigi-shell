@@ -283,6 +283,12 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     Intro = **entrar** (escribir su ruta en el buscador, con `~` si se venía escribiendo así), sin
     cerrar Orion. El buscador se registra en `data/rutas.ts` (`registrarBuscador`) para que ni el
     motor ni `state.ts` importen el componente (ciclo de imports).
+  - **La excepción es la carpeta que ya se está listando** (la primera fila, `filaCarpetaActual`):
+    «entrar» repetiría la misma búsqueda, así que Intro o doble clic la **abren en el gestor de
+    archivos** y cierran Orion, y su ficha no ofrece «Abrir». Así, Intro sobre una ruta a medias
+    entra y un segundo Intro abre. Lleva **id propio (`ruta-actual:`)**: con el `ruta:` de la fila
+    hija, `ReactiveSection` reutilizaría tras entrar la fila vieja con su acción de entrar. Si la
+    carpeta no existe (o aún se está listando), esa fila no sale: no hay nada que abrir.
   - Ficha de carpeta: Abrir, Abrir en el explorador (`xdg-open`, respeta el gestor predeterminado),
     Renombrar y Mover a la papelera. Los ficheros listados aquí tienen la ficha de siempre **más**
     esas dos últimas (`enExplorador`), y **con un id propio (`ruta-f:`)**: con el `exe:` de la

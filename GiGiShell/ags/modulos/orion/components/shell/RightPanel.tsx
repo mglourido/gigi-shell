@@ -182,17 +182,18 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
 
   /**
    * Ficha de una carpeta del explorador de rutas. «Abrir» entra en ella desde
-   * el buscador y deja Orion abierto; renombrar y mover a la papelera apartan
-   * Orion para pedir el nombre o la confirmación (ver `accionesRuta.ts`).
+   * el buscador y deja Orion abierto (no sale en la carpeta que ya se está
+   * listando: no haría nada); renombrar y mover a la papelera apartan Orion para
+   * pedir el nombre o la confirmación (ver `accionesRuta.ts`).
    */
-  function accionesDeCarpeta(ruta: string) {
+  function accionesDeCarpeta(ruta: string, esActual: boolean) {
     const acts = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: ["rp-actions"] })
     const agregar = (icono: string, etiqueta: string, alActivar: () => void, clases: string[] = []) => {
       const { boton, navegable } = crearAccion(icono, etiqueta, alActivar, clases)
       acts.append(boton)
       accionesActuales.push(navegable)
     }
-    agregar("go-next-symbolic", "Abrir", () => entrarEnCarpeta(ruta))
+    if (!esActual) agregar("go-next-symbolic", "Abrir", () => entrarEnCarpeta(ruta))
     agregar("system-file-manager-symbolic", "Abrir en el explorador", () => {
       abrirEnExplorador(ruta)
       hidePanel()
@@ -276,7 +277,7 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
     }
 
     if (app.rutaCarpeta) {
-      accionesDeCarpeta(app.rutaCarpeta)
+      accionesDeCarpeta(app.rutaCarpeta, !!app.carpetaActual)
       sincronizarAcciones()
       return
     }
