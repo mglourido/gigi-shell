@@ -5,7 +5,8 @@
 //    carpeta (para poder actuar sobre ella) y, debajo, su contenido.
 //  - Ruta a medias: el contenido de la carpeta de arriba que empieza por (o
 //    contiene) lo tecleado tras la última `/`.
-//  - Carpeta que no se puede leer: una fila que lo dice, no una lista vacía.
+//  - Sin contenido que enseñar (no se puede leer, no existe, nada coincide…):
+//    un texto como el de «Sin resultados», no una fila.
 //
 // Mientras la consulta sea una ruta este handler es el ÚNICO que responde
 // (`search/index.ts`): `~/doc.pdf` no debe disparar además la búsqueda por
@@ -52,8 +53,13 @@ function filaCarpetaActual(ruta: string): SearchResult {
   }
 }
 
-function filaInfo(id: string, iconName: string, title: string, subtitle?: string): SearchResult {
-  return { id: `ruta-info:${id}`, title, subtitle, iconName, mantieneAbierto: true, action: () => {} }
+function filaInfo(id: string, iconName: string, title: string): SearchResult {
+  return { id: `ruta-info:${id}`, title, iconName, mantieneAbierto: true, action: () => {} }
+}
+
+/** Aviso de que no hay contenido: texto de la lista, no una fila (ver `soloTexto`). */
+function textoAviso(id: string, texto: string): SearchResult {
+  return { id: `ruta-aviso:${id}`, title: texto, soloTexto: true, action: () => {} }
 }
 
 function filaEntrada(carpeta: string, e: EntradaCarpeta): SearchResult {
@@ -70,25 +76,21 @@ function filaEntrada(carpeta: string, e: EntradaCarpeta): SearchResult {
   return fila
 }
 
-/** Fila que explica por qué no hay contenido, o `null` si lo hay. */
-function filaDeEstado(carpeta: string, l: EstadoListado): SearchResult | null {
-  // `carpetaCorta` pinta la carpeta QUE CONTIENE la ruta: se le pasa un hijo
-  // cualquiera para que pinte `carpeta` misma.
-  const donde = carpetaCorta(unirRuta(carpeta, "x"), CASA, 60)
+/** Por qué no hay contenido, o `null` si lo hay. */
+function avisoDeEstado(carpeta: string, l: EstadoListado): SearchResult | null {
   switch (l.estado) {
     case "ok": return null
-    case "cargando": return filaInfo(`cargando:${carpeta}`, "content-loading-symbolic", "Buscando…", donde)
-    case "sin-permiso":
-      return filaInfo(`permiso:${carpeta}`, "dialog-password-symbolic", "No tienes permisos para buscar en esta ruta", donde)
-    case "no-existe": return filaInfo(`no-existe:${carpeta}`, "dialog-question-symbolic", "Esta ruta no existe", donde)
-    case "error": return filaInfo(`error:${carpeta}`, "dialog-error-symbolic", "No se pudo leer esta ruta", l.mensaje)
+    case "cargando": return textoAviso(`cargando:${carpeta}`, "Buscando…")
+    case "sin-permiso": return textoAviso(`permiso:${carpeta}`, "No tienes permisos para buscar en esta ruta")
+    case "no-existe": return textoAviso(`no-existe:${carpeta}`, "Esta ruta no existe")
+    case "error": return textoAviso(`error:${carpeta}`, `No se pudo leer esta ruta: ${l.mensaje}`)
   }
 }
 
 /** Contenido de `carpeta` filtrado por `prefijo`, con hueco para `reservadas` filas fijas. */
 function contenido(carpeta: string, prefijo: string, reservadas: number): SearchResult[] {
   const l = listarCarpeta(carpeta)
-  const aviso = filaDeEstado(carpeta, l)
+  const aviso = avisoDeEstado(carpeta, l)
   if (aviso) return [aviso]
   if (l.estado !== "ok") return []
   // Una fila se reserva para avisar de lo que no cabe.
@@ -101,7 +103,7 @@ function contenido(carpeta: string, prefijo: string, reservadas: number): Search
       l.truncado ? "Carpeta muy grande: escribe para filtrar" : `${restantes} más: escribe para filtrar`,
     ))
   }
-  if (filas.length === 0) filas.push(filaInfo(`vacia:${carpeta}`, "folder-symbolic", prefijo ? "Nada coincide" : "Carpeta vacía"))
+  if (filas.length === 0) filas.push(textoAviso(`vacia:${carpeta}`, prefijo ? "Sin resultados" : "Carpeta vacía"))
   return filas
 }
 

@@ -17,10 +17,16 @@ export interface SearchResult {
   meta?: Record<string, string>
   /**
    * Activar la fila NO cierra Orion: entrar en una carpeta del explorador de
-   * rutas escribe su ruta en el buscador, y una fila informativa («Sin
-   * permisos…») no hace nada.
+   * rutas escribe su ruta en el buscador, y una fila informativa («12 más…»)
+   * no hace nada.
    */
   mantieneAbierto?: boolean
+  /**
+   * No es una fila: `title` se pinta como el texto de «Sin resultados» de la
+   * lista, sin selección ni clic. Lo usa el explorador de rutas cuando no hay
+   * contenido que enseñar (nada coincide, sin permisos, carpeta vacía…).
+   */
+  soloTexto?: boolean
   action: () => void
 }
 
