@@ -609,7 +609,9 @@ garantizado. La regla es:
 | Intel sin NVIDIA, o AMD con batería      | `integrada`        |
 
 - **Portátil Intel + NVIDIA para offload:** `laptop-hibrida`. Hyprland y la pantalla
-  funcionan sobre Intel; los juegos pesados se lanzan con `prime-run`.
+  funcionan sobre Intel; los juegos pesados se lanzan con `prime-run`. Si apagas la NVIDIA
+  desde la BIOS o el MUX (modo «solo integrada»), no cambies de perfil: `laptop-hibrida` no
+  exporta nada y funciona igual sobre la iGPU.
 - **Sobremesa NVIDIA:** `sobremesa-nvidia`.
 - **Sobremesa AMD Radeon:** `sobremesa-amd`. Usa `amdgpu` en el kernel,
   Mesa/radeonsi para OpenGL y VA-API, y RADV para Vulkan. Mantiene el cursor por

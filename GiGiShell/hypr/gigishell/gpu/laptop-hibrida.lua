@@ -11,6 +11,13 @@
 --      gamescope -f -- prime-run %command%
 --  prime-run ya inyecta __NV_PRIME_RENDER_OFFLOAD, __GLX_VENDOR_LIBRARY_NAME
 --  y __VK_LAYER_NV_optimus por proceso, así que NO hacen falta globales.
+--
+--  Vale también con la NVIDIA APAGADA (MUX o BIOS en «solo integrada»: la
+--  dGPU desaparece del bus PCI). Este módulo no exporta nada, así que sobre la
+--  iGPU sola se comporta igual que gpu/integrada.lua, sin coste. No hace falta
+--  cambiar de perfil al cambiar el modo, y bin/preflight.sh no avisa por ello
+--  mientras exista el módulo `nvidia` (issue #369). Si algún día se añade aquí
+--  algo que dependa de la NVIDIA, hay que revisar ese caso.
 -- ============================================================
 
 -- Intel es la GPU primaria (compositor/pantalla); NVIDIA queda para offload.
