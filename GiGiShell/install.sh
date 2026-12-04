@@ -22,6 +22,8 @@
 #   KITTY_PROFILE    auto, laptop, desktop o conservar
 #   FIREFOX_PROFILE  auto, laptop, desktop o conservar
 #   INSTALL_HIBERNATION 1 prepara hibernación (por defecto: 0; también se pregunta)
+#   RUST_NATIVO      1 compila los binarios Rust para la CPU de este equipo
+#                    (target-cpu=native), 0 genéricos; sin ella se pregunta
 #   TLP_SELECCION   auto, si o no (por defecto: auto)
 #   CURSOR_THEME     tema del puntero al que añadir la parte de hyprcursor
 #   SDDM_AUTOLOGIN   1 inicia sesión automáticamente en Hyprland (valor predeterminado);
@@ -55,6 +57,7 @@ FIREFOX_PROFILE_EXPLICITO=0; [[ -n "${FIREFOX_PROFILE:-}" ]] && FIREFOX_PROFILE_
 KITTY_PROFILE="${KITTY_PROFILE:-auto}"
 FIREFOX_PROFILE="${FIREFOX_PROFILE:-auto}"
 INSTALL_HIBERNATION="${INSTALL_HIBERNATION:-0}"
+RUST_NATIVO="${RUST_NATIVO:-}"
 TLP_SELECCION="${TLP_SELECCION:-auto}"
 # Un tema PEDIDO (CURSOR_THEME= en el entorno) que no esté instalado es un
 # error que hay que indicar; el tema predeterminado que no esté es solo un paquete opcional
@@ -203,6 +206,35 @@ if [[ "$MODO_INSTALACION" != solo-paquetes && "$INSTALL_HIBERNATION" == 0 ]]; th
     INSTALL_HIBERNATION=1
   else
     info "Hibernación omitida; no se modifica la configuración que ya pudiera existir."
+  fi
+fi
+
+# Binarios Rust optimizados para ESTA CPU (-C target-cpu=native). El instalador compila
+# en el equipo donde se usa, así que no hace falta que los binarios corran en otro. La
+# elección se guarda en compilacion-rust.conf (único escritor: este paso) porque la leen
+# también los `<crate>/instalar.sh` sueltos; qué se aplica, en bin/rust-optimizacion.sh.
+# Sin respuesta (curl | bash sin terminal) se conserva la elección anterior, y si no hay,
+# se compila genérico como siempre.
+RUST_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/compilacion-rust.conf"
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  rust_nativo_previo="$(sed -n 's/^nativo=//p' "$RUST_CONF" 2>/dev/null | tail -n1 || true)"
+  if [[ -z "$RUST_NATIVO" ]]; then
+    if preguntar_si_no "¿Crear binarios optimizados para la CPU de este equipo? (no funcionarán en otro PC)" \
+        "$([[ "$rust_nativo_previo" == 1 ]] && echo si || echo no)"; then
+      RUST_NATIVO=1
+    else
+      RUST_NATIVO=0
+    fi
+  fi
+  case "$RUST_NATIVO" in 0|1) ;; *) die "RUST_NATIVO debe valer 0 o 1; recibido: '$RUST_NATIVO'." ;; esac
+  # El modelo de CPU queda anotado para que preflight avise si el equipo cambia de CPU
+  # (un binario nativo puede morir con SIGILL en otra). Sin "model name" (ARM) queda uname -m.
+  rust_cpu="$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)"
+  mkdir -p "$(dirname "$RUST_CONF")"
+  printf '# Escrito por install.sh. nativo=1: binarios Rust para esta CPU (target-cpu=native).\nnativo=%s\ncpu=%s\n' \
+    "$RUST_NATIVO" "${rust_cpu:-$(uname -m)}" > "$RUST_CONF"
+  if [[ "$RUST_NATIVO" == 1 ]]; then
+    info "Los binarios Rust se compilarán para la CPU de este equipo."
   fi
 fi
 

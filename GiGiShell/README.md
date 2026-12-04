@@ -165,7 +165,13 @@ curl -fsSL <url> | KITTY_PROFILE=desktop bash     # force a Kitty profile
 curl -fsSL <url> | FIREFOX_PROFILE=laptop bash    # force a Firefox profile
 curl -fsSL <url> | GIGISHELL_BRANCH=<branch> bash    # install a different branch
 curl -fsSL <url> | ASSUME_YES=1 bash              # unattended: no confirmations at all
+curl -fsSL <url> | RUST_NATIVO=1 bash             # Rust binaries tuned for this CPU only
 ```
+
+The installer asks whether to build the Rust binaries for this machine's CPU
+(`-C target-cpu=native`). Say yes only if they will never run on a different CPU; the choice is
+kept in `~/.config/gigishell/compilacion-rust.conf` for later rebuilds, and preflight warns if the
+CPU changes. Details in [`docs/rust-migracion.md`](docs/rust-migracion.md).
 
 `ASSUME_YES=1` is what you want for an unattended reinstall: it silences
 pacman's confirmation and, for anything that really has to be built from AUR, the

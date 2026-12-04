@@ -387,6 +387,21 @@ if [[ "$mode" == "--installed" ]]; then
     ok "gigishell-guardian instalado y al día ($(systemctl is-active gigishell-guardian.service 2>/dev/null || true))"
   fi
 
+  # Binarios Rust compilados para la CPU del equipo (pregunta de install.sh): en otra CPU
+  # pueden morir con SIGILL al llegar a una instrucción que no existe, no necesariamente al
+  # arrancar, así que las pruebas de arriba no lo garantizan. Se compara el modelo anotado.
+  rust_conf="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/compilacion-rust.conf"
+  if [[ "$(sed -n 's/^nativo=//p' "$rust_conf" 2>/dev/null | tail -n1)" == 1 ]]; then
+    rust_cpu_conf="$(sed -n 's/^cpu=//p' "$rust_conf" | tail -n1)"
+    rust_cpu="$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)"
+    rust_cpu="${rust_cpu:-$(uname -m)}"
+    if [[ "$rust_cpu_conf" != "$rust_cpu" ]]; then
+      warn "los binarios Rust se compilaron para otra CPU ('$rust_cpu_conf'; esta es '$rust_cpu'): vuelve a ejecutar bash $GIGISHELL/install.sh"
+    else
+      ok "binarios Rust optimizados para esta CPU"
+    fi
+  fi
+
   fc-match 'Noto Color Emoji' 2>/dev/null | grep -qi 'NotoColorEmoji' \
     || fail "falta Noto Color Emoji (sudo pacman -S --needed noto-fonts-emoji)"
 
