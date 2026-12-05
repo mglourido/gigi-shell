@@ -980,10 +980,36 @@ entry.sp-clase-entrada {
   font-family: $font-icon;
 }
 
+// Botón de silencio con su icono, a la izquierda de la barra: lo comparten las pastillas de
+// aparato (`.qs-audio-item`) y las filas de la mezcla de apps (`.qs-audio-app-item`).
+@mixin boton-silencio {
+  .qs-audio-icon {
+    font-family: $font-icon;
+    font-size: 17px;
+    color: rgba(255, 255, 255, 0.35);
+    min-width: 20px;
+    margin: 0;
+  }
+
+  .qs-audio-card-btn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    min-height: 0;
+    box-shadow: none;
+    border-radius: 4px;
+
+    &:hover { background: rgba(255, 255, 255, 0.05); }
+  }
+}
+
 // Deslizador de las filas de audio (aparatos y apps): pista fina, tirador circular y SIN el
 // relleno que el tema da a todo `scale` (12 px arriba y abajo, 24 px de hueco muerto por fila,
 // medido con `measure()`; el margen negativo de `scale.qs-slider` lo compensaba en los demás
 // deslizadores, aquí se quita de raíz).
+$azul-silenciado: #1f4585;
+
 @mixin deslizador-audio {
   padding: 0;
   margin: 0;
@@ -998,7 +1024,18 @@ entry.sp-clase-entrada {
     background-color: rgba(255, 255, 255, 0.07);
   }
 
-  progress { min-height: 4px; }
+  // En GTK4 el relleno de un `Gtk.Scale` es el nodo `highlight`, NO `progress` (que es el de
+  // `GtkProgressBar`): las reglas `scale.qs-slider progress` de arriba no pintan nada, y por eso el
+  // azul oscuro de abajo no se veía al ponerlo en `progress`.
+  highlight { min-height: 4px; }
+
+  // Aparato silenciado o app sin stream: el relleno pasa a un azul oscuro fijo (no sigue al
+  // acento adaptativo) y pierde el brillo.
+  &.silenciado highlight {
+    background: $azul-silenciado;
+    background-image: none;
+    box-shadow: none;
+  }
 
   // Tirador: un círculo que sobresale de la pista (10 px sobre 4 px, de ahí el margen
   // negativo: la fila no crece por él). Su animación propia es
@@ -1518,9 +1555,11 @@ button.qs-user-settings-btn {
   &.qs-audio-app-item {
     padding: 5px 7px;
 
+    @include boton-silencio;
+
     scale.qs-slider {
       @include deslizador-audio;
-      margin: 4px 0 2px;
+      margin: 9px 0 2px;
     }
 
     .qs-section-label { font-size: 11px; }
@@ -1724,13 +1763,7 @@ button.qs-user-settings-btn {
     scale.qs-slider progress { background: acento-azul(); }
   }
 
-  .qs-audio-icon {
-    font-family: $font-icon;
-    font-size: 14px;
-    color: rgba(255, 255, 255, 0.35);
-    min-width: 18px;
-    margin: 0;
-  }
+  @include boton-silencio;
 
   .qs-audio-name {
     font-size: 12px;
@@ -1756,17 +1789,6 @@ button.qs-user-settings-btn {
     margin: 0;
   }
 
-  .qs-audio-card-btn {
-    background: transparent;
-    border: none;
-    padding: 0;
-    margin: 0;
-    min-height: 0;
-    box-shadow: none;
-    border-radius: 4px;
-
-    &:hover { background: rgba(255, 255, 255, 0.05); }
-  }
 
   scale.qs-slider {
     @include deslizador-audio;
@@ -1786,6 +1808,19 @@ button.qs-user-settings-btn {
 
   button.qs-inline-value-btn { padding: 2px 6px; }
   entry.qs-inline-number-input.compact { padding: 0 6px; }
+}
+
+// El campo de edición se ve como el número que sustituye: mismo tamaño, fuente y color (el
+// entry trae 10 px y el color de texto normal, y al pulsar el número «saltaba»).
+.qs-audio-item entry.qs-inline-number-input.compact {
+  font-size: 11px;
+  font-family: $font-icon;
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.qs-wifi-item.qs-audio-app-item entry.qs-inline-number-input.compact {
+  font-size: 11px;
+  color: $qs-text-dim;
 }
 
 // ── Notification Button ───────────────────────────────────────────────────────
