@@ -2990,7 +2990,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                   }
 
                   return (
-                    <box orientation={Gtk.Orientation.VERTICAL} spacing={3} cssClasses={activeClasses}>
+                    <box orientation={Gtk.Orientation.VERTICAL} spacing={5} cssClasses={activeClasses}>
                       {/* Clic derecho = apartar. Va en la tarjeta ENTERA y no en un
                           botón porque cualquier botón aquí competiría con el clic
                           izquierdo, que ya está tomado por "elegir este dispositivo"
@@ -3040,7 +3040,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                             min={0} max={VOLUMEN_MAX * 100}
                             labelClass="qs-audio-vol-pct"
                             tooltip=""
-                            widthRequest={26}
+                            widthRequest={28}
                           />
                         </box>
                       </box>
@@ -3105,7 +3105,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
 
           <box orientation={Gtk.Orientation.VERTICAL} spacing={4} visible={audioMode((m) => m === "apps")}>
             <label cssClasses={["qs-dropdown-header"]} label={isSpk ? "MEZCLA DE APLICACIONES" : "MEZCLA DE ENTRADAS"} halign={Gtk.Align.START} />
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={3}>
               <For each={streams} id={(f: FilaApp) => f.clave}>
                 {(fila: FilaApp) => {
                   const props = fila.props
@@ -3202,6 +3202,9 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                           titleClass="qs-section-label"
                           spacing={6}
                         />
+                        {/* El aviso de silencio va a la izquierda de la casilla del porcentaje,
+                            no a la derecha de la barra. */}
+                        {enSilencio && <label label={isSpk ? "󰝟" : "󰍭"} cssClasses={["qs-audio-silent-icon"]} valign={Gtk.Align.CENTER} />}
                         <InlineEditableValue
                           display={currentVol((v) => `${Math.round(v * 100)}`)}
                           getValue={() => currentVol.get() * 100}
@@ -3216,12 +3219,11 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                           min={0} max={VOLUMEN_MAX * 100}
                           labelClass={enSilencio ? ["qs-section-pct", "is-silent"] : ["qs-section-pct"]}
                           tooltip=""
-                          widthRequest={26}
+                          widthRequest={24}
                         />
                       </box>
                       <box spacing={6}>
                         {streamScale}
-                        {enSilencio && <label label={isSpk ? "󰝟" : "󰍭"} cssClasses={["qs-audio-silent-icon"]} />}
                       </box>
                     </box>
                   )
