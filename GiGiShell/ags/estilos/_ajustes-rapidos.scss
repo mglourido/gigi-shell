@@ -608,8 +608,9 @@ entry.qs-inline-number-input {
 }
 
 .qs-stream-icon {
-  font-size: 1em;
-  min-width: 18px;
+  font-size: 14px;
+  min-width: 20px;
+  -gtk-icon-size: 18px;
 }
 
 // Juego sin icono instalado: el mismo glifo que la pastilla de juegos de la barra, en el
@@ -620,7 +621,7 @@ entry.qs-inline-number-input {
 
 .qs-audio-silent-icon {
   opacity: 0.3;
-  font-size: 0.75em;
+  font-size: 14px;
 }
 
 .qs-dropdown-header {
@@ -977,6 +978,48 @@ button.sp-add-rule {
 entry.sp-clase-entrada {
   font-size: 12px;
   font-family: $font-icon;
+}
+
+// Deslizador de las filas de audio (aparatos y apps): pista fina, tirador circular y SIN el
+// relleno que el tema da a todo `scale` (12 px arriba y abajo, 24 px de hueco muerto por fila,
+// medido con `measure()`; el margen negativo de `scale.qs-slider` lo compensaba en los demás
+// deslizadores, aquí se quita de raíz).
+@mixin deslizador-audio {
+  padding: 0;
+  margin: 0;
+
+  // `background-color`, no `background`: el shorthand pisa el
+  // `background-image` de la marca del 100 % que pone la regla general
+  // (`&.speaker, &.mic, &.app, &.media`), y con la misma especificidad
+  // gana esta por ir después en el fichero — apagaba la marca en el
+  // micrófono y los dispositivos sin dar ningún error.
+  trough {
+    min-height: 4px;
+    background-color: rgba(255, 255, 255, 0.07);
+  }
+
+  progress { min-height: 4px; }
+
+  // Tirador: un círculo que sobresale de la pista (10 px sobre 4 px, de ahí el margen
+  // negativo: la fila no crece por él). Su animación propia es
+  // un halo que aparece al pasar el ratón y se ensancha al arrastrar; es `box-shadow`
+  // y no un cambio de tamaño para no mover el layout. Va aquí y no en la regla general
+  // de `scale.qs-slider`, que lo oculta, porque este bloque es más específico.
+  &.speaker, &.mic, &.app, &.media {
+    slider {
+      min-width: 10px;
+      min-height: 10px;
+      margin: -3px;
+      opacity: 1;
+      border-radius: 99px;
+      background: $text;
+      box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+      transition: box-shadow 140ms ease;
+
+      &:hover { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16); }
+      &:active { box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.22); }
+    }
+  }
 }
 
 // ── Sliders ───────────────────────────────────────────────────────────────────
@@ -1473,7 +1516,15 @@ button.qs-user-settings-btn {
   }
 
   &.qs-audio-app-item {
-    padding: 4px 6px;
+    padding: 5px 7px;
+
+    scale.qs-slider {
+      @include deslizador-audio;
+      margin: 4px 0 2px;
+    }
+
+    .qs-section-label { font-size: 11px; }
+    .qs-section-pct { font-size: 11px; }
   }
 
   &.password-prompt {
@@ -1618,14 +1669,14 @@ button.qs-user-settings-btn {
 
   &:hover { background: rgba(255, 255, 255, 0.05); }
 
-  .qs-audio-name { font-size: 10px; color: rgba(255, 255, 255, 0.45); margin: 0; }
-  .qs-audio-sub { font-size: 8px; color: rgba(255, 255, 255, 0.22); margin: 0; }
+  .qs-audio-name { font-size: 12px; color: rgba(255, 255, 255, 0.45); margin: 0; }
+  .qs-audio-sub { font-size: 10px; color: rgba(255, 255, 255, 0.22); margin: 0; }
 
   .qs-audio-icon {
     font-family: $font-icon;
-    font-size: 11px;
+    font-size: 13px;
     color: rgba(255, 255, 255, 0.3);
-    min-width: 14px;
+    min-width: 18px;
     margin: 0;
   }
 
@@ -1675,14 +1726,14 @@ button.qs-user-settings-btn {
 
   .qs-audio-icon {
     font-family: $font-icon;
-    font-size: 12px;
+    font-size: 14px;
     color: rgba(255, 255, 255, 0.35);
-    min-width: 14px;
+    min-width: 18px;
     margin: 0;
   }
 
   .qs-audio-name {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 500;
     color: rgba(255, 255, 255, 0.75);
     margin: 0;
@@ -1691,17 +1742,17 @@ button.qs-user-settings-btn {
   // Segunda línea: el perfil ("Estéreo analógico", "Estéreo digital (HDMI)").
   // Va apagada para que el nombre del aparato siga siendo lo que se lee primero.
   .qs-audio-sub {
-    font-size: 8px;
+    font-size: 10px;
     font-weight: 400;
     color: rgba(255, 255, 255, 0.35);
     margin: 0;
   }
 
   .qs-audio-vol-pct {
-    font-size: 9px;
+    font-size: 11px;
     font-family: $font-icon;
     color: rgba(255, 255, 255, 0.28);
-    min-width: 22px;
+    min-width: 0;
     margin: 0;
   }
 
@@ -1710,6 +1761,7 @@ button.qs-user-settings-btn {
     border: none;
     padding: 0;
     margin: 0;
+    min-height: 0;
     box-shadow: none;
     border-radius: 4px;
 
@@ -1717,20 +1769,23 @@ button.qs-user-settings-btn {
   }
 
   scale.qs-slider {
-    margin: 0;
-
-    // `background-color`, no `background`: el shorthand pisa el
-    // `background-image` de la marca del 100 % que pone la regla general
-    // (`&.speaker, &.mic, &.app, &.media`), y con la misma especificidad
-    // gana esta por ir después en el fichero — apagaba la marca en el
-    // micrófono y los dispositivos sin dar ningún error.
-    trough {
-      min-height: 3px;
-      background-color: rgba(255, 255, 255, 0.07);
-    }
-
-    progress { min-height: 3px; }
+    @include deslizador-audio;
   }
+}
+
+// Casilla del porcentaje de las filas de audio (aparatos y apps): rectángulo de esquinas casi
+// rectas y con aire a los lados del número, para que «100» y «200» no queden apretados. El ancho
+// mínimo lo da el `widthRequest` de `InlineEditableValue`; el relleno solo añade holgura. El
+// `.compact` del entry va en el selector porque trae su propio `padding` y empata si no.
+.qs-audio-item,
+.qs-wifi-item.qs-audio-app-item {
+  button.qs-inline-value-btn,
+  entry.qs-inline-number-input.compact {
+    border-radius: 4px;
+  }
+
+  button.qs-inline-value-btn { padding: 2px 6px; }
+  entry.qs-inline-number-input.compact { padding: 0 6px; }
 }
 
 // ── Notification Button ───────────────────────────────────────────────────────

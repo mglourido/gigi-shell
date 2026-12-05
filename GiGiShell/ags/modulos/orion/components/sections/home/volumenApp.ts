@@ -41,8 +41,9 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
   })
   volumen.set_range(0, VOLUMEN_MAX)
   volumen.set_increments(0.05, 0.1)
-  // Marca en el 100 %: con `VOLUMEN_MAX` = 2 cae justo en el medio; lo de la derecha amplifica.
-  volumen.add_mark(1, Gtk.PositionType.BOTTOM, null)
+  // La marca del 100 % va DENTRO de la pista (`.fs-volumen trough` en `orion.scss`): con
+  // `VOLUMEN_MAX` = 2 cae justo en el medio, y lo de la derecha amplifica. No es un `add_mark`
+  // del `Gtk.Scale`, que se dibuja DEBAJO de la pista.
 
   // Globo con el porcentaje (solo el número) mientras se mueve el deslizador. Reutiliza el estilo
   // de los títulos flotantes de la barra (`popover.titulo-barra`). Se ve al cambiar el valor y se
