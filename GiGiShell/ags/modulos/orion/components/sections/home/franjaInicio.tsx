@@ -65,18 +65,14 @@ import {
   connectSpotify, describirDispositivo, pedirDispositivo,
 } from "../../../../../servicios/multimedia/dispositivoActual"
 import AstalHyprland from "gi://AstalHyprland"
-import AstalWp from "gi://AstalWp"
 import { suscribirDatosEscritorios } from "../../../../../servicios/escritorios/controlador"
 import { filtrarVentanasDeUsuario } from "../../../../../servicios/ventanas/emergentesX11"
 import { obtenerEntradaEscritorio } from "../../../../../servicios/aplicaciones/entradasEscritorio"
 import { obtenerIconosClientesEscritorio } from "../../../../barra/escritorios/iconos"
 import type { IconoClienteEscritorio } from "../../../../barra/escritorios/modelo"
-import { streamEsDeReproductor } from "../../../../../servicios/multimedia/streamDeReproductor"
-import {
-  propsDeStream, nombreDeProps, clavePreset, audioPresets, setAudioPresets, guardarAudioPresets,
-} from "../../../../../servicios/multimedia/presetsApps"
-import { fijarVolumenEndpoint } from "../../../../../servicios/multimedia/escrituraVolumen"
-import { ajustarVolumen, VOLUMEN_MAX } from "../../../../../servicios/multimedia/volumenAmplificado"
+import { streamEsDeReproductor, streamEsDeJuego, type IdentidadJuego } from "../../../../../servicios/multimedia/streamDeReproductor"
+import { propsDeStream } from "../../../../../servicios/multimedia/presetsApps"
+import { crearVolumenApp } from "./volumenApp"
 import {
   notifications, openNotifPanel, getAppIcon, type StoredNotification,
 } from "../../../../notificaciones/store"
@@ -711,6 +707,9 @@ function enfocarVentana(direccion: string, ocultarOrion = true) {
   execAsync(["hyprctl", "dispatch", `hl.dsp.focus({window='address:${dir}'})`]).catch(() => {})
 }
 
+// Hasta cuántos juegos se dibujan como círculos sobre el índice.
+const MAX_PUNTOS_JUEGO = 8
+
 // Segundos que tarda el color RGB del hover en dar la vuelta completa al círculo cromático.
 const PERIODO_RGB_S = 5
 
@@ -727,7 +726,17 @@ function rgbDeMatiz(h: number): [number, number, number] {
 }
 
 function TarjetaJugando(): Gtk.Widget {
-  const tarjeta = new Gtk.Button({ cssClasses: ["fx-tarjeta", "fj-tarjeta"], hexpand: true })
+  // La tarjeta es una caja y NO un botón: el deslizador de volumen de abajo no puede ir dentro de
+  // un botón (pulsarlo activaría también la tarjeta). El botón es solo la fila de arriba.
+  const tarjeta = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: ["fx-tarjeta", "fj-tarjeta"], hexpand: true })
+  const boton = new Gtk.Button({ vexpand: true })
+  tarjeta.append(boton)
+
+  // Volumen del juego en foco/elegido (los streams que casan con su PID o su nombre).
+  let identidadJuego: IdentidadJuego | null = null
+  const volumenApp = crearVolumenApp((streams) =>
+    identidadJuego ? streams.filter((s: any) => streamEsDeJuego(propsDeStream(s), identidadJuego!)) : [])
+  tarjeta.append(volumenApp.fila)
 
   // Efecto RGB del hover: dos colores que giran por el círculo cromático, publicados como
   // variables CSS de ESTA tarjeta (`--rgb-a*`, `--rgb-b*`; ver `.fj-tarjeta` en orion.scss).
@@ -764,17 +773,31 @@ function TarjetaJugando(): Gtk.Widget {
   tarjeta.add_controller(movimiento)
   tarjeta.connect("unmap", pararRgb)
 
-  function reconstruir() {
-    tarjeta.set_child(null)
-    const lista = clientesJuego.get()
-    if (lista.length === 0) return
+  // Con varios juegos, la rueda pasa de uno a otro. La selección se guarda por dirección de
+  // ventana, no por índice: si un juego se abre o se cierra mientras miras otro, sigues en él.
+  let seleccion: string | null = null
+
+  /** El elegido con la rueda; si no hay (o ya no existe), el que tiene el foco y, si ninguno, el primero. */
+  function elegido(lista: any[]): any {
     const foco = clienteJuegoEnFoco.get()
-    // Se enseña el que tiene el foco; si ninguno, el primero. El resto, contado.
-    const cliente = lista.find(c => foco && normalizarDireccion(c.address) === foco) ?? lista[0]
+    return (seleccion ? lista.find(c => normalizarDireccion(c.address) === seleccion) : undefined)
+      ?? lista.find(c => foco && normalizarDireccion(c.address) === foco)
+      ?? lista[0]
+  }
+
+  function reconstruir() {
+    boton.set_child(null)
+    const lista = clientesJuego.get()
+    if (lista.length === 0) { identidadJuego = null; volumenApp.enlazar(); return }
+    const foco = clienteJuegoEnFoco.get()
+    const cliente = elegido(lista)
+    const indice = lista.indexOf(cliente)
     const enFoco = !!foco && normalizarDireccion(cliente.address) === foco
     const apariencia = describirJuego(cliente)
+    identidadJuego = { pid: cliente.pid, claves: [cliente.class, cliente.initialClass, apariencia.nombre] }
+    volumenApp.enlazar()
 
-    const fila = new Gtk.Box({ spacing: 10 })
+    const fila = new Gtk.Box({ spacing: 10, valign: Gtk.Align.CENTER })
     // Sin expansión propia: la de su contenido (el glifo centrado por la tinta) no debe subir
     // por los padres y estirar la tarjeta.
     const icono = new Gtk.Box({ cssClasses: ["fj-icono"], valign: Gtk.Align.CENTER, hexpand: false, vexpand: false })
@@ -807,14 +830,44 @@ function TarjetaJugando(): Gtk.Widget {
     if (partes.length) texto.append(etiqueta(partes.join(" · "), ["fj-meta"]))
     fila.append(texto)
 
-    if (lista.length > 1) fila.append(etiqueta(`+${lista.length - 1}`, ["fj-mas"], { ...SIN_RECORTE, valign: Gtk.Align.CENTER }))
+    if (lista.length > 1) {
+      // Círculos sobre el índice «i/N»: uno por juego, el visible resaltado. Con muchos juegos
+      // ya no se leen como puntos, y queda solo el índice.
+      const indicador = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 3, valign: Gtk.Align.CENTER })
+      if (lista.length <= MAX_PUNTOS_JUEGO) {
+        const puntos = new Gtk.Box({ cssClasses: ["fj-puntos"], spacing: 4, halign: Gtk.Align.CENTER })
+        lista.forEach((_, i) => puntos.append(new Gtk.Box({ cssClasses: ["fj-punto", ...(i === indice ? ["activo"] : [])] })))
+        indicador.append(puntos)
+      }
+      indicador.append(etiqueta(`${indice + 1}/${lista.length}`, ["fj-mas"], { ...SIN_RECORTE, halign: Gtk.Align.CENTER }))
+      fila.append(indicador)
+    }
     fila.append(new Gtk.Image({ iconName: "go-next-symbolic", pixelSize: 12, cssClasses: ["fj-ir"] }))
-    tarjeta.set_child(fila)
+    boton.set_child(fila)
     direccionActual = String(cliente.address ?? "")
   }
 
   let direccionActual = ""
-  tarjeta.connect("clicked", () => { if (direccionActual) enfocarVentana(direccionActual) })
+  boton.connect("clicked", () => { if (direccionActual) enfocarVentana(direccionActual) })
+
+  const rueda = new Gtk.EventControllerScroll({
+    flags: Gtk.EventControllerScrollFlags.BOTH_AXES | Gtk.EventControllerScrollFlags.DISCRETE,
+  })
+  rueda.connect("scroll", (_c, dx, dy) => {
+    const lista = clientesJuego.get()
+    const d = Math.abs(dx) > Math.abs(dy) ? dx : dy
+    if (d === 0 || lista.length < 2) return false
+    const i = lista.indexOf(elegido(lista))
+    seleccion = normalizarDireccion(lista[(i + (d > 0 ? 1 : -1) + lista.length) % lista.length].address)
+    reconstruir()
+    return true
+  })
+  tarjeta.add_controller(rueda)
+
+  // Cada apertura de Orion, y cada cambio de foco, vuelven al juego en foco (se registran antes
+  // que la reconstrucción perezosa, así esta ya ve la selección limpia).
+  orionVisible.subscribe(() => { if (orionVisible.get()) seleccion = null })
+  clienteJuegoEnFoco.subscribe(() => { seleccion = null })
   return conReconstruccionPerezosa(tarjeta, reconstruir, [clientesJuego, clienteJuegoEnFoco])
 }
 
@@ -1095,115 +1148,21 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
   // al cerrar (quizá minutos atrás) sería un barrido sin significado.
   orionVisible.subscribe(() => { if (!orionVisible.get()) { pararAnimacion(); mostrada = null } })
 
-  // ── Volumen de la app ──
-  // El mismo volumen por app que la "mezcla de aplicaciones" de Quick Settings,
-  // pero solo el de ESTE reproductor, a la derecha de sus controles. Los streams de la
-  // app se buscan en AstalWp (`streamDeReproductor.ts`); si hay varios (un
-  // navegador con dos pestañas sonando) el deslizador los mueve todos. Sin stream
-  // (la app aún no ha abierto audio, o suena en otro equipo) la fila no aparece.
-  // Es un widget PERSISTENTE, como la barra: los streams van y vienen sin rehacer
-  // la tarjeta, y no se destruye un deslizador mientras se arrastra.
-  let audioWp: AstalWp.Audio | null = null
-  try { audioWp = AstalWp.get_default()?.audio ?? null } catch (_) {}
-  // Ancho FIJO: estirado, a tarjeta completa medía media columna; 90 px caben
-  // también a medio ancho (junto a «Jugando ahora») al lado de los tres botones.
-  const volumen = new Gtk.Scale({
-    orientation: Gtk.Orientation.HORIZONTAL, cssClasses: ["fs-volumen"], widthRequest: 50,
-    drawValue: false, valign: Gtk.Align.CENTER, hexpand: true,
-  })
-  volumen.set_range(0, VOLUMEN_MAX)
-  volumen.set_increments(0.05, 0.1)
-  const iconoVolumen = new Gtk.Label({ cssClasses: ["fs-volumen-icono"] })
-  const filaVolumen = new Gtk.Box({
-    cssClasses: ["fs-fila-volumen"], spacing: 5, opacity: 0, canTarget: false,
-    hexpand: true, valign: Gtk.Align.CENTER,
-  })
-  filaVolumen.append(iconoVolumen)
-  filaVolumen.append(volumen)
-
-  let streamsApp: any[] = []
-  let manejadorVol: { s: any; id: number } | null = null
-  let sincronizandoVol = false
-  let ultimaEscrituraVol = 0
-
-  function pintarVolumen(v: number) {
-    iconoVolumen.label = v <= 0.001 ? "󰝟" : v < 0.5 ? "󰖀" : "󰕾"
-    if (Math.abs(volumen.get_value() - v) < 0.005) return
-    sincronizandoVol = true
-    volumen.set_value(v)
-    sincronizandoVol = false
-  }
-
-  function soltarVolumen() {
-    if (manejadorVol) { try { manejadorVol.s.disconnect(manejadorVol.id) } catch (_) {} manejadorVol = null }
-  }
-
-  function enlazarVolumen() {
-    soltarVolumen()
-    // Cerrado no se enlaza nada: ni se recorren los streams ni se escucha el
-    // volumen de la app (que cambia cada vez que alguien lo toca, en cualquier
-    // sitio). `reconstruir` vuelve a enlazar al abrir.
-    if (!orionVisible.get()) { streamsApp = []; return }
+  // ── Volumen de la app ── (`volumenApp.ts`, compartido con «Jugando ahora»)
+  // Solo el de ESTE reproductor, a la derecha de sus controles.
+  const volumenApp = crearVolumenApp((streams) => {
     const r = prJugador
-    streamsApp = r && audioWp
-      ? (audioWp.get_streams() ?? []).filter((s: any) => streamEsDeReproductor(propsDeStream(s), {
-        entry: r.entry, busName: r.bus_name, identity: r.identity,
-      }))
-      : []
-    // Sin stream no hay volumen que enseñar, pero la fila CONSERVA su sitio (opacidad, no
-    // `visible`): la tarjeta no puede cambiar de forma según qué reproductor mires.
-    const hayVolumen = streamsApp.length > 0
-    filaVolumen.set_opacity(hayVolumen ? 1 : 0)
-    filaVolumen.can_target = hayVolumen
-    if (!hayVolumen) return
-    const principal = streamsApp[0]
-    pintarVolumen(principal.volume)
-    // Cambios hechos desde fuera (la propia app, Quick Settings, pavucontrol). La
-    // guarda de 300 ms es contra nuestro propio eco, como en Quick Settings.
-    manejadorVol = {
-      s: principal,
-      id: principal.connect("notify::volume", () => {
-        if (Date.now() - ultimaEscrituraVol < 300) return
-        pintarVolumen(principal.volume)
-      }),
-    }
-  }
-
-  volumen.connect("value-changed", () => {
-    if (sincronizandoVol || streamsApp.length === 0) return
-    const v = ajustarVolumen(volumen.get_value())
-    ultimaEscrituraVol = Date.now()
-    for (const s of streamsApp) fijarVolumenEndpoint(s, v)
-    pintarVolumen(v)
-    // Igual que el deslizador de Quick Settings: tocarlo es una decisión explícita
-    // y deja preset, que es lo que hace que la app vuelva a sonar así mañana.
-    const clave = clavePreset("speaker", nombreDeProps(propsDeStream(streamsApp[0])))
-    const presets = { ...audioPresets.get(), [clave]: v }
-    setAudioPresets(presets)
-    guardarAudioPresets(presets)
+    return r ? streams.filter((s: any) => streamEsDeReproductor(propsDeStream(s), {
+      entry: r.entry, busName: r.bus_name, identity: r.identity,
+    })) : []
   })
-
-  // Altas y bajas de streams: solo mientras Orion está abierto. Las señales se
-  // conectan al abrir y se sueltan al cerrar, junto con la del volumen.
-  let senalesStreams: number[] = []
-  orionVisible.subscribe(() => {
-    if (!audioWp) return
-    if (orionVisible.get()) {
-      if (senalesStreams.length === 0) {
-        senalesStreams = [
-          audioWp.connect("stream-added", () => enlazarVolumen()),
-          audioWp.connect("stream-removed", () => enlazarVolumen()),
-        ]
-      }
-    } else {
-      for (const id of senalesStreams) { try { audioWp.disconnect(id) } catch (_) {} }
-      senalesStreams = []
-      soltarVolumen()
-      streamsApp = []
-    }
-  })
+  const filaVolumen = volumenApp.fila
+  const enlazarVolumen = volumenApp.enlazar
 
   function reconstruir() {
+    // Rehacer la tarjeta saca el deslizador de su padre: a mitad de arrastre GTK cancela el gesto
+    // y el volumen se «suelta». Se espera a que el usuario lo suelte.
+    if (volumenApp.arrastrando()) { volumenApp.alSoltar(reconstruir); return }
     vaciarCaja(caja)
     ;(filaProgreso.get_parent() as Gtk.Box | null)?.remove(filaProgreso)
     ;(filaVolumen.get_parent() as Gtk.Box | null)?.remove(filaVolumen)

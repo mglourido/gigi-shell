@@ -169,6 +169,16 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     ancho mínimo y natural: con los 120 px fijos de antes, cada GPU que aparecía acercaba la fila al
     límite y la layer, que no vuelve a encogerse sola, podía ensancharse. Las tarjetas visibles se
     reparten el ancho; las ocultas (GPU suspendida o inexistente) no cuentan.
+  - **«Jugando ahora» pasa de un juego a otro con la rueda** del ratón (y el chip pasa de «+N» a
+    «i/N»). La selección es por **dirección de ventana**, no por índice, y se limpia al abrir Orion
+    y al cambiar el foco: el juego en foco manda sobre lo que se eligiera antes.
+  - **El volumen por app vive en `home/volumenApp.ts` y lo comparten «Sonando» y «Jugando ahora»**
+    (`crearVolumenApp(filtrar)`: fila persistente que conserva su sitio con opacidad 0 cuando no hay
+    stream), con una **marca en el 100 %** (`add_mark`; con `VOLUMEN_MAX` = 2 cae en el medio) y un globo con el número del porcentaje mientras se mueve (un `Gtk.Popover` con la clase `titulo-barra`, que reutiliza el estilo de los títulos de la barra; se esconde 700 ms tras el último cambio). El icono del volumen va centrado por la tinta (`TextoCentradoPorTinta`, que admite cambiar `texto`), porque un `Gtk.Label` con glifo Nerd Font sale más bajo que el deslizador. **Mientras se arrastra el deslizador nada externo lo toca** (`GestureDrag` en CAPTURE que solo escucha): los avisos tardíos del stream devolvían el tirador atrás («pillado») y rehacer la tarjeta lo reparentaba a mitad de gesto («se suelta»); `reconstruir` espera con `volumenApp.alSoltar`. «Jugando ahora» casa los streams con `streamEsDeJuego` (`servicios/multimedia/
+    streamDeReproductor.ts`): primero el **PID** de la ventana contra `application.process.id` y, si
+    no coincide, la clase o el nombre. **La tarjeta es una caja, no un botón**: el deslizador no puede
+    ir dentro de un `Gtk.Button` (pulsarlo activaría también la tarjeta), así que el botón es solo la
+    fila de arriba.
   - **«Sonando» son DOS tarjetas, una por mitad** (`TarjetaSonando("izq" | "der")`, reparto en
     `repartoSonando()`): sin juego, **Spotify en exclusiva a la izquierda** y el resto de reproductores
     a la derecha; con un juego abierto, «Jugando ahora» se queda la derecha y los demás reproductores
