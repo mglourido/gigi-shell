@@ -40,8 +40,8 @@
     .qs-panel { background-color: $translucido; }
 
     .qs-tile {
-      background: $bg;
-      &:hover { background-color: sobre-fondo(rgba(255, 255, 255, 0.035), $bg); }
+      background: acento-cian-sobre($bg, 0.05);
+      &:hover { background-color: acento-cian-sobre($bg, 0.08); }
       &.active {
         background: acento-cian-sobre($bg, 0.12);
         &:hover { background-color: acento-cian-sobre($bg, 0.16); }
