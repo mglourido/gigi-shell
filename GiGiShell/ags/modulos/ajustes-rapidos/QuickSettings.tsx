@@ -108,6 +108,7 @@ import {
   pedirDescubrimiento,
   rearmarDescubrimiento,
   reiniciarDescubrimiento,
+  rutaAdaptador,
   soltarDescubrimiento,
   volcandoCacheBt,
 } from "../../servicios/bluetooth/descubrimiento"
@@ -742,7 +743,7 @@ function registrarEstadoBluetoothConfirmado() {
   // registrado (y `PowerState` todavía en `on`) justo antes de darlo de baja. Adoptarlo escribía
   // `bluetooth: false` y, al reaparecer el dongle, la restauración apagaba el BT que BlueZ acababa
   // de encender. Solo se adopta si BlueZ confirma el apagado. Ver `apagadoConfirmado`.
-  void leerEstadoEnergiaAdaptador(adaptador.object_path).then((estado) => {
+  void leerEstadoEnergiaAdaptador(rutaAdaptador(adaptador)).then((estado) => {
     const actual = AstalBluetooth.get_default()
     if (turno !== turnoApagadoBluetooth || !restauracionBluetoothCompletada) return
     if (actual?.adapter !== adaptador || actual.isPowered || !apagadoConfirmado(estado)) return

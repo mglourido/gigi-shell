@@ -1,5 +1,6 @@
 import AstalBluetooth from "gi://AstalBluetooth"
 import Gio from "gi://Gio"
+import GObject from "gi://GObject"
 import { createState } from "ags"
 import { esRespuestaEnCurso } from "./estadoAdaptador"
 
@@ -42,11 +43,24 @@ let temporizadorVolcado: ReturnType<typeof setTimeout> | null = null
 let temporizadorReintento: ReturnType<typeof setTimeout> | null = null
 let vigilancia: { adaptador: any, id: number } | null = null
 
+/**
+ * Ruta D-Bus del adaptador (`/org/bluez/hciN`). `adaptador.object_path` devuelve `undefined` en
+ * GJS aunque la propiedad `object-path` exista y sea legible (medido con AstalBluetooth), y con
+ * ello `StartDiscovery` fallaba con «Expected type string for argument 'object_path'» y la lectura
+ * de `PowerState` se daba por una baja: solo `get_property` con un `GObject.Value` la devuelve.
+ */
+export function rutaAdaptador(adaptador: any): string {
+  const valor = new GObject.Value()
+  valor.init(GObject.TYPE_STRING)
+  adaptador.get_property("object-path", valor)
+  return valor.get_string()
+}
+
 function llamarAdaptador(adaptador: any, metodo: "StartDiscovery" | "StopDiscovery"): Promise<void> {
   return new Promise((resolver, rechazar) => {
     try {
       Gio.bus_get_sync(Gio.BusType.SYSTEM, null).call(
-        "org.bluez", adaptador.object_path, "org.bluez.Adapter1", metodo,
+        "org.bluez", rutaAdaptador(adaptador), "org.bluez.Adapter1", metodo,
         null, null, Gio.DBusCallFlags.NONE, -1, null,
         (conexion, resultado) => {
           try { conexion!.call_finish(resultado); resolver() } catch (error) { rechazar(error) }
