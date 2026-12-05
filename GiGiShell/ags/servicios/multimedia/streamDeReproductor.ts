@@ -46,6 +46,21 @@ function casanNombres(a: string, b: string): boolean {
   return corto.length >= 3 && largo.startsWith(corto) && /[-._ ]/.test(largo[corto.length])
 }
 
+export interface IdentidadJuego {
+  /** PID de la ventana del juego (el de su proceso de audio suele coincidir, también bajo Wine). */
+  pid?: number | null
+  /** Clase de ventana, clase inicial y nombre legible: los nombres con los que puede anunciarse. */
+  claves: Array<string | null | undefined>
+}
+
+/** ¿El stream con estas props es de este juego? El PID afirma; si no coincide, se casa por nombre. */
+export function streamEsDeJuego(props: PropsAudio, j: IdentidadJuego): boolean {
+  const pidStream = Number((props || {})["application.process.id"])
+  if (j.pid && j.pid === pidStream) return true
+  const claves = j.claves.map(normalizar).filter(Boolean)
+  return candidatosApp(props).some(c => claves.some(k => casanNombres(c, k)))
+}
+
 /** ¿El stream con estas props es de este reproductor? */
 export function streamEsDeReproductor(props: PropsAudio, r: IdentidadReproductor): boolean {
   const pid = pidDeBus(r.busName)

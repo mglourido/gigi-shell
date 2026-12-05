@@ -486,11 +486,13 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
     .fj-glifo { color: var(--rgb-a, #{c.acento()}); text-shadow: 0 0 12px var(--rgb-a-glow, transparent); }
     .fi-eyebrow { color: var(--rgb-b, #{c.acento()}); }
     .fj-ir { color: var(--rgb-b, #{c.acento()}); transform: translateX(4px); }
+    .fj-punto.activo { background: var(--rgb-a, #{c.acento()}); }
   }
 }
 .fi-eyebrow.sonando { color: c.acento-azul(0.85); }
 
 // Tarjeta "Jugando ahora"
+.fj-tarjeta .fs-fila-volumen { margin-top: 4px; }
 .fj-icono {
   min-width: 40px;
   min-height: 40px;
@@ -501,6 +503,14 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .fj-nombre { font-size: 11px; font-weight: 700; color: $j-text-primary; }
 .fj-meta { font-family: $j-font-mono; font-size: 8px; color: $j-text-muted; }
 .fj-ir { color: $j-text-muted; }
+.fj-punto {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 180ms ease;
+  &.activo { background: c.acento(0.85); }
+}
 .fj-mas {
   font-family: $j-font-mono;
   font-size: 9px;
@@ -574,7 +584,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 }
 // Volumen de la app, a la derecha de los controles de "Sonando". Por encima del
 // 100 % amplifica, como en Quick Settings.
-.fs-volumen-icono { font-family: $j-font-mono; font-size: 11px; color: $j-text-secondary; min-width: 14px; }
+.fs-volumen-icono { font-family: $j-font-mono; font-size: 11px; color: $j-text-secondary; min-width: 14px; min-height: 14px; }
 .Orion .fs-volumen {
   min-height: 12px;
   padding: 0;
@@ -585,6 +595,9 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
     background: rgba(255, 255, 255, 0.13);
   }
   highlight { border-radius: 99px; background: var(--fs-acento, #{c.acento()}); }
+  // Marca del 100 %: un trazo fino bajo la pista, en el medio del recorrido.
+  marks { margin: 0; }
+  marks indicator { min-width: 2px; min-height: 4px; background: rgba(255, 255, 255, 0.5); }
   slider {
     min-width: 9px;
     min-height: 9px;

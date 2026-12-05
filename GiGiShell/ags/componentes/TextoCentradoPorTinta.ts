@@ -21,7 +21,7 @@ import PangoCairo from "gi://PangoCairo"
  */
 export default function TextoCentradoPorTinta(
   { texto, cssClasses = [] }: { texto: string; cssClasses?: string[] },
-): Gtk.DrawingArea {
+): Gtk.DrawingArea & { texto: string } {
   // Sin tamaño propio, el área solo llena su caja si se EXPANDE. Esa expansión sube por todos
   // los padres (estiraba la tarjeta de Ajustes > Cuenta hasta llenar el panel), así que el
   // contenedor la corta con `hexpand`/`vexpand` explícitos en `false`
@@ -32,10 +32,17 @@ export default function TextoCentradoPorTinta(
     vexpand: true,
     halign: Gtk.Align.FILL,
     valign: Gtk.Align.FILL,
+  }) as Gtk.DrawingArea & { texto: string }
+
+  // El texto puede cambiar después (el icono de volumen pasa de silencio a bajo y alto).
+  let actual = texto
+  Object.defineProperty(area, "texto", {
+    get: () => actual,
+    set: (nuevo: string) => { if (nuevo === actual) return; actual = nuevo; area.queue_draw() },
   })
 
   area.set_draw_func((_area, cr, ancho, alto) => {
-    const layout = area.create_pango_layout(texto)
+    const layout = area.create_pango_layout(actual)
     const [tinta] = layout.get_extents()
     const escala = Pango.SCALE
     const color = area.get_color()
