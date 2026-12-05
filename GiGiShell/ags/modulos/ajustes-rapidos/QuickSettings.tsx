@@ -102,6 +102,15 @@ import {
   valorBluetoothParaGuardar,
 } from "../../servicios/bluetooth/estadoInicio"
 import { getBluetoothTileInfo } from "../../servicios/bluetooth/tileState"
+import { apagadoConfirmado } from "../../servicios/bluetooth/estadoAdaptador"
+import {
+  escaneandoBt,
+  pedirDescubrimiento,
+  rearmarDescubrimiento,
+  reiniciarDescubrimiento,
+  soltarDescubrimiento,
+  volcandoCacheBt,
+} from "../../servicios/bluetooth/descubrimiento"
 import { isLiveStreamLength, resolveMediaLengthSeconds, safeMediaPosition, formatMediaTime } from "../../servicios/multimedia/mediaProgress"
 import { findMediaClient } from "../../servicios/multimedia/mediaClient"
 import {
@@ -689,10 +698,57 @@ function guardarEstadoSistemaAhora() {
   programarGuardadoEstadoSistema(0)
 }
 
+/**
+ * Lee el `PowerState` del adaptador de forma asíncrona: la cadena, `null` si este BlueZ no publica
+ * la propiedad, o `undefined` si la lectura falla por otro motivo (el objeto ya no existe).
+ */
+function leerEstadoEnergiaAdaptador(ruta: string): Promise<string | null | undefined> {
+  return new Promise((resolver) => {
+    try {
+      Gio.bus_get_sync(Gio.BusType.SYSTEM, null).call(
+        "org.bluez", ruta, "org.freedesktop.DBus.Properties", "Get",
+        new GLib.Variant("(ss)", ["org.bluez.Adapter1", "PowerState"]),
+        GLib.VariantType.new("(v)"), Gio.DBusCallFlags.NONE, 2000, null,
+        (conexion, resultado) => {
+          try {
+            const valor = conexion!.call_finish(resultado).get_child_value(0).get_variant()
+            resolver(valor.get_string()[0])
+          } catch (error) {
+            const mensaje = bluetoothPowerError(error)
+            resolver(/InvalidArgs|UnknownProperty/.test(mensaje) ? null : undefined)
+          }
+        },
+      )
+    } catch {
+      resolver(undefined)
+    }
+  })
+}
+
+// Invalida las lecturas de `PowerState` en vuelo cuando llega un cambio posterior.
+let turnoApagadoBluetooth = 0
+
 function registrarEstadoBluetoothConfirmado() {
   const bluetooth = AstalBluetooth.get_default()
-  if (restauracionBluetoothCompletada && bluetooth?.adapter)
-    intencionBluetooth = bluetooth.isPowered
+  const adaptador = bluetooth?.adapter
+  if (!restauracionBluetoothCompletada || !adaptador) return
+  const turno = ++turnoApagadoBluetooth
+  if (bluetooth.isPowered) {
+    intencionBluetooth = true
+    return
+  }
+  // Un `Powered: false` no basta para adoptar «apagado» como decisión del usuario: cuando el
+  // dongle se cuelga y el kernel lo reinicia por USB, BlueZ lo emite con el adaptador aún
+  // registrado (y `PowerState` todavía en `on`) justo antes de darlo de baja. Adoptarlo escribía
+  // `bluetooth: false` y, al reaparecer el dongle, la restauración apagaba el BT que BlueZ acababa
+  // de encender. Solo se adopta si BlueZ confirma el apagado. Ver `apagadoConfirmado`.
+  void leerEstadoEnergiaAdaptador(adaptador.object_path).then((estado) => {
+    const actual = AstalBluetooth.get_default()
+    if (turno !== turnoApagadoBluetooth || !restauracionBluetoothCompletada) return
+    if (actual?.adapter !== adaptador || actual.isPowered || !apagadoConfirmado(estado)) return
+    intencionBluetooth = false
+    guardarEstadoSistemaAhora()
+  })
 }
 
 async function restaurarEstadoInicialBluetooth() {
@@ -3942,9 +3998,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   const btPowered = createBinding(bt, "isPowered")
   const [btSupported, setBtSupported] = createState(!!bt.adapter)
   const [devices, setDevices] = createState<any[]>(bt.get_devices())
-  const [scanning, setScanning] = createState(false)
   const [showUnnamed, setShowUnnamed] = createState(false)
-  const [buffering, setBuffering] = createState(false)
   const [search, setSearch] = createState("")
 
   const matchesSearch = (dev: any, query: string) => {
@@ -3999,7 +4053,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   }
 
   const update = () => {
-    if (buffering.get()) return
+    if (volcandoCacheBt.get()) return
     const lista = bt.get_devices()
     wireDevices(lista)
     setDevices(lista)
@@ -4016,102 +4070,26 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   // se corta donde ya se cortaba: al salir de la sección o al cerrar el panel
   // (`stopScan`, que sigue siendo el único que apaga la radio de búsqueda).
   //
-  // Queda un solo temporizador, el de `buffering`: los 2 s iniciales en los que la
-  // lista no se recompone mientras BlueZ vuelca de golpe su caché.
-  let scanStartTimer: number | null = null
-  // Reintento del vigilante de abajo; no acota nada, solo espacia los reintentos.
-  let scanRetryTimer: number | null = null
-  let discoveringId: { adapter: any, id: number } | null = null
-  // Con tres caídas seguidas se deja de insistir: si BlueZ no sostiene el
-  // discovery (adaptador que desaparece, rfkill a medias), reintentar cada 2 s
-  // sería un bucle invisible. El botón de refrescar rearma la cuenta.
-  const MAX_REINTENTOS_DISCOVERY = 3
-  let reintentosDiscovery = 0
-
-  const clearScanRetry = () => {
-    if (scanRetryTimer !== null) { clearTimeout(scanRetryTimer); scanRetryTimer = null }
-  }
-
-  const desvigilarDiscovery = () => {
-    if (!discoveringId) return
-    try { discoveringId.adapter.disconnect(discoveringId.id) } catch {}
-    discoveringId = null
-  }
-
-  // BlueZ puede dar de baja el discovery por su cuenta (el adaptador se reinicia,
-  // otro cliente D-Bus llama a StopDiscovery, un bloqueo de rfkill). Eso no emite
-  // ningún error para nosotros: `scanning` se quedaría en `true` con la radio
-  // parada, o sea el bug de antes disfrazado de icono encendido. Se vigila
-  // `notify::discovering` del adaptador y se rearranca mientras la vista siga
-  // abierta. El handler se cuelga del adaptador CONCRETO y se suelta al cambiarlo,
-  // porque el objeto muere y renace con cada reenumeración del dongle.
-  const vigilarDiscovery = (adapter: any) => {
-    if (discoveringId?.adapter === adapter) return
-    desvigilarDiscovery()
-    try {
-      const id = adapter.connect("notify::discovering", () => {
-        if (adapter.discovering || !scanning.get()) return
-        // Caída ajena: la vista sigue abierta y nosotros creíamos estar escaneando.
-        setScanning(false)
-        setBuffering(false)
-        if (!inBtView() || !bt.isPowered) return
-        if (reintentosDiscovery >= MAX_REINTENTOS_DISCOVERY) return
-        reintentosDiscovery++
-        clearScanRetry()
-        scanRetryTimer = setTimeout(() => { scanRetryTimer = null; scan() }, 2000)
-      })
-      discoveringId = { adapter, id }
-    } catch {}
-  }
-
-  const stopScan = () => {
-    if (scanStartTimer !== null) { clearTimeout(scanStartTimer); scanStartTimer = null }
-    clearScanRetry()
-    reintentosDiscovery = 0
-    if (scanning.get()) {
-      // Las banderas se bajan ANTES de parar: `notify::discovering` llega después
-      // del viaje por D-Bus y el vigilante de arriba lo leería como caída ajena.
-      setBuffering(false)
-      setScanning(false)
-      try { bt.adapter?.stop_discovery() } catch {}
-    }
-    desvigilarDiscovery()
-  }
-
+  // El estado del escaneo (en marcha, volcado de caché, vigilante, reintentos) vive en
+  // `servicios/bluetooth/descubrimiento.ts` y es UNO para todas las instancias de este menú (una
+  // por monitor): cada una solo declara si le interesa. Antes cada instancia llamaba a
+  // `start_discovery()` por su cuenta y BlueZ contestaba InProgress a todas menos a la primera.
+  const clienteDescubrimiento = {}
+  const stopScan = () => soltarDescubrimiento(clienteDescubrimiento)
   const scan = () => {
-    if (scanning.get() || !btSupported.get() || !bt.isPowered) return
-    const adapter = bt.adapter
-    if (!adapter) return
-
-    try {
-      adapter.start_discovery()
-      setScanning(true)
-      setBuffering(true)
-    } catch (error) {
-      console.warn(`No se pudo iniciar el escaneo Bluetooth: ${bluetoothPowerError(error)}`)
-      setScanning(false)
-      setBuffering(false)
-      return
-    }
-    vigilarDiscovery(adapter)
-
-    if (scanStartTimer !== null) clearTimeout(scanStartTimer)
-    scanStartTimer = setTimeout(() => {
-      scanStartTimer = null
-      setBuffering(false)
-      update()
-    }, 2000)
+    if (!btSupported.get() || !bt.isPowered) return
+    pedirDescubrimiento(clienteDescubrimiento)
   }
 
-  // El botón de refrescar ya no "enciende" el escaneo (ahora está siempre en
-  // marcha dentro de la vista): reinicia el ciclo de inquiry y rearma la cuenta de
-  // reintentos, que es lo único que puede hacer un usuario cuando la lista se ha
-  // quedado a medias.
+  // El botón de refrescar reinicia el ciclo de inquiry y quita la pausa tras un fallo, que es lo
+  // único que puede hacer un usuario cuando la lista se ha quedado a medias.
   const rescan = () => {
-    reintentosDiscovery = 0
-    stopScan()
-    scan()
+    if (!btSupported.get() || !bt.isPowered) return
+    pedirDescubrimiento(clienteDescubrimiento)
+    reiniciarDescubrimiento()
   }
+  // Al terminar el volcado inicial de la caché, la lista se recompone una vez.
+  volcandoCacheBt.subscribe(() => { if (!volcandoCacheBt.get() && inBtView()) update() })
 
   // A diferencia de NetworkManager (que reescanea solo al encender la radio WiFi),
   // BlueZ NO inicia discovery al encender el adaptador: hay que llamar a
@@ -4123,14 +4101,16 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   const clearPowerOnTimer = () => {
     if (powerOnTimer !== null) { clearTimeout(powerOnTimer); powerOnTimer = null }
   }
+  // Sin guarda de `escaneandoBt`: con el escaneo ya en marcha por otra instancia, esta tiene que
+  // apuntarse igual (`pedirDescubrimiento` es idempotente) o el último en salir no sería el último.
   const autoScan = () => {
-    if (!btSupported.get() || !bt.isPowered || scanning.get()) return
+    if (!btSupported.get() || !bt.isPowered) return
     if (bt.adapter) { scan(); return }
     // Adaptador aún no listo tras el power-on: reintenta una vez cuando aparezca.
     clearPowerOnTimer()
     powerOnTimer = setTimeout(() => {
       powerOnTimer = null
-      if (inBtView() && bt.isPowered && bt.adapter && !scanning.get()) scan()
+      if (inBtView() && bt.isPowered && bt.adapter) scan()
     }, 600)
   }
 
@@ -4264,10 +4244,12 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   }
 
   // Al entrar en la vista Bluetooth: refresco inmediato desde la caché + escaneo
-  // activo (mismo patrón que WiFi). autoScan() respeta el guard de `scanning` y no
-  // hace nada si el BT está apagado. Al salir, stopScan() corta el discovery.
+  // activo (mismo patrón que WiFi). autoScan() es idempotente y no
+  // hace nada si el BT está apagado. Al salir, stopScan() lo suelta (el último en soltarlo lo corta).
   qsView.subscribe(() => {
     if (qsView.get() !== "bluetooth") { stopScan(); clearPowerOnTimer(); return }
+    // Entrar en la vista es una acción del usuario: levanta la pausa tras un fallo del escaneo.
+    rearmarDescubrimiento()
     update()
     autoScan()
   })
@@ -4298,7 +4280,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
           onClicked={() => execAsync("blueman-manager").catch(() => {})}
         ><label label="󰒓" /></button>
         <button
-          cssClasses={scanning((s) => s ? ["qs-icon-btn", "scanning"] : ["qs-icon-btn"])}
+          cssClasses={escaneandoBt((s) => s ? ["qs-icon-btn", "scanning"] : ["qs-icon-btn"])}
           visible={btSupported}
           sensitive={createComputed(() => btSupported() && btPowered())}
           onClicked={() => rescan()}
@@ -4332,17 +4314,20 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
             </box>
 
             <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={unnamedBinding((arr) => arr.length > 0)}>
+              {/* Botón a todo el ancho, con el número de dispositivos y el chevron a la derecha:
+                  antes era un texto de 9 px apagado con un chevron pegado, que no parecía pulsable. */}
               <button
-                cssClasses={["qs-dropdown-header"]}
+                cssClasses={["qs-bt-otros"]}
                 onClicked={() => setShowUnnamed(!showUnnamed.get())}
               >
-                <box spacing={6}>
-                  <label label="OTROS DISPOSITIVOS (MAC)" cssClasses={["qs-bt-unnamed-label"]} />
-                  <label label={showUnnamed((s) => s ? "󰅀" : "󰅂")} cssClasses={["qs-bt-unnamed-chevron"]} />
+                <box spacing={8}>
+                  <label label="Otros dispositivos (MAC)" cssClasses={["qs-bt-otros-titulo"]} hexpand halign={Gtk.Align.START} />
+                  <label label={unnamedBinding((arr) => String(arr.length))} cssClasses={["qs-bt-otros-cuenta"]} valign={Gtk.Align.CENTER} />
+                  <label label={showUnnamed((s) => s ? "󰅃" : "󰅀")} cssClasses={["qs-bt-otros-chevron"]} />
                 </box>
               </button>
               <revealer revealChild={showUnnamed} transitionType={Gtk.RevealerTransitionType.SLIDE_DOWN} transitionDuration={200}>
-                <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
+                <box orientation={Gtk.Orientation.VERTICAL} spacing={3}>
                   <For each={unnamedBinding}>
                     {renderDevice}
                   </For>

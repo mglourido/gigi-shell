@@ -1625,15 +1625,57 @@ button.qs-user-settings-btn {
   padding: 2px;
 }
 
-.qs-bt-unnamed-label {
-  font-size: 0.8em;
-  font-weight: bold;
-  color: rgba(255, 255, 255, 0.5);
+// Entradas de la lista: sobre el fondo del panel (`$qs-bg-opaco`, casi negro) la píldora normal
+// no se distinguía y solo se veía la que tenía el ratón encima. Aquí llevan relleno y borde
+// propios, como las pastillas de audio. Solo en Bluetooth: `.qs-wifi-item` lo comparten Wi-Fi y
+// la mezcla de apps.
+.qs-bluetooth-menu .qs-wifi-item {
+  background: fondo-qs-opaco(rgba(255, 255, 255, 0.05));
+  border-color: rgba(255, 255, 255, 0.08);
+
+  &:hover:not(.active) {
+    background: fondo-qs-opaco(rgba(255, 255, 255, 0.09));
+  }
 }
 
-.qs-bt-unnamed-chevron {
-  font-size: 0.8em;
-  color: rgba(255, 255, 255, 0.5);
+// «Otros dispositivos (MAC)»: botón a todo el ancho que despliega los dispositivos sin nombre.
+button.qs-bt-otros {
+  background: fondo-qs-opaco(rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  box-shadow: none;
+  padding: 6px 10px;
+  margin: 4px 0 2px;
+  min-height: 0;
+  transition: background 120ms ease, border-color 120ms ease;
+
+  &:hover {
+    background: fondo-qs-opaco(rgba(255, 255, 255, 0.09));
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+}
+
+.qs-bt-otros-titulo {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+// Número de dispositivos sin nombre, en una cápsula.
+.qs-bt-otros-cuenta {
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 99px;
+  padding: 0 7px;
+  min-height: 15px;
+}
+
+.qs-bt-otros-chevron {
+  font-family: $font-icon;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.55);
 }
 
 // Texto en blanco en lugar de una lista (`AvisoListaQs`): Wi-Fi o Bluetooth
