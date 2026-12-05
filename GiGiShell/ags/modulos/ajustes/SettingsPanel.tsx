@@ -82,6 +82,7 @@ export default function SettingsPanel(gdkmonitor: Gdk.Monitor) {
       spacing={0}
       halign={Gtk.Align.CENTER} valign={Gtk.Align.CENTER}
       widthRequest={medidas.ancho} heightRequest={medidas.alto}
+      overflow={Gtk.Overflow.HIDDEN}
       $={(self: Gtk.Widget) => {
         seguirTamanoLamina(gdkmonitor, DISENO)(self)
         seguirGeometriaMonitor(gdkmonitor, actualizarNav)(self)

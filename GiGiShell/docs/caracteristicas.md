@@ -14,14 +14,15 @@ GiGiShell
 │   ├── Buscador avanzado de apps y ejecutables
 │   ├── Explorador de rutas: listar, autocompletar, renombrar, mandar a la papelera
 │   ├── Favoritos, historial y apps en juego
+│   ├── Sonando: controles, volumen de la app y dónde suena (Este PC, móvil, altavoz…)
 │   ├── Navegador de atajos (lee el Lua en vivo)
 │   ├── Cambiador de temas y fondos (franjas horarias, grupos)
 │   ├── Desinstalar apps
-│   └── Estadísticas del sistema
+│   └── Estadísticas del sistema (CPU, RAM, GPU integrada y dedicada en uso)
 ├── Buscador rápido de apps (Rofi)
 ├── Panel de emojis
 ├── Portapapeles con historial y miniaturas
-├── Ajustes rápidos: Wi-Fi, Bluetooth, audio, pantalla, cámara
+├── Ajustes rápidos: Wi-Fi y Ethernet, Bluetooth, audio, pantalla, cámara
 ├── Notificaciones (muy avanzadas)
 │   ├── Panel agrupado + historial
 │   ├── Motor de reglas: coincidir, reescribir, silenciar

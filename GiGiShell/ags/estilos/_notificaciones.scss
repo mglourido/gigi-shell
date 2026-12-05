@@ -262,10 +262,9 @@ window.np-window.csd decoration {
 
 .np-bar-connector {
   background-color: transparent;
-  @include curva-con-borde($np-bg, 0% 100%);
+  @include curva-con-borde($np-bg, derecha);
   min-width: 18px;
   min-height: 18px;
-  transform: translateX(1px);
 }
 
 .np-panel {

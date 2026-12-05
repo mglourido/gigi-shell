@@ -11,7 +11,11 @@ type PropiedadesTarjetaAjustes = {
   detalle?: any
 }
 
-/** Tarjeta compartida para agrupar ajustes relacionados bajo un encabezado. */
+/** Tarjeta compartida para agrupar ajustes relacionados bajo un encabezado.
+ *  `overflow` HIDDEN: GTK no recorta a las esquinas redondeadas lo que pintan los hijos
+ *  (fondo de la cabecera, hover de las filas), y asomaba un cuadrado por cada esquina.
+ *  Los desplegables no se ven afectados: se dibujan en el `Gtk.Overlay` de la sección,
+ *  fuera de la tarjeta, y los popovers son superficies aparte. */
 export default function TarjetaAjustes({
   titulo,
   icono,
@@ -21,7 +25,8 @@ export default function TarjetaAjustes({
   detalle,
 }: PropiedadesTarjetaAjustes) {
   return (
-    <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["dev-card", ...cssClasses]} visible={visible}>
+    <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["dev-card", ...cssClasses]} visible={visible}
+      overflow={Gtk.Overflow.HIDDEN}>
       <box spacing={8} cssClasses={["dev-card-header"]}>
         <label cssClasses={["dev-card-icon"]} label={icono} />
         <TituloSubseccion label={titulo} halign={Gtk.Align.START} />

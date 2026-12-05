@@ -13,6 +13,10 @@ type PropiedadesListaAjustes = {
   cssClasses?: string[]
 }
 
+/** Alto mínimo de una lista que llena el espacio (`expandir`): sin suelo, en un panel bajo
+ *  GTK la colapsaba a 0 y las filas quedaban cortadas en vez de desplazarse el panel. */
+const ALTO_MINIMO_EXPANDIDA = 160
+
 /** Reserva un alto fijo, o llena el espacio disponible con `expandir`.
  * El buscador y las acciones quedan fuera del scroll.
  * No virtualiza: los catálogos grandes deben entregar solo una página de filas. */
@@ -28,13 +32,14 @@ export default function ListaAjustes({
         cssClasses={["sp-lista-scroll", ...cssClasses]}
         hexpand
         vexpand={expandir}
-        minContentHeight={expandir ? 0 : altoActual}
+        minContentHeight={expandir ? ALTO_MINIMO_EXPANDIDA : altoActual}
         maxContentHeight={expandir ? -1 : altoActual}
         propagateNaturalHeight={!expandir}
         propagateNaturalWidth={false}
         hscrollbarPolicy={Gtk.PolicyType.NEVER}
         vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
         overlayScrolling={false}
+        overflow={Gtk.Overflow.HIDDEN}
       >
         <box orientation={Gtk.Orientation.VERTICAL} hexpand valign={Gtk.Align.START}>
           {vacia && cantidad ? <TextoInformativo cssClasses={["sp-lista-vacia"]}

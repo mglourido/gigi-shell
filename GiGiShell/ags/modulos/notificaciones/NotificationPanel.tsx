@@ -8,6 +8,7 @@ import {
   closeNotifPanel,
 } from "./store"
 import { clipWindowInputToContent } from "../../utilidades/inputRegion"
+import { iniciarPreparacion, trasPreparacion } from "../../estado/relevoPaneles"
 import CabeceraPanel from "./panel/CabeceraPanel"
 import ListaPanel from "./panel/ListaPanel"
 import PiePanel from "./panel/PiePanel"
@@ -46,6 +47,10 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
   // Recorte de la región de entrada; se asigna tras construir la ventana. Debe re-ejecutarse al
   // terminar la animación de entrada (el transform de deslizamiento falsea la medida mientras corre).
   let reclipInput: ((inmediato?: boolean) => void) | null = null
+  // Relevo con Quick Settings (`estado/relevoPaneles.ts`): la entrada avisa de cuándo
+  // termina su preparación y la salida espera a la del panel que llega.
+  let listoPreparacion: (() => void) | null = null
+  let cancelarSalidaDiferida: (() => void) | null = null
 
   function cancelHoverClose(): void {
     if (hoverCloseTimer === null) return
@@ -90,6 +95,8 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
       GLib.source_remove(enterCapTimer)
       enterCapTimer = null
     }
+    listoPreparacion?.()
+    listoPreparacion = null
   }
 
   function cancelarAnimacion(): void {
@@ -100,6 +107,8 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
       GLib.source_remove(temporizadorAnimacion)
       temporizadorAnimacion = null
     }
+    cancelarSalidaDiferida?.()
+    cancelarSalidaDiferida = null
   }
 
   /** Arranca el deslizamiento visible. Idempotente: la gana el tick o el techo, no ambos. */
@@ -124,6 +133,7 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
 
   function beginEntrance(): void {
     cancelarAnimacion()
+    listoPreparacion = iniciarPreparacion()
     entradaActiva = true
     animationRef?.remove_css_class("np-leaving")
     animationRef?.remove_css_class("np-entering")
@@ -165,14 +175,19 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
     }
 
     cancelarAnimacion()
-    animationRef?.remove_css_class("np-preparing")
-    animationRef?.remove_css_class("np-entering")
-    animationRef?.add_css_class("np-leaving")
-    temporizadorAnimacion = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_EXIT_MS, () => {
-      temporizadorAnimacion = null
-      setPanelRendered(false)
-      animationRef?.remove_css_class("np-leaving")
-      return GLib.SOURCE_REMOVE
+    // La salida arranca cuando el panel que llega (si llega alguno) ya se ha preparado:
+    // ver `estado/relevoPaneles.ts`. Sin relevo, en el idle siguiente.
+    cancelarSalidaDiferida = trasPreparacion(() => {
+      cancelarSalidaDiferida = null
+      animationRef?.remove_css_class("np-preparing")
+      animationRef?.remove_css_class("np-entering")
+      animationRef?.add_css_class("np-leaving")
+      temporizadorAnimacion = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_EXIT_MS, () => {
+        temporizadorAnimacion = null
+        setPanelRendered(false)
+        animationRef?.remove_css_class("np-leaving")
+        return GLib.SOURCE_REMOVE
+      })
     })
   })
 

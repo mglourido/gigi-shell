@@ -3,6 +3,7 @@ import { With } from "ags"
 import GLib from "gi://GLib"
 import GdkPixbuf from "gi://GdkPixbuf"
 import { AVATAR_PATH, avatarRevision } from "./avatar"
+import InicialesCentradas from "./InicialesCentradas"
 
 interface ProfileAvatarProps {
   size: number
@@ -101,14 +102,7 @@ export default function ProfileAvatar({
       valign={Gtk.Align.CENTER}
       overflow={Gtk.Overflow.HIDDEN}
     >
-      <label
-        label={fallbackLabel}
-        hexpand
-        halign={Gtk.Align.FILL}
-        valign={Gtk.Align.FILL}
-        xalign={0.5}
-        yalign={0.5}
-      />
+      <InicialesCentradas texto={fallbackLabel} />
     </box>
   )
 

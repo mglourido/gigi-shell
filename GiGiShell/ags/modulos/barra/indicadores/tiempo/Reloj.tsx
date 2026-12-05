@@ -2,7 +2,7 @@ import GLib from "gi://GLib"
 import { createState, createEffect } from "ags"
 import { Gtk } from "ags/gtk4"
 import { toggleCalendar } from "../../../../estado/shell.tsx";
-import { timeFormat, formatClock } from "../../../ajustes/preferences"
+import { timeFormat, formatClock, relojBarraSegundos } from "../../../ajustes/preferences"
 import { ticReloj } from "../../../../servicios/sistema/reloj"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
 import IndicadorAlarma from "./IndicadorAlarma"
@@ -58,6 +58,11 @@ import {
  * ventana para repetir lo que hay debajo, y encima aparecía al pasar por encima de camino a
  * cualquier otra cosa.
  *
+ * **Segundos en la hora** (Ajustes > Región, fecha y hora, `relojBarraSegundos`, apagado por defecto):
+ * añade un tick de 1 Hz alineado al segundo de pared al mínimo de `esperaTick()`, así que sigue
+ * colgando de la visibilidad de la barra —oculta o congelada no despierta— y con el ajuste apagado
+ * no hay más tick que el del minuto.
+ *
  * **La barra enseña `MM:SS`, sin décimas** (`formatearCronometroCorto`): esta etiqueta está siempre
  * en pantalla y en todos los monitores, y las décimas obligarían a repintarla a 10 Hz para un dígito
  * ilegible a este tamaño. El panel sí las enseña. Como la medida sale de marcas de tiempo, parar el
@@ -88,7 +93,7 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
     return {
       temporizador: t.estado === "parado" ? null : formatearRestante(restanteTemporizador(t, ahora)),
       cronometro: c.estado === "corriendo" ? formatearCronometroCorto(transcurrido(c, ahora)) : null,
-      hora: formatClock(),
+      hora: formatClock(undefined, undefined, relojBarraSegundos.get()),
     }
   }
 
@@ -133,6 +138,9 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
     const esperas: number[] = []
     if (t.estado === "corriendo") esperas.push(msHastaSiguienteTick(restanteTemporizador(t, ahora)))
     if (c.estado === "corriendo") esperas.push(msHastaSiguienteTickAscendente(transcurrido(c, ahora), 1000))
+    // Con segundos en la hora, al próximo segundo de pared. Sin ellos la hora no añade tick: la
+    // mueve el del minuto (`ticReloj`).
+    if (relojBarraSegundos.get()) esperas.push(msHastaSiguienteTickAscendente(ahora, 1000))
     return esperas.length === 0 ? null : Math.min(...esperas)
   }
 
@@ -161,6 +169,8 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
 
   // Repinta al instante cuando el usuario cambia el formato en Ajustes > Región, fecha y hora.
   cicloVida.suscribir(timeFormat, sincronizar)
+  // Al activar o quitar los segundos cambia el texto y, con él, si hace falta tick por segundo.
+  cicloVida.suscribir(relojBarraSegundos, sincronizar)
   // Congelada no atiende ni el tic del minuto: al soltarse, el efecto de `refrescar` de abajo
   // vuelve a sincronizar (la barra reaparece por `showNow()`, que lo enciende).
   cicloVida.suscribir(ticReloj, () => { if (!visibilidad.congelada.get()) sincronizar() })

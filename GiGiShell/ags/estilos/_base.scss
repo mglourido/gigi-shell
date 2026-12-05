@@ -9,14 +9,38 @@
   box-shadow: none;
 }
 
-// Las cajas de 18 px se solapan 1 px con el panel y la barra: el arco útil tiene
-// radio 17 px. Una sola capa mantiene relleno y filo concéntricos y tangentes a
-// los bordes rectos; desplazarlos por separado producía saltos en los extremos.
-@mixin curva-con-borde($fondo, $centro) {
+// Curva cóncava que une un panel con la barra. La caja mide 18 px y se solapa con
+// la barra 1 px (el margen de la ventana) y con el panel `$solape-curva`: el arco
+// útil tiene radio 17 px. Una sola capa mantiene relleno y filo concéntricos y
+// tangentes a los bordes rectos; desplazarlos por separado producía saltos en los
+// extremos.
+//
+// El solape con el panel NO puede ser 0 ni 1 px. Dos láminas translúcidas una al
+// lado de la otra dejan, con escala fraccionaria, una costura MÁS CLARA en la
+// columna que comparten (cada una la cubre a medias); solapadas, esa franja lleva
+// el alfa dos veces y sale una costura MÁS OSCURA: era la línea de distinto color
+// entre la curva y el panel (issue #330). Medido a escala 1,25 sobre blanco, con el
+// relleno a 0x26: lado a lado 0x4c; 1 px de solape, dos columnas a 0x1c y 0x1f;
+// medio píxel, una a 0x24. El centro del arco se corre lo mismo hacia el panel, así
+// que la geometría en pantalla (tangencias con la barra y con el filo lateral del
+// panel) es la de siempre.
+//
+// `$lado`: dónde queda el panel respecto a la curva (`derecha` en Quick Settings y
+// notificaciones, `izquierda` en el calendario). Fija también el `transform`.
+$solape-curva: 0.5px;
+
+@mixin curva-con-borde($fondo, $lado) {
   $radio: 17px;
   $filo: color-mix(in srgb, #{color.change($borde-menu, $alpha: 1)} #{color.alpha($borde-menu) * 100%}, $fondo);
+  $centro: $solape-curva 100%;
+  $desplazamiento: $solape-curva;
+  @if $lado == izquierda {
+    $centro: (18px - $solape-curva) 100%;
+    $desplazamiento: -$solape-curva;
+  }
   background-image: radial-gradient(circle at #{$centro}, transparent ($radio - 0.25px), $filo ($radio + 0.25px), $fondo ($radio + 0.75px));
   background-repeat: no-repeat;
+  transform: translateX($desplazamiento);
 }
 
 // Recorta el lateral que continúa por la curva de unión con la barra.

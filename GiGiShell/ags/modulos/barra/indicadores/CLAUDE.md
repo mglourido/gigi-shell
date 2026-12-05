@@ -10,6 +10,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     UPower destruía y rehacía las cinco cajas, con su `pulsar()`, en cada monitor, aunque no
     cambiara ni una clase. Es el mismo fallo que el `<For>` de los escritorios (ver
     `modulos/barra/CLAUDE.md`).
+  - **Los colores de estado no salen del acento adaptativo.** Poca batería (`$bateria-baja`, rojo), aviso (`$bateria-aviso`, ámbar) y carga (`$bateria-carga`, verde) son tokens de `_colores.scss` derivados de `$red`/`$orange`/`$green` con más saturación y menos luminosidad, cada uno en su matiz (342°, 38°, 116°). Antes la carga usaba el turquesa adaptativo y los pasteles quedaban al nivel del violeta: con un fondo de escritorio rojizo, carga, normal y baja se confundían. Además de los segmentos, el **borde** del cuerpo toma el color del estado (rojo/verde), de modo que sigue delatándolo aunque el acento caiga cerca. El segmento que late al cargar se aclara respecto a los llenos. Sin `animation` CSS: el latido sigue siendo `pulsar()`.
   - **Las señales van en dos grupos.** `percentage`, `charging`, `state` e `is-present` cambian lo
     que se ve, y solo se atienden con `refrescar` activo: la suscripción a `refrescar` sincroniza
     al volver. `energy-rate`, `time-to-empty` y `time-to-full` solo alimentan el tooltip, y UPower
@@ -95,6 +96,14 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     un `leave` que no llegue deja el eslabón encendido para siempre; así lo corrige el `enter`
     siguiente. Y `SensorCadena` lleva `onCleanup` porque un eslabón que se oculta bajo el cursor
     (la captura al dejar de grabar) tampoco recibe `leave`.
+  - **Pero si NINGÚN `enter` llega después, la banda se quedaba encendida** —quick settings
+    «conectado» a los indicadores con el puntero lejos y sin panel abierto (issue #330)—, y lo
+    mismo el `:hover` de la propia pastilla de quick settings. `reconciliarRealces()` en `Barra.tsx`
+    mira dónde está el puntero de verdad (`get_device_position` + `pick`) al mostrarse la barra, al
+    abrirse o cerrarse un panel y al salir el puntero de la barra: fuera de `.bar-status-pair`,
+    `cadena.reiniciar()`; fuera del botón de quick settings, le quita `PRELIGHT`. El realce legítimo
+    con el panel de notificaciones abierto no depende de eso: es `notifPanelVisible` (`forzado` de
+    `JuntaCadena` y `panel-open`), un binding que no puede desincronizarse.
   - **Dentro de la cadena el realce lo pone SOLO el estado, no `:hover`** (hay un override que anula
     el hover de `.nb-pill`/`.upd-pill` en `.bar-status-pair`). Ningún selector llega desde un botón
     al hijo del hermano anterior, o sea que `:hover` no puede pintar la junta: al desincronizarse

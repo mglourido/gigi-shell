@@ -307,8 +307,8 @@ button.pred-gestionar {
 }
 .kb-buscador { min-height: 30px; }
 .kb-seccion { padding-bottom: 0; }
-// Variante de .sp-lista-scroll: la altura la reparte GTK con el espacio del panel.
-.sp-lista-scroll.kb-lista-scroll { min-height: 0; }
+// Variante de .sp-lista-scroll: la altura la reparte GTK con el espacio del panel
+// (con el suelo de `ListaAjustes` en `expandir`, que evita que colapse a 0).
 .kb-lista { padding: 2px 0 4px; }
 .kb-ajustes-grupo {
   font-size: 11px;

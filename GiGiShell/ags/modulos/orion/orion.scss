@@ -319,12 +319,8 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   padding: 6px 9px;
 }
 
-.Orion .fi-tema {
-  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
-  &:hover {
-    @include hover-con-profundidad(fondo-control-opaco(rgba(255, 255, 255, 0.05)));
-    .fi-carta.delante, .fi-carta.sola { box-shadow: 0 0 0 1px c.acento(0.55), 0 6px 14px rgba(0, 0, 0, 0.45); }
-  }
+.Orion .fi-tema:hover {
+  .fi-carta.delante, .fi-carta.sola { box-shadow: 0 0 0 1px c.acento(0.55), 0 6px 14px rgba(0, 0, 0, 0.45); }
 }
 
 .fi-eyebrow {
@@ -473,7 +469,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   min-width: 30px;
 }
 // Piso de arriba: tarjetas de "lo que pasa ahora". Mismo marco que las de abajo,
-// relleno más prieto: 44 px de contenido (58 con el paginador de Sonando) en los 68 del piso.
+// relleno más prieto: la columna de Sonando (~84 px) en los 100 del piso.
 .Orion .fx-tarjeta { padding: 5px 8px; }
 .Orion .fj-tarjeta {
   transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
@@ -496,18 +492,33 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   border-radius: 99px;
   padding: 1px 6px;
 }
-// Tarjeta "Sonando"
+// Tarjeta "Sonando". `--fs-acento` es el color de la carátula, publicado por la
+// propia tarjeta (`pintarAcento` en franjaInicio.tsx): progreso, play, volumen y
+// glifo sin carátula van con él para que casen; el fallback es el acento del tema.
 .Orion .fs-abrir {
   padding: 2px;
   border-radius: 9px;
-  &:hover { @include hover-con-profundidad; }
 }
+// El texto, alineado con la cabecera pese al relleno del botón.
+.Orion .fs-abrir.fs-abrir-texto { padding: 0 3px; margin: 0 -3px; border-radius: 6px; }
 .fs-portada {
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
 }
-.fs-portada-glifo { font-family: $j-font-mono; font-size: 20px; color: c.acento(0.8); }
+// Sin carátula: glifo grande y a color pleno (al 80 % sobre un 5 % de blanco no se veía).
+.fs-portada-glifo { font-family: $j-font-mono; font-size: 34px; color: var(--fs-acento, #{c.acento()}); }
+.fs-cabecera { min-height: 14px; }
+// Dónde suena: «Este PC» discreto; un aparato externo, con el acento (es lo que
+// conviene ver: el sonido no está saliendo por aquí).
+.fs-dispositivo {
+  font-family: $j-font-mono;
+  font-size: 8px;
+  color: $j-text-secondary;
+  &.externo { color: var(--fs-acento, #{c.acento()}); }
+}
+.fs-dispositivo-glifo { font-size: 10px; }
 .fs-titulo  { font-size: 11px; font-weight: 700; color: $j-text-primary; }
 .fs-artista { font-size: 10px; color: $j-text-secondary; }
 .fs-origen  {
@@ -536,29 +547,29 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 // Barra de progreso de "Sonando": `color` es el tramo de lo que QUEDA (fijo, va
 // con el fondo de Orion); el de lo sonado sale de la carátula y lo pinta el código.
 .fs-progreso { color: rgba(255, 255, 255, 0.13); }
-.fs-fila-progreso { margin-top: 3px; margin-right: 4px; }
+.fs-fila-progreso { margin-top: 4px; }
+.fs-fila-controles { margin-top: 4px; }
 .fs-tiempo {
   font-family: $j-font-mono;
   font-size: 8px;
   color: $j-text-muted;
 }
-// Volumen de la app bajo los controles de "Sonando". Fino como la barra de
-// progreso; por encima del 100 % amplifica, como en Quick Settings.
-.fs-fila-volumen { margin-top: 1px; }
-.fs-volumen-icono { font-family: $j-font-mono; font-size: 10px; color: $j-text-muted; min-width: 12px; }
+// Volumen de la app, a la derecha de los controles de "Sonando". Por encima del
+// 100 % amplifica, como en Quick Settings.
+.fs-volumen-icono { font-family: $j-font-mono; font-size: 11px; color: $j-text-secondary; min-width: 14px; }
 .Orion .fs-volumen {
-  min-height: 10px;
+  min-height: 12px;
   padding: 0;
   margin: 0;
   trough {
-    min-height: 3px;
+    min-height: 4px;
     border-radius: 99px;
     background: rgba(255, 255, 255, 0.13);
   }
-  highlight { border-radius: 99px; background: c.acento(0.85); }
+  highlight { border-radius: 99px; background: var(--fs-acento, #{c.acento()}); }
   slider {
-    min-width: 8px;
-    min-height: 8px;
+    min-width: 9px;
+    min-height: 9px;
     margin: -3px;
     border-radius: 99px;
     background: $j-text-primary;
@@ -573,18 +584,18 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   color: $j-text-secondary;
 }
 .Orion .fs-control {
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 20px;
+  min-height: 20px;
   border-radius: 99px;
   color: $j-text-secondary;
   &:hover { @include hover-con-profundidad; color: $j-text-primary; }
   &:disabled { color: rgba(226, 226, 226, 0.15); }
   &.principal {
-    min-width: 30px;
-    min-height: 30px;
+    min-width: 22px;
+    min-height: 22px;
     color: $j-bg-shell-opaco;
-    background: c.acento(0.9);
-    &:hover { background: c.acento(); }
+    background: var(--fs-acento, #{c.acento()});
+    &:hover { background: var(--fs-acento, #{c.acento()}); filter: brightness(1.12); }
   }
 }
 .fh-vacio-glifo { font-family: $j-font-mono; font-size: 16px; color: $j-text-muted; }

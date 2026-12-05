@@ -16,6 +16,10 @@ type VistaLista = "oculta" | "plana" | "agrupada"
 
 const TAMANO_TRAMO = 20
 const MARGEN_CRECIMIENTO_PX = 300
+// Retraso del desmontaje al cerrar. Destruir decenas de tarjetas es trabajo síncrono
+// en el hilo principal y, hecho justo al ocultarse la ventana, caía encima de la
+// entrada de Quick Settings cuando se cambia de un panel al otro (issue #330).
+const DESMONTAJE_DIFERIDO_MS = 1000
 
 export default function ListaPanel({
   rendered,
@@ -36,6 +40,14 @@ export default function ListaPanel({
   let limiteInicialPlano = TAMANO_TRAMO
   let ampliacionPendiente: number | null = null
   let comprobacionPendiente: number | null = null
+  let desmontajePendiente: number | null = null
+
+  function cancelarDesmontaje(): void {
+    if (desmontajePendiente === null) return
+    GLib.source_remove(desmontajePendiente)
+    desmontajePendiente = null
+  }
+  onCleanup(cancelarDesmontaje)
 
   function cancelarTrabajoPendiente(): void {
     if (ampliacionPendiente !== null) {
@@ -141,6 +153,7 @@ export default function ListaPanel({
   // Un solo <With> combina visibilidad y agrupación para evitar fragments anidados,
   // no soportados por gnim. Al ocultar, se destruyen todos los widgets de elementos.
   const actualizarVista = () => {
+    cancelarDesmontaje()
     const siguiente = obtenerVista()
     if (siguiente === vista.get()) return
 
@@ -153,7 +166,29 @@ export default function ListaPanel({
     setVista(siguiente)
     comprobarTrasLayout()
   }
-  onCleanup(rendered.subscribe(actualizarVista))
+  // Al ocultarse, la lista se desmonta más tarde y con la ventana ya desmapeada (sin
+  // relayout de nada visible). Si el panel vuelve a abrirse antes, se rehace igual que
+  // siempre —desmontar y montar de cero— para que la reapertura no herede el estado de
+  // las tarjetas (respuesta abierta, acciones, grupos plegados) ni el desplazamiento.
+  const alCambiarVisibilidad = () => {
+    if (!rendered.get()) {
+      if (desmontajePendiente === null && vista.get() !== "oculta") {
+        desmontajePendiente = GLib.timeout_add(GLib.PRIORITY_LOW, DESMONTAJE_DIFERIDO_MS, () => {
+          desmontajePendiente = null
+          actualizarVista()
+          return GLib.SOURCE_REMOVE
+        })
+      }
+      return
+    }
+    if (desmontajePendiente !== null) {
+      cancelarDesmontaje()
+      cancelarTrabajoPendiente()
+      setVista("oculta")
+    }
+    actualizarVista()
+  }
+  onCleanup(rendered.subscribe(alCambiarVisibilidad))
   onCleanup(groupByApp.subscribe(actualizarVista))
 
   const conflictoVacio = createComputed(

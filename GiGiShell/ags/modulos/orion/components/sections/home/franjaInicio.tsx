@@ -59,6 +59,9 @@ import { resolveMediaLengthSeconds, safeMediaPosition, formatMediaTime } from ".
 import {
   ACENTO_MEDIA_PREDETERMINADO, semillaDeCaratula, tonosDeAcento,
 } from "../../../../../servicios/multimedia/colorCaratula"
+import {
+  connectSpotify, describirDispositivo, pedirDispositivo,
+} from "../../../../../servicios/multimedia/dispositivoActual"
 import AstalHyprland from "gi://AstalHyprland"
 import AstalWp from "gi://AstalWp"
 import { suscribirDatosEscritorios } from "../../../../../servicios/escritorios/controlador"
@@ -83,8 +86,10 @@ const hypr = AstalHyprland.get_default()
 // Dos pisos: arriba lo que está pasando AHORA (Sonando / Jugando ahora), que
 // solo aparece si hay algo; abajo Tema + Reciente, que están siempre.
 const ALTO_PISO_TEMA = 101
-// 68 y no 58: con varios reproductores, "‹ 1/N ›" va encima de los controles.
-const ALTO_PISO_AHORA = 68
+// La tarjeta «Sonando» apila cabecera, título, artista, progreso y controles junto
+// a la carátula (issue #330): ~81 px de columna + el marco de `.fx-tarjeta` (12),
+// con unos píxeles de holgura: la caja del piso RECORTA lo que sobresalga.
+const ALTO_PISO_AHORA = 96
 const SEPARACION_PISOS = 7
 // Relleno vertical de `.fi-contenedor` (7 + 4).
 const RELLENO_FRANJA = 11
@@ -641,22 +646,28 @@ function filaVentanas(g: GrupoVentanas): Gtk.Widget {
 
 function PaginaAbiertas(): Gtk.Widget {
   const lista = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: ["fh-lista"], spacing: 2 })
-  // Desplazable, pero la rueda NO se la queda en los bordes: con la barra en modo
-  // EXTERNAL el ScrolledWindow no atiende la rueda él mismo, y este controlador
-  // solo la consume mientras la lista puede moverse en ese sentido. Arriba del
-  // todo o abajo del todo la deja pasar al carrusel, que permite cambiar de
-  // página con touchpad. La rueda del ratón solo cambia desde la cabecera.
+  // Desplazable: con la barra en modo EXTERNAL el ScrolledWindow no atiende la
+  // rueda él mismo, lo hace este controlador. Si la lista cabe entera, no se queda
+  // nada y el carrusel cambia de página como en cualquier otra. Si no cabe:
+  //   - RATÓN: se la queda siempre, también en los bordes. El carrusel cambia de
+  //     página con la rueda en toda la tarjeta, y soltarla al llegar al final
+  //     haría saltar de página a quien solo bajaba por la lista; para salir con la
+  //     rueda está la cabecera.
+  //   - TOUCHPAD: en los bordes la deja pasar, y el gesto cambia de página.
   const desplazable = new Gtk.ScrolledWindow({ vexpand: true, hexpand: true })
   desplazable.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.EXTERNAL)
   desplazable.set_propagate_natural_height(false)
   desplazable.set_child(lista)
   const rueda = new Gtk.EventControllerScroll({ flags: Gtk.EventControllerScrollFlags.VERTICAL })
-  rueda.connect("scroll", (_c, _dx, dy) => {
+  rueda.connect("scroll", (c, _dx, dy) => {
     const adj = desplazable.get_vadjustment()
     const max = adj.get_upper() - adj.get_page_size()
     if (dy === 0 || max <= 0) return false
     const valor = adj.get_value()
-    if ((dy > 0 && valor >= max - 0.5) || (dy < 0 && valor <= 0.5)) return false
+    if ((dy > 0 && valor >= max - 0.5) || (dy < 0 && valor <= 0.5)) {
+      const evento = c.get_current_event() as Gdk.ScrollEvent | null
+      return evento?.get_unit() === Gdk.ScrollUnit.WHEEL
+    }
     adj.set_value(Math.max(0, Math.min(max, valor + dy * 26)))
     return true
   })
@@ -767,9 +778,12 @@ function reproductoresConPista(): { r: any; e: EstadoReproductor }[] {
     .filter((x): x is { r: any; e: EstadoReproductor } => !!x.e)
 }
 
-function botonControl(icono: string, tooltip: string, activo: boolean, alPulsar: () => void, clases: string[] = []): Gtk.Button {
-  const b = new Gtk.Button({ cssClasses: ["fs-control", ...clases], tooltipText: tooltip, valign: Gtk.Align.CENTER })
-  b.set_child(new Gtk.Image({ iconName: icono, pixelSize: clases.includes("principal") ? 14 : 12 }))
+// Lado de la carátula: el alto de la columna de al lado, menos un respiro.
+const TAM_PORTADA = 72
+
+function botonControl(icono: string, activo: boolean, alPulsar: () => void, clases: string[] = []): Gtk.Button {
+  const b = new Gtk.Button({ cssClasses: ["fs-control", ...clases], valign: Gtk.Align.CENTER })
+  b.set_child(new Gtk.Image({ iconName: icono, pixelSize: clases.includes("principal") ? 13 : 11 }))
   b.set_sensitive(activo)
   b.connect("clicked", alPulsar)
   return b
@@ -779,8 +793,36 @@ function TarjetaSonando(): Gtk.Widget {
   const tarjeta = new Gtk.Box({ cssClasses: ["fx-tarjeta", "fs-tarjeta"], hexpand: true })
   tarjeta.set_overflow(Gtk.Overflow.HIDDEN)
   // Lo que se desliza al cambiar de reproductor; el marco de la tarjeta se queda.
-  const caja = new Gtk.Box({ cssClasses: ["fs-contenido"], spacing: 8, hexpand: true })
+  const caja = new Gtk.Box({ cssClasses: ["fs-contenido"], spacing: 10, hexpand: true })
   tarjeta.append(caja)
+
+  // UN acento para toda la tarjeta: el de la carátula (`tonosDeAcento(...).acento`,
+  // la misma regla que el seekbar de Quick Settings). Antes la barra de progreso lo
+  // llevaba y el play y el volumen iban con el acento del tema, y no casaban. Se
+  // publica como la variable CSS `--fs-acento` en un proveedor de ESTA tarjeta (los
+  // hijos la heredan) y `orion.scss` la usa en el play, el volumen y el glifo sin
+  // carátula; la barra la pinta el código con el mismo color. El proveedor solo se
+  // recarga si el color cambia: no en cada reconstrucción.
+  const proveedorAcento = new Gtk.CssProvider()
+  tarjeta.get_style_context().add_provider(proveedorAcento, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+  let acentoCss = ""
+  function pintarAcento() {
+    const [r, g, b] = tonosDeAcento(prSemilla).acento
+    const css = `* { --fs-acento: rgb(${r}, ${g}, ${b}); }`
+    if (css === acentoCss) return
+    acentoCss = css
+    proveedorAcento.load_from_string(css)
+  }
+
+  // Dónde suena: se pide a `dispositivoActual.ts` solo con Inicio a la vista (sin
+  // sondeo; con Spotify, una consulta a la Web API al abrir y en cada cambio de pista).
+  let soltarDispositivo: (() => void) | null = null
+  const sincronizarDispositivo = () => {
+    if (orionVisible.get() && activeSection.get() === "inicio") soltarDispositivo ??= pedirDispositivo()
+    else { soltarDispositivo?.(); soltarDispositivo = null }
+  }
+  orionVisible.subscribe(sincronizarDispositivo)
+  activeSection.subscribe(sincronizarDispositivo)
 
   let seleccion: string | null = null
   let cambiando = false
@@ -841,8 +883,8 @@ function TarjetaSonando(): Gtk.Widget {
 
   // ── Barra de progreso ──
   // DOBLE barra, partida en la posición por un hueco: la izquierda (lo que ya ha
-  // sonado) lleva el acento de la carátula con la MISMA regla que el seekbar de
-  // Quick Settings (`tonosDeAcento(...).acento`), y la derecha (lo que queda) un
+  // sonado) lleva el acento de la tarjeta (`--fs-acento`, ver `pintarAcento`), y
+  // la derecha (lo que queda) un
   // color fijo sacado del CSS (`.fs-progreso { color }`), que va con el fondo de
   // Orion y no cambia con la pista. Es un único DrawingArea que sobrevive a las
   // reconstrucciones: el sondeo de 1 s solo lo repinta, no rehace la tarjeta.
@@ -851,7 +893,7 @@ function TarjetaSonando(): Gtk.Widget {
   const progreso = new Gtk.DrawingArea({ cssClasses: ["fs-progreso"], hexpand: true, canTarget: false })
   progreso.set_content_height(ALTO_BARRA)
   // Tiempos a los lados: lo que lleva y lo que QUEDA (con signo menos, como en un
-  // reproductor); la duración total va en el tooltip de la fila. Ancho fijo en
+  // reproductor). Ancho fijo en
   // caracteres para que la barra no baile al pasar de 9:59 a 10:00.
   const lblLleva = new Gtk.Label({ cssClasses: ["fs-tiempo"], xalign: 0, widthChars: 5 })
   const lblQueda = new Gtk.Label({ cssClasses: ["fs-tiempo"], xalign: 1, widthChars: 6 })
@@ -972,7 +1014,7 @@ function TarjetaSonando(): Gtk.Widget {
 
   // ── Volumen de la app ──
   // El mismo volumen por app que la "mezcla de aplicaciones" de Quick Settings,
-  // pero solo el de ESTE reproductor, debajo de sus controles. Los streams de la
+  // pero solo el de ESTE reproductor, a la derecha de sus controles. Los streams de la
   // app se buscan en AstalWp (`streamDeReproductor.ts`); si hay varios (un
   // navegador con dos pestañas sonando) el deslizador los mueve todos. Sin stream
   // (la app aún no ha abierto audio, o suena en otro equipo) la fila no aparece.
@@ -980,14 +1022,19 @@ function TarjetaSonando(): Gtk.Widget {
   // la tarjeta, y no se destruye un deslizador mientras se arrastra.
   let audioWp: AstalWp.Audio | null = null
   try { audioWp = AstalWp.get_default()?.audio ?? null } catch (_) {}
+  // Ancho FIJO: estirado, a tarjeta completa medía media columna; 90 px caben
+  // también a medio ancho (junto a «Jugando ahora») al lado de los tres botones.
   const volumen = new Gtk.Scale({
-    orientation: Gtk.Orientation.HORIZONTAL, cssClasses: ["fs-volumen"], hexpand: true,
-    drawValue: false, valign: Gtk.Align.CENTER,
+    orientation: Gtk.Orientation.HORIZONTAL, cssClasses: ["fs-volumen"], widthRequest: 50,
+    drawValue: false, valign: Gtk.Align.CENTER, hexpand: true,
   })
   volumen.set_range(0, VOLUMEN_MAX)
   volumen.set_increments(0.05, 0.1)
   const iconoVolumen = new Gtk.Label({ cssClasses: ["fs-volumen-icono"] })
-  const filaVolumen = new Gtk.Box({ cssClasses: ["fs-fila-volumen"], spacing: 4, visible: false })
+  const filaVolumen = new Gtk.Box({
+    cssClasses: ["fs-fila-volumen"], spacing: 5, visible: false,
+    hexpand: true, valign: Gtk.Align.CENTER,
+  })
   filaVolumen.append(iconoVolumen)
   filaVolumen.append(volumen)
 
@@ -998,7 +1045,6 @@ function TarjetaSonando(): Gtk.Widget {
 
   function pintarVolumen(v: number) {
     iconoVolumen.label = v <= 0.001 ? "󰝟" : v < 0.5 ? "󰖀" : "󰕾"
-    filaVolumen.set_tooltip_text(`Volumen de la app · ${Math.round(v * 100)} %`)
     if (Math.abs(volumen.get_value() - v) < 0.005) return
     sincronizandoVol = true
     volumen.set_value(v)
@@ -1085,86 +1131,113 @@ function TarjetaSonando(): Gtk.Widget {
       ? semillaDeCaratula(rutaCaratula)
       : ACENTO_MEDIA_PREDETERMINADO
 
-    // Carátula + textos son UN botón: llevan a la app (si el reproductor se deja).
-    const abrir = new Gtk.Button({ cssClasses: ["fs-abrir"], hexpand: true })
-    const cuerpo = new Gtk.Box({ spacing: 10 })
-    const portada = new Gtk.Box({ cssClasses: ["fs-portada"], valign: Gtk.Align.CENTER })
-    portada.set_overflow(Gtk.Overflow.HIDDEN)
-    portada.set_size_request(44, 44)
-    if (e.caratula && GLib.file_test(e.caratula.replace(/^file:\/\//, ""), GLib.FileTest.EXISTS)) {
-      const pic = Gtk.Picture.new_for_filename(e.caratula.replace(/^file:\/\//, ""))
-      pic.content_fit = Gtk.ContentFit.COVER
-      pic.set_size_request(44, 44)
-      portada.append(cajaFija(pic, 44, 44))
-    } else {
-      portada.append(new Gtk.Label({ label: "󰎆", cssClasses: ["fs-portada-glifo"], hexpand: true }))
-    }
-    cuerpo.append(portada)
+    pintarAcento()
 
-    const texto = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER, hexpand: true })
+    // Disposición (issue #330): carátula a la izquierda y, a su lado, UNA columna:
+    // cabecera (estado · app · dispositivo, y ‹1/N› a la derecha), título, artista,
+    // progreso con tiempos y, debajo, los controles con el volumen en la misma fila.
+    // La columna se estira y la barra de progreso con ella: con la tarjeta a todo
+    // el ancho ya no queda texto a un lado, controles al otro y un hueco en medio.
+    //
+    // Carátula y textos llevan a la app, pero son DOS botones: entre ellos va la
+    // cabecera con las flechas del paginador, y un botón dentro de otro activaría
+    // los dos (pulsar una flecha llevaba a la app).
+    const cliente = () => findMediaClient(r, hypr.get_clients?.() ?? [])
     const origen = String(r.identity || "")
-    const cabecera = new Gtk.Box({ spacing: 6 })
-    cabecera.append(etiqueta(e.reproduciendo ? "SONANDO" : "EN PAUSA", ["fi-eyebrow", ...(e.reproduciendo ? ["sonando"] : [])], SIN_RECORTE))
-    if (origen) cabecera.append(etiqueta(origen, ["fs-origen"]))
-    texto.append(cabecera)
-    texto.append(etiqueta(e.titulo, ["fs-titulo"], { tooltipText: e.titulo }))
-    if (e.artista) texto.append(etiqueta(e.artista, ["fs-artista"]))
-    // Un directo (o un reproductor sin duración) no tiene progreso que enseñar.
-    if (prDuracion) {
-      filaProgreso.set_tooltip_text(`Duración ${formatMediaTime(prDuracion)}`)
-      texto.append(filaProgreso)
-      actualizarTiempo()
-    }
-    cuerpo.append(texto)
-    abrir.set_child(cuerpo)
     // Como el clic derecho del reproductor de Quick Settings: lleva a la VENTANA
     // que reproduce (escritorio incluido). `raise()` de MPRIS queda de reserva
     // para un reproductor sin ventana localizable. Orion NO se oculta: se va a
     // la app sin perder el lanzador (a diferencia de "Jugando ahora").
-    const cliente = () => findMediaClient(r, hypr.get_clients?.() ?? [])
-    const puedeAbrir = !!cliente()?.address || !!r.can_raise
-    abrir.set_tooltip_text(puedeAbrir ? `Ir a ${origen || "reproductor"}` : null)
-    abrir.connect("clicked", () => {
+    const irALaApp = () => {
       const c = cliente()
       if (c?.address) { enfocarVentana(String(c.address), false); return }
       if (!r.can_raise) return
       try { r.raise() } catch (_) {}
-    })
-    caja.append(abrir)
+    }
+    const botonAbrir = (hijo: Gtk.Widget, clases: string[]) => {
+      const b = new Gtk.Button({ cssClasses: ["fs-abrir", ...clases] })
+      b.set_child(hijo)
+      b.connect("clicked", irALaApp)
+      return b
+    }
 
-    // La navegación va FUERA de `abrir`: dentro de ese botón, pulsar una flecha
-    // también lo activaba a él, que cierra Orion y levanta el reproductor.
-    const derecha = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER })
+    const portada = new Gtk.Box({ cssClasses: ["fs-portada"] })
+    portada.set_overflow(Gtk.Overflow.HIDDEN)
+    if (rutaCaratula && !rutaCaratula.startsWith("http") && GLib.file_test(rutaCaratula, GLib.FileTest.EXISTS)) {
+      const pic = Gtk.Picture.new_for_filename(rutaCaratula)
+      pic.content_fit = Gtk.ContentFit.COVER
+      portada.append(cajaFija(pic, TAM_PORTADA, TAM_PORTADA))
+    } else {
+      portada.append(cajaFija(new Gtk.Label({
+        label: "󰎆", cssClasses: ["fs-portada-glifo"], halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER,
+      }), TAM_PORTADA, TAM_PORTADA))
+    }
+    const abrirPortada = botonAbrir(portada, ["fs-abrir-portada"])
+    // Sin esto el botón se estira al alto de la columna y el fondo asoma bajo la imagen.
+    abrirPortada.valign = Gtk.Align.CENTER
+    caja.append(abrirPortada)
+
+    const columna = new Gtk.Box({
+      orientation: Gtk.Orientation.VERTICAL, cssClasses: ["fs-columna"], valign: Gtk.Align.CENTER, hexpand: true,
+    })
+
+    const cabecera = new Gtk.Box({ cssClasses: ["fs-cabecera"], spacing: 6 })
+    cabecera.append(etiqueta(e.reproduciendo ? "SONANDO" : "EN PAUSA", ["fi-eyebrow", ...(e.reproduciendo ? ["sonando"] : [])], SIN_RECORTE))
+    if (origen) cabecera.append(etiqueta(origen, ["fs-origen"], { maxWidthChars: 14 }))
+    cabecera.append(new Gtk.Box({ hexpand: true }))
     if (total > 1) {
-      const nav = new Gtk.Box({ cssClasses: ["fs-nav"], halign: Gtk.Align.CENTER })
-      const flecha = (glifo: string, tooltip: string, delta: 1 | -1) => {
-        const b = new Gtk.Button({ cssClasses: ["fs-cambiar"], tooltipText: tooltip })
+      const nav = new Gtk.Box({ cssClasses: ["fs-nav"], valign: Gtk.Align.CENTER })
+      const flecha = (glifo: string, delta: 1 | -1) => {
+        const b = new Gtk.Button({ cssClasses: ["fs-cambiar"] })
         b.set_child(new Gtk.Label({ label: glifo }))
         b.connect("clicked", () => paso(delta))
         return b
       }
-      nav.append(flecha("󰅁", "Reproductor anterior", -1))
+      nav.append(flecha("󰅁", -1))
       nav.append(etiqueta(`${indice + 1}/${total}`, ["fs-cuenta"], SIN_RECORTE))
-      nav.append(flecha("󰅂", "Reproductor siguiente", 1))
-      derecha.append(nav)
+      nav.append(flecha("󰅂", 1))
+      cabecera.append(nav)
+    }
+    // Dónde suena, en el extremo derecho de la cabecera, tras el paginador.
+    const disp = describirDispositivo(e)
+    if (disp) {
+      const chip = new Gtk.Box({ cssClasses: ["fs-dispositivo", ...(disp.local ? [] : ["externo"])], spacing: 3 })
+      chip.append(new Gtk.Label({ label: disp.glifo, cssClasses: ["fs-dispositivo-glifo"] }))
+      chip.append(etiqueta(disp.nombre, ["fs-dispositivo-nombre"], { maxWidthChars: 16 }))
+      cabecera.append(chip)
+    }
+    columna.append(cabecera)
+
+    const textos = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL })
+    textos.append(etiqueta(e.titulo, ["fs-titulo"]))
+    if (e.artista) textos.append(etiqueta(e.artista, ["fs-artista"]))
+    columna.append(botonAbrir(textos, ["fs-abrir-texto"]))
+
+    // Un directo (o un reproductor sin duración) no tiene progreso que enseñar.
+    if (prDuracion) {
+      columna.append(filaProgreso)
+      actualizarTiempo()
     }
 
-    const controles = new Gtk.Box({ spacing: 2, valign: Gtk.Align.CENTER })
-    controles.append(botonControl("media-skip-backward-symbolic", "Anterior", !!r.can_go_previous, () => { try { r.previous() } catch (_) {} }))
+    const filaControles = new Gtk.Box({ cssClasses: ["fs-fila-controles"], spacing: 14 })
+    const controles = new Gtk.Box({ spacing: 4, valign: Gtk.Align.CENTER })
+    controles.append(botonControl("media-skip-backward-symbolic", !!r.can_go_previous, () => { try { r.previous() } catch (_) {} }))
     controles.append(botonControl(
       e.reproduciendo ? "media-playback-pause-symbolic" : "media-playback-start-symbolic",
-      e.reproduciendo ? "Pausa" : "Reproducir", !!r.can_control,
+      !!r.can_control,
       () => { try { r.play_pause() } catch (_) {} }, ["principal"],
     ))
-    controles.append(botonControl("media-skip-forward-symbolic", "Siguiente", !!r.can_go_next, () => { try { r.next() } catch (_) {} }))
-    derecha.append(controles)
-    derecha.append(filaVolumen)
-    caja.append(derecha)
+    controles.append(botonControl("media-skip-forward-symbolic", !!r.can_go_next, () => { try { r.next() } catch (_) {} }))
+    filaControles.append(controles)
+    filaControles.append(filaVolumen)
+    columna.append(filaControles)
+    caja.append(columna)
   }
 
   // `revisionMultimedia` sube en cada cambio de un reproductor (pista, estado,
   // carátula resuelta) salvo la posición, que es lo único que cambia por segundo.
-  return conReconstruccionPerezosa(tarjeta, reconstruir, [reproductoresMultimedia, revisionMultimedia])
+  // `connectSpotify`: llega la respuesta de la Web API con el dispositivo.
+  return conReconstruccionPerezosa(tarjeta, reconstruir, [reproductoresMultimedia, revisionMultimedia, connectSpotify])
 }
 
 // ── Carrusel ──────────────────────────────────────────────────────────────────
@@ -1204,8 +1277,6 @@ function Carrusel(paginas: PaginaCarrusel[]): Gtk.Widget {
   cabecera.append(accion)
   cabecera.append(puntos)
   raiz.append(cabecera)
-  const hoverCabecera = new Gtk.EventControllerMotion()
-  cabecera.add_controller(hoverCabecera)
 
   const pila = new Gtk.Stack({ vexpand: true })
   pila.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
@@ -1278,12 +1349,17 @@ function Carrusel(paginas: PaginaCarrusel[]): Gtk.Widget {
     ejeTouchpad = null
   })
   rueda.connect("scroll", (controlador, dx, dy) => {
-    // Consultar el evento original: DISCRETE convierte también el touchpad en
-    // pasos de rueda en el controlador. Fuera de la cabecera, el ratón debe
-    // seguir desplazando la lista sin saltar de página al alcanzar un borde.
+    // La rueda del ratón cambia de página en TODA la tarjeta, no solo sobre la
+    // cabecera. Antes exigía `contains_pointer()` de un controlador de movimiento
+    // puesto en la cabecera (una franja de 18 px): sobre las filas de «Reciente»,
+    // que es casi toda la tarjeta, la rueda no hacía nada, y de ahí el «a veces
+    // funciona». Una página que se desplaza («Abiertas») se queda ella la rueda
+    // mientras tenga lista que mover, bordes incluidos (ver `PaginaAbiertas`), así
+    // que esto no la hace saltar de página al llegar al final.
+    // Se consulta el evento original porque DISCRETE convierte también el
+    // touchpad en pasos de rueda en el controlador.
     const evento = controlador.get_current_event() as Gdk.ScrollEvent | null
     const unidad = evento?.get_unit()
-    if (unidad === Gdk.ScrollUnit.WHEEL && !hoverCabecera.contains_pointer()) return false
     let d = Math.abs(dx) > Math.abs(dy) ? dx : dy
     if (evento && unidad === Gdk.ScrollUnit.SURFACE) {
       // Fijar el eje por gesto: alternarlo entre eventos de una diagonal puede
@@ -1360,12 +1436,16 @@ function conReconstruccionPerezosa<W extends Gtk.Widget>(
 
 export function FranjaInicio() {
   // Piso de arriba: lo que pasa ahora. Fila homogénea: con una sola tarjeta
-  // visible, esa ocupa el ancho entero (las ocultas no cuentan).
+  // visible, esa ocupa el ancho entero (las ocultas no cuentan). «Sonando» es
+  // la excepción: nunca pasa de la mitad, y si va sola el resto es un `hueco`
+  // vacío (sitio reservado para lo que se añada a su lado).
   const pisoAhora = new Gtk.Box({ cssClasses: ["fi-piso-ahora"], spacing: 8, homogeneous: true })
   const sonando = TarjetaSonando()
   const jugando = TarjetaJugando()
+  const hueco = new Gtk.Box({ canTarget: false, canFocus: false })
   pisoAhora.append(sonando)
   pisoAhora.append(jugando)
+  pisoAhora.append(hueco)
 
   const pisoTema = new Gtk.Box({ cssClasses: ["fi-franja"], spacing: 8, homogeneous: true })
   pisoTema.append(TemaActual())
@@ -1406,6 +1486,7 @@ export function FranjaInicio() {
   const sincronizarPisos = () => {
     sonando.visible = hayReproductor()
     jugando.visible = hayJuegos()
+    hueco.visible = sonando.visible && !jugando.visible
     cajaAhora.visible = hayPisoAhora()
     limite.queue_resize()
   }

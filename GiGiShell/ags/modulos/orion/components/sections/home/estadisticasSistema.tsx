@@ -1,4 +1,4 @@
-// Franja fija de métricas (CPU / iGPU / RAM / GPU·NVIDIA) al pie de la
+// Franja fija de métricas (CPU / iGPU / RAM / GPU dedicada / VRAM) al pie de la
 // sección Inicio de Orion. Vive en su propio archivo porque el sondeo y el
 // widget no comparten nada con la rejilla de apps favoritas de `favoritosFlow.tsx`
 // más allá de montarse en la misma sección — ver `../HomeSection.tsx`.
@@ -12,19 +12,24 @@ import GObject from "gi://GObject"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import { orionVisible, activeSection } from "../../../state"
+import {
+  repartirGpus, lectorDe, estaEnUso, usoDesdeReposo, formatearVram, sufijoFabricante,
+  type GpuDetectada,
+} from "../../../data/gpus.modelo"
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
 const [cpuPct,     setCpuPct]     = createState(0)
 const [ramUsed,    setRamUsed]    = createState("0.0")
 const [ramPct,     setRamPct]     = createState(0)
-// iGPU Intel
-const [iGpu,       setIGpu]       = createState({ pct: 0, freq: 0, max: 1300 })
-// NVIDIA dGPU (visible siempre que haya una; dormida pinta 0 %, ver updateNvidia)
-const [nGpuActive, setNGpuActive] = createState(false)
-const [nGpuPct,    setNGpuPct]    = createState(0)
-const [nVramUsed,  setNVramUsed]  = createState("0M")
-const [nVramPct,   setNVramPct]   = createState(0)
+// GPUs: la integrada y la dedicada, cada una VISIBLE solo si existe y está en uso
+// (una suspendida por runtime PM no se enseña ni se lee; ver `actualizarDedicada`).
+type EstadoGpu = { visible: boolean; pct: number; texto: string }
+const GPU_OCULTA: EstadoGpu = { visible: false, pct: 0, texto: "" }
+const [iGpu,       setIGpu]       = createState<EstadoGpu>(GPU_OCULTA)
+const [dGpu,       setDGpu]       = createState<EstadoGpu>(GPU_OCULTA)
+const [vram,       setVram]       = createState<EstadoGpu>(GPU_OCULTA)
+const [tituloDGpu, setTituloDGpu] = createState("GPU")
 
 export const ALTURA_FRANJA_SISTEMA = 58
 
@@ -64,117 +69,165 @@ function updateRam() {
   } catch (_) {}
 }
 
-// ── iGPU Intel via RC6 residency delta ───────────────────────────────────────
-// RC6 is a sleep state: the more time in RC6 → more idle
-// delta_rc6_ms / 1000ms = fraction of time idle → GPU usage = 100 - that
+// ── GPUs (integrada y dedicada, de cualquier fabricante) ─────────────────────
+// Se detectan por sysfs (clase PCI 0x03 de `/sys/bus/pci/devices`, sin `lspci`,
+// que despierta una GPU en D3cold) al empezar cada sondeo, y se clasifican con
+// `data/gpus.modelo.ts`. Antes había una iGPU Intel en `card2` (luego la primera
+// `cardN` con RC6) y una NVIDIA, y nada más: con una AMD dedicada la tarjeta
+// «iGPU» se quedaba en 0 % y la dedicada no salía nunca.
+//
+// REGLA DE NO DESPERTAR: antes de leer nada que dependa del aparato se mira
+// `power/runtime_status` del dispositivo PCI, que no lo toca. Suspendida, la tarjeta
+// se oculta y no se lee: `nvidia-smi` la sacaría de D3cold siempre, y
+// `gpu_busy_percent` de amdgpu también en kernels anteriores a su
+// `pm_runtime_get_if_active`. Lo que sí se lee siempre (clase, fabricante, enlace
+// del driver, `mem_info_vram_total`) son datos en caché del kernel.
 
-// Nodo DRM de la iGPU, resuelto una vez (`null`: no hay i915 con RC6 y no se
-// vuelve a buscar). Antes era un `card2` fijo: el número de `cardN` depende del
-// orden en que cargan los drivers y cambia entre máquinas (y entre reinicios en
-// una híbrida), así que en un portátil donde la Intel es `card1` la tarjeta se
-// quedaba en 0 % sin dar ningún error. Se identifica por lo que se va a leer:
-// la primera `cardN` con `gt/gt0/rc6_residency_ms`, que solo expone i915.
-let rutaIGpu: string | null | undefined
-
-function buscarIGpu(): string | null {
-  if (rutaIGpu !== undefined) return rutaIGpu
-  rutaIGpu = null
-  try {
-    const nombres: string[] = []
-    const dir = GLib.Dir.open("/sys/class/drm", 0)
-    for (let n = dir.read_name(); n !== null; n = dir.read_name()) {
-      if (/^card\d+$/.test(n)) nombres.push(n)
-    }
-    dir.close()
-    nombres.sort((a, b) => parseInt(a.slice(4)) - parseInt(b.slice(4)))
-    rutaIGpu = nombres
-      .map(n => `/sys/class/drm/${n}`)
-      .find(ruta => GLib.file_test(`${ruta}/gt/gt0/rc6_residency_ms`, GLib.FileTest.EXISTS)) ?? null
-  } catch (_) {}
-  return rutaIGpu
+interface GpuMedida extends GpuDetectada {
+  /** Para RC6 (i915) y gtidle (xe): última residencia en reposo y cuándo se leyó. */
+  prevReposo: number
+  prevInstante: number
 }
 
-let prevRc6 = -1
+let gpuIntegrada: GpuMedida | null = null
+let gpuDedicada: GpuMedida | null = null
 
-function updateIGpu() {
-  const tarjeta = buscarIGpu()
-  if (!tarjeta) return
-  try {
-    const curFreq  = parseInt(readFile(`${tarjeta}/gt_cur_freq_mhz`).trim())
-    const maxFreq  = parseInt(readFile(`${tarjeta}/gt_max_freq_mhz`).trim())
-    const rc6Ms    = parseInt(readFile(`${tarjeta}/gt/gt0/rc6_residency_ms`).trim())
-
-    let pct = 0
-    if (prevRc6 >= 0) {
-      const deltaRc6 = rc6Ms - prevRc6
-      pct = Math.max(0, Math.min(100, Math.round(100 - (deltaRc6 / 10))))
-    }
-    prevRc6 = rc6Ms
-
-    setIGpu({ pct, freq: curFreq, max: maxFreq })
-  } catch (_) {}
+function leerTexto(ruta: string): string | null {
+  try { return readFile(ruta).trim() } catch (_) { return null }
 }
 
-// ── NVIDIA dGPU (PRIME) ───────────────────────────────────────────────────────
+function nombreEnlace(ruta: string): string {
+  try { return GLib.path_get_basename(GLib.file_read_link(ruta)) } catch (_) { return "" }
+}
 
-// Ruta sysfs de la dGPU, resuelta una vez (`null`: no hay NVIDIA y nunca se
-// lanza nvidia-smi). Por sysfs y no con lspci, que despierta una GPU en D3cold.
-let rutaNvidia: string | null | undefined
-
-function buscarNvidia(): string | null {
-  if (rutaNvidia !== undefined) return rutaNvidia
-  rutaNvidia = null
+function detectarGpus(): GpuDetectada[] {
+  const lista: GpuDetectada[] = []
   try {
     const dir = GLib.Dir.open("/sys/bus/pci/devices", 0)
     for (let n = dir.read_name(); n !== null; n = dir.read_name()) {
       const ruta = `/sys/bus/pci/devices/${n}`
-      try {
-        if (readFile(`${ruta}/vendor`).trim() === "0x10de" && readFile(`${ruta}/class`).startsWith("0x03")) {
-          rutaNvidia = ruta
-          break
-        }
-      } catch (_) {}
+      if (!(leerTexto(`${ruta}/class`) ?? "").startsWith("0x03")) continue
+      const driver = nombreEnlace(`${ruta}/driver`)
+      const vram = driver === "amdgpu" ? Number.parseInt(leerTexto(`${ruta}/mem_info_vram_total`) ?? "", 10) : NaN
+      lista.push({
+        ruta, pci: n, vendor: leerTexto(`${ruta}/vendor`) ?? "", driver,
+        vramTotal: Number.isFinite(vram) ? vram : null,
+      })
     }
     dir.close()
   } catch (_) {}
-  return rutaNvidia
+  return lista.sort((a, b) => a.pci.localeCompare(b.pci))
 }
 
-// Leer runtime_status no despierta la GPU; nvidia-smi sí, y cada 2 s la tendría
-// encendida mientras Inicio esté abierto.
-function nvidiaDormida(ruta: string): boolean {
-  try { return readFile(`${ruta}/power/runtime_status`).trim() === "suspended" } catch (_) { return false }
-}
-
-// Con NVIDIA presente las tarjetas se ven siempre. Dormida = sin uso: se pinta
-// 0 % sin preguntar a nvidia-smi, que la sacaría de D3cold para decir lo mismo.
-// Solo se ocultan si no hay NVIDIA o si nvidia-smi falla (driver ausente o roto).
-async function updateNvidia() {
-  const ruta = buscarNvidia()
-  if (!ruta) {
-    setNGpuActive(false)
-    return
-  }
-  if (nvidiaDormida(ruta)) {
-    setNGpuActive(true)
-    setNGpuPct(0)
-    setNVramUsed("0M")
-    setNVramPct(0)
-    return
-  }
+/** La `cardN` DRM del dispositivo (i915 publica ahí RC6 y la frecuencia). */
+function tarjetaDrm(g: GpuDetectada): string | null {
   try {
-    const out = await execAsync([
-      "nvidia-smi", "-i", ruta.slice(ruta.lastIndexOf("/") + 1),
-      "--query-gpu=utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits",
-    ])
-    const [gpu, vramMb, vramTotal] = out.trim().split(", ").map(s => parseFloat(s.trim()))
-    if (![gpu, vramMb, vramTotal].every(Number.isFinite)) throw new Error(out)
-    setNGpuActive(true)
-    setNGpuPct(Math.round(gpu))
-    setNVramUsed(vramMb >= 1024 ? `${(vramMb / 1024).toFixed(1)}G` : `${Math.round(vramMb)}M`)
-    setNVramPct(Math.round((vramMb / vramTotal) * 100))
-  } catch (_) {
-    setNGpuActive(false)
+    const dir = GLib.Dir.open(`${g.ruta}/drm`, 0)
+    let tarjeta: string | null = null
+    for (let n = dir.read_name(); n !== null; n = dir.read_name()) {
+      if (/^card\d+$/.test(n)) { tarjeta = `${g.ruta}/drm/${n}`; break }
+    }
+    dir.close()
+    return tarjeta
+  } catch (_) { return null }
+}
+
+function redetectarGpus() {
+  const { integrada, dedicada } = repartirGpus(detectarGpus())
+  const medir = (g: GpuDetectada | null): GpuMedida | null => g ? { ...g, prevReposo: -1, prevInstante: 0 } : null
+  gpuIntegrada = medir(integrada)
+  gpuDedicada = medir(dedicada)
+  const sufijo = dedicada ? sufijoFabricante(dedicada.vendor) : ""
+  setTituloDGpu(sufijo ? `GPU·${sufijo}` : "GPU")
+}
+
+/** Uso por residencia en reposo (i915: RC6; xe: gtidle). `null` si no se pudo leer. */
+function usoPorReposo(g: GpuMedida, rutaReposo: string): number | null {
+  const reposo = Number.parseInt(leerTexto(rutaReposo) ?? "", 10)
+  if (!Number.isFinite(reposo)) return null
+  const ahora = GLib.get_monotonic_time() / 1000
+  const pct = usoDesdeReposo(reposo, g.prevReposo, ahora - g.prevInstante)
+  g.prevReposo = reposo
+  g.prevInstante = ahora
+  return pct
+}
+
+/** Lectura síncrona de sysfs (amdgpu, i915, xe). `null`: no hay lectura válida. */
+function leerUsoSysfs(g: GpuMedida): { pct: number; mhz: number | null } | null {
+  switch (lectorDe(g)) {
+    case "amdgpu": {
+      const pct = Number.parseInt(leerTexto(`${g.ruta}/gpu_busy_percent`) ?? "", 10)
+      return Number.isFinite(pct) ? { pct, mhz: null } : null
+    }
+    case "i915": {
+      const card = tarjetaDrm(g)
+      if (!card) return null
+      const pct = usoPorReposo(g, `${card}/gt/gt0/rc6_residency_ms`)
+      const mhz = Number.parseInt(leerTexto(`${card}/gt_cur_freq_mhz`) ?? "", 10)
+      return pct === null ? null : { pct, mhz: Number.isFinite(mhz) ? mhz : null }
+    }
+    case "xe": {
+      const pct = usoPorReposo(g, `${g.ruta}/tile0/gt0/gtidle/idle_residency_ms`)
+      const mhz = Number.parseInt(leerTexto(`${g.ruta}/tile0/gt0/freq0/cur_freq`) ?? "", 10)
+      return pct === null ? null : { pct, mhz: Number.isFinite(mhz) ? mhz : null }
+    }
+    default:
+      return null
+  }
+}
+
+function enUso(g: GpuMedida): boolean {
+  return estaEnUso(leerTexto(`${g.ruta}/power/runtime_status`))
+}
+
+function actualizarIntegrada() {
+  const g = gpuIntegrada
+  if (!g || !enUso(g)) {
+    // Al volver a estar en uso, el primer delta sería sobre todo el rato dormida.
+    if (g) g.prevReposo = -1
+    setIGpu(GPU_OCULTA)
+    return
+  }
+  const uso = lectorDe(g) === "nvidia-smi" ? null : leerUsoSysfs(g)
+  if (!uso) { setIGpu(GPU_OCULTA); return }
+  setIGpu({ visible: true, pct: uso.pct, texto: uso.mhz !== null ? `${uso.pct}%·${uso.mhz}M` : `${uso.pct}%` })
+}
+
+async function actualizarDedicada(conNvidiaSmi: boolean) {
+  const g = gpuDedicada
+  if (!g || !enUso(g)) {
+    if (g) g.prevReposo = -1
+    setDGpu(GPU_OCULTA)
+    setVram(GPU_OCULTA)
+    return
+  }
+  if (lectorDe(g) === "nvidia-smi") {
+    // nvidia-smi es un proceso entero: va a un tic de cada dos (ver `tick`).
+    if (!conNvidiaSmi) return
+    try {
+      const out = await execAsync([
+        "nvidia-smi", "-i", g.pci,
+        "--query-gpu=utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits",
+      ])
+      const [pct, usadaMb, totalMb] = out.trim().split(", ").map(s => parseFloat(s.trim()))
+      if (![pct, usadaMb, totalMb].every(Number.isFinite)) throw new Error(out)
+      setDGpu({ visible: true, pct: Math.round(pct), texto: `${Math.round(pct)}%` })
+      setVram({ visible: true, pct: Math.round((usadaMb / totalMb) * 100), texto: formatearVram(usadaMb) })
+    } catch (_) {
+      // Driver ausente o roto: sin dato que enseñar.
+      setDGpu(GPU_OCULTA)
+      setVram(GPU_OCULTA)
+    }
+    return
+  }
+  const uso = leerUsoSysfs(g)
+  if (!uso) { setDGpu(GPU_OCULTA); setVram(GPU_OCULTA); return }
+  setDGpu({ visible: true, pct: uso.pct, texto: `${uso.pct}%` })
+  const usada = Number.parseInt(leerTexto(`${g.ruta}/mem_info_vram_used`) ?? "", 10)
+  if (lectorDe(g) === "amdgpu" && Number.isFinite(usada) && g.vramTotal) {
+    setVram({ visible: true, pct: Math.round((usada / g.vramTotal) * 100), texto: formatearVram(usada / 1024 ** 2) })
+  } else {
+    setVram(GPU_OCULTA)
   }
 }
 
@@ -186,9 +239,9 @@ async function updateNvidia() {
 
 let _sondeando = false
 
-// CPU/RAM/iGPU son lecturas de sysfs (micras); nvidia-smi es un spawn de
-// proceso real (~lo más caro de este módulo con diferencia). Van a tics
-// distintos: CPU/RAM/iGPU cada 1000ms para que la franja se sienta fluida,
+// CPU/RAM y las GPUs por sysfs son lecturas de micras; nvidia-smi es un spawn
+// de proceso real (~lo más caro de este módulo con diferencia). Van a tics
+// distintos: lo de sysfs cada 1000ms para que la franja se sienta fluida,
 // nvidia-smi cada 2000ms (mitad de spawns) porque un uso de dGPU no cambia
 // tan rápido como para necesitar la misma cadencia.
 let _nvidiaTick = false
@@ -196,9 +249,9 @@ let _nvidiaTick = false
 function tick() {
   updateCpu()
   updateRam()
-  updateIGpu()
+  actualizarIntegrada()
   _nvidiaTick = !_nvidiaTick
-  if (_nvidiaTick) updateNvidia()
+  void actualizarDedicada(_nvidiaTick)
 }
 
 function pollShouldRun(): boolean {
@@ -216,7 +269,9 @@ function startPolling() {
   // muestre un pico falso calculado sobre todo el tiempo que estuvo cerrado.
   prevTotal = 0
   prevIdle = 0
-  prevRc6 = -1
+  // Cada apertura vuelve a mirar qué GPUs hay (y pone a cero sus deltas): una
+  // NVIDIA tras un MUX puede aparecer o irse del bus entre sesiones de Orion.
+  redetectarGpus()
   _nvidiaTick = false  // el tick inmediato de abajo lo pone a true → nvidia-smi también refresca al abrir
   tick()  // refresco inmediato para no mostrar datos rancios al abrir
   _sondeando = true
@@ -237,14 +292,17 @@ activeSection.subscribe(syncPolling)
 // Pie de métricas fijo: Orion lo monta fuera del viewport desplazable y sólo
 // aparece en Inicio, donde también vive el polling que alimenta estos datos.
 interface TarjetaMetricaProps {
-  titulo: string
+  titulo: string | Accessor<string>
   valor: Accessor<string>
   progreso: Accessor<number>
   color: string
   visible?: Accessor<boolean>
 }
 
-const ANCHO_TARJETA_METRICA = 120
+// La tarjeta NO pide ancho: se reparte el que le da la franja (el de Orion, fijo).
+// Con un mínimo propio (antes 120 px) cada GPU que aparecía acercaba la fila al
+// borde de la layer y, pasado el límite, la ensanchaba — y la layer no vuelve a
+// encogerse sola. Las métricas se adaptan a Orion, nunca al revés.
 const ContenedorTarjetaMetrica = GObject.registerClass(
   class ContenedorTarjetaMetrica extends Gtk.Widget {
     private contenido: Gtk.Widget | null = null
@@ -257,7 +315,7 @@ const ContenedorTarjetaMetrica = GObject.registerClass(
 
     vfunc_measure(orientation: Gtk.Orientation, _forSize: number) {
       if (orientation === Gtk.Orientation.HORIZONTAL) {
-        return [ANCHO_TARJETA_METRICA, ANCHO_TARJETA_METRICA, -1, -1]
+        return [0, 0, -1, -1]
       }
       return this.contenido?.measure(Gtk.Orientation.VERTICAL, -1) ?? [0, 0, -1, -1]
     }
@@ -332,9 +390,10 @@ export function SystemStats() {
   }), 0, 0, 1, 1)
   grid.attach(TarjetaMetrica({
     titulo: "iGPU",
-    valor: iGpu(valor => `${valor.pct}%·${valor.freq}M`),
-    progreso: iGpu(valor => valor.pct / 100),
+    valor: iGpu(g => g.texto),
+    progreso: iGpu(g => g.pct / 100),
     color: "sf-pink",
+    visible: iGpu(g => g.visible),
   }), 1, 0, 1, 1)
   grid.attach(TarjetaMetrica({
     titulo: "RAM",
@@ -343,18 +402,18 @@ export function SystemStats() {
     color: "sf-teal",
   }), 2, 0, 1, 1)
   grid.attach(TarjetaMetrica({
-    titulo: "GPU·NV",
-    valor: nGpuPct(valor => `${valor}%`),
-    progreso: nGpuPct(valor => valor / 100),
+    titulo: tituloDGpu,
+    valor: dGpu(g => g.texto),
+    progreso: dGpu(g => g.pct / 100),
     color: "sf-pink",
-    visible: nGpuActive(valor => valor),
+    visible: dGpu(g => g.visible),
   }), 3, 0, 1, 1)
   grid.attach(TarjetaMetrica({
-    titulo: "VRAM·NV",
-    valor: nVramUsed(valor => valor),
-    progreso: nVramPct(valor => valor / 100),
+    titulo: "VRAM",
+    valor: vram(g => g.texto),
+    progreso: vram(g => g.pct / 100),
     color: "sf-amber",
-    visible: nGpuActive(valor => valor),
+    visible: vram(g => g.visible),
   }), 4, 0, 1, 1)
 
   return (

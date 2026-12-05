@@ -71,10 +71,9 @@ window.qs-window > box,
 
 .qs-bar-connector {
   background-color: transparent;
-  @include curva-con-borde($qs-bg, 0% 100%);
+  @include curva-con-borde($qs-bg, derecha);
   min-width: 18px;
   min-height: 18px;
-  transform: translateX(1px);
 }
 
 .qs-panel {
@@ -127,6 +126,12 @@ window.qs-window > box,
   color: $qs-text;
   font-family: $font-icon;
   margin: 0;
+}
+
+// Segundos puestos o quitados con el clic derecho: vale solo con el panel abierto, y el color
+// avisa de que no es lo fijado en Ajustes (mismo criterio que `.clock-crono` en la barra).
+.qs-clock.temporal {
+  color: $violet;
 }
 
 .qs-date {
@@ -404,6 +409,19 @@ window.qs-window > box,
     color: $white;
     -gtk-icon-size: 14px;
     -gtk-icon-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
+  }
+
+  // Dónde suena: glifo del aparato + nombre (`.qs-media-source`), tras la app.
+  .qs-media-dispositivo {
+    margin-left: 4px;
+  }
+
+  .qs-media-dispositivo-glifo {
+    color: $white;
+    font-family: $font-icon;
+    font-size: 10px;
+    margin-bottom: 4px;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
   }
 
   .qs-media-app-glyph {
@@ -1336,6 +1354,8 @@ button.qs-user-settings-btn {
   }
 }
 
+// Lista de sección (`ListaDesplazableQs`): el alto es solo un SUELO. Crece con
+// el contenido hasta su `maxContentHeight` y a partir de ahí desplaza.
 .qs-wifi-list-scroll {
   min-height: 180px;
 
@@ -1529,9 +1549,20 @@ button.qs-user-settings-btn {
   color: rgba(255, 255, 255, 0.5);
 }
 
-.qs-bt-empty-label {
+// Texto en blanco en lugar de una lista (`AvisoListaQs`): Wi-Fi o Bluetooth
+// desactivados, sin dispositivos, Ethernet sin Wi-Fi.
+.qs-aviso-lista {
   opacity: 0.5;
   margin-top: 20px;
+  padding: 0 12px;
+}
+
+// Conexión Ethernet en la lista de redes: la píldora de la red conectada, sin
+// barras de señal ni candado; el glifo del cable ocupa el hueco de las barras.
+.qs-wifi-item.qs-ethernet-item .qs-ethernet-icon {
+  font-family: $font-icon;
+  font-size: 14px;
+  color: acento-cian();
 }
 
 .qs-bt-unsupported {

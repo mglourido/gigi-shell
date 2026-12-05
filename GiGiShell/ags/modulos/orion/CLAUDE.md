@@ -131,7 +131,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 
   **La franja de Inicio (`components/sections/home/franjaInicio.tsx`) va en dos pisos**, fuera del
   viewport como las métricas: arriba **Sonando** y **Jugando ahora** (tarjetas separadas, el piso solo
-  existe si hay reproductor o juego; con una sola tarjeta, esa ocupa el ancho entero) y abajo **Tema
+  existe si hay reproductor o juego; **Jugando ahora** sola ocupa el ancho entero, pero **Sonando**
+  nunca pasa de la mitad: si va sola, la otra mitad es un `hueco` vacío reservado) y abajo **Tema
   actual** + el carrusel (hoy solo **Reciente**). Lo que no se deduce del código:
   - **Todo tiene TAMAÑO FIJO, y no es estética.** Las filas son homogéneas (cada mitad pide el
     natural de la más ancha) y una `Gtk.Picture` pide de natural el tamaño de su textura aunque tenga
@@ -156,6 +157,47 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     PROCESO (`/proc/<pid>/stat`), no desde que AGS vio la ventana: si no, reiniciar el shell pondría
     a cero una partida de dos horas. **Sonando** sale del servicio MPRIS compartido y se muestra
     también en pausa: ocultarlo al pausar lo haría desaparecer bajo el cursor.
+  - **Sonando (issue #330) es carátula + UNA columna**: cabecera (estado · app · dónde suena, y
+    ‹1/N› a la derecha), título, artista, progreso y, debajo, controles con el volumen en la misma
+    fila. Antes iba texto a la izquierda y controles a la derecha, y con la tarjeta a todo el ancho
+    quedaba un hueco enorme en medio. El piso de arriba mide 96 px por esa columna (~81 px); la
+    caja del piso **recorta** lo que sobresalga, así que si se añade una fila hay que subir
+    `ALTO_PISO_AHORA`. El deslizador de volumen **rellena el hueco que dejan los controles** (mínimo
+    50 px): la tarjeta nunca pasa de la mitad (≈212 px de columna), así que no se va lejos de ellos.
+  - **El ancho de Orion es fijo (660 px de panel; la layer mide 1150 con reservas y curvas) y las
+    métricas de `estadisticasSistema.tsx` se ADAPTAN a él.** `ContenedorTarjetaMetrica` mide 0 de
+    ancho mínimo y natural: con los 120 px fijos de antes, cada GPU que aparecía acercaba la fila al
+    límite y la layer, que no vuelve a encogerse sola, podía ensancharse. Las tarjetas visibles se
+    reparten el ancho; las ocultas (GPU suspendida o inexistente) no cuentan.
+  - **Un solo acento por tarjeta: el de la carátula, como variable CSS `--fs-acento`.** La barra de
+    progreso iba con la carátula y el play y el volumen con el acento del tema, y no casaban. La
+    tarjeta lleva un `Gtk.CssProvider` propio (`* { --fs-acento: rgb(…) }`) que solo se recarga
+    si el color cambia; los hijos **heredan** la variable y `orion.scss` la usa con el acento del
+    tema de respaldo (`var(--fs-acento, …)`). No es un `css=` por widget: esas reglas van con dos
+    clases (`.Orion .fs-control.principal`) y le ganarían por especificidad al proveedor inline.
+  - **Dónde suena** sale de `servicios/multimedia/dispositivoActual.ts` (regla en
+    `servicios/multimedia/CLAUDE.md`). La tarjeta lo pide (`pedirDispositivo`) solo con Orion
+    abierto **y en Inicio**, y `connectSpotify` está entre las fuentes de su reconstrucción.
+  - **La rueda del ratón cambia de página del carrusel en TODA la tarjeta.** Antes solo sobre la
+    cabecera (`contains_pointer()` de un controlador de movimiento en una franja de 18 px): sobre
+    las filas de «Reciente», casi toda la tarjeta, no hacía nada, y por eso «a veces» funcionaba.
+    La página que se desplaza («Abiertas») se queda la rueda del ratón mientras su lista no quepa,
+    **bordes incluidos**, para no saltar de página a quien solo bajaba por la lista; el touchpad sí
+    sale por los bordes. Una página desplazable nueva debe hacer lo mismo.
+
+  **Métricas de Inicio (`components/sections/home/estadisticasSistema.tsx` + `data/gpus.modelo.ts`,
+  puro y con test): GPU integrada y dedicada, de cualquier fabricante, cada una solo si existe y
+  está EN USO.** Antes había una iGPU Intel (RC6 de i915) y una NVIDIA y nada más: en un sobremesa
+  con una AMD dedicada la tarjeta «iGPU» se quedaba en 0 % y la dedicada no salía nunca. Ahora se
+  recorren los dispositivos PCI de clase `0x03` (sysfs, **nunca `lspci`**, que despierta una GPU en
+  D3cold) al empezar cada sondeo y se clasifican por fabricante y driver (`clasificar`: una AMD es
+  la dedicada junto a una Intel y la integrada junto a una NVIDIA; entre dos AMD decide la VRAM).
+  Uso: `gpu_busy_percent` + `mem_info_vram_*` (amdgpu), delta de RC6 (i915) o de `gtidle` (xe),
+  `nvidia-smi` (un tic de cada dos). **Regla de no despertar**: antes de leer nada del aparato se
+  mira `power/runtime_status` del dispositivo PCI, que no lo toca; `suspended` = ni se lee ni se
+  muestra (`nvidia-smi` la sacaría de D3cold siempre, y `gpu_busy_percent` en kernels sin
+  `pm_runtime_get_if_active`). Antes una NVIDIA dormida se pintaba a 0 %; la decisión del usuario
+  es ocultarla.
 
   **La sección Temas (`components/sections/RiceSection.tsx` + `sections/rice/`) gestiona franjas
   horarias y grupos de fondos.** Cuatro vistas en un `Gtk.Stack` (rejilla, franjas, grupo, fondo).

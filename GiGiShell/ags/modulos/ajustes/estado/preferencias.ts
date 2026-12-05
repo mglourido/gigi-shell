@@ -504,6 +504,15 @@ export type TimeFormat = "24h" | "12h"
 const [timeFormat, _setTimeFormat] = createState<TimeFormat>("24h")
 export { timeFormat }
 
+// Segundos en el reloj, uno por reloj y apagados por defecto (sin segundos, como antes). El de la
+// barra solo hace que ese reloj tickee a 1 Hz mientras la barra se ve; el de Quick Settings es el
+// valor de partida de cada apertura: el clic derecho sobre su reloj lo invierte solo hasta que el
+// panel se cierra (modulos/ajustes-rapidos/QuickSettings.tsx).
+const [relojBarraSegundos, _setRelojBarraSegundos] = createState(false)
+export { relojBarraSegundos }
+const [relojQsSegundos, _setRelojQsSegundos] = createState(false)
+export { relojQsSegundos }
+
 // Corrección global de color para daltonismo. Solo puede haber un shader de
 // pantalla activo en Hyprland, de modo que el propio tipo representa también la
 // exclusividad entre los tres modos. "ninguno" conserva la imagen original.
@@ -604,12 +613,17 @@ export { accionesEnergiaOcultas }
 // Formatea una hora según la preferencia. En 12h calculamos AM/PM a mano en vez
 // de usar %p: en locales como es_US.UTF-8 %p viene vacío y el reloj quedaría
 // ambiguo ("09:09 " sin sufijo). Así el formato es independiente del idioma.
-export function formatClock(dt: GLib.DateTime = GLib.DateTime.new_now_local(), fmt: TimeFormat = timeFormat.get()): string {
+export function formatClock(
+  dt: GLib.DateTime = GLib.DateTime.new_now_local(),
+  fmt: TimeFormat = timeFormat.get(),
+  segundos = false,
+): string {
+  const hhmm = segundos ? "%M:%S" : "%M"
   if (fmt === "12h") {
     const period = dt.get_hour() < 12 ? "AM" : "PM"
-    return `${dt.format("%I:%M") ?? ""} ${period}`
+    return `${dt.format(`%I:${hhmm}`) ?? ""} ${period}`
   }
-  return dt.format("%H:%M") ?? ""
+  return dt.format(`%H:${hhmm}`) ?? ""
 }
 
 // Normaliza una lista de clases: minúsculas, sin espacios sobrantes, sin vacíos
@@ -773,6 +787,8 @@ function load() {
     if (duracionValida(saved.popupDuracionSistemaMs)) _setPopupDuracionSistemaMs(saved.popupDuracionSistemaMs)
     if (duracionValida(saved.popupDuracionAccionesMs)) _setPopupDuracionAccionesMs(saved.popupDuracionAccionesMs)
     if (saved.timeFormat === "12h" || saved.timeFormat === "24h") _setTimeFormat(saved.timeFormat)
+    if (typeof saved.relojBarraSegundos === "boolean") _setRelojBarraSegundos(saved.relojBarraSegundos)
+    if (typeof saved.relojQsSegundos === "boolean") _setRelojQsSegundos(saved.relojQsSegundos)
     _setModoDaltonismo(normalizarModoDaltonismo(saved.modoDaltonismo))
     // Sin guarda de `typeof`: normalizar ya devuelve el valor de fábrica ante
     // cualquier cosa que no sea una acción conocida (ausente incluida).
@@ -864,6 +880,8 @@ function save() {
       popupDuracionSistemaMs: popupDuracionSistemaMs.get(),
       popupDuracionAccionesMs: popupDuracionAccionesMs.get(),
       timeFormat: timeFormat.get(),
+      relojBarraSegundos: relojBarraSegundos.get(),
+      relojQsSegundos: relojQsSegundos.get(),
       modoDaltonismo: modoDaltonismo.get(),
       botonApagado: botonApagado.get(),
       botonCuentaAtras: botonCuentaAtras.get(),
@@ -1233,6 +1251,16 @@ export function removeUpdatesWatch(nombre: string) {
 }
 export function setTimeFormat(fmt: TimeFormat) {
   _setTimeFormat(fmt)
+  save()
+}
+export function setRelojBarraSegundos(on: boolean) {
+  if (relojBarraSegundos.get() === on) return
+  _setRelojBarraSegundos(on)
+  save()
+}
+export function setRelojQsSegundos(on: boolean) {
+  if (relojQsSegundos.get() === on) return
+  _setRelojQsSegundos(on)
   save()
 }
 export function setModoDaltonismo(modo: ModoDaltonismo) {

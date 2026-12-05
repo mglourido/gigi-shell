@@ -6,7 +6,10 @@ import Interruptor from "../../../componentes/Interruptor"
 import { BotonAjustes, EntradaTextoAjustes, FilaAjuste, TarjetaAjustes, TextoInformativo, TituloAjuste } from "../componentes"
 import { createComputed, createState, For, onCleanup, With } from "ags"
 import { DisplaySelect } from "../../../servicios/pantalla/controls"
-import { timeFormat, setTimeFormat, type TimeFormat } from "../preferences"
+import {
+  timeFormat, setTimeFormat, type TimeFormat,
+  relojBarraSegundos, setRelojBarraSegundos, relojQsSegundos, setRelojQsSegundos,
+} from "../preferences"
 import {
   snapshot, prefs, busy, refresh,
   listLocales, listTimezones, applyLocale, applyTimezone, setNtp, setManualTime,
@@ -167,6 +170,12 @@ export default function SeccionFechaIdioma({ vista }: { vista: VistaFechaIdioma 
               current={timeFormat}
               onSelect={(v) => setTimeFormat(v as TimeFormat)}
             />
+          </FilaAjuste>
+          <FilaAjuste titulo={textos.fechaHora.segundosBarra.titulo} informacion={textos.fechaHora.segundosBarra.descripcion}>
+            <Interruptor activo={relojBarraSegundos} alAlternar={() => setRelojBarraSegundos(!relojBarraSegundos.get())} />
+          </FilaAjuste>
+          <FilaAjuste titulo={textos.fechaHora.segundosQs.titulo} informacion={textos.fechaHora.segundosQs.descripcion}>
+            <Interruptor activo={relojQsSegundos} alAlternar={() => setRelojQsSegundos(!relojQsSegundos.get())} />
           </FilaAjuste>
           <FilaAjuste titulo={textos.fechaHora.ntp.titulo} informacion={textos.fechaHora.ntp.descripcion}>
             <Interruptor activo={snapshot(s => s.ntp)} alAlternar={() => setNtp(!snapshot.get().ntp)} />
