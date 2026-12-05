@@ -917,6 +917,10 @@ function makeScale(
 
 // ── Section 1: Header ─────────────────────────────────────────────────────────
 
+// Una hora de dos cifras en las tres posiciones: la más ancha en 12 h (sin ceros a la izquierda,
+// «9:09:09» mide menos que «12:58:58»). Con ella se reserva el ancho del reloj de la cabecera.
+const HORA_MAS_ANCHA = GLib.DateTime.new_local(2000, 1, 1, 12, 58, 58)
+
 function QsHeader() {
   const notifd = AstalNotifd.get_default()
   // `null` = el reloj sigue el ajuste de Ajustes; booleano = lo ha invertido el clic derecho sobre
@@ -926,7 +930,6 @@ function QsHeader() {
   // recorrido de suscriptores que las suscripciones de abajo, y a una que corra antes le daría la caché
   // vieja. El derivado solo alimenta el tooltip.
   const segundosActivos = () => segundosForzados.get() ?? relojQsSegundos.get()
-  const segundosVisibles = createComputed([segundosForzados, relojQsSegundos], (f, ajuste) => f ?? ajuste)
   const [time, setTime] = createState(formatClock(undefined, undefined, segundosActivos()))
   const [date, setDate] = createState(obtenerFecha())
   const notifs = createBinding(notifd, "notifications")
@@ -974,16 +977,18 @@ function QsHeader() {
   return (
     <box cssClasses={["qs-header"]} spacing={0}>
       <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
-        {/* Clic DERECHO: añade o quita los segundos hasta que el panel se cierre. Sin la pista
-            nadie lo encontraría (un reloj no parece un botón): el tooltip dice qué hará el
-            clic y la hora se tiñe mientras la inversión está puesta. */}
+        {/* Clic DERECHO: añade o quita los segundos hasta que el panel se cierre. Sin tooltip ni
+            cambio de color, por decisión del usuario: la hora no avisa de que la inversión está
+            puesta. */}
+        {/* El ancho se reserva SIEMPRE como si hubiera segundos: la zona del clic derecho no cambia de
+            tamaño al activarlos o quitarlos. La fuente es monoespaciada, así que los caracteres de
+            la hora con segundos dan el ancho exacto (y con AM/PM, el formato 12 h también). */}
         <label
-          cssClasses={segundosForzados((f) => f === null ? ["qs-clock"] : ["qs-clock", "temporal"])}
+          cssClasses={["qs-clock"]}
           label={time}
           halign={Gtk.Align.START}
-          tooltipText={segundosVisibles((on) => on
-            ? "Clic derecho: quitar los segundos"
-            : "Clic derecho: mostrar los segundos")}
+          xalign={0}
+          widthChars={timeFormat((formato) => formatClock(HORA_MAS_ANCHA, formato, true).length)}
         >
           <Gtk.GestureClick
             button={3}
