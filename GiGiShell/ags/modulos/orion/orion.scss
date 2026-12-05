@@ -593,16 +593,6 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
     min-height: 4px;
     border-radius: 99px;
     background: rgba(255, 255, 255, 0.13);
-    // Marca del 100 %, dentro de la pista y en el medio del recorrido (el máximo es el 200 %).
-    // `background-image` DESPUÉS del `background` (el shorthand lo reinicia), con paradas duras
-    // en porcentaje y sin `calc()`: el CSS de GTK no es el del navegador. Queda bajo el relleno,
-    // así que se ve mientras el volumen no la pasa.
-    background-image: linear-gradient(
-      to right,
-      transparent 0%, transparent 49.2%,
-      rgba(255, 255, 255, 0.5) 49.2%, rgba(255, 255, 255, 0.5) 50.8%,
-      transparent 50.8%, transparent 100%
-    );
   }
   highlight { border-radius: 99px; background: var(--fs-acento, #{c.acento()}); }
   slider {
