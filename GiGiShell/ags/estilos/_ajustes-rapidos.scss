@@ -601,10 +601,6 @@ entry.qs-inline-number-input {
   font-size: 10px;
   color: $qs-text-dim;
   margin: 0;
-
-  &.is-silent {
-    opacity: 0.5;
-  }
 }
 
 .qs-stream-icon {
@@ -617,11 +613,6 @@ entry.qs-inline-number-input {
 // hueco de la imagen. Ver `servicios/multimedia/presentacionApps.ts`.
 .qs-stream-glifo {
   color: $violet;
-}
-
-.qs-audio-silent-icon {
-  opacity: 0.3;
-  font-size: 14px;
 }
 
 .qs-dropdown-header {
@@ -1553,14 +1544,22 @@ button.qs-user-settings-btn {
   }
 
   &.qs-audio-app-item {
-    padding: 5px 7px;
+    padding: 3px 7px;
 
     @include boton-silencio;
 
     scale.qs-slider {
       @include deslizador-audio;
-      margin: 9px 0 2px;
     }
+
+    // La separación con el nombre y el icono de la app va en la FILA entera, no en la barra: con
+    // el margen solo en la barra, el botón de silencio (centrado en la fila) quedaba pegado al
+    // icono de la app, porque la fila medía lo que el botón y el margen no lo empujaba.
+    .qs-audio-app-controles { margin: 6px 0 0; }
+
+    // Icono y nombre de la app, 3 px más abajo SIN mover nada más: `transform` no entra en el
+    // layout, así que ni el porcentaje ni la barra ni el alto de la fila cambian.
+    .qs-audio-app-nombre { transform: translateY(3px); }
 
     .qs-section-label { font-size: 11px; }
     .qs-section-pct { font-size: 11px; }

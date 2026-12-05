@@ -43,8 +43,11 @@ import { GLIFO_JUEGO } from "../juegos/iconos"
 import { clientesJuego } from "../juegos/registro"
 import type { ClienteConProceso } from "../juegos/evidencia"
 import {
+  anfitrionEnLinaje,
   candidatosApp,
+  candidatosPresentacion,
   claveApp,
+  motorEmbebido,
   nombreCasaConJuego,
   nombreCrudoApp,
   pidDeProps,
@@ -111,6 +114,38 @@ function linajeProceso(pid: number): number[] {
   return linaje
 }
 
+/** Nombre del binario de un proceso: el de su ejecutable o, si no se deja leer, su `comm`. */
+function binarioDeProceso(pid: number): string | null {
+  try {
+    // Tras actualizarse el programa en marcha, el enlace acaba en ` (deleted)`.
+    return GLib.path_get_basename(GLib.file_read_link(`/proc/${pid}/exe`)).replace(/ \(deleted\)$/, "")
+  } catch {}
+  try {
+    const [ok, contenido] = GLib.file_get_contents(`/proc/${pid}/comm`)
+    return ok ? new TextDecoder().decode(contenido).trim() : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Candidatos del nombre y el icono visibles. Si el stream es de un motor Chromium empotrado
+ * (`motorEmbebido`: Steam suena como `Chromium` desde `steamwebhelper`), va delante el binario
+ * de la app anfitriona, sacado del árbol de procesos — pero solo si tiene `.desktop`, para no
+ * ponerle a la fila el icono de lo que haya más arriba sin ser una app.
+ */
+function candidatosVisibles(props: PropsAudio): string[] {
+  const candidatos = candidatosPresentacion(props)
+  const pid = pidDeProps(props)
+  if (!pid || !motorEmbebido(props)) return candidatos
+  const anfitrion = anfitrionEnLinaje(
+    props?.["application.process.binary"],
+    linajeProceso(pid).map(binarioDeProceso),
+  )
+  if (!anfitrion || !obtenerEntradaEscritorioPorCandidatos([anfitrion])) return candidatos
+  return [anfitrion, ...candidatos]
+}
+
 /** Cómo se llama esa ventana para un humano: su `.desktop` si lo hay, y su título. */
 function senasDeVentana(cliente: ClienteConProceso): Array<string | null | undefined> {
   return [
@@ -166,7 +201,7 @@ export function presentacionApp(props: PropsAudio, tipo: TipoMezcla): Presentaci
   const cacheado = cache.get(clave)
   if (cacheado) return cacheado
 
-  const candidatos = candidatosApp(props)
+  const candidatos = candidatosVisibles(props)
   const entrada = obtenerEntradaEscritorioPorCandidatos(candidatos)
   const presentacion: PresentacionApp = {
     nombre: entrada?.nombre?.trim() || nombreCrudoApp(props),
@@ -185,14 +220,4 @@ export function presentacionApp(props: PropsAudio, tipo: TipoMezcla): Presentaci
 
   cache.set(clave, presentacion)
   return presentacion
-}
-
-/**
- * ¿Hay un `.desktop` instalado detrás de este cliente? Es el filtro de las apps "en
- * silencio": un proceso que abre el servidor de sonido sin ser una aplicación lanzada por
- * el usuario (un ayudante, una herramienta de línea de órdenes) no tiene entrada de
- * escritorio, y una fila de volumen con su nombre de proceso no le dice nada a nadie.
- */
-export function tieneEntradaEscritorio(props: PropsAudio): boolean {
-  return obtenerEntradaEscritorioPorCandidatos(candidatosApp(props)) !== null
 }

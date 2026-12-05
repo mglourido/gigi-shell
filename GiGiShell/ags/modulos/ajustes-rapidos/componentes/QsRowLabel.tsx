@@ -6,11 +6,11 @@ import TextoAcotadoQs from "./TextoAcotadoQs"
 // `icon` y `subtitle` se pasan como nodos JSX ya construidos por el caller
 // (el icono de Wi-Fi es un box de barras de señal, no un <label>) — el botón
 // envolvente, los gestos y el trailing de cada fila se quedan en el caller.
-export default function QsRowLabel({ icon, title, titleClass = "qs-wifi-name", subtitle, spacing = 8, valign }: {
-  icon: any, title: any, titleClass?: string, subtitle?: any, spacing?: number, valign?: Gtk.Align
+export default function QsRowLabel({ icon, title, titleClass = "qs-wifi-name", subtitle, spacing = 8, valign, cssClasses }: {
+  icon: any, title: any, titleClass?: string, subtitle?: any, spacing?: number, valign?: Gtk.Align, cssClasses?: string[]
 }) {
   return (
-    <box spacing={spacing} valign={valign}>
+    <box spacing={spacing} valign={valign} cssClasses={cssClasses}>
       {icon}
       <box orientation={Gtk.Orientation.VERTICAL} hexpand>
         <TextoAcotadoQs label={title} cssClasses={[titleClass]} />
