@@ -471,14 +471,32 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 // Piso de arriba: tarjetas de "lo que pasa ahora". Mismo marco que las de abajo,
 // relleno más prieto: la columna de Sonando (~84 px) en los 100 del piso.
 .Orion .fx-tarjeta { padding: 5px 8px; }
+// «Jugando ahora». El hover es RGB: `--rgb-*` los publica la propia tarjeta mientras el ratón
+// está encima (`TarjetaJugando`, dos colores girando por el círculo cromático); sin ellos caen a
+// tonos neutros. Todo el efecto va DENTRO de la tarjeta: degradado, borde, brillo interior, el
+// glifo y la flecha, que se desliza.
 .Orion .fj-tarjeta {
-  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
-  &:hover { @include hover-con-profundidad(fondo-control-opaco(rgba(255, 255, 255, 0.05))); .fj-ir { color: c.acento(); } }
+  transition: background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+  .fj-ir { transition: transform 180ms ease-out, color 180ms ease; }
+  .fj-glifo, .fi-eyebrow { transition: color 180ms ease, text-shadow 180ms ease; }
+  &:hover {
+    background-image: linear-gradient(115deg, var(--rgb-a-suave, rgba(255, 255, 255, 0.05)), var(--rgb-b-suave, rgba(255, 255, 255, 0.02)) 65%, transparent);
+    border-color: var(--rgb-a-borde, rgba(255, 255, 255, 0.18));
+    box-shadow: inset 0 0 22px var(--rgb-a-suave, transparent), 0 5px 14px rgba(0, 0, 0, 0.18);
+    .fj-glifo { color: var(--rgb-a, #{c.acento()}); text-shadow: 0 0 12px var(--rgb-a-glow, transparent); }
+    .fi-eyebrow { color: var(--rgb-b, #{c.acento()}); }
+    .fj-ir { color: var(--rgb-b, #{c.acento()}); transform: translateX(4px); }
+  }
 }
 .fi-eyebrow.sonando { color: c.acento-azul(0.85); }
 
 // Tarjeta "Jugando ahora"
-.fj-icono { min-width: 32px; }
+.fj-icono {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
 .fj-glifo { font-family: $j-font-mono; font-size: 26px; color: c.acento(); }
 .fj-nombre { font-size: 11px; font-weight: 700; color: $j-text-primary; }
 .fj-meta { font-family: $j-font-mono; font-size: 8px; color: $j-text-muted; }

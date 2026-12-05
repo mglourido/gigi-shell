@@ -3,7 +3,9 @@ import Pango from "gi://Pango"
 import PangoCairo from "gi://PangoCairo"
 
 /**
- * Las iniciales del avatar sin foto, centradas por la TINTA y no por la caja del texto.
+ * Un texto corto (iniciales del avatar, glifo de Nerd Font de una portada vacía) centrado por la
+ * TINTA y no por la caja del texto. Sirve para cualquier texto de una sola línea dentro de una caja
+ * de tamaño fijo; los glifos de Nerd Font desbordan su avance, así que sin esto salen desplazados.
  *
  * Un `Gtk.Label` centra su caja lógica (ascendente + descendente de la fuente), y las mayúsculas
  * no ocupan esa caja por igual: no tienen descendentes, así que quedan por encima del centro, y
@@ -17,12 +19,15 @@ import PangoCairo from "gi://PangoCairo"
  * lo siguen decidiendo `.qs-avatar` y `.account-avatar.fallback`. Solo se dibuja cuando GTK lo
  * pide: sin animaciones ni temporizadores.
  */
-export default function InicialesCentradas({ texto }: { texto: string }): Gtk.DrawingArea {
+export default function TextoCentradoPorTinta(
+  { texto, cssClasses = [] }: { texto: string; cssClasses?: string[] },
+): Gtk.DrawingArea {
   // Sin tamaño propio, el área solo llena su caja si se EXPANDE. Esa expansión sube por todos
   // los padres (estiraba la tarjeta de Ajustes > Cuenta hasta llenar el panel), así que el
-  // contenedor del círculo la corta con `hexpand`/`vexpand` explícitos en `false`
-  // (`AvatarPerfil.tsx`): un widget con la expansión fijada ya no hereda la de sus hijos.
+  // contenedor la corta con `hexpand`/`vexpand` explícitos en `false`
+  // (`AvatarPerfil.tsx`, `franjaInicio.tsx`): un widget con la expansión fijada ya no hereda la de sus hijos.
   const area = new Gtk.DrawingArea({
+    cssClasses,
     hexpand: true,
     vexpand: true,
     halign: Gtk.Align.FILL,
