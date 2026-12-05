@@ -35,8 +35,7 @@ import {
   type TipoMezcla,
 } from "../../servicios/multimedia/presetsApps"
 import { claveDispositivo } from "../../servicios/multimedia/presetsDispositivos"
-import { claveApp, esClienteDeSistema } from "../../servicios/multimedia/identidadApps"
-import { presentacionApp, tieneEntradaEscritorio } from "../../servicios/multimedia/presentacionApps"
+import { presentacionApp } from "../../servicios/multimedia/presentacionApps"
 import {
   esSalidaDigital,
   esEndpointMuerto,
@@ -373,113 +372,21 @@ try {
 // Hoy cada fila se engancha al volumen de SU stream, así que un cambio hecho desde fuera
 // (pavucontrol, `wpctl`, la propia app) se ve al instante en vez de hasta 2 s después.
 //
-// **Lo que NO puede ser nativo: las apps "en silencio".** Esas filas salen de la lista de
-// CLIENTES de PulseAudio, y un cliente de Pulse es un concepto del servidor Pulse que
-// WirePlumber no modela — AstalWp no lo expone por ningún lado. Así que ahí sigue un
-// `pactl -f json list clients`, pero **sin temporizador**: se pide al abrir el submenú y se
-// refresca por eventos (cambia la lista de streams, o Hyprland abre una ventana nueva). Una
-// app que empieza o deja de sonar cambia los streams; una app recién lanzada abre una
-// ventana. Sin ningún reloj de por medio.
-/** Una fila de la mezcla. `stream` a null = app abierta que ahora mismo no suena. */
-type FilaApp = { clave: string; props: Record<string, any>; stream: any | null }
+// **Las apps abiertas que no suenan NO se listan.** Antes había filas «en silencio» (apps con
+// cliente de Pulse pero sin stream), que salían de `pactl -f json list clients` y pedían un
+// refcount, una petición al abrir y enganches a eventos de Hyprland y AstalWp para mantenerse al
+// día. Se quitó todo: la mezcla es solo la lista reactiva de AstalWp, sin subprocesos. Una app
+// aparece al empezar a sonar y desaparece al dejar de hacerlo.
+/** Una fila de la mezcla: un stream vivo. */
+type FilaApp = { clave: string; props: Record<string, any>; stream: any }
 
 const audioWp = (() => {
   try { return AstalWp.get_default()?.audio ?? null } catch { return null }
 })()
 
-// ── Apps en silencio (solo altavoces) ──
-// El submenú de micrófono nunca las ha tenido: un cliente de Pulse no implica captura, y
-// listarlos ahí metía Spotify o el navegador como si estuvieran grabando.
-const [clientesSilenciosos, setClientesSilenciosos] = createState<any[]>([])
-let mezclaRefs = 0
-let refrescoPendiente: number | null = null
-
-function refrescarClientes() {
-  if (mezclaRefs === 0) return
-  execAsync(["bash", "-c", "pactl -f json list clients 2>/dev/null"])
-    .then(salida => {
-      const crudo = JSON.parse(salida)
-      setClientesSilenciosos(Array.isArray(crudo) ? crudo : (crudo ? [crudo] : []))
-    })
-    .catch(() => setClientesSilenciosos([]))
-}
-
-/** Coalesce: abrir una app dispara varios eventos seguidos (ventana + cliente + stream). */
-function pedirRefresco() {
-  if (refrescoPendiente !== null || mezclaRefs === 0) return
-  refrescoPendiente = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
-    refrescoPendiente = null
-    refrescarClientes()
-    return GLib.SOURCE_REMOVE
-  })
-}
-
-let idVentanaNueva: number | null = null
-const idsAudio: number[] = []
-
-/**
- * El submenú declara que quiere la lista; el refcount la sostiene para todas las
- * instancias (una por monitor). Sin temporizadores: solo la petición inicial y los
- * enganches a eventos, que se sueltan al cerrar.
- */
-function activarMezclaApps() {
-  mezclaRefs++
-  if (mezclaRefs > 1) return
-  refrescarClientes()
-  // Una app que empieza o deja de sonar cambia de lado (fila viva ↔ fila en silencio), y
-  // eso solo lo sabe la lista de clientes. Se engancha a las señales de AstalWp y NO a la
-  // lista ya compuesta: refrescar clientes recompone las filas, así que escuchar la
-  // composición sería un bucle de 400 ms perpetuo.
-  if (audioWp && idsAudio.length === 0) {
-    for (const senal of ["stream-added", "stream-removed"]) {
-      idsAudio.push(audioWp.connect(senal, () => pedirRefresco()))
-    }
-  }
-  if (idVentanaNueva === null) {
-    const hypr = AstalHyprland.get_default()
-    // Una app recién lanzada abre su cliente de Pulse sin crear ningún stream (un
-    // navegador, Spotify antes de darle a play): sin esta señal no aparecería hasta que
-    // algo más moviera la lista. Abrir ventana es el evento que sí ocurre siempre.
-    idVentanaNueva = hypr.connect("client-added", () => pedirRefresco())
-  }
-}
-
-function desactivarMezclaApps() {
-  mezclaRefs = Math.max(0, mezclaRefs - 1)
-  if (mezclaRefs > 0) return
-  if (refrescoPendiente !== null) { GLib.source_remove(refrescoPendiente); refrescoPendiente = null }
-  if (idVentanaNueva !== null) {
-    try { AstalHyprland.get_default().disconnect(idVentanaNueva) } catch { }
-    idVentanaNueva = null
-  }
-  while (idsAudio.length) {
-    try { audioWp?.disconnect(idsAudio.pop()!) } catch { }
-  }
-}
-
-/** Filas de un submenú: los streams vivos y, para altavoces, las apps en silencio. */
-function filasMezcla(tipo: QsAudioKind, streams: any[], clientes: any[]): FilaApp[] {
-  const filas: FilaApp[] = []
-  // Deduplicación por IDENTIDAD, no por el nombre visible: el cliente de captura de Brave
-  // se anuncia como "Brave input" y su stream como "Brave", así que comparando cadenas
-  // salían dos filas de la misma app.
-  const identidades = new Set<string>()
-  for (const stream of streams) {
-    const props = propsDeStream(stream)
-    identidades.add(claveApp(props))
-    filas.push({ clave: `s${stream.id}`, props, stream })
-  }
-  if (tipo !== "speaker") return filas
-  for (const cliente of clientes) {
-    const props = cliente.properties
-    const clave = claveApp(props)
-    if (!clave || identidades.has(clave)) continue
-    if (esClienteDeSistema(props)) continue
-    if (!tieneEntradaEscritorio(props)) continue
-    identidades.add(clave)
-    filas.push({ clave: `c${clave}`, props, stream: null })
-  }
-  return filas
+/** Filas de un submenú: los streams vivos. */
+function filasMezcla(streams: any[]): FilaApp[] {
+  return streams.map(stream => ({ clave: `s${stream.id}`, props: propsDeStream(stream), stream }))
 }
 
 // Throttle de escritura durante el arrastre: change-value se dispara en cada píxel, así
@@ -2744,11 +2651,10 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
   const wp = AstalWp.get_default()
   const [audioMode, setAudioMode] = createState<"devices" | "apps">("devices")
   // Las filas de la mezcla son REACTIVAS (ver el bloque "Mezcla de aplicaciones"): la
-  // lista de streams la publica AstalWp y solo las apps en silencio pasan por `pactl`.
+  // lista de streams la publica AstalWp.
   // `presets`/`setPresets` son alias para no tocar el resto de la función.
-  const streams = createComputed(
-    [createBinding(audioWp!, isSpk ? "streams" : "recorders"), clientesSilenciosos],
-    (vivos: any[], clientes: any[]) => filasMezcla(kind, vivos, clientes),
+  const streams = createBinding(audioWp!, isSpk ? "streams" : "recorders")(
+    (vivos: any[]) => filasMezcla(vivos),
   )
   const presets = audioPresets
   const setPresets = setAudioPresets
@@ -2764,27 +2670,6 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
     }
     return mute ? "󰍭" : "󰍬"
   }
-
-  // Esta instancia solo declara si "quiere" la lista (panel abierto ∧ vista propia ∧
-  // modo apps); el refcount compartido la sostiene mientras haya ≥1 instancia activa —
-  // hay una por monitor. `wanting` evita contar mal al re-disparar syncRefresh. Los
-  // streams vivos no dependen de esto (son una lista reactiva, gratis); lo que se
-  // enciende y se apaga es la consulta de clientes de Pulse y su enganche a eventos.
-  let wanting = false
-  const shouldRefresh = () =>
-    quickSettingsVisible.get() && qsView.get() === (isSpk ? "audio" : "mic") && audioMode.get() === "apps"
-  const syncRefresh = () => {
-    const want = shouldRefresh()
-    if (want === wanting) return
-    wanting = want
-    // Solo el submenú de altavoces tiene filas de apps en silencio; el de micrófono es
-    // enteramente reactivo y no necesita sostener nada.
-    if (!isSpk) return
-    if (want) activarMezclaApps(); else desactivarMezclaApps()
-  }
-  audioMode.subscribe(syncRefresh)
-  quickSettingsVisible.subscribe(syncRefresh)
-  qsView.subscribe(syncRefresh)
 
   const todosLosEndpoints = createBinding(wp.audio, isSpk ? "speakers" : "microphones")
   const listaViva = () => (isSpk ? wp.audio.get_speakers() : wp.audio.get_microphones())
@@ -3125,7 +3010,6 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                 {(fila: FilaApp) => {
                   const props = fila.props
                   const stream = fila.stream
-                  const enSilencio = stream === null
                   // La CLAVE del preset sale de `presetsApps.ts`, la MISMA que usa el
                   // vigilante para aplicar. Estaba duplicada a mano aquí y ya costó un
                   // fallo silencioso (la fila de mic guardaba con `mic:` y el poller
@@ -3149,10 +3033,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                       ? <Gtk.Image gicon={gicono} cssClasses={["qs-stream-icon"]} />
                       : <Gtk.Image iconName={icon} cssClasses={["qs-stream-icon"]} />
 
-                  const presetVal = presets.get()[key]
-                  const [currentVol, setCurrentVol] = createState(
-                    stream ? stream.volume : (presetVal !== undefined ? presetVal : 1.0),
-                  )
+                  const [currentVol, setCurrentVol] = createState(stream.volume)
 
                   // El volumen del stream se ESCUCHA. Antes se re-sembraba reconstruyendo
                   // la fila en cada vuelta del sondeo, de ahí que el `<For>` fuera sin
@@ -3167,17 +3048,14 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                   // deslizador que el usuario está arrastrando.
                   let ultimaEscritura = 0
                   const avisarCambio: Array<() => void> = []
-                  if (stream) {
-                    const manejador = stream.connect("notify::volume", () => {
-                      if (Date.now() - ultimaEscritura < 300) return
-                      setCurrentVol(stream.volume)
-                      for (const avisar of avisarCambio) avisar()
-                    })
-                    onCleanup(() => { try { stream.disconnect(manejador) } catch { } })
-                  }
+                  const manejador = stream.connect("notify::volume", () => {
+                    if (Date.now() - ultimaEscritura < 300) return
+                    setCurrentVol(stream.volume)
+                    for (const avisar of avisarCambio) avisar()
+                  })
+                  onCleanup(() => { try { stream.disconnect(manejador) } catch { } })
 
                   const applyVol = (v: number) => {
-                    if (!stream) return
                     ultimaEscritura = Date.now()
                     fijarVolumenEndpoint(stream, v)
                   }
@@ -3185,12 +3063,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                   // altavoces; las entradas de micrófono siempre usan el slider "mic".
                   const isMedia = isSpk && (nombreCrudo.toLowerCase().includes("spotify") || props["media.name"])
                   const streamScale = makeScale(
-                    [
-                      ...(isMedia ? ["qs-slider", "media"] : ["qs-slider", isSpk ? "app" : "mic"]),
-                      // Sin stream (`enSilencio`) la app no suena: misma barra en azul oscuro. Con
-                      // stream, la clase la conmuta su mute (más abajo).
-                      ...(enSilencio ? ["silenciado"] : []),
-                    ],
+                    isMedia ? ["qs-slider", "media"] : ["qs-slider", isSpk ? "app" : "mic"],
                     () => currentVol.get(),
                     (v) => {
                       setCurrentVol(v)
@@ -3214,37 +3087,31 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                   )
 
                   // Silenciar la app (su stream): botón a la izquierda de la barra y clic derecho
-                  // en toda la fila. Sin stream no hay nada que silenciar (`enSilencio`).
-                  const silenciado = stream ? createBinding(stream, "mute") : null
-                  const alternarSilencio = () => { if (stream) stream.mute = !stream.mute }
-                  if (stream) {
-                    const pintarSilencio = () => {
-                      if (stream.mute) streamScale.add_css_class("silenciado")
-                      else streamScale.remove_css_class("silenciado")
-                    }
-                    pintarSilencio()
-                    const manejadorMute = stream.connect("notify::mute", pintarSilencio)
-                    onCleanup(() => { try { stream.disconnect(manejadorMute) } catch { } })
+                  // en toda la fila; la barra pasa a azul oscuro mientras está silenciada.
+                  const silenciado = createBinding(stream, "mute")
+                  const alternarSilencio = () => { stream.mute = !stream.mute }
+                  const pintarSilencio = () => {
+                    if (stream.mute) streamScale.add_css_class("silenciado")
+                    else streamScale.remove_css_class("silenciado")
                   }
+                  pintarSilencio()
+                  const manejadorMute = stream.connect("notify::mute", pintarSilencio)
+                  onCleanup(() => { try { stream.disconnect(manejadorMute) } catch { } })
 
                   return (
                     <box orientation={Gtk.Orientation.VERTICAL} spacing={0} cssClasses={["qs-wifi-item", "qs-audio-app-item"]}>
-                      {stream && (
-                        <Gtk.GestureClick
-                          button={Gdk.BUTTON_SECONDARY}
-                          onPressed={alternarSilencio}
-                        />
-                      )}
+                      <Gtk.GestureClick
+                        button={Gdk.BUTTON_SECONDARY}
+                        onPressed={alternarSilencio}
+                      />
                       <box spacing={6} valign={Gtk.Align.CENTER}>
                         <QsRowLabel
                           icon={iconoFila}
                           title={name}
                           titleClass="qs-section-label"
                           spacing={6}
+                          cssClasses={["qs-audio-app-nombre"]}
                         />
-                        {/* El aviso de silencio va a la izquierda de la casilla del porcentaje,
-                            no a la derecha de la barra. */}
-                        {enSilencio && <label label={isSpk ? "󰝟" : "󰍭"} cssClasses={["qs-audio-silent-icon"]} valign={Gtk.Align.CENTER} />}
                         <InlineEditableValue
                           display={currentVol((v) => `${Math.round(v * 100)}`)}
                           getValue={() => currentVol.get() * 100}
@@ -3257,21 +3124,19 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                             applyVol(v)
                           }}
                           min={0} max={VOLUMEN_MAX * 100}
-                          labelClass={enSilencio ? ["qs-section-pct", "is-silent"] : ["qs-section-pct"]}
+                          labelClass="qs-section-pct"
                           tooltip=""
                           widthRequest={24}
                           centrado
                         />
                       </box>
-                      <box spacing={6}>
-                        {silenciado && (
-                          <button cssClasses={["qs-audio-card-btn"]} onClicked={alternarSilencio} valign={Gtk.Align.CENTER}>
-                            <label
-                              cssClasses={["qs-audio-icon"]}
-                              label={createComputed(() => deviceIcon(currentVol(), silenciado()))}
-                            />
-                          </button>
-                        )}
+                      <box spacing={6} cssClasses={["qs-audio-app-controles"]}>
+                        <button cssClasses={["qs-audio-card-btn"]} onClicked={alternarSilencio} valign={Gtk.Align.CENTER}>
+                          <label
+                            cssClasses={["qs-audio-icon"]}
+                            label={createComputed(() => deviceIcon(currentVol(), silenciado()))}
+                          />
+                        </button>
                         {streamScale}
                       </box>
                     </box>

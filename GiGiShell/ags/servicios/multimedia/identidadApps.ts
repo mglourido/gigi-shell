@@ -17,19 +17,11 @@
 //   `Gtk.Image` pedía un icono inexistente y pintaba el hueco (o el icono roto), nunca
 //   `audio-x-generic-symbolic`. Por eso "casi siempre" salía mal.
 //
-// Aquí solo vive lo puro (limpieza, candidatos, filtro de infraestructura). La
+// Aquí solo vive lo puro (limpieza, candidatos, motor empotrado). La
 // resolución contra el índice de `.desktop` y el tema de iconos está en
 // `presentacionApps.ts`, que sí necesita GTK.
 
 export type PropsAudio = Record<string, any> | null | undefined
-
-/** Procesos de audio que no son aplicaciones del usuario. Se comparan por subcadena. */
-export const CLIENTES_SISTEMA = [
-  "pipewire", "wireplumber", "pw-mon", "pw-cli", "pw-cat", "pw-play", "pw-record",
-  "pw-dump", "pw-top", "pactl", "pacmd", "pamon", "paplay", "parec", "pavucontrol",
-  "xdg-desktop-portal", "hyprland", "gsd-", "gjs", "astal", "ags", "speech-dispatcher",
-  "libcanberra", "canberra-gtk-play", "wpctl", "qpwgraph", "helvum", "easyeffects",
-]
 
 /**
  * Quita el adorno de rol que muchas apps añaden al nombre del cliente: `Brave input`,
@@ -77,14 +69,69 @@ export function claveApp(props: PropsAudio): string {
 }
 
 /**
+ * Nombres con los que se anuncia el MOTOR Chromium cuando va empotrado en otra app (CEF,
+ * Electron) en vez del nombre de la app.
+ */
+const NOMBRES_MOTOR = ["chromium", "electron"]
+
+/**
+ * Si el stream lleva el nombre del motor Chromium pero lo emite OTRO binario, devuelve ese
+ * nombre de motor normalizado; si no, `null`. **Steam suena así** (medido con `pw-dump`): su
+ * interfaz es CEF y el audio sale de `steamwebhelper` con `application.name` = `Chromium`,
+ * `node.name` = `Chromium` y `application.icon-name` = `chromium-browser`. Como
+ * `steamwebhelper` no tiene `.desktop`, la búsqueda caía al siguiente candidato,
+ * `chromium`, que el tema de iconos sí tiene: la fila salía con nombre e icono de Chromium.
+ * El navegador Chromium de verdad (binario `chromium`) no entra aquí.
+ */
+export function motorEmbebido(props: PropsAudio): string | null {
+  const p = props || {}
+  const nombre = normalizar(limpiarNombreApp(p["application.name"]))
+  const binario = normalizar(p["application.process.binary"])
+  if (!NOMBRES_MOTOR.includes(nombre) || !binario || binario.startsWith(nombre)) return null
+  return nombre
+}
+
+/**
+ * Candidatos para el nombre y el icono VISIBLES: los de `candidatosApp` sin el nombre del
+ * motor cuando va empotrado (`motorEmbebido`). Solo para presentar: la identidad
+ * (`claveApp`), el casado con MPRIS y la clave de preset no cambian.
+ */
+export function candidatosPresentacion(props: PropsAudio): string[] {
+  const motor = motorEmbebido(props)
+  const candidatos = candidatosApp(props)
+  return motor ? candidatos.filter((c) => normalizar(limpiarNombreApp(c)) !== motor) : candidatos
+}
+
+/**
+ * El binario de la app ANFITRIONA de un motor empotrado: el primer antepasado (en orden,
+ * del proceso que suena hacia arriba) cuyo binario no es el del propio stream. Con Steam:
+ * `steamwebhelper` → `steamwebhelper` → **`steam`**. Se para en el primero distinto y no
+ * sigue subiendo: más arriba ya están el contenedor, la shell o el terminal que lo lanzó,
+ * y ninguno es la app.
+ */
+export function anfitrionEnLinaje(
+  binario: string | null | undefined,
+  binariosLinaje: Array<string | null | undefined>,
+): string | null {
+  const propio = normalizar(binario)
+  for (const crudo of binariosLinaje) {
+    const otro = normalizar(crudo)
+    if (!otro) return null
+    if (otro !== propio) return otro
+  }
+  return null
+}
+
+/**
  * Nombre presentable cuando NO hay `.desktop` que consultar. Un binario suelto
  * (`spotify`, `mpv`) se capitaliza; un nombre que ya trae mayúsculas o espacios se
  * respeta tal cual, que es lo que la app quería enseñar.
  */
 export function nombreCrudoApp(props: PropsAudio): string {
   const p = props || {}
-  const candidato = limpiarNombreApp(p["application.name"])
-    || limpiarNombreApp(p["node.name"])
+  const motor = motorEmbebido(props)
+  const candidato = [limpiarNombreApp(p["application.name"]), limpiarNombreApp(p["node.name"])]
+    .find((nombre) => nombre && normalizar(nombre) !== motor)
     || String(p["application.process.binary"] ?? "").trim()
   if (!candidato) return "App"
   if (/^[a-z0-9._-]+$/.test(candidato)) {
@@ -92,27 +139,6 @@ export function nombreCrudoApp(props: PropsAudio): string {
     return base.charAt(0).toUpperCase() + base.slice(1)
   }
   return candidato
-}
-
-/**
- * ¿Es infraestructura de audio en vez de una app del usuario? Se casa por prefijo con
- * frontera (`wireplumber [export]`, `xdg-desktop-portal-hyprland`, `pipewire-pulse`) y
- * no por subcadena suelta: `ags` o `gjs` dentro de un `includes()` se tragarían apps
- * legítimas cuyo nombre los contenga.
- */
-export function esClienteDeSistema(props: PropsAudio): boolean {
-  const p = props || {}
-  const señas = [p["application.process.binary"], p["application.name"], p["node.name"]]
-    .map(normalizar)
-    .filter(Boolean)
-  if (!señas.length) return true
-  return señas.some((seña) =>
-    CLIENTES_SISTEMA.some((sistema) =>
-      seña === sistema
-      || (seña.startsWith(sistema)
-        && (!/[a-z0-9]$/.test(sistema) || /[^a-z0-9]/.test(seña.charAt(sistema.length)))),
-    ),
-  )
 }
 
 /**
