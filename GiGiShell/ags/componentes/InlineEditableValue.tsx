@@ -14,12 +14,14 @@ type Props = {
   suffix?: string
   maxLength?: number
   widthRequest?: number
+  /** Número centrado en el campo (las casillas de audio). Por defecto, a la derecha. */
+  centrado?: boolean
 }
 
 /** A compact value label that turns into a numeric entry when clicked. */
 export function InlineEditableValue({
   display, getValue, onCommit, min, max, labelClass,
-  tooltip = textos.panel.editarValor, suffix = "", maxLength = 3, widthRequest = 28,
+  tooltip = textos.panel.editarValor, suffix = "", maxLength = 3, widthRequest = 28, centrado = false,
 }: Props) {
   const [editing, setEditing] = createState(false)
   let entry: Gtk.Entry
@@ -80,7 +82,7 @@ export function InlineEditableValue({
         maxWidthChars={maxLength}
         widthRequest={widthRequest}
         heightRequest={16}
-        xalign={1}
+        xalign={centrado ? 0.5 : 1}
         inputPurpose={Gtk.InputPurpose.DIGITS}
         $={(self: Gtk.Entry) => { entry = self; self.text = String(Math.round(getValue())) }}
         onActivate={commit}

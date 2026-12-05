@@ -958,8 +958,11 @@ function makeScale(
   const marcarAmplificado = (v: number) => {
     if (!layout.marcarAmplificado) return
     const debe = v > 1
+    // Se añade/quita SOLO esta clase: reasignar `cssClasses` borraría las que otros ponen
+    // después (`silenciado`, que la fila de aparato conmuta desde el mute del endpoint).
     if (scale.cssClasses.includes("amplificado") === debe) return
-    scale.cssClasses = debe ? [...classes, "amplificado"] : classes
+    if (debe) scale.add_css_class("amplificado")
+    else scale.remove_css_class("amplificado")
   }
   const scale = new Gtk.Scale({
     orientation: Gtk.Orientation.HORIZONTAL,
@@ -2966,6 +2969,17 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                     },
                   )
 
+                  // Barra en azul oscuro mientras el aparato está silenciado. Se recalcula desde
+                  // el mute del endpoint (también si lo cambia otra herramienta) y se desconecta
+                  // al morir la fila, igual que el volumen.
+                  const pintarSilencio = () => {
+                    if (ep.mute) scale.add_css_class("silenciado")
+                    else scale.remove_css_class("silenciado")
+                  }
+                  pintarSilencio()
+                  const manejadorMute = ep.connect("notify::mute", pintarSilencio)
+                  onCleanup(() => { try { ep.disconnect(manejadorMute) } catch { } })
+
                   // Elegir este dispositivo. El `id` de AstalWp ES el id global de
                   // PipeWire, así que `wpctl` lo entiende tal cual: se fue de aquí el
                   // `pactl list … | awk` que lo traducía a `node.name` (y con él la
@@ -3041,6 +3055,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                             labelClass="qs-audio-vol-pct"
                             tooltip=""
                             widthRequest={28}
+                            centrado
                           />
                         </box>
                       </box>
@@ -3170,7 +3185,12 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                   // altavoces; las entradas de micrófono siempre usan el slider "mic".
                   const isMedia = isSpk && (nombreCrudo.toLowerCase().includes("spotify") || props["media.name"])
                   const streamScale = makeScale(
-                    isMedia ? ["qs-slider", "media"] : ["qs-slider", isSpk ? "app" : "mic"],
+                    [
+                      ...(isMedia ? ["qs-slider", "media"] : ["qs-slider", isSpk ? "app" : "mic"]),
+                      // Sin stream (`enSilencio`) la app no suena: misma barra en azul oscuro. Con
+                      // stream, la clase la conmuta su mute (más abajo).
+                      ...(enSilencio ? ["silenciado"] : []),
+                    ],
                     () => currentVol.get(),
                     (v) => {
                       setCurrentVol(v)
@@ -3193,8 +3213,28 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                     },
                   )
 
+                  // Silenciar la app (su stream): botón a la izquierda de la barra y clic derecho
+                  // en toda la fila. Sin stream no hay nada que silenciar (`enSilencio`).
+                  const silenciado = stream ? createBinding(stream, "mute") : null
+                  const alternarSilencio = () => { if (stream) stream.mute = !stream.mute }
+                  if (stream) {
+                    const pintarSilencio = () => {
+                      if (stream.mute) streamScale.add_css_class("silenciado")
+                      else streamScale.remove_css_class("silenciado")
+                    }
+                    pintarSilencio()
+                    const manejadorMute = stream.connect("notify::mute", pintarSilencio)
+                    onCleanup(() => { try { stream.disconnect(manejadorMute) } catch { } })
+                  }
+
                   return (
                     <box orientation={Gtk.Orientation.VERTICAL} spacing={0} cssClasses={["qs-wifi-item", "qs-audio-app-item"]}>
+                      {stream && (
+                        <Gtk.GestureClick
+                          button={Gdk.BUTTON_SECONDARY}
+                          onPressed={alternarSilencio}
+                        />
+                      )}
                       <box spacing={6} valign={Gtk.Align.CENTER}>
                         <QsRowLabel
                           icon={iconoFila}
@@ -3220,9 +3260,18 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                           labelClass={enSilencio ? ["qs-section-pct", "is-silent"] : ["qs-section-pct"]}
                           tooltip=""
                           widthRequest={24}
+                          centrado
                         />
                       </box>
                       <box spacing={6}>
+                        {silenciado && (
+                          <button cssClasses={["qs-audio-card-btn"]} onClicked={alternarSilencio} valign={Gtk.Align.CENTER}>
+                            <label
+                              cssClasses={["qs-audio-icon"]}
+                              label={createComputed(() => deviceIcon(currentVol(), silenciado()))}
+                            />
+                          </button>
+                        )}
                         {streamScale}
                       </box>
                     </box>
