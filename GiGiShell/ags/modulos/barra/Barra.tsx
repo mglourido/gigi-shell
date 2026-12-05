@@ -432,7 +432,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
       onPressed={() => setIsHovered(true)}
     />
     <centerbox>
-      <box $type="start" halign={Gtk.Align.START} spacing={6} cssClasses={["bar-inicio"]}>
+      <box $type="start" halign={Gtk.Align.START} spacing={6}>
         <Reloj visibilidad={visibilidad} />
         <box spacing={1}>
           <Funciones />

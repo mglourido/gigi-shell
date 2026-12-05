@@ -20,6 +20,9 @@ import { keybinds, type KeybindGroup } from "../../orion/data/keybinds"
 import textos from "../../../textos/ajustes/atajos.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 
+// Alto de una fila de atajo (tecla + descripción, con su separación): la lista reserva 5.
+const ALTO_FILA_ATAJO = 45
+
 /** Una fila de la lista: o el título de un grupo, o un atajo. Se aplana para que
  *  `<For>` pueda llevar UNA clave estable por fila (ver el `id` más abajo). */
 type Fila =
@@ -77,14 +80,22 @@ export default function SeccionAtajos() {
           />
         </box>
 
-        <ListaAjustes expandir cssClasses={["kb-lista-scroll"]}>
+        <ListaAjustes expandir altoFila={ALTO_FILA_ATAJO} cssClasses={["kb-lista-scroll"]}>
         <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["kb-lista"]}>
           {/* `id` por fila: sin él `<For>` indexa por identidad de objeto y cada pulsación
               en el buscador reconstruiría las ~70 filas enteras — el fallo que documenta la
               barra en ags/modulos/barra/CLAUDE.md y que ya evita el buscador de Almacenamiento. */}
           <For each={filas} id={(fila: Fila) => fila.id}>
             {(fila: Fila) => fila.tipo === "grupo"
-              ? <label cssClasses={["kb-ajustes-grupo"]} label={fila.texto} halign={Gtk.Align.START} />
+              ? <label
+                  cssClasses={["kb-ajustes-grupo"]}
+                  label={fila.texto}
+                  halign={Gtk.Align.FILL}
+                  hexpand
+                  xalign={0}
+                  wrap
+                  wrapMode={Pango.WrapMode.WORD_CHAR}
+                />
               : (
                 <box cssClasses={["kb-ajustes-fila"]} spacing={12} valign={Gtk.Align.CENTER}>
                   <label

@@ -10,6 +10,10 @@ type PropiedadesListaAjustes = {
   vacia?: string | Accessor<string>
   alto?: number | Accessor<number>
   expandir?: boolean
+  /** Con `expandir`: alto de una fila y cuántas se reservan como mínimo. La lista nunca baja de
+   *  `filasMinimas * altoFila`, tenga o no tantas entradas: así no cambia de tamaño al filtrar. */
+  altoFila?: number
+  filasMinimas?: number
   cssClasses?: string[]
 }
 
@@ -21,9 +25,10 @@ const ALTO_MINIMO_EXPANDIDA = 160
  * El buscador y las acciones quedan fuera del scroll.
  * No virtualiza: los catálogos grandes deben entregar solo una página de filas. */
 export default function ListaAjustes({
-  children, cantidad, vacia, alto = 176, expandir = false, cssClasses = [],
+  children, cantidad, vacia, alto = 176, expandir = false, altoFila = 0, filasMinimas = 5, cssClasses = [],
 }: PropiedadesListaAjustes) {
   const altoActual = typeof alto === "number" ? () => alto : alto
+  const altoMinimoExpandida = Math.max(ALTO_MINIMO_EXPANDIDA, altoFila * filasMinimas)
   return (
     <box cssClasses={["sp-lista"]} orientation={Gtk.Orientation.VERTICAL} spacing={6} hexpand vexpand={expandir}>
       {cantidad ? <TextoInformativo cssClasses={["sp-lista-resumen"]}
@@ -32,7 +37,7 @@ export default function ListaAjustes({
         cssClasses={["sp-lista-scroll", ...cssClasses]}
         hexpand
         vexpand={expandir}
-        minContentHeight={expandir ? ALTO_MINIMO_EXPANDIDA : altoActual}
+        minContentHeight={expandir ? altoMinimoExpandida : altoActual}
         maxContentHeight={expandir ? -1 : altoActual}
         propagateNaturalHeight={!expandir}
         propagateNaturalWidth={false}

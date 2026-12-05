@@ -169,6 +169,11 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     ancho mínimo y natural: con los 120 px fijos de antes, cada GPU que aparecía acercaba la fila al
     límite y la layer, que no vuelve a encogerse sola, podía ensancharse. Las tarjetas visibles se
     reparten el ancho; las ocultas (GPU suspendida o inexistente) no cuentan.
+  - **La tarjeta «Sonando» mide SIEMPRE lo mismo, tenga el reproductor lo que tenga.** Barra de
+    progreso, volumen y línea de artista se **reservan con opacidad 0** (y `can_target` en falso) en
+    vez de quitarlas con `visible`/`remove`: un reproductor sin duración (Chromium, un directo), sin
+    stream de audio todavía o sin artista dejaba la columna más corta y, al ir centrada, el
+    contenido bailaba al cambiar de reproductor con ‹1/N›.
   - **Un solo acento por tarjeta: el de la carátula, como variable CSS `--fs-acento`.** La barra de
     progreso iba con la carátula y el play y el volumen con el acento del tema, y no casaban. La
     tarjeta lleva un `Gtk.CssProvider` propio (`* { --fs-acento: rgb(…) }`) que solo se recarga

@@ -57,8 +57,7 @@
     "estadoPendiente": "Sin preparar",
     "estadoPreparando": "Preparando…",
     "preparar": "Preparar",
-    "borrarCache": "Borrar caché",
-    "borrarCacheAyuda": "Borra los contornos guardados de este fondo; vuelve a «Sin preparar».",
+    "borrarCacheAyuda": "Borrar caché: borra los contornos guardados de este fondo; vuelve a «Sin preparar».",
     "usar": "Usar el perfil con este fondo"
   },
   "medicion": {
