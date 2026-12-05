@@ -23,6 +23,8 @@ import { Gtk, Gdk } from "ags/gtk4"
 import Gio from "gi://Gio"
 import GioUnix from "gi://GioUnix?version=2.0"
 import GLib from "gi://GLib"
+import { topeFps } from "../../../../../servicios/pantalla/fps"
+import TextoCentradoPorTinta from "../../../../../componentes/TextoCentradoPorTinta"
 import Pango from "gi://Pango"
 import { createState } from "ags"
 import GObject from "gi://GObject"
@@ -709,8 +711,58 @@ function enfocarVentana(direccion: string, ocultarOrion = true) {
   execAsync(["hyprctl", "dispatch", `hl.dsp.focus({window='address:${dir}'})`]).catch(() => {})
 }
 
+// Segundos que tarda el color RGB del hover en dar la vuelta completa al círculo cromático.
+const PERIODO_RGB_S = 5
+
+/** Matiz (0..1) → color RGB vivo pero no cegador (saturación alta, luminosidad media). */
+function rgbDeMatiz(h: number): [number, number, number] {
+  const s = 0.85, l = 0.62
+  const q = l + s - l * s, p = 2 * l - q
+  const canal = (t: number) => {
+    t = ((t % 1) + 1) % 1
+    const v = t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p
+    return Math.round(v * 255)
+  }
+  return [canal(h + 1 / 3), canal(h), canal(h - 1 / 3)]
+}
+
 function TarjetaJugando(): Gtk.Widget {
   const tarjeta = new Gtk.Button({ cssClasses: ["fx-tarjeta", "fj-tarjeta"], hexpand: true })
+
+  // Efecto RGB del hover: dos colores que giran por el círculo cromático, publicados como
+  // variables CSS de ESTA tarjeta (`--rgb-a*`, `--rgb-b*`; ver `.fj-tarjeta` en orion.scss).
+  // Es continuo, así que va con tope de fps (`topeFps`) y SOLO existe mientras el ratón está
+  // encima: sin hover no hay temporizador, y al cerrar Orion (unmap) se suelta.
+  const proveedorRgb = new Gtk.CssProvider()
+  tarjeta.get_style_context().add_provider(proveedorRgb, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+  let temporizadorRgb: number | null = null
+  const pintarRgb = () => {
+    const h = (GLib.get_monotonic_time() / 1e6 / PERIODO_RGB_S) % 1
+    const color = ([r, g, b]: [number, number, number], alfa = 1) => `rgba(${r}, ${g}, ${b}, ${alfa})`
+    const a = rgbDeMatiz(h), b = rgbDeMatiz(h + 1 / 3)
+    proveedorRgb.load_from_string(
+      `* { --rgb-a: ${color(a)}; --rgb-a-glow: ${color(a, 0.55)}; --rgb-a-borde: ${color(a, 0.6)}; `
+      + `--rgb-a-suave: ${color(a, 0.16)}; --rgb-b: ${color(b)}; --rgb-b-suave: ${color(b, 0.1)}; }`,
+    )
+  }
+  const pararRgb = () => {
+    if (temporizadorRgb === null) return
+    GLib.source_remove(temporizadorRgb)
+    temporizadorRgb = null
+  }
+  const arrancarRgb = () => {
+    if (temporizadorRgb !== null) return
+    pintarRgb()
+    temporizadorRgb = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.round(1000 / topeFps(30)), () => {
+      pintarRgb()
+      return GLib.SOURCE_CONTINUE
+    })
+  }
+  const movimiento = new Gtk.EventControllerMotion()
+  movimiento.connect("enter", arrancarRgb)
+  movimiento.connect("leave", pararRgb)
+  tarjeta.add_controller(movimiento)
+  tarjeta.connect("unmap", pararRgb)
 
   function reconstruir() {
     tarjeta.set_child(null)
@@ -721,18 +773,23 @@ function TarjetaJugando(): Gtk.Widget {
     const cliente = lista.find(c => foco && normalizarDireccion(c.address) === foco) ?? lista[0]
     const enFoco = !!foco && normalizarDireccion(cliente.address) === foco
     const apariencia = describirJuego(cliente)
-    tarjeta.set_tooltip_text(`Ir a ${apariencia.nombre}`)
 
     const fila = new Gtk.Box({ spacing: 10 })
-    const icono = new Gtk.Box({ cssClasses: ["fj-icono"], valign: Gtk.Align.CENTER })
+    // Sin expansión propia: la de su contenido (el glifo centrado por la tinta) no debe subir
+    // por los padres y estirar la tarjeta.
+    const icono = new Gtk.Box({ cssClasses: ["fj-icono"], valign: Gtk.Align.CENTER, hexpand: false, vexpand: false })
     if (apariencia.icono) {
       const img = Gtk.Image.new_from_gicon(apariencia.icono)
       img.pixel_size = 32
+      img.halign = Gtk.Align.CENTER
+      img.valign = Gtk.Align.CENTER
+      img.hexpand = true
       icono.append(img)
     } else if (apariencia.nombreIcono) {
-      icono.append(new Gtk.Image({ iconName: apariencia.nombreIcono, pixelSize: 32 }))
+      icono.append(new Gtk.Image({ iconName: apariencia.nombreIcono, pixelSize: 32, halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER, hexpand: true }))
     } else {
-      icono.append(new Gtk.Label({ label: GLIFO_JUEGO, cssClasses: ["fj-glifo"] }))
+      // Un glifo de Nerd Font desborda su avance: un label lo dejaba descentrado en la pastilla.
+      icono.append(TextoCentradoPorTinta({ texto: GLIFO_JUEGO, cssClasses: ["fj-glifo"] }))
     }
     fila.append(icono)
 
@@ -741,7 +798,7 @@ function TarjetaJugando(): Gtk.Widget {
     cabecera.append(etiqueta("JUGANDO AHORA", ["fi-eyebrow"], SIN_RECORTE))
     if (enFoco) cabecera.append(etiqueta("EN FOCO", ["fi-chip"], { ...SIN_RECORTE, valign: Gtk.Align.CENTER }))
     texto.append(cabecera)
-    texto.append(etiqueta(apariencia.nombre, ["fj-nombre"], { tooltipText: apariencia.nombre }))
+    texto.append(etiqueta(apariencia.nombre, ["fj-nombre"]))
     const partes: string[] = []
     const ws = cliente.workspace?.id
     if (typeof ws === "number" && ws > 0) partes.push(`Escritorio ${ws}`)
@@ -750,7 +807,7 @@ function TarjetaJugando(): Gtk.Widget {
     if (partes.length) texto.append(etiqueta(partes.join(" · "), ["fj-meta"]))
     fila.append(texto)
 
-    if (lista.length > 1) fila.append(etiqueta(`+${lista.length - 1}`, ["fj-mas"], { ...SIN_RECORTE, valign: Gtk.Align.CENTER, tooltipText: lista.slice(1).map(c => describirJuego(c).nombre).join("\n") }))
+    if (lista.length > 1) fila.append(etiqueta(`+${lista.length - 1}`, ["fj-mas"], { ...SIN_RECORTE, valign: Gtk.Align.CENTER }))
     fila.append(new Gtk.Image({ iconName: "go-next-symbolic", pixelSize: 12, cssClasses: ["fj-ir"] }))
     tarjeta.set_child(fila)
     direccionActual = String(cliente.address ?? "")
@@ -772,10 +829,35 @@ function TarjetaJugando(): Gtk.Widget {
 // `bus_name`, no por índice: si un reproductor aparece o se va mientras miras
 // otro, sigues viendo el mismo.
 
-function reproductoresConPista(): { r: any; e: EstadoReproductor }[] {
-  return reproductoresMultimedia.get()
+type FiltroSonando = "todos" | "spotify" | "otros"
+type LadoSonando = "izq" | "der"
+
+/** Los reproductores con pista que entran en un filtro. «todos» lleva Spotify delante: es el que
+ *  da nombre a la tarjeta cuando los demás se meten en su paginador. */
+function reproductoresConPista(filtro: FiltroSonando = "todos"): { r: any; e: EstadoReproductor }[] {
+  const con = reproductoresMultimedia.get()
     .map(r => ({ r, e: obtenerEstadoReproductor(r) }))
     .filter((x): x is { r: any; e: EstadoReproductor } => !!x.e)
+  if (filtro === "spotify") return con.filter(x => x.e.esSpotify)
+  if (filtro === "otros") return con.filter(x => !x.e.esSpotify)
+  return [...con.filter(x => x.e.esSpotify), ...con.filter(x => !x.e.esSpotify)]
+}
+
+/**
+ * Qué enseña cada mitad de «Sonando». Se calcula al momento a partir de los reproductores y
+ * de si hay un juego, sin estado guardado: así ninguna tarjeta se reconstruye con un reparto
+ * viejo.
+ *  - Spotify y otros, sin juego: Spotify a la izquierda (en exclusiva) y el resto a la derecha.
+ *  - Con un juego: «Jugando ahora» se queda la derecha y los demás pasan al paginador de la
+ *    tarjeta de la izquierda, tras Spotify.
+ *  - Solo uno de los dos grupos: una tarjeta a la izquierda (la mitad derecha queda libre).
+ */
+function repartoSonando(): { izq: FiltroSonando | null; der: FiltroSonando | null } {
+  const con = reproductoresConPista()
+  if (con.length === 0) return { izq: null, der: null }
+  const hayOtros = con.some(x => !x.e.esSpotify)
+  if (hayJuegos() || !hayOtros || !con.some(x => x.e.esSpotify)) return { izq: "todos", der: null }
+  return { izq: "spotify", der: "otros" }
 }
 
 // Lado de la carátula: el alto de la columna de al lado, menos un respiro.
@@ -789,7 +871,8 @@ function botonControl(icono: string, activo: boolean, alPulsar: () => void, clas
   return b
 }
 
-function TarjetaSonando(): Gtk.Widget {
+function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
+  const delLado = () => reproductoresConPista(repartoSonando()[lado] ?? "todos")
   const tarjeta = new Gtk.Box({ cssClasses: ["fx-tarjeta", "fs-tarjeta"], hexpand: true })
   tarjeta.set_overflow(Gtk.Overflow.HIDDEN)
   // Lo que se desliza al cambiar de reproductor; el marco de la tarjeta se queda.
@@ -829,7 +912,7 @@ function TarjetaSonando(): Gtk.Widget {
 
   /** El reproductor elegido, o el principal si el elegido ya no está. */
   function actual() {
-    const con = reproductoresConPista()
+    const con = delLado()
     const i = seleccion ? con.findIndex(x => x.r.bus_name === seleccion) : -1
     if (i >= 0) return { ...con[i], indice: i, total: con.length }
     const p = con.find(x => x.e.reproduciendo) ?? con[0]
@@ -839,10 +922,10 @@ function TarjetaSonando(): Gtk.Widget {
   }
 
   function paso(delta: 1 | -1) {
-    const con = reproductoresConPista()
+    const con = delLado()
     if (con.length < 2 || cambiando) return
     const destino = () => {
-      const lista = reproductoresConPista()
+      const lista = delLado()
       if (lista.length < 2) return
       const i = Math.max(0, lista.findIndex(x => x.r.bus_name === seleccion))
       seleccion = lista[(i + delta + lista.length) % lista.length].r.bus_name
@@ -871,7 +954,7 @@ function TarjetaSonando(): Gtk.Widget {
   })
   rueda.connect("scroll", (_c, dx, dy) => {
     const d = Math.abs(dx) > Math.abs(dy) ? dx : dy
-    if (d === 0 || reproductoresConPista().length < 2) return false
+    if (d === 0 || delLado().length < 2) return false
     paso(d > 0 ? 1 : -1)
     return true
   })
@@ -1172,9 +1255,12 @@ function TarjetaSonando(): Gtk.Widget {
       pic.content_fit = Gtk.ContentFit.COVER
       portada.append(cajaFija(pic, TAM_PORTADA, TAM_PORTADA))
     } else {
-      portada.append(cajaFija(new Gtk.Label({
-        label: "󰎆", cssClasses: ["fs-portada-glifo"], halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER,
-      }), TAM_PORTADA, TAM_PORTADA))
+      // Un glifo de Nerd Font desborda su avance: un label lo dejaba descentrado en la portada.
+      // La caja corta con `hexpand`/`vexpand` en `false` la expansión del área de dibujo.
+      const glifo = cajaFija(TextoCentradoPorTinta({ texto: "󰎆", cssClasses: ["fs-portada-glifo"] }), TAM_PORTADA, TAM_PORTADA)
+      glifo.hexpand = false
+      glifo.vexpand = false
+      portada.append(glifo)
     }
     const abrirPortada = botonAbrir(portada, ["fs-abrir-portada"])
     // Sin esto el botón se estira al alto de la columna y el fondo asoma bajo la imagen.
@@ -1243,7 +1329,7 @@ function TarjetaSonando(): Gtk.Widget {
   // `revisionMultimedia` sube en cada cambio de un reproductor (pista, estado,
   // carátula resuelta) salvo la posición, que es lo único que cambia por segundo.
   // `connectSpotify`: llega la respuesta de la Web API con el dispositivo.
-  return conReconstruccionPerezosa(tarjeta, reconstruir, [reproductoresMultimedia, revisionMultimedia, connectSpotify])
+  return conReconstruccionPerezosa(tarjeta, reconstruir, [reproductoresMultimedia, revisionMultimedia, connectSpotify, clientesJuego])
 }
 
 // ── Carrusel ──────────────────────────────────────────────────────────────────
@@ -1446,10 +1532,12 @@ export function FranjaInicio() {
   // la excepción: nunca pasa de la mitad, y si va sola el resto es un `hueco`
   // vacío (sitio reservado para lo que se añada a su lado).
   const pisoAhora = new Gtk.Box({ cssClasses: ["fi-piso-ahora"], spacing: 8, homogeneous: true })
-  const sonando = TarjetaSonando()
+  const sonandoIzq = TarjetaSonando("izq")
+  const sonandoDer = TarjetaSonando("der")
   const jugando = TarjetaJugando()
   const hueco = new Gtk.Box({ canTarget: false, canFocus: false })
-  pisoAhora.append(sonando)
+  pisoAhora.append(sonandoIzq)
+  pisoAhora.append(sonandoDer)
   pisoAhora.append(jugando)
   pisoAhora.append(hueco)
 
@@ -1490,9 +1578,11 @@ export function FranjaInicio() {
   limite.hexpand = true
 
   const sincronizarPisos = () => {
-    sonando.visible = hayReproductor()
+    const reparto = repartoSonando()
+    sonandoIzq.visible = reparto.izq !== null
+    sonandoDer.visible = reparto.der !== null
     jugando.visible = hayJuegos()
-    hueco.visible = sonando.visible && !jugando.visible
+    hueco.visible = sonandoIzq.visible && !sonandoDer.visible && !jugando.visible
     cajaAhora.visible = hayPisoAhora()
     limite.queue_resize()
   }

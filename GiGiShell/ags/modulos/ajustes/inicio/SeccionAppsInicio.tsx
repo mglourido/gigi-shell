@@ -46,6 +46,9 @@ import {
   type AppInstalada,
 } from "./catalogoApps"
 import textos from "../../../textos/ajustes/inicio.json" with { type: "json" }
+
+// Alto de una fila de app (nombre + comando en dos líneas): las listas reservan 5.
+const ALTO_FILA_APP = 48
 import { formatearTexto } from "../../../textos/formatear"
 
 /** Icono de la app, o un glifo genérico cuando la cadena guardada ya no resuelve. */
@@ -190,7 +193,7 @@ export default function SeccionAppsInicio() {
     <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section"]} hexpand>
 
       <TarjetaAjustes titulo={textos.grupos.lista} icono="󰐊">
-        <ListaAjustes cantidad={appsInicio((lista: AppInicio[]) => lista.length)} vacia={textos.lista.vacio}>
+        <ListaAjustes cantidad={appsInicio((lista: AppInicio[]) => lista.length)} vacia={textos.lista.vacio} altoFila={ALTO_FILA_APP}>
           <For each={appsInicio} id={(app: AppInicio) => app.id}>
             {(app: AppInicio) => <FilaAppInicio inicial={app} />}
           </For>
@@ -210,7 +213,7 @@ export default function SeccionAppsInicio() {
           />
         </box>
 
-        <ListaAjustes cantidad={resultados((lista) => lista.length)} vacia={textos.buscador.sinResultados} alto={192}>
+        <ListaAjustes cantidad={resultados((lista) => lista.length)} vacia={textos.buscador.sinResultados} altoFila={ALTO_FILA_APP}>
           <For each={visibles} id={(app: AppInstalada) => app.id}>
             {(app: AppInstalada) => (
               <FilaResultado
