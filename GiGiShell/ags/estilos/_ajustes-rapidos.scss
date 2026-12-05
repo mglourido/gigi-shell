@@ -136,8 +136,10 @@ window.qs-window > box,
 }
 
 // ── Tiles 2×2 ─────────────────────────────────────────────────────────────────
+// Apagada: sin borde, pero con el fondo de la activa (el tinte del acento) mucho más suave, para
+// que la sección se vea sobre el panel. Antes era el fondo del panel tal cual y solo se intuía.
 .qs-tile {
-  background: $qs-bg-opaco;
+  background: acento-cian-sobre($qs-bg-opaco, 0.05);
   border: 1px solid transparent;
   border-radius: 14px;
   padding: 4px 6px;
@@ -149,7 +151,7 @@ window.qs-window > box,
   margin: 1px;
 
   &:hover {
-    background-color: fondo-qs-opaco(rgba(255, 255, 255, 0.035));
+    background-color: acento-cian-sobre($qs-bg-opaco, 0.08);
     border-color: rgba(255, 255, 255, 0.045);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.008);
   }
