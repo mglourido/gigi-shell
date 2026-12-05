@@ -29,6 +29,8 @@
  *  debajo, el gamma. Es el reparto del recorrido, no una propiedad del monitor: se eligió
  *  para que el tramo útil del hardware (el que se usa a diario) se quede con la mayoría. */
 export const DIM_FLOOR = 0.35
+// (La raya del slider de brillo de Quick Settings, `conMarcaEnPista(…, DIM_FLOOR)`, usa esta
+// constante: si cambia, la raya se mueve sola.)
 
 /** Gamma mínimo (15%). No baja a 0 a propósito: un gamma 0 deja la pantalla en negro
  *  absoluto, indistinguible de "se ha apagado el monitor" y sin nada visible con lo que

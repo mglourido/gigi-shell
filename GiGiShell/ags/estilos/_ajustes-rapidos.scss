@@ -1001,7 +1001,7 @@ entry.sp-clase-entrada {
 // deslizadores, aquí se quita de raíz).
 $azul-silenciado: #1f4585;
 
-@mixin deslizador-audio {
+@mixin deslizador-qs {
   padding: 0;
   margin: 0;
 
@@ -1033,7 +1033,7 @@ $azul-silenciado: #1f4585;
   // un halo que aparece al pasar el ratón y se ensancha al arrastrar; es `box-shadow`
   // y no un cambio de tamaño para no mover el layout. Va aquí y no en la regla general
   // de `scale.qs-slider`, que lo oculta, porque este bloque es más específico.
-  &.speaker, &.mic, &.app, &.media {
+  &.speaker, &.mic, &.app, &.media, &.brightness, &.temperature {
     slider {
       min-width: 10px;
       min-height: 10px;
@@ -1110,23 +1110,12 @@ scale.qs-slider {
   }
 
   // ── La marca del 100 % ─────────────────────────────────────────────────────
-  // Los cuatro deslizadores de volumen llegan al 200 %, así que el 100 % cae en
-  // la MITAD EXACTA del recorrido. Es la contraparte visible del imán de
-  // `servicios/multimedia/volumenAmplificado.ts`: sin una raya ahí, el punto al
-  // que el deslizador se pega no se ve por ninguna parte y parece un tirón raro.
-  // Va en `background-image` para no pisar el `background` del trough (que
-  // resuelve opacidad contra el fondo del panel), y con paradas duras en
-  // porcentaje —nada de `calc()`— porque el CSS de GTK no es el del navegador.
+  // Los cuatro deslizadores de volumen llegan al 200 %, así que el 100 % cae en la MITAD EXACTA
+  // del recorrido: es la contraparte visible del imán de `servicios/multimedia/
+  // volumenAmplificado.ts`. La raya YA NO va en el degradado de la pista (quedaba tapada por el
+  // relleno en cuanto el volumen la pasaba, que es justo cuando más falta hace): la dibuja
+  // `conMarcaEnPista(escala, 0.5)` encima de todo.
   &.speaker, &.mic, &.app, &.media {
-    trough {
-      background-image: linear-gradient(
-        to right,
-        transparent 0%, transparent 49.6%,
-        rgba(255, 255, 255, 0.30) 49.6%, rgba(255, 255, 255, 0.30) 50.4%,
-        transparent 50.4%, transparent 100%
-      );
-    }
-
     // Por encima del 100 % es amplificación por software: puede saturar y
     // multiplica el ruido de fondo. El naranja es el único aviso de que estás
     // ahí — el número solo lo ves si miras la cifra.
@@ -1152,6 +1141,21 @@ scale.qs-slider {
     }
   }
 }
+
+// Sección Pantalla (brillo y temperatura de la luz nocturna): los mismos deslizadores que los de
+// audio, con el mismo mixin. El margen vertical sustituye al hueco que daba el relleno del tema
+// (que el mixin quita) y deja aire entre la etiqueta y la barra. La temperatura conserva su
+// degradado de azul a acento en la pista, así que su relleno va transparente: si no, el azul por
+// defecto del tema taparía el degradado hasta el tirador.
+.qs-display-panel scale.qs-slider {
+  @include deslizador-qs;
+  margin: 6px 0 4px;
+
+  &.temperature highlight { background: transparent; }
+}
+
+// Raya de `conMarcaEnPista`: su color (blanco) lo toma de aquí; la dibuja el propio widget.
+.marca-pista { color: #fff; }
 
 // ── Interruptor compartido ─────────────────────────────────────────────────────
 button.qs-toggle {
@@ -1549,7 +1553,7 @@ button.qs-user-settings-btn {
     @include boton-silencio;
 
     scale.qs-slider {
-      @include deslizador-audio;
+      @include deslizador-qs;
     }
 
     // La separación con el nombre y el icono de la app va en la FILA entera, no en la barra: con
@@ -1790,7 +1794,7 @@ button.qs-user-settings-btn {
 
 
   scale.qs-slider {
-    @include deslizador-audio;
+    @include deslizador-qs;
   }
 }
 
@@ -1798,15 +1802,27 @@ button.qs-user-settings-btn {
 // rectas y con aire a los lados del número, para que «100» y «200» no queden apretados. El ancho
 // mínimo lo da el `widthRequest` de `InlineEditableValue`; el relleno solo añade holgura. El
 // `.compact` del entry va en el selector porque trae su propio `padding` y empata si no.
-.qs-audio-item,
-.qs-wifi-item.qs-audio-app-item {
+@mixin casilla-porcentaje {
   button.qs-inline-value-btn,
-  entry.qs-inline-number-input.compact {
+  entry.qs-inline-number-input {
     border-radius: 4px;
   }
 
   button.qs-inline-value-btn { padding: 2px 6px; }
-  entry.qs-inline-number-input.compact { padding: 0 6px; }
+  entry.qs-inline-number-input { padding: 0 6px; }
+}
+
+.qs-audio-item,
+.qs-wifi-item.qs-audio-app-item,
+.qs-display-panel {
+  @include casilla-porcentaje;
+}
+
+// Pantalla: el número y su campo de edición se ven como en las de audio (11 px y el mismo gris).
+// El ancho mínimo del número lo da la etiqueta, para que «40» y «100» no cambien mucho de ancho.
+.qs-display-panel {
+  .qs-section-pct { font-size: 11px; min-width: 16px; }
+  entry.qs-inline-number-input { font-size: 11px; color: $qs-text-dim; }
 }
 
 // El campo de edición se ve como el número que sustituye: mismo tamaño, fuente y color (el

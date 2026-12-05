@@ -10,6 +10,7 @@
 
 import { Gtk, Gdk } from "ags/gtk4"
 import TextoCentradoPorTinta from "../../../../../componentes/TextoCentradoPorTinta"
+import conMarcaEnPista from "../../../../ajustes-rapidos/componentes/conMarcaEnPista"
 import GLib from "gi://GLib"
 import AstalWp from "gi://AstalWp"
 import { orionVisible } from "../../../state"
@@ -41,9 +42,7 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
   })
   volumen.set_range(0, VOLUMEN_MAX)
   volumen.set_increments(0.05, 0.1)
-  // La marca del 100 % va DENTRO de la pista (`.fs-volumen trough` en `orion.scss`): con
-  // `VOLUMEN_MAX` = 2 cae justo en el medio, y lo de la derecha amplifica. No es un `add_mark`
-  // del `Gtk.Scale`, que se dibuja DEBAJO de la pista.
+  // La marca del 100 % la dibuja `conMarcaEnPista` (más abajo), encima del relleno.
 
   // Globo con el porcentaje (solo el número) mientras se mueve el deslizador. Reutiliza el estilo
   // de los títulos flotantes de la barra (`popover.titulo-barra`). Se ve al cambiar el valor y se
@@ -81,7 +80,9 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
     hexpand: true, valign: Gtk.Align.CENTER,
   })
   fila.append(cajaIcono)
-  fila.append(volumen)
+  // La raya del 100 % va ENCIMA del relleno (un `Gtk.Overlay`, ver `conMarcaEnPista`): como marca
+  // del degradado de la pista quedaba tapada en cuanto el volumen la pasaba. Cae en el medio.
+  fila.append(conMarcaEnPista(volumen, 0.5, { tirador: 9 }))
 
   let streamsApp: any[] = []
   let manejadorVol: { s: any; id: number } | null = null

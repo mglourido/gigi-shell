@@ -144,6 +144,8 @@ import QsTile from "./componentes/QsTile"
 import TextoAcotadoQs from "./componentes/TextoAcotadoQs"
 import ContenedorAnchoQs from "./componentes/ContenedorAnchoQs"
 import QsRowLabel from "./componentes/QsRowLabel"
+import conMarcaEnPista from "./componentes/conMarcaEnPista"
+import { DIM_FLOOR } from "../../servicios/pantalla/atenuacion"
 import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
 import FilaEthernetQs from "./componentes/FilaEthernetQs"
@@ -2924,7 +2926,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                               button={Gdk.BUTTON_PRIMARY}
                               onPressed={activate}
                             />
-                            {scale}
+                            {conMarcaEnPista(scale, 0.5)}
                           </box>
                           <InlineEditableValue
                             display={vol((v) => `${aPorcentaje(v)}`)}
@@ -3137,7 +3139,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                             label={createComputed(() => deviceIcon(currentVol(), silenciado()))}
                           />
                         </button>
-                        {streamScale}
+                        {conMarcaEnPista(streamScale, 0.5)}
                       </box>
                     </box>
                   )
@@ -3163,53 +3165,6 @@ function QsMicMenu({ onBack }: { onBack: () => void }) {
 
 function QsDisplayMenu({ onBack }: { onBack: () => void }) {
   const [selectedName, setSelectedName] = createState<string>("")
-  const [editingBrightness, setEditingBrightness] = createState(false)
-  const [editingTemp, setEditingTemp] = createState(false)
-  let brightnessEntry: Gtk.Entry
-  let tempEntry: Gtk.Entry
-
-  const commitBrightness = () => {
-    const parsed = Number.parseInt(brightnessEntry?.text.trim() ?? "", 10)
-    const value = Number.isFinite(parsed)
-      ? Math.max(0, Math.min(100, parsed))
-      : Math.round(brightness.get() * 100)
-    applyBrightness(value / 100)
-    saveDisplayConfig()
-    if (brightnessEntry) brightnessEntry.text = String(value)
-    setEditingBrightness(false)
-  }
-
-  const editBrightness = () => {
-    if (!brightnessEntry) return
-    brightnessEntry.text = String(Math.round(brightness.get() * 100))
-    setEditingBrightness(true)
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      brightnessEntry.grab_focus()
-      brightnessEntry.select_region(0, -1)
-      return GLib.SOURCE_REMOVE
-    })
-  }
-
-  const commitTemp = () => {
-    const parsed = Number.parseInt(tempEntry?.text.trim() ?? "", 10)
-    const value = Number.isFinite(parsed)
-      ? Math.max(1500, Math.min(6000, parsed))
-      : nightLightTemp.get()
-    setManualTemp(value)
-    if (tempEntry) tempEntry.text = String(value)
-    setEditingTemp(false)
-  }
-
-  const editTemp = () => {
-    if (!tempEntry) return
-    tempEntry.text = String(nightLightTemp.get())
-    setEditingTemp(true)
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      tempEntry.grab_focus()
-      tempEntry.select_region(0, -1)
-      return GLib.SOURCE_REMOVE
-    })
-  }
 
   // El poller de monitores vive en display/service (ref-counted, compartido con
   // la sección Pantalla de Ajustes). Este menú lo adquiere solo con QS abierto Y
@@ -3429,62 +3384,38 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
           <box spacing={6}>
             <label cssClasses={["qs-section-icon", "bright"]} label="󰃟" />
             <label cssClasses={["qs-section-label"]} label="Brillo" hexpand halign={Gtk.Align.START} />
-            <button
-              cssClasses={["qs-inline-value-btn"]}
-              visible={editingBrightness((editing) => !editing)}
-              onClicked={editBrightness}
-            >
-              <label cssClasses={["qs-section-pct"]} label={brightness((v) => `${Math.round(v * 100)}`)} />
-            </button>
-            <Gtk.Entry
-              cssClasses={["qs-inline-number-input"]}
-              visible={editingBrightness}
-              maxLength={3}
-              widthChars={3}
-              widthRequest={28}
-              heightRequest={16}
-              xalign={1}
-              inputPurpose={Gtk.InputPurpose.DIGITS}
-              $={(self: Gtk.Entry) => {
-                brightnessEntry = self
-                self.text = String(Math.round(brightness.get() * 100))
+            <InlineEditableValue
+              display={brightness((v) => `${Math.round(v * 100)}`)}
+              getValue={() => brightness.get() * 100}
+              onCommit={(value) => {
+                applyBrightness(value / 100)
+                saveDisplayConfig()
               }}
-              onActivate={commitBrightness}
-            >
-              <Gtk.EventControllerFocus onLeave={commitBrightness} />
-            </Gtk.Entry>
+              min={0} max={100}
+              labelClass="qs-section-pct"
+              tooltip=""
+              widthRequest={28}
+              centrado
+            />
           </box>
-          {brightScale}
+          {conMarcaEnPista(brightScale, DIM_FLOOR, { desfaseY: 2 })}
         </box>
 
         <box orientation={Gtk.Orientation.VERTICAL} spacing={2} cssClasses={["qs-night-light-block"]}>
           <box spacing={6}>
             <label cssClasses={["qs-section-icon", "night"]} label="󰌾" />
             <label cssClasses={["qs-section-label"]} label="Luz nocturna" hexpand halign={Gtk.Align.START} />
-            <button
-              cssClasses={["qs-inline-value-btn"]}
-              visible={editingTemp((editing) => !editing)}
-              onClicked={editTemp}
-            >
-              <label cssClasses={["qs-section-pct"]} label={nightLightTemp((t) => `${t}K`)} />
-            </button>
-            <Gtk.Entry
-              cssClasses={["qs-inline-number-input"]}
-              visible={editingTemp}
+            <InlineEditableValue
+              display={nightLightTemp((t) => `${t}K`)}
+              getValue={() => nightLightTemp.get()}
+              onCommit={(value) => setManualTemp(value)}
+              min={1500} max={6000}
               maxLength={4}
-              widthChars={4}
-              widthRequest={34}
-              heightRequest={16}
-              xalign={1}
-              inputPurpose={Gtk.InputPurpose.DIGITS}
-              $={(self: Gtk.Entry) => {
-                tempEntry = self
-                self.text = String(nightLightTemp.get())
-              }}
-              onActivate={commitTemp}
-            >
-              <Gtk.EventControllerFocus onLeave={commitTemp} />
-            </Gtk.Entry>
+              labelClass="qs-section-pct"
+              tooltip=""
+              widthRequest={40}
+              centrado
+            />
             <Interruptor activo={nightOn} alAlternar={() => toggleNightNow()} />
           </box>
           {tempScale}
