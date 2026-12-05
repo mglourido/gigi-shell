@@ -127,16 +127,11 @@
 
 // Sin relleno ni margen lateral en el centerbox: el botón de apagado tiene que llegar hasta
 // el borde derecho de la pantalla para que el hover funcione con el puntero en la esquina
-// (con 25 px de margen, esa esquina caía sobre la barra vacía). El hueco izquierdo (9 + 15 px)
-// lo pone `.bar-inicio`, y se mantiene el centrado exacto del centro porque el centerbox sigue
-// ocupando todo el ancho.
+// (con 25 px de margen, esa esquina caía sobre la barra vacía). El hueco izquierdo del reloj
+// lo pone su propia pastilla (`.bar-pill.clock-pill`, 4 px del borde).
 .Bar>centerbox {
   padding: 0;
   margin: 0;
-}
-
-.bar-inicio {
-  margin-left: 24px;
 }
 
 // ── Reloj ─────────────────────────────────────────────────────────────────────
@@ -1000,7 +995,7 @@ popover.tray-overflow-popover.closing > contents {
 .bar-pill.clock-pill {
   border: none;
   box-shadow: none;
-  margin-left: 8px;
+  margin-left: 4px;
   padding: 0 8px;
   min-width: 44px;
 

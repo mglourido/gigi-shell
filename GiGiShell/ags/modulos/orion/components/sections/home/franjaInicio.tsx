@@ -1032,7 +1032,7 @@ function TarjetaSonando(): Gtk.Widget {
   volumen.set_increments(0.05, 0.1)
   const iconoVolumen = new Gtk.Label({ cssClasses: ["fs-volumen-icono"] })
   const filaVolumen = new Gtk.Box({
-    cssClasses: ["fs-fila-volumen"], spacing: 5, visible: false,
+    cssClasses: ["fs-fila-volumen"], spacing: 5, opacity: 0, canTarget: false,
     hexpand: true, valign: Gtk.Align.CENTER,
   })
   filaVolumen.append(iconoVolumen)
@@ -1067,8 +1067,12 @@ function TarjetaSonando(): Gtk.Widget {
         entry: r.entry, busName: r.bus_name, identity: r.identity,
       }))
       : []
-    filaVolumen.visible = streamsApp.length > 0
-    if (streamsApp.length === 0) return
+    // Sin stream no hay volumen que enseñar, pero la fila CONSERVA su sitio (opacidad, no
+    // `visible`): la tarjeta no puede cambiar de forma según qué reproductor mires.
+    const hayVolumen = streamsApp.length > 0
+    filaVolumen.set_opacity(hayVolumen ? 1 : 0)
+    filaVolumen.can_target = hayVolumen
+    if (!hayVolumen) return
     const principal = streamsApp[0]
     pintarVolumen(principal.volume)
     // Cambios hechos desde fuera (la propia app, Quick Settings, pavucontrol). La
@@ -1185,6 +1189,14 @@ function TarjetaSonando(): Gtk.Widget {
     cabecera.append(etiqueta(e.reproduciendo ? "SONANDO" : "EN PAUSA", ["fi-eyebrow", ...(e.reproduciendo ? ["sonando"] : [])], SIN_RECORTE))
     if (origen) cabecera.append(etiqueta(origen, ["fs-origen"], { maxWidthChars: 14 }))
     cabecera.append(new Gtk.Box({ hexpand: true }))
+    // Dónde suena, a la derecha pero a la izquierda del paginador ‹1/N›.
+    const disp = describirDispositivo(e)
+    if (disp) {
+      const chip = new Gtk.Box({ cssClasses: ["fs-dispositivo", ...(disp.local ? [] : ["externo"])], spacing: 3 })
+      chip.append(new Gtk.Label({ label: disp.glifo, cssClasses: ["fs-dispositivo-glifo"] }))
+      chip.append(etiqueta(disp.nombre, ["fs-dispositivo-nombre"], { maxWidthChars: 16 }))
+      cabecera.append(chip)
+    }
     if (total > 1) {
       const nav = new Gtk.Box({ cssClasses: ["fs-nav"], valign: Gtk.Align.CENTER })
       const flecha = (glifo: string, delta: 1 | -1) => {
@@ -1198,26 +1210,20 @@ function TarjetaSonando(): Gtk.Widget {
       nav.append(flecha("󰅂", 1))
       cabecera.append(nav)
     }
-    // Dónde suena, en el extremo derecho de la cabecera, tras el paginador.
-    const disp = describirDispositivo(e)
-    if (disp) {
-      const chip = new Gtk.Box({ cssClasses: ["fs-dispositivo", ...(disp.local ? [] : ["externo"])], spacing: 3 })
-      chip.append(new Gtk.Label({ label: disp.glifo, cssClasses: ["fs-dispositivo-glifo"] }))
-      chip.append(etiqueta(disp.nombre, ["fs-dispositivo-nombre"], { maxWidthChars: 16 }))
-      cabecera.append(chip)
-    }
     columna.append(cabecera)
 
     const textos = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL })
     textos.append(etiqueta(e.titulo, ["fs-titulo"]))
-    if (e.artista) textos.append(etiqueta(e.artista, ["fs-artista"]))
+    // Siempre hay línea de artista (vacía si no lo hay): quitarla encogería la tarjeta.
+    textos.append(etiqueta(e.artista || "\u00a0", ["fs-artista"]))
     columna.append(botonAbrir(textos, ["fs-abrir-texto"]))
 
-    // Un directo (o un reproductor sin duración) no tiene progreso que enseñar.
-    if (prDuracion) {
-      columna.append(filaProgreso)
-      actualizarTiempo()
-    }
+    // Un directo (o un reproductor sin duración) no tiene progreso que enseñar, pero la fila
+    // se queda reservada e invisible: con ella la tarjeta mide siempre lo mismo.
+    columna.append(filaProgreso)
+    filaProgreso.set_opacity(prDuracion ? 1 : 0)
+    filaProgreso.can_target = !!prDuracion
+    if (prDuracion) actualizarTiempo()
 
     const filaControles = new Gtk.Box({ cssClasses: ["fs-fila-controles"], spacing: 14 })
     const controles = new Gtk.Box({ spacing: 4, valign: Gtk.Align.CENTER })

@@ -18,6 +18,10 @@ import PangoCairo from "gi://PangoCairo"
  * pide: sin animaciones ni temporizadores.
  */
 export default function InicialesCentradas({ texto }: { texto: string }): Gtk.DrawingArea {
+  // Sin tamaño propio, el área solo llena su caja si se EXPANDE. Esa expansión sube por todos
+  // los padres (estiraba la tarjeta de Ajustes > Cuenta hasta llenar el panel), así que el
+  // contenedor del círculo la corta con `hexpand`/`vexpand` explícitos en `false`
+  // (`AvatarPerfil.tsx`): un widget con la expansión fijada ya no hereda la de sus hijos.
   const area = new Gtk.DrawingArea({
     hexpand: true,
     vexpand: true,

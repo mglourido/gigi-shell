@@ -30,8 +30,11 @@ import TarjetaArranque from "./TarjetaArranque"
 import textos from "../../../textos/ajustes/wallpapers.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 
-const MINI_ANCHO = 64
-const MINI_ALTO = 36
+// Alto de una fila de la lista (miniatura + nombre + acciones, con su separador): la lista reserva 5.
+const ALTO_FILA_FONDO = 67
+// 16:9, a más del doble de lo que había: la caché de miniaturas va a 336×192, así que sigue nítida.
+const MINI_ANCHO = 96
+const MINI_ALTO = 54
 
 const ocupado = trabajoPerfil((t) => t !== null)
 const instalado = estadoPerfil((e) => e?.instalado ?? false)
@@ -86,10 +89,11 @@ function FilaFondo({ inicial }: { inicial: FondoPerfil }) {
       <BotonAjustes
         visible={fondo((f) => f.estado !== "pendiente")}
         sensitive={ocupado((o) => !o)}
+        cssClasses={["sp-boton-icono"]}
         tooltipText={textos.fondos.borrarCacheAyuda}
         onClicked={() => olvidarFondo(ruta)}
       >
-        <label label={textos.fondos.borrarCache} />
+        <label label="󰆴" />
       </BotonAjustes>
       <box visible={fondo((f) => f.estado === "perfil")} valign={Gtk.Align.CENTER} tooltipText={textos.fondos.usar}>
         <Interruptor activo={fondo((f) => f.usar)} alAlternar={() => usarPerfil(ruta, !fondo.get().usar)} />
@@ -172,7 +176,7 @@ export default function SeccionWallpapers() {
             </BotonAjustes>
           </box>
         }>
-        <ListaAjustes cantidad={fondos((l) => l.length)} vacia={textos.fondos.vacia} expandir>
+        <ListaAjustes cantidad={fondos((l) => l.length)} vacia={textos.fondos.vacia} expandir altoFila={ALTO_FILA_FONDO}>
           <For each={fondos} id={(f: FondoPerfil) => f.ruta}>
             {(f: FondoPerfil) => <FilaFondo inicial={f} />}
           </For>

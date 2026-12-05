@@ -98,6 +98,8 @@ export default function ProfileAvatar({
       cssClasses={fallbackCssClasses}
       widthRequest={size}
       heightRequest={size}
+      hexpand={false}
+      vexpand={false}
       halign={Gtk.Align.CENTER}
       valign={Gtk.Align.CENTER}
       overflow={Gtk.Overflow.HIDDEN}
@@ -111,6 +113,7 @@ export default function ProfileAvatar({
       widthRequest={size}
       heightRequest={size}
       hexpand={false}
+      vexpand={false}
       halign={Gtk.Align.START}
       valign={Gtk.Align.CENTER}
     >
