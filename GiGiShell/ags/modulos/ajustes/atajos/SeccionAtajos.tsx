@@ -91,21 +91,25 @@ export default function SeccionAtajos() {
                     cssClasses={["kb-ajustes-tecla"]}
                     label={fila.binding}
                     halign={Gtk.Align.START}
+                    valign={Gtk.Align.START}
                     xalign={0}
+                    wrap
+                    wrapMode={Pango.WrapMode.WORD}
                   />
-                  {/* Una línea con puntos suspensivos, NO `wrap`: envolviendo, la descripción
-                      partía en dos casi todas las filas y la lista se iba al doble de alto (una
-                      etiqueta que envuelve pide de ancho mínimo su palabra más larga, así que
-                      dentro del ScrolledWindow se le queda la columna estrecha). Es también lo
-                      que hace Orion en su sección de atajos. */}
+                  {/* Envuelve, con `wrapMode` WORD_CHAR: con puntos suspensivos las descripciones
+                      largas salían CORTADAS (issue #330). Lo que no vale es envolver con el
+                      modo por defecto: el ancho mínimo sería el de la palabra más larga y la
+                      columna se quedaba estrechísima. Partiendo también por carácter el mínimo
+                      es de uno, y la etiqueta recibe todo el ancho que sobra de la fila. */}
                   <label
                     cssClasses={["kb-ajustes-desc"]}
                     label={fila.descripcion}
                     halign={Gtk.Align.START}
+                    valign={Gtk.Align.START}
                     hexpand
                     xalign={0}
-                    ellipsize={Pango.EllipsizeMode.END}
-                    tooltipText={fila.descripcion}
+                    wrap
+                    wrapMode={Pango.WrapMode.WORD_CHAR}
                   />
                 </box>
               )}

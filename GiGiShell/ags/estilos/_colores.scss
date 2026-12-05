@@ -1,3 +1,5 @@
+@use 'sass:color';
+
 // Paleta compartida por los parciales de estilos y por los módulos autocontenidos que
 // mantienen su propio SCSS (p. ej. modulos/orion/orion.scss). Cambiar un
 // color aquí lo cambia en todos los sitios que lo referencian, en vez de
@@ -35,6 +37,17 @@ $teal: #94e2d5;
 $turquesa: #87fae9;
 $cian: #00f2ff;
 $white: #ffffff;
+
+// ── Estados del icono de batería de la barra ──────────────────────────────────
+// Colores con SIGNIFICADO, así que no se derivan del acento adaptativo (un fondo no puede
+// decidir de qué color se avisa de que la batería se acaba), y cada estado tiene su propio
+// matiz, separado de los demás: rojo (baja) ~342°, ámbar (aviso) ~38°, verde (carga) ~116°.
+// Salen de los tokens de la paleta —`$red`, `$orange`, `$green`— con más saturación y menos
+// luminosidad, porque los pasteles originales quedaban al mismo nivel que el violeta de la
+// carga normal y los estados apenas se distinguían sobre el negro de la barra.
+$bateria-baja: $red;
+$bateria-aviso: color.adjust($orange, $hue: 14deg, $lightness: -14%);
+$bateria-carga: color.adjust($green, $saturation: 20%, $lightness: -16%);
 $font-icon: "MesloLGS Nerd Font";
 $radius-pill: 999px;
 

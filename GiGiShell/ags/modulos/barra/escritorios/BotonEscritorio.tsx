@@ -126,56 +126,70 @@ export default function BotonEscritorio({
             if (cliente) alternarModoVentana(cliente.direccion, "maximized")
           }}
         />
-        <box
-          cssClasses={indiceClienteActivo((indiceActivo) => {
-            const cliente = clienteMostrado()
-            return [
-              "ws-icon-wrap",
-              cliente?.esGlifo ? "ws-glyph-wrap" : "ws-image-wrap",
-              indiceActivo === indice ? "active-client" : "",
-            ].filter(Boolean)
-          })}
-          halign={Gtk.Align.CENTER}
-          valign={Gtk.Align.CENTER}
-          hexpand={false}
-          vexpand={false}
+        {/* Overlay para el puntito de «flotante»: va superpuesto bajo el icono y no
+            en la caja, para no cambiar la métrica del botón (el icono sigue donde estaba). */}
+        <Gtk.Overlay
+          $={(self: Gtk.Overlay) => self.add_overlay(
+            <box
+              cssClasses={["ws-flotante-punto"]}
+              halign={Gtk.Align.CENTER}
+              valign={Gtk.Align.END}
+              canTarget={false}
+              visible={clienteMostrado((cliente) => !!cliente?.flotante)}
+            /> as Gtk.Widget,
+          )}
         >
-          <label
-            cssClasses={clienteMostrado((cliente) => [
-              "ws-icons",
-              "ws-glyph-icon",
-              cliente?.esGlifo
-                ? `ws-glyph-${claseAplicacionCssSegura(cliente.claseAplicacion)}`
-                : "",
-            ].filter(Boolean))}
-            label={clienteMostrado((cliente) => cliente?.esGlifo ? cliente.icono : "")}
-            visible={clienteMostrado((cliente) => !!cliente?.esGlifo)}
+          <box
+            cssClasses={indiceClienteActivo((indiceActivo) => {
+              const cliente = clienteMostrado()
+              return [
+                "ws-icon-wrap",
+                cliente?.esGlifo ? "ws-glyph-wrap" : "ws-image-wrap",
+                indiceActivo === indice ? "active-client" : "",
+              ].filter(Boolean)
+            })}
             halign={Gtk.Align.CENTER}
             valign={Gtk.Align.CENTER}
-          />
-          <Gtk.Image
-            cssClasses={["ws-app-icon", "ws-image-icon"]}
-            gicon={clienteMostrado((cliente) => cliente?.iconoGio ?? null)}
-            pixelSize={20}
-            visible={clienteMostrado((cliente) => !!(
-              cliente && !cliente.esGlifo && cliente.iconoGio
-            ))}
-            halign={Gtk.Align.CENTER}
-            valign={Gtk.Align.CENTER}
-          />
-          <Gtk.Image
-            cssClasses={["ws-app-icon", "ws-image-icon"]}
-            iconName={clienteMostrado((cliente) =>
-              cliente?.esGlifo ? "" : (cliente?.icono ?? "")
-            )}
-            pixelSize={20}
-            visible={clienteMostrado((cliente) => !!(
-              cliente && !cliente.esGlifo && !cliente.iconoGio
-            ))}
-            halign={Gtk.Align.CENTER}
-            valign={Gtk.Align.CENTER}
-          />
-        </box>
+            hexpand={false}
+            vexpand={false}
+          >
+            <label
+              cssClasses={clienteMostrado((cliente) => [
+                "ws-icons",
+                "ws-glyph-icon",
+                cliente?.esGlifo
+                  ? `ws-glyph-${claseAplicacionCssSegura(cliente.claseAplicacion)}`
+                  : "",
+              ].filter(Boolean))}
+              label={clienteMostrado((cliente) => cliente?.esGlifo ? cliente.icono : "")}
+              visible={clienteMostrado((cliente) => !!cliente?.esGlifo)}
+              halign={Gtk.Align.CENTER}
+              valign={Gtk.Align.CENTER}
+            />
+            <Gtk.Image
+              cssClasses={["ws-app-icon", "ws-image-icon"]}
+              gicon={clienteMostrado((cliente) => cliente?.iconoGio ?? null)}
+              pixelSize={20}
+              visible={clienteMostrado((cliente) => !!(
+                cliente && !cliente.esGlifo && cliente.iconoGio
+              ))}
+              halign={Gtk.Align.CENTER}
+              valign={Gtk.Align.CENTER}
+            />
+            <Gtk.Image
+              cssClasses={["ws-app-icon", "ws-image-icon"]}
+              iconName={clienteMostrado((cliente) =>
+                cliente?.esGlifo ? "" : (cliente?.icono ?? "")
+              )}
+              pixelSize={20}
+              visible={clienteMostrado((cliente) => !!(
+                cliente && !cliente.esGlifo && !cliente.iconoGio
+              ))}
+              halign={Gtk.Align.CENTER}
+              valign={Gtk.Align.CENTER}
+            />
+          </box>
+        </Gtk.Overlay>
       </button>
     )
   }

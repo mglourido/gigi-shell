@@ -240,6 +240,45 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   bajas.push(suscribirPantallaCompleta(gdkmonitor, setBarTapada))
   bajas.push(barTapada.subscribe(checkVisibility))
 
+  // ── Realces de la cadena y de quick settings: se comprueban, no se suponen ─────
+  // La banda blanca que une los indicadores con la pastilla de quick settings la pone
+  // el ESTADO de la cadena (`SensorCadena`, por enter/leave), y el realce propio de la
+  // pastilla, el `:hover` de GTK. Los dos dependen de que llegue un `leave`, y GTK no
+  // siempre lo entrega (salto del puntero, una superficie que se mapea debajo de él,
+  // la barra retrayéndose): el botón se quedaba «conectado» con el puntero lejos y sin
+  // panel abierto. Al mostrarse la barra, al abrirse o cerrarse un panel y al salir el
+  // puntero de la barra se mira dónde está el puntero DE VERDAD y se apaga lo que no
+  // toque. El realce legítimo con el panel de notificaciones abierto no pasa por aquí:
+  // lo da `notifPanelVisible` (el `forzado` de `JuntaCadena` y `panel-open`).
+  let ventanaBarra: Gtk.Window | null = null
+  let cajaCadena: Gtk.Widget | null = null
+  let botonQuickSettings: Gtk.Widget | null = null
+
+  const contiene = (ancestro: Gtk.Widget | null, widget: Gtk.Widget | null) => {
+    for (let w = widget; w; w = w.get_parent()) if (w === ancestro) return true
+    return false
+  }
+
+  function reconciliarRealces(): void {
+    let bajoPuntero: Gtk.Widget | null = null
+    try {
+      const superficie = ventanaBarra?.get_surface()
+      const puntero = ventanaBarra?.get_display()?.get_default_seat()?.get_pointer()
+      if (superficie && puntero && ventanaBarra) {
+        const [dentro, x, y] = superficie.get_device_position(puntero)
+        if (dentro) bajoPuntero = ventanaBarra.pick(x, y, Gtk.PickFlags.DEFAULT)
+      }
+    } catch (error) {
+      console.error("[barra] reconciliarRealces:", error)
+    }
+    if (!contiene(cajaCadena, bajoPuntero)) cadena.reiniciar()
+    if (botonQuickSettings && !contiene(botonQuickSettings, bajoPuntero))
+      botonQuickSettings.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+  }
+
+  bajas.push(visible.subscribe(() => { if (visible.get()) reconciliarRealces() }))
+  bajas.push(anyPanelVisible.subscribe(reconciliarRealces))
+
   // ── Barra congelada: oculta POR COMPLETO y fuera del modo ahorro ──────────────────
   // Con pantalla completa real o el atajo, `hideNow()` ya la saca de pantalla y pausa los
   // sondeos, pero la superficie seguía MAPEADA: su reloj de fotogramas seguía vivo para
@@ -338,6 +377,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
 
   const bar = <window
     name="bar"
+    $={(self: Gtk.Window) => { ventanaBarra = self }}
     // DESMAPEADA durante la suspensión falsa, no solo retraída con `marginTop`. La
     // diferencia no es cosmética —con DPMS off no se ve nada de todas formas—: una ventana
     // meramente fuera de pantalla sigue ejecutando los `GLib.timeout_add` de repintado de
@@ -384,6 +424,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
       onLeave={() => {
         if (barPinnedByKey.get()) setBarPinnedByKey(false)
         setIsHovered(false)
+        reconciliarRealces()
       }}
       onMotion={trackMotion}
     />
@@ -391,7 +432,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
       onPressed={() => setIsHovered(true)}
     />
     <centerbox>
-      <box $type="start" halign={Gtk.Align.START} spacing={6}>
+      <box $type="start" halign={Gtk.Align.START} spacing={6} cssClasses={["bar-inicio"]}>
         <Reloj visibilidad={visibilidad} />
         <box spacing={1}>
           <Funciones />
@@ -420,7 +461,12 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
         {/* Centrar la cadena completa evita que quicksettings y su junta se
             estiren si otro elemento (por ejemplo, juegos) aumenta el alto de la
             barra, mientras las pastillas de los indicadores siguen centradas. */}
-        <box cssClasses={["bar-status-pair"]} spacing={0} valign={Gtk.Align.CENTER}>
+        <box
+          cssClasses={["bar-status-pair"]}
+          spacing={0}
+          valign={Gtk.Align.CENTER}
+          $={(self: Gtk.Widget) => { cajaCadena = self }}
+        >
           <RanuraCondicionalBarra
             estado={updatesMonitorEnabled}
             construir={() => <Actualizaciones visibilidad={visibilidad} cadena={cadena} />}
@@ -445,6 +491,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
           <button
             cssClasses={["bar-pill-btn"]}
             onClicked={alternarQuickSettings}
+            $={(self: Gtk.Widget) => { botonQuickSettings = self }}
           >
             <box cssClasses={["bar-pill", "qs-system-pill"]}>
               <IndicadorModo

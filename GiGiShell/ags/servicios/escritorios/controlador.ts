@@ -43,6 +43,10 @@ function conectarSenales() {
     hyprland.connect("client-moved", notificarSuscriptores),
     hyprland.connect("notify::focused-client", notificarSuscriptores),
     hyprland.connect("notify::monitors", reconectar),
+    // Pasar una ventana a flotante (o devolverla al mosaico) no cambia la lista de
+    // clientes ni el foco: sin esta señal, el puntito de «flotante» de la barra no
+    // se enteraría. Astal la emite con el cliente ya actualizado.
+    hyprland.connect("floating", notificarSuscriptores),
     // Entrar o salir de pantalla completa no altera la lista de clientes ni el foco,
     // así que ninguna de las señales de arriba se entera. `Workspace.has-fullscreen`
     // tampoco sirve: medido, no emite `notify::` — y además vale `true` para una

@@ -6,12 +6,15 @@ import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import { bytesPorSegundo, formatearVelocidad, sumarBytesInterfaces } from "../../servicios/red/velocidadRed"
 import { puntosAccesoVisibles } from "./listaWifi"
+import { iniciarPreparacion, trasPreparacion } from "../../estado/relevoPaneles"
 import ProfileAvatar from "../ajustes/ProfileAvatar"
 import Interruptor from "../../componentes/Interruptor"
 import {
   barTopMargin, clasesFondoShell,
   audioDispositivosOcultos, alternarDispositivoAudioOculto,
+  formatClock, timeFormat, relojQsSegundos,
 } from "../ajustes/preferences"
+import { msHastaSiguienteTickAscendente } from "../calendario/reloj/tiempos.ts"
 import {
   porcentajeMic,
   crudoDesdePorcentajeMic,
@@ -76,6 +79,8 @@ import { topeFps } from "../../servicios/pantalla/fps"
 import { GLIFO_JUEGO as GAME_GLYPH } from "../../servicios/juegos/iconos"
 import { clipWindowInputToContent } from "../../utilidades/inputRegion"
 import * as Spotify from "../../servicios/spotify/SpotifyService"
+import { connectSpotify, describirDispositivo, pedirDispositivo } from "../../servicios/multimedia/dispositivoActual"
+import type { DispositivoReproduccion } from "../../servicios/multimedia/dispositivoReproduccion"
 import {
   matchScalePreset,
   resolutionOptions,
@@ -139,6 +144,11 @@ import { observarEstadoWifi, refrescarEstadoWifi } from "../../servicios/red/est
 import QsTile from "./componentes/QsTile"
 import TextoAcotadoQs from "./componentes/TextoAcotadoQs"
 import ContenedorAnchoQs from "./componentes/ContenedorAnchoQs"
+import QsRowLabel from "./componentes/QsRowLabel"
+import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
+import AvisoListaQs from "./componentes/AvisoListaQs"
+import FilaEthernetQs from "./componentes/FilaEthernetQs"
+import { observarEstadoEthernet, refrescarEstadoEthernet, type EstadoEthernet } from "../../servicios/red/estadoEthernet"
 
 const WIFI_SIGNAL_BARS = 4
 
@@ -886,7 +896,6 @@ GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
 
-function getTime() { return GLib.DateTime.new_now_local().format("%H:%M") ?? "" }
 // GLib puede devolver nombres en inglés aunque la sesión esté configurada en español.
 const formatoFecha = new Intl.DateTimeFormat("es-ES", {
   weekday: "long", day: "numeric", month: "long",
@@ -998,26 +1007,77 @@ function makeScale(
 
 function QsHeader() {
   const notifd = AstalNotifd.get_default()
-  const [time, setTime] = createState(getTime())
+  // `null` = el reloj sigue el ajuste de Ajustes; booleano = lo ha invertido el clic derecho sobre
+  // el reloj, y solo vale mientras el panel está abierto (ver `sincronizarReloj`).
+  const [segundosForzados, setSegundosForzados] = createState<boolean | null>(null)
+  // La lógica lee los estados directamente (`.get()`): un derivado de gnim se invalida en el mismo
+  // recorrido de suscriptores que las suscripciones de abajo, y a una que corra antes le daría la caché
+  // vieja. El derivado solo alimenta el tooltip.
+  const segundosActivos = () => segundosForzados.get() ?? relojQsSegundos.get()
+  const segundosVisibles = createComputed([segundosForzados, relojQsSegundos], (f, ajuste) => f ?? ajuste)
+  const [time, setTime] = createState(formatClock(undefined, undefined, segundosActivos()))
   const [date, setDate] = createState(obtenerFecha())
   const notifs = createBinding(notifd, "notifications")
   const dnd = createBinding(notifd, "dontDisturb")
 
   // Reloj alineado al minuto y COMPARTIDO con el de la barra
-  // (`servicios/sistema/reloj.ts`): `getTime()` no enseña segundos, así que el
-  // `setInterval` de 1 s de antes recalculaba la misma cadena 59 de cada 60
-  // veces (y por monitor). `ticReloj` ya es un único temporizador de sesión,
-  // armado exacto al siguiente cambio de minuto — aquí solo hace falta
-  // suscribirse, sin timer propio que abrir y cerrar con la visibilidad del panel.
+  // (`servicios/sistema/reloj.ts`): sin segundos, el `setInterval` de 1 s de
+  // antes recalculaba la misma cadena 59 de cada 60 veces (y por monitor).
+  // `ticReloj` ya es un único temporizador de sesión, armado exacto al
+  // siguiente cambio de minuto — sin segundos solo hace falta suscribirse.
+  //
+  // CON segundos sí hay un temporizador propio, de 1 s alineado al segundo de
+  // pared, y **solo existe mientras el panel está abierto**: cerrado, el
+  // panel no se ve y el siguiente tic del minuto basta. Al cerrarse además se
+  // suelta la inversión del clic derecho y el reloj vuelve a lo fijado en Ajustes.
+  let tickSegundos: number | null = null
+  const pararTickSegundos = () => {
+    if (tickSegundos === null) return
+    GLib.source_remove(tickSegundos)
+    tickSegundos = null
+  }
+  const sincronizarReloj = () => {
+    pararTickSegundos()
+    setTime(formatClock(undefined, timeFormat.get(), segundosActivos()))
+    if (!quickSettingsVisible.get() || !segundosActivos()) return
+    // Se realinea contra `Date.now()` en cada vuelta: con `SOURCE_CONTINUE` el retraso se acumula.
+    tickSegundos = GLib.timeout_add(GLib.PRIORITY_DEFAULT, msHastaSiguienteTickAscendente(Date.now(), 1000), () => {
+      tickSegundos = null
+      sincronizarReloj()
+      return GLib.SOURCE_REMOVE
+    })
+  }
   ticReloj.subscribe(() => {
-    setTime(getTime())
+    sincronizarReloj()
     setDate(obtenerFecha())
   })
+  quickSettingsVisible.subscribe(() => {
+    if (!quickSettingsVisible.get()) setSegundosForzados(null)
+    sincronizarReloj()
+  })
+  segundosForzados.subscribe(sincronizarReloj)
+  relojQsSegundos.subscribe(sincronizarReloj)
+  timeFormat.subscribe(sincronizarReloj)
 
   return (
     <box cssClasses={["qs-header"]} spacing={0}>
       <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
-        <label cssClasses={["qs-clock"]} label={time} halign={Gtk.Align.START} />
+        {/* Clic DERECHO: añade o quita los segundos hasta que el panel se cierre. Sin la pista
+            nadie lo encontraría (un reloj no parece un botón): el tooltip dice qué hará el
+            clic y la hora se tiñe mientras la inversión está puesta. */}
+        <label
+          cssClasses={segundosForzados((f) => f === null ? ["qs-clock"] : ["qs-clock", "temporal"])}
+          label={time}
+          halign={Gtk.Align.START}
+          tooltipText={segundosVisibles((on) => on
+            ? "Clic derecho: quitar los segundos"
+            : "Clic derecho: mostrar los segundos")}
+        >
+          <Gtk.GestureClick
+            button={3}
+            onPressed={() => setSegundosForzados(!segundosActivos())}
+          />
+        </label>
         <TextoAcotadoQs cssClasses={["qs-date"]} label={date} />
       </box>
       <box spacing={0} valign={Gtk.Align.CENTER} halign={Gtk.Align.END} cssClasses={["qs-header-actions"]}>
@@ -1132,25 +1192,6 @@ function QsMenuHeader({ title, onBack, titleHexpand = true, children }: {
       <button cssClasses={["qs-icon-btn"]} onClicked={onBack}><label label="󰅁" /></button>
       <label cssClasses={["qs-section-label"]} label={title} hexpand={titleHexpand} halign={Gtk.Align.START} />
       {children}
-    </box>
-  )
-}
-
-// Clúster "icono + columna(nombre + subtítulo)" compartido por la fila de
-// dispositivo Bluetooth, la fila de red Wi-Fi y la fila de stream de audio.
-// `icon` y `subtitle` se pasan como nodos JSX ya construidos por el caller
-// (el icono de Wi-Fi es un box de barras de señal, no un <label>) — el botón
-// envolvente, los gestos y el trailing de cada fila se quedan en el caller.
-function QsRowLabel({ icon, title, titleClass = "qs-wifi-name", subtitle, spacing = 8, valign }: {
-  icon: any, title: any, titleClass?: string, subtitle?: any, spacing?: number, valign?: Gtk.Align
-}) {
-  return (
-    <box spacing={spacing} valign={valign}>
-      {icon}
-      <box orientation={Gtk.Orientation.VERTICAL} hexpand>
-        <TextoAcotadoQs label={title} cssClasses={[titleClass]} />
-        {subtitle}
-      </box>
     </box>
   )
 }
@@ -1397,6 +1438,9 @@ function QsMedia() {
   const [liked, setLiked] = createState(false)
   const [likeVisible, setLikeVisible] = createState(false)
   const [canLike, setCanLike] = createState(false)
+  // Dónde suena (Este PC / el móvil / unos altavoces…), junto al nombre de la app.
+  // La regla es la misma de «Sonando» en Orion: `servicios/multimedia/dispositivoActual.ts`.
+  const [dispositivo, setDispositivo] = createState<DispositivoReproduccion | null>(null)
   let lastQueriedId: string | null = null
 
   const playerGlyph = new Gtk.Label({
@@ -1655,6 +1699,7 @@ function QsMedia() {
     if (!estado) return
     currentP = p
     setHasPlayer(true)
+    setDispositivo(describirDispositivo(estado))
     const rawTrackId = estado.trackIdCrudo
     const ad = estado.esAnuncio
     const id = Spotify.parseTrackId(rawTrackId)
@@ -1778,7 +1823,13 @@ function QsMedia() {
   update()
   let mediaTimer: number | null = null
   const cancelarRevision = revisionMultimedia.subscribe(update)
+  const cancelarConnect = connectSpotify.subscribe(update)
+  // Con el panel abierto se pide el dispositivo de Spotify Connect (sin sondeo: ver
+  // `dispositivoActual.ts`); al cerrarlo se suelta.
+  let soltarDispositivo: (() => void) | null = quickSettingsVisible.get() ? pedirDispositivo() : null
   const cancelarVisibilidad = quickSettingsVisible.subscribe(() => {
+    if (quickSettingsVisible.get()) soltarDispositivo ??= pedirDispositivo()
+    else { soltarDispositivo?.(); soltarDispositivo = null }
     if (quickSettingsVisible.get()) {
       update()
       if (mediaTimer === null) {
@@ -1810,9 +1861,9 @@ function QsMedia() {
   // que ir a la par que el `min-height` de `.qs-media` en `_ajustes-rapidos.scss`: aquí es el
   // alto que se pide al contenido y a los DrawingArea del fondo (filtro y scrim).
   const CARD_H = 108
-  // 70% del ancho útil: (panel 330 - padding panel 20 - padding media 28) × 0.7.
-  const MEDIA_SOURCE_MAX_W = 197
-  const MEDIA_SOURCE_MAX_CHARS = 32
+  // Tope del natural de la app y del dispositivo, que comparten fila con el
+  // paginador en los 282 px útiles de la tarjeta; si no caben, la elipsis recorta.
+  const MEDIA_SOURCE_MAX_CHARS = 16
   // El contenido útil de la tarjeta son 282 px. Sin este tope, el tamaño natural
   // de una etiqueta larga se propaga al Overlay antes de que `ellipsize` actúe.
   const MEDIA_METADATA_MAX_CHARS = 42
@@ -2461,7 +2512,6 @@ function QsMedia() {
         <label
           cssClasses={["qs-media-source"]}
           label={playerName}
-          widthRequest={MEDIA_SOURCE_MAX_W}
           xalign={0}
           ellipsize={3}
           maxWidthChars={MEDIA_SOURCE_MAX_CHARS}
@@ -2479,6 +2529,22 @@ function QsMedia() {
           <button cssClasses={["qs-media-switch"]} onClicked={nextPlayer}>
             <label label="󰅂" />
           </button>
+        </box>
+        {/* Dónde suena, en el extremo derecho de la fila, tras el paginador. */}
+        <box
+          spacing={3}
+          valign={Gtk.Align.CENTER}
+          cssClasses={["qs-media-dispositivo"]}
+          visible={dispositivo((d) => d !== null)}
+        >
+          <label cssClasses={["qs-media-dispositivo-glifo"]} label={dispositivo((d) => d?.glifo ?? "")} />
+          <label
+            cssClasses={["qs-media-source"]}
+            label={dispositivo((d) => d?.nombre ?? "")}
+            xalign={0}
+            ellipsize={3}
+            maxWidthChars={MEDIA_SOURCE_MAX_CHARS}
+          />
         </box>
       </box>
 
@@ -2597,7 +2663,9 @@ function QsMedia() {
   onCleanup(() => {
     desmontado = true
     cancelarRevision()
+    cancelarConnect()
     cancelarVisibilidad()
+    soltarDispositivo?.()
     cancelarCaratula()
     cancelarAnuncioCaratula()
     cancelarFiltroCaratula()
@@ -2812,12 +2880,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
         ><label label={audioMode((m) => m === "devices" ? "󰓃" : "󰋎")} /></button>
       </QsMenuHeader>
 
-      <Gtk.ScrolledWindow
-        cssClasses={["qs-wifi-list-scroll"]}
-        hscrollbarPolicy={Gtk.PolicyType.NEVER}
-        vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
-        vexpand
-      >
+      <ListaDesplazableQs>
         <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
           <box orientation={Gtk.Orientation.VERTICAL} spacing={4} visible={audioMode((m) => m === "devices")}>
             <label cssClasses={["qs-dropdown-header"]} label={isSpk ? "DISPOSITIVOS DE SALIDA" : "DISPOSITIVOS DE ENTRADA"} halign={Gtk.Align.START} />
@@ -3167,7 +3230,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
             </box>
           </box>
         </box>
-      </Gtk.ScrolledWindow>
+      </ListaDesplazableQs>
     </box>
   )
 }
@@ -4396,56 +4459,56 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
         />
       </QsMenuHeader>
 
-      <Gtk.ScrolledWindow
-        cssClasses={["qs-wifi-list-scroll"]}
-        visible={btSupported}
-        hscrollbarPolicy={Gtk.PolicyType.NEVER}
-        vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
-        vexpand
-      >
+      <ListaDesplazableQs visible={btSupported}>
         <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
-          <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={pairedBinding((arr) => arr.length > 0)}>
-            <label cssClasses={["qs-dropdown-header"]} label="VINCULADOS" halign={Gtk.Align.START} />
-            <For each={pairedBinding}>
-              {renderDevice}
-            </For>
+          {/* Con el adaptador apagado no se lista nada: BlueZ conserva los
+              vinculados, pero no se puede conectar a ninguno, y la lista vacía
+              decía «No se encontraron dispositivos» como si hubiera buscado. */}
+          <box orientation={Gtk.Orientation.VERTICAL} spacing={8} visible={btPowered}>
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={pairedBinding((arr) => arr.length > 0)}>
+              <label cssClasses={["qs-dropdown-header"]} label="VINCULADOS" halign={Gtk.Align.START} />
+              <For each={pairedBinding}>
+                {renderDevice}
+              </For>
+            </box>
+
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={availableBinding((arr) => arr.length > 0)}>
+              <label cssClasses={["qs-dropdown-header"]} label="DISPONIBLES" halign={Gtk.Align.START} />
+              <For each={availableBinding}>
+                {renderDevice}
+              </For>
+            </box>
+
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={unnamedBinding((arr) => arr.length > 0)}>
+              <button
+                cssClasses={["qs-dropdown-header"]}
+                onClicked={() => setShowUnnamed(!showUnnamed.get())}
+              >
+                <box spacing={6}>
+                  <label label="OTROS DISPOSITIVOS (MAC)" cssClasses={["qs-bt-unnamed-label"]} />
+                  <label label={showUnnamed((s) => s ? "󰅀" : "󰅂")} cssClasses={["qs-bt-unnamed-chevron"]} />
+                </box>
+              </button>
+              <revealer revealChild={showUnnamed} transitionType={Gtk.RevealerTransitionType.SLIDE_DOWN} transitionDuration={200}>
+                <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
+                  <For each={unnamedBinding}>
+                    {renderDevice}
+                  </For>
+                </box>
+              </revealer>
+            </box>
           </box>
 
-          <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={availableBinding((arr) => arr.length > 0)}>
-            <label cssClasses={["qs-dropdown-header"]} label="DISPONIBLES" halign={Gtk.Align.START} />
-            <For each={availableBinding}>
-              {renderDevice}
-            </For>
-          </box>
-
-          <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={unnamedBinding((arr) => arr.length > 0)}>
-            <button
-              cssClasses={["qs-dropdown-header"]}
-              onClicked={() => setShowUnnamed(!showUnnamed.get())}
-            >
-              <box spacing={6}>
-                <label label="OTROS DISPOSITIVOS (MAC)" cssClasses={["qs-bt-unnamed-label"]} />
-                <label label={showUnnamed((s) => s ? "󰅀" : "󰅂")} cssClasses={["qs-bt-unnamed-chevron"]} />
-              </box>
-            </button>
-            <revealer revealChild={showUnnamed} transitionType={Gtk.RevealerTransitionType.SLIDE_DOWN} transitionDuration={200}>
-              <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
-                <For each={unnamedBinding}>
-                  {renderDevice}
-                </For>
-              </box>
-            </revealer>
-          </box>
-
-          <label
-            label={search((q) => q.trim() ? "Sin resultados" : "No se encontraron dispositivos")}
-            cssClasses={["qs-bt-empty-label"]}
-            visible={createComputed(() =>
+          <AvisoListaQs
+            label={createComputed(() => !btPowered()
+              ? "El Bluetooth está desactivado"
+              : search().trim() ? "Sin resultados" : "No se encontraron dispositivos")}
+            visible={createComputed(() => !btPowered() || (
               pairedBinding().length === 0 && availableBinding().length === 0 && unnamedBinding().length === 0
-            )}
+            ))}
           />
         </box>
-      </Gtk.ScrolledWindow>
+      </ListaDesplazableQs>
 
       <box
         cssClasses={["qs-bt-unsupported"]}
@@ -4481,29 +4544,24 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
     })
   }
 
-  if (!wifi) {
-    const getWiredInfo = () => {
-      const wired = network.wired
-      const active = !!wired && wired.state === AstalNetwork.DeviceState.ACTIVATED
-      return {
-        active,
-        name: active
-          ? network.client.get_primary_connection()?.get_id() || "Ethernet"
-          : "Red",
-      }
-    }
-    const [wiredInfo, setWiredInfo] = createState(getWiredInfo())
-    const syncWiredInfo = () => setWiredInfo(getWiredInfo())
+  // Las conexiones Ethernet salen de libnm (`servicios/red/estadoEthernet.ts`):
+  // `network.wired` de Astal es UN solo dispositivo y no dice si hay más puertos.
+  const estadoEthernet = observarEstadoEthernet()
+  qsView.subscribe(() => {
+    if (qsView.get() === "wifi") refrescarEstadoEthernet()
+  })
 
-    if (network.wired) {
-      network.wired.connect("notify::state", syncWiredInfo)
+  if (!wifi) {
+    // Sin Wi-Fi la vista es solo de cable. Con UN puerto Ethernet basta una frase
+    // con la red conectada; con varios se listan como píldoras, igual que las redes
+    // Wi-Fi, porque una frase no dice cuál de ellos está conectado.
+    const variosPuertos = estadoEthernet((e) => e.dispositivos > 1)
+    const avisoCable = (e: EstadoEthernet) => {
+      if (e.dispositivos === 0) return "Este equipo no tiene red Wi-Fi ni Ethernet"
+      if (!e.redHabilitada) return "La red está desactivada"
+      if (e.dispositivos === 1 && e.conectadas.length === 1) return `Conectado por Ethernet a ${e.conectadas[0].nombre}`
+      return e.dispositivos === 1 ? "El cable Ethernet no está conectado" : "Ninguna conexión Ethernet activa"
     }
-    network.connect("notify::wired", syncWiredInfo)
-    network.client.connect("notify::primary-connection", syncWiredInfo)
-    network.client.get_primary_connection()?.connect("notify::id", syncWiredInfo)
-    qsView.subscribe(() => {
-      if (qsView.get() === "wifi") syncWiredInfo()
-    })
 
     return (
       <box cssClasses={["qs-wifi-menu"]} orientation={Gtk.Orientation.VERTICAL} spacing={8}>
@@ -4513,12 +4571,19 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
             onClicked={abrirEditorConexiones}
           ><label label="󰒓" /></button>
         </QsMenuHeader>
-        <TextoAcotadoQs
-          label={wiredInfo((info) => info.active
-            ? `Conexión Ethernet activa · ${info.name}`
-            : "No se encontró ningún dispositivo Wi-Fi")}
-          xalign={0.5}
-        />
+        <ListaDesplazableQs>
+          <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={variosPuertos}>
+              <For each={estadoEthernet((e) => e.redHabilitada ? e.conectadas : [])}>
+                {(conexion) => <FilaEthernetQs conexion={conexion} />}
+              </For>
+            </box>
+            <AvisoListaQs
+              label={estadoEthernet(avisoCable)}
+              visible={estadoEthernet((e) => e.dispositivos <= 1 || !e.redHabilitada || e.conectadas.length === 0)}
+            />
+          </box>
+        </ListaDesplazableQs>
       </box>
     )
   }
@@ -4913,15 +4978,24 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
         cssClasses={["qs-wifi-password-label", "error"]}
       />
 
-      <Gtk.ScrolledWindow
-        cssClasses={["qs-wifi-list-scroll"]}
-        hscrollbarPolicy={Gtk.PolicyType.NEVER}
-        vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
-        vexpand
-      >
+      <ListaDesplazableQs>
         <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
           <Gtk.GestureClick onPressed={() => setInfoSsid(null)} />
-          <For each={() => puntosAccesoVisibles(apsVar(), wifiState.get().ssid, wifi.activeAccessPoint ?? null, search())}>
+          {/* Ethernet conectado va ARRIBA, antes de la Wi-Fi conectada: es la ruta
+              por cable y la que NM prefiere cuando hay las dos. */}
+          <For each={createComputed(() => {
+            const consulta = search().trim().toLowerCase()
+            const e = estadoEthernet()
+            return e.redHabilitada
+              ? e.conectadas.filter((c) => !consulta || c.nombre.toLowerCase().includes(consulta))
+              : []
+          })}>
+            {(conexion) => <FilaEthernetQs conexion={conexion} />}
+          </For>
+          <AvisoListaQs label="El Wi-Fi está desactivado" visible={wifiEnabled((activo) => !activo)} />
+          <For each={() => wifiEnabled()
+            ? puntosAccesoVisibles(apsVar(), wifiState.get().ssid, wifi.activeAccessPoint ?? null, search())
+            : []}>
             {(ap: any) => {
               const isSecure = ap.flags > 0 || ap.wpaFlags > 0 || ap.rsnFlags > 0
 
@@ -5095,7 +5169,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
             }}
           </For>
         </box>
-      </Gtk.ScrolledWindow>
+      </ListaDesplazableQs>
     </box>
   )
 }
@@ -5142,6 +5216,10 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
   // Recorte de la región de entrada; se asigna tras construir la ventana. Debe re-ejecutarse al
   // terminar la animación de entrada (el transform de deslizamiento falsea la medida mientras corre).
   let reclipInput: ((inmediato?: boolean) => void) | null = null
+  // Relevo con el panel de notificaciones (`estado/relevoPaneles.ts`): la entrada avisa
+  // de cuándo termina su preparación y la salida espera a la del panel que llega.
+  let listoPreparacion: (() => void) | null = null
+  let cancelarSalidaDiferida: (() => void) | null = null
 
   function cancelExitWait(): void {
     if (exitTickId === null || !qsAnimationRef) return
@@ -5206,6 +5284,8 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
       GLib.source_remove(enterCapTimer)
       enterCapTimer = null
     }
+    listoPreparacion?.()
+    listoPreparacion = null
   }
 
   /** Arranca el deslizamiento visible. Idempotente: la gana el tick o el techo, no ambos. */
@@ -5236,6 +5316,9 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
     entrancePending = false
     cancelPrepare()
     if (entranceGuardTimer !== null) { GLib.source_remove(entranceGuardTimer); entranceGuardTimer = null }
+    cancelarSalidaDiferida?.()
+    cancelarSalidaDiferida = null
+    listoPreparacion = iniciarPreparacion()
     entranceActive = true
     // Quitar la animación de salida dinámica mientras la ventana aún está oculta.
     setQsExitCss(".qs-wrapper {}")
@@ -5289,46 +5372,52 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
       entranceGuardTimer = null
     }
     entranceActive = false
-    qsAnimationRef?.remove_css_class("qs-preparing")
-    qsAnimationRef?.remove_css_class("qs-entering")
-    // Medir la superficie completa (no solo el wrapper) y añadir holgura hace
-    // que el borde inferior cruce el límite varios frames antes del final.
-    const surfaceHeight = qsWindowRef?.get_surface?.()?.get_height?.() ?? 0
-    const windowHeight = qsWindowRef?.get_height?.() ?? 0
-    const wrapperHeight = qsAnimationRef?.get_height?.() ?? 0
-    const exitBaseHeight = Math.max(1, Math.ceil(Math.max(
-      surfaceHeight,
-      windowHeight,
-      wrapperHeight,
-    )))
-    const exitDistance = Math.ceil(exitBaseHeight * (1 + PANEL_EXIT_CLEARANCE_RATIO))
-    setQsExitCss(`
-      @keyframes qs-panel-slide-out-dynamic {
-        from { transform: translateY(0); }
-        to { transform: translateY(-${exitDistance}px); }
-      }
-      .qs-wrapper {
-        animation: qs-panel-slide-out-dynamic 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
-      }
-    `)
-    cancelExitWait()
-    let firstFrameUs: number | null = null
-    let finalFramePresented = false
-    exitTickId = qsAnimationRef.add_tick_callback((_widget: any, frameClock: any) => {
-      const nowUs = frameClock.get_frame_time()
-      if (firstFrameUs === null) firstFrameUs = nowUs
-      const elapsedMs = (nowUs - firstFrameUs) / 1000
-      if (elapsedMs < PANEL_EXIT_MS) return true
+    // La salida arranca cuando el panel que llega (si llega alguno) ya se ha preparado:
+    // ver `estado/relevoPaneles.ts`. Sin relevo, en el idle siguiente.
+    cancelarSalidaDiferida?.()
+    cancelarSalidaDiferida = trasPreparacion(() => {
+      cancelarSalidaDiferida = null
+      qsAnimationRef?.remove_css_class("qs-preparing")
+      qsAnimationRef?.remove_css_class("qs-entering")
+      // Medir la superficie completa (no solo el wrapper) y añadir holgura hace
+      // que el borde inferior cruce el límite varios frames antes del final.
+      const surfaceHeight = qsWindowRef?.get_surface?.()?.get_height?.() ?? 0
+      const windowHeight = qsWindowRef?.get_height?.() ?? 0
+      const wrapperHeight = qsAnimationRef?.get_height?.() ?? 0
+      const exitBaseHeight = Math.max(1, Math.ceil(Math.max(
+        surfaceHeight,
+        windowHeight,
+        wrapperHeight,
+      )))
+      const exitDistance = Math.ceil(exitBaseHeight * (1 + PANEL_EXIT_CLEARANCE_RATIO))
+      setQsExitCss(`
+        @keyframes qs-panel-slide-out-dynamic {
+          from { transform: translateY(0); }
+          to { transform: translateY(-${exitDistance}px); }
+        }
+        .qs-wrapper {
+          animation: qs-panel-slide-out-dynamic 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+        }
+      `)
+      cancelExitWait()
+      let firstFrameUs: number | null = null
+      let finalFramePresented = false
+      exitTickId = qsAnimationRef.add_tick_callback((_widget: any, frameClock: any) => {
+        const nowUs = frameClock.get_frame_time()
+        if (firstFrameUs === null) firstFrameUs = nowUs
+        const elapsedMs = (nowUs - firstFrameUs) / 1000
+        if (elapsedMs < PANEL_EXIT_MS) return true
 
-      // Este tick dibujará el estado final. Esperar al siguiente garantiza que
-      // ese frame llegó al compositor antes de ocultar la superficie.
-      if (!finalFramePresented) {
-        finalFramePresented = true
-        return true
-      }
+        // Este tick dibujará el estado final. Esperar al siguiente garantiza que
+        // ese frame llegó al compositor antes de ocultar la superficie.
+        if (!finalFramePresented) {
+          finalFramePresented = true
+          return true
+        }
 
-      finishExit()
-      return false
+        finishExit()
+        return false
+      })
     })
   })
 

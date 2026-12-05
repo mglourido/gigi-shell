@@ -5,6 +5,7 @@
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
 import { parseTrackId, isAd, tokenExpired } from "./parse"
+import { parsearDispositivoConnect, type DispositivoConnect } from "../multimedia/dispositivoReproduccion"
 
 // Reexport para que QsMedia importe todo desde un único módulo.
 export { parseTrackId, isAd } from "./parse"
@@ -153,6 +154,25 @@ function splitHttpCode(out: string): { body: string; code: number } {
   const at = out.lastIndexOf("\n")
   if (at < 0) return { body: "", code: parseInt(out.trim(), 10) || 0 }
   return { body: out.slice(0, at), code: parseInt(out.slice(at + 1).trim(), 10) || 0 }
+}
+
+/**
+ * Dispositivo de Spotify Connect que está sonando AHORA (`GET /me/player`, scope
+ * `user-read-playback-state`, que `scripts/spotify-auth.sh` ya pide). `null` si no hay
+ * nada activo (204), si faltan credenciales o si la API falla: quien lo usa cae a «Este
+ * PC», que es lo único que dice el MPRIS local. Nunca lanza.
+ */
+export async function leerDispositivoActivo(): Promise<DispositivoConnect | null> {
+  const token = await getAccessToken()
+  if (!token) return null
+  try {
+    const out = await execAsync(["curl", "-s", "-m", "5", "-w", "\n%{http_code}",
+      "https://api.spotify.com/v1/me/player",
+      "-H", `Authorization: Bearer ${token}`,
+    ])
+    const { body, code } = splitHttpCode(out)
+    return code === 200 ? parsearDispositivoConnect(body) : null
+  } catch (e) { return null }
 }
 
 /**

@@ -98,11 +98,19 @@
     "titulo": "Fecha y hora",
     "formatoHora": {
       "titulo": "Formato de hora",
-      "descripcion": "Cómo se muestra el reloj de la barra.",
+      "descripcion": "Cómo se muestra el reloj de la barra y el de Ajustes rápidos.",
       "opciones": {
         "veinticuatroHoras": "24 h",
         "doceHoras": "12 h"
       }
+    },
+    "segundosBarra": {
+      "titulo": "Segundos en el reloj de la barra",
+      "descripcion": "Añade los segundos al reloj de la barra. Se actualiza una vez por segundo mientras la barra se ve."
+    },
+    "segundosQs": {
+      "titulo": "Segundos en el reloj de Ajustes rápidos",
+      "descripcion": "Muestra los segundos al abrir Ajustes rápidos. Con el panel abierto, clic derecho sobre su reloj los añade o los quita hasta que se cierre."
     },
     "ntp": {
       "titulo": "Sincronización automática (NTP)",

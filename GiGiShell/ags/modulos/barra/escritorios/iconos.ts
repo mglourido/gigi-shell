@@ -33,6 +33,7 @@ export function obtenerIconosClientesEscritorio(
       const comunes = {
         direccion: cliente.address,
         claseAplicacion,
+        flotante: !!cliente.floating,
         // Función, no cadena: el tooltip es el único dato de la lista que nadie ve
         // hasta que el puntero se para encima, y el más caro de armar (regex sobre
         // el título, entrada .desktop y, si no la hay, detección de juego, que lee

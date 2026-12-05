@@ -28,6 +28,8 @@ export interface IconoClienteEscritorio {
   direccion: string
   claseAplicacion: string
   esGlifo: boolean
+  /** La ventana está flotante: la barra le pone un puntito bajo el icono. */
+  flotante: boolean
   /** Tooltip de la ventana, construido bajo demanda (ver `iconos.ts`). */
   descripcion: () => string
 }
@@ -76,7 +78,7 @@ const firmasMemorizadas = new WeakMap<readonly EscritorioVisible[], string>()
  * siquiera llegue a los widgets.
  *
  * Incluye todo lo que `BotonEscritorio` pinta y nada más: orden, id y nombre de
- * cada escritorio y, por cliente, dirección e icono. La **descripción queda fuera**:
+ * cada escritorio y, por cliente, dirección, icono y si es flotante. La **descripción queda fuera**:
  * se calcula al abrir el tooltip, no se pinta, y derivarla del título metía en la
  * firma un dato que cambia con cada pestaña del navegador o cada `cd` en la terminal
  * — reconstruyendo todos los botones de todas las barras por un texto que nadie
@@ -100,6 +102,7 @@ export function firmarEscritorios(
       cliente.icono,
       cliente.esGlifo ? "glifo" : "imagen",
       cliente.iconoGio ? "gio" : "-",
+      cliente.flotante ? "flotante" : "-",
     ].join(SEPARADOR_CAMPO)),
   ].join(SEPARADOR_CLIENTE)).join(SEPARADOR_ESCRITORIO)
 

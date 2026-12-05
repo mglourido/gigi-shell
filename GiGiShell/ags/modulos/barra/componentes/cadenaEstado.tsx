@@ -45,6 +45,9 @@ export interface CadenaEstado {
   activa: Accessor<boolean>
   entrar(indice: number): void
   salir(indice: number): void
+  /** Apaga la banda sin esperar a un `leave`: para cuando el puntero ya no está en la
+   *  cadena aunque GTK no lo haya avisado (ver `reconciliarRealces` en `Barra.tsx`). */
+  reiniciar(): void
 }
 
 const SIN_CURSOR = -1
@@ -76,6 +79,7 @@ export function crearCadenaEstado(): CadenaEstado {
     activa: actual((a) => a !== SIN_CURSOR),
     entrar: (indice) => fijarActual(indice),
     salir: (indice) => { if (actual.get() === indice) fijarActual(SIN_CURSOR) },
+    reiniciar: () => fijarActual(SIN_CURSOR),
   }
 }
 

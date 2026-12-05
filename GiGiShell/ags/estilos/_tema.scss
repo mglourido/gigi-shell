@@ -34,7 +34,7 @@
 
   window.qs-window.fondo-shell-#{$clase} {
     .qs-bar-connector {
-      @include curva-con-borde($translucido, 0% 100%);
+      @include curva-con-borde($translucido, derecha);
     }
 
     .qs-panel { background-color: $translucido; }
@@ -79,14 +79,14 @@
 
   window.np-window.fondo-shell-#{$clase} {
     .np-bar-connector {
-      @include curva-con-borde($translucido, 0% 100%);
+      @include curva-con-borde($translucido, derecha);
     }
     .np-panel { background-color: $translucido; }
   }
 
   window.cal-window.fondo-shell-#{$clase} {
     .cal-bar-connector {
-      @include curva-con-borde($translucido, 100% 100%);
+      @include curva-con-borde($translucido, izquierda);
     }
     .cal-superficie,
     .cal-panel { background-color: $translucido; }

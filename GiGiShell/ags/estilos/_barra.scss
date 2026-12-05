@@ -125,10 +125,18 @@
   transition: color 200ms ease;
 }
 
+// Sin relleno ni margen lateral en el centerbox: el botón de apagado tiene que llegar hasta
+// el borde derecho de la pantalla para que el hover funcione con el puntero en la esquina
+// (con 25 px de margen, esa esquina caía sobre la barra vacía). El hueco izquierdo (9 + 15 px)
+// lo pone `.bar-inicio`, y se mantiene el centrado exacto del centro porque el centerbox sigue
+// ocupando todo el ancho.
 .Bar>centerbox {
-  padding: 0 15px;
-  margin-left: 9px;
-  margin-right: 10px;
+  padding: 0;
+  margin: 0;
+}
+
+.bar-inicio {
+  margin-left: 24px;
 }
 
 // ── Reloj ─────────────────────────────────────────────────────────────────────
@@ -282,6 +290,18 @@
       min-height: 20px;
     }
 
+    // Puntito bajo el icono de una ventana flotante. Es un overlay (no ocupa sitio):
+    // con margen inferior negativo asoma al padding de la pastilla, justo bajo el icono.
+    // `currentColor` lo adapta solo al estado de la pastilla (enfocada u oscura).
+    .ws-flotante-punto {
+      min-width: 3px;
+      min-height: 3px;
+      margin-bottom: -2px;
+      border-radius: 50%;
+      background-color: currentColor;
+      opacity: 0.9;
+    }
+
     .ws-icon-wrap.active-client {
       .ws-icons {
         color: $white;
@@ -413,16 +433,12 @@ window.ws-preview-window.background {
       background-color: acento();
     }
 
-    &.charging-blink {
-      background-color: acento-turquesa();
-    }
-
     &.low-blink {
-      background-color: rgb(245, 50, 105);
+      background-color: $bateria-baja;
     }
 
     &.warn {
-      background-color: $orange;
+      background-color: $bateria-aviso;
     }
   }
 
@@ -435,19 +451,28 @@ window.ws-preview-window.background {
     border-radius: 0 2px 2px 0;
   }
 
+  // Cada estado pinta borde Y segmentos con su color fijo: si el acento adaptativo cae cerca de
+  // uno de ellos, el borde (que el estado normal deja gris) sigue delatando cuál es.
   .battery-body.charging {
-    border-color: acento-turquesa(0.75);
+    border-color: rgba($bateria-carga, 0.9);
 
     .battery-seg.filled {
-      background-color: acento-turquesa();
+      background-color: $bateria-carga;
+    }
+
+    // El segmento que late se aclara respecto a los llenos: así se ve cuál es el que se está
+    // cargando aun con la opacidad del pulso en su punto alto. Va aquí y no en `.battery-seg`
+    // porque `.battery-seg.filled` de arriba lo pisaría por especificidad.
+    .battery-seg.charging-blink {
+      background-color: color.mix($white, $bateria-carga, 35%);
     }
   }
 
   .battery-body.low {
-    border-color: rgb(245, 50, 105);
+    border-color: $bateria-baja;
 
     .battery-seg.filled {
-      background-color: rgb(245, 50, 105);
+      background-color: $bateria-baja;
     }
   }
 
@@ -1170,7 +1195,9 @@ popover.tray-overflow-popover.closing > contents {
   margin: 0;
   min-width: 30px;
   min-height: 30px;
-  border-radius: 4px;
+  // Las esquinas derechas van a 0: el botón está pegado al borde de la pantalla, y una
+  // esquina redondeada deja sin hover justo el píxel donde acaba el puntero al «tirar» a la esquina.
+  border-radius: 4px 0 0 4px;
   border: none;
   font-family: $font-icon;
   font-size: 17px;

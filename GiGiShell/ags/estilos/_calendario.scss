@@ -70,10 +70,9 @@ window.cal-window.csd decoration {
 
 .cal-bar-connector {
   background-color: transparent;
-  @include curva-con-borde($cal-bg, 100% 100%);
+  @include curva-con-borde($cal-bg, izquierda);
   min-width: 18px;
   min-height: 18px;
-  transform: translateX(-1px);
 }
 
 .cal-superficie {
