@@ -108,6 +108,22 @@ must stay gated: they use it **only if it is unmistakably ours** (bare, `origin`
 they write `core.hooksPath` and run `checkout` on whatever repo they pick. A personal bare that
 merely contains GiGiShell (other remote) is left alone.
 
+**`~/.config/dolphinrc` está marcado `skip-worktree` a propósito.** Es una plantilla que versiona el
+shell, pero Dolphin lo reescribe cada vez que se usa (p. ej. reordena `[PreviewSettings] Plugins`),
+así que aparecía siempre en `git status` y solo gastaba contexto en las sesiones. Mientras esté
+marcado, git ignora sus cambios locales: **no sale en `status`, `diff` ni `add -A`**. Si cambias a
+propósito la plantilla (o si `git status` ya no lo oculta, p. ej. tras un `checkout`/`reset` o en
+una máquina nueva), súbelo a mano:
+
+```sh
+G="git --git-dir=$HOME/.gigishell --work-tree=$HOME"
+$G update-index --no-skip-worktree .config/dolphinrc   # volver a verlo
+$G add .config/dolphinrc                               # (y commit)
+$G update-index --skip-worktree .config/dolphinrc      # volver a ocultarlo
+```
+
+La marca vive en el índice local del bare repo, no en el repo: hay que repetirla en cada máquina.
+
 ## Symlinks: install / repair / verify
 
 The symlink layout is the load-bearing mechanism — edits here only take effect once the
