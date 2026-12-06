@@ -236,6 +236,12 @@ window.qs-window > box,
   background-color: acento-azul-sobre($qs-bg-opaco, 0.04);
   border: none;
   border-radius: 20px;
+  // Filo de 1 px alrededor de toda la tarjeta. `outline` con offset negativo y no `border`: un
+  // borde sumaría 2 px a un alto que va a la par que `CARD_H`, y un `box-shadow` exterior lo
+  // recorta el `overflow: hidden` de la tarjeta. El outline se pinta encima de la carátula, sigue
+  // la curva de las esquinas y no entra en el layout (medido en una ventana de prueba).
+  outline: 1px solid rgba(255, 255, 255, 0.14);
+  outline-offset: -1px;
   // padding 0: la carátula (Gtk.Picture de fondo) va a sangre; el padding real lo
   // pone el contenido interno. overflow hidden en el box recorta la imagen al radio.
   padding: 0;

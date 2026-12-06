@@ -1237,7 +1237,7 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
     // Dónde suena, a la derecha pero a la izquierda del paginador ‹1/N›.
     const disp = describirDispositivo(e)
     if (disp) {
-      const chip = new Gtk.Box({ cssClasses: ["fs-dispositivo", ...(disp.local ? [] : ["externo"])], spacing: 3 })
+      const chip = new Gtk.Box({ cssClasses: ["fs-dispositivo", ...(disp.local ? [] : ["externo"])], spacing: 5 })
       chip.append(new Gtk.Label({ label: disp.glifo, cssClasses: ["fs-dispositivo-glifo"] }))
       chip.append(etiqueta(disp.nombre, ["fs-dispositivo-nombre"], { maxWidthChars: 16 }))
       cabecera.append(chip)
