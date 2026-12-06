@@ -163,9 +163,9 @@ bind(mod .. " + CTRL + SHIFT + C", function()
   end
 end)
 bind(mod .. " + M", hl.dsp.exec_cmd("ags request toggle-quicksettings"))
--- `gio open ~` abre la carpeta personal con la app de `inode/directory` en
--- mimeapps.list (Dolphin mientras no se cambie).
-bind(mod .. " + E", hl.dsp.exec_cmd("gio open ~ || " .. vars.fileManager))
+-- Carpeta personal con la app de `inode/directory` en mimeapps.list (Dolphin
+-- mientras no se cambie), siempre en ventana nueva: ver el script.
+bind(mod .. " + E", hl.dsp.exec_cmd("~/.config/hypr/scripts/abrir-gestor-archivos.sh || " .. vars.fileManager))
 bind(mod .. " + SHIFT + Q", hl.dsp.window.float({ action = "toggle" }))
 
 -- mover ventanas con teclado / mover el foco

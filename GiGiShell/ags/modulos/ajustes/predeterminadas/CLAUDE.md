@@ -38,8 +38,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     `actualTerminal()` mira primero la memoria porque el JSON se escribe asíncrono. Ojo al comprobarlo:
     **KConfig no escribe un valor igual al heredado de `/etc/xdg`**, así que elegir kitty (lo que
     trae la base) no crea `~/.config/kdeglobals` — no es un fallo.
-  - SUPER+E y la apertura de un USB (`usb-open.sh`) pasan por `gio open`, o sea por la app de
-    `inode/directory`; Dolphin queda de reserva.
+  - La apertura de un USB (`usb-open.sh`) pasa por `gio open`, o sea por la app de
+    `inode/directory`; Dolphin queda de reserva. SUPER+E usa `hypr/scripts/abrir-gestor-archivos.sh`:
+    igual, pero con Dolphin fuerza `--new-window`, porque `gio open ~` enfoca la ventana que ya
+    muestre esa carpeta en vez de abrir otra.
   - `utilidades/abrirTerminal.ts` (actualizaciones, hibernación, login de Google) **sí sigue el
     terminal elegido**, y **sin nombrar ningún terminal en el código**: `lanzadorTerminal()`
     (`appsPredeterminadas.ts`) toma el elegido (o la reserva de `actualTerminal`: kitty, o el primero
