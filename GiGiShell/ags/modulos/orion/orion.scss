@@ -963,9 +963,9 @@ popover.background {
 
 .Orion .apps-mode-toggle { padding: 2px 5px; }
 
-// Sin fondo en reposo (el hover lo da el mixin). El borde se queda como transparente y no como
-// `none` para que el de hover no mueva el contenido. Compacto a propósito: icono de 30 px (era
-// 38), sin alto mínimo propio y siete por fila.
+// Sin fondo en reposo. El borde se queda como transparente y no como `none` para que el de
+// hover no mueva el contenido. Compacto a propósito: icono de 36 px en el mosaico (38 antes), sin
+// alto mínimo propio y siete por fila.
 .apps-tile {
   background: transparent;
   border: 1px solid transparent;
@@ -1001,8 +1001,8 @@ popover.background {
 }
 
 .apps-tile-icon {
-  min-width: 30px;
-  min-height: 30px;
+  min-width: 36px;
+  min-height: 36px;
   background: transparent;
   border: none;
 }
@@ -1024,8 +1024,10 @@ popover.background {
   border: 1px solid rgba(255, 255, 255, 0.035);
   padding: 0;
   margin-bottom: 4px;
+  // Mismo hover simple que `.apps-tile`: velo claro y filo fino, sin la sombra grande.
   &:hover {
-    @include hover-con-profundidad;
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.1);
   }
 
   &.seleccionado {

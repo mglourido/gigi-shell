@@ -164,7 +164,7 @@ function buildAppRow(app: AppEntry, navegacion: NavegacionBusqueda): AppRenderiz
 
 function buildAppTile(app: AppEntry, navegacion: NavegacionBusqueda): AppRenderizada {
   const boton = new Gtk.Button({ cssClasses: ["apps-tile"] })
-  construirTileApp(boton, crearIconoApp(app.gicon, app.iconName, 30), app.name)
+  construirTileApp(boton, crearIconoApp(app.gicon, app.iconName, 36), app.name)
   const navegable = crearNavegableApp(app, boton)
   bindAppActivation(boton, app, navegacion, navegable)
   return { widget: boton, navegable }
