@@ -164,7 +164,7 @@ function buildAppRow(app: AppEntry, navegacion: NavegacionBusqueda): AppRenderiz
 
 function buildAppTile(app: AppEntry, navegacion: NavegacionBusqueda): AppRenderizada {
   const boton = new Gtk.Button({ cssClasses: ["apps-tile"] })
-  construirTileApp(boton, crearIconoApp(app.gicon, app.iconName, 38), app.name)
+  construirTileApp(boton, crearIconoApp(app.gicon, app.iconName, 30), app.name)
   const navegable = crearNavegableApp(app, boton)
   bindAppActivation(boton, app, navegacion, navegable)
   return { widget: boton, navegable }
@@ -202,8 +202,8 @@ export function AppsSection(navegacion: NavegacionBusqueda) {
   grid.homogeneous = true
   grid.column_spacing = 6
   grid.row_spacing = 6
-  grid.min_children_per_line = 6
-  grid.max_children_per_line = 6
+  grid.min_children_per_line = 7
+  grid.max_children_per_line = 7
 
   const listBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: ["apps-list"] })
   const modeIcon = new Gtk.Image({ iconName: "view-app-grid-symbolic", pixelSize: 13 })

@@ -40,12 +40,15 @@ export function crearIconoApp(
  * Rellena `boton` con el mosaico estándar de Orion: icono centrado + nombre
  * envuelto a dos líneas. Usado por la rejilla de "Todas las apps" y por los
  * favoritos de Inicio — antes duplicaban este árbol de widgets al detalle.
+ * Con `conNombre: false` (Inicio) queda solo el icono, sin nombre ni tooltip.
  */
-export function construirTileApp(boton: Gtk.Button, icono: Gtk.Widget, nombre: string): void {
+export function construirTileApp(
+  boton: Gtk.Button, icono: Gtk.Widget, nombre: string, conNombre = true,
+): void {
   const inner = new Gtk.Box({
     orientation: Gtk.Orientation.VERTICAL,
-    cssClasses: ["apps-tile-inner"],
-    spacing: 6,
+    cssClasses: conNombre ? ["apps-tile-inner"] : ["apps-tile-inner", "solo-icono"],
+    spacing: 4,
     halign: Gtk.Align.CENTER,
   })
   const iconBox = new Gtk.Box({
@@ -55,6 +58,16 @@ export function construirTileApp(boton: Gtk.Button, icono: Gtk.Widget, nombre: s
   })
   iconBox.append(icono)
   inner.append(iconBox)
+  if (!conNombre) {
+    // Cuadrado a su tamaño natural (icono + relleno) y centrado en su celda: la rejilla sigue
+    // repartiendo las columnas por todo el ancho, pero el botón ya no se estira con ella.
+    // `hexpand: false` explícito: con solo `halign: CENTER`, medido en una ventana de prueba, el
+    // ancho natural de la rejilla se disparaba (660 → 1018 px), y eso ensancharía la layer de Orion.
+    boton.set_halign(Gtk.Align.CENTER)
+    boton.set_hexpand(false)
+    boton.set_child(inner)
+    return
+  }
   inner.append(new Gtk.Label({
     label: nombre,
     cssClasses: ["apps-tile-label"],
@@ -62,7 +75,7 @@ export function construirTileApp(boton: Gtk.Button, icono: Gtk.Widget, nombre: s
     wrapMode: Pango.WrapMode.WORD_CHAR,
     lines: 2,
     ellipsize: Pango.EllipsizeMode.END,
-    maxWidthChars: 12,
+    maxWidthChars: 11,
     halign: Gtk.Align.CENTER,
     justify: Gtk.Justification.CENTER,
     xalign: 0.5,

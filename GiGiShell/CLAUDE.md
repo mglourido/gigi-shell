@@ -228,6 +228,14 @@ antes de crear un bloque, mira si cabe en uno existente y si los estilos pueden 
 elemento padre en vez de duplicarse en los hijos. `~/.cache/gigishell/out.css` es una caché
 regenerada: no se edita, se recompila con `ags/scripts/compilar-css.sh`.
 
+**Sin tooltips («titles») salvo que el usuario los pida.** No pongas `tooltipText`, `set_tooltip_text`
+ni un `title` en ningún widget nuevo de la interfaz (botones, iconos, tarjetas, etiquetas, entradas
+de listas…) por iniciativa propia, aunque el elemento solo tenga un icono o el texto pueda recortarse:
+el usuario los quita cuando aparecen y ha pedido expresamente que no se añadan. Solo se crean si él lo
+pide de forma explícita; al rediseñar un componente que ya los lleva, déjalos como están salvo que
+pida quitarlos. El helper `utilidades/tooltipSiCortado.ts` (tooltip solo si el texto está cortado con
+elipsis) sirve para esos casos pedidos, no autoriza a añadirlos.
+
 **Control de versiones.**
 - Los archivos nuevos hay que prepararlos con `gigishell add` (ver «Git caveat»): uno sin rastrear
   no se sube. Eso no incluye temporales, cachés ni artefactos generados.

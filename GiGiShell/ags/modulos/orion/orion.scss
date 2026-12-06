@@ -632,11 +632,12 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 
 // ── Section title ─────────────────────────────────────────────────────────────
 .section-title {
-  font-size: 10px;
+  font-size: 11px;
   font-family: $j-font-sans;
   font-weight: 700;
-  color: $j-text-secondary;
-  padding: 7px 10px 1px;
+  color: $j-text-primary;
+  // 3 px más arriba que antes (7 → 4) y 7 px más de aire hasta la rejilla (1 → 8).
+  padding: 4px 10px 8px;
 }
 
 // ── Keybinds section ──────────────────────────────────────────────────────────
@@ -962,13 +963,18 @@ popover.background {
 
 .Orion .apps-mode-toggle { padding: 2px 5px; }
 
+// Sin fondo en reposo (el hover lo da el mixin). El borde se queda como transparente y no como
+// `none` para que el de hover no mueva el contenido. Compacto a propósito: icono de 30 px (era
+// 38), sin alto mínimo propio y siete por fila.
 .apps-tile {
-  min-height: 82px;
-  background: fondo-control-opaco(rgba(255, 255, 255, 0.025));
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  border-radius: 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: $j-radius-sm;
+  // Hover simple: un velo claro y un filo fino, sin la sombra grande de `hover-con-profundidad`,
+  // que sobre un icono suelto se veía como una mancha oscura alrededor.
   &:hover {
-    @include hover-con-profundidad;
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.1);
   }
 
   &.seleccionado {
@@ -983,20 +989,28 @@ popover.background {
 }
 
 .apps-tile-inner {
-  padding: 9px 5px 8px;
+  padding: 7px 4px 6px;
+
+  // Inicio: solo el icono, sin nombre ni tooltip, así que puede
+  // ser mayor: 42 px.
+  // El relleno es igual en los dos ejes para que el botón sea un cuadrado (42 + 16 + 2 de borde).
+  &.solo-icono {
+    padding: 8px;
+    .apps-tile-icon { min-width: 42px; min-height: 42px; }
+  }
 }
 
 .apps-tile-icon {
-  min-width: 38px;
-  min-height: 38px;
+  min-width: 30px;
+  min-height: 30px;
   background: transparent;
   border: none;
 }
 
 .apps-tile-label {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: -0.17px;
+  letter-spacing: -0.1px;
   color: $j-text-primary;
 }
 

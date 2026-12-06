@@ -64,11 +64,10 @@ function _commitOrder() {
 
 function buildAppFlowBtn(app: FavoriteApp): Gtk.Button {
   const btn = new Gtk.Button({ cssClasses: ["apps-tile"] })
-  btn.tooltip_text = app.name
 
   const execName = app.exec.split(" ")[0].split("/").pop() ?? app.exec
   const gicon = lookupGioIcon(app.id, execName)
-  construirTileApp(btn, crearIconoApp(gicon, app.iconName, 38), app.name)
+  construirTileApp(btn, crearIconoApp(gicon, app.iconName, 42), app.name, false)
 
   // El doble clic lanza directo; se veta mientras hay un arrastre en curso
   // para que soltar un tile sobre sí mismo no lo abra de paso.
@@ -155,12 +154,15 @@ export function HomeSection() {
   appsFlow.set_css_classes(["apps-grid"])
   appsFlow.selection_mode = Gtk.SelectionMode.NONE
   appsFlow.homogeneous = true
-  appsFlow.column_spacing = 6
-  appsFlow.row_spacing = 6
+  appsFlow.column_spacing = 4
+  appsFlow.row_spacing = 4
+  // Pegadas a la izquierda y a su tamaño natural: con el FlowBox estirado cada celda se repartía
+  // el ancho entero y las entradas (60 px) quedaban separadísimas.
+  appsFlow.halign = Gtk.Align.START
   // Igual que el catálogo, limitar la fila evita que el tamaño natural de
-  // FlowBox ensanche Orion más allá de su columna de 660 px.
-  appsFlow.min_children_per_line = 6
-  appsFlow.max_children_per_line = 6
+  // FlowBox ensanche Orion más allá de su columna de 660 px (9 × 60 + 8 × 4 = 572 px).
+  appsFlow.min_children_per_line = 7
+  appsFlow.max_children_per_line = 9
 
   // Mantiene el orden editable de las aplicaciones visibles.
   appsFlow.set_sort_func((c1: any, c2: any) => {
