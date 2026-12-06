@@ -1,6 +1,6 @@
 # .gitignore de GiGiShell/
 #
-# Único sitio de exclusiones de este subárbol. Lo que ya cubra ~/.gitignore no se repite aquí
+# Único sitio de exclusiones de este subárbol. Lo que ya cubra gitignore-home (las reglas de $HOME) no se repite aquí.
 # Detalles y motivos: CLAUDE.md (sección "Cómo trabajar aquí", apartado «Control de versiones»)
 #
 # OJO: git NO admite comentarios al final de línea. Un `# nota` tras un patrón pasa
@@ -41,8 +41,6 @@ transicion-fondo/target/
 # Planes y especificaciones generados durante el trabajo; se conservan solo localmente
 docs/superpowers/
 docs/specs/
-# Symlink local al perfil de kitty activo; cada máquina tiene el suyo
-.config/kitty/active-profile.conf
 
 # scripts de inspección y pruebas de usar y tirar
 ags/scratch/
