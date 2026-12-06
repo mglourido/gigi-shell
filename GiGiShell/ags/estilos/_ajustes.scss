@@ -40,9 +40,11 @@
      deje el panel; fijar un mínimo aquí lo empujaría desde dentro. */
 }
 .sp-nav-title {
-  font-size: 11px;
+  // Mismo estilo que `.np-title`, el título del panel de notificaciones.
+  font-size: 13px;
   font-weight: 700;
-  color: rgba($text, 0.45);
+  color: rgba($text, 0.95);
+  letter-spacing: 0.06em;
   font-family: $font-icon;
   margin: 2px 8px 10px;
 }
