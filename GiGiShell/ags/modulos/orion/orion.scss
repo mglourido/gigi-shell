@@ -907,29 +907,34 @@ popover.background {
 
 .apps-cats { padding-right: 4px; }
 
-.apps-cat-btn {
-  background: $j-bg-shell-opaco;
+.Orion .apps-cat-btn {
+  // `.Orion .…` y no la clase a secas: el reset `.Orion button` (fondo transparente) es más
+  // específico y se comía el fondo en reposo sin dar ningún error.
+  // Fondo visible en reposo (antes era el mismo del panel y el botón no se distinguía) y texto
+  // claro. Opaco a propósito: tapa el blur de la lámina. Los fondos globales más claros
+  // ("grafito", "gris") repiten estos estados sobre su propio color en `orion-fondo-shell`.
+  background: fondo-control-opaco(rgba(255, 255, 255, 0.06));
   border: none;
   border-radius: 6px;
-  color: rgba(226, 226, 226, 0.58);
+  color: rgba(226, 226, 226, 0.82);
   font-size: 11px;
-  font-weight: 400;
+  font-weight: 500;
   padding: 0 10px 2px;
-  transition: background 100ms ease;
+  transition: background 100ms ease, color 100ms ease;
 
   &.active {
-    background: c.acento-sobre($j-bg-shell-opaco, 0.12);
+    background: c.acento-sobre($j-bg-shell-opaco, 0.16);
     color: c.acento();
   }
 
+  // Hover simple, como `.apps-tile`: solo un velo, sin la sombra grande.
   &.active:hover {
-    @include hover-con-profundidad(c.acento(0.12));
-    border-color: c.acento(0.22);
+    background: c.acento-sobre($j-bg-shell-opaco, 0.26);
   }
 
   &:hover:not(.active) {
-    @include hover-con-profundidad;
-    color: rgba(226, 226, 226, 0.58);
+    background: fondo-control-opaco(rgba(255, 255, 255, 0.14));
+    color: $j-text-primary;
   }
 }
 
@@ -950,14 +955,18 @@ popover.background {
   color: $j-text-muted;
 }
 
-.apps-mode-toggle {
-  background: $j-bg-shell-opaco;
+.Orion .apps-mode-toggle {
+  background: fondo-control-opaco(rgba(255, 255, 255, 0.06));
   border-radius: 6px;
+  transition: background 100ms ease;
 
+  // Icono y texto claros (el gris apagado de `.apps-meta` no se leía sobre el fondo).
+  image, .apps-mode-label { color: rgba(226, 226, 226, 0.82); }
+
+  // Hover simple, como `.apps-tile`: solo un velo, sin la sombra grande.
   &:hover {
-    @include hover-con-profundidad;
-    image { color: $j-text-secondary; }
-    .apps-mode-label { color: $j-text-secondary; }
+    background: fondo-control-opaco(rgba(255, 255, 255, 0.14));
+    image, .apps-mode-label { color: $j-text-primary; }
   }
 }
 
@@ -1203,11 +1212,17 @@ popover.background {
 
     // Estos controles deben ser opacos para tapar el blur, igual que en el tema
     // histórico; se actualizan junto al fondo principal para evitar costuras.
-    .ns,
-    .apps-cat-btn,
-    .apps-mode-toggle {
+    .ns {
       background: $bg;
     }
+
+    // Mismos estados que en la base, calculados sobre el color de este fondo.
+    .apps-cat-btn,
+    .apps-mode-toggle { background: color-mix(in srgb, #fff 6%, #{$bg}); }
+    .apps-cat-btn:hover:not(.active),
+    .apps-mode-toggle:hover { background: color-mix(in srgb, #fff 14%, #{$bg}); }
+    .apps-cat-btn.active { background: c.acento-sobre($bg, 0.16); }
+    .apps-cat-btn.active:hover { background: c.acento-sobre($bg, 0.26); }
   }
 }
 
