@@ -9,7 +9,7 @@
 // `misc.on_focus_under_fullscreen = 0` ignora ese focus y el toggle caía sobre la
 // maximizada (issue #337). Y van con `action='toggle'` en TABLA, nunca con una cadena
 // suelta: un dispatcher conmutable con argumento de cadena es un toggle silencioso
-// que ignora lo que le pidas (ver CLAUDE.md, "El config es LUA").
+// que ignora lo que le pidas (ver hypr/CLAUDE.md, "El config es LUA").
 
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"

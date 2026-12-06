@@ -7,11 +7,11 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | Zona | Qué hay | Leer |
 |---|---|---|
 | `ags/` | el shell: arquitectura, estado global, estilos y el índice de sus áreas | `ags/CLAUDE.md`, y de ahí el de cada área (abajo) |
-| `hypr/` | config de Hyprland en Lua, hypridle/hyprlock, scripts, perfiles de GPU y sus trampas | `hypr/CLAUDE.md`, `docs/hypr-estructura.md`, `docs/hyprland-lua-migracion.md` |
-| `inicializador/` | Arranque de la sesión: repone el estado del hardware y lanza las apps de inicio, repartido en varios scripts | `inicializador/CLAUDE.md` |
+| `hypr/` | config de Hyprland en **Lua** (`hyprland.lua` + `gigishell/*.lua`; un `hyprland.conf` se ignora), hypridle/hyprlock, scripts, perfiles de GPU y sus trampas | `hypr/CLAUDE.md` (obligatorio antes de tocar un `.lua`: reglas que no te puedes saltar), `docs/hypr-estructura.md` (orden de carga, qué script se dispara desde dónde), `docs/hyprland-modulos.md` (el porqué de cada módulo; una sección por script), `docs/hyprland-lua-migracion.md` |
+| `inicializador/` | Arranque de la sesión: `init.sh` repone brillo, wifi, bluetooth y volumen desde los JSON que escribe AGS, y lanza las apps de inicio, repartido en varios scripts | `inicializador/CLAUDE.md` |
 | `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara, sudoers, polkit…) | `system/CLAUDE.md` |
 | `system/sddm/` | pantalla de login (greeter de SDDM): plantilla y tema | `system/sddm/CLAUDE.md`, `system/sddm/tema/README.md` |
-| `system/hibernacion/` | hibernación (suspend-to-disk): helper que la lanza y preparación de lo que necesita (swap, `resume=` en el kernel, initramfs…) | `system/hibernacion/CLAUDE.md` |
+| `system/hibernacion/` | hibernación (suspend-to-disk): helper que la lanza y preparación de lo que necesita (swap, `resume=` en el kernel, initramfs…). Un solo tiempo en la UI pero dos mecanismos debajo: léelo también antes de tocar `ags/servicios/energia/hibernacion.ts` o el listener `hibernate` de `hypridle.conf` | `system/hibernacion/CLAUDE.md`, sección de hibernación de `docs/hyprland-modulos.md` |
 | `eventd/` | daemon Rust del monitor de eventos de seguridad (journal, archivos críticos, unidades, SMART, Descargas) | `eventd/CLAUDE.md`, `docs/rust-migracion.md` |
 | `almacenamiento/` | binario Rust de análisis y limpieza de disco | `almacenamiento/CLAUDE.md` |
 | `guardian/` | daemon Rust root de protección de archivos | `guardian/CLAUDE.md` |
@@ -251,58 +251,6 @@ antiguo `~/.config/ags/calendar-events.json` una sola vez y **borra el original*
 significa que no se pierde nada, no que se deje una copia dentro de git. El orden es escribir el
 destino y solo entonces borrar el origen. Las alarmas se persisten; el temporizador y el cronómetro
 son de sesión.
-
-## ⚠️ El config es LUA
-
-Desde Hyprland 0.55 hyprlang está deprecado: **si existe `hyprland.lua`, Hyprland lo carga y no
-mira ningún `hyprland.conf`**. El config de esta máquina es **`hypr/hyprland.lua`** + los módulos
-de **`hypr/gigishell/*.lua`**. Los `.conf` de hyprlang ya no están en el repo (git los conserva si
-hiciera falta consultarlos). Los `.conf` que **siguen** en `hypr/` son de **otros programas**
-(`hypridle`, `hyprlock`, `hyprpaper`), que mantienen hyprlang a propósito.
-
-**Historia completa, motivo y trampas medidas al portar (léelo antes de tocar cualquier `.lua` bajo
-`hypr/`): [`docs/hyprland-lua-migracion.md`](docs/hyprland-lua-migracion.md).** Resumen de lo
-imprescindible para no romper la sesión:
-
-- Un error de Lua deja la sesión **sin atajos** salvo `SUPER + Q` (abre kitty). Cada módulo se
-  carga con `util.carga` (require + pcall) para que uno roto no tumbe el resto. Si un arranque sale
-  mal: TTY (`Ctrl+Alt+F2`) y `gigishell checkout -- GiGiShell/hypr`.
-- **`hyprctl keyword` YA NO EXISTE** → `hyprctl eval 'hl.config({...})'`.
-- **`hyprctl dispatch` con sintaxis legacy tampoco funciona** → `hyprctl dispatch
-  "hl.dsp.exec_cmd('cmd')"`. Ojo: ninguna de las dos formas falla por código de salida en la sesión
-  equivocada — hay que mirar el stdout, no el rc. Los scripts migrados llevan fallback inline.
-- **Un dispatcher conmutable con argumento de CADENA es un TOGGLE SILENCIOSO.**
-  `hl.dsp.dpms('on')` NO enciende: `tableToggleAction()` sale por
-  `if (!lua_istable(...)) return TOGGLE_ACTION_TOGGLE` y tira el `'on'`, respondiendo `ok`.
-  La forma correcta es la TABLA: `hl.dsp.dpms({ action = 'on' })`. Vale para todo
-  `eTogglableAction` (dpms, fullscreen, float, pin, lockgroups…). Costó el bug de la pantalla
-  negra al salir de suspensión — ver la sección de suspensión en
-  [`docs/hyprland-modulos.md`](docs/hyprland-modulos.md).
-- `hyprctl binds -j` devuelve JSON válido desde Hyprland 0.56.1; en 0.56.0 usa la salida de texto por el fallo de esa versión.
-- Los callbacks tienen **timeout**, y no es el mismo en todos (`LuaCaller.hpp`, 0.57.0): 50 ms en `hl.on`, `hl.timer` y layouts; 100 ms en binds con función. Nada bloqueante dentro.
-- **Todo atajo nuevo debe pasar por el envoltorio `bind()`** de `gigishell/keybinds.lua`, no por
-  `hl.bind` directo — si no, no da error, solo deja un bind sordo duplicado (ver
-  `gigishell/nop-binds.lua` en el documento enlazado).
-- AGS **no genera código Lua**: escribe JSON (`display.json`, `devices.json`, `datetime.json` …) y
-  el config lo lee con `util.leer_json`. Un JSON ausente o corrupto degrada al valor por defecto sin
-  tumbar la sesión.
-- Sin decodificador JSON nativo en el intérprete embebido: usa el vendorizado `gigishell/json.lua`.
-
-## Hyprland structure
-
-Directorio, orden de carga de módulos y qué script se dispara desde dónde: [`docs/hypr-estructura.md`](docs/hypr-estructura.md). Detalle y porqué de cada módulo individual: **[`docs/hyprland-modulos.md`](docs/hyprland-modulos.md)**, con una sección `###` por módulo — léela antes de tocar el script o módulo que nombra su título, porque casi todas documentan un fallo silencioso ya medido. Las trampas de `hypr/` (perfil de GPU por máquina, JSON de AGS que lee el config, `render.cm_enabled`, autostart escalonado, modo gestos, tapa del portátil) están en [`hypr/CLAUDE.md`](hypr/CLAUDE.md). Tres que conviene saber ya:
-
-- **Nadie llama a `hyprlock` directamente**: los cuatro sitios que bloquean la sesión pasan por `hypr/scripts/bloquear.sh`, que sortea el fondo del bloqueo y lleva la única guarda de instancia única.
-- **El modo gestos por cámara (SUPER+SHIFT+G) es el único daemon de `hypr/scripts/` que NO sale del autostart**: abre la webcam y la deja ocupada para el resto de apps, así que se pide a propósito (`hypr/scripts/gestos.sh`). Lee su sección antes de tocarlo.
-- **Editar un `*-monitor.sh` no afecta al que ya está corriendo**: hace falta `pkill -f <script>` + relanzarlo, o `hyprctl reload full-reset` (que sí re-ejecuta el autostart; un `hyprctl reload` normal no).
-
-## Hibernación: un número en la UI, dos mecanismos debajo
-
-Ajustes > Pantalla > Suspensión tiene **un solo** tiempo de hibernación (inactividad total), pero por dentro hay dos mecanismos —systemd `suspend-then-hibernate` con alarma RTC, o el listener `hibernate` de `hypridle.conf`— y elegir mal es un fallo mudo: durante una suspensión el userspace está congelado, así que un listener posterior a la suspensión no se dispara nunca. La autoridad es `~/.config/gigishell/hibernacion.json`. Detalle, preparación y trampas en [`system/hibernacion/CLAUDE.md`](system/hibernacion/CLAUDE.md) y en la sección de hibernación de [`docs/hyprland-modulos.md`](docs/hyprland-modulos.md) — léelos antes de tocar `servicios/energia/hibernacion.ts`, `system/hibernacion/` o el listener `hibernate`.
-
-## init.sh (hardware state restore)
-
-`inicializador/init.sh` lee `~/.config/gigishell/{display,system_state}.json` y repone brillo, wifi, bluetooth y volumen/mute (la luz nocturna no: la gestiona solo AGS, ver `inicializador/CLAUDE.md`), con valores por defecto cuando falta una clave. Es la contraparte de la UI de AGS, que *escribe* esos JSON. Dos fallos silenciosos medidos (el brillo no se restaura en un sobremesa; el volumen espera al sink de PipeWire) están en [`inicializador/CLAUDE.md`](inicializador/CLAUDE.md).
 
 ## Tests y gitignore
 
