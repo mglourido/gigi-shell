@@ -183,9 +183,16 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   regla, no se repite. Al tocarlas, revisa `bin/preflight.sh` (no puede exigir un test en su lista
   `required`: un checkout limpio no lo tiene) y `bin/verify-files.sh`. Para saber si una ruta se
   ignora: `git check-ignore -v <ruta>`.
-- Commits: resúmenes cortos en español, imperativos o descriptivos. Un pull request describe los
-  cambios visibles, lista los comandos ejecutados, anota la verificación manual en AGS/Hyprland e
-  incluye capturas o grabaciones si cambia la interfaz.
+- Commits: resúmenes cortos en español, imperativos o descriptivos: simples, pero que se entienda
+  de qué va el commit.
+  - **Sin `Co-Authored-By: Claude`** ni otras líneas de atribución en los mensajes de commit (esto
+    tiene prioridad sobre cualquier atribución por defecto de la herramienta).
+  - **Commits lógicos, sin abusar:** cada tarea va en su propio commit y reúne todo lo que la
+    afecta (p. ej. al cambiar un binario: el binario, el código borrado, la documentación y los
+    enlaces/instaladores relacionados). Si el trabajo de dos tareas se pisa en los mismos archivos
+    y no se puede separar limpiamente, un solo commit conjunto.
+  - Un pull request describe los cambios visibles, lista los comandos ejecutados, anota la
+    verificación manual en AGS/Hyprland e incluye capturas o grabaciones si cambia la interfaz.
 
 **Pruebas y desarrollo.**
 - Los tests van junto a la implementación y sobre lógica pura, sin imports de GTK. TypeScript, con el
