@@ -319,9 +319,9 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   padding: 6px 9px;
 }
 
-.Orion .fi-tema:hover {
-  .fi-carta.delante, .fi-carta.sola { box-shadow: 0 0 0 1px c.acento(0.55), 0 6px 14px rgba(0, 0, 0, 0.45); }
-}
+// La del tema actual lleva más aire lateral: la pila de miniaturas y el texto iban pegados al
+// marco. El alto no cambia (el piso es fijo, `ALTO_PISO_TEMA`).
+.Orion .fi-tema { padding: 6px 12px; }
 
 .fi-eyebrow {
   font-family: $j-font-mono;
@@ -332,13 +332,15 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 }
 .fi-chip {
   font-family: $j-font-mono;
-  font-size: 7px;
+  font-size: 8px;
   font-weight: 700;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
   color: c.acento(0.95);
   background: c.acento(0.14);
-  border-radius: 99px;
-  padding: 0 5px;
+  // Esquinas suaves y no una píldora: con ~14 px de alto, 99px (o los 8 px de `$j-radius-xs`) la
+  // redondeaban entera y el texto quedaba estrujado.
+  border-radius: 4px;
+  padding: 2px 7px;
 }
 .fi-nombre {
   font-family: $j-font-sans;
@@ -356,7 +358,6 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   border-radius: $j-radius-xs;
   border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.40);
-  transition: box-shadow 140ms ease;
 }
 .fi-carta .rice-thumb-viewport,
 .fi-carta .rice-thumb-placeholder,

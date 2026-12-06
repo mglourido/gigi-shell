@@ -172,8 +172,10 @@ function cajaFija(hijo: Gtk.Widget, ancho: number, alto: number | (() => number)
 // La carta de delante abajo a la izquierda y las de detrás asomando hacia arriba
 // a la derecha, cada una un poco más girada: se lee como un mazo sin tener que
 // explicarlo. Un fondo suelto es una sola carta, centrada en el mismo hueco.
-const CARTA_W = 100
-const CARTA_H = 56
+// 120×68 (16:9) con la pila entera en 134×80: cabe en el piso de 101 px (`ALTO_PISO_TEMA`) menos el
+// marco y el relleno de la tarjeta (~87 px) y deja ~3 px de aire arriba y abajo.
+const CARTA_W = 120
+const CARTA_H = 68
 const PASO_X = 7
 const PASO_Y = 6
 const MAX_DETRAS = 2
@@ -252,7 +254,7 @@ function construirPila(delante: string, detras: string[], total: number): { pila
 }
 
 function TemaActual(): Gtk.Widget {
-  const raiz = new Gtk.Box({ cssClasses: ["fi-tema"], spacing: 10, hexpand: true })
+  const raiz = new Gtk.Box({ cssClasses: ["fi-tema"], spacing: 16, hexpand: true })
   raiz.set_cursor_from_name("pointer")
 
   // Clic en la tarjeta = ir a Temas. El botón aleatorio de dentro es un
@@ -283,9 +285,9 @@ function TemaActual(): Gtk.Widget {
     raiz.append(pila)
 
     const texto = new Gtk.Box({
-      orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER, hexpand: true, spacing: 1,
+      orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER, hexpand: true, spacing: 3,
     })
-    const cabecera = new Gtk.Box({ spacing: 6 })
+    const cabecera = new Gtk.Box({ spacing: 8 })
     cabecera.append(etiqueta("TEMA ACTUAL", ["fi-eyebrow"], SIN_RECORTE))
     if (grupo) cabecera.append(etiqueta("COLECCIÓN", ["fi-chip"], SIN_RECORTE))
     texto.append(cabecera)
