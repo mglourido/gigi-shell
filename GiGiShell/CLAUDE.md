@@ -348,3 +348,18 @@ Ajustes > Pantalla > Suspensión tiene **un solo** tiempo de hibernación (inact
 ## init.sh (hardware state restore)
 
 `inicializador/init.sh` lee `~/.config/gigishell/{display,system_state}.json` y repone brillo, wifi, bluetooth y volumen/mute (la luz nocturna no: la gestiona solo AGS, ver `inicializador/CLAUDE.md`), con valores por defecto cuando falta una clave. Es la contraparte de la UI de AGS, que *escribe* esos JSON. Dos fallos silenciosos medidos (el brillo no se restaura en un sobremesa; el volumen espera al sink de PipeWire) están en [`inicializador/CLAUDE.md`](inicializador/CLAUDE.md).
+
+## Tests y gitignore
+
+- Los tests son desarrollo momentáneo y no se versionan, salvo los binarios `*.test.rs` y los scripts `.sh`. El resto se queda en local.
+- Cada subárbol declara sus exclusiones en su propio `.gitignore`. Si una regla de `~/.gitignore` ya lo cubre, no se repite.
+- Al tocar estas reglas hay que actualizar también:
+  - `bin/preflight.sh`: no puede exigir un test en su lista `required`, porque un checkout limpio no lo tiene. Tiene una guardia con `git check-ignore`.
+  - `bin/verify-files.sh` (pre-push): rechaza el push si algún test acaba rastreado.
+- Para comprobar si una ruta se ignora: `git check-ignore -v <ruta>`.
+
+## Kitty
+
+- Los cinco archivos de `~/.config/kitty/` pertenecen al repo bare de dotfiles. No los gestiona `GiGiShell/bin/link.sh`.
+- `active-profile.conf` es un symlink local, ignorado por Git, que apunta a `profiles/laptop.conf` o `profiles/desktop.conf`. Así dos equipos usan la misma rama sin pisarse el perfil.
+- Tema, fuente, pestañas y atajos son comunes. Solo lo que afecta al consumo y a la latencia va en los perfiles.
