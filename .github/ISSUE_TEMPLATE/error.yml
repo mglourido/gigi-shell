@@ -1,0 +1,45 @@
+name: Error
+description: Algo no funciona como debería (shell, Hyprland, binarios Rust, scripts)
+title: "[Error] "
+labels: [bug]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - ags (el shell)
+        - hypr (Hyprland, hypridle, hyprlock, scripts)
+        - inicializador
+        - eventd / guardian
+        - almacenamiento / brillo / notif-respaldo / vista-escritorio / transicion-fondo
+        - system (/etc, sddm, hibernación)
+        - Shell y terminal (zsh, fish, bash, kitty)
+        - Otra
+    validations:
+      required: true
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué ocurre
+      description: Qué esperabas y qué pasa en realidad.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo reproducirlo
+      placeholder: |
+        1. …
+        2. …
+  - type: textarea
+    id: log
+    attributes:
+      label: Log o salida
+      description: Salida de `journalctl --user -b`, de la terminal o del script. Quita datos personales.
+      render: shell
+  - type: input
+    id: equipo
+    attributes:
+      label: Equipo
+      description: Portátil o sobremesa, perfil de GPU.

@@ -1,0 +1,39 @@
+name: Instalador
+description: Algo falla al instalar, actualizar o enlazar (install.sh, link.sh, preflight, compilación de Rust)
+title: "[Instalador] "
+labels: [instalador]
+body:
+  - type: dropdown
+    id: fase
+    attributes:
+      label: Fase
+      options:
+        - install.sh (en general)
+        - Paquetes (pacman/AUR)
+        - Compilación de binarios Rust
+        - bin/link.sh (symlinks)
+        - bin/shell-local.sh (bash, zsh, fish)
+        - Ficheros de /etc (sudo)
+        - bin/preflight.sh
+        - Otra
+    validations:
+      required: true
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué ocurre
+      description: Qué esperabas y qué pasó. Pega el mensaje de error si lo hay.
+    validations:
+      required: true
+  - type: textarea
+    id: salida
+    attributes:
+      label: Salida
+      description: Salida del instalador o de `~/GiGiShell/bin/preflight.sh --installed`.
+      render: shell
+  - type: input
+    id: entorno
+    attributes:
+      label: Equipo
+      description: Portátil o sobremesa, GPU, y `uname -r`.
+      placeholder: Portátil Intel + NVIDIA, kernel 7.3…

@@ -1,0 +1,43 @@
+name: Paquetes
+description: Añadir, quitar, sustituir o revisar un paquete del instalador
+title: "[Paquetes] "
+labels: [paquetes, instalador]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Al cerrarlo recuerda tocar `install.sh`, `docs/revision-paquetes-install.md` y `docs/SETUP.md` si cambia una dependencia.
+  - type: dropdown
+    id: accion
+    attributes:
+      label: Acción
+      options:
+        - Añadir
+        - Quitar
+        - Sustituir por otro
+        - Problema de versión o de compatibilidad
+        - Revisar si hace falta
+    validations:
+      required: true
+  - type: input
+    id: paquete
+    attributes:
+      label: Paquete(s)
+      placeholder: oxipng, ddcutil…
+    validations:
+      required: true
+  - type: dropdown
+    id: origen
+    attributes:
+      label: Origen
+      options:
+        - Repos oficiales (pacman)
+        - AUR
+        - cargo / otro
+  - type: textarea
+    id: motivo
+    attributes:
+      label: Motivo
+      description: Para qué sirve, quién lo usa (portátil, sobremesa, ambos) y qué se rompe sin él.
+    validations:
+      required: true

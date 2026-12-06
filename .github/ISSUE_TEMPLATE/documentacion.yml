@@ -1,0 +1,30 @@
+name: Documentación
+description: Falta, está obsoleta o es incorrecta una explicación (README, docs/, CLAUDE.md)
+title: "[Docs] "
+labels: [documentation]
+body:
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Qué pasa
+      options:
+        - Falta documentar algo
+        - Está obsoleto o es incorrecto
+        - Ampliar o aclarar
+        - Reorganizar o enlazar en vez de duplicar
+    validations:
+      required: true
+  - type: input
+    id: donde
+    attributes:
+      label: Dónde
+      description: Archivo o sección.
+      placeholder: GiGiShell/docs/SETUP.md, ags/CLAUDE.md…
+    validations:
+      required: true
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué hay que cambiar
+    validations:
+      required: true

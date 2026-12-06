@@ -1,0 +1,48 @@
+name: Nueva función
+description: Una función nueva o la mejora de una existente
+title: "[Función] "
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo
+      options:
+        - Nueva
+        - Mejorar una existente
+    validations:
+      required: true
+  - type: dropdown
+    id: tamano
+    attributes:
+      label: Tamaño estimado
+      description: Pequeña = un ajuste; mediana = no es un ajuste pero tampoco un proyecto; grande = un componente nuevo.
+      options:
+        - Pequeña
+        - Mediana
+        - Grande
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - ags (el shell)
+        - hypr (Hyprland)
+        - Binario Rust o daemon
+        - Instalador o scripts
+        - Shell y terminal
+        - Otra
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué debería hacer
+      description: El resultado visible y para qué sirve.
+    validations:
+      required: true
+  - type: textarea
+    id: notas
+    attributes:
+      label: Notas
+      description: Coste en RAM/CPU, diferencias entre portátil y sobremesa, o si depende de soporte externo todavía no disponible.

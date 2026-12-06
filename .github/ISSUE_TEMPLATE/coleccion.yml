@@ -1,0 +1,12 @@
+name: Colección
+description: Agrupa varios issues de un mismo tema; cada elemento va como comentario
+title: "[Colección] "
+labels: [collection]
+body:
+  - type: textarea
+    id: tema
+    attributes:
+      label: Qué agrupa
+      description: El tema de la colección. Cada elemento se añade después como un comentario.
+    validations:
+      required: true

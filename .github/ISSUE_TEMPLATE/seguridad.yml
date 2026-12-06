@@ -1,0 +1,46 @@
+name: Seguridad
+description: Fallo o riesgo de seguridad en el shell, los daemons, los permisos o los hooks
+title: "[Seguridad] "
+labels: [seguridad]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        El repo es público. Si es una vulnerabilidad que otra persona podría explotar, no la detalles aquí:
+        usa **Security → Report a vulnerability** y deja en este issue solo una nota genérica.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - eventd (monitor de eventos)
+        - guardian (protección de archivos, root)
+        - system (sudoers, polkit, udev, ClamAV)
+        - Hook pre-push / verify-files
+        - Credenciales y datos personales en el repo
+        - ags (servicios que ejecutan comandos)
+        - Instalador
+        - Otra
+    validations:
+      required: true
+  - type: dropdown
+    id: gravedad
+    attributes:
+      label: Gravedad
+      options:
+        - Baja (endurecimiento, defensa en profundidad)
+        - Media (requiere acceso local o una acción del usuario)
+        - Alta (escalada de privilegios, fuga de datos o ejecución de código)
+    validations:
+      required: true
+  - type: textarea
+    id: riesgo
+    attributes:
+      label: Qué riesgo hay
+      description: Qué se puede hacer, quién puede hacerlo y qué se vería afectado.
+    validations:
+      required: true
+  - type: textarea
+    id: arreglo
+    attributes:
+      label: Propuesta de arreglo
