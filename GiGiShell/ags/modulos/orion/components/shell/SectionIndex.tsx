@@ -21,7 +21,7 @@ interface SectionIndexItem {
 const SECTIONS: SectionIndexItem[] = [
   { id: "inicio",    label: "Inicio",       icon: "go-home-symbolic",                       target: "inicio" },
   { id: "apps",      label: "Aplicaciones", icon: "view-app-grid-symbolic",                  target: "apps" },
-  { id: "rice",      label: "Temas",        icon: "preferences-desktop-theme-symbolic",      target: "rice" },
+  { id: "rice",      label: "Temas",        icon: "preferences-color-symbolic",              target: "rice" },
   { id: "keybinds",  label: "Atajos",       icon: "input-keyboard-symbolic",                 target: "keybinds" },
 ]
 
