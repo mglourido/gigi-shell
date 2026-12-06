@@ -1,40 +1,35 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Mapa: dónde está cada cosa
 
-Este archivo es el índice. Lo detallado vive en `CLAUDE.md` de subcarpetas y en `docs/`, para no cargar en cada sesión lo que solo importa en una zona. Los `CLAUDE.md` de subcarpetas se cargan al leer un archivo de esa carpeta, pero no antes: **antes de editar en una zona, lee su `CLAUDE.md`** (columna «Leer»). Casi todos documentan un fallo silencioso ya medido —efecto sin error visible— que se repite si no se conoce.
+Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta, no antes. **Antes de editar en una zona, lee su `CLAUDE.md`** (columna «Leer»): casi todos documentan fallos silenciosos (efecto sin error visible) que se repiten si no se conocen.
 
 | Zona | Qué hay | Leer |
 |---|---|---|
 | `ags/` | el shell: arquitectura, estado global, estilos y el índice de sus áreas | `ags/CLAUDE.md`, y de ahí el de cada área (abajo) |
 | `hypr/` | config de Hyprland en Lua, hypridle/hyprlock, scripts, perfiles de GPU y sus trampas | `hypr/CLAUDE.md`, `docs/hypr-estructura.md`, `docs/hyprland-lua-migracion.md` |
-| `inicializador/` | `init.sh` (repone el estado del hardware) y `apps-inicio.sh` | `inicializador/CLAUDE.md` |
-| `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara…) | `system/CLAUDE.md` |
-| `system/sddm/` | plantilla del saludador y su tema | `system/sddm/CLAUDE.md`, `system/sddm/tema/README.md` |
-| `system/hibernacion/` | helper y preparación de la hibernación | `system/hibernacion/CLAUDE.md` |
+| `inicializador/` | Arranque de la sesión: repone el estado del hardware y lanza las apps de inicio, repartido en varios scripts | `inicializador/CLAUDE.md` |
+| `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara, sudoers, polkit…) | `system/CLAUDE.md` |
+| `system/sddm/` | pantalla de login (greeter de SDDM): plantilla y tema | `system/sddm/CLAUDE.md`, `system/sddm/tema/README.md` |
+| `system/hibernacion/` | hibernación (suspend-to-disk): helper que la lanza y preparación de lo que necesita (swap, `resume=` en el kernel, initramfs…) | `system/hibernacion/CLAUDE.md` |
 | `eventd/` | daemon Rust del monitor de eventos de seguridad (journal, archivos críticos, unidades, SMART, Descargas) | `eventd/CLAUDE.md`, `docs/rust-migracion.md` |
 | `almacenamiento/` | binario Rust de análisis y limpieza de disco | `almacenamiento/CLAUDE.md` |
 | `guardian/` | daemon Rust root de protección de archivos | `guardian/CLAUDE.md` |
 | `brillo/` | binario Rust de respaldo de las teclas de brillo cuando AGS no corre | `brillo/CLAUDE.md` |
 | `notif-respaldo/` | binario Rust que guarda las notificaciones que llegan con AGS caído (activación D-Bus) | `notif-respaldo/CLAUDE.md` |
-| `vista-escritorio/` | binario Rust de la miniatura en vivo de los escritorios de la barra y del menú de SUPER+Tab | `vista-escritorio/CLAUDE.md` |
+| `vista-escritorio/` | binario Rust de la miniatura en vivo de los escritorios | `vista-escritorio/CLAUDE.md` |
 | `transicion-fondo/` | binario Rust de las transiciones «contagio» y «perfil» entre fondos, encima de awww | `transicion-fondo/CLAUDE.md` |
 | `audio/` | sonidos de alarmas y notificaciones | `audio/README.md` |
-| `bin/`, `install.sh` | symlinks, preflight, bootstrap | secciones «Symlinks» y «Per-machine profiles» de este archivo; `docs/SETUP.md` |
+| `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | secciones «Symlinks» y «Per-machine profiles» de este archivo; `docs/SETUP.md` |
 
-**Áreas de `ags/`** (cada una con su `CLAUDE.md`; rutas desde `ags/`; el índice con más detalle está en `ags/CLAUDE.md`):
-- `modulos/barra` (barra, menú del logo Arch, Mantener despierto, escritorios) · `modulos/barra/indicadores` (actualizaciones, micrófono, cadena de estado, captura de pantalla) · `modulos/barra/multimedia/spotify` y `servicios/spotify`
-- `servicios/juegos` (detección de juegos) · `servicios/camara` · `servicios/multimedia` (audio: endpoints, presets, mezcla de apps) · `servicios/pantalla` (pantallas, reglas horarias, luz nocturna, brillo) · `servicios/energia` (ahorro, botón de encendido, tapa, GameMode) · `servicios/fondos` (franjas horarias, acento)
-- `modulos/ajustes-rapidos` (Quick Settings: Wi-Fi, Bluetooth) · `modulos/notificaciones` y `modulos/notificaciones/sonido` · `modulos/vista-escritorios` (menú de SUPER+Tab: escritorios en vivo) · `modulos/orion` (el lanzador «Orion») · `modulos/calendario` (calendario, reloj, Google)
-- `modulos/ajustes` (general, atajos, Sistema) · `modulos/ajustes/inicio` · `modulos/ajustes/predeterminadas` · `modulos/ajustes/disco` (Almacenamiento) · `modulos/ajustes/seguridad`
+**`ags/`**: el índice de sus áreas (`modulos/` para la interfaz, `servicios/` para la lógica) está en `ags/CLAUDE.md`.
 
-**Documentos de `docs/`:**
-- `hyprland-modulos.md` (~5000 líneas, una sección `###` por módulo; `grep -n '^### ' docs/hyprland-modulos.md` las lista): Wake up/`idle-action.sh`, bloqueo de pantalla, salida de suspensión, hibernación, polkit, botón de encendido, tapa, hints de notificaciones de scripts, congelar tareas al jugar, apps al inicio, escáner de apps, reparto/límite/anclaje de ventanas, Steam single-instance, SUPER sin atajo, escritorio ancla, monitores (updates, screencast, recursos), cámara, modo gestos, USB, brillo, puntero hyprcursor, TLP, security monitor y lanzador aislado, ClamAV, protección de archivos, desinstalar apps, almacenamiento y autolimpieza, caché de sombreadores, boot-healthcheck, grabar pantalla, portapapeles, tema KDE, franjas horarias de fondos.
-- `hypr-estructura.md` (directorio de `hypr/`, orden de carga de módulos, qué script se dispara desde dónde) · `hyprland-lua-migracion.md` · `deteccion-juegos.md` · `suspension-falsa.md` · `rust-migracion.md`
-- `anadir-perfiles-por-equipo.md`, `kitty-profiles.md`, `firefox-profiles.md` (perfiles `laptop`/`desktop`) · `shell-local.md` (config de las shells, compartida y local)
-- `caracteristicas.md` (árbol de features del shell, enlazado desde el `README.md`; actualízalo al añadir o quitar una función) · `SETUP.md` (instalar en otro PC) · `revision-paquetes-install.md` · `superpowers/` (planes y specs de trabajo)
+**Documentos de `docs/`:** antes de leer uno, lista sus encabezados con `grep -n '^#' docs/<archivo>.md` y busca también la palabra clave (`grep -n -i '<término>' docs/*.md`). Lee solo las secciones que toques. Si no aparece, prueba variantes (sinónimos, español/inglés, con y sin tilde) y, si sigue sin salir, lee la sección más cercana por tema; el archivo entero solo si es corto, o como último recurso si es muy largo. No asumas que algo no está documentado solo porque una búsqueda no lo encontró.
+- `hyprland-modulos.md` (muy largo), `hypr-estructura.md` (directorio de `hypr/`, orden de carga, qué script se dispara desde dónde), `hyprland-lua-migracion.md`, `rust-migracion.md`, `deteccion-juegos.md`, `suspension-falsa.md` (…), `shell-local.md` (config de las shells, compartida y local)
+- Perfiles por equipo: `anadir-perfiles-por-equipo.md`, `kitty-profiles.md`, `firefox-profiles.md`
+- `caracteristicas.md` (enlazado desde el `README.md`; actualízalo al añadir o quitar una función) · `SETUP.md` · `revision-paquetes-install.md` (…)
+
+**Datos de usuario y secretos:** viven en `~/.config/gigishell/` y otras rutas de `$HOME`, fuera del repo. Ver «Runtime config & secrets» más abajo; los JSON que escribe el shell, en `ags/CLAUDE.md` § «User-editable config».
 
 **Datos de usuario y secretos:** `~/.config/gigishell/` y compañía, fuera del repo — ver «Runtime config & secrets» más abajo; la lista de JSON que escribe el shell está en `ags/CLAUDE.md` § «User-editable config».
 
@@ -309,7 +304,51 @@ hiciera falta consultarlos). Los `.conf` que **siguen** en `hypr/` son de **otro
 `hypr/`): [`docs/hyprland-lua-migracion.md`](docs/hyprland-lua-migracion.md).** Resumen de lo
 imprescindible para no romper la sesión:
 
-- Un error de Lua deja la sesión **sin atajos** salvo `SUPER + Q` (abre kitty). Cada módulo se
+- Un error de Lua deja la sesión **sin atajos** salvo `SUPER + Q` (abre 
+test_*
+*_test.*
+*.spec*
+*.test*
+!*.test.rs
+
+# --- Generado: se rehace solo, versionarlo solo crea conflictos ---
+
+# source-map de depuración de style.scss
+ags/estilos/out.css.map
+# stubs de tipos GObject (`ags types`)
+ags/@girs/
+# ajustes de editor, por máquina
+ags/.vscode/
+# bytecode de los scripts Python de hypr/scripts
+__pycache__/
+# boot-healthcheck y demás registros de sesión
+hypr/logs/
+# compilación de cargo de los daemons Rust: va a ~/.cache/gigishell/cargo/<crate>
+# (lo fija <crate>/.cargo/config.toml); estas reglas quedan por si alguien compila
+# con --target-dir o CARGO_TARGET_DIR apuntando al sitio de antes
+eventd/target/
+# ídem para guardian: incluye además vmlinux.h y el .skel.rs generados en OUT_DIR,
+# que son de esta máquina/kernel — build.rs los regenera desde BTF en cada checkout
+guardian/target/
+almacenamiento/target/
+vista-escritorio/target/
+transicion-fondo/target/
+
+# Planes y especificaciones generados durante el trabajo; se conservan solo localmente
+docs/superpowers/
+docs/specs/
+# Symlink local al perfil de kitty activo; cada máquina tiene el suyo
+.config/kitty/active-profile.conf
+
+# scripts de inspección y pruebas de usar y tirar
+ags/scratch/
+# copias de seguridad de editores
+*.save
+
+# Restos del CSS compilado de AGS (ahora vive en ~/.cache/gigishell/out.css)
+# queda un resto en un checkout que aún no ha pasado por compilar-css.sh (que lo borra)
+ags/estilos/out.css
+). Cada módulo se
   carga con `util.carga` (require + pcall) para que uno roto no tumbe el resto. Si un arranque sale
   mal: TTY (`Ctrl+Alt+F2`) y `gigishell checkout -- GiGiShell/hypr`.
 - **`hyprctl keyword` YA NO EXISTE** → `hyprctl eval 'hl.config({...})'`.

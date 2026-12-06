@@ -18,7 +18,7 @@ test_*
 # --- Generado: se rehace solo, versionarlo solo crea conflictos ---
 
 # source-map de depuración de style.scss
-ags/estilos/out.css.map
+ags/estilos/out.css*
 # stubs de tipos GObject (`ags types`)
 ags/@girs/
 # ajustes de editor, por máquina
@@ -48,7 +48,3 @@ docs/specs/
 ags/scratch/
 # copias de seguridad de editores
 *.save
-
-# Restos del CSS compilado de AGS (ahora vive en ~/.cache/gigishell/out.css)
-# queda un resto en un checkout que aún no ha pasado por compilar-css.sh (que lo borra)
-ags/estilos/out.css
