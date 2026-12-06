@@ -141,7 +141,7 @@ export default function ItemNotificacion({ notif }: { notif: StoredNotification 
         />
       </box>
 
-      <AccionesDbusItemNotificacion notificacion={notif} />
+      <AccionesDbusItemNotificacion notificacion={notif} css={tinteFondo} />
       <RespuestaItemNotificacion
         notificacion={notif}
         color={color}

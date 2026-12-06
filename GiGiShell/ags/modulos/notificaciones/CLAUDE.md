@@ -25,6 +25,8 @@ un test que fija esa coincidencia: si discreparan, el popup ofrecería dos camin
 efectos distintos. El caso de uso que lo motivó es el USB, que hoy manda `-A open` (abrir en
 Dolphin) **antes** de `-A eject` precisamente porque la primera es la del gesto.
 
+**Los botones de acción del PANEL (`.notif-dbus-btn`) se veían como texto plano porque `.np-panel button` los pisaba.** El reset de botones del panel (`@extend %chrome-reset` bajo `.np-panel`) es más específico que una clase suelta: el fondo y el borde de `.notif-dbus-btn` no se aplicaban nunca y no daba ningún error. El selector lleva ahora `.np-panel button.notif-dbus-btn` (mismo remedio que `np-icon-btn` y `np-filter-chip`), con el aspecto de las pastillas del filtro; la primera acción, que es la principal, va con el acento. La fila (`.notif-dbus-actions`) cuelga de su tarjeta: sin línea de separación, con el texto alineado con el cuerpo y el mismo fondo, **también el tinte de no leída**, que se le pasa por la prop `css` desde `ItemNotificacion` para que no parezca una franja ajena.
+
 **La fila de acciones necesita una barrera de propagación, y no es opcional.** Los tres gestos de la
 tarjeta (botón 1 abre el panel, 2 descarta, 3 acción principal) cuelgan de la caja y están en
 BUBBLE, así que `GtkButton` reclama la secuencia y el clic izquierdo sobre un botón nunca llega al

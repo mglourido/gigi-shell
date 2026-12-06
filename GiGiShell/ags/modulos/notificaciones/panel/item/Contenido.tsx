@@ -3,6 +3,7 @@ import { Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import IconoAppNotificacion from "./IconoAplicacion"
 import { getAppIcon, getRelativeTime, timeTick, type StoredNotification } from "../../store"
+import { tooltipSiCortado } from "../../../../utilidades/tooltipSiCortado"
 
 interface PropiedadesContenidoItemNotificacion {
   notificacion: StoredNotification
@@ -73,7 +74,7 @@ export default function ContenidoItemNotificacion({
             <label
               cssClasses={["notif-app-name"]}
               label={notificacion.appName}
-              tooltipText={notificacion.appName}
+              $={(etiqueta: Gtk.Label) => tooltipSiCortado(etiqueta)}
               halign={Gtk.Align.START}
               ellipsize={3}
               maxWidthChars={14}
@@ -88,7 +89,7 @@ export default function ContenidoItemNotificacion({
             <label
               cssClasses={["notif-summary"]}
               label={resumen}
-              tooltipText={resumen}
+              $={(etiqueta: Gtk.Label) => tooltipSiCortado(etiqueta)}
               hexpand
               halign={Gtk.Align.START}
               ellipsize={3}

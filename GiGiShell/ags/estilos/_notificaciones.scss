@@ -311,9 +311,9 @@ window.np-window.csd decoration {
 }
 
 .np-title {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  color: rgba($text, 0.68);
+  color: rgba($text, 0.95);
   letter-spacing: 0.06em;
   margin: 0;
 }
@@ -733,27 +733,61 @@ button.np-filter-chip {
   label { margin: 0; }
 }
 
-// D-Bus action buttons
+// D-Bus action buttons: la fila cuelga de SU notificación (mismo fondo opaco, con una línea fina
+// de separación y con el texto alineado con el cuerpo de la tarjeta) y deja aire sobre ella. Los
+// botones siguen el diseño de los de la cabecera del panel (`np-icon-btn`): sin borde, el hover
+// con la pastilla blanca y la acción principal —la primera— tintada en un azul fijo (no el
+// acento del tema). El selector lleva `.np-panel button` porque el reset de botones del panel
+// (más específico que una clase suelta) les quitaba el estilo y los dejaba como texto plano.
+// `line-height: 1` y el relleno justo: con la altura de línea de la fuente la pastilla salía
+// mucho más alta que su texto.
 .notif-dbus-actions {
-  border-top: 0.5px solid rgba(255, 255, 255, 0.04);
-  padding: 4px 8px 4px 16px;
-}
+  background: $np-bg-opaco;
 
-.notif-dbus-btn {
-  background: fondo-np-opaco(rgba(255, 255, 255, 0.04));
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  padding: 2px 10px;
-  font-size: 11px;
-  color: rgba($text, 0.7);
-  transition: all 100ms ease;
-
-  &:hover {
-    background: fondo-np-opaco(rgba(255, 255, 255, 0.1));
-    color: $text;
+  // Línea fina que separa los botones del texto, del mismo trazo que la de la cabecera del panel.
+  // Es un separador con márgenes y no un `border-top` de la caja: el borde ocupa todo el ancho y
+  // no hay forma de acortarlo sin perder el fondo opaco de la fila.
+  .notif-dbus-linea {
+    background: rgba(255, 255, 255, 0.07);
+    min-height: 1px;
+    margin: 0 13px;
   }
 
-  label { margin: 0; }
+  .notif-dbus-fila { padding: 6px 13px 8px; }
+}
+
+.np-panel button.notif-dbus-btn {
+  $fondo-accion: var(--bg-shell, #{$np-bg-opaco});
+
+  // Todos llevan fondo en reposo (neutro; el principal, azul más abajo) y el hover lo realza.
+  background: color-mix(in srgb, #{$white} 6%, #{$fondo-accion});
+  border: none;
+  border-radius: 6px;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 20px;
+  transition: all 120ms ease-out;
+
+  label {
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1;
+    color: rgba($text, 0.92);
+    margin: 0;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, #{$white} 13%, #{$fondo-accion});
+    label { color: $text; }
+  }
+
+  // Azul fijo de la paleta, no el acento: el botón principal no cambia con el fondo de pantalla.
+  &:first-child {
+    background: color-mix(in srgb, #{$blue} 18%, #{$fondo-accion});
+    label { color: color.mix($white, $blue, 35%); }
+
+    &:hover { background: color-mix(in srgb, #{$blue} 26%, #{$fondo-accion}); }
+  }
 }
 
 // Reply box
