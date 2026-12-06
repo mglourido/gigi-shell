@@ -104,16 +104,17 @@ ellas — solo cuando la base ya existe, para no dejar las apps KDE en tema clar
 app KDE reescriba `kdeglobals` y borre el grupo en el fichero del usuario. `install.sh` is the fresh-machine path: it clones the bare
 repo into `~/.gigishell`, checks out into `$HOME` (backing up conflicts), then runs `link.sh --force`.
 
-## Per-machine application profiles
+## Perfiles de aplicación por equipo
 
-Before adding or modifying `laptop`/`desktop` configuration for an application,
-read **`docs/anadir-perfiles-por-equipo.md`**. It defines the repository-wide
-layout, the `auto|laptop|desktop|status` selector contract, tracked versus local
-generated files, installer and preflight integration, and clean-install tests.
-Follow the Kitty and Firefox implementations as its reference cases. This rule
-also applies to changes made only in `install.sh`, `bin/preflight.sh`, ignore
-rules, or profile documentation; do not create an independent profile mechanism
-unless the application's limitations are documented there.
+Antes de añadir o modificar la configuración `laptop`/`desktop` de una aplicación, lee **`docs/anadir-perfiles-por-equipo.md`**. Define:
+
+- la estructura común del repositorio,
+- el contrato del selector `auto|laptop|desktop|status`,
+- qué ficheros se versionan y cuáles se generan en local,
+- la integración con el instalador y con `preflight`,
+- las pruebas de instalación limpia.
+
+Usa las implementaciones de Kitty y Firefox como referencia. La regla también aplica si solo tocas `install.sh`, `bin/preflight.sh`, reglas de ignore o la documentación de perfiles. No crees un mecanismo de perfiles independiente, salvo que las limitaciones de la aplicación estén documentadas en ese fichero.
 
 ## Cómo trabajar aquí
 
