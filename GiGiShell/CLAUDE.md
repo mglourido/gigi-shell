@@ -122,7 +122,7 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   componente (Hyprland: `docs/hyprland-modulos.md`).
 - **Lo que ve el usuario o quien instala**: función añadida o quitada → `docs/caracteristicas.md`;
   dependencias, rutas o instalación → `install.sh`, `bin/link.sh` y `docs/SETUP.md`.
-- **`README.md` y `~/.github/`** (`DEVELOPMENT.md`, plantillas, `workflows/`): es lo que ve quien llega
+- **`README.md` y `~/.github/`** (`DEVELOPMENT.md` y plantillas): es lo que ve quien llega
   al repo. Actualízalos si cambian componentes, binarios, instalación, validación o rutas.
   `~/.github/` está fuera del árbol y no lo recoge un commit de `GiGiShell/`: avisa de lo que edites allí.
 - **Corrige o borra lo obsoleto** en vez de añadir al lado, y enlaza en vez de duplicar.

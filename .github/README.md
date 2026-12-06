@@ -39,7 +39,7 @@ Everything is kept out of the root of `$HOME` except what a tool requires to be 
 |---|---|
 | `~/GiGiShell/` | All the code and docs of the desktop. |
 | `~/.gigishell/` | The bare repo (the `.git` directory). |
-| `~/.github/` | This page, the contributor notes, issue templates and the CI workflow. GitHub only reads it from the repo root, which here is `$HOME`. |
+| `~/.github/` | This page, the contributor notes, and issue templates. GitHub only reads it from the repo root, which here is `$HOME`. |
 | `~/.zshenv` | Generated locally, never versioned. Only sets `ZDOTDIR` and hands over to `~/.config/zsh/.zshenv`. |
 | `~/.bashrc` | Generated locally, never versioned. Loads the shared config in `~/.config/bash/bashrc`. |
 | `~/.config/…` | Plain dotfiles (below) and symlinks to the components inside `GiGiShell/`. |
@@ -102,16 +102,14 @@ by `GiGiShell/bin/link.sh` through `core.hooksPath` (no manual step). Before eac
 - A legitimate file that gets flagged can be force-added (`git add -f`); the hook keeps warning about
   it on purpose, since it only looks at content. Details: [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
-## ✅ Continuous integration
+## ✅ Validation
 
-Every push and pull request runs `.github/workflows/gigishell-validate.yml`:
-
-- `GiGiShell/bin/preflight.sh` validates files, scripts, required commands and symlink targets
-  (checkout mode: no Node, Hyprland or Rust toolchain needed).
-
-There is no test step in CI: tests (`*.test.*` and each Rust crate's `cargo test`) are not versioned
-and run on the machine where they are written (`node --test path/to/file.test.ts`; the Rust
-installers run `cargo test` before installing).
+There is no CI: the repo has no GitHub Actions workflow, so nothing runs (or costs anything) on
+GitHub's side. The maintainer pushes from their own machine, where the pre-push hook above is the
+gate. If you send a pull request, run `GiGiShell/bin/preflight.sh` first; it validates files,
+scripts, required commands and symlink targets. Tests (`*.test.*` and each Rust crate's
+`cargo test`) are not versioned and run on the machine where they are written
+(`node --test path/to/file.test.ts`; the Rust installers run `cargo test` before installing).
 
 ## 📖 More documentation
 
