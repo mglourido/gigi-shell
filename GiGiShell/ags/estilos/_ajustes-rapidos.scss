@@ -290,21 +290,23 @@ window.qs-window > box,
     margin-top: 3px;
     margin-bottom: -3px;
     border-radius: 7px;
-    transition: opacity 200ms ease, background-color 200ms ease;
+    transition: opacity 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
     transform: none;
     opacity: 0.8;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
 
+    // Borde difuminado: GTK4 no tiene `backdrop-filter`, y `filter: blur()` desenfocaría también
+    // el glifo; la sombra sin desplazamiento difumina solo el contorno del fondo.
     &:hover {
       opacity: 1;
-      background-color: rgba(255, 255, 255, 0.12);
-      box-shadow: none;
+      background-color: rgba(255, 255, 255, 0.22);
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.22);
       outline: none;
       transform: none;
     }
 
     &:active {
-      background-color: rgba(255, 255, 255, 0.18);
+      background-color: rgba(255, 255, 255, 0.3);
       box-shadow: none;
       outline: none;
     }
@@ -327,6 +329,13 @@ window.qs-window > box,
     }
   }
 
+  // Anterior, play y siguiente: 2 px más de ancho cada uno (1 px de relleno extra por lado). Solo
+  // los tres de `.qs-media-controls`: el corazón comparte `.qs-media-btn` pero su posición está
+  // medida al píxel (ver `.qs-media-like`) y no debe moverse.
+  .qs-media-controls .qs-media-btn {
+    padding: 0 2px;
+  }
+
   // El corazón de "Me gusta" hereda TODO el diseño de `.qs-media-btn` (tamaño, color,
   // hover, focus): esta clase solo lo recoloca en horizontal — verticalmente ya
   // queda centrado como el resto con el 3/-3 heredado de `.qs-media-btn`, el
@@ -342,7 +351,7 @@ window.qs-window > box,
   }
 
   .qs-media-time {
-    font-size: 8px;
+    font-size: 9px;
     font-weight: 700;
     color: rgba(255, 255, 255, 0.72);
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
