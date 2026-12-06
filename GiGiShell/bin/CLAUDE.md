@@ -43,6 +43,33 @@ el paso 4 (hace falta `sudo`), y sin la variable una base ausente haría fallar 
 posible reejecutando. Tras instalarlas, el paso 4 vuelve a pasar `link.sh` para retirar los
 symlinks viejos.
 
+## `dolphinrc`: `skip-worktree`
+
+`.config/dolphinrc` está en la raíz del repo (fuera de `GiGiShell/`), así que `status -- GiGiShell`
+nunca lo muestra. Existe en el repo, pero **no se rastrea de forma automática**: está marcado
+`skip-worktree` a propósito. Dolphin lo reescribe en cada uso (p. ej. reordena
+`[PreviewSettings] Plugins`) y además guarda estado del usuario (pestañas, vista…), así que
+aparecería siempre en `git status`. Mientras esté marcado, git ignora sus cambios locales (no sale en
+`status`, `diff` ni `add -A`) y solo se sube cuando lo añades a mano. Las rutas son relativas a
+`$HOME`: ejecuta los comandos desde ahí. `g` es la función del `CLAUDE.md` raíz § «Git».
+
+```sh
+cd ~
+g update-index --no-skip-worktree .config/dolphinrc   # volver a verlo
+g add .config/dolphinrc                               # (y commit)
+g update-index --skip-worktree .config/dolphinrc      # volver a ocultarlo
+```
+
+La marca vive en el índice local del bare repo, no en el repo, así que hay que repetirla en cada
+máquina (también si `git status` deja de ocultarlo tras un `checkout`/`reset`).
+
+**Lo que de verdad garantiza el perfil de Dolphin es `configurar-dolphin.sh`, no el archivo
+versionado.** Fija con `kwriteconfig6` solo las claves que importan (miniaturizadores,
+`RememberOpenedTabs`, `ShowToolTips`, `BrowseThroughArchives`, `DynamicView`) y deja el resto como
+esté. `aplicar` es idempotente y lo ejecuta `install.sh` (paso 4); `--check` lo usa `preflight.sh`.
+Para cambiar el perfil, edita el script (la lista de claves y su `--check`); la copia versionada de
+`dolphinrc` es solo una instantánea que subes cuando quieras.
+
 ## Otros scripts
 
 | Script | Para qué |

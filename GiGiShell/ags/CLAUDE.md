@@ -166,7 +166,7 @@ trabajar aquí» en el `CLAUDE.md` raíz). Lo que hay que saber para cumplirla:
 
 ## Mapa de áreas: cada una vive en el `CLAUDE.md` de su carpeta
 
-Los `CLAUDE.md` de subcarpetas se cargan al leer un archivo de esa carpeta, pero no antes: **antes de editar en un área, lee su `CLAUDE.md`**. Casi todos documentan un fallo silencioso ya medido (efecto sin error visible) que se repite si no se conoce. Las rutas de abajo son relativas a `ags/`.
+**Antes de editar en un área, lee su `CLAUDE.md`** (regla del `CLAUDE.md` raíz, que explica por qué). Las rutas de abajo son relativas a `ags/`.
 
 | Área | Qué hay | Leer |
 |---|---|---|

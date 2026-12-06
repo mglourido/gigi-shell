@@ -22,7 +22,10 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | `audio/` | sonidos de alarmas y notificaciones | `audio/README.md` |
 | `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | `bin/CLAUDE.md` (symlinks y el resto de scripts), «Perfiles de aplicación por equipo» de este archivo, `docs/SETUP.md` |
 
-**Documentos de `docs/`:** antes de leer uno, lista sus encabezados con `grep -n '^#' docs/<archivo>.md` y busca también la palabra clave (`grep -n -i '<término>' docs/*.md`). Lee solo las secciones que toques. Si no aparece, prueba variantes (sinónimos, español/inglés, con y sin tilde) y, si sigue sin salir, lee la sección más cercana por tema; el archivo entero solo si es corto, o como último recurso si es muy largo. No asumas que algo no está documentado solo porque una búsqueda no lo encontró.
+**Buscar código y contexto sin leer de más.** El repo es pequeño (~1000 archivos) pero tiene archivos enormes: `docs/hyprland-modulos.md` (5200 líneas), `ags/modulos/ajustes-rapidos/QuickSettings.tsx`, `ags/modulos/ajustes/estado/preferencias.ts`, `install.sh`. No los leas enteros: ubica con `rg -n` y lee solo el tramo (`Read` con `offset`/`limit`).
+- **Código:** `rg -n -M 200 '<símbolo>' -g '!*.md' -g '!Wallpapers'`. Excluir `*.md` evita que la prosa de `docs/` ahogue los resultados; la lógica está en `ags/servicios/<área>/`, la interfaz en `ags/modulos/<área>/` y los textos visibles de Ajustes en `ags/textos/ajustes/*.json` (para llegar al componente desde un texto de pantalla, busca la cadena literal).
+- **El porqué:** `rg -n -i '<término>' -g '*.md'` (docs, `CLAUDE.md` y READMEs a la vez). `rg --files -g CLAUDE.md` lista todas las guías por zona. Si no aparece, prueba variantes (sinónimos, español/inglés, con y sin tilde) y no asumas que algo no está documentado solo porque una búsqueda no lo encontró.
+- **Un documento de `docs/`:** lista sus encabezados con `rg -n '^#{2,3} ' docs/<archivo>.md`, no con `^#`: así no salen los comentarios de los bloques de shell (en `SETUP.md`) ni los ~60 `####` o más profundos de `hyprland-modulos.md` (sobre todo de cámara y gestos). Lee la sección con `Read` desde su línea hasta el siguiente encabezado; si es larga, baja un nivel (`'^#{4,} '`) o busca la palabra clave dentro. El archivo entero solo si es corto.
 - Hyprland: `hyprland-modulos.md` (muy largo), `hypr-estructura.md` (directorio de `hypr/`, orden de carga, qué script se dispara desde dónde), `hyprland-lua-migracion.md`, `suspension-falsa.md` (el porqué de la suspensión falsa, que evita los fallos de la S3 real)
 - Rust: `rust-migracion.md` (auditoría de qué scripts pasaron a binarios Rust y por qué)
 - AGS: `deteccion-juegos.md` (detector de juegos en `ags/servicios/juegos/` y consultas del estado)
@@ -46,69 +49,33 @@ Directorios de apoyo (el resto, en el mapa de arriba):
 - `Wallpapers/`: lo usa directamente `wallpaper.sh`, sin symlink.
 - `system/`: ficheros para `/etc` y `/usr/local/bin` que **no** se enlazan; se instalan con `sudo`.
 
-`qt6ct/`, `menus/`, `rofi/`, `hyprpolkitagent/`, `kdeglobals` y `mimeapps.list` están en la raíz porque espejan la ruta relativa a `~/.config` de su destino; `mime/` espeja `~/.local/share/mime`. No los agrupes en una carpeta. Los enlaces de `bin/link.sh` salen de ese espejo, salvo `kdeglobals` y `mimeapps.list` (siguiente párrafo).
+`qt6ct/`, `menus/`, `rofi/`, `hyprpolkitagent/`, `kdeglobals` y `mimeapps.list` están en la raíz porque espejan la ruta relativa a `~/.config` de su destino; `mime/` espeja `~/.local/share/mime`. No los agrupes en una carpeta. Los enlaces de `bin/link.sh` salen de ese espejo, con dos excepciones que no son symlinks:
 
-**`kdeglobals` y `mimeapps.list` no se enlazan a `~/.config`**: son bases que se copian a `/etc/xdg/` (paso de sistema de `install.sh`); los de `~/.config` son locales del usuario, fuera de git. Así, las apps que guardan ajustes (Dolphin, «Abrir con», `xdg-mime default`) no escriben dentro del repo. **Editarlos en el repo no surte efecto hasta reinstalarlos**: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`. `link.sh` y `preflight.sh` avisan cuando difieren; el motivo de `/etc/xdg`, en la sección «Bases de escritorio» de `bin/link.sh`.
+- **`kdeglobals` y `mimeapps.list`** son bases que se copian a `/etc/xdg/`: **editarlos en el repo no surte efecto hasta reinstalarlos** (`sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`).
+- **`power-save/config.json` y `orion/favorites.json`** viven fuera del árbol (`~/.config/power-save/`, `~/.local/share/orion/`): dentro, un `git clean` o un reset los borraría.
 
-`power-save/config.json` y `orion/favorites.json` viven en `~/.config/power-save/` y `~/.local/share/orion/`, sin symlink: dentro del árbol de git, un `git clean` o un reset los borraría.
+El porqué de ambas, en `bin/CLAUDE.md` § `link.sh`.
 
 ## Git
 
 `~/GiGiShell` **no tiene `.git`**: los comandos git fallan desde ahí. Es una subcarpeta de `$HOME` rastreada por un *bare repo* en **`~/.gigishell`**, cuyo work-tree es `$HOME` (el mismo repo rastrea también `.config/`, `.github/`, etc.). Se opera con el alias `gigishell`, es decir `git --git-dir=$HOME/.gigishell --work-tree=$HOME`. Está definido en la config compartida de bash/zsh/fish (ver `install.sh`).
 
-En shells no interactivos el alias puede no existir. Para `status`/`log`/`blame` usa la forma explícita:
+En shells no interactivos el alias puede no existir: define esta función en la misma llamada. **No uses una variable** (`G="git …"; $G …`): zsh no la separa en palabras y el comando falla. Las rutas son relativas al directorio actual, así que trabaja desde `$HOME`:
 
 ```sh
-git --git-dir=$HOME/.gigishell --work-tree=$HOME … -- GiGiShell
+cd ~ && g() { git --git-dir=$HOME/.gigishell --work-tree=$HOME "$@"; }
+g status --short -- GiGiShell
 ```
 
-### `~/.config/dolphinrc` (`skip-worktree`)
+`.config/dolphinrc` está en la raíz del repo (fuera de `GiGiShell/`) y marcado `skip-worktree` a propósito: no sale en `status`, `diff` ni `add -A`, y solo se sube añadiéndolo a mano. Motivo y comandos: `bin/CLAUDE.md` § `dolphinrc`.
 
-Este archivo está en la raíz del repo (`.config/dolphinrc`, fuera de `GiGiShell/`), así que `status -- GiGiShell` nunca lo muestra. Existe en el repo, pero **no se rastrea de forma automática**: está marcado `skip-worktree` a propósito. Dolphin lo reescribe en cada uso (p. ej. reordena `[PreviewSettings] Plugins`) y además guarda estado del usuario (pestañas, vista…), así que aparecería siempre en `git status`. Mientras esté marcado, git ignora sus cambios locales (no sale en `status`, `diff` ni `add -A`), y solo se sube cuando tú lo añades a mano. Las rutas son relativas a `$HOME`: ejecuta los comandos desde ahí (`ls-files` y `status` son relativos al directorio actual).
+## Symlinks
 
-```sh
-cd ~
-g() { git --git-dir=$HOME/.gigishell --work-tree=$HOME "$@"; }
-g update-index --no-skip-worktree .config/dolphinrc   # volver a verlo
-g add .config/dolphinrc                               # (y commit)
-g update-index --skip-worktree .config/dolphinrc      # volver a ocultarlo
-```
-
-Usa una función y no una variable (`G="git …"; $G …`): zsh no separa la variable en palabras y el
-comando falla. En shells no interactivos define esa función en la misma llamada.
-
-La marca vive en el índice local del bare repo, no en el repo, así que hay que repetirla en cada máquina (también si `git status` deja de ocultarlo tras un `checkout`/`reset`).
-
-**Lo que de verdad garantiza el perfil de Dolphin es `bin/configurar-dolphin.sh`, no el archivo versionado.** Fija con `kwriteconfig6` solo las claves que importan (miniaturizadores, `RememberOpenedTabs`, `ShowToolTips`, `BrowseThroughArchives`, `DynamicView`) y deja el resto como esté. `aplicar` es idempotente y lo ejecuta `install.sh` (paso 4); `--check` lo usa `bin/preflight.sh`. Para cambiar el perfil, edita el script (la lista de claves y su `--check`); la copia versionada de `dolphinrc` es solo una instantánea que subes cuando quieras.
-
-## Symlinks: instalar, reparar y verificar
-
-Los archivos reales viven aquí y las rutas XDG apuntan a ellos: una edición solo surte efecto
-cuando el enlace existe. Detalle, migraciones y fallos silenciosos en **`bin/CLAUDE.md`** (léelo
-antes de tocar `bin/link.sh` o `install.sh`).
-
-```sh
-bin/link.sh          # crea o repara los symlinks; nunca pisa un directorio o archivo real (avisa)
-bin/link.sh --check  # solo informa del estado (sale con 0 si todo está bien)
-bin/link.sh --force  # respalda lo que estorbe (en ~/.gigishell-backup-<fecha>) y enlaza
-```
-
-`install.sh` es el camino de una máquina nueva: clona el repo bare en `~/.gigishell`, hace checkout
-en `$HOME` y ejecuta `link.sh --force`.
+Los archivos reales viven aquí y las rutas XDG apuntan a ellos: una edición solo surte efecto cuando el enlace existe. `bin/link.sh` los crea o repara (`--check` solo informa; `--force` respalda lo que estorbe y enlaza; nunca pisa un archivo real sin avisar). `install.sh` es el camino de una máquina nueva: clona el repo bare en `~/.gigishell`, hace checkout en `$HOME` y ejecuta `link.sh --force`. Detalle, migraciones y fallos silenciosos en **`bin/CLAUDE.md`** (léelo antes de tocar `link.sh` o `install.sh`).
 
 ## Perfiles de aplicación por equipo
 
-Antes de añadir o modificar la configuración `laptop`/`desktop` de una aplicación, lee
-**`docs/anadir-perfiles-por-equipo.md`**: define la estructura común, el contrato del selector
-(`auto|laptop|desktop|status`), qué se versiona y qué se genera en local, la integración con
-`install.sh` y `preflight`, y las pruebas de instalación limpia.
-
-Las referencias son Kitty (`docs/kitty-profiles.md`, `bin/kitty-profile.sh`) y Firefox
-(`docs/firefox-profiles.md`, `bin/firefox-profile.sh`). El perfil activo es siempre local e ignorado
-por Git, y `bin/link.sh` no gestiona estas apps: lo hace su selector. La regla aplica también si solo
-tocas `install.sh`, `bin/preflight.sh`, reglas de ignore o la documentación de perfiles. No crees un
-mecanismo de perfiles independiente salvo que las limitaciones de la aplicación estén documentadas
-en ese fichero.
+Antes de añadir o modificar la configuración `laptop`/`desktop` de una aplicación (también si solo tocas `install.sh`, `bin/preflight.sh`, reglas de ignore o la documentación de perfiles), lee **`docs/anadir-perfiles-por-equipo.md`**: estructura común, contrato del selector (`auto|laptop|desktop|status`), qué se versiona y qué se genera en local, integración con `install.sh` y `preflight`, y pruebas de instalación limpia. Referencias: Kitty (`docs/kitty-profiles.md`, `bin/kitty-profile.sh`) y Firefox (`docs/firefox-profiles.md`, `bin/firefox-profile.sh`). El perfil activo es siempre local e ignorado por Git y `bin/link.sh` no gestiona estas apps (lo hace su selector). No crees un mecanismo de perfiles independiente salvo que las limitaciones de la aplicación estén documentadas en ese fichero.
 
 ## Cómo trabajar aquí
 
@@ -210,21 +177,8 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 
 ## Configuración de runtime y secretos: viven FUERA del repo
 
-El estado de usuario y de runtime **no** se versiona. Vive en `~/.config/gigishell/` (y en
-`~/.config/power-save/` y `~/.local/share/orion/`, sin symlink: ver `bin/CLAUDE.md`), y lo leen y
-escriben widgets y scripts en runtime. Qué fichero es de quién: `ags/CLAUDE.md` § «User-editable
-config» para los del shell, y el `CLAUDE.md` de cada zona o `docs/hyprland-modulos.md` para los de
-Hyprland (inactividad, hibernación, cámara, gestos).
+El estado de usuario y de runtime **no** se versiona. Vive en `~/.config/gigishell/` (y en `~/.config/power-save/` y `~/.local/share/orion/`, sin symlink) y lo leen y escriben widgets y scripts. Qué fichero es de quién: `ags/CLAUDE.md` § «User-editable config» para los del shell, y el `CLAUDE.md` de cada zona o `docs/hyprland-modulos.md` para los de Hyprland (inactividad, hibernación, cámara, gestos).
 
-- **Al repo va lo estático** que forma parte del código (`ags/config/`: `app_icons.json`,
-  `avisos-sistema.json`, `acento-parametros.json`); **a `~/.config/gigishell/` va lo que el usuario
-  edita desde la UI** o el estado de sesión.
-- **Nunca escribas estado de usuario bajo `~/.config/ags/`**: es un symlink a `~/GiGiShell/ags`, así
-  que un fichero ahí cae en el árbol versionado. Por eso el calendario (citas: dato personal) guarda
-  en `calendario.json` y `reloj.json`, y migra el antiguo `~/.config/ags/calendar-events.json`
-  escribiendo primero el destino y borrando después el origen (`modulos/calendario/persistencia/
-  repositorio.ts`).
-- **Secretos:** `~/.config/gigishell/spotify-creds.json` y `google-calendar-creds.json` están en
-  texto plano (chmod 600) y no pueden commitearse ni copiarse al repo. Se crean una sola vez: el de Spotify desde
-  Ajustes > Comportamiento > Spotify (o con `ags/scripts/spotify-auth.sh`) y el de Google con
-  `ags/scripts/google-calendar-auth.sh`.
+- **Al repo va lo estático** que forma parte del código (`ags/config/`: `app_icons.json`, `avisos-sistema.json`, `acento-parametros.json`); **a `~/.config/gigishell/` va lo que el usuario edita desde la UI** o el estado de sesión.
+- **Nunca escribas estado de usuario bajo `~/.config/ags/`**: es un symlink a `~/GiGiShell/ags`, así que un fichero ahí cae en el árbol versionado (por eso el calendario guarda en `calendario.json` y `reloj.json`; la migración, en `ags/CLAUDE.md`).
+- **Secretos:** `spotify-creds.json` y `google-calendar-creds.json` (`~/.config/gigishell/`, texto plano, chmod 600) no pueden commitearse ni copiarse al repo. Se crean una sola vez: el de Spotify desde Ajustes > Comportamiento > Spotify (o `ags/scripts/spotify-auth.sh`) y el de Google con `ags/scripts/google-calendar-auth.sh`.
