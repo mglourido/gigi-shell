@@ -528,6 +528,14 @@ window.qs-window > box,
   padding-top: 5px;
 }
 
+// Iconos de las filas de Pantalla: el mismo blanco grisáceo que `.qs-audio-icon`, no el acento,
+// y con un ancho fijo para que las etiquetas de Brillo y Luz nocturna arranquen alineadas aunque
+// los glifos midan distinto.
+.qs-display-panel .qs-section-icon {
+  color: rgba(255, 255, 255, 0.75);
+  min-width: 16px;
+}
+
 button.qs-inline-value-btn {
   @extend %chrome-reset;
   background: $qs-bg-opaco;
@@ -571,14 +579,6 @@ entry.qs-inline-number-input {
   font-size: 12px;
   color: $qs-accent;
   margin: 0;
-
-  &.bright {
-    color: acento-azul();
-  }
-
-  &.night {
-    color: acento();
-  }
 
   &.muted {
     color: $qs-text-dim;
@@ -1121,19 +1121,20 @@ scale.qs-slider {
     }
   }
 
+  // Pista de la luz nocturna: un degradado FIJO de calor a frío que dibuja el valor en K, no el
+  // acento del fondo. Recorre 1500 K → 6000 K (izquierda → derecha, como el deslizador): rojo
+  // anaranjado de brasa, ámbar de bombilla, gris cálido hacia los 4000 K y azul de cielo
+  // despejado, todos apagados (poca saturación y luminosidad) para que la barra no destaque.
+  // Pasar de rojo a azul en línea recta cruzaría un morado que no es ninguna temperatura de
+  // color; por eso el tramo medio va por un neutro, como un cuerpo negro.
   &.temperature {
     trough {
-      background: linear-gradient(to right, acento-azul(0.45), acento(0.55));
+      background: linear-gradient(to right,
+        #b9462b 0%, #bf6a2e 22%, #b58a58 45%, #a39a8e 62%, #7a93b5 82%, #4a72ae 100%);
     }
 
     progress {
       background: transparent;
-    }
-
-    slider {
-      background: acento();
-      margin: 0;
-      padding: 0;
     }
   }
 }
@@ -1141,8 +1142,8 @@ scale.qs-slider {
 // Sección Pantalla (brillo y temperatura de la luz nocturna): los mismos deslizadores que los de
 // audio, con el mismo mixin. El margen vertical sustituye al hueco que daba el relleno del tema
 // (que el mixin quita) y deja aire entre la etiqueta y la barra. La temperatura conserva su
-// degradado de azul a acento en la pista, así que su relleno va transparente: si no, el azul por
-// defecto del tema taparía el degradado hasta el tirador.
+// degradado fijo de calor a frío en la pista, así que su relleno va transparente: si no, el azul
+// por defecto del tema taparía el degradado hasta el tirador.
 .qs-display-panel scale.qs-slider {
   @include deslizador-qs;
   margin: 6px 0 4px;

@@ -3443,8 +3443,8 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
           DDC/CI); ver `display/brightness.ts`. */}
       <box cssClasses={["qs-section", "qs-display-panel"]} orientation={Gtk.Orientation.VERTICAL} spacing={6}>
         <box orientation={Gtk.Orientation.VERTICAL} spacing={0} visible={brightnessSupported}>
-          <box spacing={6}>
-            <label cssClasses={["qs-section-icon", "bright"]} label="󰃟" />
+          <box spacing={7}>
+            <label cssClasses={["qs-section-icon"]} label="󰃟" />
             <label cssClasses={["qs-section-label"]} label="Brillo" hexpand halign={Gtk.Align.START} />
             <InlineEditableValue
               display={brightness((v) => `${Math.round(v * 100)}`)}
@@ -3464,8 +3464,8 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
         </box>
 
         <box orientation={Gtk.Orientation.VERTICAL} spacing={2} cssClasses={["qs-night-light-block"]}>
-          <box spacing={6}>
-            <label cssClasses={["qs-section-icon", "night"]} label="󰌾" />
+          <box spacing={7}>
+            <label cssClasses={["qs-section-icon"]} label="󰌾" />
             <label cssClasses={["qs-section-label"]} label="Luz nocturna" hexpand halign={Gtk.Align.START} />
             <InlineEditableValue
               display={nightLightTemp((t) => `${t}K`)}
