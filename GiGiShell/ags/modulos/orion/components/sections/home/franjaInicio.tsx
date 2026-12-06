@@ -254,7 +254,6 @@ function construirPila(delante: string, detras: string[], total: number): { pila
 function TemaActual(): Gtk.Widget {
   const raiz = new Gtk.Box({ cssClasses: ["fi-tema"], spacing: 10, hexpand: true })
   raiz.set_cursor_from_name("pointer")
-  raiz.set_tooltip_text("Abrir Temas")
 
   // Clic en la tarjeta = ir a Temas. El botón aleatorio de dentro es un
   // GtkButton y reclama su clic, así que no llega aquí.
@@ -292,9 +291,7 @@ function TemaActual(): Gtk.Widget {
     texto.append(cabecera)
 
     const nombre = grupo?.nombre || nombreBonito(actual)
-    texto.append(etiqueta(nombre, ["fi-nombre"], {
-      tooltipText: nombre,
-    }))
+    texto.append(etiqueta(nombre, ["fi-nombre"]))
 
     if (grupo) {
       texto.append(etiqueta(
@@ -303,7 +300,7 @@ function TemaActual(): Gtk.Widget {
       ))
       const vig = vigente(grupo.tramos, ahora)
       const prox = proximoTramo(grupo, ahora)
-      if (vig && prox) texto.append(etiqueta(`${vig.start} → ${prox}`, ["fi-sub"], { tooltipText: `Variante desde las ${vig.start}; cambia a las ${prox}` }))
+      if (vig && prox) texto.append(etiqueta(`${vig.start} → ${prox}`, ["fi-sub"]))
     } else {
       texto.append(etiqueta("Fondo suelto", ["fi-meta"]))
       const franja = franjaActual(cfg, ahora)
@@ -313,7 +310,7 @@ function TemaActual(): Gtk.Widget {
 
     // Sobre la esquina de la carta de delante: fuera de la columna de texto, que
     // es la que necesita el ancho.
-    const aleatorio = new Gtk.Button({ cssClasses: ["fi-aleatorio"], tooltipText: "Fondo aleatorio" })
+    const aleatorio = new Gtk.Button({ cssClasses: ["fi-aleatorio"] })
     aleatorio.set_child(new Gtk.Image({ iconName: "media-playlist-shuffle-symbolic", pixelSize: 11 }))
     aleatorio.connect("clicked", () => applyRandom())
     pila.put(aleatorio, x + CARTA_W - 24, y + 4)
