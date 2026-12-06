@@ -1,0 +1,56 @@
+# bin/
+
+Scripts de instalación y mantenimiento. Qué hace cada uno está en su cabecera; aquí solo lo que no
+sale de leerlos: el porqué y los fallos silenciosos.
+
+## `link.sh`: symlinks
+
+Una edición en el repo solo surte efecto cuando la ruta XDG canónica apunta de vuelta a él. Los
+enlaces están en su array `LINKS` (no los copies aquí). Es idempotente y nunca pisa un fichero o
+directorio real: avisa, y `--force` lo respalda en `~/.gigishell-backup-<fecha>` antes de enlazar.
+
+- **Un destino que cae dentro del repo destruye el origen.** Pasa si algún ancestro del destino es
+  un symlink hacia `GiGiShell` (típico al afinar una entrada de directorio a archivo suelto): `ln` y
+  el respaldo de `--force` escriben sobre el origen. `link.sh` retira esos enlaces heredados, aborta
+  si el destino sigue resolviendo dentro y restaura desde git un origen que quedó como symlink.
+- **Las migraciones se hacen una sola vez y no pisan lo ya migrado:** `gigios` → `gigishell` (queda
+  un symlink en la ruta vieja porque una sesión abierta sigue escribiendo allí),
+  `~/.config/ags/config/` → `~/.config/gigishell/` y la foto de perfil desde `~/.cache/gigios/`.
+  - `ags/config/` **no** se migra entero: `app_icons.json`, `avisos-sistema.json` y
+    `acento-parametros.json` son datos versionados del shell. Migrarlos deja AGS sin iconos ni avisos.
+  - El `calendar-events.json` antiguo lo migra AGS al arrancar (`modulos/calendario/persistencia/
+    repositorio.ts`), no `link.sh`: solo AGS sabe convertirlo al esquema nuevo.
+- **Foto de perfil:** una sola copia en `~/.local/share/gigishell/face.png`, nunca versionada (es
+  personal). Va en `XDG_DATA_HOME` y no en la caché porque nada la regenera: un limpiador de caché la
+  borraría para siempre. Ajustes la endereza por EXIF, la recorta cuadrada y la guarda a 1024 px
+  (`ags/modulos/ajustes/cuenta/avatar.ts`).
+- **`power-save` y `orion`** viven directamente en su ruta XDG (`~/.config/power-save/`,
+  `~/.local/share/orion/`), sin symlink: dentro del árbol, un `git clean` o un reset los borraría.
+  `link.sh` solo migra los restos del esquema viejo.
+- **`kdeglobals` y `mimeapps.list` no son symlinks:** son bases que se copian a `/etc/xdg/` (si
+  fueran symlinks, las apps que guardan ajustes escribirían dentro del repo). `link.sh` avisa si no
+  están o difieren (`cmp`), y solo retira los symlinks viejos de `~/.config` cuando la base ya
+  existe; antes dejaría las apps KDE en tema claro. Editarlas en el repo no surte efecto hasta
+  reinstalar: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`.
+- **Ficheros de las shells:** los crea `shell-local.sh` (lo invoca `link.sh` con el mismo modo). Ver
+  `docs/shell-local.md`.
+- **`core.hooksPath`** se re-aplica hacia `.githooks/`: es configuración local y no viaja en el repo.
+
+### Con `install.sh`
+
+El paso 3 ejecuta `link.sh --force` con `LINK_BASES_DIFERIDAS=1`: las bases de `/etc/xdg` las instala
+el paso 4 (hace falta `sudo`), y sin la variable una base ausente haría fallar el paso 3 sin salida
+posible reejecutando. Tras instalarlas, el paso 4 vuelve a pasar `link.sh` para retirar los
+symlinks viejos.
+
+## Otros scripts
+
+| Script | Para qué |
+|---|---|
+| `preflight.sh` | comprueba que el checkout está completo (`--installed`: también las herramientas). No puede exigir un test en su lista `required` |
+| `verify-files.sh` | hook de pre-push: rechaza tests o ejecutables disfrazados rastreados y optimiza los PNG de `Wallpapers/` |
+| `kitty-profile.sh`, `firefox-profile.sh` | selector de perfil por equipo; ver `docs/anadir-perfiles-por-equipo.md` |
+| `configurar-dolphin.sh` | fija con `kwriteconfig6` las claves del perfil de Dolphin; sustituye a versionar `dolphinrc` |
+| `configurar-vscode.sh` | fija el almacén de secretos de VS Code fuera del repo |
+| `generar-hyprcursor.sh` | genera la mitad hyprcursor de un tema de puntero XCursor |
+| `rust-optimizacion.sh` | se carga con `source` desde los `instalar.sh` de los crates Rust; no es ejecutable |

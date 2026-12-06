@@ -49,7 +49,7 @@ GiGiShell
 │   ├── Idioma, región, fecha y hora, ubicación
 │   ├── Pantalla: resolución, Hz, escala, VRR, fps máximos de animaciones (normal / jugando), luz nocturna, horarios
 │   ├── Inactividad: apagar pantalla, bloquear, suspender, hibernar
-│   ├── Personalización: diseño, comportamiento, acento, daltonismo
+│   ├── Personalización: diseño, comportamiento (incluye vincular Spotify), acento, daltonismo
 │   ├── Wallpapers
 │   ├── Ratón, touchpad y teclado
 │   ├── Impresoras

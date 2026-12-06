@@ -71,8 +71,8 @@ Solo quedan estas decisiones personales:
    `/sys` y escribe el perfil en `~/.config/gigishell/gpu-perfil`; te dice cuál eligió al
    terminar. Si el acierto no te vale, escribí otro nombre a mano: el fichero **nunca se
    pisa** si ya existe. Consulta la §9.
-2. **Spotify:** ejecuta `~/.config/ags/scripts/spotify-auth.sh` si quieres integrar tu
-   cuenta. Es opcional y las credenciales nunca se incluyen en Git.
+2. **Spotify:** vincula tu cuenta desde Ajustes > Comportamiento > Spotify (o ejecuta
+   `~/.config/ags/scripts/spotify-auth.sh`) si quieres integrarla. Es opcional y las credenciales nunca se incluyen en Git.
 3. **Seguridad:** `install.sh` ya descarga las firmas de ClamAV; si te saltaste ese paso, `sudo freshclam` una vez. A partir de ahí se comprueban al iniciar sesión y se actualizan solas si están viejas (interruptor «Actualizar las firmas al iniciar sesión» en Ajustes > Seguridad > Antivirus); durante la sesión no corre ningún `clamav-freshclam` ni temporizador equivalente.
 4. **Sensores:** ejecuta `sudo sensors-detect` solamente si quieres monitorización de
    temperatura y el equipo la necesita.

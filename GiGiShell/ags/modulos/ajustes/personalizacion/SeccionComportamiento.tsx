@@ -31,6 +31,7 @@ import {
   absorberSuperSinAtajo, setAbsorberSuperSinAtajo,
 } from "../preferences"
 import AjusteOpacidadInactivas from "./AjusteOpacidadInactivas"
+import TarjetaSpotify from "./TarjetaSpotify"
 import { bateriaPresente } from "../../../servicios/energia/powerState"
 import textos from "../../../textos/ajustes/general.json" with { type: "json" }
 import textosPersonalizacion from "../../../textos/ajustes/personalizacion.json" with { type: "json" }
@@ -220,6 +221,8 @@ export default function SeccionComportamiento() {
         <AjusteOpacidadInactivas />
         <AjusteInterruptor titulo={textosPersonalizacion.ventanas.superSordo.titulo} informacion={textosPersonalizacion.ventanas.superSordo.descripcion} activo={absorberSuperSinAtajo} alAlternar={() => setAbsorberSuperSinAtajo(!absorberSuperSinAtajo.get())} />
       </TarjetaAjustes>
+
+      <TarjetaSpotify />
     </box>
   )
 }

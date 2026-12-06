@@ -78,6 +78,7 @@ import { topeFps } from "../../servicios/pantalla/fps"
 import { GLIFO_JUEGO as GAME_GLYPH } from "../../servicios/juegos/iconos"
 import { clipWindowInputToContent } from "../../utilidades/inputRegion"
 import * as Spotify from "../../servicios/spotify/SpotifyService"
+import { spotifyVinculado } from "../../servicios/spotify/vinculacion"
 import { connectSpotify, describirDispositivo, pedirDispositivo } from "../../servicios/multimedia/dispositivoActual"
 import type { DispositivoReproduccion } from "../../servicios/multimedia/dispositivoReproduccion"
 import {
@@ -1459,6 +1460,13 @@ function QsMedia() {
     setCanLike(configurado)
     update()
   })
+  // Vincular o desvincular la cuenta desde Ajustes mientras Quick Settings ya existe
+  // (hay uno por monitor) tiene que mostrar u ocultar el corazón sin reiniciar AGS.
+  const soltarVinculo = spotifyVinculado.subscribe(() => {
+    if (desmontado) return
+    setCanLike(spotifyVinculado.get())
+    update()
+  })
 
   let currentP: any = null
   let mediaContentWidget: Gtk.Widget | null = null
@@ -2636,6 +2644,7 @@ function QsMedia() {
 
   onCleanup(() => {
     desmontado = true
+    soltarVinculo()
     cancelarRevision()
     cancelarConnect()
     cancelarVisibilidad()

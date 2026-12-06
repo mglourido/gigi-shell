@@ -68,6 +68,7 @@ System services are GObject libraries imported as `gi://Astal*` (e.g. `AstalWp` 
 - Event controllers are written as JSX children, not props: `<Gtk.EventControllerMotion onEnter={...} />`.
 - Top-level panels are Layer Shell windows (e.g. Orion uses OVERLAY layer, anchored BOTTOM|LEFT|RIGHT, EXCLUSIVE keymode).
 - **Las dimensiones CSS de GTK son mínimos, no tamaños fijos.** Los hijos de un `Gtk.Box` horizontal llevan `valign=FILL` por defecto, así que un botón compacto se estira hasta la altura del elemento más alto y parece que su `min-height` o su padding no hacen nada. Pon `valign={Gtk.Align.CENTER}` (o el alineamiento equivalente en el eje cruzado) en los controles compactos antes de tocar sus dimensiones CSS.
+- **Sin tooltips («titles») salvo que el usuario los pida.** No pongas `tooltipText`, `set_tooltip_text` ni `title` en ningún widget nuevo (botones, iconos, tarjetas, etiquetas, listas…), aunque solo tenga un icono o el texto pueda recortarse: el usuario los quita cuando aparecen y ha pedido que no se añadan. Al rediseñar un componente que ya los lleva, déjalos salvo que pida quitarlos. `utilidades/tooltipSiCortado.ts` (tooltip solo si el texto está cortado con elipsis) sirve para los casos que él pida, no autoriza a añadirlos. En la barra, además, no se usa `tooltipText` nunca: ver `tituloBarra` en el punto de `anclaBarra.ts` (§ «State and reactivity»).
 
 ### Styling
 

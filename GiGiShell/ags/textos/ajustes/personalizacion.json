@@ -15,7 +15,8 @@
       "indicadores": "Respuesta a las teclas multimedia",
       "ventanas": "Ventanas y escritorios",
       "orion": "Comportamiento de Orion",
-      "portapapeles": "Historial de copias"
+      "portapapeles": "Historial de copias",
+      "spotify": "Spotify"
     },
     "sistema": {
       "supervision": "Supervisión",
@@ -394,5 +395,18 @@
     "ventana": "Ventana",
     "anadirVentana": "Añade la ventana enfocada",
     "quitar": "Quitar de la lista"
+  },
+  "spotify": {
+    "estado": {
+      "vinculada": "Vinculada",
+      "sinVincular": "Sin vincular",
+      "esperando": "Esperando la autorización en el navegador…"
+    },
+    "instrucciones": "Crea una app en developer.spotify.com/dashboard, añádele este Redirect URI exacto y pega aquí su Client ID y su Client Secret. Sin cuenta vinculada no funcionan el corazón «Me gusta» ni «que suene aquí».",
+    "redirect": "Redirect URI",
+    "clientId": { "titulo": "Client ID", "placeholder": "Client ID de tu app" },
+    "clientSecret": { "titulo": "Client Secret", "placeholder": "Client Secret de tu app" },
+    "botones": { "vincular": "Vincular", "volver": "Volver a vincular", "desvincular": "Desvincular", "cancelar": "Cancelar" },
+    "errores": { "datos": "El Client ID y el Client Secret solo llevan letras y números.", "generico": "No se pudo vincular Spotify." }
   }
 }

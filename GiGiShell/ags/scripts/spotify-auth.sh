@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Setup único: obtiene un refresh_token de Spotify y lo guarda en texto plano en
 # ~/.config/gigishell/spotify-creds.json (chmod 600). Específico del escritorio ags.
+# Se usa desde Ajustes > Comportamiento > Spotify o, a mano, desde un terminal.
 set -euo pipefail
 
 REDIRECT="http://127.0.0.1:8888/callback"
@@ -29,11 +30,19 @@ trap 'exit 143' TERM
 command -v python3 >/dev/null || { echo "Falta python3"; exit 1; }
 command -v curl >/dev/null || { echo "Falta curl"; exit 1; }
 
-echo "Crea una app en https://developer.spotify.com/dashboard"
-echo "y añade EXACTAMENTE este Redirect URI: ${REDIRECT}"
-echo
-read -rp "Spotify Client ID: " CLIENT_ID
-read -rsp "Spotify Client Secret: " CLIENT_SECRET; echo
+# Ajustes > Comportamiento > Spotify (`servicios/spotify/vinculacion.ts`) lanza este script
+# con las dos variables puestas. Van por ENTORNO y nunca por argumentos: el secret se
+# vería en `ps`. Sin ellas (uso desde terminal) se piden por teclado.
+if [[ -n "${SPOTIFY_CLIENT_ID:-}" && -n "${SPOTIFY_CLIENT_SECRET:-}" ]]; then
+  CLIENT_ID="$SPOTIFY_CLIENT_ID"
+  CLIENT_SECRET="$SPOTIFY_CLIENT_SECRET"
+else
+  echo "Crea una app en https://developer.spotify.com/dashboard"
+  echo "y añade EXACTAMENTE este Redirect URI: ${REDIRECT}"
+  echo
+  read -rp "Spotify Client ID: " CLIENT_ID
+  read -rsp "Spotify Client Secret: " CLIENT_SECRET; echo
+fi
 
 enc() { python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"; }
 

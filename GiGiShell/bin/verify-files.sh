@@ -12,7 +12,8 @@ if ((${#files[@]} == 0)); then
 fi
 
 # Ningún test de desarrollo debe acabar rastreado, aunque alguien haya usado
-# `git add -f` para saltarse las reglas de .gitignore.
+# `git add -f` para saltarse las reglas de .gitignore. Excepción deliberada: los
+# hypr/scripts/*.test.py (pruebas de rendimiento) se versionan y esta expresión no los cubre.
 test_regex='(\.test|\.spec)\.(ts|tsx|js|jsx|mts)$|_test\.(py|js)$|^(.*/)?test_[^/]+\.py$'
 tests_versionados=()
 for archivo in "${files[@]}"; do

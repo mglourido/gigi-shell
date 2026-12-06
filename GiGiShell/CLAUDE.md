@@ -20,7 +20,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | `vista-escritorio/` | binario Rust de la miniatura en vivo de los escritorios | `vista-escritorio/CLAUDE.md` |
 | `transicion-fondo/` | binario Rust de las transiciones «contagio» y «perfil» entre fondos, encima de awww | `transicion-fondo/CLAUDE.md` |
 | `audio/` | sonidos de alarmas y notificaciones | `audio/README.md` |
-| `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | secciones «Symlinks» y «Per-machine profiles» de este archivo; `docs/SETUP.md` |
+| `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | `bin/CLAUDE.md` (symlinks y el resto de scripts), «Perfiles de aplicación por equipo» de este archivo, `docs/SETUP.md` |
 
 **`ags/`**: el índice de sus áreas (`modulos/` para la interfaz, `servicios/` para la lógica) está en `ags/CLAUDE.md`.
 
@@ -29,9 +29,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 - Perfiles por equipo: `anadir-perfiles-por-equipo.md`, `kitty-profiles.md`, `firefox-profiles.md`
 - `caracteristicas.md` (enlazado desde el `README.md`; actualízalo al añadir o quitar una función) · `SETUP.md` · `revision-paquetes-install.md` (…)
 
-**Datos de usuario y secretos:** viven en `~/.config/gigishell/` y otras rutas de `$HOME`, fuera del repo. Ver «Runtime config & secrets» más abajo; los JSON que escribe el shell, en `ags/CLAUDE.md` § «User-editable config».
-
-**Datos de usuario y secretos:** `~/.config/gigishell/` y compañía, fuera del repo — ver «Runtime config & secrets» más abajo; la lista de JSON que escribe el shell está en `ags/CLAUDE.md` § «User-editable config».
+**Datos de usuario y secretos:** viven en `~/.config/gigishell/` y otras rutas de `$HOME`, fuera del repo. Ver «Configuración de runtime y secretos» más abajo; los JSON que escribe el shell, en `ags/CLAUDE.md` § «User-editable config».
 
 
 ## Qué es esto
@@ -47,7 +45,7 @@ Directorios de apoyo (el resto, en el mapa de arriba):
 - `Wallpapers/`: lo usa directamente `wallpaper.sh`, sin symlink.
 - `system/`: ficheros para `/etc` y `/usr/local/bin` que **no** se enlazan; se instalan con `sudo`.
 
-`mime/`, `qt6ct/`, `menus/`, `kdeglobals` y `mimeapps.list` están en la raíz porque espejan la ruta relativa a `~/.config` (o `~/.local/share/mime`) de su destino, según el mapeo de `bin/link.sh`. No los agrupes en una carpeta.
+`mime/`, `qt6ct/`, `menus/`, `rofi/`, `hyprpolkitagent/`, `kdeglobals` y `mimeapps.list` están en la raíz porque espejan la ruta relativa a `~/.config` (o `~/.local/share/mime`) de su destino, según el mapeo de `bin/link.sh`. No los agrupes en una carpeta.
 
 **`kdeglobals` y `mimeapps.list` no se enlazan a `~/.config`**: son bases que se copian a `/etc/xdg/` (paso de sistema de `install.sh`); los de `~/.config` son locales del usuario, fuera de git. Así, las apps que guardan ajustes (Dolphin, «Abrir con», `xdg-mime default`) no escriben dentro del repo. **Editarlos en el repo no surte efecto hasta reinstalarlos**: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`. `link.sh` y `preflight.sh` avisan cuando difieren; el motivo de `/etc/xdg`, en la sección «Bases de escritorio» de `bin/link.sh`.
 
@@ -78,43 +76,34 @@ La marca vive en el índice local del bare repo, no en el repo, así que hay que
 
 **Lo que de verdad garantiza el perfil de Dolphin es `bin/configurar-dolphin.sh`, no el archivo versionado.** Fija con `kwriteconfig6` solo las claves que importan (miniaturizadores, `RememberOpenedTabs`, `ShowToolTips`, `BrowseThroughArchives`, `DynamicView`) y deja el resto como esté. `aplicar` es idempotente y lo ejecuta `install.sh` (paso 4); `--check` lo usa `bin/preflight.sh`. Para cambiar el perfil, edita el script (la lista de claves y su `--check`); la copia versionada de `dolphinrc` es solo una instantánea que subes cuando quieras.
 
-## Symlinks: install / repair / verify
+## Symlinks: instalar, reparar y verificar
 
-The symlink layout is the load-bearing mechanism — edits here only take effect once the
-canonical XDG paths point back to these files.
+Los archivos reales viven aquí y las rutas XDG apuntan a ellos: una edición solo surte efecto
+cuando el enlace existe. Detalle, migraciones y fallos silenciosos en **`bin/CLAUDE.md`** (léelo
+antes de tocar `bin/link.sh` o `install.sh`).
 
 ```sh
-bin/link.sh          # create/repair symlinks; never overwrites a real dir/file (warns instead)
-bin/link.sh --check  # report status only (exit 0 if everything OK)
-bin/link.sh --force  # back up whatever is in the way (to ~/.gigishell-backup-<date>) then link
+bin/link.sh          # crea o repara los symlinks; nunca pisa un directorio o archivo real (avisa)
+bin/link.sh --check  # solo informa del estado (sale con 0 si todo está bien)
+bin/link.sh --force  # respalda lo que estorbe (en ~/.gigishell-backup-<fecha>) y enlaza
 ```
 
-`link.sh` is idempotent and data-safe. Beyond symlinking it also: migrates the profile photo
-from its old home (`~/.cache/gigios/face.png`) to `~/.local/share/gigishell/face.png` — the single
-copy, read by both AGS and hyprlock, set from Ajustes > Cuenta and never versioned (it's personal).
-Ajustes no copia el original: lo endereza por EXIF, lo recorta cuadrado y lo reduce a 512x512 PNG
-(`ags/modulos/ajustes/cuenta/avatar.ts`), que es lo que necesitan los tres círculos donde se ve.
-It lives in `XDG_DATA_HOME`, **not** the cache, because nothing regenerates it: there is no master
-in the repo, so a cache cleaner would delete it for good. It also
-migrates leftover AGS JSON from the old `~/.config/ags/config/` into `~/.config/gigishell/`;
-re-applies `core.hooksPath`; comprueba que las bases de `/etc/xdg/` (`kdeglobals`,
-`mimeapps.list`) estén instaladas y al día, y **retira los symlinks viejos** de `~/.config` hacia
-ellas — solo cuando la base ya existe, para no dejar las apps KDE en tema claro.
-`[UiSettings] ColorScheme=BreezeDark` lo lee KColorSchemeManager de la base en `/etc/xdg` aunque una
-app KDE reescriba `kdeglobals` y borre el grupo en el fichero del usuario. `install.sh` is the fresh-machine path: it clones the bare
-repo into `~/.gigishell`, checks out into `$HOME` (backing up conflicts), then runs `link.sh --force`.
+`install.sh` es el camino de una máquina nueva: clona el repo bare en `~/.gigishell`, hace checkout
+en `$HOME` y ejecuta `link.sh --force`.
 
 ## Perfiles de aplicación por equipo
 
-Antes de añadir o modificar la configuración `laptop`/`desktop` de una aplicación, lee **`docs/anadir-perfiles-por-equipo.md`**. Define:
+Antes de añadir o modificar la configuración `laptop`/`desktop` de una aplicación, lee
+**`docs/anadir-perfiles-por-equipo.md`**: define la estructura común, el contrato del selector
+(`auto|laptop|desktop|status`), qué se versiona y qué se genera en local, la integración con
+`install.sh` y `preflight`, y las pruebas de instalación limpia.
 
-- la estructura común del repositorio,
-- el contrato del selector `auto|laptop|desktop|status`,
-- qué ficheros se versionan y cuáles se generan en local,
-- la integración con el instalador y con `preflight`,
-- las pruebas de instalación limpia.
-
-Usa las implementaciones de Kitty ([`docs/kitty-profiles.md`](docs/kitty-profiles.md), selector `bin/kitty-profile.sh`) y Firefox ([`docs/firefox-profiles.md`](docs/firefox-profiles.md), `bin/firefox-profile.sh`) como referencia; el perfil activo es siempre local e ignorado por Git, y estas apps no las gestiona `bin/link.sh` sino su propio selector. La regla también aplica si solo tocas `install.sh`, `bin/preflight.sh`, reglas de ignore o la documentación de perfiles. No crees un mecanismo de perfiles independiente, salvo que las limitaciones de la aplicación estén documentadas en ese fichero.
+Las referencias son Kitty (`docs/kitty-profiles.md`, `bin/kitty-profile.sh`) y Firefox
+(`docs/firefox-profiles.md`, `bin/firefox-profile.sh`). El perfil activo es siempre local e ignorado
+por Git, y `bin/link.sh` no gestiona estas apps: lo hace su selector. La regla aplica también si solo
+tocas `install.sh`, `bin/preflight.sh`, reglas de ignore o la documentación de perfiles. No crees un
+mecanismo de perfiles independiente salvo que las limitaciones de la aplicación estén documentadas
+en ese fichero.
 
 ## Cómo trabajar aquí
 
@@ -129,131 +118,97 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 
 **Recursos y fiabilidad.** AGS es parte del escritorio: un fallo te deja sin interfaz.
 - La RAM, el disco y la CPU son restricciones de primera clase. Evita fugas, cachés o escrituras
-  persistentes sin un beneficio claro y el trabajo pesado en rutas calientes. Se prioriza la
-  funcionalidad y el bajo consumo sobre el «código bonito»: un poco de código extra está bien si no
-  cambia el coste en ejecución; las asignaciones extra, los objetos retenidos o decenas de MB de RAM
-  desperdiciados, no.
+  persistentes sin un beneficio claro y el trabajo pesado en rutas calientes. Se prioriza el bajo
+  consumo sobre el «código bonito»: un poco de código extra está bien si no cambia el coste en
+  ejecución; las asignaciones extra, los objetos retenidos o decenas de MB de RAM desperdiciados, no.
 - Prefiere actualizaciones por eventos (estado, suscripciones, señales existentes) a sondeos o
   temporizadores.
 - **Todo lo que se actualice de forma continua lleva un límite de frecuencia; lo que el usuario
-  provoca y sigue con la vista, no.** Las animaciones de movimiento (entrada y salida de paneles,
-  popups, menús, hover, arrastres) van a los Hz de la pantalla a propósito: ahí es donde se nota
-  la fluidez. Lo de fondo no se repinta a la tasa del monitor (aquí 240 Hz) porque sí: una animación ambiental o un refresco nuevo declara el tope
-  que tiene sentido para él (un latido de 1 s no gana nada por encima de 30 fps; un reloj, uno
-  por cambio) y lo pasa por `topeFps()` de `ags/servicios/pantalla/fps.ts`, que además aplica el
-  techo que elige el usuario en Ajustes > Pantallas (uno normal y otro con un juego en foco).
-  **Nunca una `animation: … infinite` en CSS**: GTK no deja limitarla y engancha el reloj de
-  frames a la tasa del monitor todo el tiempo que se ve. Para latidos y parpadeos usa `pulsar()`
-  de `ags/modulos/barra/componentes/pulso.ts`; una barra de progreso se actualiza una vez por
-  píxel físico que avanza (`ags/utilidades/fpsRecorrido.ts`). Detalle y medidas en `ags/CLAUDE.md` § «Animaciones
-  y límite de fps».
-- Mantén corto lo síncrono y saca lo costoso de render y de eventos frecuentes, para no congelar la
-  interfaz.
-- Contén o trata de forma defensiva todo error posible (`try/catch`, degradar con seguridad) para
-  que un problema aislado no rompa el shell.
-- Si pruebas enfoques que luego descartas (estaban mal, no funcionaban o la solución final los
-  reemplazó), borra ese código antes de terminar: ni código muerto, ni ramas sin uso, ni utilidades
-  abandonadas, ni restos de intentos intermedios.
+  provoca y sigue con la vista (entrada y salida de paneles, hover, arrastres), no:** eso va a los
+  Hz de la pantalla a propósito. Lo de fondo declara el tope que tiene sentido para él y lo pasa por
+  `topeFps()`. **Nunca una `animation: … infinite` en CSS**: GTK no deja limitarla y mantiene el
+  reloj de frames a la tasa del monitor todo el tiempo que se ve. Detalle, helpers (`pulsar()`,
+  `fpsRecorrido`) y medidas en `ags/CLAUDE.md` § «Animaciones y límite de fps».
+- Mantén corto lo síncrono: saca lo costoso del render y de los eventos frecuentes.
+- Trata de forma defensiva todo error posible (`try/catch`, degradar con seguridad) para que un
+  problema aislado no rompa el shell.
+
+**Código limpio.**
+- Si pruebas enfoques que luego descartas, borra ese código antes de terminar: ni código muerto, ni
+  ramas sin uso, ni utilidades abandonadas.
 - Antes de añadir una función o un elemento de interfaz, busca si ya existe algo equivalente y
   reutilízalo o extrae un componente compartido. No fusiones a ciegas si eso encarece la memoria o
   el tiempo de ejecución.
-- El código debe funcionar en todas las máquinas y configuraciones donde se espera que corra, no
-  solo en una.
-- Si aparece un bug recurrente, o una decisión (tomada o descartada) que evite regresiones o explique
-  por qué se eligió una solución, documéntalo donde vive el componente: `docs/hyprland-modulos.md` o
-  el `CLAUDE.md` de su carpeta.
-- Evita dependencias obsoletas si hay alternativa mantenida y compatible. Si cambian dependencias,
-  rutas o la estructura de instalación, revisa también `install.sh`, `bin/link.sh` y la
-  documentación afectada.
-- **`README.md` de este directorio y `~/.github/` también son documentación** (`README.md`,
-  `DEVELOPMENT.md`, `pull_request_template.md`, `ISSUE_TEMPLATE/`, `workflows/`): son lo que ve
-  quien llega al repo, no solo los `CLAUDE.md` y `docs/`. Si un cambio altera lo que describen
-  (componentes, binarios, requisitos de instalación, flujo de validación o de pruebas, rutas),
-  actualízalos en el mismo cambio. `~/.github/` está fuera de este árbol: no lo recoge un commit de
-  `GiGiShell/`, así que avisa al usuario de lo que hayas editado allí.
+- El código debe funcionar en todas las máquinas donde se espera que corra, no solo en la tuya:
+  portátil y sobremesa, con o sin batería, cámara o NVIDIA. Lo que falta se degrada, no falla.
+- Evita dependencias obsoletas si hay alternativa mantenida y compatible.
 
-**Estilo y nombres.** Español consistente en los nombres y la documentación orientados al código
-(variables, funciones, comentarios), salvo que una API, dependencia o interfaz externa exija otro
-idioma. En `ags/`: TypeScript/TSX con widgets funcionales, imports explícitos de `ags/gtk4` y
-`gi://...`, y módulos locales por funcionalidad. Los módulos de Hyprland son `.lua` con nombres
-descriptivos en minúsculas (`hypr/gigishell/`), y los scripts, `.sh` en kebab-case. CSS: todo en
-el parcial del área correspondiente de `ags/estilos/` (`style.scss` es solo la entrada y el orden de
-sus `@use` fija la cascada) y coherente con el diseño existente salvo que el usuario pida otra cosa;
-antes de crear un bloque, mira si cabe en uno existente y si los estilos pueden agruparse en el
-elemento padre en vez de duplicarse en los hijos. `~/.cache/gigishell/out.css` es una caché
-regenerada: no se edita, se recompila con `ags/scripts/compilar-css.sh`.
+**Documentación: al terminar, repasa qué toca y actualízalo en el mismo cambio.**
+- **El porqué y los fallos silenciosos**, no lo que el código ya dice: un bug recurrente o una
+  decisión (tomada o descartada) que evite regresiones, en el `CLAUDE.md` de la carpeta del
+  componente (Hyprland: `docs/hyprland-modulos.md`).
+- **Lo que ve el usuario o quien instala**: función añadida o quitada → `docs/caracteristicas.md`;
+  dependencias, rutas o instalación → `install.sh`, `bin/link.sh` y `docs/SETUP.md`.
+- **`README.md` y `~/.github/`** (`DEVELOPMENT.md`, plantillas, `workflows/`): es lo que ve quien llega
+  al repo. Actualízalos si cambian componentes, binarios, instalación, validación o rutas.
+  `~/.github/` está fuera del árbol y no lo recoge un commit de `GiGiShell/`: avisa de lo que edites allí.
+- **Corrige o borra lo obsoleto** en vez de añadir al lado, y enlaza en vez de duplicar.
 
-**Sin tooltips («titles») salvo que el usuario los pida.** No pongas `tooltipText`, `set_tooltip_text`
-ni un `title` en ningún widget nuevo de la interfaz (botones, iconos, tarjetas, etiquetas, entradas
-de listas…) por iniciativa propia, aunque el elemento solo tenga un icono o el texto pueda recortarse:
-el usuario los quita cuando aparecen y ha pedido expresamente que no se añadan. Solo se crean si él lo
-pide de forma explícita; al rediseñar un componente que ya los lleva, déjalos como están salvo que
-pida quitarlos. El helper `utilidades/tooltipSiCortado.ts` (tooltip solo si el texto está cortado con
-elipsis) sirve para esos casos pedidos, no autoriza a añadirlos.
+**Estilo y nombres.**
+- Español en los nombres y la documentación orientados al código (variables, funciones,
+  comentarios), salvo que una API, dependencia o interfaz externa exija otro idioma.
+- `ags/`: TypeScript/TSX con widgets funcionales, imports explícitos de `ags/gtk4` y `gi://...` y
+  módulos locales por funcionalidad. Hyprland: `.lua` con nombres descriptivos en minúsculas
+  (`hypr/gigishell/`). Scripts: `.sh` en kebab-case.
+- CSS: en el parcial de su área (`ags/estilos/`, o el `.scss` propio del módulo, como Orion), coherente
+  con el diseño existente salvo que el usuario pida otra cosa. Antes de crear un bloque, mira si cabe
+  en uno existente y agrupa en el padre en vez de duplicar en los hijos. `~/.cache/gigishell/out.css`
+  es una caché: no se edita, se recompila con `ags/scripts/compilar-css.sh`. Detalle en
+  `ags/CLAUDE.md` § «Styling».
+- **Sin tooltips** (`tooltipText`, `set_tooltip_text`, `title`) en widgets nuevos salvo que el usuario
+  los pida: los quita cuando aparecen. Detalle en `ags/CLAUDE.md` § «JSX / GTK4 idioms».
 
 **Control de versiones.**
-- Los archivos nuevos hay que prepararlos con `gigishell add` (ver «Git»): uno sin rastrear
-  no se sube. Eso no incluye temporales, cachés ni artefactos generados.
-- Los tests son desarrollo momentáneo: los archivos de pruebas (`*.test.*`, `*.spec.*` y los demás
-  patrones de `.gitignore`) se quedan solo en local aunque formen parte de la validación. Se
-  versionan solo los binarios `*.test.rs` y los scripts `.sh`. No uses `git add -f`: el hook de
-  pre-push los rechaza.
-- Cada subárbol declara sus exclusiones en su propio `.gitignore`; si una regla de `~/.gitignore` ya
-  lo cubre, no se repite. Al tocar estas reglas, revisa también `bin/preflight.sh` (no puede exigir
-  un test en su lista `required`: un checkout limpio no lo tiene) y `bin/verify-files.sh` (pre-push,
-  rechaza el push si algún test acaba rastreado). Para saber si una ruta se ignora:
-  `git check-ignore -v <ruta>`.
-- Commits: resúmenes cortos y acotados en español, imperativos o descriptivos. Un pull request
-  describe los cambios visibles para el usuario, lista los comandos ejecutados, anota la
-  verificación manual en AGS/Hyprland e incluye capturas o grabaciones si cambia la interfaz.
+- Los archivos nuevos hay que prepararlos con `gigishell add` (ver «Git»): uno sin rastrear no se
+  sube. Eso no incluye temporales, cachés ni artefactos generados.
+- Los tests (`*.test.*`, `*.spec.*` y los demás patrones de `.gitignore`) son desarrollo momentáneo:
+  se quedan en local aunque formen parte de la validación, y no se fuerzan con `git add -f` (el
+  pre-push rechaza los que acaben rastreados). **Excepciones, que sí se versionan:** los tests de Rust
+  (dentro de su crate), los scripts `.sh` y `hypr/scripts/*.test.py`, que sirven para pruebas de
+  rendimiento y `.gitignore` y `verify-files.sh` ya los admiten.
+- Cada subárbol declara sus exclusiones en su propio `.gitignore`; si `~/.gitignore` ya cubre una
+  regla, no se repite. Al tocarlas, revisa `bin/preflight.sh` (no puede exigir un test en su lista
+  `required`: un checkout limpio no lo tiene) y `bin/verify-files.sh`. Para saber si una ruta se
+  ignora: `git check-ignore -v <ruta>`.
+- Commits: resúmenes cortos en español, imperativos o descriptivos. Un pull request describe los
+  cambios visibles, lista los comandos ejecutados, anota la verificación manual en AGS/Hyprland e
+  incluye capturas o grabaciones si cambia la interfaz.
 
-**Pruebas y desarrollo.** Las pruebas de TypeScript usan el ejecutor nativo de Node y viven junto a
-la implementación como `*.test.ts`, sobre lógica pura sin imports de GTK (reglas de notificaciones,
-historial, limpieza, migraciones de ajustes, lógica de pantalla, parseo de Spotify):
-`node --test ruta/al/archivo.test.ts`. Los cambios de interfaz se verifican a mano con `ags quit` y
-después `ags run ~/.config/ags/app.ts`. `hyprctl reload` aplica la config de Hyprland sin reiniciar
-los `exec-once`; `hyprctl reload full-reset` los reinicia y vuelve a ejecutar
-`hypr/gigishell/autostart.lua`.
+**Pruebas y desarrollo.**
+- Los tests van junto a la implementación y sobre lógica pura, sin imports de GTK. TypeScript, con el
+  ejecutor nativo de Node: `node --test ruta/al/archivo.test.ts`. Python (`hypr/scripts/*.test.py`, versionados):
+  `python3 ruta/al/archivo.test.py`. Rust: `cargo test` en el crate.
+- Los cambios de interfaz se verifican a mano: `ags quit` y después `ags run ~/.config/ags/app.ts`.
+- `hyprctl reload` aplica la config de Hyprland sin reiniciar los `exec-once`;
+  `hyprctl reload full-reset` los reinicia y vuelve a ejecutar `hypr/gigishell/autostart.lua`.
 
-## Runtime config & secrets live OUTSIDE the repo
+## Configuración de runtime y secretos: viven FUERA del repo
 
-User/runtime state is **not** versioned. It lives in `~/.config/gigishell/` (`display.json`,
-`system_state.json`, `notifications.json`, `preferences.json`, `almacenamiento.json` —la
-autolimpieza de disco, que además leen `gigishell-almacenamiento` y
-`hypr/scripts/limpieza-arranque.sh` con `jq`—, `acento.json` —los ajustes avanzados del acento adaptativo; sus
-valores de fábrica son `ags/config/acento-parametros.json`, versionado—, `apps-inicio.json` —las apps que se abren al iniciar sesión, que
-lee `inicializador/apps-inicio.sh`—, `apps-predeterminadas.json` —el terminal elegido en Ajustes >
-Apps predeterminadas, que lee `hypr/scripts/abrir-terminal.sh` en cada SUPER+Q; el resto de esa
-sección (navegador, PDF, carpetas…) no va aquí sino a `~/.config/mimeapps.list`, el fichero local
-que pisa la base de `/etc/xdg`—, `camara.json` —los controles V4L2 guardados por aparato, que
-se reponen solos porque el kernel los pierde al desenchufar o reiniciar— y `camara-uso.json` —lo
-que escribe `hypr/scripts/camara-monitor.sh` cuando una app abre la cámara—,
-`inactividad.json` —los tiempos vigentes de hypridle (apagar pantalla, bloquear, suspender,
-hibernar, bloquear al suspender): `hypr/hypridle.conf` es estático y los recibe como variables
-`$IDLE_*` a través de `hypr/scripts/hypridle.sh`, por eso hypridle nunca se lanza a pelo—,
-`gestos.json` y `gestos-estado.json` —el modo gestos por cámara: el primero lo escribe Ajustes y lo lee el demonio
-al arrancar, el segundo al revés; dos ficheros con un dueño cada uno, no uno con dos escritores— y `hibernacion.json`
-—el tiempo total de inactividad hasta hibernar y **cuál de los dos mecanismos** lo cumple; lo lee
-`idle-action.sh` para decidir si suspende con alarma RTC o sin ella—, …), plus `~/.config/orion/`
-and `~/.local/share/orion/` for the Orion launcher, `~/.config/power-save/config.json`
-(umbral y filtros de modo ahorro) and `~/.local/share/orion/favorites.json` (favoritos del
-launcher — ver "What this is" para por qué estos dos últimos dejaron de vivir dentro del repo).
-These are data written/read by widgets and scripts at runtime — not code. No todo `config` es
-temporal: la configuración explícita de AGS que forma parte del código (`apps_icons`, mapeos
-internos, recursos estáticos) pertenece al repo; el estado temporal o editable por el usuario desde
-la UI (paneles, preferencias cambiables, valores de sesión) va al `~/.config` del usuario o del
-sistema.
+El estado de usuario y de runtime **no** se versiona. Vive en `~/.config/gigishell/` (y en
+`~/.config/power-save/` y `~/.local/share/orion/`, sin symlink: ver `bin/CLAUDE.md`), y lo leen y
+escriben widgets y scripts en runtime. Qué fichero es de quién: `ags/CLAUDE.md` § «User-editable
+config» para los del shell, y el `CLAUDE.md` de cada zona o `docs/hyprland-modulos.md` para los de
+Hyprland (inactividad, hibernación, cámara, gestos).
 
-`~/.config/gigishell/spotify-creds.json` y `~/.config/gigishell/google-calendar-creds.json` son
-**secretos en texto plano** (chmod 600) y no pueden commitearse ni copiarse dentro del repo. Se
-crean una sola vez con `ags/scripts/spotify-auth.sh` y `ags/scripts/google-calendar-auth.sh`.
-
-**El calendario nunca escribe dentro del repositorio.** `~/.config/ags` es un symlink a
-`~/GiGiShell/ags`, así que un fichero ahí caería en el árbol versionado, y las citas del usuario
-—dato personal— no deben acabar en git. Los datos van a
-`~/.config/gigishell/calendario.json` (eventos + configuración, con `version` de esquema) y
-`~/.config/gigishell/reloj.json` (alarmas). `modulos/calendario/persistencia/repositorio.ts` migra el
-antiguo `~/.config/ags/calendar-events.json` una sola vez y **borra el original**: no destructivo
-significa que no se pierde nada, no que se deje una copia dentro de git. El orden es escribir el
-destino y solo entonces borrar el origen. Las alarmas se persisten; el temporizador y el cronómetro
-son de sesión.
+- **Al repo va lo estático** que forma parte del código (`ags/config/`: `app_icons.json`,
+  `avisos-sistema.json`, `acento-parametros.json`); **a `~/.config/gigishell/` va lo que el usuario
+  edita desde la UI** o el estado de sesión.
+- **Nunca escribas estado de usuario bajo `~/.config/ags/`**: es un symlink a `~/GiGiShell/ags`, así
+  que un fichero ahí cae en el árbol versionado. Por eso el calendario (citas: dato personal) guarda
+  en `calendario.json` y `reloj.json`, y migra el antiguo `~/.config/ags/calendar-events.json`
+  escribiendo primero el destino y borrando después el origen (`modulos/calendario/persistencia/
+  repositorio.ts`).
+- **Secretos:** `~/.config/gigishell/spotify-creds.json` y `google-calendar-creds.json` están en
+  texto plano (chmod 600) y no pueden commitearse ni copiarse al repo. Se crean una sola vez: el de Spotify desde
+  Ajustes > Comportamiento > Spotify (o con `ags/scripts/spotify-auth.sh`) y el de Google con
+  `ags/scripts/google-calendar-auth.sh`.

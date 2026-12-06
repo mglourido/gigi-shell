@@ -6,7 +6,7 @@
 # OJO: git NO admite comentarios al final de línea. Un `# nota` tras un patrón pasa
 # a formar parte del patrón y la regla deja de casar con nada, sin dar error
 
-# --- Tests: no se versionan (excepto *.test.rs y scripts .sh) ---
+# --- Tests: no se versionan (excepto *.test.rs, los scripts .sh y hypr/scripts/*.test.py) ---
 # Acoplado con bin/preflight.sh y bin/verify-files.sh (ver CLAUDE.md)
 
 test_*
@@ -14,6 +14,8 @@ test_*
 *.spec*
 *.test*
 !*.test.rs
+# Pruebas de rendimiento de los scripts de Hyprland: se versionan a propósito
+!hypr/scripts/*.test.py
 
 # --- Generado: se rehace solo, versionarlo solo crea conflictos ---
 

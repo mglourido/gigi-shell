@@ -16,13 +16,15 @@ interface TokenCache { access_token: string; expires_at: number }
 const RUNTIME_DIR = GLib.getenv("XDG_RUNTIME_DIR") || GLib.get_user_runtime_dir()
 const TOKEN_CACHE = `${RUNTIME_DIR}/ags/spotify-token.json`
 // Credenciales de larga duración en texto plano. Fichero personal (chmod 600),
-// fuera de git. Formato: { client_id, client_secret, refresh_token }.
-const CREDS_FILE = `${GLib.get_user_config_dir()}/gigishell/spotify-creds.json`
+// fuera de git. Formato: { client_id, client_secret, refresh_token }. Las crea
+// `scripts/spotify-auth.sh`, lanzado desde Ajustes (`vinculacion.ts`) o a mano.
+export const CREDS_FILE = `${GLib.get_user_config_dir()}/gigishell/spotify-creds.json`
 
 let credsCache: Creds | null = null
 
-/** Lee las credenciales del JSON plano en config/spotify-creds.json. */
-export async function getCredentials(): Promise<Creds | null> {
+/** Lectura síncrona (un fichero pequeño): la usan `getCredentials` y la tarjeta de Ajustes,
+ *  que necesita saber el estado en el primer frame. Cachea lo válido. */
+function leerCredenciales(): Creds | null {
   if (credsCache) return credsCache
   try {
     const [ok, contents] = GLib.file_get_contents(CREDS_FILE)
@@ -37,8 +39,26 @@ export async function getCredentials(): Promise<Creds | null> {
   return null
 }
 
+/** Lee las credenciales del JSON plano en config/spotify-creds.json. */
+export async function getCredentials(): Promise<Creds | null> {
+  return leerCredenciales()
+}
+
 export async function isConfigured(): Promise<boolean> {
-  return (await getCredentials()) !== null
+  return leerCredenciales() !== null
+}
+
+/** ¿Hay credenciales válidas ahora mismo? Versión síncrona de `isConfigured`. */
+export function hayCredenciales(): boolean {
+  return leerCredenciales() !== null
+}
+
+/** Tras vincular, volver a vincular o desvincular: olvida la caché de credenciales y el
+ *  access token, que pertenecen a la cuenta anterior. Sin esto el servicio seguiría
+ *  usando la cuenta vieja hasta reiniciar AGS. */
+export function credencialesCambiaron() {
+  credsCache = null
+  try { GLib.unlink(TOKEN_CACHE) } catch (e) { /* sin caché */ }
 }
 
 

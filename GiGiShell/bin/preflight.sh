@@ -168,7 +168,7 @@ if command -v python3 >/dev/null 2>&1; then
   # límite (la vuelta de medianoche, el tramo vacío) fallan de forma muda: el
   # escritorio sale con "un" fondo, solo que el equivocado. Si el test está, se corre.
   #
-  # AUSENTE NO DICE NADA, y es deliberado: ningún test se versiona (ver .gitignore),
+  # AUSENTE NO DICE NADA, y es deliberado: ese test no se versiona (ver .gitignore),
   # así que un checkout limpio NUNCA lo tiene. Avisar aquí sería un aviso fijo en cada
   # instalación por una decisión tomada a propósito — el mismo ruido que ya rompió el
   # instalador cuando `required` exigía los `*.test.ts`. Los tests son de la máquina de
