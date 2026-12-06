@@ -131,3 +131,10 @@ id_ed25519
 # Con core.excludesFile fijado, git deja de leer el ignore global del usuario
 # (~/.config/git/ignore, que no se versiona) en este repo: lo que el repo necesita se declara aquí.
 **/.claude/settings.local.json
+
+# --- GitHub Actions ---
+#
+# El repo no tiene CI a propósito (los workflows pueden costar minutos de Actions y quien
+# empuja directo es el mantenedor, con el hook pre-push como barrera). Así un workflow
+# creado en local no se sube por accidente; si algún día hace falta uno, `git add -f`.
+/.github/workflows/
