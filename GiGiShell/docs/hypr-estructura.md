@@ -35,11 +35,10 @@ hypr/                       (symlink: ~/.config/hypr)
 ├── hyprpaper.conf           vacío, sin uso (el wallpaper va por awww)
 ├── shaders/                 shaders de corrección de color (daltonismo)
 │   └── daltonismo-{protanopia,deuteranopia,tritanopia}.frag
-├── scripts/                 todo el código de scripting (ver abajo)
-│   ├── lib/
-│   │   └── gaming-gate.sh   se SOURCEA desde otros scripts, no se ejecuta solo
-│   └── __pycache__/         generado por Python, gitignored
-└── logs/                    runtime, gitignored (`boot-healthcheck.log`)
+└── scripts/                 todo el código de scripting (ver abajo)
+    ├── lib/
+    │   └── gaming-gate.sh   se SOURCEA desde otros scripts, no se ejecuta solo
+    └── __pycache__/         generado por Python, gitignored
 ```
 
 ## Carga de `hyprland.lua`

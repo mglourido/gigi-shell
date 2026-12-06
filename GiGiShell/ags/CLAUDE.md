@@ -191,9 +191,10 @@ trabajar aquí» en el `CLAUDE.md` raíz). Lo que hay que saber para cumplirla:
 | Energía | modo ahorro, botón de encendido, cuenta atrás, tapa del portátil, GameMode, `gamingState` | `servicios/energia/CLAUDE.md` |
 | Fondos | planificador de franjas horarias, acento adaptativo | `servicios/fondos/CLAUDE.md` |
 
-Dos piezas pequeñas se quedan aquí:
+Tres piezas pequeñas se quedan aquí:
 
 - `servicios/almacenamiento/json.ts` — **el único sitio con la escritura JSON atómica y asíncrona** (`replace_contents_bytes_async`, y por qué no `replace_contents_async`). Nació dentro de notificaciones; se movió aquí al necesitarlo el calendario, y `modulos/notificaciones/estado/persistencia.ts` quedó como fachada que reenvía conservando el prefijo `[notif]` de sus logs. Un tercer módulo que necesite escribir estado **debe usar este**, no copiar la función.
+- `textos/ajustes/*.json` — los textos visibles de Ajustes, un JSON por apartado, separados del TSX para editarlos sin tocar la lógica. Reglas al editarlos: conserva las claves y cambia solo los valores; JSON no admite comentarios ni coma final; los `{{nombre}}` son valores dinámicos y no se traducen ni se quitan. Se aplican reiniciando AGS (`ags quit` y `ags run ~/.config/ags/app.ts`). Para validar sintaxis y rutas de todos los JSON importados, `ags bundle app.ts /tmp/gigishell.js` desde `ags/`. `textos/formatear.ts` sustituye los `{{…}}`.
 - `modulos/osd/` — `OSD.tsx` y `MicOSD.tsx`, los flotantes de volumen, brillo y micrófono.
   **El recorte de entrada debe quedar vacío síncronamente desde `realize` y durante el primer `map`.** La superficie
   OSD nace transitoriamente como `200×200` antes de que GTK asigne la tarjeta real (`232×40`);

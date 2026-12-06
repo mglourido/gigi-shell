@@ -4661,7 +4661,7 @@ Es el `exec-once` más caro del arranque —de ahí que no salga a t=0: lo retie
 `esperar-arranque.sh 3 8` hasta que systemd ha terminado y hay ruta por defecto, entre 3 y 8 s (ver
 la sección de `gigishell/autostart.lua` más arriba)— y por eso está pensado para ser **silencioso
 en una máquina sana**: solo notifica por categoría cuando encuentra un problema, y todo (incluida la
-pasada limpia) queda en `hypr/logs/boot-healthcheck.log` (ignorado por git, ver `.gitignore`).
+pasada limpia) queda en `~/.cache/gigishell/boot-healthcheck.log` (fuera del repo; el propio script lo recorta a las últimas 500 líneas al empezar).
 Ejecutado a mano responde al instante — el retraso lo pone quien lo lanza, no el script.
 
 **Los problemas se acumulan y se emiten al FINAL, no según se encuentran.** Este script comprueba

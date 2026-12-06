@@ -27,8 +27,6 @@ ags/@girs/
 ags/.vscode/
 # bytecode de los scripts Python de hypr/scripts
 __pycache__/
-# boot-healthcheck y demás registros de sesión
-hypr/logs/
 # compilación de cargo de los daemons Rust: va a ~/.cache/gigishell/cargo/<crate>
 # (lo fija <crate>/.cargo/config.toml); estas reglas quedan por si alguien compila
 # con --target-dir o CARGO_TARGET_DIR apuntando al sitio de antes

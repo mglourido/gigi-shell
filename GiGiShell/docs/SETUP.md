@@ -907,4 +907,4 @@ Las fuentes manuales son las únicas entradas de esta tabla que hay que copiar p
 |---|---|
 | `$XDG_RUNTIME_DIR/gigishell-gaps-disabled` | marca si el toggle está en modo "sin gaps" |
 | `~/.cache/ags/media` | carátulas de álbum cacheadas por el reproductor multimedia |
-| `~/.config/hypr/logs/boot-healthcheck.log` | log propio; rota solo y no es necesario para funcionar |
+| `~/.cache/gigishell/boot-healthcheck.log` | log propio; el script lo recorta a 500 líneas y no es necesario para funcionar |
