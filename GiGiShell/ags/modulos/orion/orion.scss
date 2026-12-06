@@ -1259,7 +1259,7 @@ popover.background {
 // Icono de apagado de las miniaturas fuera del sorteo: una pastilla como la de `.rice-badge`.
 // Se oculta al apuntar la miniatura (que ya sube su opacidad y enseña el resto de su estado).
 .rice-apagado {
-  margin: 5px 0 5px 5px;
+  margin: 5px;
   padding: 3px;
   border-radius: $j-radius-xs;
   background: rgba(0, 0, 0, 0.62);
@@ -1269,6 +1269,9 @@ popover.background {
 }
 
 .rice-thumb:hover .rice-apagado { opacity: 0; }
+
+// Con el contador de versiones al lado (grupos) no se suman los márgenes de los dos.
+.rice-apagado:not(:last-child) { margin-right: 0; }
 
 .rice-badge {
   margin: 5px;
