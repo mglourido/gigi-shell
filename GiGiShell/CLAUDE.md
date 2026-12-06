@@ -191,6 +191,9 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
     afecta (p. ej. al cambiar un binario: el binario, el código borrado, la documentación y los
     enlaces/instaladores relacionados). Si el trabajo de dos tareas se pisa en los mismos archivos
     y no se puede separar limpiamente, un solo commit conjunto.
+  - **Varias sesiones sobre el mismo árbol:** añade solo las rutas que tú editaste (nunca
+    `add -A` ni `commit -a`). Si un archivo tiene cambios ajenos, sepáralos con `add -p` o haz un
+    commit conjunto; los archivos modificados que no reconozcas, déjalos fuera y avisa.
   - Un pull request describe los cambios visibles, lista los comandos ejecutados, anota la
     verificación manual en AGS/Hyprland e incluye capturas o grabaciones si cambia la interfaz.
 
