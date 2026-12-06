@@ -1,0 +1,43 @@
+name: Cambio de interfaz
+description: Cambiar el aspecto, la disposición o la interacción de una pantalla o un panel
+title: "[UI] "
+labels: [mejora, interfaz]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Dónde
+      options:
+        - Barra
+        - Ajustes rápidos
+        - Ajustes
+        - Notificaciones
+        - Orion (lanzador)
+        - OSD (volumen, brillo)
+        - Calendario y cuenta atrás
+        - Menú de energía y confirmaciones
+        - Vista de escritorios
+        - Guardian / mascotas
+        - Pantalla de bloqueo (hyprlock) o de login (SDDM)
+        - Hyprland (animaciones, ventanas)
+        - Estilos globales (colores, tipografía)
+        - Otra
+    validations:
+      required: true
+  - type: textarea
+    id: ahora
+    attributes:
+      label: Cómo es ahora
+      description: Qué se ve o qué ocurre hoy. Una captura ayuda.
+  - type: textarea
+    id: cambio
+    attributes:
+      label: Cómo debería ser
+      description: Aspecto, disposición o interacción que quieres. Un boceto o una referencia sirven.
+    validations:
+      required: true
+  - type: textarea
+    id: notas
+    attributes:
+      label: Notas
+      description: Animaciones (con límite de fps), coste en RAM/CPU y diferencias entre portátil y sobremesa.
