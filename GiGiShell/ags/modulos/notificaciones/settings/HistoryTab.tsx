@@ -15,10 +15,9 @@ import textos from "../../../textos/ajustes/notificaciones.json" with { type: "j
 import { formatearTexto } from "../../../textos/formatear.ts"
 
 export default function HistoryTab() {
-  // Barrido al montar. `historyStore` solo lo dispara con `notifSettingsVisible` (la ventana
-  // propia del engranaje); abierta desde Ajustes > Notificaciones esta pestaña enseñaba entradas
-  // que ya casan con una regla — entre ellas la que acabas de crear desde aquí mismo, que se
-  // quedaba en la lista como si no hubiera pasado nada.
+  // Barrido al montar: sin él la pestaña enseñaba entradas que ya casan con una regla — entre
+  // ellas la que acabas de crear desde aquí mismo, que se quedaba en la lista como si no
+  // hubiera pasado nada.
   cleanHistory()
 
   const [editing, setEditing] = createState<NotifRule | null>(null)

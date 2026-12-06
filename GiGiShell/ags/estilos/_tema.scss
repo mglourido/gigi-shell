@@ -92,8 +92,7 @@
     .cal-panel { background-color: $translucido; }
   }
 
-  .sp-window.fondo-shell-#{$clase} .sp-panel,
-  .nsw-window.fondo-shell-#{$clase} .nsw-panel {
+  .sp-window.fondo-shell-#{$clase} .sp-panel {
     background: $bg;
   }
 

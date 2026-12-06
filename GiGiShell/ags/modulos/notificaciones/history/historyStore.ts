@@ -1,10 +1,9 @@
 // modulos/notificaciones/history/historyStore.ts
 // Persistent, reactive history of unique notification types (capped). Excludes anything a rule
-// matched. Populated from ingest; re-cleaned when the settings panel opens.
+// matched. Populated from ingest; `HistoryTab` lo re-limpia (`cleanHistory()`) al montarse.
 import { createState } from "ags"
 import GLib from "gi://GLib"
 import type { StoredNotification } from "../store.ts"
-import { notifSettingsVisible } from "../store.ts"
 import { cargarJson, crearGuardadoJsonProgramado } from "../estado/persistencia.ts"
 import { ruleIndex } from "../rules/rulesStore.ts"
 import { evaluate } from "../rules/engine.ts"
@@ -78,12 +77,3 @@ export function clearHistory(): void {
   scheduleSave()
 }
 
-// Re-clean whenever the settings panel opens.
-//
-// OJO: esto cubre SOLO la ventana propia (el engranaje de la cabecera del panel de
-// notificaciones). La misma pestaña «Detectadas» se abre también desde Ajustes > Notificaciones,
-// que va por `settingsPanelVisible` y no dispara esto — por eso `HistoryTab` llama a
-// `cleanHistory()` al montarse y al volver del editor. Sin ese barrido la pestaña enseña
-// entradas que YA casan con una regla, empezando por la que acabas de crear desde ahí mismo,
-// que es exactamente lo que la pestaña promete no enseñar.
-notifSettingsVisible.subscribe(() => { if (notifSettingsVisible.get()) cleanHistory() })

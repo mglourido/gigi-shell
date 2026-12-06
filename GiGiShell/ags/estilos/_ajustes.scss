@@ -681,22 +681,3 @@ progressbar.alm-barra {
   &.explicita { color: $green; background: rgba($green, 0.13); }
   &.dependencia { color: #8b8799; }
 }
-
-/* ── Centered notification-settings window (Phase 5) ────────────────── */
-.nsw-window {
-  background: transparent;
-}
-.nsw-backdrop {
-  background: rgba(0, 0, 0, 0.5);
-}
-.nsw-panel {
-  /* Sin min-width/min-height: el tamaño lo pide SettingsWindow.tsx recortado a la
-     pantalla del monitor (`utilidades/tamanoLamina.ts`). Un mínimo en CSS es un suelo
-     que GTK nunca baja, así que reintroducirlo vuelve a sacar la ventana de una
-     pantalla pequeña. */
-  background: #08080c;
-  border: 1px solid transparent;
-  border-radius: 16px;
-  padding: 16px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
-}

@@ -3,8 +3,7 @@
     "nombreSilenciar": "Silenciar {{app}}"
   },
   "seccion": {
-    "titulo": "Notificaciones",
-    "tituloVentana": "Ajustes de notificaciones"
+    "titulo": "Notificaciones"
   },
   "pestanas": {
     "general": "General",

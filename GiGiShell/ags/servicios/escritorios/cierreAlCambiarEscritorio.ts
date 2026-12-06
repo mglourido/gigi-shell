@@ -1,18 +1,16 @@
 import AstalHyprland from "gi://AstalHyprland"
 
 import { setSettingsPanelVisible } from "../../estado/shell"
-import { setNotifSettingsVisible } from "../../modulos/notificaciones/store"
 
 let iniciado = false
 
-/** Cierra las dos ventanas de ajustes (la general y la de notificaciones) cuando se
- * cambia de escritorio.
+/** Cierra la ventana de ajustes cuando se cambia de escritorio.
  *
- * Ambas son superficies layer-shell en la capa OVERLAY ancladas a los cuatro bordes:
- * NO pertenecen a ningún escritorio, así que al cambiar de workspace se quedan
+ * Es una superficie layer-shell en la capa OVERLAY anclada a los cuatro bordes:
+ * NO pertenece a ningún escritorio, así que al cambiar de workspace se queda
  * tapando por completo el escritorio nuevo. Los paneles de la barra sí se cierran
- * solos al salir el ratón (`panelAutoClose`), pero estas dos no tienen ese gesto:
- * se cierran con Escape, con el clic en el backdrop o volviendo a pulsar su botón.
+ * solos al salir el ratón (`panelAutoClose`), pero esta no tiene ese gesto:
+ * se cierra con Escape o con el clic en el backdrop.
  *
  * Se escuchan las dos señales a propósito: `notify::focused-workspace` no salta al
  * cambiar de monitor enfocado teniendo el mismo workspace activo en cada uno, y el
@@ -24,10 +22,7 @@ export function iniciarCierreAjustesAlCambiarEscritorio(): void {
   iniciado = true
   const hypr = AstalHyprland.get_default()
 
-  const cerrar = () => {
-    setSettingsPanelVisible(false)
-    setNotifSettingsVisible(false)
-  }
+  const cerrar = () => setSettingsPanelVisible(false)
 
   hypr.connect("event", (_origen: unknown, nombre: string) => {
     if (nombre === "workspace" || nombre === "workspacev2" || nombre === "focusedmon") cerrar()

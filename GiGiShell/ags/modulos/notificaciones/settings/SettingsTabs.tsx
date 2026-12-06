@@ -24,8 +24,8 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "rules", label: textos.pestanas.reglas },
 ]
 
-/** El panel general y SettingsWindow ya aportan su propia cabecera. Un montaje
- * independiente puede conservar el título mediante `mostrarTitulo`. */
+/** El panel general ya aporta su propia cabecera. Un montaje independiente puede conservar el
+ * título mediante `mostrarTitulo`. */
 export default function SettingsTabs({ mostrarTitulo = true }: { mostrarTitulo?: boolean } = {}) {
   const [tab, setTab] = createState<TabId>("general")
   // Editar desde el panel (clic derecho > 󰏫) entra POR AQUÍ y no por una pestaña: la

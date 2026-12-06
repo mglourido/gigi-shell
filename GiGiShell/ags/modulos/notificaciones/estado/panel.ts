@@ -7,7 +7,6 @@ export const [activeAppFilter, setActiveAppFilter] = createState<string>("all")
 export const [selectionMode, setSelectionMode] = createState(false)
 export const [selectedIds, setSelectedIds] = createState<Set<number>>(new Set())
 export const [groupByApp, setGroupByApp] = createState(false)
-export const [notifSettingsVisible, setNotifSettingsVisible] = createState(false)
 export const [timeTick, setTimeTick] = createState(0)
 
 export function openNotifPanel(): void {

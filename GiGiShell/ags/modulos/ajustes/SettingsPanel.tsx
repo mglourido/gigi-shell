@@ -9,7 +9,9 @@ import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { With, createState, createComputed } from "ags"
 import { blurSuave } from "../../utilidades/blurSuave"
-import { settingsPanelVisible, setSettingsPanelVisible, privilegedPromptActive } from "../../estado/shell"
+import {
+  settingsPanelVisible, setSettingsPanelVisible, privilegedPromptActive, seccionAjustes, setSeccionAjustes,
+} from "../../estado/shell"
 import NavegacionAjustes from "./panel/NavegacionAjustes.tsx"
 import { crearContenidoSeccion, SECCIONES_POR_ID, type IdSeccion } from "./panel/secciones.tsx"
 import TituloSeccion from "./componentes/TituloSeccion"
@@ -59,7 +61,9 @@ settingsPanelVisible.subscribe(() => blurSuave("ajustes", settingsPanelVisible.g
 
 export default function SettingsPanel(gdkmonitor: Gdk.Monitor) {
   const { TOP, BOTTOM, LEFT, RIGHT } = Astal.WindowAnchor
-  const [seccion, establecerSeccion] = createState<IdSeccion>("account")
+  // La sección es una sola para todo el shell (`estado/shell.tsx`), no una por monitor.
+  const seccion = seccionAjustes
+  const establecerSeccion = setSeccionAjustes
   const medidas = medidasLamina(gdkmonitor, DISENO)
   const [navCompacta, establecerNavCompacta] = createState(medidas.ancho < ANCHO_NAV_LATERAL)
   // null = panel cerrado → no se construye ninguna sección. La sección elegida se

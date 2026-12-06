@@ -12,13 +12,12 @@ import {
   setSelectedIds,
   groupByApp,
   setGroupByApp,
-  notifSettingsVisible,
-  setNotifSettingsVisible,
   clearAllNotifications,
   markAllRead,
   getAppsWithNotifs,
 } from "../store"
 import AppFilterBar from "../settings/AppFilterBar"
+import { openSettingsPanel } from "../../../estado/shell"
 
 function FiltrosAplicaciones() {
   const obtenerAplicaciones = (): string[] => getAppsWithNotifs().slice(1).sort()
@@ -163,12 +162,10 @@ export default function CabeceraPanel() {
         </button>
 
         <button
-          cssClasses={notifSettingsVisible((visible) => visible
-            ? ["np-icon-btn", "active"]
-            : ["np-icon-btn"])}
+          cssClasses={["np-icon-btn"]}
           valign={Gtk.Align.CENTER}
-          tooltipText={notifSettingsVisible((visible) => visible ? "Cerrar ajustes de notificaciones" : "Abrir ajustes de notificaciones")}
-          onClicked={() => setNotifSettingsVisible(!notifSettingsVisible.get())}
+          tooltipText="Abrir ajustes de notificaciones"
+          onClicked={() => openSettingsPanel("notifications")}
         >
           <label cssClasses={["np-btn-icon"]} label="󰒓" />
         </button>

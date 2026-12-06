@@ -1,6 +1,6 @@
 // modulos/notificaciones/settings/edicionDirecta.ts
 // Puente entre el PANEL de notificaciones y los ajustes: el botón "Editar" del clic derecho
-// sobre una tarjeta abre la ventana de ajustes ya metida en el editor de esa notificación,
+// sobre una tarjeta abre Ajustes > Notificaciones ya metido en el editor de esa notificación,
 // sin pasar por «Detectadas» ni buscarla en ninguna lista.
 //
 // Qué se abre depende de qué gestiona ya esa notificación, y el orden importa — abrir "lo
@@ -19,7 +19,7 @@ import type { NotifRule } from "../rules/types.ts"
 import type { StoredNotification } from "../estado/modelos.ts"
 import { allRules } from "../rules/rulesStore.ts"
 import { reglaDeEvento } from "../rules/sistemaStore.ts"
-import { notifSettingsVisible, setNotifSettingsVisible } from "../estado/panel.ts"
+import { openSettingsPanel, settingsPanelVisible } from "../../../estado/shell"
 import { ruleFromHistoryEntry } from "./ruleFactory.ts"
 
 /** Regla que `SettingsTabs` debe abrir a pantalla completa. `null` = pestañas normales. */
@@ -43,19 +43,19 @@ export function reglaParaNotificacion(n: StoredNotification): NotifRule {
   })
 }
 
-/** Abre los ajustes de notificaciones directamente en el editor de esta notificación. */
+/** Abre Ajustes > Notificaciones directamente en el editor de esta notificación. */
 export function abrirEdicionNotificacion(n: StoredNotification): void {
   setReglaEnEdicion(reglaParaNotificacion(n))
-  setNotifSettingsVisible(true)
+  openSettingsPanel("notifications")
 }
 
 export function cerrarEdicionNotificacion(): void {
   setReglaEnEdicion(null)
 }
 
-// Cerrar la ventana (Escape, clic fuera, el propio engranaje) tiene que soltar la edición
-// pendiente: si no, la siguiente vez que se abran los ajustes se volverían a abrir dentro del
-// editor de una notificación que ya no se estaba mirando.
-notifSettingsVisible.subscribe(() => {
-  if (!notifSettingsVisible.get()) setReglaEnEdicion(null)
+// Cerrar Ajustes (Escape, clic fuera) tiene que soltar la edición pendiente: si no, la siguiente
+// vez que se abran se volverían a abrir dentro del editor de una notificación que ya no se
+// estaba mirando.
+settingsPanelVisible.subscribe(() => {
+  if (!settingsPanelVisible.get()) setReglaEnEdicion(null)
 })

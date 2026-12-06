@@ -10,7 +10,6 @@ import OSD, { showOSD } from "./modulos/osd/OSD"
 import QuickSettings from "./modulos/ajustes-rapidos/QuickSettings"
 import NotificationPopup from "./modulos/notificaciones/NotificationPopup"
 import NotificationPanel from "./modulos/notificaciones/NotificationPanel"
-import SettingsWindow from "./modulos/notificaciones/settings/SettingsWindow"
 import PanelCalendario from "./modulos/calendario/PanelCalendario"
 import SettingsPanel from "./modulos/ajustes/SettingsPanel"
 import VentanaGuardian from "./modulos/guardian/VentanaGuardian"
@@ -96,7 +95,6 @@ app.start({
     app.get_monitors().map(QuickSettings)
     app.get_monitors().map(NotificationPopup)
     app.get_monitors().map(NotificationPanel)
-    app.get_monitors().map(SettingsWindow)
     // La construcción debe ocurrir dentro del contexto reactivo de main(). Si
     // está desactivado no se crea la ventana, por lo que tampoco puede arrancar
     // el polling ni ningún proceso auxiliar de Orion.
