@@ -68,11 +68,14 @@ Este archivo está en la raíz del repo (`.config/dolphinrc`, fuera de `GiGiShel
 
 ```sh
 cd ~
-G="git --git-dir=$HOME/.gigishell --work-tree=$HOME"
-$G update-index --no-skip-worktree .config/dolphinrc   # volver a verlo
-$G add .config/dolphinrc                               # (y commit)
-$G update-index --skip-worktree .config/dolphinrc      # volver a ocultarlo
+g() { git --git-dir=$HOME/.gigishell --work-tree=$HOME "$@"; }
+g update-index --no-skip-worktree .config/dolphinrc   # volver a verlo
+g add .config/dolphinrc                               # (y commit)
+g update-index --skip-worktree .config/dolphinrc      # volver a ocultarlo
 ```
+
+Usa una función y no una variable (`G="git …"; $G …`): zsh no separa la variable en palabras y el
+comando falla. En shells no interactivos define esa función en la misma llamada.
 
 La marca vive en el índice local del bare repo, no en el repo, así que hay que repetirla en cada máquina (también si `git status` deja de ocultarlo tras un `checkout`/`reset`).
 
