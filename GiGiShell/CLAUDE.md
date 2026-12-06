@@ -6,7 +6,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 
 | Zona | Qué hay | Leer |
 |---|---|---|
-| `ags/` | el shell: arquitectura, estado global, estilos y el índice de sus áreas | `ags/CLAUDE.md`, y de ahí el de cada área (abajo) |
+| `ags/` | el shell: arquitectura, estado global, estilos y el índice de sus áreas (`modulos/` para la interfaz, `servicios/` para la lógica) | `ags/CLAUDE.md`, y de ahí el de cada área (abajo) |
 | `hypr/` | config de Hyprland en **Lua** (`hyprland.lua` + `gigishell/*.lua`; un `hyprland.conf` se ignora), hypridle/hyprlock, scripts, perfiles de GPU y sus trampas | `hypr/CLAUDE.md` (obligatorio antes de tocar un `.lua`: reglas que no te puedes saltar), `docs/hypr-estructura.md` (orden de carga, qué script se dispara desde dónde), `docs/hyprland-modulos.md` (el porqué de cada módulo; una sección por script), `docs/hyprland-lua-migracion.md` |
 | `inicializador/` | Arranque de la sesión: repone el estado del hardware y lanza las apps de inicio, repartido en varios scripts | `inicializador/CLAUDE.md` (lista qué hace cada script) |
 | `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara, sudoers, polkit…) | `system/CLAUDE.md` |
@@ -22,19 +22,20 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | `audio/` | sonidos de alarmas y notificaciones | `audio/README.md` |
 | `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | `bin/CLAUDE.md` (symlinks y el resto de scripts), «Perfiles de aplicación por equipo» de este archivo, `docs/SETUP.md` |
 
-**`ags/`**: el índice de sus áreas (`modulos/` para la interfaz, `servicios/` para la lógica) está en `ags/CLAUDE.md`.
-
 **Documentos de `docs/`:** antes de leer uno, lista sus encabezados con `grep -n '^#' docs/<archivo>.md` y busca también la palabra clave (`grep -n -i '<término>' docs/*.md`). Lee solo las secciones que toques. Si no aparece, prueba variantes (sinónimos, español/inglés, con y sin tilde) y, si sigue sin salir, lee la sección más cercana por tema; el archivo entero solo si es corto, o como último recurso si es muy largo. No asumas que algo no está documentado solo porque una búsqueda no lo encontró.
-- `hyprland-modulos.md` (muy largo), `hypr-estructura.md` (directorio de `hypr/`, orden de carga, qué script se dispara desde dónde), `hyprland-lua-migracion.md`, `rust-migracion.md`, `deteccion-juegos.md`, `suspension-falsa.md` (…), `shell-local.md` (config de las shells, compartida y local)
+- Hyprland: `hyprland-modulos.md` (muy largo), `hypr-estructura.md` (directorio de `hypr/`, orden de carga, qué script se dispara desde dónde), `hyprland-lua-migracion.md`, `suspension-falsa.md` (el porqué de la suspensión falsa, que evita los fallos de la S3 real)
+- Rust: `rust-migracion.md` (auditoría de qué scripts pasaron a binarios Rust y por qué)
+- AGS: `deteccion-juegos.md` (detector de juegos en `ags/servicios/juegos/` y consultas del estado)
+- Shells: `shell-local.md` (config de bash/zsh/fish, compartida y local)
 - Perfiles por equipo: `anadir-perfiles-por-equipo.md`, `kitty-profiles.md`, `firefox-profiles.md`
-- `caracteristicas.md` (enlazado desde el `README.md`; actualízalo al añadir o quitar una función) · `SETUP.md` · `revision-paquetes-install.md` (…)
+- Instalación y características: `caracteristicas.md` (enlazado desde el `README.md`; actualízalo al añadir o quitar una función) · `SETUP.md` · `revision-paquetes-install.md` (revisión de los paquetes de `install.sh`, con lo recortado y por qué)
 
 **Datos de usuario y secretos:** viven en `~/.config/gigishell/` y otras rutas de `$HOME`, fuera del repo. Ver «Configuración de runtime y secretos» más abajo; los JSON que escribe el shell, en `ags/CLAUDE.md` § «User-editable config».
 
 
 ## Qué es esto
 
-`~/GiGiShell` es un escritorio personal Hyprland/Wayland organizado como dotfiles: los archivos reales viven aquí y se "instalan" en sus rutas XDG con **symlinks**, no copias. Tiene tres componentes:
+`~/GiGiShell` es un escritorio personal Hyprland/Wayland organizado como dotfiles: los archivos reales viven aquí y se "instalan" en sus rutas XDG con **symlinks**, no copias. Los tres componentes que se enlazan a `~/.config` son:
 
 - `ags/`: el shell del escritorio (AGS v2 / Astal, TypeScript + JSX para GTK4). Enlazado a `~/.config/ags`. **Tiene su propio `ags/CLAUDE.md`: léelo antes de tocar código del shell.**
 - `hypr/`: config de Hyprland, hyprlock/hypridle, perfiles de GPU y scripts de monitorización en segundo plano. Enlazado a `~/.config/hypr`.
@@ -45,7 +46,7 @@ Directorios de apoyo (el resto, en el mapa de arriba):
 - `Wallpapers/`: lo usa directamente `wallpaper.sh`, sin symlink.
 - `system/`: ficheros para `/etc` y `/usr/local/bin` que **no** se enlazan; se instalan con `sudo`.
 
-`mime/`, `qt6ct/`, `menus/`, `rofi/`, `hyprpolkitagent/`, `kdeglobals` y `mimeapps.list` están en la raíz porque espejan la ruta relativa a `~/.config` (o `~/.local/share/mime`) de su destino, según el mapeo de `bin/link.sh`. No los agrupes en una carpeta.
+`qt6ct/`, `menus/`, `rofi/`, `hyprpolkitagent/`, `kdeglobals` y `mimeapps.list` están en la raíz porque espejan la ruta relativa a `~/.config` de su destino; `mime/` espeja `~/.local/share/mime`. No los agrupes en una carpeta. Los enlaces de `bin/link.sh` salen de ese espejo, salvo `kdeglobals` y `mimeapps.list` (siguiente párrafo).
 
 **`kdeglobals` y `mimeapps.list` no se enlazan a `~/.config`**: son bases que se copian a `/etc/xdg/` (paso de sistema de `install.sh`); los de `~/.config` son locales del usuario, fuera de git. Así, las apps que guardan ajustes (Dolphin, «Abrir con», `xdg-mime default`) no escriben dentro del repo. **Editarlos en el repo no surte efecto hasta reinstalarlos**: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`. `link.sh` y `preflight.sh` avisan cuando difieren; el motivo de `/etc/xdg`, en la sección «Bases de escritorio» de `bin/link.sh`.
 
@@ -53,7 +54,7 @@ Directorios de apoyo (el resto, en el mapa de arriba):
 
 ## Git
 
-`~/GiGiShell` **no tiene `.git`**: los comandos git fallan desde ahí. GiGiShell es un subtree de un *bare repo* en **`~/.gigishell`**. Se opera con el alias `gigishell`, es decir `git --git-dir=~/.gigishell --work-tree="$HOME"`. Está definido en la config compartida de bash/zsh/fish (ver `install.sh`).
+`~/GiGiShell` **no tiene `.git`**: los comandos git fallan desde ahí. Es una subcarpeta de `$HOME` rastreada por un *bare repo* en **`~/.gigishell`**, cuyo work-tree es `$HOME` (el mismo repo rastrea también `.config/`, `.github/`, etc.). Se opera con el alias `gigishell`, es decir `git --git-dir=$HOME/.gigishell --work-tree=$HOME`. Está definido en la config compartida de bash/zsh/fish (ver `install.sh`).
 
 En shells no interactivos el alias puede no existir. Para `status`/`log`/`blame` usa la forma explícita:
 
@@ -63,9 +64,10 @@ git --git-dir=$HOME/.gigishell --work-tree=$HOME … -- GiGiShell
 
 ### `~/.config/dolphinrc` (`skip-worktree`)
 
-El archivo existe en el repo, pero **no se rastrea de forma automática**: está marcado `skip-worktree` a propósito. Dolphin lo reescribe en cada uso (p. ej. reordena `[PreviewSettings] Plugins`) y además guarda estado del usuario (pestañas, vista…), así que aparecería siempre en `git status`. Mientras esté marcado, git ignora sus cambios locales (no sale en `status`, `diff` ni `add -A`), y solo se sube cuando tú lo añades a mano:
+Este archivo está en la raíz del repo (`.config/dolphinrc`, fuera de `GiGiShell/`), así que `status -- GiGiShell` nunca lo muestra. Existe en el repo, pero **no se rastrea de forma automática**: está marcado `skip-worktree` a propósito. Dolphin lo reescribe en cada uso (p. ej. reordena `[PreviewSettings] Plugins`) y además guarda estado del usuario (pestañas, vista…), así que aparecería siempre en `git status`. Mientras esté marcado, git ignora sus cambios locales (no sale en `status`, `diff` ni `add -A`), y solo se sube cuando tú lo añades a mano. Las rutas son relativas a `$HOME`: ejecuta los comandos desde ahí (`ls-files` y `status` son relativos al directorio actual).
 
 ```sh
+cd ~
 G="git --git-dir=$HOME/.gigishell --work-tree=$HOME"
 $G update-index --no-skip-worktree .config/dolphinrc   # volver a verlo
 $G add .config/dolphinrc                               # (y commit)
@@ -126,9 +128,10 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 - **Todo lo que se actualice de forma continua lleva un límite de frecuencia; lo que el usuario
   provoca y sigue con la vista (entrada y salida de paneles, hover, arrastres), no:** eso va a los
   Hz de la pantalla a propósito. Lo de fondo declara el tope que tiene sentido para él y lo pasa por
-  `topeFps()`. **Nunca una `animation: … infinite` en CSS**: GTK no deja limitarla y mantiene el
-  reloj de frames a la tasa del monitor todo el tiempo que se ve. Detalle, helpers (`pulsar()`,
-  `fpsRecorrido`) y medidas en `ags/CLAUDE.md` § «Animaciones y límite de fps».
+  `topeFps()` (`ags/servicios/pantalla/fps.ts`). **Nunca una `animation: … infinite` en CSS**: GTK
+  no deja limitarla y mantiene el reloj de frames a la tasa del monitor todo el tiempo que se ve.
+  Detalle, helpers (`pulsar()` en `ags/modulos/barra/componentes/pulso.ts`, `fpsRecorrido` en
+  `ags/utilidades/fpsRecorrido.ts`) y medidas en `ags/CLAUDE.md` § «Animaciones y límite de fps».
 - Mantén corto lo síncrono: saca lo costoso del render y de los eventos frecuentes.
 - Trata de forma defensiva todo error posible (`try/catch`, degradar con seguridad) para que un
   problema aislado no rompa el shell.
@@ -174,8 +177,8 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 - Los tests (`*.test.*`, `*.spec.*` y los demás patrones de `.gitignore`) son desarrollo momentáneo:
   se quedan en local aunque formen parte de la validación, y no se fuerzan con `git add -f` (el
   pre-push rechaza los que acaben rastreados). **Excepciones, que sí se versionan:** los tests de Rust
-  (dentro de su crate), los scripts `.sh` y `hypr/scripts/*.test.py`, que sirven para pruebas de
-  rendimiento y `.gitignore` y `verify-files.sh` ya los admiten.
+  (dentro de su crate), los scripts `.sh` y `hypr/scripts/*.test.py`. `.gitignore` y
+  `verify-files.sh` ya los admiten, y sirven además para pruebas de rendimiento.
 - Cada subárbol declara sus exclusiones en su propio `.gitignore`; si `~/.gitignore` ya cubre una
   regla, no se repite. Al tocarlas, revisa `bin/preflight.sh` (no puede exigir un test en su lista
   `required`: un checkout limpio no lo tiene) y `bin/verify-files.sh`. Para saber si una ruta se
