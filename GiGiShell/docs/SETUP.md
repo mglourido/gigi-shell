@@ -32,9 +32,7 @@ El instalador se encarga de:
 El mismo comando sirve para actualizar un equipo que ya tenga GiGiShell instalado: hace
 `fetch` en `~/.gigishell`, avanza el checkout local hasta `origin/main` por defecto y vuelve a
 comprobar los enlaces. Un `git pull` realizado en otro clon independiente no actualiza
-por sí solo la copia desplegada por `~/.gigishell`. (Las instalaciones antiguas tenían el
-repo en `~/.dotfiles`; el instalador lo renombra solo si es el de GiGiShell y no toca un
-`~/.dotfiles` propio del usuario.)
+por sí solo la copia desplegada por `~/.gigishell`.
 
 El perfil de Kitty puede forzarse sin mantener ramas distintas para cada
 máquina:

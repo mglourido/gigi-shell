@@ -18,7 +18,6 @@
 # Variables:
 #   GIGISHELL_REPO   URL del repositorio (por defecto, HTTPS público)
 #   GIGISHELL_BRANCH rama a instalar (por defecto: main)
-#                    (DOTFILES_REPO / DOTFILES_BRANCH, los nombres antiguos, siguen valiendo)
 #   KITTY_PROFILE    auto, laptop, desktop o conservar
 #   FIREFOX_PROFILE  auto, laptop, desktop o conservar
 #   INSTALL_HIBERNATION 1 prepara hibernación (por defecto: 0; también se pregunta)
@@ -37,15 +36,12 @@
 # REPETICIÓN: puedes volver a ejecutar el instalador; los fallos recuperables se resumen al final.
 set -euo pipefail
 
-REPO_URL="${GIGISHELL_REPO:-${DOTFILES_REPO:-https://github.com/mglourido/gigi-shell.git}}"
-BRANCH="${GIGISHELL_BRANCH:-${DOTFILES_BRANCH:-main}}"
+REPO_URL="${GIGISHELL_REPO:-https://github.com/mglourido/gigi-shell.git}"
+BRANCH="${GIGISHELL_BRANCH:-main}"
 # El repo bare se llama ~/.gigishell y se maneja con `gigishell <orden git>`, no con el
 # `~/.dotfiles` + `dotfiles` de siempre: ese nombre es el que usa casi cualquiera para SU
-# propio bare, y el instalador se lo reutilizaba (o se lo pisaba) sin avisar. GiGiShell es
-# un repo git más en la cuenta del usuario, no «los dotfiles». Las instalaciones antiguas
-# se migran solas en el paso 1 (ver migrar_bare_antiguo).
+# propio bare. GiGiShell es un repo git más en la cuenta del usuario, no «los dotfiles».
 DOTGIT="$HOME/.gigishell"
-DOTGIT_ANTIGUO="$HOME/.dotfiles"
 # GiGiShell vive en $HOME dentro del repositorio bare desplegado allí.
 GIGISHELL="$HOME/GiGiShell"
 BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
@@ -985,43 +981,6 @@ configure_default_shell() {
   asegurar_rust
 
   # --- 1. Clonar el repo bare (o reutilizar) ---
-  # Migración de instalaciones anteriores, que dejaban el bare en ~/.dotfiles. Ése es el nombre
-  # más habitual para el bare PROPIO de cualquier usuario, así que moverlo sólo es seguro si no
-  # cabe duda de que es el nuestro. Hacen falta las TRES cosas:
-  #   - es un repo bare;
-  #   - su origin apunta al repo de GiGiShell (un bare personal tiene su propio remoto);
-  #   - su HEAD contiene GiGiShell/install.sh.
-  # Un bare personal que además haya absorbido GiGiShell (fork, merge) falla la segunda y se
-  # queda como está: se clona uno nuevo en ~/.gigishell al lado y se avisa. Y aun cumpliendo
-  # las tres se pregunta antes de mover (sin terminal vale el «sí» por defecto).
-  bare_antiguo_es_gigishell() {
-    local url
-    [ "$(git --git-dir="$DOTGIT_ANTIGUO" rev-parse --is-bare-repository 2>/dev/null)" = true ] || return 1
-    url="$(git --git-dir="$DOTGIT_ANTIGUO" config --get remote.origin.url 2>/dev/null)" || return 1
-    [[ "$url" =~ github\.com[:/]mglourido/gigi-shell(\.git)?/?$ ]] || return 1
-    git --git-dir="$DOTGIT_ANTIGUO" cat-file -e HEAD:GiGiShell/install.sh 2>/dev/null
-  }
-  migrar_bare_antiguo() {
-    [ -d "$DOTGIT_ANTIGUO" ] || return 0
-    if ! bare_antiguo_es_gigishell; then
-      if git --git-dir="$DOTGIT_ANTIGUO" cat-file -e HEAD:GiGiShell/install.sh 2>/dev/null; then
-        warn "$DOTGIT_ANTIGUO contiene GiGiShell pero su origin no es el repo de GiGiShell; no lo toco. GiGiShell usará su propio repo en $DOTGIT."
-      fi
-      return 0
-    fi
-    if [ -e "$DOTGIT" ]; then
-      warn "$DOTGIT_ANTIGUO es el repo antiguo de GiGiShell, pero ya existe $DOTGIT; lo dejo como está. Si no lo usas, bórralo a mano."
-      return 0
-    fi
-    if ! preguntar_si_no "El repo de GiGiShell está en $DOTGIT_ANTIGUO. ¿Lo renombro a $DOTGIT (alias 'gigishell')?" si; then
-      warn "Conservo $DOTGIT_ANTIGUO tal cual; GiGiShell clonará su propio repo en $DOTGIT."
-      return 0
-    fi
-    info "Renombrando el repo de GiGiShell: $DOTGIT_ANTIGUO -> $DOTGIT."
-    mv "$DOTGIT_ANTIGUO" "$DOTGIT" || die "No pude mover $DOTGIT_ANTIGUO a $DOTGIT."
-  }
-  migrar_bare_antiguo
-
     if [ -d "$DOTGIT" ]; then
     # Existir no basta: un clon interrumpido (Ctrl+C, red caída) deja el directorio creado
     # pero sin repo dentro, y a partir de ahí TODAS las reejecuciones fallaban en el fetch

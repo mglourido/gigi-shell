@@ -33,82 +33,39 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 
 **Datos de usuario y secretos:** `~/.config/gigishell/` y compañía, fuera del repo — ver «Runtime config & secrets» más abajo; la lista de JSON que escribe el shell está en `ags/CLAUDE.md` § «User-editable config».
 
-## What this is
 
-`~/GiGiShell` is a personal Hyprland/Wayland desktop system, organized dotfiles-style:
-the real files live here and are "installed" to their canonical
-XDG paths via **symlinks**, not copies. The three big components are:
+## Qué es esto
 
-- `ags/` — the desktop shell (AGS v2 / Astal, TypeScript + JSX for GTK4). **Has its
-  own detailed `ags/CLAUDE.md` — read that before touching shell code.** Symlinked to `~/.config/ags`.
-- `hypr/` — Hyprland config, hyprlock/hypridle, GPU profiles, and background monitor
-  scripts. Symlinked to `~/.config/hypr`.
-- `inicializador/` — lo que se restaura o se abre al empezar la sesión, llamado desde el autostart
-  de Hyprland. `init.sh` repone el estado del hardware guardado (brillo, wifi, bluetooth,
-  volumen; la luz nocturna no, esa la repone AGS, único dueño de `hyprsunset`); `apps-inicio.sh` abre las apps que el usuario haya puesto en la lista de
-  inicio (`~/.config/gigishell/apps-inicio.json`, escrita desde Ajustes > Apps al inicio). Ninguno de
-  los dos corre "antes de Hyprland" pese al nombre del directorio: los dos salen de un `exec-once`,
-  porque hasta que el compositor no está en pie no hay `WAYLAND_DISPLAY`. Symlinked to
-  `~/.config/inicializador`.
+`~/GiGiShell` es un escritorio personal Hyprland/Wayland organizado como dotfiles: los archivos reales viven aquí y se "instalan" en sus rutas XDG con **symlinks**, no copias. Tiene tres componentes:
 
-Directorios de apoyo (cada uno con su `CLAUDE.md` o README donde importa; ver el mapa de arriba):
+- `ags/`: el shell del escritorio (AGS v2 / Astal, TypeScript + JSX para GTK4). Enlazado a `~/.config/ags`. **Tiene su propio `ags/CLAUDE.md`: léelo antes de tocar código del shell.**
+- `hypr/`: config de Hyprland, hyprlock/hypridle, perfiles de GPU y scripts de monitorización en segundo plano. Enlazado a `~/.config/hypr`.
+- `inicializador/`: lo que se restaura o abre al empezar la sesión (estado del hardware, apps de inicio), lanzado desde un `exec-once` de Hyprland, no antes de él. Enlazado a `~/.config/inicializador`. Detalle en `inicializador/CLAUDE.md`.
 
-- `Wallpapers/` — usado directamente por `wallpaper.sh`, sin symlink.
-- `audio/` — sonidos de alarmas y notificaciones, también sin symlink (se leen de `~/GiGiShell/audio`): un `sound-name` se resuelve **primero** contra esta carpeta y solo si falta se delega en el tema de sonidos del sistema, que sin `sound-theme-freedesktop` instalado deja la alarma muda sin dar ningún error. Ver `audio/README.md`.
-- `bin/link.sh` (gestor de symlinks), `bin/preflight.sh`, `install.sh` (bootstrap de una máquina nueva) y `docs/` (specs, planes y guías).
-- `eventd/` — daemon Rust `gigishell-eventd`: el monitor de eventos de seguridad (journal, archivos críticos, unidades, SMART y Descargas); lo lanza el autostart de Hyprland. Ver `eventd/CLAUDE.md` y `docs/rust-migracion.md`.
-- `almacenamiento/` — binario Rust `gigishell-almacenamiento`: análisis y limpieza de Ajustes > Almacenamiento; lo llaman AGS (`ags/servicios/disco/`) y `hypr/scripts/limpieza-arranque.sh`. Ver `almacenamiento/CLAUDE.md`.
-- `vista-escritorio/` — binario Rust `gigishell-vista-escritorio`: la miniatura en vivo de un escritorio de la barra y el menú de SUPER+Tab, incluidos los ocultos; solo existe mientras se ven y, si no da imagen (p. ej. Hyprland sin el protocolo), la barra enseña la etiqueta del escritorio. Ver `vista-escritorio/CLAUDE.md`.
-- `transicion-fondo/` — binario Rust `gigishell-transicion-fondo`: las transiciones «contagio» y «perfil» al cambiar de fondo, también al arrancar; lo lanza `hypr/scripts/wallpaper.sh` y, si falla o si Ajustes > Wallpapers lo apaga (siempre o en modo ahorro), awww cambia con un fundido. Ver `transicion-fondo/CLAUDE.md`.
-- `notif-respaldo/` — binario Rust `gigishell-notif-respaldo`: con AGS caído, el bus lo arranca por **activación D-Bus** al llegar una notificación y la guarda en `~/.config/gigishell/notif-pendientes.json`; sale en cuanto aparece `io.Astal.ags`, y AGS mete lo guardado en el panel (sin popup ni sonido) por la misma ingesta. Con AGS vivo no corre. Ver `notif-respaldo/CLAUDE.md`.
-- `guardian/` — daemon Rust root `gigishell-guardian`, la **protección de archivos** (BPF LSM + fanotify); se instala **apagado** y su política vive en `/var/lib/gigishell-guardian/`, no en `~/.config`. Ver `guardian/CLAUDE.md`.
-- `system/` — ficheros para `/etc` y `/usr/local/bin` que **no** se symlinkean: se instalan con `sudo`. Ver `system/CLAUDE.md`; la plantilla de SDDM y su tema, en `system/sddm/CLAUDE.md`; la hibernación, en `system/hibernacion/CLAUDE.md`.
+Directorios de apoyo (el resto, en el mapa de arriba):
 
-`mime/`, `qt6ct/`, `menus/`, `kdeglobals`, `mimeapps.list` en la raíz no son un componente
-propio: son fragmentos sueltos de integración de escritorio (tema Qt, asociación de apps, menú
-XDG, tipos MIME) sin relación funcional entre sí. Cada uno vive en la raíz porque **espeja la
-ruta relativa a `~/.config` (o `~/.local/share/mime`) de su destino**, tal como se ve en el mapeo
-de `bin/link.sh` — agruparlos en una carpeta temática rompería esa correspondencia 1:1.
+- `Wallpapers/`: lo usa directamente `wallpaper.sh`, sin symlink.
+- `system/`: ficheros para `/etc` y `/usr/local/bin` que **no** se enlazan; se instalan con `sudo`.
 
-**`kdeglobals` y `mimeapps.list` ya NO se enlazan a `~/.config`**: son **bases** que se instalan
-(copia con sudo, paso de ficheros de sistema de `install.sh`) en `/etc/xdg/`, y `~/.config/kdeglobals`
-y `~/.config/mimeapps.list` quedan como ficheros **locales** del usuario, fuera de git. Enlazados,
-cualquier app que guardara un ajuste (Dolphin > Preferencias, «Abrir con», Firefox como
-predeterminado, `xdg-mime default`) escribía **dentro del repo**. KConfig y la especificación de
-mimeapps hacen cascada sobre `XDG_CONFIG_DIRS`, así que la base sigue valiendo para todo lo que el
-usuario no haya cambiado. Consecuencia: **editar esos dos ficheros en el repo no surte efecto hasta
-reinstalarlos** (`sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`); `link.sh` y `preflight.sh`
-avisan cuando difieren. Por qué `/etc/xdg` y no una ruta de `$HOME`: en la sección "Bases de
-escritorio" de `bin/link.sh`.
+`mime/`, `qt6ct/`, `menus/`, `kdeglobals` y `mimeapps.list` están en la raíz porque espejan la ruta relativa a `~/.config` (o `~/.local/share/mime`) de su destino, según el mapeo de `bin/link.sh`. No los agrupes en una carpeta.
 
-`power-save/config.json` y `orion/favorites.json` viven directamente en `~/.config/power-save/` y
-`~/.local/share/orion/`, sin symlink de por medio, junto con el resto de datos de runtime (ver la
-sección siguiente): dentro del árbol que gestiona git, un `git clean`, un reset del checkout bare o
-restaurar un backup del repo se los llevaría por delante. `bin/link.sh` migra automáticamente
-cualquier instalación que todavía tenga el esquema viejo (`GiGiShell/cache/power-save/` y
-`GiGiShell/state/orion/`).
+**`kdeglobals` y `mimeapps.list` no se enlazan a `~/.config`**: son bases que se copian a `/etc/xdg/` (paso de sistema de `install.sh`); los de `~/.config` son locales del usuario, fuera de git. Así, las apps que guardan ajustes (Dolphin, «Abrir con», `xdg-mime default`) no escriben dentro del repo. **Editarlos en el repo no surte efecto hasta reinstalarlos**: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`. `link.sh` y `preflight.sh` avisan cuando difieren; el motivo de `/etc/xdg`, en la sección «Bases de escritorio» de `bin/link.sh`.
 
-## Git caveat
+`power-save/config.json` y `orion/favorites.json` viven en `~/.config/power-save/` y `~/.local/share/orion/`, sin symlink: dentro del árbol de git, un `git clean` o un reset los borraría.
 
-There is no `.git` here — **git commands run from `~/GiGiShell` fail.** GiGiShell is
-a subtree of a separate *bare* repo at **`~/.gigishell`** (named so it doesn't collide with a user's
-own dotfiles bare repo), operated via the alias `gigishell`
-(`git --git-dir=~/.gigishell --work-tree="$HOME"`, defined in the shared bash/zsh/fish config; see
-`install.sh`). For `status`/`log`/`blame` use the explicit form
-`git --git-dir=$HOME/.gigishell --work-tree=$HOME … -- GiGiShell`: the alias may not exist in a
-non-interactive shell.
-`install.sh`, `link.sh` and `preflight.sh` still carry a fallback for a legacy `~/.dotfiles`, and it
-must stay gated: they use it **only if it is unmistakably ours** (bare, `origin` pointing at
-`github.com/mglourido/gigi-shell`, and `GiGiShell/install.sh` in HEAD) — never loosen it, because
-they write `core.hooksPath` and run `checkout` on whatever repo they pick. A personal bare that
-merely contains GiGiShell (other remote) is left alone.
+## Git
 
-**`~/.config/dolphinrc` está marcado `skip-worktree` a propósito.** Es una plantilla que versiona el
-shell, pero Dolphin lo reescribe cada vez que se usa (p. ej. reordena `[PreviewSettings] Plugins`),
-así que aparecía siempre en `git status` y solo gastaba contexto en las sesiones. Mientras esté
-marcado, git ignora sus cambios locales: **no sale en `status`, `diff` ni `add -A`**. Si cambias a
-propósito la plantilla (o si `git status` ya no lo oculta, p. ej. tras un `checkout`/`reset` o en
-una máquina nueva), súbelo a mano:
+`~/GiGiShell` **no tiene `.git`**: los comandos git fallan desde ahí. GiGiShell es un subtree de un *bare repo* en **`~/.gigishell`**. Se opera con el alias `gigishell`, es decir `git --git-dir=~/.gigishell --work-tree="$HOME"`. Está definido en la config compartida de bash/zsh/fish (ver `install.sh`).
+
+En shells no interactivos el alias puede no existir. Para `status`/`log`/`blame` usa la forma explícita:
+
+```sh
+git --git-dir=$HOME/.gigishell --work-tree=$HOME … -- GiGiShell
+```
+
+### `~/.config/dolphinrc` (`skip-worktree`)
+
+El archivo existe en el repo, pero **no se rastrea de forma automática**: está marcado `skip-worktree` a propósito. Dolphin lo reescribe en cada uso (p. ej. reordena `[PreviewSettings] Plugins`) y además guarda estado del usuario (pestañas, vista…), así que aparecería siempre en `git status`. Mientras esté marcado, git ignora sus cambios locales (no sale en `status`, `diff` ni `add -A`), y solo se sube cuando tú lo añades a mano:
 
 ```sh
 G="git --git-dir=$HOME/.gigishell --work-tree=$HOME"
@@ -117,7 +74,9 @@ $G add .config/dolphinrc                               # (y commit)
 $G update-index --skip-worktree .config/dolphinrc      # volver a ocultarlo
 ```
 
-La marca vive en el índice local del bare repo, no en el repo: hay que repetirla en cada máquina.
+La marca vive en el índice local del bare repo, no en el repo, así que hay que repetirla en cada máquina (también si `git status` deja de ocultarlo tras un `checkout`/`reset`).
+
+**Lo que de verdad garantiza el perfil de Dolphin es `bin/configurar-dolphin.sh`, no el archivo versionado.** Fija con `kwriteconfig6` solo las claves que importan (miniaturizadores, `RememberOpenedTabs`, `ShowToolTips`, `BrowseThroughArchives`, `DynamicView`) y deja el resto como esté. `aplicar` es idempotente y lo ejecuta `install.sh` (paso 4); `--check` lo usa `bin/preflight.sh`. Para cambiar el perfil, edita el script (la lista de claves y su `--check`); la copia versionada de `dolphinrc` es solo una instantánea que subes cuando quieras.
 
 ## Symlinks: install / repair / verify
 
