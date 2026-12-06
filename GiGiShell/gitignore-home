@@ -1,3 +1,9 @@
+# Reglas de ignore del repo bare, que se aplican a TODO $HOME (su work-tree).
+#
+# Viven aquí y no en ~/.gitignore para no dejar ficheros sueltos en la raíz del usuario:
+# `core.excludesFile` apunta a este archivo (lo fija install.sh y lo repara bin/link.sh).
+# Las rutas con barra son relativas a $HOME. Las de GiGiShell/ van en GiGiShell/.gitignore.
+
 # Seguridad, por si se cuelan archivos no deseados (sin querer o vía malware):
 # un repo de dotfiles no debería tener binarios, paquetes ni ejecutables. Si de
 # verdad hace falta versionar uno, se fuerza a propósito con `git add -f`.
@@ -57,7 +63,7 @@ core
 #
 # El work-tree de este repo bare ES $HOME, asi que un `add -A` distraido publica
 # lo que haya. `~/.git-credentials` es el caso peligroso: lo escribe el helper
-# `store` de git (ver [credential] en .gitconfig) y contiene el TOKEN de GitHub en
+# `store` de git (ver [credential] en ~/.gitconfig) y contiene el TOKEN de GitHub en
 # texto plano. No estaba cubierto por ninguna regla: la seccion de arriba filtra
 # por EXTENSION (.exe, .deb, .iso) y este fichero no tiene ninguna.
 .git-credentials
@@ -113,3 +119,15 @@ id_ed25519
 # base.js y profiles/*.js sí se versionan; cada máquina decide cuál activa.
 .config/firefox/active-profile.js
 .config/firefox/user.js
+
+# --- Ficheros personales de la raíz de $HOME ---
+#
+# No se versionan: llevan datos del usuario (~/.gitconfig: nombre, email y helpers de
+# credenciales) o los crea cada equipo (~/.zshenv, lo genera bin/shell-local.sh). Versionarlos
+# los habría copiado a la raíz de quien instala el shell, pisando los suyos.
+/.gitconfig
+/.zshenv
+
+# Ignore global de git que antes aplicaba por defecto (~/.config/git/ignore): con
+# core.excludesFile fijado deja de leerse en este repo, así que se repite aquí.
+**/.claude/settings.local.json

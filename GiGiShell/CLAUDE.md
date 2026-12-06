@@ -149,7 +149,8 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   pre-push rechaza los que acaben rastreados). **Excepciones, que sí se versionan:** los tests de Rust
   (dentro de su crate), los scripts `.sh` y `hypr/scripts/*.test.py`. `.gitignore` y
   `verify-files.sh` ya los admiten, y sirven además para pruebas de rendimiento.
-- Cada subárbol declara sus exclusiones en su propio `.gitignore`; si `~/.gitignore` ya cubre una
+- Cada subárbol declara sus exclusiones en su propio `.gitignore`; si `GiGiShell/gitignore-home`
+  (las reglas de `$HOME`, cargadas con `core.excludesFile`; ya no hay `~/.gitignore`) cubre una
   regla, no se repite. Al tocarlas, revisa `bin/preflight.sh` (no puede exigir un test en su lista
   `required`: un checkout limpio no lo tiene) y `bin/verify-files.sh`. Para saber si una ruta se
   ignora: `git check-ignore -v <ruta>`.

@@ -76,7 +76,7 @@ GiGiShell/bin/aplicacion-profile.sh
 GiGiShell/docs/aplicacion-profiles.md
 ```
 
-Añade a `~/.gitignore` el selector y cualquier archivo compuesto:
+Añade a `GiGiShell/gitignore-home` (las reglas de `$HOME`) el selector y cualquier archivo compuesto:
 
 ```gitignore
 .config/aplicacion/active-profile.conf

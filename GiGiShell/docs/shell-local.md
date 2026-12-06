@@ -12,8 +12,10 @@ versionar. No se compila nada: el fichero local carga el compartido con
 | Zsh   | `~/.config/zsh/gigishell.zshrc`        | `~/.config/zsh/.zshrc`      |
 | Fish  | `~/.config/fish/conf.d/gigishell.fish` | `~/.config/fish/config.fish`, `conf.d/rustup.fish`, `fish_variables` |
 
-`~/.zshenv` (el que fija `ZDOTDIR`) y `~/.config/zsh/functions/*.zsh` siguen
-versionados tal cual: no tienen nada propio de un equipo.
+`~/.config/zsh/functions/*.zsh` sigue versionado tal cual: no tiene nada propio de un equipo.
+`~/.zshenv` (el que fija `ZDOTDIR`) tampoco se versiona, para no dejar ficheros en la raíz del
+repo ni pisar el de quien instala: lo crea `shell-local.sh` si falta (basta con que fije
+`ZDOTDIR`; uno ajeno sin él no se toca sin `--force`).
 
 ## Por qué así y no al revés
 

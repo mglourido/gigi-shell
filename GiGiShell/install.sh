@@ -1006,6 +1006,8 @@ configure_default_shell() {
     # refspec estándar para tener refs/remotes/origin/* y upstreams correctos
     gigishell config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
     gigishell config status.showUntrackedFiles no
+    # Reglas de ignore de $HOME: viven en GiGiShell/ para no ensuciar la raíz del usuario.
+    gigishell config core.excludesFile "$GIGISHELL/gitignore-home"
     info "Fetch de origin ..."
     gigishell fetch --prune origin || die "Falló la actualización desde origin. Comprueba la conexión y vuelve a ejecutar el instalador."
 

@@ -23,14 +23,14 @@ aborts if it finds something that shouldn't be tracked.
   `freshclam` hasn't been run) just warns and lets it through — a half-configured
   install isn't a security finding. If `clamscan` isn't on PATH at all, same
   treatment: warn and continue, don't block on its absence.
-- **`.githooks/pre-push`** is the hook itself; it just invokes
+- **`GiGiShell/.githooks/pre-push`** is the hook itself; it just invokes
   `bin/verify-files.sh` with no arguments (checks all of `git ls-files`, not
   just the push diff).
 
 ### How it gets activated (and why you don't need to install it by hand)
 
 Hooks in `.git/hooks/` don't travel with the repo — that's why they're
-versioned under `.githooks/` and activated by pointing `core.hooksPath` there.
+versioned under `GiGiShell/.githooks/` and activated by pointing `core.hooksPath` there.
 That `git config` is local to each clone, so `GiGiShell/bin/link.sh` reapplies it
 every time you run it (it's already the standard step for setting up any new
 machine, see `GiGiShell/docs/SETUP.md` §11) — it's not a separate manual step.
@@ -38,7 +38,7 @@ machine, see `GiGiShell/docs/SETUP.md` §11) — it's not a separate manual step
 If you ever need to do it by hand:
 
 ```sh
-git config core.hooksPath .githooks
+git config core.hooksPath ~/GiGiShell/.githooks
 ```
 
 ### Manual usage

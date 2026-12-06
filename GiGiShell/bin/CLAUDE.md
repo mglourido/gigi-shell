@@ -34,7 +34,7 @@ directorio real: avisa, y `--force` lo respalda en `~/.gigishell-backup-<fecha>`
   reinstalar: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`.
 - **Ficheros de las shells:** los crea `shell-local.sh` (lo invoca `link.sh` con el mismo modo). Ver
   `docs/shell-local.md`.
-- **`core.hooksPath`** se re-aplica hacia `.githooks/`: es configuración local y no viaja en el repo.
+- **`core.hooksPath`** se re-aplica hacia `GiGiShell/.githooks/` y **`core.excludesFile`** hacia `GiGiShell/gitignore-home`: son configuración local y no viajan en el repo. Esas reglas (credenciales, binarios, ficheros locales de las shells) eran un `~/.gitignore`; en la raíz de `$HOME` el repo ya solo rastrea `.github/`, que GitHub exige ahí. `~/.gitconfig` y `~/.zshenv` no se versionan: el primero lleva datos personales y el segundo lo crea `shell-local.sh`.
 
 ### Con `install.sh`
 

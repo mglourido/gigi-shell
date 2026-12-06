@@ -5,6 +5,7 @@
 #
 #   compartida, versionada          local de cada equipo, SIN versionar
 #   ~/.config/bash/bashrc           ~/.bashrc
+#   (sin compartido: fija ZDOTDIR)    ~/.zshenv
 #   ~/.config/zsh/gigishell.zshenv     ~/.config/zsh/.zshenv
 #   ~/.config/zsh/gigishell.zshrc      ~/.config/zsh/.zshrc
 #   ~/.config/fish/conf.d/gigishell.fish  ~/.config/fish/config.fish
@@ -53,6 +54,20 @@ plantilla_bashrc() {
   cabecera "~/.config/bash/bashrc"
   printf '[[ -r "$HOME/.config/bash/bashrc" ]] && . "$HOME/.config/bash/bashrc"\n'
 }
+plantilla_zshenv_raiz() {
+  # Lo único que lee zsh antes de saber dónde está su config: fija ZDOTDIR y delega en él.
+  cat <<'EOF'
+#!/usr/bin/env zsh
+
+XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export ZDOTDIR="${ZDOTDIR:-$XDG_CONFIG_HOME/zsh}"
+
+if ! source "$ZDOTDIR/.zshenv"; then
+    echo "FATAL Error: Could not source $ZDOTDIR/.zshenv"
+    return 1
+fi
+EOF
+}
 plantilla_zshenv() {
   printf '#!/usr/bin/env zsh\n\n'
   cabecera '$ZDOTDIR/gigishell.zshenv'
@@ -80,6 +95,7 @@ EOF
 # "fichero_local::patrón que demuestra que carga el compartido::plantilla"
 LOCALES=(
   "$HOME/.bashrc::.config/bash/bashrc::plantilla_bashrc"
+  "$HOME/.zshenv::ZDOTDIR::plantilla_zshenv_raiz"
   "$HOME/.config/zsh/.zshenv::gigishell.zshenv::plantilla_zshenv"
   "$HOME/.config/zsh/.zshrc::gigishell.zshrc::plantilla_zshrc"
   "$HOME/.config/fish/config.fish::shell-local.md::plantilla_fish"
@@ -96,6 +112,11 @@ escribir() {  # $1 destino, $2 plantilla — atómico
 
 carga_compartida() {  # $1 fichero local, $2 ruta compartida esperada
   local dst="$1" patron="$2"
+  if [[ "$dst" == "$HOME/.zshenv" ]]; then
+    # No carga un compartido: basta con que fije ZDOTDIR, que es lo que lo hace útil.
+    grep -qE '^[[:space:]]*(export[[:space:]]+)?ZDOTDIR=' "$dst"
+    return
+  fi
   if [[ "$dst" == "$HOME/.config/fish/config.fish" ]]; then
     # Fish carga conf.d automáticamente; config.fish no debe hacer source.
     [[ -r "$HOME/.config/fish/conf.d/gigishell.fish" ]]

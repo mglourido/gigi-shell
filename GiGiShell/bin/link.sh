@@ -457,6 +457,24 @@ if ((${#GIT[@]} > 0)) && [[ -d "$GIGISHELL/.githooks" ]]; then
   fi
 fi
 
+# ── Reglas de ignore de $HOME ───────────────────────────────────────────────
+# El work-tree del bare ES $HOME: sus reglas (credenciales, binarios, ficheros locales de las
+# shells) viven en GiGiShell/gitignore-home y core.excludesFile, que es local, apunta allí. Sin
+# esto un `add -A` distraído publicaría ~/.git-credentials.
+if ((${#GIT[@]} > 0)) && [[ -f "$GIGISHELL/gitignore-home" ]]; then
+  excludes_path="$GIGISHELL/gitignore-home"
+  current="$("${GIT[@]}" config --local --get core.excludesFile || true)"
+  if [[ "$current" != "$excludes_path" ]]; then
+    if [[ "$mode" == check ]]; then
+      echo "FALTA  core.excludesFile -> $excludes_path"
+      status=1
+    else
+      "${GIT[@]}" config --local core.excludesFile "$excludes_path"
+      echo "IGNORE  core.excludesFile -> $excludes_path"
+    fi
+  fi
+fi
+
 if [[ "$mode" == force && $LINK_BACKUP_USADO -eq 1 ]]; then
   echo "Respaldos en: $LINK_BACKUP"
 fi

@@ -58,7 +58,7 @@ per-machine variants (Kitty, Firefox) are handled that way instead of just branc
 ## 🔒 Repo-wide security: the pre-push hook
 
 Dotfiles repos are an easy place for a stray binary, installer or macro-laden document to slip in
-— by accident or from a compromised download. This repo ships a `.githooks/pre-push` hook (wired
+— by accident or from a compromised download. This repo ships a `GiGiShell/.githooks/pre-push` hook (wired
 in automatically by `GiGiShell/bin/link.sh` via `core.hooksPath`, so there's no manual setup step) that
 runs `bin/verify-files.sh` on every `git ls-files` before a push:
 
