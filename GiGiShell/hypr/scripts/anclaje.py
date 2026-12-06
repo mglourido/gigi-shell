@@ -207,6 +207,26 @@ def anclaje_activado():
         return True
 
 
+def traer_ventana_unica():
+    """Lee `traerVentanaUnica` de preferences.json (Ajustes > Comportamiento >
+    Ventanas): si un relanzamiento single-instance (la rama `urgent` de
+    `_observe`) trae la ventana existente al escritorio actual.
+
+    Independiente de `anclarVentanasRofi`: el anclaje decide dónde nace una
+    ventana nueva; esto, qué pasa cuando la app no crea ninguna. Mismo modelo de
+    lectura por lanzamiento y mismo fallo seguro: ausente o ilegible = activado,
+    que era el comportamiento fijo antes del ajuste.
+    """
+    ruta = os.path.join(
+        os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+        "gigishell", "preferences.json")
+    try:
+        with open(ruta, "rb") as f:
+            return json.load(f).get("traerVentanaUnica", True) is not False
+    except (OSError, ValueError):
+        return True
+
+
 def limite_mosaico():
     """Lee `maxVentanasEscritorio` (el tope de gigishell/limite-ventanas.lua).
 
@@ -599,6 +619,8 @@ def _observe(sock, before, target_ws, timeout, anclar, before_classes,
 
     # Tope de mosaico: se lee UNA vez por lanzamiento (el proceso vive 15 s).
     limite = limite_mosaico()
+    # Rama `urgent`: se lee aquí, una vez, por lo mismo que el tope.
+    traer = traer_ventana_unica()
 
     fin = time.monotonic() + timeout
     buf = b""
@@ -705,9 +727,12 @@ def _observe(sock, before, target_ws, timeout, anclar, before_classes,
                 # de pedir atención es el último que hiciste, no uno de antes.
                 if (addr in before and app_class is None
                         and not registro.hay_posterior()):
-                    # Relanzamiento single-instance: traer al workspace actual.
-                    cli = client_of(addr)
-                    if cli and cli["workspace"]["id"] != target_ws:
-                        mover_a_workspace(addr, target_ws, follow=True)
-                    dispatch(f"hl.dsp.focus({{window='address:{addr}'}})")
+                    # Relanzamiento single-instance: traer al workspace actual,
+                    # salvo que el usuario lo haya apagado (traerVentanaUnica):
+                    # entonces se deja donde está, solo marcada como urgent.
+                    if traer:
+                        cli = client_of(addr)
+                        if cli and cli["workspace"]["id"] != target_ws:
+                            mover_a_workspace(addr, target_ws, follow=True)
+                        dispatch(f"hl.dsp.focus({{window='address:{addr}'}})")
                     return

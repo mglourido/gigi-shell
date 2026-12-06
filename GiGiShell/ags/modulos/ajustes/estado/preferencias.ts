@@ -301,6 +301,15 @@ export { limpiezaPortapapelesAlIniciar }
 const [anclarVentanasRofi, _setAnclarVentanasRofi] = createState(true)
 export { anclarVentanasRofi }
 
+// Traer la ventana de una app de una sola ventana ya abierta al relanzarla desde
+// Orion o rofi: la rama `urgent` de hypr/scripts/anclaje.py, que la lee en cada
+// lanzamiento (mismo modelo que anclarVentanasRofi: sin pkill ni re-exec).
+// Independiente del anclaje a propósito: uno decide dónde nace una ventana NUEVA,
+// este qué pasa cuando la app no crea ninguna y reutiliza la que ya tenía.
+// Default: activado (era el comportamiento fijo antes de existir el ajuste).
+const [traerVentanaUnica, _setTraerVentanaUnica] = createState(true)
+export { traerVentanaUnica }
+
 // Escáner de apps al iniciar sesión (gigishell/escaner-apps.lua). Vigila 30 s
 // las ventanas que se abren solas (autostart, restauración de sesión) y al terminar
 // salta al escritorio donde hayan quedado. El script NO es un daemon: nace en
@@ -719,6 +728,9 @@ function load() {
     if (typeof saved.anclarVentanasRofi === "boolean") {
       _setAnclarVentanasRofi(saved.anclarVentanasRofi)
     }
+    if (typeof saved.traerVentanaUnica === "boolean") {
+      _setTraerVentanaUnica(saved.traerVentanaUnica)
+    }
     if (typeof saved.escanerAppsInicio === "boolean") {
       _setEscanerAppsInicio(saved.escanerAppsInicio)
     }
@@ -854,6 +866,7 @@ function save() {
       clipboardHistory: clipboardHistoryEnabled.get(),
       limpiezaPortapapelesAlIniciar: limpiezaPortapapelesAlIniciar.get(),
       anclarVentanasRofi: anclarVentanasRofi.get(),
+      traerVentanaUnica: traerVentanaUnica.get(),
       escanerAppsInicio: escanerAppsInicio.get(),
       absorberSuperSinAtajo: absorberSuperSinAtajo.get(),
       opacidadVentanasInactivas: opacidadVentanasInactivas.get(),
@@ -1107,6 +1120,10 @@ export function setLimpiezaPortapapelesAlIniciar(activa: boolean) {
 }
 export function setAnclarVentanasRofi(on: boolean) {
   _setAnclarVentanasRofi(on)
+  save()
+}
+export function setTraerVentanaUnica(on: boolean) {
+  _setTraerVentanaUnica(on)
   save()
 }
 // Sin setter maestro: el script solo corre al iniciar sesión, así que no hay

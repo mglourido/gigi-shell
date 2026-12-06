@@ -25,6 +25,7 @@ import {
   micOsdEnabled, setMicOsdEnabled,
   brightnessOsdEnabled, setBrightnessOsdEnabled,
   anclarVentanasRofi, setAnclarVentanasRofi,
+  traerVentanaUnica, setTraerVentanaUnica,
   seguirVentanaAlMover, setSeguirVentanaAlMover,
   escanerAppsInicio, setEscanerAppsInicio,
   absorberSuperSinAtajo, setAbsorberSuperSinAtajo,
@@ -213,6 +214,7 @@ export default function SeccionComportamiento() {
 
       <TarjetaAjustes titulo={textosPersonalizacion.seccionesNuevas.funcionesShell.ventanas} icono="󰖯">
         <AjusteInterruptor titulo={textosPersonalizacion.ventanas.anclaje.titulo} informacion={textosPersonalizacion.ventanas.anclaje.descripcion} activo={anclarVentanasRofi} alAlternar={() => setAnclarVentanasRofi(!anclarVentanasRofi.get())} />
+        <AjusteInterruptor titulo={textosPersonalizacion.ventanas.traerUnica.titulo} informacion={textosPersonalizacion.ventanas.traerUnica.descripcion} activo={traerVentanaUnica} alAlternar={() => setTraerVentanaUnica(!traerVentanaUnica.get())} />
         <AjusteInterruptor titulo={textosPersonalizacion.ventanas.seguirAlMover.titulo} informacion={textosPersonalizacion.ventanas.seguirAlMover.descripcion} activo={seguirVentanaAlMover} alAlternar={() => setSeguirVentanaAlMover(!seguirVentanaAlMover.get())} />
         <AjusteInterruptor titulo={textosPersonalizacion.ventanas.escanerInicio.titulo} informacion={textosPersonalizacion.ventanas.escanerInicio.descripcion} activo={escanerAppsInicio} alAlternar={() => setEscanerAppsInicio(!escanerAppsInicio.get())} />
         <AjusteOpacidadInactivas />

@@ -1408,6 +1408,15 @@ tiene la clave escrita— y no por alcance. Cuando está **desactivado no se pon
 el ajuste significa "que cada ventana aparezca donde yo esté", y fijarla al escritorio de
 lanzamiento sería justo lo que se apagó.
 
+**Ajuste aparte para la rama `urgent`**: `traerVentanaUnica` (mismo `preferences.json`, misma
+tarjeta, **ausente = activado**) decide si un relanzamiento single-instance trae la ventana que ya
+existía. Es independiente de `anclarVentanasRofi` a propósito: el anclaje decide dónde nace una
+ventana **nueva**; este, qué pasa cuando la app **no crea ninguna** y reutiliza la suya. Apagado, la
+ventana se queda donde estaba (marcada urgent) y el observador termina igual. Medido con el ajuste
+encendido, lanzando con `lanzar-anclado.py` desde el escritorio 2: Discord (en el 3) y VS Code (en
+el 4) llegaron al 2. Dolphin **no** entra aquí: abre otra ventana salvo que ya muestre esa carpeta
+(ver `hypr/scripts/abrir-gestor-archivos.sh`).
+
 **El anclaje CEDE ante el tope de ventanas por escritorio.** Antes de traerse una ventana al
 escritorio de lanzamiento, `_hueco_en()` comprueba que ahí quepa según `maxVentanasEscritorio`
 (mismo recuento que `gigishell/limite-ventanas.lua`: solo mosaico, sin flotantes ni ocultas, sin

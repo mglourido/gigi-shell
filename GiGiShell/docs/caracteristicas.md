@@ -91,6 +91,7 @@ GiGiShell
 │   ├── Reparto inteligente
 │   ├── Tope por escritorio
 │   ├── Anclaje al escritorio de origen
+│   ├── Traer la ventana de una app ya abierta al relanzarla
 │   ├── Escritorio ancla
 │   ├── Steam single-instance
 │   └── Detección de juegos
