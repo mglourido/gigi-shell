@@ -8,7 +8,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 |---|---|---|
 | `ags/` | el shell: arquitectura, estado global, estilos y el índice de sus áreas | `ags/CLAUDE.md`, y de ahí el de cada área (abajo) |
 | `hypr/` | config de Hyprland en **Lua** (`hyprland.lua` + `gigishell/*.lua`; un `hyprland.conf` se ignora), hypridle/hyprlock, scripts, perfiles de GPU y sus trampas | `hypr/CLAUDE.md` (obligatorio antes de tocar un `.lua`: reglas que no te puedes saltar), `docs/hypr-estructura.md` (orden de carga, qué script se dispara desde dónde), `docs/hyprland-modulos.md` (el porqué de cada módulo; una sección por script), `docs/hyprland-lua-migracion.md` |
-| `inicializador/` | Arranque de la sesión: `init.sh` repone brillo, wifi, bluetooth y volumen desde los JSON que escribe AGS, y lanza las apps de inicio, repartido en varios scripts | `inicializador/CLAUDE.md` |
+| `inicializador/` | Arranque de la sesión: repone el estado del hardware y lanza las apps de inicio, repartido en varios scripts | `inicializador/CLAUDE.md` (lista qué hace cada script) |
 | `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara, sudoers, polkit…) | `system/CLAUDE.md` |
 | `system/sddm/` | pantalla de login (greeter de SDDM): plantilla y tema | `system/sddm/CLAUDE.md`, `system/sddm/tema/README.md` |
 | `system/hibernacion/` | hibernación (suspend-to-disk): helper que la lanza y preparación de lo que necesita (swap, `resume=` en el kernel, initramfs…). Un solo tiempo en la UI pero dos mecanismos debajo: léelo también antes de tocar `ags/servicios/energia/hibernacion.ts` o el listener `hibernate` de `hypridle.conf` | `system/hibernacion/CLAUDE.md`, sección de hibernación de `docs/hyprland-modulos.md` |
@@ -114,7 +114,7 @@ Antes de añadir o modificar la configuración `laptop`/`desktop` de una aplicac
 - la integración con el instalador y con `preflight`,
 - las pruebas de instalación limpia.
 
-Usa las implementaciones de Kitty y Firefox como referencia. La regla también aplica si solo tocas `install.sh`, `bin/preflight.sh`, reglas de ignore o la documentación de perfiles. No crees un mecanismo de perfiles independiente, salvo que las limitaciones de la aplicación estén documentadas en ese fichero.
+Usa las implementaciones de Kitty ([`docs/kitty-profiles.md`](docs/kitty-profiles.md), selector `bin/kitty-profile.sh`) y Firefox ([`docs/firefox-profiles.md`](docs/firefox-profiles.md), `bin/firefox-profile.sh`) como referencia; el perfil activo es siempre local e ignorado por Git, y estas apps no las gestiona `bin/link.sh` sino su propio selector. La regla también aplica si solo tocas `install.sh`, `bin/preflight.sh`, reglas de ignore o la documentación de perfiles. No crees un mecanismo de perfiles independiente, salvo que las limitaciones de la aplicación estén documentadas en ese fichero.
 
 ## Cómo trabajar aquí
 
@@ -192,11 +192,17 @@ pida quitarlos. El helper `utilidades/tooltipSiCortado.ts` (tooltip solo si el t
 elipsis) sirve para esos casos pedidos, no autoriza a añadirlos.
 
 **Control de versiones.**
-- Los archivos nuevos hay que prepararlos con `gigishell add` (ver «Git caveat»): uno sin rastrear
+- Los archivos nuevos hay que prepararlos con `gigishell add` (ver «Git»): uno sin rastrear
   no se sube. Eso no incluye temporales, cachés ni artefactos generados.
-- Los archivos de pruebas (`*.test.*`, `*.spec.*` y los demás patrones de `.gitignore`) se quedan
-  solo en local aunque formen parte de la validación. No uses `git add -f`: el hook de pre-push los
-  rechaza.
+- Los tests son desarrollo momentáneo: los archivos de pruebas (`*.test.*`, `*.spec.*` y los demás
+  patrones de `.gitignore`) se quedan solo en local aunque formen parte de la validación. Se
+  versionan solo los binarios `*.test.rs` y los scripts `.sh`. No uses `git add -f`: el hook de
+  pre-push los rechaza.
+- Cada subárbol declara sus exclusiones en su propio `.gitignore`; si una regla de `~/.gitignore` ya
+  lo cubre, no se repite. Al tocar estas reglas, revisa también `bin/preflight.sh` (no puede exigir
+  un test en su lista `required`: un checkout limpio no lo tiene) y `bin/verify-files.sh` (pre-push,
+  rechaza el push si algún test acaba rastreado). Para saber si una ruta se ignora:
+  `git check-ignore -v <ruta>`.
 - Commits: resúmenes cortos y acotados en español, imperativos o descriptivos. Un pull request
   describe los cambios visibles para el usuario, lista los comandos ejecutados, anota la
   verificación manual en AGS/Hyprland e incluye capturas o grabaciones si cambia la interfaz.
@@ -251,18 +257,3 @@ antiguo `~/.config/ags/calendar-events.json` una sola vez y **borra el original*
 significa que no se pierde nada, no que se deje una copia dentro de git. El orden es escribir el
 destino y solo entonces borrar el origen. Las alarmas se persisten; el temporizador y el cronómetro
 son de sesión.
-
-## Tests y gitignore
-
-- Los tests son desarrollo momentáneo y no se versionan, salvo los binarios `*.test.rs` y los scripts `.sh`. El resto se queda en local.
-- Cada subárbol declara sus exclusiones en su propio `.gitignore`. Si una regla de `~/.gitignore` ya lo cubre, no se repite.
-- Al tocar estas reglas hay que actualizar también:
-  - `bin/preflight.sh`: no puede exigir un test en su lista `required`, porque un checkout limpio no lo tiene. Tiene una guardia con `git check-ignore`.
-  - `bin/verify-files.sh` (pre-push): rechaza el push si algún test acaba rastreado.
-- Para comprobar si una ruta se ignora: `git check-ignore -v <ruta>`.
-
-## Kitty
-
-- Los cinco archivos de `~/.config/kitty/` pertenecen al repo bare de dotfiles. No los gestiona `GiGiShell/bin/link.sh`.
-- `active-profile.conf` es un symlink local, ignorado por Git, que apunta a `profiles/laptop.conf` o `profiles/desktop.conf`. Así dos equipos usan la misma rama sin pisarse el perfil.
-- Tema, fuente, pestañas y atajos son comunes. Solo lo que afecta al consumo y a la latencia va en los perfiles.

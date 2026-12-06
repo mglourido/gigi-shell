@@ -1,7 +1,7 @@
 # .gitignore de GiGiShell/
 #
 # Único sitio de exclusiones de este subárbol. Lo que ya cubra ~/.gitignore no se repite aquí
-# Detalles y motivos: CLAUDE.md (sección "Tests y gitignore")
+# Detalles y motivos: CLAUDE.md (sección "Cómo trabajar aquí", apartado «Control de versiones»)
 #
 # OJO: git NO admite comentarios al final de línea. Un `# nota` tras un patrón pasa
 # a formar parte del patrón y la regla deja de casar con nada, sin dar error
