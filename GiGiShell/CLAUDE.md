@@ -304,51 +304,7 @@ hiciera falta consultarlos). Los `.conf` que **siguen** en `hypr/` son de **otro
 `hypr/`): [`docs/hyprland-lua-migracion.md`](docs/hyprland-lua-migracion.md).** Resumen de lo
 imprescindible para no romper la sesión:
 
-- Un error de Lua deja la sesión **sin atajos** salvo `SUPER + Q` (abre 
-test_*
-*_test.*
-*.spec*
-*.test*
-!*.test.rs
-
-# --- Generado: se rehace solo, versionarlo solo crea conflictos ---
-
-# source-map de depuración de style.scss
-ags/estilos/out.css.map
-# stubs de tipos GObject (`ags types`)
-ags/@girs/
-# ajustes de editor, por máquina
-ags/.vscode/
-# bytecode de los scripts Python de hypr/scripts
-__pycache__/
-# boot-healthcheck y demás registros de sesión
-hypr/logs/
-# compilación de cargo de los daemons Rust: va a ~/.cache/gigishell/cargo/<crate>
-# (lo fija <crate>/.cargo/config.toml); estas reglas quedan por si alguien compila
-# con --target-dir o CARGO_TARGET_DIR apuntando al sitio de antes
-eventd/target/
-# ídem para guardian: incluye además vmlinux.h y el .skel.rs generados en OUT_DIR,
-# que son de esta máquina/kernel — build.rs los regenera desde BTF en cada checkout
-guardian/target/
-almacenamiento/target/
-vista-escritorio/target/
-transicion-fondo/target/
-
-# Planes y especificaciones generados durante el trabajo; se conservan solo localmente
-docs/superpowers/
-docs/specs/
-# Symlink local al perfil de kitty activo; cada máquina tiene el suyo
-.config/kitty/active-profile.conf
-
-# scripts de inspección y pruebas de usar y tirar
-ags/scratch/
-# copias de seguridad de editores
-*.save
-
-# Restos del CSS compilado de AGS (ahora vive en ~/.cache/gigishell/out.css)
-# queda un resto en un checkout que aún no ha pasado por compilar-css.sh (que lo borra)
-ags/estilos/out.css
-). Cada módulo se
+- Un error de Lua deja la sesión **sin atajos** salvo `SUPER + Q` (abre kitty). Cada módulo se
   carga con `util.carga` (require + pcall) para que uno roto no tumbe el resto. Si un arranque sale
   mal: TTY (`Ctrl+Alt+F2`) y `gigishell checkout -- GiGiShell/hypr`.
 - **`hyprctl keyword` YA NO EXISTE** → `hyprctl eval 'hl.config({...})'`.
