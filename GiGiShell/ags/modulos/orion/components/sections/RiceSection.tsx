@@ -195,12 +195,21 @@ export function RiceSection() {
       const overlay = new Gtk.Overlay()
       overlay.set_child(viewport)
 
-      if (e.tipo === "grupo") {
-        const insignia = etiqueta(`◆ ${variantesDe(e.grupo).length}`, ["rice-badge"])
-        insignia.set_halign(Gtk.Align.END)
-        insignia.set_valign(Gtk.Align.START)
-        overlay.add_overlay(insignia)
+      // Esquina superior derecha: el icono de apagado (solo si el fondo no entra en el sorteo
+      // ahora; el CSS lo oculta al apuntar la miniatura) y, en los grupos, el contador de
+      // versiones. Van en una misma caja para que no se pisen.
+      if (!e.activo || e.tipo === "grupo") {
+        const esquina = new Gtk.Box({ cssClasses: ["rice-esquina"], halign: Gtk.Align.END, valign: Gtk.Align.START })
+        if (!e.activo) {
+          esquina.append(new Gtk.Image({ iconName: "system-shutdown-symbolic", pixelSize: 11, cssClasses: ["rice-apagado"] }))
+        }
+        if (e.tipo === "grupo") {
+          esquina.append(etiqueta(`◆ ${variantesDe(e.grupo).length}`, ["rice-badge"]))
+        }
+        overlay.add_overlay(esquina)
+      }
 
+      if (e.tipo === "grupo") {
         const nombre = etiqueta(e.grupo.nombre, ["rice-badge", "nombre"])
         nombre.set_halign(Gtk.Align.START)
         nombre.set_valign(Gtk.Align.END)

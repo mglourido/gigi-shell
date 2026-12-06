@@ -772,10 +772,10 @@ popover.background {
 .rp-eyebrow {
   padding: 14px 13px 0;
   font-family: $j-font-mono;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.55px;
-  color: $j-text-muted;
+  color: rgba(226, 226, 226, 0.85);
 }
 
 .rp-header {
@@ -783,15 +783,15 @@ popover.background {
 }
 
 .rp-app-icon-wrap {
-  min-width: 25px;
-  min-height: 25px;
+  min-width: 32px;
+  min-height: 32px;
   background: transparent;
   border: none;
 }
 
 .rp-app-icon {
   color: $j-text-primary;
-  -gtk-icon-size: 21px;
+  -gtk-icon-size: 30px;
 }
 
 .rp-app-name {
@@ -811,10 +811,15 @@ popover.background {
   border: none;
   background: transparent;
 
+  // Hover con una sombra pequeña, pegada y suave (1 px, sin desenfoque grande): la de
+  // `hover-con-profundidad` (5 px de desplazamiento y 14 de desenfoque) se extendía sobre las
+  // filas vecinas del menú. Con esto basta para que la fila se vea elevada.
   &:hover {
-    @include hover-con-profundidad;
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
 
-    .rp-action-ico {
+    .rp-action-ico,
+    .rp-action-label {
       color: $j-text-primary;
     }
   }
@@ -823,7 +828,7 @@ popover.background {
     background: $j-bg-item-active;
     box-shadow:
       inset 0 0 0 1px $j-border-active,
-      0 5px 14px c.acento(0.14);
+      0 2px 4px c.acento(0.14);
 
     .rp-action-ico,
     .rp-action-label {
@@ -858,11 +863,12 @@ popover.background {
 
 // Acción sin vuelta atrás (desinstalar). En reposo se comporta como el resto:
 // teñirla siempre de rojo convertiría el panel en una alarma permanente y, a
-// fuerza de verla, dejaría de significar nada. El color entra al apuntarla.
+// fuerza de verla, dejaría de significar nada. El color entra al apuntarla, con el mismo diseño
+// de hover que el resto de acciones (velo y sombra pequeña, sin aro) en rojo.
 .orion-panel .rp-action.destructiva {
   &:hover {
     background: rgba($j-accent-red, 0.12);
-    box-shadow: inset 0 0 0 1px rgba($j-accent-red, 0.3);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
 
     .rp-action-ico,
     .rp-action-label { color: $j-accent-red; }
@@ -872,7 +878,7 @@ popover.background {
     background: rgba($j-accent-red, 0.14);
     box-shadow:
       inset 0 0 0 1px rgba($j-accent-red, 0.42),
-      0 5px 14px rgba($j-accent-red, 0.14);
+      0 2px 4px rgba($j-accent-red, 0.14);
 
     .rp-action-ico,
     .rp-action-label { color: $j-accent-red; }
@@ -901,7 +907,7 @@ popover.background {
 }
 
 .apps-cats-scroll {
-  padding: 9px 12px 7px;
+  padding: 4px 12px 3px;
   min-height: 36px;
 }
 
@@ -913,7 +919,7 @@ popover.background {
   // Fondo visible en reposo (antes era el mismo del panel y el botón no se distinguía) y texto
   // claro. Opaco a propósito: tapa el blur de la lámina. Los fondos globales más claros
   // ("grafito", "gris") repiten estos estados sobre su propio color en `orion-fondo-shell`.
-  background: fondo-control-opaco(rgba(255, 255, 255, 0.06));
+  background: fondo-control-opaco(rgba(255, 255, 255, 0.03));
   border: none;
   border-radius: 6px;
   color: rgba(226, 226, 226, 0.82);
@@ -956,7 +962,7 @@ popover.background {
 }
 
 .Orion .apps-mode-toggle {
-  background: fondo-control-opaco(rgba(255, 255, 255, 0.06));
+  background: fondo-control-opaco(rgba(255, 255, 255, 0.03));
   border-radius: 6px;
   transition: background 100ms ease;
 
@@ -986,12 +992,14 @@ popover.background {
     border-color: rgba(255, 255, 255, 0.1);
   }
 
+  // Brillo de acento fino y discreto (1 px y 4 de desenfoque, 12 %): un detalle, no un foco. El
+  // de 5 px y 14 se dispersaba por las entradas vecinas.
   &.seleccionado {
     background: $j-bg-item-active;
     border-color: $j-border-active;
     box-shadow:
       inset 0 -1px rgba(0, 0, 0, 0.12),
-      0 5px 14px c.acento(0.14);
+      0 1px 4px c.acento(0.12);
   }
 
   &:active { background: c.acento-sobre($j-bg-shell-opaco, 0.1); }
@@ -1044,7 +1052,7 @@ popover.background {
     border-color: $j-border-active;
     box-shadow:
       inset 0 -1px rgba(0, 0, 0, 0.12),
-      0 5px 14px c.acento(0.14);
+      0 1px 4px c.acento(0.12);
   }
 }
 
@@ -1147,7 +1155,7 @@ popover.background {
 
 .rice-thumb {
   padding: 0;
-  border-radius: $j-radius-md;
+  border-radius: $j-radius-sm;
   border: 0;
   background: transparent;
   min-width: 168px;
@@ -1158,9 +1166,12 @@ popover.background {
     border-color 140ms ease,
     box-shadow 140ms ease;
 
+  // Hover solo con una sombra pequeña, sin borde, sin zoom extra de la imagen (se queda en 1.02)
+  // y sin mover la miniatura. La sombra de 6 px y 16 de desenfoque que había antes dejaba un halo
+  // oscuro que tapaba las vecinas. Sin el mixin de profundidad: el fondo y el borde que pone
+  // quedan debajo de la imagen y no se ven.
   &:hover {
-    @include hover-con-profundidad;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
   }
 
   &:active {
@@ -1174,7 +1185,7 @@ popover.background {
   &.wp-current:hover {
     box-shadow:
       0 0 0 2px c.acento(),
-      0 6px 16px rgba(0, 0, 0, 0.28);
+      0 4px 8px rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -1190,7 +1201,7 @@ popover.background {
 .rice-thumb-viewport,
 .rice-thumb-img,
 .rice-thumb-placeholder {
-  border-radius: $j-radius-md;
+  border-radius: $j-radius-sm;
 }
 
 .rice-thumb-img {
@@ -1218,7 +1229,7 @@ popover.background {
 
     // Mismos estados que en la base, calculados sobre el color de este fondo.
     .apps-cat-btn,
-    .apps-mode-toggle { background: color-mix(in srgb, #fff 6%, #{$bg}); }
+    .apps-mode-toggle { background: color-mix(in srgb, #fff 3%, #{$bg}); }
     .apps-cat-btn:hover:not(.active),
     .apps-mode-toggle:hover { background: color-mix(in srgb, #fff 14%, #{$bg}); }
     .apps-cat-btn.active { background: c.acento-sobre($bg, 0.16); }
@@ -1244,6 +1255,20 @@ popover.background {
 .rice-thumb.es-grupo .rice-thumb-viewport {
   box-shadow: inset 0 0 0 1px c.acento(0.55);
 }
+
+// Icono de apagado de las miniaturas fuera del sorteo: una pastilla como la de `.rice-badge`.
+// Se oculta al apuntar la miniatura (que ya sube su opacidad y enseña el resto de su estado).
+.rice-apagado {
+  margin: 5px 0 5px 5px;
+  padding: 3px;
+  border-radius: $j-radius-xs;
+  background: rgba(0, 0, 0, 0.62);
+  color: $j-text-primary;
+  -gtk-icon-size: 11px;
+  transition: opacity 140ms ease;
+}
+
+.rice-thumb:hover .rice-apagado { opacity: 0; }
 
 .rice-badge {
   margin: 5px;

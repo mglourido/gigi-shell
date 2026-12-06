@@ -244,7 +244,7 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
       cssClasses: ["rp-eyebrow"], halign: Gtk.Align.START,
     })
     inner.append(eyebrow)
-    const headerIcon = crearIconoApp(app.gicon, app.iconName, 22)
+    const headerIcon = crearIconoApp(app.gicon, app.iconName, 30)
     headerIcon.set_css_classes(["rp-app-icon"])
     const iconWrap = new Gtk.Box({ cssClasses: ["rp-app-icon-wrap"], halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER })
     iconWrap.append(headerIcon)
