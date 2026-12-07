@@ -3298,7 +3298,7 @@ excepción. La excepción vive solo en RAM y conserva el umbral y las medidas co
 ### Security monitor (`gigishell-eventd`) + sandboxed launcher (`run-untrusted.sh`)
 
 El **monitor de eventos de seguridad** es el daemon Rust `gigishell-eventd` (crate en `eventd/`,
-plan e historia en [`rust-migracion.md`](rust-migracion.md)). OOM killer is just one of ~16 scanned
+diseño en [`rust-migracion.md`](rust-migracion.md)). OOM killer is just one of ~16 scanned
 event types. Seis monitores en un solo proceso: kernel, sistema, archivos, unidades, SMART y Descargas.
 
 **No se retrasa entero desde `gigishell/autostart.lua` — se escalona por dentro, y la asimetría es el
