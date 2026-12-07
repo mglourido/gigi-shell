@@ -51,8 +51,7 @@ user_pref("gfx.webrender.all", false);
 user_pref("media.hardware-video-decoding.force-enabled", false);
 user_pref("widget.use-xdg-desktop-portal.file-picker", 1);
 
-// Deshace los límites extremos (1200/1800 y 10) del archivo antiguo y usa los
-// valores actuales de Firefox 152.
+// Límites de conexiones: los valores predeterminados de Firefox.
 user_pref("network.http.max-connections", 900);
 user_pref("network.http.max-persistent-connections-per-server", 6);
 user_pref("dom.ipc.processPriorityManager.enabled", true);

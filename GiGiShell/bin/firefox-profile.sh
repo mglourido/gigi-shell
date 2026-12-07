@@ -412,10 +412,6 @@ else
   ln -s "$GENERATED" "$TX_PROFILE_TEMP"
 fi
 
-if [[ -e "$GENERATED" || -L "$GENERATED" ]]; then
-  TX_GENERATED_BACKUP="$(mktemp "$CONFIG_DIR/.user.js.rollback.XXXXXX")"
-fi
-
 if (( crear_perfil )); then
   [[ ! -e "$TX_STORE/profiles.ini" && ! -L "$TX_STORE/profiles.ini" ]] \
     || die "aparecieron metadatos de Firefox en $TX_STORE; cancelo sin sobrescribirlos"
