@@ -129,7 +129,7 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 
 **Estilo y nombres.**
 - Español en los nombres y la documentación orientados al código (variables, funciones,
-  comentarios), salvo que una API, dependencia o interfaz externa exija otro idioma.
+  comentarios), salvo que una API, dependencia o interfaz externa exija otro idioma.EL README.md es en Inglés.
 - `ags/`: TypeScript/TSX con widgets funcionales, imports explícitos de `ags/gtk4` y `gi://...` y
   módulos locales por funcionalidad. Hyprland: `.lua` con nombres descriptivos en minúsculas
   (`hypr/gigishell/`). Scripts: `.sh` en kebab-case.
