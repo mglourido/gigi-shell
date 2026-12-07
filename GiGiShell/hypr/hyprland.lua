@@ -4,7 +4,7 @@
 -- existen en el repo — se borraron tras la migración; `git` los conserva si
 -- hiciera falta consultarlos.
 --
--- Los `.conf` que SIGUEN aquí (hypridle, hyprlock, hyprpaper) no son de este
+-- Los `.conf` que SIGUEN aquí (hypridle, hyprlock, hyprtoolkit) no son de este
 -- programa: son binarios `hypr*` aparte, que mantienen hyprlang a propósito.
 --
 -- Estructura: cada bloque vive en gigishell/*.lua y se carga con util.carga()

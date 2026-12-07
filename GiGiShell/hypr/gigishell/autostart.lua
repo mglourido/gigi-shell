@@ -297,7 +297,7 @@ hl.on("hyprland.start", function()
   -- propio script lanza la limpieza automática con `nice -n 19` + `ionice -c 3`,
   -- así que cuando coincide con algo del usuario cede la CPU y el disco en vez
   -- de dar tirones (en un equipo modesto es lo que importa). Sigue siendo el
-  -- último: detrás del healthcheck, de freshclam (t=10) y de eventd (t≤13).
+  -- último: detrás del healthcheck y de freshclam (t=10).
   hl.exec_cmd("sleep 15 && ~/.config/hypr/scripts/limpieza-arranque.sh")
 
   -- (KWallet retirado) Las credenciales de Spotify viven en texto plano en

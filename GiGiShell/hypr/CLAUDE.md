@@ -31,7 +31,7 @@ Puntos que conviene recordar sin abrir el documento:
 - `render.cm_enabled` está deliberadamente **off**: `hyprsunset` posee la CTM de KMS para la luz
   nocturna, y el color management de Hyprland encima lava la imagen.
 - El arranque (`gigishell/autostart.lua`) está **escalonado a propósito** (t=0 lo visible, t=1..3,5
-  eventos, t=4..5,5 sondeos, t=5..10 lo caro, eventd t=9..13 y la autolimpieza t=15: todo en pie
+  eventos, t=4..5,5 sondeos, t=5..10 lo caro y la autolimpieza t=15; eventd sale a t=0 y se escalona por dentro: todo en pie
   a los 15 s, issue #367) — no captures ese detalle sin leer el documento si vas
   a tocar los tiempos.
 - **Nadie llama a `hyprlock` directamente**: los cuatro sitios que bloquean la sesión pasan por
@@ -96,7 +96,7 @@ Puntos que conviene recordar sin abrir el documento:
 Desde Hyprland 0.55 hyprlang está deprecado: **si existe `hyprland.lua`, Hyprland lo carga y no
 mira ningún `hyprland.conf`** (la comprobación es una sola vez al arrancar). El config es
 **`hypr/hyprland.lua`** + los módulos de **`hypr/gigishell/*.lua`**. Los `.conf` que siguen en
-`hypr/` son de **otros programas** (`hypridle`, `hyprlock`, `hyprpaper`), que mantienen hyprlang a
+`hypr/` son de **otros programas** (`hypridle`, `hyprlock`, `hyprtoolkit`), que mantienen hyprlang a
 propósito. Lo que no puedes dar por hecho al tocar un `.lua`:
 
 - Un error de Lua deja la sesión **sin atajos** salvo `SUPER + Q` (abre kitty). Cada módulo se
