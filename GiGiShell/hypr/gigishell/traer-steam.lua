@@ -83,7 +83,7 @@ end
 -- mover una ventana equivocada, sí molestaría de verdad.
 --
 -- OJO al hacer cambios aquí: los callbacks de la API Lua tienen timeout de
--- 100 ms (ver docs/hyprland-lua-migracion.md). Los dispatch son inmediatos; no
+-- 100 ms (ver hypr/CLAUDE.md). Los dispatch son inmediatos; no
 -- metas nada que espere.
 hl.on("window.urgent", function(ventana)
   pcall(function()

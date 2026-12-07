@@ -7,7 +7,7 @@
 # La lista es DATO, no código: la escribe AGS (Ajustes > Apps al inicio) en
 # ~/.config/gigishell/apps-inicio.json y la lee este script. Añadir Spotify al
 # arranque no puede obligar a editar Lua — un error de sintaxis ahí deja la
-# sesión sin atajos salvo SUPER+Q (ver docs/hyprland-lua-migracion.md), que es
+# sesión sin atajos salvo SUPER+Q (ver hypr/CLAUDE.md), que es
 # un precio absurdo por una línea de configuración personal. En autostart.lua
 # queda UNA sola línea, la que llama aquí, y no se vuelve a tocar.
 #

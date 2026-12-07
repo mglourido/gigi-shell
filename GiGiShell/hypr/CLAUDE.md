@@ -2,7 +2,7 @@
 
 Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUDE.md)).
 
-Antes de tocar un `.lua`: lee la sección «El config es LUA» de abajo y [`docs/hyprland-lua-migracion.md`](../docs/hyprland-lua-migracion.md).
+Antes de tocar un `.lua`: lee la sección «El config es LUA» de abajo.
 
 Para el directorio, el orden de carga de módulos y qué script se dispara desde dónde, ver
 [`docs/hypr-estructura.md`](docs/hypr-estructura.md). Para el detalle y el porqué de cada módulo
@@ -94,35 +94,58 @@ Puntos que conviene recordar sin abrir el documento:
 ## El config es LUA
 
 Desde Hyprland 0.55 hyprlang está deprecado: **si existe `hyprland.lua`, Hyprland lo carga y no
-mira ningún `hyprland.conf`**. El config de esta máquina es **`hypr/hyprland.lua`** + los módulos
-de **`hypr/gigishell/*.lua`**. Los `.conf` de hyprlang ya no están en el repo (git los conserva si
-hiciera falta consultarlos). Los `.conf` que **siguen** en `hypr/` son de **otros programas**
-(`hypridle`, `hyprlock`, `hyprpaper`), que mantienen hyprlang a propósito.
-
-**Historia completa, motivo y trampas medidas al portar (léelo antes de tocar cualquier `.lua` bajo
-`hypr/`): [`docs/hyprland-lua-migracion.md`](../docs/hyprland-lua-migracion.md).** Resumen de lo
-imprescindible para no romper la sesión:
+mira ningún `hyprland.conf`** (la comprobación es una sola vez al arrancar). El config es
+**`hypr/hyprland.lua`** + los módulos de **`hypr/gigishell/*.lua`**. Los `.conf` que siguen en
+`hypr/` son de **otros programas** (`hypridle`, `hyprlock`, `hyprpaper`), que mantienen hyprlang a
+propósito. Lo que no puedes dar por hecho al tocar un `.lua`:
 
 - Un error de Lua deja la sesión **sin atajos** salvo `SUPER + Q` (abre kitty). Cada módulo se
-  carga con `util.carga` (require + pcall) para que uno roto no tumbe el resto. Si un arranque sale
-  mal: TTY (`Ctrl+Alt+F2`) y `gigishell checkout -- GiGiShell/hypr`.
-- **`hyprctl keyword` YA NO EXISTE** → `hyprctl eval 'hl.config({...})'`.
+  carga con `util.carga` (require + pcall) para que uno roto avise en pantalla y el resto siga. Si
+  un arranque sale mal: TTY (`Ctrl+Alt+F2`) y `gigishell checkout -- GiGiShell/hypr`.
+  `--verify-config` solo detecta errores de **parseo**, no de ejecución; `bin/preflight.sh` lo pasa
+  sobre `hyprland.lua` y además valida los `util.carga()`, los perfiles de `gigishell/gpu.lua` y las
+  rutas de `gigishell/autostart.lua`.
+- **`hyprctl keyword` no existe** → `hyprctl eval 'hl.config({...})'`.
 - **`hyprctl dispatch` con sintaxis legacy tampoco funciona** → `hyprctl dispatch
-  "hl.dsp.exec_cmd('cmd')"`. Ojo: ninguna de las dos formas falla por código de salida en la sesión
-  equivocada — hay que mirar el stdout, no el rc. Los scripts migrados llevan fallback inline.
+  "hl.dsp.exec_cmd('cmd')"`. Ninguna de las dos formas falla por código de salida en la sesión
+  equivocada (`Invalid dispatcher` sale con rc=0): hay que mirar el stdout (`ok`), no el rc.
 - **Un dispatcher conmutable con argumento de CADENA es un TOGGLE SILENCIOSO.**
   `hl.dsp.dpms('on')` NO enciende: `tableToggleAction()` sale por
-  `if (!lua_istable(...)) return TOGGLE_ACTION_TOGGLE` y tira el `'on'`, respondiendo `ok`.
-  La forma correcta es la TABLA: `hl.dsp.dpms({ action = 'on' })`. Vale para todo
-  `eTogglableAction` (dpms, fullscreen, float, pin, lockgroups…). Costó el bug de la pantalla
-  negra al salir de suspensión — ver la sección de suspensión en
-  [`docs/hyprland-modulos.md`](../docs/hyprland-modulos.md).
-- `hyprctl binds -j` devuelve JSON válido desde Hyprland 0.56.1; en 0.56.0 usa la salida de texto por el fallo de esa versión.
-- Los callbacks tienen **timeout**, y no es el mismo en todos (`LuaCaller.hpp`, 0.57.0): 50 ms en `hl.on`, `hl.timer` y layouts; 100 ms en binds con función. Nada bloqueante dentro.
+  `if (!lua_istable(...)) return TOGGLE_ACTION_TOGGLE` y tira el `'on'`, respondiendo `ok`. La forma
+  correcta es la TABLA: `hl.dsp.dpms({ action = 'on' })`. Vale para todo `eTogglableAction` (dpms,
+  fullscreen, float, pin, lockgroups…). Costó el bug de la pantalla negra al salir de suspensión
+  (ver la sección de suspensión en [`docs/hyprland-modulos.md`](../docs/hyprland-modulos.md)). Como
+  el stdout es `ok` y el rc 0, ni la regla anterior lo detecta: el único síntoma es el estado
+  invertido.
+- **Desde 0.57 los dispatchers rechazan argumentos de más**, como error de runtime en pantalla y solo
+  al ejecutarse: `configerrors` no lo ve si la llamada está dentro de un callback. Admiten 0
+  `bring_to_top`, `drag`, `exit`, `no_op` y `toggle_swallow`.
+- **Los callbacks tienen timeout** (`LuaCaller.hpp`, 0.57.0): 50 ms en `hl.on`, `hl.timer` y layouts;
+  100 ms en binds con función. Nada bloqueante dentro; por eso los `*-monitor.sh` siguen en bash.
+- `hyprctl binds -j` devuelve JSON válido desde 0.56.1; en 0.56.0 usa la salida de texto.
 - **Todo atajo nuevo debe pasar por el envoltorio `bind()`** de `gigishell/keybinds.lua`, no por
-  `hl.bind` directo — si no, no da error, solo deja un bind sordo duplicado (ver
-  `gigishell/nop-binds.lua` en el documento enlazado).
+  `hl.bind` directo: no da error, solo deja un bind sordo duplicado encima (los calcula
+  `gigishell/nop-binds.lua` contra la tabla `usados` que llena el envoltorio). Los `bindm` van
+  **sin opts**: `{ drag = true }` se come el primer arrastre de cada sesión (motivo en la cabecera
+  de `keybinds.lua`).
+- **La sección «Atajos» de Orion parsea `keybinds.lua` y `variables.lua` como texto**
+  (`ags/modulos/orion/data/keybinds.parse.ts`). Un atajo cuyo bind llama a una función de `GiGiShell`
+  necesita su etiqueta en `GIGISHELL_LABELS`, o sale como `GiGiShell: <función>`. El titular de una
+  sección va en UNA sola línea, tras una línea en blanco y sin otro comentario debajo: un bloque de
+  varias líneas no abre grupo y sus atajos se cuelan en la sección anterior sin error. El parser
+  cuenta **combinaciones**, no llamadas a `bind()`: una combinación puede llevar varios binds
+  (`SUPER + clic izquierdo` lleva tres) y gana el primero.
+- Las funciones globales `GiGiShell.*` (`daltonismo`, `toggle_gaps`, `compactar`, `boton_apagado`) las
+  llama AGS con `hyprctl eval 'GiGiShell.daltonismo("...")'`: `eval` comparte el estado Lua del config.
 - AGS **no genera código Lua**: escribe JSON (`display.json`, `devices.json`, `datetime.json` …) y
   el config lo lee con `util.leer_json`. Un JSON ausente o corrupto degrada al valor por defecto sin
-  tumbar la sesión.
-- Sin decodificador JSON nativo en el intérprete embebido: usa el vendorizado `gigishell/json.lua`.
+  tumbar la sesión. No hay decodificador JSON nativo en el intérprete embebido: usa el vendorizado
+  `gigishell/json.lua` (solo lectura).
+- **`size = "60% 60%"` no funciona**: `size` y `move` van al motor de expresiones (muParser), que no
+  tiene `%`. La regla se registra sin error y el tamaño no se aplica. Se escribe
+  `monitor_w*0.6 monitor_h*0.6`.
+- `cursor:no_hardware_cursors = false` se descarta en silencio en 0.56 (queda en auto), por eso
+  `gpu/laptop-hibrida.lua` no la pone.
+- En `hl.dsp.window.move`, «silent» se dice `follow = false` (un `silent = true` se ignora), y el
+  selector por string necesita el prefijo `address:`: un `'0x…'` a secas mueve **la ventana activa**.
+  `hl.get_window("0x…")` devuelve `nil`; el objeto sale de `hl.get_windows()`.

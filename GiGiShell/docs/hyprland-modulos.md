@@ -890,7 +890,7 @@ sola línea a **t=3,5**.
 
 **Por qué la lista no vive en `autostart.lua`.** Añadir una app al inicio no puede obligar a tocar
 Lua: un error de sintaxis ahí deja la sesión **sin atajos salvo `SUPER + Q`** (ver
-[`hyprland-lua-migracion.md`](hyprland-lua-migracion.md)), que es un precio absurdo por una línea de
+[`hypr/CLAUDE.md`](../hypr/CLAUDE.md)), que es un precio absurdo por una línea de
 preferencia personal. En el config queda solo el **momento** en que se abren, que sí es una decisión
 del calendario de arranque; la lista queda fuera, como `display.json` o `devices.json`.
 
