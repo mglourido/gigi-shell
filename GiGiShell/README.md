@@ -14,7 +14,7 @@ repository and is deployed to your `$HOME` with symlinks.
 ![Hyprland](https://img.shields.io/badge/Hyprland-0.57-58e1ff?logo=wayland&logoColor=white)
 ![AGS](https://img.shields.io/badge/AGS-v2%20(Astal)-blueviolet)
 ![Shell](https://img.shields.io/badge/Config-Lua-2c2d72?logo=lua)
-[![License](https://img.shields.io/badge/license-0BSD-lightgrey)](../LICENSE)
+[![License](https://img.shields.io/badge/license-0BSD-lightgrey)](../.github/LICENSE)
 
 ---
 

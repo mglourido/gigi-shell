@@ -42,8 +42,7 @@ Everything is kept out of the root of `$HOME` except what a tool requires to be 
 |---|---|
 | `~/GiGiShell/` | All the code and docs of the desktop. |
 | `~/.gigishell/` | The bare repo (the `.git` directory). |
-| `~/.github/` | This page, the contributor notes and the issue templates. GitHub only reads it from the repo root, which here is `$HOME`. |
-| `~/LICENSE` | The license text, in the root so GitHub shows it in the sidebar. |
+| `~/.github/` | This page, the license, the contributor notes and the issue templates. GitHub only reads it from the repo root, which here is `$HOME`. |
 | `~/.zshenv` | Generated locally, never versioned. Only sets `ZDOTDIR` and hands over to `~/.config/zsh/.zshenv`. |
 | `~/.bashrc` | Generated locally, never versioned. Loads the shared config in `~/.config/bash/bashrc`. |
 | `~/.config/…` | Plain dotfiles (below) and symlinks to the components inside `GiGiShell/`. |
@@ -82,7 +81,7 @@ Details in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
 ## 📄 License
 
-Do whatever you want with this. The code is released under the [0BSD license](../LICENSE): use, copy,
+Do whatever you want with this. The code is released under the [0BSD license](LICENSE): use, copy,
 modify and distribute it for any purpose, with no attribution required and no warranty.
 
 The exception is what isn't mine: the sounds in `GiGiShell/audio/` (CC-BY / CC-BY-SA, credits in
