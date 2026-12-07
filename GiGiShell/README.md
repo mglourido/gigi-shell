@@ -1,282 +1,113 @@
 # GiGiShell
 
-**→ Lista completa de características: [`docs/caracteristicas.md`](docs/caracteristicas.md)**
+**→ Full feature list: [`docs/caracteristicas.md`](docs/caracteristicas.md)**
 
-A personal, daily-driven **Hyprland** desktop for Arch Linux / CachyOS — a full rice built
-from scratch: a custom **AGS v2 (Astal)** shell, a **Lua-native Hyprland config**, a set of small
-**Rust** binaries, and a pile of background daemons that quietly handle security, power, USB safety,
-wallpapers and more so the desktop stays fast, pretty and out of your way.
+A personal, daily-driven **Hyprland** desktop for Arch Linux / CachyOS: a custom **AGS v2 (Astal)**
+shell, a **Lua** Hyprland config, small **Rust** binaries and a set of quiet background daemons
+that handle security, power, USB safety and wallpapers, so the desktop stays fast, pretty and out
+of your way.
 
-This is not a minimal "here's my `hyprland.conf`" rice — it's a whole small **operating layer**
-on top of Hyprland: real services with JSON state, real settings UI, real safety nets. Everything
-lives in this one repository and is deployed to your `$HOME` via symlinks, dotfiles-style.
+It is not a "here's my `hyprland.conf`" rice but a small **operating layer** on top of Hyprland:
+real services with state, a real settings app, real safety nets. Everything lives in this one
+repository and is deployed to your `$HOME` with symlinks.
 
-> Built and maintained for my own machines (one laptop, one desktop). It's opinionated and
-> personal, but designed to be readable, documented, and safe to install on a fresh box.
-
-![Hyprland](https://img.shields.io/badge/Hyprland-0.56-58e1ff?logo=wayland&logoColor=white)
+![Hyprland](https://img.shields.io/badge/Hyprland-0.57-58e1ff?logo=wayland&logoColor=white)
 ![AGS](https://img.shields.io/badge/AGS-v2%20(Astal)-blueviolet)
 ![Shell](https://img.shields.io/badge/Config-Lua-2c2d72?logo=lua)
 [![License](https://img.shields.io/badge/license-0BSD-lightgrey)](../.github/LICENSE)
 
 ---
 
-## ✨ Features
+## ✨ What you get
 
-### The shell (AGS v2 / Astal, TypeScript + JSX for GTK4)
-- Custom **bar** — workspaces (with live desktop icons and drag-aware repositioning), a Spotify
-  widget with an FFT audio-reactive waveform (via `cava`), system tray, resource indicators
-  (battery, RAM, temperature, disk, updates, screencast, USB).
-- **Orion** — a from-scratch application launcher / command palette (à la Rofi, but native to the
-  shell): app search, keybinds browser (parses the *live* Hyprland Lua config, loops and all),
-  calculator, clipboard history, wallpaper themes, favorites.
-- **Settings app** ("Ajustes") — a full native settings surface: Display (resolution/Hz/scale/VRR
-  per monitor), Devices (pointer/cursor theme, input), Personalization (gaps/animations,
-  window-desktop behavior), Power (TLP profile switch, power-save thresholds, Wake Up), Security
-  (ClamAV signature updates, sandboxed launching, per-category monitor toggles), Account (profile
-  photo), Region (date/time/locale), Notifications (rule engine), Calendar & Clock (events, alarms,
-  timer, stopwatch).
-- **Notification center** with a small rule engine (match/rewrite/mute by app, urgency, hint) and
-  a distinct "system" skin for background-script alerts.
-- Spotify and Google Calendar integrations, authenticated once via helper scripts, credentials kept
-  outside the repo.
+### A shell built from scratch
+- A **bar** with live desktop thumbnails, a Spotify widget with an audio-reactive waveform, system
+  tray and resource indicators.
+- **Orion**, a native launcher and command palette: app search, a path explorer, a keybinds browser
+  that reads the *live* Hyprland config, clipboard history, wallpaper themes.
+- A full **Settings app** (display, input, power, security, region, notifications, storage…), a
+  **notification center** with a rule engine, calendar with alarms and timers, OSDs and a power menu.
+- Spotify and Google Calendar integrations, with credentials kept outside the repo.
 
-### The compositor (Hyprland, config fully in **Lua**, hyprlang retired from this repo)
-- Since Hyprland 0.55, hyprlang is deprecated in favor of Lua. This rice fully embraced that:
-  every module (`env`, `monitores`, `input`, `ventanas`, `animaciones`, `reglas`, `keybinds`,
-  `autostart`, …) is Lua, loaded through a small `util.carga()` wrapper so **one broken module
-  can't take down your keybinds** — it logs on-screen and every other module still loads.
-- **Per-machine GPU profiles** (hybrid laptop / desktop NVIDIA / …), selected by a one-line local
-  file, never committed.
-- **Live display/device settings**: the Settings app writes JSON, the Lua config reads it on every
-  reload — no more codegen, no more escaping bugs, no more losing your 240 Hz + 1.25 scale on a
-  stray `hyprctl reload`.
-- **Smart window placement**: new windows get a pre-selected split axis/side based on cursor
-  position and the target window's shape, so opening a 5th terminal doesn't leave you with a
-  120 px sliver. Dragging a window into a tight spot resizes its neighbor just enough instead of
-  crushing it.
-- **Per-desktop window cap** with automatic overflow to the next free desktop, arbitrated against
-  window *anchoring* (apps that launch always land on the desktop you launched them from, even if
-  you've since switched away).
-- **App-open desktop scan**: for the first 30 s of a session, jumps you to wherever your
-  autostart/session-restore windows actually landed.
-- **`SUPER` doesn't leak into apps** — every unbound `SUPER+key` combo is captured as a no-op
-  (generated by a loop, not a hand-maintained 335-line file).
-- Anchor-desktop workspace (go-to/return-to a "home" desktop), gaps/border toggle, colorblind
-  filters, compacting desktop IDs — all exposed as instant keybinds or shell toggles.
+→ How it is built: [`ags/CLAUDE.md`](ags/CLAUDE.md)
 
-### Rust binaries (`eventd/`, `almacenamiento/`, `brillo/`, `notif-respaldo/`, `vista-escritorio/`, `transicion-fondo/`, `guardian/`)
-Everything that is heavy, concurrent or must survive a shell crash is a compiled binary installed to
-`~/.local/bin` (the root guardian goes to `/usr/local/bin`). **Rust is required — there is no shell/TypeScript fallback for any of them.**
-- **`gigishell-eventd`** — the security monitor (see below), one supervised process.
-- **`gigishell-almacenamiento`** — disk analysis and cleanup behind Settings > Storage; the
-  estimate shown is computed by the same planner that deletes.
-- **`gigishell-brillo`** and **`gigishell-notif-respaldo`** — safety nets that work while AGS is
-  down: brightness keys, and notifications saved via D-Bus activation and replayed when AGS returns.
-- **`gigishell-vista-escritorio`** and **`gigishell-transicion-fondo`** — live desktop thumbnails
-  (bar and `SUPER+Tab`) and animated wallpaper transitions; if the transition fails the wallpaper
-  still changes with a plain fade.
-- **`gigishell-guardian`** — optional root file-protection daemon (BPF LSM + fanotify), installed
-  **off**; needs `clang`, `bpftool` and a kernel with BPF LSM.
+### Hyprland, entirely in Lua
+- **One broken module can't take down your keybinds**: it reports on screen and the rest still loads.
+- **Smart window placement**, a **per-desktop window cap** with overflow to the next free desktop,
+  and apps that always open on the desktop you launched them from.
+- **Live settings**: the Settings app writes JSON and the Lua config reads it on every reload, so a
+  `hyprctl reload` never loses your resolution, refresh rate or scale.
+- GPU profiles per machine, colorblind filters, a "home" desktop, and a game detector.
 
-### Background safety & maintenance daemons (`hypr/scripts/`)
-- **Security monitor** (`gigishell-eventd`) — kernel/journal/file watchers for OOM kills, panics, disk I/O errors,
-  hardware errors, unsigned kernel modules, privilege escalations (with a curated allow-list so
-  GameMode doesn't spam you), sudo/SSH auth events, `/etc/passwd`-class file tampering, SMART
-  failures, failed systemd units.
-- **Downloads scanner** — event-driven (inotify, not polling), content-hash deduplicated, flags new
-  executables with a **"launch sandboxed"** action (Firejail + ClamAV pre-scan), and ClamAV-scans
-  every new file, with battery/power-save/gaming-aware pausing.
-- **ClamAV signature management** from the Settings UI — see freshness, update or wipe on demand
-  (plus a button that resets the Downloads scanner cache for a full rescan), and a
-  single "refresh signatures at login" toggle. **No periodic service and no timer of any kind**:
-  signatures are checked once when the session starts and downloaded silently only if they are
-  missing or over a day old, all via a tightly-scoped root helper (no interactive `sudo`, no shell
-  escalation). Mid-session, a scanner that finds no engine offers a one-click fix instead of pulling
-  200 MB behind your back.
-- **USB safety** — a udev rule fixes the real root cause of "my USB copy said done but wasn't"
-  (`vm.dirty_ratio` letting writeback lag behind the progress bar) for removable storage only, plus
-  smart connect/disconnect notifications that de-duplicate composite/hub devices, and safe
-  auto-repair of dirty filesystems at the one moment it's actually safe to do so.
-- **Boot health check** — one pass at login: hardware-aware (only checks what's actually present),
-  battery wear vs. design capacity, previous-boot suspend/hibernate failures, deduplicated kernel
-  errors, silent when everything's fine.
-- **Power management** — adaptive-interval battery/temperature/RAM monitors (near-zero forking on
-  the hot path), a switchable TLP profile (Normal/Power-save) applied via a locked-down root
-  helper, a "gaming gate" that freezes expensive background scans (SMART, updates, unit checks)
-  while a game has focus or the battery is low, and a "Wake Up" feature that vetoes idle
-  suspend/lock/DPMS for a chosen duration without ever touching your saved hypridle timers.
-- **Wallpapers** — time-of-day wallpaper slots (day/evening/night) plus independently-scheduled
-  wallpaper *groups* with their own 24h variant timeline, a single precisely-armed timer (no
-  polling) that also survives suspend/resume via a logind signal.
-- **Screen recording / screenshots** — region/window/monitor/fullscreen, toggle-based recording
-  with proper MP4 finalization, always with system audio.
-- **Clipboard manager** — persistent history survivable across shell restarts, image thumbnails, a
-  Rofi-based picker.
+→ [`docs/hypr-estructura.md`](docs/hypr-estructura.md), [`docs/hyprland-modulos.md`](docs/hyprland-modulos.md), [`docs/deteccion-juegos.md`](docs/deteccion-juegos.md)
 
-### Per-machine application profiles
-- **Kitty** and **Firefox** each auto-detect laptop vs. desktop (battery presence) and apply a
-  tuned profile (low-power vs. responsive), overridable at install time or after.
+### Rust for everything that must not die
+Heavy or concurrent work, and anything that has to survive a shell crash, is a compiled binary: the
+**security monitor**, disk analysis and cleanup, **brightness keys and notifications that keep
+working with AGS down**, live desktop thumbnails, animated wallpaper transitions, and an optional
+root file-protection daemon (BPF LSM).
+
+→ [`docs/rust-migracion.md`](docs/rust-migracion.md)
+
+### Security that stays out of the way
+- Kernel, journal and file watchers for OOM kills, panics, disk errors, privilege escalations,
+  sudo/SSH events, tampering with `/etc` and failing drives.
+- A **Downloads scanner** that is event-driven (no polling), ClamAV-scans every new file and offers
+  to launch new executables **sandboxed** with Firejail.
+- **ClamAV with no timers**: signatures are checked once at login and updated only if missing or old.
+- **USB safety** against copies that "finished" but didn't, plus a **boot health check** that stays
+  silent when everything is fine.
+
+### It adapts to the machine
+- **Laptop or desktop**: Kitty and Firefox pick a low-power or a responsive profile by themselves,
+  and the GPU profile is detected at install time.
+- **Power**: switchable TLP profiles, a "gaming gate" that freezes expensive background scans while a
+  game has focus, and a "Wake Up" mode that keeps the machine awake for a chosen time.
+- **Wallpapers** by time of day, with scheduled groups and animated transitions.
+
+→ [`docs/anadir-perfiles-por-equipo.md`](docs/anadir-perfiles-por-equipo.md), [`docs/suspension-falsa.md`](docs/suspension-falsa.md)
 
 ---
 
-## 📦 Installation
+## 📊 Light on resources
 
-Target: **Arch Linux or CachyOS**. One command, on a fresh machine:
+Almost everything is event-driven (inotify, D-Bus, Hyprland callbacks) instead of polling. A real
+snapshot from the author's daily desktop (12-thread CPU, 16 GB RAM, one 2560×1440 @ 240 Hz display):
+
+| Metric | Value |
+|---|---|
+| Boot to graphical session | **~12 s** userspace (`systemd-analyze`, firmware and kernel excluded) |
+| AGS shell memory (RSS) | **~240 MB** with the bar, Orion, notifications and every service running |
+| Idle CPU with the shell and ~15 background daemons | **< 1–2%** |
+
+Every optional daemon is a switch in Settings, so your numbers depend on what you leave on.
+
+---
+
+## 📦 Install
+
+On Arch Linux or CachyOS, one command on a fresh machine:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell/install.sh | bash
 ```
 
-This will:
+It installs the packages, checks the repo out into `$HOME` (backing up anything in the way), links
+every config, sets up the few `/etc` pieces that need root, builds the Rust binaries (installing
+`rustup` if needed), and picks the right Kitty, Firefox and GPU profile. Running it again updates an
+installed machine.
 
-1. Install every package this rice depends on (Hyprland, AGS/Astal, hyprlock/hypridle,
-   ClamAV, Firejail, TLP, and the full desktop app set) in **one transaction**. When `paru`
-   or `yay` is present it drives the whole list, repo and AUR together — one confirmation,
-   one dependency resolution, and AGS/Astal come as a **binary** from any repo that carries
-   them (`chaotic-aur` does) instead of compiling `libastal-meta` from source.
-2. Clone the bare repo into `~/.gigishell` and check it out into `$HOME` (backing up anything in the way).
-3. Symlink every config into its canonical XDG path (`~/.config/ags`, `~/.config/hypr`, …).
-4. Install the `/etc` fragments that legitimately need root (USB writeback udev rule, `i2c-dev`
-   for DDC/CI brightness, TLP profile switch helper + sudoers rule, ClamAV update helper +
-   sudoers rule, handing the power button over to Hyprland) — and kick off the ~200 MB ClamAV
-   signature download **in the background**, so it overlaps with everything below.
-   Rust is required: if `cargo` is missing the installer sets up `rustup`, then compiles and tests
-   every binary above into `~/.local/bin`. One that fails to build does not stop the install; it is
-   listed in the final summary with what stops working.
-5. Select the right Kitty/Firefox profile for this machine (or force it, see below).
-6. Compile the shell's SCSS, rebuild the Dolphin thumbnail cache.
-7. Enable the services the desktop needs (NetworkManager, Bluetooth, and — on a laptop —
-   TLP, disabling `power-profiles-daemon` first because the two fight over the same knobs).
-8. Detect the GPU and write this machine's profile to `~/.config/gigishell/gpu-perfil`
-   (never overwriting one you wrote yourself).
-9. Run a final preflight check.
+Options and variables are listed at the top of [`install.sh`](install.sh). The step-by-step guide,
+the from-scratch checklist and troubleshooting are in [`docs/SETUP.md`](docs/SETUP.md).
 
-The default command runs the full installation. To change package handling, use
-`install.sh --solo-paquetes` for dependencies only or `install.sh --sin-paquetes` to run the
-full installation without managing packages. When piping the installer from `curl`, pass the
-option with `bash -s -- --sin-paquetes`.
-
-Useful overrides:
-
-```sh
-curl -fsSL <url> | bash -s -- --sin-paquetes     # skip package installation
-curl -fsSL <url> | KITTY_PROFILE=desktop bash     # force a Kitty profile
-curl -fsSL <url> | FIREFOX_PROFILE=laptop bash    # force a Firefox profile
-curl -fsSL <url> | GIGISHELL_BRANCH=<branch> bash    # install a different branch
-curl -fsSL <url> | ASSUME_YES=1 bash              # unattended: no confirmations at all
-curl -fsSL <url> | RUST_NATIVO=1 bash             # Rust binaries tuned for this CPU only
-```
-
-The installer asks whether to build the Rust binaries for this machine's CPU
-(`-C target-cpu=native`). Say yes only if they will never run on a different CPU; the choice is
-kept in `~/.config/gigishell/compilacion-rust.conf` for later rebuilds, and preflight warns if the
-CPU changes. Details in [`docs/rust-migracion.md`](docs/rust-migracion.md).
-
-`ASSUME_YES=1` is what you want for an unattended reinstall: it silences
-pacman's confirmation and, for anything that really has to be built from AUR, the
-helper's PKGBUILD review prompts too.
-
-The same command **updates** an already-installed machine: it fetches, fast-forwards the local
-checkout, and re-verifies every symlink.
-
-### After installing
-
-A couple of one-time, per-machine choices that are intentionally **not** versioned (they're local
-state, not code — see `docs/anadir-perfiles-por-equipo.md`):
-
-- **GPU profile**: the installer detects it and writes `~/.config/gigishell/gpu-perfil` for you
-  (`laptop-hibrida`, `sobremesa-nvidia`, `sobremesa-amd`, or `integrada`). It never
-  overwrites a file you already wrote, so override it by hand whenever the guess is wrong.
-- **Region/locale**: set once from Settings → Region (nothing is assumed on your behalf).
-- **Cursor theme**: set once from Settings → Devices → Pointer, if you want a specific one.
-
-Full step-by-step notes (including a from-scratch checklist and troubleshooting) live in
-[`docs/SETUP.md`](docs/SETUP.md). Repairing or auditing symlinks on an already-installed machine:
-
-```sh
-bin/link.sh          # create/repair symlinks, never overwrites a real dir/file
-bin/link.sh --check  # report-only, exit 0 if everything's fine
-bin/link.sh --force  # back up whatever's in the way, then link
-```
-
-`kdeglobals` and `mimeapps.list` are **not** symlinked: they are base files installed to
-`/etc/xdg/` by `install.sh` (sudo), so whatever apps save lands in the user's own
-`~/.config/kdeglobals` / `~/.config/mimeapps.list`, outside the repo, while the base still applies
-through the XDG cascade. After editing either one in the repo, reinstall it with
-`sudo install -Dm644 ~/GiGiShell/<file> /etc/xdg/<file>`; `link.sh` warns when they differ.
-
-### Reloading / restarting Hyprland
-
-```sh
-hyprctl reload              # apply config changes only
-hyprctl reload full-reset   # actually restart Hyprland and re-run autostart
-```
-
-A plain reload does **not** re-run the autostart daemons — use `full-reset` for that, or relaunch
-AGS separately when its own code changes.
-
----
-
-## 📊 Performance
-
-GiGiShell is built to stay light even with dozens of background daemons running — almost everything
-is event-driven (inotify, D-Bus signals, Hyprland's Lua callbacks) rather than polling, and hot
-paths avoid forking a process per tick. Numbers below are a real snapshot from the author's daily
-desktop (12-thread CPU, 16 GB RAM, single 2560×1440 @ 240 Hz display), not a synthetic benchmark:
-
-| Metric | Value | Notes |
-|---|---|---|
-| Boot to graphical session | **~12.0 s** userspace (`systemd-analyze`) | firmware+loader+kernel excluded — hardware/bootloader, not this rice |
-| Full cold boot (firmware → desktop) | ~34.3 s | `systemd-analyze`, includes BIOS/POST |
-| AGS shell memory (RSS) | **~240 MB** | full shell: bar, Orion, notification center, all services running |
-| Idle CPU with shell + ~15 background daemons | **< 1–2%** | `top`, system otherwise idle |
-| Compositor | Hyprland 0.56, Lua config | no legacy `hyprctl keyword`/`dispatch` parsing overhead |
-
-Your numbers will vary with monitor count/refresh rate and how many of the optional daemons
-(ClamAV downloads scanner, screencast/USB/Bluetooth watchers, etc.) you leave enabled — every one
-of them is an individually toggleable switch in Settings.
-
-Design choices that keep it this way:
-- Bash monitors (`hypr/scripts/*-monitor.sh`) use builtins on the hot path and only fork out to
-  `jq`/`notify-send` when there's actually something to report.
-- Adaptive polling intervals (battery/temperature tighten up near a threshold, relax with margin).
-- A single precisely-armed timer for wallpaper scheduling instead of periodic polling.
-- A "gaming gate" and power-save-aware freezing defer expensive scans (SMART, `checkupdates`, unit
-  checks) while a game has focus or the battery is low — deferred, not skipped.
-
----
-
-## 🗂️ Repository layout
-
-```
-ags/            AGS v2 (Astal) shell — TypeScript/JSX, GTK4        → ~/.config/ags
-hypr/           Hyprland config (Lua) + hyprlock/hypridle/hyprpaper → ~/.config/hypr
-inicializador/  init.sh — restores brightness/night-light/wifi/bt/volume at login
-Wallpapers/     wallpaper pool, read directly by wallpaper.sh (no symlink)
-system/         files that install to /etc via sudo, never symlinked (udev, TLP, sudoers, …)
-bin/            link.sh (symlink manager), profile selectors, small install helpers
-docs/           setup guide and per-topic specs
-```
-
-Runtime state, preferences and secrets (`~/.config/gigishell/`, Spotify/Calendar credentials, the
-profile photo, calendar events, wallpaper JSON) deliberately live **outside** this repo — nothing
-personal or machine-specific is versioned.
-
-See [`CLAUDE.md`](CLAUDE.md) and [`ags/CLAUDE.md`](ags/CLAUDE.md) for the full architectural
-deep-dive (why things are built the way they are, not just what they do), and
-[`docs/hypr-estructura.md`](docs/hypr-estructura.md) for the Hyprland module layout.
-
-## 🔒 Private data
-
-`~/.config/gigishell/spotify-creds.json` and `~/.config/gigishell/google-calendar-creds.json` are never
-versioned — restore them from a secure backup or run `~/.config/ags/scripts/spotify-auth.sh` /
-`google-calendar-auth.sh`. The profile photo (`~/.local/share/gigishell/face.png`, also outside the
-repo) is optional too: set it from Settings → Account, and AGS shows your initials without it.
+Your data and credentials (`~/.config/gigishell/`: Spotify, Google Calendar, preferences) live
+outside the repo and are never versioned.
 
 ## ⚠️ Before you install
 
 This is a **personal** rice, tuned to my own two machines. It installs cleanly on a fresh
-Arch/CachyOS box, but expect to spend some time in Settings choosing your GPU profile, region and
-cursor theme, and to read [`docs/SETUP.md`](docs/SETUP.md) if anything looks unfamiliar. Issues
-and questions are welcome, but this isn't a general-purpose, distro-agnostic rice project.
+Arch/CachyOS box, but expect to spend a little time in Settings choosing your GPU profile, region and
+cursor theme. Issues and questions are welcome, but this isn't a general-purpose, distro-agnostic
+rice project.
+
+Maintainer notes and the reasons behind each design choice: [`CLAUDE.md`](CLAUDE.md).

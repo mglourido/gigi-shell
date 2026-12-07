@@ -23,9 +23,10 @@ curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell
 ```
 
 Running it again **updates** an installed machine (fetches, fast-forwards, re-verifies symlinks).
-Override variables (`KITTY_PROFILE`, `FIREFOX_PROFILE`, `INSTALL_PACKAGES`, `GIGISHELL_BRANCH`) and
-what gets installed are in **[GiGiShell/README.md](../GiGiShell/README.md)**; the step-by-step guide and
-troubleshooting are in **[GiGiShell/docs/SETUP.md](../GiGiShell/docs/SETUP.md)**.
+Options and variables are listed at the top of
+**[`GiGiShell/install.sh`](../GiGiShell/install.sh)**; what gets installed is in
+**[GiGiShell/README.md](../GiGiShell/README.md)**, and the step-by-step guide and troubleshooting are in
+**[GiGiShell/docs/SETUP.md](../GiGiShell/docs/SETUP.md)**.
 
 **Rust is required.** The installer sets up `rustup` if `cargo` is missing and compiles every Rust
 component into `~/.local/bin` (`gigishell-eventd`, `-almacenamiento`, `-brillo`, `-notif-respaldo`,
