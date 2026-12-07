@@ -29,7 +29,7 @@ apply_brightness() {
     if [ -f "$DISPLAY_CONFIG" ]; then
         local raw=$(jq -r '.brightness // empty' "$DISPLAY_CONFIG")
         if [ -n "$raw" ]; then
-            val=$(echo "$raw * 100" | bc | awk '{print int($1+0.5)}')
+            val=$(awk -v r="$raw" 'BEGIN{print int(r*100+0.5)}')
         fi
     fi
     brightnessctl -c backlight s "${val}%"
@@ -103,7 +103,7 @@ apply_volume() {
     if [ -f "$STATE_CONFIG" ]; then
         local raw_vol=$(jq -r '.volume // empty' "$STATE_CONFIG")
         
-        [ -n "$raw_vol" ] && vol=$(echo "$raw_vol * 100" | bc | awk '{print int($1+0.5)}')
+        [ -n "$raw_vol" ] && vol=$(awk -v r="$raw_vol" 'BEGIN{print int(r*100+0.5)}')
     fi
 
     # La preferencia de Personalización es la fuente de verdad para el estado

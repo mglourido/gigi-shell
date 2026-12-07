@@ -31,7 +31,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 - AGS: `deteccion-juegos.md` (detector de juegos en `ags/servicios/juegos/` y consultas del estado)
 - Shells: la cabecera de `bin/shell-local.sh` (config de bash/zsh/fish, compartida y local)
 - Perfiles por equipo: `anadir-perfiles-por-equipo.md`, `kitty-profiles.md`, `firefox-profiles.md`
-- Instalación y características: `caracteristicas.md` (enlazado desde el `README.md`; actualízalo al añadir o quitar una función) · `SETUP.md` · `revision-paquetes-install.md` (revisión de los paquetes de `install.sh`, con lo recortado y por qué)
+- Instalación y características: `caracteristicas.md` (enlazado desde el `README.md`; actualízalo al añadir o quitar una función) · `SETUP.md` · `revision-paquetes-install.md` (decisiones sobre los paquetes de `install.sh`: lo retirado y lo que parece redundante)
 
 **Datos de usuario y secretos:** viven en `~/.config/gigishell/` y otras rutas de `$HOME`, fuera del repo. Ver «Configuración de runtime y secretos» más abajo; los JSON que escribe el shell, en `ags/CLAUDE.md` § «User-editable config».
 
