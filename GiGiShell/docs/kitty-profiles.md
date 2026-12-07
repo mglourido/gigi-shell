@@ -1,7 +1,7 @@
 # Perfiles de rendimiento de Kitty
 
-Kitty comparte tema, fuente, pestañas y atajos entre todas las máquinas. Solo
-los ajustes que afectan al consumo y a la latencia se separan en dos perfiles:
+Tema, fuente, pestañas y atajos son comunes. Solo lo que afecta al consumo y a
+la latencia se separa en dos perfiles:
 
 ```text
 ~/.config/kitty/
@@ -14,95 +14,76 @@ los ajustes que afectan al consumo y a la latencia se separan en dos perfiles:
 └── active-profile.conf -> profiles/desktop.conf
 ```
 
-Los cinco archivos de configuración pertenecen al repositorio bare de dotfiles.
-`active-profile.conf` es un symlink local ignorado por Git: permite
-que dos equipos usen la misma rama sin cambiar de perfil mutuamente. Kitty no
-se gestiona mediante `GiGiShell/bin/link.sh`; el checkout bare lo coloca directamente
-en `~/.config/kitty/`.
+`kitty.conf` incluye `base.conf` y, al final, `globinclude active-profile.conf`
+(`globinclude` deja arrancar Kitty con solo la base si aún no hay perfil elegido).
+Los cinco archivos de configuración están versionados; `active-profile.conf` es
+un symlink local ignorado por Git, así que cada equipo elige el suyo sin pisar a
+los demás. `bin/link.sh` no gestiona Kitty: el checkout del repo bare deja los
+archivos directamente en `~/.config/kitty/`.
 
 ## Elegir el perfil
 
-Durante una instalación nueva, `KITTY_PROFILE` acepta `auto`, `laptop` o
-`desktop`. El valor predeterminado es `auto`: si `/sys/class/power_supply`
-contiene una batería del sistema elige `laptop`; en caso contrario elige
-`desktop`. Las baterías de periféricos (`scope=Device`), como ratones o mandos,
-se ignoran.
+`bin/kitty-profile.sh [auto|laptop|desktop|status]`:
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell/install.sh \
-  | KITTY_PROFILE=desktop bash
-```
+- `auto` elige `laptop` si hay una batería del sistema y `desktop` si no
+  (las baterías de periféricos, `scope=Device`, se ignoran).
+- Crea el symlink de forma atómica, valida la configuración resultante con el
+  propio Kitty y, si falla, deja el selector como estaba.
+- `status` muestra el perfil del symlink.
 
-Para cambiarlo después de instalar:
-
-```sh
-~/GiGiShell/bin/kitty-profile.sh desktop
-~/GiGiShell/bin/kitty-profile.sh laptop
-~/GiGiShell/bin/kitty-profile.sh auto
-~/GiGiShell/bin/kitty-profile.sh status
-```
-
-Después del cambio, pulsa `Ctrl+Shift+F5` en Kitty para recargar la configuración
-o abre una instancia nueva.
+`install.sh` lo ejecuta con `KITTY_PROFILE` (`auto`, `laptop`, `desktop` o
+`conservar`); ver [SETUP.md](SETUP.md). Tras cambiarlo, `Ctrl+Shift+F5` recarga
+Kitty (o abre una ventana nueva).
 
 ## Diferencias
+
+Solo estas opciones cambian entre perfiles:
 
 | Opción | `laptop` | `desktop` |
 | --- | ---: | ---: |
 | `repaint_delay` | 16 ms | 2 ms |
 | `input_delay` | 5 ms | 0 ms |
-| `sync_to_monitor` | `yes` | `yes` |
-| `cursor_trail` | 1 | 1 |
-| `cursor_blink_interval` | 0 | 0 |
-| `scrollback_lines` | 2000 | 2000 |
 | `scrollback_pager_history_size` | 0 | 5 MB |
 
-El perfil de portátil conserva los valores de bajo consumo originales. El de
-sobremesa reduce las esperas internas y conserva el rastro animado del cursor.
-Además, guarda hasta 5 MB de salida adicional para el visor del historial sin
-aumentar las 2000 líneas usadas por el desplazamiento interactivo normal.
-La sincronización con el monitor se mantiene para evitar tearing. Si todavía se
-percibe latencia con un monitor de baja frecuencia, se puede probar temporalmente
-`sync_to_monitor no`; debe conservarse solo si la mejora compensa el posible
-tearing durante el desplazamiento.
+El perfil de sobremesa reduce las esperas internas y guarda hasta 5 MB de salida
+para el visor del historial (`Ctrl+Shift+H`) sin ampliar las 2000 líneas del
+desplazamiento normal. Ambos fijan `sync_to_monitor yes` (evita tearing),
+`cursor_trail 1`, `cursor_blink_interval 0` y `scrollback_lines 2000`; se
+repiten en cada perfil para que `preflight` compruebe el conjunto completo.
+Si en `desktop` aún se nota latencia con un monitor de baja frecuencia, se
+puede probar `sync_to_monitor no` a costa de posible tearing al desplazar.
 
-## Mejoras comunes
+## Ajustes comunes
 
-- Kitty avisa cuando un comando tarda al menos 15 segundos y su ventana no está
-  visible, usando el daemon de notificaciones de AGS.
-- Al copiar texto se eliminan espacios finales, excepto en selecciones
-  rectangulares, donde pueden ser significativos.
+- Aviso por el daemon de notificaciones de AGS cuando un comando tarda ≥ 15 s y
+  su ventana no está visible (`notify_on_cmd_finish`).
+- Al copiar se eliminan espacios finales, salvo en selecciones rectangulares.
 - Al agrandar una ventana, el espacio nuevo se rellena desde el scrollback.
-- Un punto `●` identifica actividad nueva en pestañas sin foco.
-- La integración con Zsh queda activada explícitamente y el control remoto sigue
-  desactivado. Tampoco se habilita la copia automática por selección, para no
-  exponer el portapapeles innecesariamente.
+- Un punto `●` marca actividad nueva en pestañas sin foco.
+- Integración con Zsh activada; control remoto (`allow_remote_control`)
+  desactivado y sin copia automática por selección, para no exponer el
+  portapapeles ni otras ventanas.
 
-## Atajos útiles
+## Atajos propios (`kitty.conf`)
 
 | Atajo | Acción |
 | --- | --- |
-| `Ctrl+Shift+Enter` | abrir una división conservando el directorio actual |
-| `Ctrl+Shift+T` | abrir una pestaña en el directorio actual |
-| `Ctrl+Shift+N` | abrir otra ventana de Kitty en el directorio actual |
-| `Ctrl+Alt+Z` / `Ctrl+Alt+X` | saltar al prompt anterior/siguiente |
-| `Ctrl+Shift+G` | mostrar la salida del último comando en el pager |
-| `Ctrl+Shift+H` | abrir todo el scrollback en el pager |
-| `Ctrl+Shift+E` | seleccionar y abrir una URL usando el teclado |
-| `Ctrl+Shift+P`, después `F` | seleccionar una ruta visible e insertarla en el prompt |
-| `Ctrl+Alt+L` | borrar de la pantalla el último comando y su salida |
-| `Ctrl+Shift+F5` | recargar la configuración de Kitty |
+| `Ctrl+Enter`, `Alt+Enter`, `Ctrl+Shift+Z` | secuencias diferenciadas para la edición de línea de Zsh |
+| `Ctrl+Shift+Enter` / `T` / `N` | división / pestaña / ventana en el directorio actual |
+| `Ctrl+Alt+Z` / `Ctrl+Alt+X` | prompt anterior / siguiente (`Ctrl+Shift+Z` queda para el redo de Zsh) |
+| `Ctrl+Shift+G` | última salida de comando en el pager |
+| `Ctrl+Shift+H` | todo el scrollback en el pager |
+| `Ctrl+Shift+E` | abrir una URL con el teclado |
+| `Ctrl+Alt+L` | borrar el último comando y su salida |
 
-## Verificación y diagnóstico
+## Verificación
 
 ```sh
 ~/GiGiShell/bin/kitty-profile.sh status
 ~/GiGiShell/bin/preflight.sh --installed
-kitty --debug-gl
+kitty --debug-gl     # dentro de la sesión gráfica, si `desktop` sigue lento
 ```
 
-El preflight carga explícitamente `~/.config/kitty/kitty.conf`, valida los dos
-perfiles, comprueba el symlink activo y confirma que siguen presentes los atajos
-de `Ctrl+Enter`, `Alt+Enter` y `Ctrl+Shift+Z`. `kitty --debug-gl` debe ejecutarse
-dentro de la sesión gráfica y sirve para revisar el renderizador si el perfil
-`desktop` continúa sintiéndose lento.
+`preflight` carga `kitty.conf`, valida los dos perfiles (aunque solo uno esté
+activo), comprueba el symlink y que sigan presentes los atajos de la tabla
+anterior.

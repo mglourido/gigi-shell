@@ -1,224 +1,133 @@
 # Añadir perfiles `laptop` y `desktop` a otra aplicación
 
-Esta guía describe el patrón usado por Kitty y Firefox para añadir en el futuro
-otra aplicación cuya configuración deba variar según el equipo. El objetivo es
-compartir una sola rama de dotfiles y mantener la elección de cada máquina como
-estado local, sin versionar rutas aleatorias, datos de runtime ni secretos.
+Patrón de Kitty y Firefox para una aplicación cuya configuración deba variar
+según el equipo: una sola rama de dotfiles, y la elección de cada máquina como
+estado local que no se versiona. Implementaciones de referencia:
+[Kitty](kitty-profiles.md) (inclusión nativa) y [Firefox](firefox-profiles.md)
+(archivo compuesto y ruta dinámica).
 
-## 1. Separar lo común de lo dependiente del hardware
+## 1. Clasificar cada ajuste
 
-Antes de crear archivos, clasifica cada ajuste:
+- **Común:** tema, fuente, atajos, privacidad, seguridad.
+- **Laptop:** límites de memoria, menos procesos, menos historial, menos
+  precarga y actividad en segundo plano.
+- **Desktop:** menor latencia, cachés algo mayores, precarga que dé respuesta
+  sin desperdiciar recursos; dimensionada según la RAM y CPU reales, no «sin
+  límites».
+- **Local (no se versiona):** rutas de dispositivos, nombres de monitores,
+  identificadores de perfil, credenciales, estado generado.
 
-- **Común:** tema, fuente, atajos, privacidad, seguridad y comportamiento que
-  debe ser idéntico en todos los equipos.
-- **Laptop:** límites de memoria, menos procesos, menos historial, reducción de
-  precarga o de actividad en segundo plano.
-- **Desktop:** menor latencia, cachés moderadamente mayores, animaciones o
-  precarga que aporten respuesta sin desperdiciar recursos.
-- **Local:** rutas de dispositivos, nombres de monitores, identificadores de
-  perfiles, credenciales y estado generado. Esto no se versiona.
+Antes de escribir un perfil, comprueba qué opciones existen en la versión
+instalada y sus valores predeterminados. `laptop` y `desktop` deben fijar las
+mismas opciones, para que cambiar de uno a otro revierta todo.
 
-No copies una configuración completa y cambies valores al azar. Primero revisa
-qué opciones siguen existiendo en la versión instalada y cuáles son sus valores
-predeterminados. Un perfil de sobremesa tampoco debe interpretar «rápido» como
-«sin límites»: hay que dimensionarlo según la RAM y CPU reales.
+## 2. Cómo consume la configuración la aplicación
 
-## 2. Elegir cómo consume configuración la aplicación
-
-Hay dos modelos principales.
-
-### Inclusión nativa: patrón Kitty
-
-Si la aplicación admite `include`, conserva una base común y selecciona solo el
-fragmento variable:
+**Con `include` (Kitty):** el selector solo enlaza el fragmento variable y la
+aplicación compone la configuración.
 
 ```text
 ~/.config/aplicacion/
-├── config.conf
+├── config.conf          # incluye base.conf y active-profile.conf (globinclude)
 ├── base.conf
-├── profiles/
-│   ├── laptop.conf
-│   └── desktop.conf
+├── profiles/{laptop,desktop}.conf
 └── active-profile.conf -> profiles/desktop.conf
 ```
 
-`config.conf` carga la base y después el selector local. Este es el modelo más
-sencillo porque la propia aplicación compone la configuración.
-
-### Archivo único: patrón Firefox
-
-Si la aplicación solo lee un archivo completo, el selector debe generarlo de
-forma atómica a partir de la base y el perfil:
+**Con un único archivo (Firefox):** el selector genera `config.conf` =
+base + perfil, de forma atómica. Si la ruta final lleva un identificador
+aleatorio, la descubre desde los metadatos oficiales de la aplicación y enlaza
+allí el archivo generado; ese nombre nunca se versiona.
 
 ```text
 ~/.config/aplicacion/
 ├── base.conf
-├── profiles/
-│   ├── laptop.conf
-│   └── desktop.conf
+├── profiles/{laptop,desktop}.conf
 ├── active-profile.conf -> profiles/desktop.conf
-└── config.conf                         # generado: base + perfil
+└── config.conf          # generado
 ```
 
-Si además la ruta final contiene un identificador aleatorio, como el perfil de
-Firefox, el selector debe descubrirla desde los metadatos oficiales de la
-aplicación y enlazar allí el archivo generado. Nunca se versiona ese nombre.
+## 3. Qué se versiona
 
-## 3. Archivos que deben viajar en Git
-
-Versiona únicamente:
-
-```text
-.config/aplicacion/base.conf
-.config/aplicacion/profiles/laptop.conf
-.config/aplicacion/profiles/desktop.conf
-GiGiShell/bin/aplicacion-profile.sh
-GiGiShell/docs/aplicacion-profiles.md
-```
-
-Añade a `GiGiShell/gitignore-home` (las reglas de `$HOME`) el selector y cualquier archivo compuesto:
-
-```gitignore
-.config/aplicacion/active-profile.conf
-.config/aplicacion/config.conf
-```
-
-Si `config.conf` es una fuente real y no un archivo generado, no debe ignorarse.
-Los archivos declarativos deben quedar con permiso `0644` y el selector con
-`0755`.
+- Versionados: `.config/aplicacion/base.conf`, `profiles/{laptop,desktop}.conf`,
+  `GiGiShell/bin/aplicacion-profile.sh` (`0755`) y
+  `GiGiShell/docs/aplicacion-profiles.md`. Los declarativos, `0644`.
+- Ignorados en `GiGiShell/gitignore-home`: `active-profile.*` y, si se genera,
+  el archivo compuesto. Si `config.conf` es una fuente real, no se ignora.
+- Nunca: secretos, cachés, historial, identificadores aleatorios.
+- `bin/link.sh` no gestiona estas apps: el checkout del repo bare coloca los
+  archivos y el selector crea el resto.
 
 ## 4. Contrato del selector
 
-Usa `GiGiShell/bin/<aplicacion>-profile.sh` y mantén la misma interfaz:
+`GiGiShell/bin/<aplicacion>-profile.sh [auto|laptop|desktop|status]`, con
+`set -euo pipefail`, que:
 
-```sh
-<aplicacion>-profile.sh auto
-<aplicacion>-profile.sh laptop
-<aplicacion>-profile.sh desktop
-<aplicacion>-profile.sh status
-```
-
-El selector debe:
-
-1. Ejecutarse con `set -euo pipefail`.
-2. Validar que existen la base y ambos perfiles antes de modificar nada.
-3. Rechazar valores desconocidos y archivos locales que no sean symlinks.
-4. Detectar una batería del sistema para `auto`.
-5. Ignorar baterías de periféricos cuyo `scope` sea `Device`.
-6. Crear primero un archivo o symlink temporal y activarlo con `mv`, evitando
-   dejar una configuración a medias.
-7. Validar la configuración efectiva con la propia aplicación cuando exista un
-   comando de validación fiable.
-8. Respaldar una configuración personal previa antes de sustituirla.
-9. Indicar si hace falta recargar, reiniciar la aplicación o volver a iniciar
+1. Valida la base y ambos perfiles antes de modificar nada, y rechaza valores
+   desconocidos y archivos locales que no sean symlinks.
+2. Con `auto`, usa `laptop` solo si hay una batería del sistema. Copia
+   `has_battery` de `kitty-profile.sh`: exige `type=Battery`, descarta
+   `scope=Device` (ratones, mandos) y `present≠1`; mirar solo
+   `/sys/class/power_supply/*` no basta.
+3. Crea el archivo o symlink temporal y lo activa con `mv -Tf`; si un paso
+   falla, restaura el estado anterior.
+4. Valida la configuración efectiva con la propia aplicación si existe un
+   comando fiable, y respalda una configuración personal previa antes de
+   sustituirla.
+5. Indica si hace falta recargar, reiniciar la aplicación o volver a iniciar
    sesión.
-10. Hacer que `status` compruebe tanto el perfil elegido como el destino que la
-    aplicación está usando realmente.
-
-Puedes reutilizar la detección de batería de
-`GiGiShell/bin/kitty-profile.sh` o `GiGiShell/bin/firefox-profile.sh`. No uses solo la
-existencia de `/sys/class/power_supply/*`, porque ratones y mandos también
-aparecen allí.
+6. En `status`, comprueba el perfil elegido y el destino que la aplicación usa
+   realmente, no solo el selector.
 
 ## 5. Integrarlo en `install.sh`
 
-Añade una variable independiente; no reutilices `KITTY_PROFILE` para otras
-aplicaciones:
+Copia el bloque de Kitty/Firefox con una variable propia (`APP_PROFILE`; no
+reutilices `KITTY_PROFILE`):
 
-```sh
-APP_PROFILE="${APP_PROFILE:-auto}"
-
-case "$APP_PROFILE" in
-  auto|laptop|desktop) ;;
-  *) die "APP_PROFILE debe ser auto, laptop o desktop" ;;
-esac
-```
-
-Después del checkout —y después de `bin/link.sh` si la ruta depende de sus
-symlinks— ejecuta el selector:
-
-```sh
-APP_SELECTOR="$HOME/GiGiShell/bin/app-profile.sh"
-[[ -x "$APP_SELECTOR" ]] || die "Falta $APP_SELECTOR"
-"$APP_SELECTOR" "$APP_PROFILE" \
-  || die "No se pudo activar el perfil de la aplicación"
-```
-
-Incluye también el paquete de la aplicación en la lista de dependencias y
-menciona la variable en la ayuda, ejemplos y resumen final del instalador.
+- Valores válidos: `auto`, `laptop`, `desktop` y `conservar`; cualquier otro
+  falla con `die`. `conservar` deja intacto el perfil local ya activo.
+- Si la variable no viene del entorno, `elegir_perfil` decide: en una
+  reinstalación (el selector ya existe, leído con `perfil_actual`) conserva el
+  perfil, o lo pregunta si hay terminal; en una instalación nueva usa `auto`.
+  Para ello guarda antes si la variable fue explícita (`APP_PROFILE_EXPLICITO`).
+- Después del checkout, y de `bin/link.sh` si la ruta depende de sus symlinks,
+  ejecuta el selector. Un fallo es un `warn` con el comando para reintentar, no
+  aborta la instalación por un ajuste de rendimiento.
+- Añade el paquete a las dependencias y menciona la variable en la cabecera
+  de ayuda, en el resumen final y en la tabla de variables de
+  [SETUP.md](SETUP.md).
 
 ## 6. Ampliar `bin/preflight.sh`
 
-El preflight debe comprobar como mínimo:
+- Selector presente, ejecutable y con sintaxis válida (`bash -n`); añadirlo a
+  su lista `required`, pero nunca un test, que un checkout limpio no tiene.
+- Base y ambos perfiles presentes, con valores representativos de cada uno.
+  Valida siempre los dos: un error en `laptop` debe verse aunque la máquina use
+  `desktop`.
+- Sin opciones inseguras ni específicas de una GPU en la base portable.
+- Selector local válido, destino efectivo correcto y, en `--installed`, la
+  aplicación instalada.
 
-- presencia y permisos del selector;
-- sintaxis del script con `bash -n`;
-- existencia de la base y los dos perfiles;
-- valores representativos de cada perfil, no solo que el archivo exista;
-- ausencia de opciones inseguras o específicas de una GPU en la base portable;
-- selector local válido;
-- archivo efectivo o enlace final correcto;
-- comando de la aplicación instalado en `--installed`.
+## 7. Documentar
 
-No valides únicamente el perfil activo. Un error en `laptop` debe detectarse
-aunque la máquina actual use `desktop`.
+`GiGiShell/docs/<aplicacion>-profiles.md` con: árbol de archivos y qué se
+versiona; cómo encuentra la aplicación su configuración; comandos de cambio y
+consulta; tabla de diferencias y el porqué de cada una; cómo recargar; cómo
+diagnosticar desde la propia aplicación; limitaciones. Enlázalo desde esta guía,
+`docs/caracteristicas.md` y `docs/SETUP.md`.
 
-## 7. Documentar la aplicación
-
-Crea `GiGiShell/docs/<aplicacion>-profiles.md` con:
-
-- árbol de archivos y explicación de qué se versiona;
-- forma exacta en que la aplicación encuentra su configuración;
-- comandos para cambiar y consultar el perfil;
-- tabla comparativa de valores;
-- razón de cada diferencia importante;
-- efecto sobre memoria, CPU, batería y latencia;
-- instrucciones de recarga o reinicio;
-- diagnóstico desde la propia aplicación;
-- limitaciones conocidas.
-
-Enlaza la guía desde `GiGiShell/README.md` y, si afecta a una instalación nueva,
-desde `GiGiShell/docs/SETUP.md`.
-
-## 8. Pruebas obligatorias
-
-Antes de darlo por terminado:
+## 8. Pruebas
 
 ```sh
 bash -n GiGiShell/bin/app-profile.sh GiGiShell/install.sh GiGiShell/bin/preflight.sh
-GiGiShell/bin/app-profile.sh laptop
-GiGiShell/bin/app-profile.sh status
-GiGiShell/bin/app-profile.sh desktop
-GiGiShell/bin/app-profile.sh status
+GiGiShell/bin/app-profile.sh laptop && GiGiShell/bin/app-profile.sh status
+GiGiShell/bin/app-profile.sh desktop && GiGiShell/bin/app-profile.sh status
 GiGiShell/bin/preflight.sh --installed
-gigishell diff --cached --check
 ```
 
-Además, haz una prueba con un `HOME` temporal o con archivos extraídos desde el
-índice de Git. Debe cubrir:
-
-- instalación sin configuración previa;
-- cambio en ambos sentidos;
-- selección `auto`;
-- respaldo de un archivo previo;
-- permisos `0644/0755`;
-- rechazo de un perfil inválido;
-- funcionamiento usando solo los archivos que realmente están añadidos al
-  índice, no archivos sin seguimiento del equipo actual.
-
-## 9. Lista final de revisión
-
-- [ ] La configuración común no contiene valores exclusivos de una máquina.
-- [ ] `laptop` y `desktop` administran las mismas opciones variables.
-- [ ] Cambiar de perfil revierte todos los valores del perfil anterior.
-- [ ] Los selectores y archivos generados están ignorados por Git.
-- [ ] No se versionan secretos, cachés, historial ni identificadores aleatorios.
-- [ ] El instalador acepta `auto|laptop|desktop` y falla claramente ante otro valor.
-- [ ] El preflight valida los dos perfiles y el destino efectivo.
-- [ ] La instalación aislada desde el índice funciona.
-- [ ] Los archivos necesarios están añadidos al repositorio bare `~/.gigishell`.
-- [ ] La documentación explica cómo recargar y diagnosticar la aplicación.
-
-Como referencias completas, consulta [Kitty](kitty-profiles.md) para inclusión
-nativa y [Firefox](firefox-profiles.md) para composición y descubrimiento de
-una ruta dinámica.
+Además, con un `HOME` temporal y solo los archivos del índice de Git (no los
+sin seguimiento de esta máquina): instalación sin configuración previa, cambio
+en ambos sentidos, `auto`, respaldo de un archivo previo, permisos `0644/0755` y
+rechazo de un perfil inválido. Antes de subir, comprueba que los archivos
+nuevos están añadidos al repo bare (`gigishell add`) y que no se versiona nada
+de los «ignorados» del punto 3.
