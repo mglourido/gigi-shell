@@ -707,7 +707,7 @@ install_packages() {
     smartmontools lm_sensors pciutils usbutils udisks2 lsof ntfsprogs dosfstools exfatprogs
     alsa-utils inotify-tools dbus kmod
     networkmanager bluez bluez-utils xdg-user-dirs
-    clamav firejail bubblewrap file oxipng cups geoclue gamemode
+    clamav firejail bubblewrap file oxipng flac cups geoclue gamemode
     mesa-utils lshw github-cli
   )
 

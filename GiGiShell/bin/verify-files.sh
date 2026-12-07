@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Comprueba tests y ejecutables disfrazados entre los archivos versionados.
-# También optimiza los PNG modificados de Wallpapers antes de permitir un push.
+# También optimiza sin pérdida los PNG de Wallpapers y los .oga de audio antes
+# de permitir un push.
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -27,69 +28,80 @@ if ((${#tests_versionados[@]})); then
   exit 1
 fi
 
-# La optimización es sin pérdida. Si cambia un fondo, se detiene el push para
-# que el cambio pueda entrar en un commit; los hooks no pueden alterar el commit
-# que Git ya está enviando.
+# Optimización sin pérdida de los binarios versionados que la admiten. Si cambia
+# alguno, se detiene el push para que el cambio pueda entrar en un commit; los
+# hooks no pueden alterar el commit que Git ya está enviando. Una caché de hashes
+# por carpeta evita repetir la optimización sobre archivos ya procesados.
+# Uso: optimizar_sin_perdida <carpeta> <extensión> <paquete> <comando...>
+# (los archivos cambiados se añaden al final del comando).
 shopt -s nullglob
-fondos=("$GIGISHELL"/Wallpapers/*.png)
-if ((${#fondos[@]})); then
-  cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell"
-  ruta_hash="$(printf '%s' "$GIGISHELL/Wallpapers" | sha256sum)"
-  cache_archivo="$cache_dir/wallpapers-${ruta_hash%% *}.sha256"
-  declare -A hashes_cache=()
+optimizar_sin_perdida() {
+  local carpeta="$1" extension="$2" paquete="$3"
+  shift 3
+  local archivos=("$GIGISHELL/$carpeta"/*."$extension")
+  ((${#archivos[@]})) || return 0
+
+  local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell"
+  local ruta_hash cache_archivo
+  ruta_hash="$(printf '%s' "$GIGISHELL/$carpeta" | sha256sum)"
+  cache_archivo="$cache_dir/${carpeta,,}-${ruta_hash%% *}.sha256"
+  local -A hashes_cache=()
+  local hash nombre archivo resultado_hash
   if [[ -r "$cache_archivo" ]]; then
     while IFS=$'\t' read -r hash nombre; do
       [[ -n "$hash" && -n "$nombre" ]] && hashes_cache["$nombre"]="$hash"
     done < "$cache_archivo"
   fi
 
-  fondos_cambiados=()
-  declare -A nombres_actuales=()
-  for archivo in "${fondos[@]}"; do
+  local cambiados=()
+  local -A nombres_actuales=()
+  for archivo in "${archivos[@]}"; do
     nombre="${archivo##*/}"
     nombres_actuales["$nombre"]=1
     resultado_hash="$(sha256sum -- "$archivo")"
     hash="${resultado_hash%% *}"
-    if [[ "${hashes_cache[$nombre]:-}" != "$hash" ]]; then
-      fondos_cambiados+=("$archivo")
-    fi
+    [[ "${hashes_cache[$nombre]:-}" != "$hash" ]] && cambiados+=("$archivo")
   done
 
-  cache_desactualizada=0
-  if ((${#nombres_actuales[@]} != ${#hashes_cache[@]})); then
-    cache_desactualizada=1
-  fi
+  local cache_desactualizada=0
+  ((${#nombres_actuales[@]} != ${#hashes_cache[@]})) && cache_desactualizada=1
 
-  if ((${#fondos_cambiados[@]})); then
-    if ! command -v oxipng >/dev/null 2>&1; then
-      echo "verify-files: falta oxipng; en Arch/CachyOS instálalo con: sudo pacman -S --needed oxipng" >&2
+  if ((${#cambiados[@]})); then
+    if ! command -v "$1" >/dev/null 2>&1; then
+      echo "verify-files: falta $1; en Arch/CachyOS instálalo con: sudo pacman -S --needed $paquete" >&2
       exit 1
     fi
-
-    oxipng -o 6 "${fondos_cambiados[@]}"
+    "$@" "${cambiados[@]}"
   fi
 
-  if ((${#fondos_cambiados[@]})) || ((cache_desactualizada)); then
+  if ((${#cambiados[@]})) || ((cache_desactualizada)); then
     # Guarda hashes posteriores a la optimización para no repetirla en el push
     # que sigue al commit de los cambios. El renombrado publica el manifiesto
-    # completo de una vez y elimina de la caché los fondos que se borraron.
+    # completo de una vez y elimina de la caché los archivos que se borraron.
     mkdir -p -- "$cache_dir"
+    local cache_temporal
     cache_temporal="$(mktemp "$cache_archivo.XXXXXX")"
-    for archivo in "${fondos[@]}"; do
-      nombre="${archivo##*/}"
+    for archivo in "${archivos[@]}"; do
       resultado_hash="$(sha256sum -- "$archivo")"
-      printf '%s\t%s\n' "${resultado_hash%% *}" "$nombre" >> "$cache_temporal"
+      printf '%s\t%s\n' "${resultado_hash%% *}" "${archivo##*/}" >> "$cache_temporal"
     done
     mv -f -- "$cache_temporal" "$cache_archivo"
   fi
 
+  local repo_root carpeta_rel
   repo_root="$(git rev-parse --show-toplevel)"
-  wallpapers_rel="$(realpath --relative-to="$repo_root" "$GIGISHELL/Wallpapers")"
-  if ! git diff --quiet -- "$wallpapers_rel"; then
-    echo "verify-files: oxipng optimizó fondos; crea un commit con esos cambios y vuelve a hacer push (la caché evitará repetir la optimización)." >&2
+  carpeta_rel="$(realpath --relative-to="$repo_root" "$GIGISHELL/$carpeta")"
+  if ! git diff --quiet -- "$carpeta_rel"; then
+    echo "verify-files: $1 optimizó archivos de $carpeta/; crea un commit con esos cambios y vuelve a hacer push (la caché evitará repetir la optimización)." >&2
     exit 1
   fi
-fi
+}
+
+optimizar_sin_perdida Wallpapers png oxipng oxipng -o 6
+# Los .oga son FLAC dentro de Ogg. --serial-number fija el número de serie del
+# flujo Ogg, que por defecto es aleatorio: sin él cada recodificación cambia los
+# bytes aunque el audio sea idéntico y el push se detendría sin motivo.
+optimizar_sin_perdida audio oga flac flac --ogg --best --serial-number=1 --silent -f
 
 # Comprueba el tipo real del archivo, no su extensión. Se omiten las rutas que
 # no existen en el worktree (por ejemplo, eliminaciones ya preparadas).

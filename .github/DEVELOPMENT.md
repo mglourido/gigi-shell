@@ -24,7 +24,8 @@ aborts if it finds something that shouldn't be tracked.
   install isn't a security finding. If `clamscan` isn't on PATH at all, same
   treatment: warn and continue, don't block on its absence.
 - It also **rejects tracked test files** (tests stay local, apart from the documented exceptions)
-  and **losslessly optimizes changed wallpaper PNGs** with `oxipng`: if it changed any, the push
+  and **losslessly optimizes changed wallpaper PNGs** with `oxipng` and the `.oga` sounds in `audio/` with
+  `flac --ogg --best`: if it changed any, the push
   stops so the result can go into a commit.
 - **`GiGiShell/.githooks/pre-push`** is the hook itself; it just invokes
   `bin/verify-files.sh` with no arguments (checks all of `git ls-files`, not
