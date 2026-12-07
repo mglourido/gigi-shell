@@ -7,7 +7,7 @@
 // exactamente el fallo que la suspensión falsa existe para evitar, reintroducido por la
 // puerta de atrás. Por eso la lista nace vacía, no se llena por heurística y el aviso va
 // arriba del todo y no escondido en un tooltip. Ver `docs/suspension-falsa.md`,
-// «Congelar apps del usuario».
+// «Congelar apps».
 //
 // ── Lo que se guarda es el NOMBRE, y los candidatos son solo una ayuda ─────────────────
 // El scope de systemd lleva el pid en el nombre (`app-discord-17743.scope`), así que

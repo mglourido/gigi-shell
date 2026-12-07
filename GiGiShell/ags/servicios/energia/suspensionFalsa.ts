@@ -117,7 +117,7 @@ function escribirEstado(activa: boolean) {
       // plazo es ESTE proceso, no bash. Bash solo veta.
       thenSuspend: activa && instanteSuspension !== null,
       // ⚠️ ESTA CLAVE VIAJA AUNQUE `active` SEA FALSE, y es lo que la hace distinta de todas
-      // las demás del fichero. «Sustituir la suspensión real por la falsa» tiene que vetar la
+      // las demás del fichero. «Sustituir la suspensión real» tiene que vetar la
       // suspensión de hypridle SIEMPRE, no solo mientras haya una suspensión falsa puesta —
       // si solo valiera estando dentro, la primera inactividad del día suspendería de verdad
       // y en el equipo que tiene este ajuste encendido eso es justo lo que no debe pasar.

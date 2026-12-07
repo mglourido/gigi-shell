@@ -55,15 +55,12 @@ export const EFECTORES: EfectorSuspensionFalsa[] = [
   // Trae además la mitad de la decisión de sonido: ver la cabecera de `dnd.ts`, «el
   // despertador mudo».
   efectorDnd,
-  // Se rellena por partes (ver docs/suspension-falsa.md, «Plan de implementación»):
-  //   fase 4 → dnd  ✔ (el sonido no necesita efector: lo resuelve `decidirSonido` leyendo el
-  //                    estado de este mismo módulo, sin nada que aplicar ni que restaurar)
-  //   fase 5 → leds, tlp, bluetooth, audio  ✔  (el brillo se RETIRÓ: ver brilloAhorro.ts,
-  //            «LA SUSPENSIÓN FALSA NO TOCA EL BRILLO»)
-  //   después → perfilEnergia ✔ (power-profiles-daemon, para las máquinas sin TLP)
-  //   fase 8 → congelarApps  ✔ (SIEMPRE el último de la lista)
+  // El sonido no necesita efector: lo resuelve `decidirSonido` leyendo el estado de este
+  // mismo módulo, sin nada que aplicar ni que restaurar. El brillo tampoco está: se RETIRÓ
+  // (ver brilloAhorro.ts, «LA SUSPENSIÓN FALSA NO TOCA EL BRILLO»). `congelarApps` va
+  // SIEMPRE el último de la lista, por ser lo único que puede perder datos.
 
-  // Puntos 8-9 de la secuencia de entrada del documento, en su orden. Entre ellos el orden
+  // Puntos 7-9 de la secuencia de entrada de docs/suspension-falsa.md, en su orden. Entre ellos el orden
   // es indiferente (son subsistemas independientes que no se leen entre sí); lo que importa
   // es que van DESPUÉS de apagar la pantalla y ANTES de congelar nada.
   efectorLeds,
