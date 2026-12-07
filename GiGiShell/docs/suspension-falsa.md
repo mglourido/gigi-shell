@@ -21,6 +21,8 @@ escritorio queda tan quieto y tan barato como se pueda.
   delante; la suspensión falsa la pide el usuario y **asume que se va**.
 - **No congela nada por su cuenta.** La lista de apps a congelar nace vacía y la escribe el usuario.
 
+- **Configurable.**Tiene muchos ajustes de configuración para que se pueda exprimir el ahorro, pero esto requiere que el usuario le diga que hacer, en los ajustes.
+
 ## Cómo se usa
 
 **Entrar**, siempre al instante:
