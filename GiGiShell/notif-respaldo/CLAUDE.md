@@ -45,7 +45,7 @@ nada y no suena: con AGS caído no hay pantalla donde verlas, así que tampoco d
   que cambiar `COMM_RESPALDO` allí.**
 - **Tapa la autoactivación de dunst/mako.** El bus mira `~/.local/share/dbus-1/services` antes que
   `/usr/share`, así que con dos `.service` para el mismo nombre gana este. No se ha probado con
-  dunst instalado; enmascarar el rival (`docs/SETUP.md` §2) sigue siendo lo correcto.
+  dunst instalado; enmascarar el rival (`docs/SETUP.md`, «Notificaciones: un solo daemon») sigue siendo lo correcto.
 - Instalar: `notif-respaldo/instalar.sh` (pasa los tests y recarga el bus con `ReloadConfig`).
   Sin el binario, con AGS caído las notificaciones se pierden.
 - Probar: `ags quit`, varios `notify-send` (`busctl --user status org.freedesktop.Notifications`

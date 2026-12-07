@@ -1,5 +1,5 @@
 -- GPU de sobremesa AMD Radeon (incluidas RX 9070 / RDNA 4).
--- Elegido por ~/.config/gigishell/gpu-perfil; ver docs/SETUP.md §9.
+-- Elegido por ~/.config/gigishell/gpu-perfil; ver docs/SETUP.md, «Perfil de GPU».
 --
 -- amdgpu gestiona la tarjeta en el kernel; Mesa aporta radeonsi (OpenGL y
 -- VA-API) y RADV (Vulkan). libva ya asocia amdgpu con radeonsi: no hace falta

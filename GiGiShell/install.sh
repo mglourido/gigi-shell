@@ -1858,7 +1858,7 @@ configure_default_shell() {
       warn "No pude escribir $GPU_PERFIL; Hyprland avisará al iniciar sesión. Escríbelo a mano: echo $perfil_gpu > $GPU_PERFIL"
     fi
     else
-    warn "No pude identificar la GPU de esta máquina; elige el perfil a mano (ver docs/SETUP.md §9): echo <perfil> > $GPU_PERFIL"
+    warn "No pude identificar la GPU de esta máquina; elige el perfil a mano (ver docs/SETUP.md, «Perfil de GPU»): echo <perfil> > $GPU_PERFIL"
     fi
 
   # --- 10. Mitad hyprcursor del tema de puntero ---
@@ -2008,12 +2008,12 @@ cat <<'EOF'
 EOF
 GPU_PERFIL="${GPU_PERFIL:-$HOME/.config/gigishell/gpu-perfil}"
 if [[ -s "$GPU_PERFIL" ]]; then
-  printf '  • GPU:      perfil «%s» en %s (consulta docs/SETUP.md §9 para cambiarlo).\n' \
+  printf '  • GPU:      perfil «%s» en %s (consulta docs/SETUP.md, «Perfil de GPU», para cambiarlo).\n' \
     "$(tr -d '[:space:]' < "$GPU_PERFIL")" "$GPU_PERFIL"
 else
   cat <<'EOF'
   • GPU:      no se pudo elegir perfil. Escribe uno en ~/.config/gigishell/gpu-perfil o
-              Hyprland avisará en cada inicio de sesión; consulta docs/SETUP.md §9.
+              Hyprland avisará en cada inicio de sesión; consulta docs/SETUP.md, «Perfil de GPU».
 EOF
 fi
 cat <<'EOF'

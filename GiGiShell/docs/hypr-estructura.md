@@ -159,7 +159,7 @@ algo que el selector `laptop|desktop` de Kitty y Firefox no representa.
 
 Después de sustituir una NVIDIA por AMD, cambia el fichero a `sobremesa-amd` y
 vuelve a iniciar sesión: una recarga no elimina las variables NVIDIA que ya
-heredaron el compositor y sus aplicaciones. Ver [SETUP.md §9](SETUP.md#9-elegir-la-configuración-de-gpu-correcta).
+heredaron el compositor y sus aplicaciones. Ver [SETUP.md](SETUP.md#perfil-de-gpu).
 
 Ausente o con un nombre inválido = no se aplica ningún perfil y sale un aviso en
 pantalla; el compositor arranca igual (fail-open).
