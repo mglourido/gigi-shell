@@ -14,7 +14,7 @@ repository and is deployed to your `$HOME` with symlinks.
 ![Hyprland](https://img.shields.io/badge/Hyprland-0.57-58e1ff?logo=wayland&logoColor=white)
 ![AGS](https://img.shields.io/badge/AGS-v2%20(Astal)-blueviolet)
 ![Shell](https://img.shields.io/badge/Config-Lua-2c2d72?logo=lua)
-[![License](https://img.shields.io/badge/license-0BSD-lightgrey)](../.github/LICENSE)
+[![License](https://img.shields.io/badge/license-0BSD-lightgrey)](../LICENSE)
 
 ---
 
@@ -97,8 +97,8 @@ every config, sets up the few `/etc` pieces that need root, builds the Rust bina
 `rustup` if needed), and picks the right Kitty, Firefox and GPU profile. Running it again updates an
 installed machine.
 
-Options and variables are listed at the top of [`install.sh`](install.sh). The step-by-step guide,
-the from-scratch checklist and troubleshooting are in [`docs/SETUP.md`](docs/SETUP.md).
+Options and variables are listed at the top of [`install.sh`](install.sh). The step-by-step guide
+and troubleshooting are in [`docs/SETUP.md`](docs/SETUP.md).
 
 Your data and credentials (`~/.config/gigishell/`: Spotify, Google Calendar, preferences) live
 outside the repo and are never versioned.
