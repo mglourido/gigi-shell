@@ -518,7 +518,7 @@ EOF
       || fail "falta el plugin $plugin (sudo pacman -S --needed $plugin)"
   done
   # Shells partidas en compartido (versionado) + local de cada equipo (sin
-  # versionar, lo crea bin/shell-local.sh). Ver docs/shell-local.md.
+  # versionar, lo crea bin/shell-local.sh; su cabecera explica el porqué).
   "$GIGISHELL/bin/shell-local.sh" --check >/dev/null \
     || fail "ficheros locales de las shells ausentes o sin cargar el compartido (bin/shell-local.sh)"
   # Lo propio de una máquina no puede colarse en lo compartido: otro equipo puede

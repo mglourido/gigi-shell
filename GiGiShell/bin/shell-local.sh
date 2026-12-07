@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # GiGiShell — ficheros LOCALES de las shells (bash, zsh, fish).
 #
-# La configuración de las shells está partida en dos (ver docs/shell-local.md):
+# La configuración de las shells está partida en dos:
 #
 #   compartida, versionada          local de cada equipo, SIN versionar
 #   ~/.config/bash/bashrc           ~/.bashrc
@@ -11,8 +11,27 @@
 #   ~/.config/fish/conf.d/gigishell.fish  ~/.config/fish/config.fish
 #
 # El fichero local es el que la shell lee de verdad y el que tocan los
-# instaladores (rustup, bun, fnm, opam...): empieza cargando el compartido y
-# debajo acumula lo propio de la máquina. Así nada de eso llega al repo.
+# instaladores (rustup, bun, fnm, opam, el CLI de Antigravity...), que escriben
+# siempre en ~/.bashrc, $ZDOTDIR/.zshrc o config.fish y casi siempre con rutas
+# absolutas (/home/<usuario>/...). Por eso es el local y no el compartido: si
+# esos ficheros se versionaran, cada instalación ensuciaría el repo con rutas
+# que otro equipo no tiene; y uno «compilado» a partir de los dos tampoco sirve,
+# porque el instalador escribiría en el generado y la siguiente regeneración lo
+# borraría. El local empieza cargando el compartido y debajo acumula lo propio
+# de la máquina.
+#
+#   Compartido: alias, funciones, prompt, historial, plugins, ~/.local/bin y todo
+#               lo que deba ser igual en cualquier máquina.
+#   Local:      PATH y `source` de herramientas instaladas, rutas con el nombre
+#               de usuario y cualquier ajuste de un solo equipo.
+#
+# `bin/preflight.sh --installed` falla si el compartido contiene rutas de ese
+# tipo fuera de comentarios (/home/, .cargo/, .bun, opam-init, fnm env, depot_tools).
+# ~/.config/zsh/functions/*.zsh sigue versionado tal cual.
+#
+# ~/.zshenv (el que fija ZDOTDIR) tampoco se versiona, para no dejar ficheros en
+# la raíz del repo ni pisar el de quien instala: se crea si falta, y uno ajeno
+# sin ZDOTDIR no se toca sin --force.
 #
 # Este script crea el fichero local cuando falta. Uno que ya existe y NO carga el
 # compartido (el de /etc/skel de una instalación nueva, o el viejo versionado
@@ -23,6 +42,8 @@
 #   bin/shell-local.sh            crea los que falten; avisa de los que no cargan el compartido
 #   bin/shell-local.sh --check    solo informa (exit 0 si todo OK)
 #   bin/shell-local.sh --force    respalda (a $LINK_BACKUP) y reemplaza los que no lo cargan
+#
+# Lo llama bin/link.sh con su mismo modo, y por tanto install.sh (link.sh --force).
 set -euo pipefail
 
 LINK_BACKUP="${LINK_BACKUP:-$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)}"
@@ -40,7 +61,7 @@ status=0
 # Cabecera común de los ficheros locales.
 cabecera() {  # $1 = fichero compartido que carga
   cat <<EOF
-# LOCAL de este equipo: NO se versiona (ver ~/GiGiShell/docs/shell-local.md).
+# LOCAL de este equipo: NO se versiona (lo crea ~/GiGiShell/bin/shell-local.sh).
 #
 # La configuración compartida está en $1 y se carga
 # aquí primero. Debajo va solo lo propio de esta máquina: rutas de herramientas
@@ -83,7 +104,7 @@ plantilla_fish() {
   # Fish carga conf.d/*.fish por su cuenta antes que config.fish: no hace falta
   # ningún source, el fichero existe solo para que los instaladores lo encuentren.
   cat <<'EOF'
-# LOCAL de este equipo: NO se versiona (ver ~/GiGiShell/docs/shell-local.md).
+# LOCAL de este equipo: NO se versiona (lo crea ~/GiGiShell/bin/shell-local.sh).
 #
 # La configuración compartida está en ~/.config/fish/conf.d/gigishell.fish, y Fish
 # la carga sola antes que este fichero. Aquí va solo lo propio de esta máquina:
@@ -98,7 +119,7 @@ LOCALES=(
   "$HOME/.zshenv::ZDOTDIR::plantilla_zshenv_raiz"
   "$HOME/.config/zsh/.zshenv::gigishell.zshenv::plantilla_zshenv"
   "$HOME/.config/zsh/.zshrc::gigishell.zshrc::plantilla_zshrc"
-  "$HOME/.config/fish/config.fish::shell-local.md::plantilla_fish"
+  "$HOME/.config/fish/config.fish::gigishell.fish::plantilla_fish"
 )
 
 escribir() {  # $1 destino, $2 plantilla — atómico

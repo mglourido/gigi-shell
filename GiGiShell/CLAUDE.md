@@ -29,7 +29,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 - Hyprland: `hyprland-modulos.md` (muy largo), `hypr-estructura.md` (directorio de `hypr/`, orden de carga, qué script se dispara desde dónde), `suspension-falsa.md` (el porqué de la suspensión falsa, que evita los fallos de la S3 real)
 - Rust: `rust-migracion.md` (los siete binarios Rust, qué va en Rust y qué en shell, compilación en caché y CPU nativa)
 - AGS: `deteccion-juegos.md` (detector de juegos en `ags/servicios/juegos/` y consultas del estado)
-- Shells: `shell-local.md` (config de bash/zsh/fish, compartida y local)
+- Shells: la cabecera de `bin/shell-local.sh` (config de bash/zsh/fish, compartida y local)
 - Perfiles por equipo: `anadir-perfiles-por-equipo.md`, `kitty-profiles.md`, `firefox-profiles.md`
 - Instalación y características: `caracteristicas.md` (enlazado desde el `README.md`; actualízalo al añadir o quitar una función) · `SETUP.md` · `revision-paquetes-install.md` (revisión de los paquetes de `install.sh`, con lo recortado y por qué)
 

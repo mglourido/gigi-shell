@@ -32,8 +32,11 @@ directorio real: avisa, y `--force` lo respalda en `~/.gigishell-backup-<fecha>`
   están o difieren (`cmp`), y solo retira los symlinks viejos de `~/.config` cuando la base ya
   existe; antes dejaría las apps KDE en tema claro. Editarlas en el repo no surte efecto hasta
   reinstalar: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`.
-- **Ficheros de las shells:** los crea `shell-local.sh` (lo invoca `link.sh` con el mismo modo). Ver
-  `docs/shell-local.md`.
+- **Ficheros de las shells:** los crea `shell-local.sh` (lo invoca `link.sh` con el mismo modo). La
+  config de bash, zsh y fish va partida en un compartido versionado y un local sin versionar, que es
+  el que lee la shell y el que tocan los instaladores; el porqué y qué va en cada uno, en la cabecera
+  del script. Lo propio de una máquina (`PATH`, `source` de herramientas) no puede ir en el compartido:
+  `preflight --installed` falla si lo ve.
 - **`core.hooksPath`** se re-aplica hacia `GiGiShell/.githooks/` y **`core.excludesFile`** hacia `GiGiShell/gitignore-home`: son configuración local y no viajan en el repo. Esas reglas (credenciales, binarios, ficheros locales de las shells) eran un `~/.gitignore`; en la raíz de `$HOME` el repo ya solo rastrea `.github/`, que GitHub exige ahí. `~/.gitconfig` y `~/.zshenv` no se versionan: el primero lleva datos personales y el segundo lo crea `shell-local.sh`.
 
 ### Con `install.sh`

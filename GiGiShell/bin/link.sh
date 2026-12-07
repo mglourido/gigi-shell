@@ -429,7 +429,7 @@ done
 # ── Ficheros locales de las shells ──────────────────────────────────────────
 # ~/.bashrc, $ZDOTDIR/.zshrc|.zshenv y fish/config.fish no se versionan: son de
 # cada equipo y cargan la configuración compartida. Una instalación nueva no los
-# trae del checkout, así que se crean aquí. Ver docs/shell-local.md.
+# trae del checkout, así que se crean aquí. Ver la cabecera de shell-local.sh.
 shell_local="$GIGISHELL/bin/shell-local.sh"
 if [[ -x "$shell_local" ]]; then
   case "$mode" in

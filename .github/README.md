@@ -69,7 +69,7 @@ outside the repo and are never versioned.
 Plain dotfiles for zsh (the daily driver), fish, bash, Kitty, Firefox, fastfetch, MangoHud and
 Dolphin. Kitty and Firefox pick a laptop or desktop profile on their own. Everything Hyprland/AGS
 lives under `GiGiShell/` and is symlinked into `~/.config` by the installer.
-Details: [`shell-local.md`](../GiGiShell/docs/shell-local.md) (shells) and
+Details: the header of [`bin/shell-local.sh`](../GiGiShell/bin/shell-local.sh) (shells) and
 [`anadir-perfiles-por-equipo.md`](../GiGiShell/docs/anadir-perfiles-por-equipo.md) (per-machine profiles).
 
 ## 🔒 Safety checks

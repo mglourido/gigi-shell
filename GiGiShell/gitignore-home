@@ -84,7 +84,7 @@ id_ed25519
 # subárbol de GiGiShell, que ya no necesita declararla por su cuenta.
 **/.directory
 
-# --- Shells: la parte LOCAL de cada equipo (ver GiGiShell/docs/shell-local.md) ---
+# --- Shells: la parte LOCAL de cada equipo (ver la cabecera de GiGiShell/bin/shell-local.sh) ---
 #
 # Son los ficheros que la shell lee de verdad y en los que escriben los
 # instaladores (rustup, bun, fnm, opam...): rutas absolutas con el usuario y

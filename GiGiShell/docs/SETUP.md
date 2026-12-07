@@ -18,8 +18,8 @@ El instalador:
 - clona el repo bare `~/.gigishell` y hace checkout en `$HOME`; lo que estorbe se mueve a
   `~/.gigishell-backup-<fecha>/`;
 - crea los enlaces de `~/.config/ags`, `~/.config/hypr` y demás rutas XDG (`bin/link.sh`);
-- genera los ficheros locales de bash, zsh y fish (`bin/shell-local.sh`, ver
-  [shell-local.md](shell-local.md)), elige los perfiles de Kitty y Firefox y detecta el perfil de GPU;
+- genera los ficheros locales de bash, zsh y fish (`bin/shell-local.sh`; su
+  cabecera explica el reparto entre compartido y local), elige los perfiles de Kitty y Firefox y detecta el perfil de GPU;
 - compila el CSS de AGS, prepara el tema de puntero, configura Dolphin y VS Code;
 - copia a `/etc` y `/usr/local/bin` (con `sudo`) los ficheros de `system/`, activa SDDM y descarga
   las firmas de ClamAV;
