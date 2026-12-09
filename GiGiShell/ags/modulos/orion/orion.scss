@@ -1177,13 +1177,18 @@ popover.background {
     background: transparent;
   }
 
+  // Fondo puesto: acento a 2 px, pero separado de la imagen por 1 px del negro de Orion. Pegado, el
+  // borde se confundía con las imágenes del mismo tono que el acento (el acento sale del propio fondo).
   &.wp-current {
-    box-shadow: 0 0 0 2px c.acento();
+    box-shadow:
+      0 0 0 1px $j-bg-shell-opaco,
+      0 0 0 3px c.acento();
   }
 
   &.wp-current:hover {
     box-shadow:
-      0 0 0 2px c.acento(),
+      0 0 0 1px $j-bg-shell-opaco,
+      0 0 0 3px c.acento(),
       0 4px 8px rgba(0, 0, 0, 0.3);
   }
 }
