@@ -788,8 +788,37 @@ progressbar.alm-barra {
 .alm-cargando { min-height: 220px; color: #cfccda; font-family: 'Inter', sans-serif; font-size: 11px; }
 .alm-cargando spinner { color: acento(); }
 .alm-totales { color: acento(); font-family: $font-icon; font-size: 11.5px; font-weight: 600; }
-.alm-buscador { min-width: 240px; }
-.alm-app { min-height: 40px; }
+.alm-buscador-caja {
+  min-height: 38px;
+  padding: 0 6px 0 12px;
+  border-radius: $radius-ajustes;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  &:focus-within { border-color: acento(0.6); background: acento(0.06); }
+}
+.alm-buscador-icono { color: rgba($text, 0.5); font-family: $font-icon; font-size: 13px; }
+entry.alm-buscador,
+entry.alm-buscador:focus {
+  min-height: 36px;
+  padding: 0 2px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+button.alm-buscador-limpiar {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: $radius-ajustes;
+  color: rgba($text, 0.55);
+  background: transparent;
+  border: none;
+  font-family: $font-icon;
+  &:hover { color: $text; background: rgba(255, 255, 255, 0.08); }
+}
+.alm-app { min-height: 40px; .sp-field-label { font-weight: 700; } }
 /* Distintivos del catálogo: origen (repos/AUR) y motivo de instalación. Son la
    diferencia entre "una lista de paquetes" y algo accionable — lo que entró como
    dependencia no se desinstala a mano, se limpia con los huérfanos. */

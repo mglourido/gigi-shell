@@ -232,6 +232,7 @@ function aplicaFiltro(app: App, filtro: FiltroApps): boolean {
 function CatalogoApps({ apps }: { apps: Accessor<App[]> }) {
   const [busqueda, setBusqueda] = createState("")
   const [filtro, setFiltro] = createState<FiltroApps>("todas")
+  let campo: Gtk.Entry | null = null
 
   // El script ya devuelve la lista ordenada por tamaño, así que aquí solo se filtra: reordenar
   // ~1600 elementos en cada pulsación del buscador es trabajo que ya está hecho.
@@ -252,15 +253,30 @@ function CatalogoApps({ apps }: { apps: Accessor<App[]> }) {
             tamano: formatearBytes(lista.reduce((suma, app) => suma + app.bytes, 0)),
           }))}
         />
-        <EntradaTextoAjustes
-          cssClasses={["account-entry", "alm-buscador"]}
-          placeholderText={textos.apps.buscar}
-          hexpand
-          onChanged={(self: Gtk.Entry) => { setBusqueda(self.text.trim().toLowerCase()); irAPagina(0) }}
-        />
-        <box spacing={6}>
+        {/* Lupa y borrar DENTRO de la caja: la entrada va sin borde y la caja pinta el marco. */}
+        <box cssClasses={["alm-buscador-caja"]} spacing={8}>
+          <label cssClasses={["alm-buscador-icono"]} label="󰍉" valign={Gtk.Align.CENTER} />
+          <EntradaTextoAjustes
+            expandir
+            heightRequest={36}
+            cssClasses={["alm-buscador"]}
+            placeholderText={textos.apps.buscar}
+            $={(self: Gtk.Entry) => { campo = self }}
+            onChanged={(self: Gtk.Entry) => { setBusqueda(self.text.trim().toLowerCase()); irAPagina(0) }}
+          />
+          <button
+            cssClasses={["alm-buscador-limpiar"]}
+            valign={Gtk.Align.CENTER}
+            visible={busqueda((texto: string) => !!texto)}
+            onClicked={() => campo?.set_text("")}
+          >
+            <label label="󰅖" />
+          </button>
+        </box>
+        <box spacing={8}>
           {FILTROS.map(f => (
             <BotonAjustes
+              heightRequest={34}
               activo={filtro((actual: FiltroApps) => actual === f.id)}
               onClicked={() => { setFiltro(f.id); irAPagina(0) }}
             >
