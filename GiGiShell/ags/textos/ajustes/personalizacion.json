@@ -182,7 +182,7 @@
       "descripcion": "Muestra el botón cuando hay notificaciones.\nOcultarlo no afecta a los avisos, el panel ni el historial."
     },
     "lagarto": {
-      "titulo": "Lagarto en la barra",
+      "titulo": "Lagarto en la barra (Larry)",
       "descripcion": "Se pasea por debajo de la barra mientras el escritorio activo no tenga ventanas o ninguna esté enfocada."
     },
     "workspaces": {
