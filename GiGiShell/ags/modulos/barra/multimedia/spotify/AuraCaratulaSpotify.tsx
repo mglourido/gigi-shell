@@ -23,16 +23,21 @@ const VUELTA_SEGUNDOS = 8
 const FPS_MAXIMO = 30
 // Opacidad máxima (1 = sólido), en el borde de la portada, y su caída hacia la derecha
 // (posición 0 = borde de la portada, 1 = final del aura). En la punta queda algo de
-// opacidad a propósito: es lo que deja ver los picos del contorno.
+// opacidad a propósito: es lo que deja ver el contorno ondulado.
 const OPACIDAD = 0.75
 const CAIDA = [[0, 1], [0.5, 0.6], [1, 0.25]]
 
 /** Alcance relativo (0..1 del tramo tras la portada) del contorno a la altura `v` (0..1):
- * una onda lenta más picos triangulares de otra frecuencia. */
+ * tres ondas senoidales que van en sentidos distintos. Solo senos (ni triángulos, ni
+ * potencias, ni recortes con min/max, que dejarían aristas) y cada una avanza un número
+ * ENTERO de ciclos por vuelta de `fase`, así que al reiniciarse el ciclo no hay salto.
+ * Rango: 0,06..0,94. */
 function perfil(v: number, fase: number): number {
-  const onda = Math.sin((v * 2 + fase) * Math.PI * 2)
-  const pico = Math.abs(((v * 5 - fase * 3) % 2 + 2) % 2 - 1) // 0..1, vértices agudos
-  return Math.min(1, Math.max(0.12, 0.5 + 0.2 * onda + 0.4 * (pico - 0.5)))
+  const vuelta = Math.PI * 2
+  return 0.5
+    + 0.2 * Math.sin((v * 2 + fase) * vuelta)
+    + 0.14 * Math.sin((v * 3 - fase * 2) * vuelta)
+    + 0.1 * Math.sin((v * 4 + fase * 3) * vuelta)
 }
 
 /** Capa sin entrada, animada por el reloj existente de la onda. Se apila bajo el contenido de la pastilla. */
@@ -67,7 +72,7 @@ export function crearAuraCaratulaSpotify(
         color.addColorStopRGBA(indice / colores.length, c[0], c[1], c[2], 1)
       }
       // Contorno: sale del borde de la portada y su límite derecho sube y baja con
-      // ondas y picos, que se desplazan con `fase` (enteros de vueltas: cierra el ciclo).
+      // ondas, que se desplazan con `fase` (vueltas enteras de cada onda: cierra el ciclo).
       const borde = ANCHO_CARATULA
       const largo = ancho - borde
       cr.newPath()
