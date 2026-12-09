@@ -209,9 +209,8 @@ export default function PanelCalendario(gdkmonitor: Gdk.Monitor) {
       return
     }
 
-    // Cerrar el panel cancela una edición a medias. Dejarla viva reabriría el formulario con datos
-    // de hace media hora encima de lo que el usuario venga a hacer.
-    cerrarEdicion()
+    // Cerrar el panel NO cancela una edición a medias (igual que el formulario de alarmas): salir
+    // con el ratón por descuido no debe tirar lo tecleado, y el formulario reaparece al reabrir.
     entradaActiva = false
     entradaPendiente = false
     cancelarPreparacion()

@@ -1,6 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import { hoyISO } from "../dominio/fechas.ts"
 import { crearCampoFecha, crearCampoHora } from "../calendario/campos.tsx"
+import { filaFormulario, relleno } from "../filaFormulario.tsx"
 import { actualizarAlarma, anadirAlarma, generarIdAlarma } from "./estadoReloj.ts"
 import { crearCampoRutaAudio } from "../../notificaciones/sonido/CampoRutaAudio.ts"
 import type { Alarma, DiaSemana } from "./tipos.ts"
@@ -53,16 +54,7 @@ export function FormularioAlarma({
     avisoNoExiste: "Ese fichero no existe ahora mismo. Se guarda igual, pero no sonará hasta que esté.",
   })
 
-  // Una fila por dato: etiqueta a la izquierda y el campo a la derecha.
-  const fila = (titulo: string, ...campos: Gtk.Widget[]) =>
-    (
-      <box cssClasses={["cal-form-row"]} spacing={8}>
-        <label cssClasses={["cal-form-label", "reloj-form-etiqueta"]} label={titulo} halign={Gtk.Align.START} valign={Gtk.Align.CENTER} />
-        {campos}
-      </box>
-    ) as unknown as Gtk.Widget
-
-  const filaFecha = fila("Fecha", (<box hexpand />) as unknown as Gtk.Widget, campoFecha.widget)
+  const filaFecha = filaFormulario("Fecha", relleno(), campoFecha.widget)
 
   const filaDias = new Gtk.Box({ spacing: 2, homogeneous: true, hexpand: true })
   filaDias.set_css_classes(["reloj-dias"])
@@ -135,21 +127,21 @@ export function FormularioAlarma({
         hexpand
       >
         <label
-          cssClasses={["reloj-form-titulo"]}
+          cssClasses={["cal-form-titulo"]}
           label={editando ? "Editar alarma" : "Nueva alarma"}
           halign={Gtk.Align.START}
         />
 
-        {fila("Hora", (<box hexpand />) as unknown as Gtk.Widget, campoHora.widget)}
-        {fila("Etiqueta", entradaEtiqueta)}
-        {fila("Repetir", filaDias)}
+        {filaFormulario("Hora", relleno(), campoHora.widget)}
+        {filaFormulario("Etiqueta", entradaEtiqueta)}
+        {filaFormulario("Repetir", filaDias)}
         <label
           cssClasses={["reloj-ayuda"]}
           label="Sin días seleccionados, sonará una sola vez"
           halign={Gtk.Align.START}
         />
         {filaFecha}
-        {fila("Sonido", campoSonido.widget)}
+        {filaFormulario("Sonido", campoSonido.widget)}
 
         <box cssClasses={["cal-dialog-actions", "cal-dialog-alarma-actions"]} spacing={8} homogeneous>
           <button cssClasses={["cal-btn"]} onClicked={alCerrar}>

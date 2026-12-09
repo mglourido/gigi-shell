@@ -12,6 +12,7 @@ import {
 } from "../estado.ts"
 import { crearCampoFecha, crearCampoHora } from "./campos.tsx"
 import { crearCampoAviso } from "./CampoAviso.tsx"
+import { filaFormulario, relleno } from "../filaFormulario.tsx"
 
 /**
  * Editor de eventos, mostrado como overlay sobre el panel.
@@ -71,7 +72,7 @@ export function FormularioEvento({ altoDisponible = 0 }: { altoDisponible?: numb
 
   // ── Título ────────────────────────────────────────────────────────────────
   const entradaTitulo = new Gtk.Entry({ text: borrador.titulo })
-  entradaTitulo.set_css_classes(["cal-form-entry", "cal-title-entry"])
+  entradaTitulo.set_css_classes(["cal-form-entry"])
   entradaTitulo.set_placeholder_text("Título del evento")
   entradaTitulo.set_hexpand(true)
   entradaTitulo.connect("changed", () => {
@@ -176,7 +177,7 @@ export function FormularioEvento({ altoDisponible = 0 }: { altoDisponible?: numb
   // ── Descripción y ubicación ───────────────────────────────────────────────
   const entradaUbicacion = new Gtk.Entry({ text: borrador.ubicacion ?? "" })
   entradaUbicacion.set_css_classes(["cal-form-entry"])
-  entradaUbicacion.set_placeholder_text("Ubicación (opcional)")
+  entradaUbicacion.set_placeholder_text("Opcional")
   entradaUbicacion.set_hexpand(true)
   entradaUbicacion.connect("changed", () => {
     const t = entradaUbicacion.get_text().trim()
@@ -186,7 +187,7 @@ export function FormularioEvento({ altoDisponible = 0 }: { altoDisponible?: numb
 
   const entradaDescripcion = new Gtk.Entry({ text: borrador.descripcion ?? "" })
   entradaDescripcion.set_css_classes(["cal-form-entry"])
-  entradaDescripcion.set_placeholder_text("Descripción (opcional)")
+  entradaDescripcion.set_placeholder_text("Opcional")
   entradaDescripcion.set_hexpand(true)
   entradaDescripcion.connect("changed", () => {
     const t = entradaDescripcion.get_text().trim()
@@ -212,24 +213,6 @@ export function FormularioEvento({ altoDisponible = 0 }: { altoDisponible?: numb
   aplicarTodoElDia(borrador.todoElDia)
   revalidar()
 
-  const fila = (etiqueta: string, ...hijos: Gtk.Widget[]) =>
-    (
-      <box cssClasses={["cal-form-row", "cal-form-campo"]} orientation={Gtk.Orientation.VERTICAL} spacing={4}>
-        <label cssClasses={["cal-form-label"]} label={etiqueta} halign={Gtk.Align.START} />
-        <box cssClasses={["cal-form-controles"]} spacing={5}>
-          {hijos}
-        </box>
-      </box>
-    ) as unknown as Gtk.Widget
-
-  const seccion = (titulo: string, ...hijos: Gtk.Widget[]) =>
-    (
-      <box cssClasses={["cal-form-seccion"]} orientation={Gtk.Orientation.VERTICAL} spacing={5}>
-        <label cssClasses={["cal-form-seccion-titulo"]} label={titulo} halign={Gtk.Align.START} />
-        {hijos}
-      </box>
-    ) as unknown as Gtk.Widget
-
   return (
     <box cssClasses={["cal-dialog-backdrop", "cal-dialog-evento-backdrop"]} hexpand vexpand halign={Gtk.Align.FILL} valign={Gtk.Align.FILL}>
       <Gtk.ScrolledWindow
@@ -249,32 +232,29 @@ export function FormularioEvento({ altoDisponible = 0 }: { altoDisponible?: numb
           <box
             cssClasses={["cal-dialog-card", "cal-dialog-evento"]}
             orientation={Gtk.Orientation.VERTICAL}
-            spacing={6}
+            spacing={8}
             halign={Gtk.Align.FILL}
-            valign={Gtk.Align.END}
+            valign={Gtk.Align.CENTER}
             hexpand
           >
-            {entradaTitulo}
+            <label
+              cssClasses={["cal-form-titulo"]}
+              label={actual.modo === "crear" ? "Nuevo evento" : "Editar evento"}
+              halign={Gtk.Align.START}
+            />
+
+            {filaFormulario("Título", entradaTitulo)}
             {errorTitulo}
+            {filaFormulario("Empieza", relleno(), fechaInicio.widget, horaInicio.widget)}
+            {filaFormulario("Termina", relleno(), fechaFin.widget, horaFin.widget)}
+            {errorFechas}
+            {filaFormulario("Todo el día", relleno(), interruptorDia)}
+            {filaFormulario("Avisar", campoAviso.widget)}
+            {filaFormulario("Color", relleno(), filaColores)}
+            {filaFormulario("Ubicación", entradaUbicacion)}
+            {filaFormulario("Descripción", entradaDescripcion)}
 
-            {seccion(
-              "FECHA Y HORA",
-              fila("Empieza", fechaInicio.widget, horaInicio.widget),
-              fila("Termina", fechaFin.widget, horaFin.widget),
-              errorFechas,
-              (
-                <box cssClasses={["cal-form-opcion"]} spacing={8}>
-                  <label cssClasses={["cal-form-label"]} label="Todo el día" halign={Gtk.Align.START} hexpand />
-                  {interruptorDia}
-                </box>
-              ) as unknown as Gtk.Widget,
-              fila("Avisar", campoAviso.widget),
-              fila("Color del evento", filaColores),
-            )}
-
-            {seccion("DETALLES", entradaUbicacion, entradaDescripcion)}
-
-            <box cssClasses={["cal-dialog-actions", "cal-dialog-evento-actions"]} spacing={8} halign={Gtk.Align.END}>
+            <box cssClasses={["cal-dialog-actions", "cal-dialog-evento-actions"]} spacing={8} homogeneous>
               <button cssClasses={["cal-btn"]} onClicked={() => cerrarEdicion()}>
                 <label label="Cancelar" />
               </button>

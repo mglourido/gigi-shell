@@ -133,8 +133,6 @@ window.cal-window.csd decoration {
 
 // ── View tabs ─────────────────────────────────────────────────────────────────
 .cal-view-tabs {
-  background-color: $cal-bg-surface;
-  border-radius: $radius-ajustes;
   padding: 2px;
   border: 0;
   margin: 0;
@@ -523,8 +521,6 @@ window.cal-window.csd decoration {
     font-size: 10px;
   }
 
-  .cal-title-entry { font-size: 11px; }
-
   .cal-form-error { font-size: 11px; }
 
   .cal-spin {
@@ -617,39 +613,8 @@ window.cal-window.csd decoration {
   box-shadow: none;
 }
 
-.cal-title-entry {
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .cal-form-row {
   /* align children via valign on widgets */
-}
-
-.cal-form-seccion {
-  padding: 6px 0 0;
-  background-color: transparent;
-  border: 0;
-  border-top: 1px solid rgba($text, 0.055);
-  border-radius: 0;
-}
-
-.cal-form-seccion-titulo {
-  color: acento(0.72);
-  font-family: $cal-font;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  margin: 0;
-}
-
-.cal-form-campo + .cal-form-campo {
-  padding-top: 1px;
-}
-
-.cal-form-opcion {
-  padding: 4px 0 1px;
-  border-top: 1px solid rgba($text, 0.045);
 }
 
 .cal-form-label {
@@ -1031,18 +996,20 @@ window.cal-window.csd decoration {
   margin-top: 6px;
 }
 
-// ── Formulario de alarma ─────────────────────────────────────────────────────
-// La tarjeta ocupa el ancho del panel. Los selectores llevan `.cal-dialog-card.cal-dialog-alarma`
-// delante porque las reglas compactas que comparte con el formulario de evento (campos de 24 px,
-// spinbuttons de 28 px) pesan más que una clase suelta y deshacerían estos tamaños sin error.
-.reloj-form-titulo {
+// ── Formularios de evento y de alarma ────────────────────────────────────────
+// Misma tarjeta, mismas filas (`filaFormulario.tsx`) y mismos tamaños en los dos: la tarjeta ocupa
+// el ancho del panel. Los selectores llevan `.cal-dialog-card.cal-dialog-…` delante porque las
+// reglas compactas de más arriba (campos de 24 px, spinbuttons de 28 px) pesan más que una clase
+// suelta y deshacerían estos tamaños sin error.
+.cal-form-titulo {
   font-size: 13px;
   font-weight: 700;
   color: $cal-text;
   font-family: $cal-font;
 }
 
-.cal-dialog-card.cal-dialog-alarma {
+.cal-dialog-card.cal-dialog-alarma,
+.cal-dialog-card.cal-dialog-evento {
   padding: 14px;
 
   // Todos los controles en una misma medida: el campo de hora grande junto a una fecha pequeña
@@ -1058,27 +1025,42 @@ window.cal-window.csd decoration {
     font-size: 12px;
   }
 
-  .reloj-form-etiqueta { min-width: 64px; font-size: 11px; }
+  .cal-form-etiqueta { min-width: 64px; font-size: 11px; }
 
+  // Texto en blanco (el atenuado del resto del panel se leía apagado sobre este fondo tan oscuro);
+  // solo el marcador de los campos queda tenue.
+  .cal-form-label,
+  .cal-campo-sep,
+  .cal-spin,
+  .cal-spin text,
+  .cal-form-entry { color: $white; }
+
+  .cal-form-entry text placeholder { color: rgba($white, 0.38); }
+
+  .cal-dialog-actions .cal-btn {
+    min-height: 26px;
+    font-size: 12px;
+  }
+}
+
+// «Descripción» y «Todo el día» no caben en los 64 px de la etiqueta de la alarma: sin esto la
+// columna de campos se desalinea fila a fila.
+.cal-dialog-card.cal-dialog-evento .cal-form-etiqueta { min-width: 76px; }
+
+.cal-dialog-card.cal-dialog-alarma {
   .reloj-dia {
     min-height: 26px;
     min-width: 0;
     font-size: 11px;
   }
 
-  // Texto en blanco (el atenuado del resto del panel se leía apagado sobre este fondo tan oscuro);
-  // solo el marcador de los campos queda tenue, y el día marcado conserva el acento.
-  .cal-form-label,
+  // Lo propio de la alarma, en blanco como el resto del formulario; el día marcado conserva el
+  // acento y solo el marcador del campo de sonido queda tenue.
   .reloj-ayuda,
-  .cal-campo-sep,
   .reloj-dia,
   .reloj-dia label,
-  .cal-spin,
-  .cal-spin text,
-  .cal-form-entry,
   .re-entry { color: $white; }
 
-  .cal-form-entry text placeholder,
   .re-entry text placeholder { color: rgba($white, 0.38); }
 
   .reloj-dia:checked,
@@ -1098,11 +1080,6 @@ window.cal-window.csd decoration {
     font-size: 14px;
     color: $white;
   }
-}
-
-.cal-dialog-card.cal-dialog-alarma .cal-dialog-alarma-actions .cal-btn {
-  min-height: 26px;
-  font-size: 12px;
 }
 
 .reloj-dias {
