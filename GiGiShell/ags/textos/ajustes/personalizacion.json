@@ -46,8 +46,8 @@
       }
     },
     "bordeCaratulaSpotify": {
-      "titulo": "Borde RGB de la portada",
-      "descripcion": "Un borde fino de violeta, azul y turquesa gira alrededor de la portada mientras Spotify reproduce.\nAl pausar se oculta. Independiente del color de las barras."
+      "titulo": "Aura de la portada",
+      "descripcion": "Un aura con los colores de la portada asoma por detrás de ella y se desvanece hacia el texto.\nLos tonos giran mientras suena y se quedan quietos al pausar. Sin portada legible usa violeta, azul y turquesa. Independiente del color de las barras."
     },
     "acento": {
       "titulo": "Enfatizar fondo de escritorio",

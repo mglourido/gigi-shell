@@ -8,11 +8,11 @@ type FuenteCaratula = {
   subscribe(callback: () => void): () => void
 }
 
-const ANCHO = 40
-const ALTO = 30
+export const ANCHO_CARATULA = 44
+const ALTO = 32
 
 /** Carátula limitada al tamaño de la pastilla, sin propagar el tamaño natural. */
-export default function CaratulaCompacta({ ruta, borde }: { ruta: FuenteCaratula, borde?: Gtk.Widget }) {
+export default function CaratulaCompacta({ ruta }: { ruta: FuenteCaratula }) {
   const imagen = new Gtk.Picture({
     contentFit: Gtk.ContentFit.COVER,
     canShrink: true,
@@ -24,8 +24,8 @@ export default function CaratulaCompacta({ ruta, borde }: { ruta: FuenteCaratula
   limite.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.NEVER)
   limite.set_propagate_natural_width(false)
   limite.set_propagate_natural_height(false)
-  limite.set_min_content_width(ANCHO)
-  limite.set_max_content_width(ANCHO)
+  limite.set_min_content_width(ANCHO_CARATULA)
+  limite.set_max_content_width(ANCHO_CARATULA)
   limite.set_min_content_height(ALTO)
   limite.set_max_content_height(ALTO)
   limite.set_child(imagen)
@@ -52,7 +52,7 @@ export default function CaratulaCompacta({ ruta, borde }: { ruta: FuenteCaratula
       if (ancho <= 0 || alto <= 0) throw new Error("Carátula inválida")
       // COVER conserva el encuadre. Se reduce a píxeles físicos, incluida la
       // escala fraccionaria, antes de entregar la textura a GTK.
-      const factor = Math.min(1, Math.max(ANCHO * escala / ancho, ALTO * escala / alto))
+      const factor = Math.min(1, Math.max(ANCHO_CARATULA * escala / ancho, ALTO * escala / alto))
       const anchoDestino = Math.ceil(ancho * factor)
       const altoDestino = Math.ceil(alto * factor)
       // Acotar la decodificación evita retener una portada grande. El margen
@@ -99,7 +99,6 @@ export default function CaratulaCompacta({ ruta, borde }: { ruta: FuenteCaratula
       <Gtk.Overlay $={(overlay: Gtk.Overlay) => {
         overlay.set_child(<label label="󰓇" cssClasses={["bar-spotify-placeholder"]} /> as Gtk.Widget)
         overlay.add_overlay(limite)
-        if (borde) overlay.add_overlay(borde)
       }} />
     </box>
   )

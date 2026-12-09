@@ -8,7 +8,7 @@ import { estadoSpotify } from "../../../../servicios/multimedia/mpris"
 import { parseTrackId } from "../../../../servicios/spotify/parse"
 import { transferToThisDevice } from "../../../../servicios/spotify/SpotifyService"
 import CaratulaCompacta from "./CaratulaCompacta"
-import { crearBordeCaratulaSpotify } from "./BordeCaratulaSpotify"
+import { crearAuraCaratulaSpotify } from "./AuraCaratulaSpotify"
 import OndaSpotify from "./OndaSpotify"
 import type { EstadoVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 import { colorBarrasSpotify, portadaSpotifyEnabled } from "../../../ajustes/preferences"
@@ -26,7 +26,7 @@ export default function ReproduccionSpotify({ visibilidad }: { visibilidad: Esta
   const titulo = estadoSpotify((estado) => estado?.titulo ?? "")
   const artista = estadoSpotify((estado) => estado?.artista ?? "")
   const caratula = estadoSpotify((estado) => estado?.caratula ?? "")
-  const borde = crearBordeCaratulaSpotify(visibilidad, portadaSpotifyEnabled)
+  const aura = crearAuraCaratulaSpotify(visibilidad, portadaSpotifyEnabled, caratula)
 
   /**
    * MPRIS no distingue si Spotify Connect reproduce aquí o en otro equipo.
@@ -107,8 +107,11 @@ export default function ReproduccionSpotify({ visibilidad }: { visibilidad: Esta
     esperas.clear()
   })
 
+  // La pastilla es un Overlay para apilar el aura DEBAJO del contenido: asoma por
+  // detrás de la portada, que va pegada al borde izquierdo (sin relleno);
+  // `overflow` recorta el aura a las esquinas.
   return (
-    <box
+    <Gtk.Overlay
       visible={visible}
       // `con-portada` / `sin-portada` permiten un diseño distinto para cada caso.
       cssClasses={createComputed([colorBarrasSpotify, portadaSpotifyEnabled], (color, portada) => [
@@ -116,54 +119,64 @@ export default function ReproduccionSpotify({ visibilidad }: { visibilidad: Esta
         portada ? "con-portada" : "sin-portada",
         ...(color === "rgb" ? ["rgb"] : []),
       ])}
-      spacing={3}
+      overflow={Gtk.Overflow.HIDDEN}
       valign={Gtk.Align.CENTER}
-    >
-      <box spacing={7}>
-        <box visible={portadaSpotifyEnabled}>
-          <CaratulaCompacta ruta={caratula} borde={borde.widget} />
-        </box>
-        <box
-          orientation={Gtk.Orientation.VERTICAL}
-          valign={Gtk.Align.CENTER}
-          widthRequest={145}
-        >
-          <label
-            cssClasses={["bar-spotify-title"]}
-            label={titulo}
-            halign={Gtk.Align.START}
-            ellipsize={3}
-            maxWidthChars={24}
-          />
-          <label
-            cssClasses={["bar-spotify-artist"]}
-            label={artista}
-            halign={Gtk.Align.START}
-            ellipsize={3}
-            maxWidthChars={24}
-          />
-        </box>
-      </box>
-      <OndaSpotify visibilidad={visibilidad} alAnimar={borde.animar} />
-      <Gtk.GestureClick
-        button={1}
-        onReleased={() => {
-          const reproductor = reproductorActual()
-          if (!reproductor) return
-          if (estadoSpotify.get()?.reproduciendo !== true) {
-            reproductor.play_pause()
-            return
-          }
+      $={(overlay: Gtk.Overlay) => {
+        // El aura es el hijo base (queda por debajo); el contenido va encima y es el
+        // que da el tamaño a la pastilla, de ahí `set_measure_overlay`.
+        overlay.set_child(aura.widget)
+        const contenido = (
+          <box spacing={3}>
+            <box spacing={7}>
+              <box visible={portadaSpotifyEnabled}>
+                <CaratulaCompacta ruta={caratula} />
+              </box>
+              <box
+                orientation={Gtk.Orientation.VERTICAL}
+                valign={Gtk.Align.CENTER}
+                widthRequest={145}
+              >
+                <label
+                  cssClasses={["bar-spotify-title"]}
+                  label={titulo}
+                  halign={Gtk.Align.START}
+                  ellipsize={3}
+                  maxWidthChars={24}
+                />
+                <label
+                  cssClasses={["bar-spotify-artist"]}
+                  label={artista}
+                  halign={Gtk.Align.START}
+                  ellipsize={3}
+                  maxWidthChars={24}
+                />
+              </box>
+            </box>
+            <OndaSpotify visibilidad={visibilidad} alAnimar={aura.animar} />
+            <Gtk.GestureClick
+              button={1}
+              onReleased={() => {
+                const reproductor = reproductorActual()
+                if (!reproductor) return
+                if (estadoSpotify.get()?.reproduciendo !== true) {
+                  reproductor.play_pause()
+                  return
+                }
 
-          resolverLocal().then((local) => {
-            const actual = reproductorActual()
-            if (desmontado || !actual) return
-            if (local) actual.play_pause()
-            else tomarReproduccion()
-          })
-        }}
-      />
-      <Gtk.GestureClick button={Gdk.BUTTON_SECONDARY} onReleased={enfocarSpotify} />
-    </box>
+                resolverLocal().then((local) => {
+                  const actual = reproductorActual()
+                  if (desmontado || !actual) return
+                  if (local) actual.play_pause()
+                  else tomarReproduccion()
+                })
+              }}
+            />
+            <Gtk.GestureClick button={Gdk.BUTTON_SECONDARY} onReleased={enfocarSpotify} />
+          </box>
+        ) as Gtk.Widget
+        overlay.add_overlay(contenido)
+        overlay.set_measure_overlay(contenido, true)
+      }}
+    />
   )
 }

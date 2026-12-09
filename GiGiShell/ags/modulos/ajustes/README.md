@@ -73,9 +73,11 @@ ejecuta la FFT desde un temporizador del bucle principal y su limpieza espera al
 hilo de captura; integrarlo introduciría trabajo y posibles bloqueos en el shell.
 
 La misma tarjeta incluye `bordeRgbCaratulaSpotify`, desactivado por defecto e
-independiente del color de las barras. Añade un contorno interior de 1 px a la
-portada con la misma paleta; el degradado gira una vuelta cada 8 segundos.
-Solo aparece durante la reproducción y se oculta al pausar. Comparte el reloj
+independiente del color de las barras. Su nombre es el histórico (era un
+borde): se conserva porque es la clave guardada en `preferences.json`. Dibuja un
+aura con los colores de la portada (su semilla de `colorCaratula.ts` y un tono análogo; sin portada legible, la paleta de `coloresOnda.ts`) que va por debajo de la portada (opaca): solo se ve
+el tramo que sobresale a su derecha, que se desvanece hacia el texto (40 px); el degradado gira una vuelta cada
+8 segundos. Se ve también en pausa, congelada. Comparte el reloj
 de `OndaSpotify`, limita el repintado a 30 FPS y se detiene con la barra oculta
 o desmontada; en ahorro respeta la cadencia reducida de la onda. No usa una
 animación CSS infinita: la barra autoocultada sigue mapeada y podría mantenerla
