@@ -46,7 +46,7 @@ gate: [`../../deteccion-juegos.md`](../../deteccion-juegos.md).
   correr» no. Por eso `gamingState.ts` escribe también el pid de AGS y `initGamingState()` reescribe el
   fichero al arrancar (los pid se reciclan).
 - **Sin forks en el camino caliente**: el flag se lee con un redirect builtin + regex, no con `jq`. El ajuste
-  `gamingFreeze` de `preferences.json` (ausente = activado; sin control en Ajustes) sí usa `jq`, cacheado
+  `gamingFreeze` de `preferences.json` (ausente = activado; interruptor en Ajustes > Juegos, oculto si el escáner está apagado) sí usa `jq`, cacheado
   30 s y leído en vivo: apagarlo descongela en ≤30 s sin reiniciar monitores. **En bash no se lee con
   `.gamingFreeze // true`**: el `//` de jq trata un `false` literal como ausente; va con `if has(…)`.
 
