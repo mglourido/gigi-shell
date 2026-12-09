@@ -138,14 +138,19 @@ export function tonosDeAcento(css: string): TonosAcento {
 // sesgo de luminancia. El código viejo penalizaba/premiaba por luminancia
 // ("darkFit") y calidez ("warmBias"), lo que a veces elegía un color distinto al
 // de Samsung → de ahí las inversiones "aquí oscuro / allí claro".
-export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): [number, number, number] {
+type CuboColor = { r: number; g: number; b: number; chroma: number; count: number }
+
+/** Cubos de color de la imagen (muestreada), de mayor a menor puntuación Material:
+ * proporción·0.7 + (croma-48)·peso. El croma manda, pero un color muy poblado y algo
+ * menos saturado puede ganar (como en monet). A igualdad gana el primero encontrado. */
+function cubosPuntuados(pixbuf: GdkPixbuf.Pixbuf): { r: number; g: number; b: number }[] {
   const pixels = pixbuf.get_pixels()
   const width = pixbuf.get_width()
   const height = pixbuf.get_height()
   const channels = pixbuf.get_n_channels()
   const rowstride = pixbuf.get_rowstride()
   const step = Math.max(1, Math.floor(Math.min(width, height) / 28))
-  const buckets = new Map<string, { r: number; g: number; b: number; chroma: number; count: number }>()
+  const buckets = new Map<string, CuboColor>()
   let total = 0
 
   for (let y = 0; y < height; y += step) {
@@ -165,10 +170,7 @@ export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): [number, number, 
       // incluidos colores oscuros y saturados (Samsung sí los elige de semilla).
       if (lum < 14 || lum > 236 || chroma < 16) continue
 
-      const qr = r >> 5
-      const qg = g >> 5
-      const qb = b >> 5
-      const key = `${qr},${qg},${qb}`
+      const key = `${r >> 5},${g >> 5},${b >> 5}`
       const bucket = buckets.get(key) || { r: 0, g: 0, b: 0, chroma: 0, count: 0 }
       bucket.r += r
       bucket.g += g
@@ -179,11 +181,8 @@ export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): [number, number, 
     }
   }
 
-  // Score al estilo Material: proporción·0.7 + (croma-48)·peso. El croma manda,
-  // pero un color muy poblado y algo menos saturado puede ganar (como en monet).
   const TARGET_CHROMA = 48
-  let best: { r: number; g: number; b: number; chroma: number; count: number } | null = null
-  let bestScore = -Infinity
+  const puntuados: { r: number; g: number; b: number; score: number }[] = []
   for (const bucket of buckets.values()) {
     const proportion = total > 0 ? bucket.count / total : 0
     const chroma = (bucket.chroma / bucket.count) / 255 * 100 // 0..100
@@ -192,19 +191,38 @@ export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): [number, number, 
     const chromaScore = chroma < TARGET_CHROMA
       ? (chroma - TARGET_CHROMA) * 0.1
       : (chroma - TARGET_CHROMA) * 0.3
-    const score = proportionScore + chromaScore
-    if (!best || score > bestScore) {
-      best = bucket
-      bestScore = score
-    }
+    puntuados.push({
+      r: Math.round(bucket.r / bucket.count),
+      g: Math.round(bucket.g / bucket.count),
+      b: Math.round(bucket.b / bucket.count),
+      score: proportionScore + chromaScore,
+    })
   }
-  if (!best || best.count <= 0) return hexToRgb(ACENTO_MEDIA_PREDETERMINADO)
+  return puntuados.sort((x, y) => y.score - x.score)
+}
 
-  return [
-    Math.round(best.r / best.count),
-    Math.round(best.g / best.count),
-    Math.round(best.b / best.count),
-  ]
+export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): [number, number, number] {
+  const mejor = cubosPuntuados(pixbuf)[0]
+  return mejor ? [mejor.r, mejor.g, mejor.b] : hexToRgb(ACENTO_MEDIA_PREDETERMINADO)
+}
+
+/** Hasta `n` colores representativos DISTINTOS de la imagen, el dominante primero.
+ * Un color entra si su tono dista de los ya elegidos o su luminosidad es claramente
+ * otra: sin eso salen cuatro variantes del mismo rojo. Puede devolver menos de `n`
+ * (portada casi monocroma) e incluso ninguno (portada gris). */
+export function paletaPixbuf(pixbuf: GdkPixbuf.Pixbuf, n: number): RGB[] {
+  const elegidos: { rgb: RGB; h: number; l: number }[] = []
+  for (const cubo of cubosPuntuados(pixbuf)) {
+    if (elegidos.length >= n) break
+    const rgb: RGB = [cubo.r, cubo.g, cubo.b]
+    const [h, , l] = rgbToHsl(rgb)
+    const distinto = elegidos.every((e) => {
+      const dh = Math.abs(h - e.h)
+      return Math.min(dh, 1 - dh) >= 0.06 || Math.abs(l - e.l) >= 0.25
+    })
+    if (distinto) elegidos.push({ rgb, h, l })
+  }
+  return elegidos.map((e) => e.rgb)
 }
 
 // Semilla por RUTA de carátula, memorizada: la tarjeta de Orion se reconstruye en
@@ -222,4 +240,19 @@ export function semillaDeCaratula(ruta: string): string {
   if (semillaPorRuta.size >= MAX_SEMILLAS) semillaPorRuta.delete(semillaPorRuta.keys().next().value!)
   semillaPorRuta.set(ruta, semilla)
   return semilla
+}
+
+const paletaPorRuta = new Map<string, RGB[]>()
+
+/** Paleta (hasta `n` colores, vacía si no se puede leer) de la carátula en `ruta`,
+ * memorizada por ruta como la semilla. Decodifica reducida: basta para muestrear. */
+export function paletaDeCaratula(ruta: string, n: number): RGB[] {
+  const clave = `${n}:${ruta}`
+  const cacheada = paletaPorRuta.get(clave)
+  if (cacheada) return cacheada
+  let paleta: RGB[] = []
+  try { paleta = paletaPixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(ruta, 160, 160, true), n) } catch (_) {}
+  if (paletaPorRuta.size >= MAX_SEMILLAS) paletaPorRuta.delete(paletaPorRuta.keys().next().value!)
+  paletaPorRuta.set(clave, paleta)
+  return paleta
 }

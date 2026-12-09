@@ -6,11 +6,11 @@ import { estadoSpotify } from "../../../../servicios/multimedia/mpris"
 import { topeFps } from "../../../../servicios/pantalla/fps"
 import { bordeRgbCaratulaSpotify } from "../../../ajustes/preferences"
 import { ANCHO_CARATULA } from "./CaratulaCompacta"
-import { hslToRgb, rgbToHsl, semillaDeCaratula, cssRgbToTuple } from "../../../../servicios/multimedia/colorCaratula"
+import { hslToRgb, rgbToHsl, paletaDeCaratula } from "../../../../servicios/multimedia/colorCaratula"
 import { COLORES_ONDA_RGB } from "./coloresOnda"
 
-// El aura toma los colores de la portada: su semilla (la de Quick Settings y Orion)
-// y un tono análogo, vivos para que se vean sobre el fondo oscuro. Sin portada
+// El aura toma los colores de la portada (hasta COLORES_AURA tonos distintos,
+// con el dominante primero), vivos para que se vean sobre el fondo oscuro. Sin portada
 // legible (o de red) queda la paleta suave de `coloresOnda.ts`.
 
 // El aura va POR DEBAJO de la portada (que es opaca), así que solo se ve el tramo
@@ -20,6 +20,8 @@ import { COLORES_ONDA_RGB } from "./coloresOnda"
 const ALCANCE_TRAS_PORTADA = 40
 const ANCHO_AURA = ANCHO_CARATULA + ALCANCE_TRAS_PORTADA
 const VUELTA_SEGUNDOS = 8
+// Colores de la portada que entran en el aura (los que la portada dé de sí).
+const COLORES_AURA = 4
 const FPS_MAXIMO = 30
 // Opacidad máxima (1 = sólido), en el borde de la portada, y su caída hacia la derecha
 // (posición 0 = borde de la portada, 1 = final del aura). En la punta queda algo de
@@ -106,13 +108,21 @@ export function crearAuraCaratulaSpotify(
     if (origen === rutaColores) return
     rutaColores = origen
     const archivo = origen.startsWith("file://") ? origen.slice(7) : origen
-    if (!archivo || archivo.startsWith("http")) {
+    const paleta = !archivo || archivo.startsWith("http") ? [] : paletaDeCaratula(archivo, COLORES_AURA)
+    if (paleta.length === 0) {
       colores = COLORES_ONDA_RGB
     } else {
-      const [h, s] = rgbToHsl(cssRgbToTuple(semillaDeCaratula(archivo)))
-      const tono = (giro: number, luz: number) =>
-        hslToRgb([(h + giro) % 1, Math.min(0.85, Math.max(0.45, s)), luz]).map((v) => v / 255) as [number, number, number]
-      colores = [tono(0, 0.58), tono(0.08, 0.62)]
+      // Cada color conserva su tono; se avivan (saturación y luz) para verse sobre el fondo oscuro.
+      const vivos = paleta.map((rgb) => {
+        const [h, s] = rgbToHsl(rgb)
+        return hslToRgb([h, Math.min(0.9, Math.max(0.45, s)), 0.58]).map((v) => v / 255) as [number, number, number]
+      })
+      // Portada de un solo color: se le añade un tono análogo para que haya degradado.
+      if (vivos.length === 1) {
+        const [h, s] = rgbToHsl(paleta[0])
+        vivos.push(hslToRgb([(h + 0.08) % 1, Math.min(0.9, Math.max(0.45, s)), 0.62]).map((v) => v / 255) as [number, number, number])
+      }
+      colores = vivos
     }
     widget.queue_draw()
   }
