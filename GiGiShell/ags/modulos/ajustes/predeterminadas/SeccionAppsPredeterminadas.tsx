@@ -38,10 +38,16 @@ import {
   type AppCandidata, type IdCategoria, type TipoArchivo,
 } from "../../../servicios/aplicaciones/appsPredeterminadas"
 import textos from "../../../textos/ajustes/predeterminadas.json" with { type: "json" }
+import textosGenerales from "../../../textos/ajustes/general.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 import { DisplaySelect } from "../../../servicios/pantalla/controls"
 
 const MAX_RESULTADOS = 5
+/** Alto de una fila de «Abrir con» (44 + 1 de filete) y filas que reserva la lista: con 2 apps
+ *  no encoge ni se desplaza; pasa de 8 y se desplaza. */
+const PRED_ALTO_FILA = 45
+const PRED_ALTO_MINIMO = PRED_ALTO_FILA * 5
+const PRED_ALTO_MAXIMO = PRED_ALTO_FILA * 8
 /** Filas de «Todos los tipos» a la vez: cada una es una fila completa con su
  *  propio buscador, y una búsqueda corta («a») casaría con cientos. */
 const MAX_TIPOS = 15
@@ -231,10 +237,10 @@ function FilaPredeterminada({ titulo, descripcion, icono, leerCandidatas, leerAc
       ancestro = ancestro.get_parent()
     }
 
-    const ancho = Math.min(420, Math.max(280, anfitrion.get_width() - 16))
+    const ancho = Math.min(540, Math.max(320, anfitrion.get_width() - 16))
     panel.set_size_request(ancho, -1)
     const [, altoNatural] = panel.measure(Gtk.Orientation.VERTICAL, ancho)
-    const alto = Math.min(altoNatural, 360)
+    const alto = Math.min(altoNatural, 520)
     const yFila = Math.round(punto.y)
     const huecoAbajo = limiteInferior - yFila - boton.get_height() - 8
     const huecoArriba = yFila - limiteSuperior - 8
@@ -270,58 +276,90 @@ function FilaPredeterminada({ titulo, descripcion, icono, leerCandidatas, leerAc
   }
 
   panel = (
-    <box orientation={Gtk.Orientation.VERTICAL} spacing={6} cssClasses={["pred-opciones"]}>
-      <TextoInformativo
-        label={edicion ? textos.fila.ayudaEditable : textos.fila.ayuda}
-        cssClasses={["pred-ayuda"]}
-      />
-      <ListaAjustes alto={144} cantidad={candidatas((lista) => lista.length)} vacia={textos.fila.sinCandidatas}>
-        <For each={candidatas} id={(c: AppCandidata) => c.id}>
-          {(c: AppCandidata) => (
-            <box spacing={6}>
-              <button
-                hexpand
-                cssClasses={idActual((id) => id === c.id ? ["pred-opcion", "active"] : ["pred-opcion"])}
-                tooltipText={textos.fila.hacerPredeterminada}
-                onClicked={() => elegir(c.id)}
-              >
-                <box spacing={10}>
-                  <IconoApp icono={c.icono} />
-                  <label label={c.nombre} hexpand xalign={0} ellipsize={3} />
-                  <label cssClasses={["pred-marca"]} label="󰄬" visible={idActual((id) => id === c.id)} />
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={10} cssClasses={["pred-opciones"]}>
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
+        <TextoInformativo
+          label={edicion ? textos.fila.ayudaEditable : textos.fila.ayuda}
+          cssClasses={["pred-ayuda"]}
+        />
+        <TextoInformativo
+          cssClasses={["sp-lista-resumen"]}
+          label={candidatas((lista) => formatearTexto(textosGenerales.listas.elementos, { cantidad: lista.length }))}
+        />
+      </box>
+      {/* Un solo marco: lista, buscador y, debajo de él, sus resultados. La papelera va dentro de cada fila. */}
+      <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["pred-lista"]} overflow={Gtk.Overflow.HIDDEN}>
+        <Gtk.ScrolledWindow
+          cssClasses={["pred-scroll"]}
+          hexpand
+          propagateNaturalHeight
+          propagateNaturalWidth={false}
+          minContentHeight={PRED_ALTO_MINIMO}
+          maxContentHeight={PRED_ALTO_MAXIMO}
+          hscrollbarPolicy={Gtk.PolicyType.NEVER}
+          vscrollbarPolicy={Gtk.PolicyType.EXTERNAL}
+          overlayScrolling={false}
+        >
+          <box orientation={Gtk.Orientation.VERTICAL} hexpand valign={Gtk.Align.START}>
+            <TextoInformativo
+              cssClasses={["sp-lista-vacia"]}
+              label={textos.fila.sinCandidatas}
+              visible={candidatas((lista) => lista.length === 0)}
+            />
+            <For each={candidatas} id={(c: AppCandidata) => c.id}>
+              {(c: AppCandidata) => (
+                <box cssClasses={idActual((id) => id === c.id ? ["pred-fila", "active"] : ["pred-fila"])}>
+                  <button
+                    hexpand
+                    cssClasses={["pred-opcion"]}
+                    tooltipText={textos.fila.hacerPredeterminada}
+                    onClicked={() => elegir(c.id)}
+                  >
+                    <box spacing={10}>
+                      <IconoApp icono={c.icono} />
+                      <label label={c.nombre} hexpand xalign={0} ellipsize={3} />
+                      <label cssClasses={["pred-marca"]} label="󰄬" visible={idActual((id) => id === c.id)} />
+                    </box>
+                  </button>
+                  {edicion ? (
+                    <button
+                      cssClasses={["pred-quitar"]}
+                      sensitive={idActual((id) => id !== c.id)}
+                      tooltipText={idActual((id) => id === c.id ? textos.fila.noQuitarActual : textos.fila.quitar)}
+                      onClicked={() => releer(edicion.quitar(c.id))}
+                    >
+                      <label label="󰆴" />
+                    </button>
+                  ) : <box />}
                 </box>
-              </button>
-              {edicion ? (
-                <button
-                  cssClasses={["sp-rule-del"]}
-                  valign={Gtk.Align.CENTER}
-                  sensitive={idActual((id) => id !== c.id)}
-                  tooltipText={idActual((id) => id === c.id ? textos.fila.noQuitarActual : textos.fila.quitar)}
-                  onClicked={() => releer(edicion.quitar(c.id))}
-                >
-                  <label label="󰆴" />
-                </button>
-              ) : <box />}
-            </box>
-          )}
-        </For>
-      </ListaAjustes>
+              )}
+            </For>
+          </box>
+        </Gtk.ScrolledWindow>
 
-      {edicion ? (
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={4} cssClasses={["pred-anadir"]}>
-          <EntradaTextoAjustes
-            placeholderText={textos.fila.anadirMarcador}
-            hexpand
-            $={(self: Gtk.Entry) => { campo = self }}
-            onChanged={(self: Gtk.Entry) => setConsulta(self.get_text())}
-          />
-          <box orientation={Gtk.Orientation.VERTICAL} visible={consulta((texto) => !!texto.trim())}>
-            <ListaAjustes alto={96} cantidad={resultados((lista) => lista.length)}
-              vacia={consulta((texto) => texto.trim() ? textos.fila.sinResultados : textos.fila.escribirBusqueda)}>
+        {edicion ? (
+          <box orientation={Gtk.Orientation.VERTICAL}>
+            <box cssClasses={["pred-buscador"]} spacing={8}>
+              <label cssClasses={["pred-buscador-icono"]} label="󰍉" valign={Gtk.Align.CENTER} />
+              <EntradaTextoAjustes
+                expandir
+                cssClasses={["pred-campo"]}
+                placeholderText={textos.fila.anadirMarcador}
+                $={(self: Gtk.Entry) => { campo = self }}
+                onChanged={(self: Gtk.Entry) => setConsulta(self.get_text())}
+              />
+            </box>
+            <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["pred-resultados"]}
+              visible={consulta((texto) => !!texto.trim())}>
+              <TextoInformativo
+                cssClasses={["sp-lista-vacia"]}
+                label={textos.fila.sinResultados}
+                visible={resultados((lista) => lista.length === 0)}
+              />
               <For each={resultados} id={(a: AppInstalada) => a.id}>
                 {(a: AppInstalada) => (
                   <button
-                    cssClasses={["pred-opcion"]}
+                    cssClasses={["pred-opcion", "pred-resultado"]}
                     tooltipText={textos.fila.anadir}
                     onClicked={() => {
                       releer(edicion.anadir(a.id))
@@ -336,10 +374,10 @@ function FilaPredeterminada({ titulo, descripcion, icono, leerCandidatas, leerAc
                   </button>
                 )}
               </For>
-            </ListaAjustes>
+            </box>
           </box>
-        </box>
-      ) : <box />}
+        ) : <box />}
+      </box>
     </box>
   ) as unknown as Gtk.Widget
   onCleanup(cerrar)

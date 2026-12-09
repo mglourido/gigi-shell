@@ -23,6 +23,11 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     (→ `[Added Associations]`, y la saca de Removed si estaba), ambos sobre **todos** los MIME de la
     categoría. La app por defecto no se puede quitar. Tras cada cambio se lanza `kbuildsycoca6`
     (agrupado a 1,5 s) como seguro para que la caché de KService no enseñe la lista vieja.
+  - **El panel de «Abrir con» es un solo marco (`.pred-lista`)**: filas (con la papelera DENTRO de cada
+    una, `.pred-quitar`), buscador y sus resultados DEBAJO de él, separados por filetes; sin `ListaAjustes`, que
+    reservaba 5 filas y dejaba un hueco vacío con 2 apps. El `Gtk.Entry` sigue fuera de los dos `<For>`
+    (reconstruir una lista que contiene el widget con foco acaba en SIGSEGV). El estilo de la entrada
+    (`entry.pred-campo`) tiene que anular `.account-entry` y su `:focus`, que le pintan borde y fondo.
   - **«Todos los tipos de archivo»** cubre lo que no está en una categoría: `buscarTiposArchivo()`
     indexa los `globs2` de shared-mime-info (GIO no expone las extensiones de un tipo) la primera
     vez que se busca (~120 ms, medido; luego ~0,1 ms) y cada resultado es la MISMA fila, sobre una
