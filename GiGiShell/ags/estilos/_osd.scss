@@ -65,7 +65,7 @@ window.lagarto-window > box {
   padding: 4px 10px;
   background-color: $osd-bg;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: $radius-ajustes;
   box-shadow: none;
   animation: osd-enter 180ms cubic-bezier(0.22, 1, 0.36, 1);
 

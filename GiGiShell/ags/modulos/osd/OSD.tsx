@@ -11,7 +11,8 @@ import { barAutoHideEnabled, volumeOsdEnabled } from "../ajustes/preferences"
 import { clipWindowInputToContent } from "../../utilidades/inputRegion"
 import { obtenerControlVisibilidadBarra } from "../../estado/visibilidadBarra"
 
-const RADIO_ESQUINAS_OSD = 9
+// Debe coincidir con `$radius-ajustes` (estilos/_colores.scss): recorta la región de entrada a la silueta de la tarjeta.
+const RADIO_ESQUINAS_OSD = 4
 const DURACION_ENTRADA_OSD_MS = 180
 
 let osdTimeout: number | null = null
