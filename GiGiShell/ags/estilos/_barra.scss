@@ -1219,7 +1219,7 @@ popover.tray-overflow-popover.closing > contents {
 
 .power-menu-strip {
   background: rgb(30, 30, 46);
-  border-radius: 16px;
+  border-radius: $radius-ajustes;
   padding: 0;
   // `outline` se pinta sobre los hijos y cruzaba el botón ampliado en hover.
   // El borde se pinta antes: el botón opaco lo tapa al crecer.
@@ -1237,7 +1237,7 @@ popover.tray-overflow-popover.closing > contents {
   opacity: 1;
   min-width: 128px;
   min-height: 148px;
-  border-radius: 10px;
+  border-radius: $radius-ajustes;
   border: none;
   background: rgb(30, 30, 46);
   box-shadow: none;
@@ -1296,14 +1296,14 @@ popover.tray-overflow-popover.closing > contents {
 
 .power-button:first-child,
 .power-button.lock {
-  border-top-left-radius: 16px;
-  border-bottom-left-radius: 16px;
+  border-top-left-radius: $radius-ajustes;
+  border-bottom-left-radius: $radius-ajustes;
 }
 
 .power-button:last-child,
 .power-button.reboot {
-  border-top-right-radius: 16px;
-  border-bottom-right-radius: 16px;
+  border-top-right-radius: $radius-ajustes;
+  border-bottom-right-radius: $radius-ajustes;
 }
 
 // ── Cuenta atrás: botón de encendido y batería (modulos/cuenta-atras/) ───────
