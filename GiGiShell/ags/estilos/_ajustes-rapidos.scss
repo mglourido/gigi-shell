@@ -225,7 +225,7 @@ window.qs-window > box,
   }
 
   &:not(.active) .qs-tile-icon {
-    color: rgba(255, 255, 255, 0.28);
+    color: rgba($text, 0.7);
     text-shadow: none;
   }
 }
@@ -1354,6 +1354,8 @@ popover.titulo-barra {
   &.scanning label { color: #a78bfa; }
 }
 
+// Botón de ajustes del pie: en reposo conserva el aspecto de `.qs-icon-btn`; solo el hover toma el
+// acento (tinte y glifo, como el avatar de al lado) en vez del blanco de los demás botones. Sin borde.
 button.qs-user-settings-btn {
   border-radius: $radius-ajustes;
   min-width: 26px;
@@ -1368,7 +1370,9 @@ button.qs-user-settings-btn {
   }
 
   &:hover {
-    background-color: rgba(255, 255, 255, 0.07);
+    background-color: acento-sobre($qs-bg-opaco, $tile-tinte-activo);
+
+    label { color: acento(); }
   }
 
   &:hover,
@@ -1663,7 +1667,7 @@ button.qs-user-settings-btn {
 }
 
 .qs-tile.active .qs-tile-arrow {
-  color: acento-cian(0.62);
+  color: acento(0.8);
 }
 
 // ── Bluetooth Menu ────────────────────────────────────────────────────────────
