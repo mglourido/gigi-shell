@@ -2515,7 +2515,7 @@ function QsMedia() {
         </box>
         {/* Dónde suena, en el extremo derecho de la fila, tras el paginador. */}
         <box
-          spacing={4}
+          spacing={6}
           valign={Gtk.Align.CENTER}
           cssClasses={["qs-media-dispositivo"]}
           visible={dispositivo((d) => d !== null)}
