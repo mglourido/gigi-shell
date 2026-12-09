@@ -651,6 +651,12 @@ button.qs-dropdown-header {
   padding: 0;
 }
 
+// Volumen y micrófono: sus cabeceras (DISPOSITIVOS DE SALIDA/ENTRADA, OCULTOS, MEZCLA…)
+// separan secciones que se leen de un vistazo; con el 0.22 genérico se perdían.
+.qs-audio-menu, .qs-mic-menu {
+  .qs-dropdown-header { color: rgba(255, 255, 255, 0.55); }
+}
+
 // ── Display management ────────────────────────────────────────────────────────
 .qs-display-monitor-tabs {
   margin-bottom: 0;
@@ -1793,7 +1799,7 @@ button.qs-bt-otros {
   .qs-audio-ocultos-flecha {
     font-family: $font-icon;
     font-size: 9px;
-    color: rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.5);
     margin: 0;
   }
 }
@@ -1807,13 +1813,13 @@ button.qs-bt-otros {
 
   &:hover { background: rgba(255, 255, 255, 0.05); }
 
-  .qs-audio-name { font-size: 12px; color: rgba(255, 255, 255, 0.45); margin: 0; }
-  .qs-audio-sub { font-size: 10px; color: rgba(255, 255, 255, 0.22); margin: 0; }
+  .qs-audio-name { font-size: 12px; color: rgba(255, 255, 255, 0.7); margin: 0; }
+  .qs-audio-sub { font-size: 10px; color: rgba(255, 255, 255, 0.45); margin: 0; }
 
   .qs-audio-icon {
     font-family: $font-icon;
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.5);
     min-width: 18px;
     margin: 0;
   }
