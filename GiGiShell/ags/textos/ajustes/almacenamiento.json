@@ -11,7 +11,7 @@
     "libreDe": "{{libre}} libres de {{total}}",
     "usadoPorcentaje": "{{porcentaje}} % usado",
     "liberaria": "Libera {{tamano}}",
-    "liberariaNada": "No libera nada ahora mismo",
+    "liberariaNada": "No libera nada",
     "liberariaDesconocido": "No se puede calcular lo que liberaría"
   },
   "grupos": {
@@ -105,58 +105,72 @@
   "acciones": {
     "cachePaquetes": {
       "etiqueta": "Limpiar caché de paquetes",
+      "boton": "Limpiar",
       "descripcion": "Conserva solo la versión instalada de cada paquete y borra las demás, también las de otra arquitectura."
     },
     "cachePaquetesTotal": {
       "etiqueta": "Vaciar la caché entera",
+      "boton": "Vaciar",
       "descripcion": "Borra también los paquetes de lo que tienes instalado. Después no podrás revertir una actualización sin conexión. Pide contraseña."
     },
     "cacheAur": {
       "etiqueta": "Limpiar caché del AUR",
+      "boton": "Limpiar",
       "descripcion": "Borra los clones de lo que ya no tienes instalado y, de lo instalado, las versiones viejas, las fuentes descargadas y las compilaciones. Conserva la receta y el paquete de la versión actual."
     },
     "huerfanos": {
       "etiqueta": "Quitar bibliotecas sin usar",
+      "boton": "Quitar",
       "descripcion": "Desinstala las dependencias que ya no necesita nadie. La lista la elige pacman."
     },
     "registros": {
       "etiqueta": "Recortar registros",
+      "boton": "Recortar",
       "descripcion": "Deja el journal en el tamaño de retención configurado."
     },
     "temporales": {
       "etiqueta": "Limpiar temporales",
+      "boton": "Limpiar",
       "descripcion": "Borra de /var/tmp lo que lleve más de un día sin tocarse."
     },
     "cacheUsuario": {
       "etiqueta": "Limpiar caché de apps",
+      "boton": "Limpiar",
       "descripcion": "Vacía ~/.cache salvo las cachés que conviene conservar."
     },
     "miniaturas": {
       "etiqueta": "Borrar miniaturas",
+      "boton": "Borrar",
       "descripcion": "Vacía ~/.cache/thumbnails."
     },
     "cacheDesarrollo": {
       "etiqueta": "Limpiar cachés de desarrollo",
+      "boton": "Limpiar",
       "descripcion": "npm, pip, Go y Cargo."
     },
     "cacheSombreadores": {
       "etiqueta": "Limpiar caché de sombreadores",
+      "boton": "Limpiar",
       "descripcion": "Lo que compilan los drivers de la GPU para no recompilarlo: OpenGL, Vulkan, CUDA y el shadercache de Steam. Se regenera solo, pero la próxima vez que abras cada juego habrá tirones mientras se rehace, y lo de Steam se vuelve a descargar. Solo manual: no entra en la limpieza automática."
     },
     "papelera": {
       "etiqueta": "Vaciar papelera",
+      "boton": "Vaciar",
       "descripcion": "Con una antigüedad configurada, solo lo que lleve ahí ese tiempo."
     },
     "descargas": {
       "etiqueta": "Limpiar descargas antiguas",
+      "boton": "Limpiar",
       "descripcion": "Borra lo que lleve más de los días configurados sin tocarse. Con «mandar a la papelera» activado, lo mueve ahí en vez de borrarlo."
     },
     "flatpak": {
       "etiqueta": "Quitar runtimes sin usar",
+      "boton": "Quitar",
       "descripcion": "Desinstala los runtimes de Flatpak que ya no necesita ninguna app."
     },
     "rutasPersonalizadas": {
       "etiqueta": "Borrar lo que yo elija",
+      "boton": "Borrar",
       "descripcion": "Vacía las carpetas que hayas añadido y borra los archivos. Las carpetas se conservan; nada pasa por la papelera."
     }
   },

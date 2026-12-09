@@ -139,10 +139,10 @@ function FilaCategoriaVista({ fila, limpiezas, columnas }: {
             $={(self: Gtk.Button) => columnas.acciones.add_widget(self)}
             onClicked={() => limpiezas.ejecutar(id)}
             sensitive={ocupado((esta: boolean) => !esta)}
+            heightRequest={38}
             tooltipText={meta.descripcion}
           >
-            <label label={ocupado((esta: boolean) => esta ? textos.estados.limpiando : meta.etiqueta)}
-              wrap wrapMode={Pango.WrapMode.WORD_CHAR} widthChars={18} maxWidthChars={18} />
+            <label label={ocupado((esta: boolean) => esta ? textos.estados.limpiando : meta.boton)} />
           </BotonAjustes>
         ) : (
           <box cssClasses={["alm-accion"]} $={(self: Gtk.Box) => columnas.acciones.add_widget(self)} />
@@ -380,9 +380,9 @@ function AccionManual({ id, limpiezas, botones }: { id: IdAccion; limpiezas: Lim
           variante={meta.peligrosa ? "secundario" : "principal"}
           onClicked={() => limpiezas.ejecutar(id)}
           sensitive={ocupado((esta: boolean) => !esta)}
+          heightRequest={38}
         >
-          <label label={ocupado((esta: boolean) => esta ? textos.estados.limpiando : meta.etiqueta)}
-            wrap wrapMode={Pango.WrapMode.WORD_CHAR} widthChars={20} maxWidthChars={20} />
+          <label label={ocupado((esta: boolean) => esta ? textos.estados.limpiando : meta.boton)} />
         </BotonAjustes>
       </box>
       <With value={resultado}>

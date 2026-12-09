@@ -653,7 +653,7 @@ button.account-save-pending {
    uso por disco, la columna de tamaños y las etiquetas del catálogo de apps. */
 .alm-section { padding-bottom: 12px; }
 .alm-columna-tamano { min-width: 100px; }
-.alm-accion { min-width: 128px; }
+.alm-accion { min-width: 88px; padding: 0 14px; }
 .alm-icono {
   color: acento();
   font-family: $font-icon;

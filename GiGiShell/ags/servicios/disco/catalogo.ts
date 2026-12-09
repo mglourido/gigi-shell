@@ -40,6 +40,8 @@ export type Privilegio = "usuario" | "helper" | "pkexec"
 export interface Accion {
   id: IdAccion
   etiqueta: string
+  /** Verbo corto del botón: el título de la fila ya dice QUÉ se limpia. */
+  boton: string
   descripcion: string
   privilegio: Privilegio
   /** Se pide confirmación antes de ejecutarla: borra algo que no se regenera solo. */
@@ -65,23 +67,23 @@ const a = textos.acciones
 const c = textos.categorias
 
 export const ACCIONES: Accion[] = [
-  { id: "cachePaquetes",      etiqueta: a.cachePaquetes.etiqueta,      descripcion: a.cachePaquetes.descripcion,      privilegio: "helper" },
-  { id: "cachePaquetesTotal", etiqueta: a.cachePaquetesTotal.etiqueta, descripcion: a.cachePaquetesTotal.descripcion, privilegio: "pkexec", peligrosa: true },
-  { id: "cacheAur",           etiqueta: a.cacheAur.etiqueta,           descripcion: a.cacheAur.descripcion,           privilegio: "usuario" },
-  { id: "huerfanos",          etiqueta: a.huerfanos.etiqueta,          descripcion: a.huerfanos.descripcion,          privilegio: "helper", peligrosa: true },
-  { id: "registros",          etiqueta: a.registros.etiqueta,          descripcion: a.registros.descripcion,          privilegio: "helper" },
-  { id: "temporales",         etiqueta: a.temporales.etiqueta,         descripcion: a.temporales.descripcion,         privilegio: "helper" },
-  { id: "cacheUsuario",       etiqueta: a.cacheUsuario.etiqueta,       descripcion: a.cacheUsuario.descripcion,       privilegio: "usuario" },
-  { id: "miniaturas",         etiqueta: a.miniaturas.etiqueta,         descripcion: a.miniaturas.descripcion,         privilegio: "usuario" },
-  { id: "cacheDesarrollo",    etiqueta: a.cacheDesarrollo.etiqueta,    descripcion: a.cacheDesarrollo.descripcion,    privilegio: "usuario" },
-  { id: "cacheSombreadores",  etiqueta: a.cacheSombreadores.etiqueta,  descripcion: a.cacheSombreadores.descripcion,  privilegio: "usuario", manual: true },
-  { id: "papelera",           etiqueta: a.papelera.etiqueta,           descripcion: a.papelera.descripcion,           privilegio: "usuario" },
-  { id: "descargas",          etiqueta: a.descargas.etiqueta,          descripcion: a.descargas.descripcion,          privilegio: "usuario", peligrosa: true },
-  { id: "flatpak",            etiqueta: a.flatpak.etiqueta,            descripcion: a.flatpak.descripcion,            privilegio: "usuario" },
+  { id: "cachePaquetes",      etiqueta: a.cachePaquetes.etiqueta, boton: a.cachePaquetes.boton,      descripcion: a.cachePaquetes.descripcion,      privilegio: "helper" },
+  { id: "cachePaquetesTotal", etiqueta: a.cachePaquetesTotal.etiqueta, boton: a.cachePaquetesTotal.boton, descripcion: a.cachePaquetesTotal.descripcion, privilegio: "pkexec", peligrosa: true },
+  { id: "cacheAur",           etiqueta: a.cacheAur.etiqueta, boton: a.cacheAur.boton,           descripcion: a.cacheAur.descripcion,           privilegio: "usuario" },
+  { id: "huerfanos",          etiqueta: a.huerfanos.etiqueta, boton: a.huerfanos.boton,          descripcion: a.huerfanos.descripcion,          privilegio: "helper", peligrosa: true },
+  { id: "registros",          etiqueta: a.registros.etiqueta, boton: a.registros.boton,          descripcion: a.registros.descripcion,          privilegio: "helper" },
+  { id: "temporales",         etiqueta: a.temporales.etiqueta, boton: a.temporales.boton,         descripcion: a.temporales.descripcion,         privilegio: "helper" },
+  { id: "cacheUsuario",       etiqueta: a.cacheUsuario.etiqueta, boton: a.cacheUsuario.boton,       descripcion: a.cacheUsuario.descripcion,       privilegio: "usuario" },
+  { id: "miniaturas",         etiqueta: a.miniaturas.etiqueta, boton: a.miniaturas.boton,         descripcion: a.miniaturas.descripcion,         privilegio: "usuario" },
+  { id: "cacheDesarrollo",    etiqueta: a.cacheDesarrollo.etiqueta, boton: a.cacheDesarrollo.boton,    descripcion: a.cacheDesarrollo.descripcion,    privilegio: "usuario" },
+  { id: "cacheSombreadores",  etiqueta: a.cacheSombreadores.etiqueta, boton: a.cacheSombreadores.boton,  descripcion: a.cacheSombreadores.descripcion,  privilegio: "usuario", manual: true },
+  { id: "papelera",           etiqueta: a.papelera.etiqueta, boton: a.papelera.boton,           descripcion: a.papelera.descripcion,           privilegio: "usuario" },
+  { id: "descargas",          etiqueta: a.descargas.etiqueta, boton: a.descargas.boton,          descripcion: a.descargas.descripcion,          privilegio: "usuario", peligrosa: true },
+  { id: "flatpak",            etiqueta: a.flatpak.etiqueta, boton: a.flatpak.boton,            descripcion: a.flatpak.descripcion,            privilegio: "usuario" },
   // `peligrosa` porque es la única cuyo objetivo lo escribe el usuario: no hay forma de que este
   // catálogo sepa qué hay dentro. Las barreras de verdad están en `almacenamiento/src/rutas.rs`
   // —quien borra es quien valida—, no aquí.
-  { id: "rutasPersonalizadas", etiqueta: a.rutasPersonalizadas.etiqueta, descripcion: a.rutasPersonalizadas.descripcion, privilegio: "usuario", peligrosa: true },
+  { id: "rutasPersonalizadas", etiqueta: a.rutasPersonalizadas.etiqueta, boton: a.rutasPersonalizadas.boton, descripcion: a.rutasPersonalizadas.descripcion, privilegio: "usuario", peligrosa: true },
 ]
 
 export const CATEGORIAS: Categoria[] = [
