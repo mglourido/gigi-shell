@@ -30,9 +30,9 @@ export function KeybindsSection() {
       const titleLabel = new Gtk.Label()
       titleLabel.label = group.name
       titleLabel.set_css_classes(["kb-group-title"])
-      titleLabel.halign = Gtk.Align.START
+      titleLabel.xalign = 0 // ocupa todo el ancho (para su línea inferior) y el texto va a la izquierda
 
-      const groupBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL })
+      const groupBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: ["kb-group"] })
       groupBox.append(titleLabel)
 
       const rows: RowEntry[] = []

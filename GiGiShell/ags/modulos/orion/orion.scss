@@ -640,38 +640,55 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 }
 
 // ── Keybinds section ──────────────────────────────────────────────────────────
+// Cada grupo es una tarjeta (mismo relleno y filo que `.apps-row`) para que las subsecciones se
+// separen a la vista; el título lleva una línea fina debajo.
 .kb-content { padding: 5px 12px 11px; }
+.kb-group {
+  background: fondo-control-opaco(rgba(255, 255, 255, 0.022));
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: c.$radius-ajustes;
+  // Sin relleno lateral: la línea del título llega de borde a borde; las filas llevan su margen.
+  padding: 2px 0 6px;
+  margin-bottom: 10px;
+}
 .kb-group-title {
-  font-size: 10px;
+  font-size: 11px;
   font-family: $j-font-mono;
   font-weight: 700;
-  letter-spacing: 0.35px;
-  color: c.acento(0.78);
-  padding: 10px 2px 4px;
+  letter-spacing: 0.4px;
+  color: c.acento();
+  padding: 8px 10px 6px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
-.kb-group-title:first-child { padding-top: 4px; }
 .kb-row {
   background: transparent;
-  min-height: 25px;
+  // El borde transparente evita que el de hover mueva el contenido.
+  border: 1px solid transparent;
+  min-height: 26px;
   padding: 3px 5px;
+  margin: 0 6px;
   border-radius: c.$radius-ajustes;
-  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  transition: background 140ms ease, border-color 140ms ease;
 
+  // Hover simple, como `.apps-tile`: velo claro y filo fino, sin sombra (la de
+  // `hover-con-profundidad` se extendía sobre las filas vecinas).
   &:hover {
-    @include hover-con-profundidad;
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.1);
   }
 }
 .kb-key {
-  font-size: 11px;
+  font-size: 12px;
   font-family: $j-font-mono;
-  font-weight: 600;
-  color: c.acento-azul(0.92);
-  min-width: 158px;
+  font-weight: 700;
+  color: c.acento-azul();
+  min-width: 168px;
   padding-right: 12px;
 }
 .kb-desc {
-  font-size: 11px;
-  color: rgba(226, 226, 226, 0.76);
+  font-size: 12px;
+  color: rgba(226, 226, 226, 0.92);
 }
 .kb-empty {
   font-size: 12px;
