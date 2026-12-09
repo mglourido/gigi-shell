@@ -80,15 +80,16 @@ function Deslizador({
   })
 
   return (
-    <box cssClasses={["dev-row"]} spacing={12} valign={Gtk.Align.CENTER}>
-      <EncabezadoAjuste titulo={titulo} informacion={informacion} />
-      <box spacing={8} hexpand valign={Gtk.Align.CENTER}>
-        {escala}
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={7} cssClasses={["dev-row"]}>
+      <box spacing={8}>
+        <EncabezadoAjuste titulo={titulo} informacion={informacion} />
         <label
-          cssClasses={["dev-value"]}
+          cssClasses={["sp-field-value", "dev-value"]}
+          valign={Gtk.Align.START}
           label={mostrado((v) => formatearTexto(formato, { valor: v.toFixed(decimales) }))}
         />
       </box>
+      {escala}
     </box>
   )
 }

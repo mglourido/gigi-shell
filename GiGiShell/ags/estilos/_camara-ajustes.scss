@@ -68,3 +68,8 @@
 // del aparato (puede ser 0..255) y con la talla compacta de Quick Settings los
 // pasos quedaban por debajo de un píxel.
 .cam-slider { min-height: 18px; }
+
+// Los glifos Nerd Font de los botones de la fila quedan ~1 px a la derecha de
+// su caja: la tinta no está centrada en el avance del glifo. Un margen derecho
+// de 2 px desplaza la etiqueta (centrada en el botón) 1 px a la izquierda.
+.cam-fila button.sp-boton-icono label { margin-right: 2px; }

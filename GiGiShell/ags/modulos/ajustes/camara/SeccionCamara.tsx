@@ -121,6 +121,7 @@ function FilaCamara({
   const [nodoFicha, setNodoFicha] = createState<string | null>(inicial.nodo)
   ciclo.suscribir(info, (c) => { if (c.nodo !== nodoFicha.get()) setNodoFicha(c.nodo) })
 
+  const utilizable = createComputed([info, camaraBloqueada], (c, bloqueada) => c.presente && !bloqueada)
   const etiquetaTipo = info((c) => !c.presente
     ? textos.lista.desconectada
     : c.usb ? textos.lista.usb : textos.lista.integrada)
@@ -151,6 +152,7 @@ function FilaCamara({
             usuario no tendría forma de dejar la elección en «la primera que
             haya» salvo editando `camara.json`. */}
         <BotonAjustes
+          cssClasses={["sp-boton-icono"]}
           activo={info((c) => c.preferida)}
           tooltipText={info((c) => c.preferida ? textos.lista.quitarPreferida : textos.lista.hacerPreferida)}
           onClicked={() => fijarPreferida(info.get().preferida ? null : clave)}
@@ -159,6 +161,7 @@ function FilaCamara({
         </BotonAjustes>
 
         <BotonAjustes
+          cssClasses={["sp-boton-icono"]}
           visible={info((c) => c.presente)}
           tooltipText={textos.lista.probarDescripcion}
           onClicked={() => {
@@ -170,6 +173,7 @@ function FilaCamara({
         </BotonAjustes>
 
         <BotonAjustes
+          cssClasses={["sp-boton-icono"]}
           visible={info((c) => c.guardados > 0)}
           tooltipText={textos.lista.olvidar}
           onClicked={() => olvidarCamara(clave)}
@@ -177,8 +181,11 @@ function FilaCamara({
           <label label="󰆴" />
         </BotonAjustes>
 
+        {/* Bloqueada, el nodo no se puede abrir (`Permission denied`) y la lista
+            de controles sale vacía: abrir los ajustes no enseñaría nada. */}
         <BotonAjustes
-          sensitive={info((c) => c.presente)}
+          cssClasses={["sp-boton-icono"]}
+          sensitive={utilizable}
           activo={activa}
           tooltipText={textos.lista.seleccionar}
           onClicked={() => seleccionar(clave)}

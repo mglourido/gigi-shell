@@ -644,7 +644,12 @@ spinbutton.sp-espera-arranque {
   min-width: 30px; padding: 0; font-family: $font-icon; font-size: 15px;
 }
 .account-secondary-btn { color: acento(); background: acento(.12); border: 1px solid acento(.22); }
-.account-secondary-btn:hover, .account-secondary-btn.open {
+.account-secondary-btn:disabled {
+  color: rgba($text, .32);
+  background: rgba(255, 255, 255, .035);
+  border-color: rgba(255, 255, 255, .06);
+}
+.account-secondary-btn:hover:not(:disabled), .account-secondary-btn.open:not(:disabled) {
   color: $text;
   background: acento(.2);
   border-color: acento(.34);
