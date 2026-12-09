@@ -314,6 +314,7 @@ function TarjetaMenuEnergia() {
       <box orientation={Gtk.Orientation.VERTICAL} spacing={6} cssClasses={["dev-row"]} hexpand>
         <TituloAjuste label={textos.menuEnergia.titulo} halign={Gtk.Align.START} />
         <TextoInformativo label={textos.menuEnergia.descripcion} halign={Gtk.Align.START} wrap />
+        <TextoInformativo label={textos.menuEnergia.ultima} halign={Gtk.Align.START} wrap />
       </box>
       {/* La etiqueta sale de la propia acción, no de textos/: así el nombre del ajuste y
           el del botón del menú no pueden acabar diciendo cosas distintas.
@@ -325,11 +326,7 @@ function TarjetaMenuEnergia() {
           is not a subclass of GObject_Object, it's a Array», que tumba la construcción de
           la sección entera — Ajustes > Energía salía en blanco. Con el array como hijo
           ÚNICO (que es el caso de Vigilancia o del catálogo de limpiezas) no pasa, y por
-          eso el fallo parece caprichoso.
-
-          El renglón de «la última no se puede quitar» entra en la MISMA caja a propósito:
-          `.dev-row:last-child` quita el borde inferior al último hermano, así que dejarlo
-          fuera habría movido ese borde de sitio. */}
+          eso el fallo parece caprichoso. */}
       <box orientation={Gtk.Orientation.VERTICAL}>
         {ACCIONES_ENERGIA.map((accion) => (
           <AjusteInterruptor
@@ -342,9 +339,6 @@ function TarjetaMenuEnergia() {
             )}
           />
         ))}
-        <box cssClasses={["dev-row"]}>
-          <TextoInformativo label={textos.menuEnergia.ultima} halign={Gtk.Align.START} wrap />
-        </box>
       </box>
     </TarjetaAjustes>
   )

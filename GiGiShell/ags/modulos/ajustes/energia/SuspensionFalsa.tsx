@@ -257,12 +257,15 @@ export default function SuspensionFalsa() {
           activo={sfSustituirReal}
           alAlternar={() => setSfSustituirReal(!sfSustituirReal.get())}
         />
-        <TextoInformativo
-          label={textos.suspensionFalsa.sustituir.aviso}
-          cssClasses={["sp-field-hint-warn"]}
-          visible={sfSustituirReal}
-          maxWidthChars={62}
-        />
+        {/* En un `dev-row`, como los demás avisos: suelto en la tarjeta no tenía el relleno de
+            la fila y su ancho natural sacaba el texto fuera del borde. */}
+        <box cssClasses={["dev-row"]} visible={sfSustituirReal}>
+          <TextoInformativo
+            label={textos.suspensionFalsa.sustituir.aviso}
+            cssClasses={["sp-field-hint-warn"]}
+            maxWidthChars={62}
+          />
+        </box>
 
         {/* Plazo de suspensión REAL: un solo control, con 0 = desactivado. No lleva
             interruptor aparte a propósito — dos mandos para un valor y su ausencia se

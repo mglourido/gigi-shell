@@ -6,7 +6,7 @@
 // `servicios/pantalla/inactividadAhorro.ts`.
 import { createState } from "ags"
 import { Gtk } from "ags/gtk4"
-import { AjusteInterruptor, TarjetaAjustes, TextoInformativo } from "../componentes"
+import { AjusteInterruptor, TarjetaAjustes } from "../componentes"
 import FilaInactividad from "../pantalla/FilaInactividad"
 import textosPantalla from "../../../textos/ajustes/pantalla.json" with { type: "json" }
 import textos from "../../../textos/ajustes/energia.json" with { type: "json" }
@@ -35,7 +35,7 @@ export default function InactividadAhorro() {
     <TarjetaAjustes titulo={textos.grupos.inactividadAhorro} icono="󰾪">
       <AjusteInterruptor
         titulo={textos.inactividadAhorro.titulo}
-        informacion={textos.inactividadAhorro.descripcion}
+        informacion={`${textos.inactividadAhorro.descripcion}\n${textos.inactividadAhorro.aviso}`}
         activo={idleOverrideInPowerSave}
         alAlternar={() => setIdleOverrideInPowerSave(!idleOverrideInPowerSave.get())}
       />
@@ -45,9 +45,6 @@ export default function InactividadAhorro() {
         <FilaInactividad etiqueta={textosPantalla.suspension.apagarPantalla} minutos={minutosDpms} fijarMinutos={fijarMinutosDpms} activo={dpmsActivo} fijarActivo={fijarDpmsActivo} guardar={guardar} />
         <FilaInactividad etiqueta={textosPantalla.suspension.bloquear} minutos={minutosBloqueo} fijarMinutos={fijarMinutosBloqueo} activo={bloqueoActivo} fijarActivo={fijarBloqueoActivo} guardar={guardar} />
         <FilaInactividad etiqueta={textosPantalla.suspension.suspender} minutos={minutosSuspension} fijarMinutos={fijarMinutosSuspension} activo={suspensionActiva} fijarActivo={fijarSuspensionActiva} guardar={guardar} />
-        <box cssClasses={["dev-row"]}>
-          <TextoInformativo label={textos.inactividadAhorro.aviso} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
-        </box>
       </box>
     </TarjetaAjustes>
   )
