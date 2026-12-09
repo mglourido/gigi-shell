@@ -22,14 +22,14 @@
 // de clases, no desde un segundo cómputo.
 .qs-tile.active.qs-tile-camara-uso {
   background: rgba($red, 0.14);
-  border-color: rgba($red, 0.45);
-  box-shadow: inset 0 1px 0 rgba($red, 0.12), 0 0 12px rgba($red, 0.08);
+  border-color: rgba($red, 0.6);
+  box-shadow: inset 0 1px 0 rgba($red, 0.18);
 
   &:hover { background: rgba($red, 0.2); }
 
   .qs-tile-icon {
     color: $red;
-    text-shadow: 0 0 8px rgba($red, 0.5);
+    text-shadow: 0 0 3px rgba($red, 0.35);
   }
 
   .qs-tile-sub { color: rgba($red, 0.9); }
@@ -39,7 +39,7 @@
 // ── El submenú ───────────────────────────────────────────────────────────────
 .qs-camara-menu {
   background: transparent;
-  border-radius: 12px;
+  border-radius: $radius-ajustes;
   padding: 2px;
 }
 
@@ -48,7 +48,7 @@
 .qs-camara-aviso {
   background: rgba($red, 0.1);
   border: 1px solid rgba($red, 0.28);
-  border-radius: 10px;
+  border-radius: $radius-ajustes;
   padding: 5px 8px;
   margin: 2px 4px 0;
 }
@@ -83,7 +83,7 @@
 .qs-camara-control {
   background: rgba(255, 255, 255, 0.022);
   border: 1px solid rgba(255, 255, 255, 0.03);
-  border-radius: 10px;
+  border-radius: $radius-ajustes;
   padding: 5px 8px;
 
   // Control encadenado a un automático encendido (`flags=inactive`): el mando ya
@@ -125,7 +125,7 @@
 .qs-camara-btn {
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 10px;
+  border-radius: $radius-ajustes;
   padding: 6px 10px;
   font-size: 10px;
   font-weight: 600;

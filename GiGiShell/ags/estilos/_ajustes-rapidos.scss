@@ -142,7 +142,7 @@ window.qs-window > box,
 .qs-tile {
   background: acento-cian-sobre($qs-bg-opaco, 0.05);
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: $radius-ajustes;
   padding: 4px 6px;
   transition:
     background-color 160ms ease,
@@ -159,20 +159,20 @@ window.qs-window > box,
 
   &.active {
     background: acento-cian-sobre($qs-bg-opaco, 0.12);
-    border-color: acento-cian(0.45);
-    box-shadow: inset 0 1px 0 acento-cian(0.12), 0 0 12px acento-cian(0.08);
+    border-color: acento-cian(0.6);
+    box-shadow: inset 0 1px 0 acento-cian(0.18);
 
     .qs-tile-label { color: $white; }
 
     .qs-tile-icon {
       color: $qs-accent;
-      text-shadow: 0 0 8px acento-cian(0.5);
+      text-shadow: 0 0 3px acento-cian(0.35);
     }
 
     &:hover {
       background-color: acento-cian-sobre($qs-bg-opaco, 0.16);
-      border-color: acento-cian(0.58);
-      box-shadow: inset 0 1px 0 acento-cian(0.16), 0 0 14px acento-cian(0.11);
+      border-color: acento-cian(0.75);
+      box-shadow: inset 0 1px 0 acento-cian(0.22);
     }
   }
 
@@ -236,7 +236,7 @@ window.qs-window > box,
   // `background-image: none` y pisaba la carátula que se pone inline con css=.
   background-color: acento-azul-sobre($qs-bg-opaco, 0.04);
   border: none;
-  border-radius: 20px;
+  border-radius: $radius-ajustes;
   // Filo de 1 px alrededor de toda la tarjeta. `outline` con offset negativo y no `border`: un
   // borde sumaría 2 px a un alto que va a la par que `CARD_H`, y un `box-shadow` exterior lo
   // recorta el `overflow: hidden` de la tarjeta. El outline se pinta encima de la carátula, sigue
@@ -289,7 +289,7 @@ window.qs-window > box,
     // la desbordaría.
     margin-top: 3px;
     margin-bottom: -3px;
-    border-radius: 7px;
+    border-radius: $radius-ajustes;
     transition: opacity 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
     transform: none;
     opacity: 0.8;
@@ -492,7 +492,7 @@ window.qs-window > box,
     font-size: 12px;
     min-width: 17px;
     padding: 0 3px;
-    border-radius: 4px;
+    border-radius: $radius-ajustes;
     transition: all 200ms ease;
     text-shadow: none;
     box-shadow: none;
@@ -571,7 +571,7 @@ entry.qs-inline-number-input {
   border: none;
   outline: none;
   box-shadow: none;
-  border-radius: 3px;
+  border-radius: $radius-ajustes;
   color: $qs-text;
   font-size: 10px;
   min-width: 0;
@@ -661,7 +661,7 @@ button.qs-display-monitor-pill {
   @extend %chrome-reset;
   background: fondo-qs-opaco(rgba(255, 255, 255, 0.05));
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   min-height: 0;
   padding: 3px 10px;
   color: $qs-text-dim;
@@ -708,7 +708,7 @@ button.qs-display-select {
   @extend %chrome-reset;
   background-color: rgb(30, 30, 40);
   border: 1px solid rgb(30, 30, 40);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   padding: 6px 10px;
   opacity: 1;
   transition: all 120ms ease;
@@ -739,13 +739,13 @@ button.qs-display-select {
 .qs-display-select-list {
   background-color: rgb(20, 20, 28);
   border: 1px solid rgb(45, 45, 55);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   box-shadow: none;
   opacity: 1;
 
   viewport {
     background-color: rgb(20, 20, 28);
-    border-radius: 7px;
+    border-radius: $radius-ajustes;
     opacity: 1;
   }
 
@@ -768,7 +768,7 @@ button.qs-display-select {
   padding: 0 10px;
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 7px 7px 0 0;
+  border-radius: $radius-ajustes $radius-ajustes 0 0;
   outline: none;
   outline-offset: 0;
   box-shadow: none;
@@ -789,7 +789,7 @@ button.qs-display-select {
 .qs-display-select-options {
   padding: 4px 2px;
   background-color: rgb(20, 20, 28);
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   opacity: 1;
 
   &.compact { padding: 3px 2px; }
@@ -799,7 +799,7 @@ button.qs-display-select-opt {
   @extend %chrome-reset;
   background-color: rgb(20, 20, 28);
   opacity: 1;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   min-height: 0;
   padding: 5px 10px;
   color: rgb(190, 190, 205);
@@ -1001,7 +1001,7 @@ entry.sp-clase-entrada {
     margin: 0;
     min-height: 0;
     box-shadow: none;
-    border-radius: 4px;
+    border-radius: $radius-ajustes;
 
     &:hover { background: rgba(255, 255, 255, 0.05); }
   }
@@ -1177,7 +1177,7 @@ button.qs-toggle {
   padding: 0;
   min-width: 28px;
   min-height: 16px;
-  border-radius: 4px;
+  border-radius: $radius-ajustes;
   transition: background-color 150ms ease;
 
   &:hover {
@@ -1190,7 +1190,7 @@ button.qs-toggle {
 
   .qs-toggle-track {
     background: rgba(255, 255, 255, 0.08);
-    border-radius: 4px;
+    border-radius: $radius-ajustes;
     min-width: 26px;
     min-height: 12px;
     border: 1px solid rgba(255, 255, 255, 0.28);
@@ -1327,7 +1327,7 @@ popover.titulo-barra {
 .qs-icon-btn {
   background: $qs-bg-opaco;
   border: none;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   min-width: 26px;
   min-height: 26px;
   padding: 3px;
@@ -1354,6 +1354,7 @@ popover.titulo-barra {
 }
 
 button.qs-user-settings-btn {
+  border-radius: $radius-ajustes;
   min-width: 26px;
   min-height: 26px;
   border: none;
@@ -1381,7 +1382,7 @@ button.qs-user-settings-btn {
 // ── Wi-Fi Menu ────────────────────────────────────────────────────────────────
 .qs-wifi-menu {
   background: transparent;
-  border-radius: 12px;
+  border-radius: $radius-ajustes;
   padding: 2px;
 }
 
@@ -1394,7 +1395,7 @@ button.qs-user-settings-btn {
     min-width: 20px;
     min-height: 20px;
     padding: 1px;
-    border-radius: 5px;
+    border-radius: $radius-ajustes;
 
     label {
       font-size: 13px;
@@ -1409,7 +1410,7 @@ button.qs-user-settings-btn {
   .qs-wifi-search {
     background: fondo-qs-opaco(rgba(255, 255, 255, 0.012));
     border: 1px solid rgba(255, 255, 255, 0.025);
-    border-radius: 7px;
+    border-radius: $radius-ajustes;
     padding: 0 9px;
     min-height: 24px;
     transition: border-color 120ms ease, background 120ms ease;
@@ -1464,7 +1465,7 @@ button.qs-user-settings-btn {
 .qs-wifi-item {
   background: $qs-bg-opaco;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   padding: 6px 10px;
   transition: all 100ms ease;
 
@@ -1611,7 +1612,7 @@ button.qs-user-settings-btn {
   background: fondo-qs-opaco(rgba(20, 20, 30, 0.45));
   margin: 0 4px 6px;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: $radius-ajustes;
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2);
 
@@ -1652,7 +1653,7 @@ button.qs-user-settings-btn {
 // ── Bluetooth Menu ────────────────────────────────────────────────────────────
 .qs-bluetooth-menu {
   background: transparent;
-  border-radius: 12px;
+  border-radius: $radius-ajustes;
   padding: 2px;
 }
 
@@ -1673,7 +1674,7 @@ button.qs-user-settings-btn {
 button.qs-bt-otros {
   background: fondo-qs-opaco(rgba(255, 255, 255, 0.04));
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   box-shadow: none;
   padding: 6px 10px;
   margin: 4px 0 2px;
@@ -1757,7 +1758,7 @@ button.qs-bt-otros {
   box-shadow: none;
   padding: 2px 2px;
   margin-top: 2px;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
 
   &:hover { background: rgba(255, 255, 255, 0.04); }
 
@@ -1772,7 +1773,7 @@ button.qs-bt-otros {
 .qs-audio-oculto {
   background: rgba(255, 255, 255, 0.015);
   border: 1px solid rgba(255, 255, 255, 0.04);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   padding: 4px 7px;
   transition: background 150ms ease;
 
@@ -1795,7 +1796,7 @@ button.qs-bt-otros {
     padding: 0;
     margin: 0;
     box-shadow: none;
-    border-radius: 4px;
+    border-radius: $radius-ajustes;
 
     &:hover {
       background: rgba(255, 255, 255, 0.06);
@@ -1808,7 +1809,7 @@ button.qs-bt-otros {
 .qs-audio-item {
   background: fondo-qs-opaco(rgba(255, 255, 255, 0.03));
   border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   margin-bottom: 3px;
   padding: 5px 7px;
   transition: background 150ms ease, border-color 150ms ease;
@@ -1872,7 +1873,7 @@ button.qs-bt-otros {
 @mixin casilla-porcentaje {
   button.qs-inline-value-btn,
   entry.qs-inline-number-input {
-    border-radius: 4px;
+    border-radius: $radius-ajustes;
   }
 
   button.qs-inline-value-btn { padding: 2px 6px; }
@@ -1939,6 +1940,11 @@ button.qs-bt-otros {
     background-color: rgba(255, 255, 255, 0.07);
     border-color: rgba(255, 255, 255, 0.075);
   }
+}
+
+.qs-header-actions .bar-pill.nb-pill {
+  // Mismas esquinas que el resto de Quick Settings; `.bar-pill` (barra) trae 7 px.
+  border-radius: $radius-ajustes;
 }
 
 .qs-header-actions .bar-pill.nb-pill .nb-icon {
