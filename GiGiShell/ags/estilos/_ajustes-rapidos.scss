@@ -494,31 +494,21 @@ window.qs-window > box,
     margin-bottom: 2px;
   }
 
-  .qs-media-switch {
-    background: transparent;
-    border: none;
-    color: $white;
-    font-family: $font-icon;
+  // Flechas del carrusel de reproductores: el diseño de `.qs-media-btn` (color, opacidad, hover,
+  // foco). Se compactan porque la fila no tiene holgura: la tarjeta va a `min-height: 108px`
+  // justos, así que sin glifo de 13 px ni los márgenes de 3/-3 la fila crecería.
+  .qs-media-switcher-row .qs-media-btn {
     font-size: 13px;
     min-width: 17px;
     padding: 0 3px;
-    border-radius: $radius-ajustes;
-    transition: all 200ms ease;
-    text-shadow: none;
-    box-shadow: none;
-
-    &:hover {
-      color: $white;
-      background: acento-azul(0.1);
-    }
+    margin: 0;
   }
 
   .qs-media-count {
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 7px;
     color: $white;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
-    min-width: 24px;
+    min-width: 12px;
   }
 }
 

@@ -1846,8 +1846,10 @@ function QsMedia() {
   const CARD_H = 108
   // Tope del natural de la app y del dispositivo, que comparten fila con el
   // paginador en los 282 px útiles de la tarjeta; si no caben, la elipsis recorta.
-  // 20 caracteres a 8 px ≈ 108 px, o sea ~40 % del ancho útil para cada uno.
+  // 20 caracteres a 8 px ≈ 108 px, o sea ~40 % del ancho útil. La app puede
+  // llegar a 30 (≈160 px): el `centerbox` desplaza el paginador antes de recortarla.
   const MEDIA_SOURCE_MAX_CHARS = 20
+  const MEDIA_APP_MAX_CHARS = 30
   // El contenido útil de la tarjeta son 282 px. Sin este tope, el tamaño natural
   // de una etiqueta larga se propaga al Overlay antes de que `ellipsize` actúe.
   const MEDIA_METADATA_MAX_CHARS = 42
@@ -2491,32 +2493,43 @@ function QsMedia() {
       cssClasses={["qs-media-content"]}
       $={(self) => { mediaContentWidget = self }}
     >
-      <box spacing={4} cssClasses={["qs-media-switcher-row"]}>
-        {playerAppIcon}
-        <label
-          cssClasses={["qs-media-source"]}
-          label={playerName}
-          xalign={0}
-          ellipsize={3}
-          maxWidthChars={MEDIA_SOURCE_MAX_CHARS}
-        />
-        <box hexpand />
-        <box spacing={0} valign={Gtk.Align.CENTER} visible={numPlayers((n) => n > 1)}>
-          <button cssClasses={["qs-media-switch"]} onClicked={prevPlayer}>
+      {/* Origen a la izquierda, paginador en el centro de la fila y dispositivo a la derecha. */}
+      <centerbox cssClasses={["qs-media-switcher-row"]}>
+        <box $type="start" spacing={4} halign={Gtk.Align.START}>
+          {playerAppIcon}
+          <label
+            cssClasses={["qs-media-source"]}
+            label={playerName}
+            xalign={0}
+            ellipsize={3}
+            maxWidthChars={MEDIA_APP_MAX_CHARS}
+          />
+        </box>
+        <box
+          $type="center"
+          spacing={6}
+          valign={Gtk.Align.CENTER}
+          visible={numPlayers((n) => n > 1)}
+        >
+          <button cssClasses={["qs-media-btn"]} valign={Gtk.Align.CENTER} onClicked={prevPlayer}>
             <label label="󰅁" />
           </button>
+          {/* Un círculo por reproductor; el relleno marca el activo. */}
           <label
             cssClasses={["qs-media-count"]}
-            label={playerIndex((i) => `${i + 1}/${numPlayers()}`)}
+            label={createComputed([playerIndex, numPlayers], (i, n) =>
+              Array.from({ length: n }, (_, k) => (k === i ? "●" : "○")).join(" "))}
             halign={Gtk.Align.CENTER}
           />
-          <button cssClasses={["qs-media-switch"]} onClicked={nextPlayer}>
+          <button cssClasses={["qs-media-btn"]} valign={Gtk.Align.CENTER} onClicked={nextPlayer}>
             <label label="󰅂" />
           </button>
         </box>
-        {/* Dónde suena, en el extremo derecho de la fila, tras el paginador. */}
+        {/* Dónde suena, en el extremo derecho de la fila. */}
         <box
+          $type="end"
           spacing={6}
+          halign={Gtk.Align.END}
           valign={Gtk.Align.CENTER}
           cssClasses={["qs-media-dispositivo"]}
           visible={dispositivo((d) => d !== null)}
@@ -2530,7 +2543,7 @@ function QsMedia() {
             maxWidthChars={MEDIA_SOURCE_MAX_CHARS}
           />
         </box>
-      </box>
+      </centerbox>
 
       <box spacing={10} vexpand valign={Gtk.Align.CENTER} cssClasses={["qs-media-meta"]}>
         <box orientation={Gtk.Orientation.VERTICAL} spacing={2} hexpand valign={Gtk.Align.CENTER}>
