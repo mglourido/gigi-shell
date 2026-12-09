@@ -64,6 +64,8 @@ export function Cronometro({ visible }: { visible: Visible }): Gtk.Widget {
     etiquetaPrincipal.set_label(
       estado === "corriendo" ? "Pausar" : estado === "pausado" ? "Continuar" : "Iniciar",
     )
+    // Como «Cancelar» del temporizador: sin nada que reiniciar, el botón se ve apagado.
+    botonReiniciar.set_sensitive(estado !== "parado")
     if (estado === "corriendo" && visible.get()) {
       if (tick === null) programarTick()
     } else {
@@ -89,9 +91,9 @@ export function Cronometro({ visible }: { visible: Visible }): Gtk.Widget {
 
   return (
     <box cssClasses={["reloj-tarjeta", "reloj-herramienta"]} orientation={Gtk.Orientation.VERTICAL} spacing={7} hexpand>
-      <box spacing={6}>
-        <label cssClasses={["reloj-tarjeta-icono"]} label="󰔟" />
-        <label cssClasses={["reloj-tarjeta-titulo"]} label="Cronómetro" halign={Gtk.Align.START} />
+      <box spacing={4} valign={Gtk.Align.CENTER}>
+        <label cssClasses={["reloj-tarjeta-icono"]} valign={Gtk.Align.CENTER} label="󰔟" />
+        <label cssClasses={["reloj-tarjeta-titulo"]} valign={Gtk.Align.CENTER} label="Cronómetro" halign={Gtk.Align.START} />
       </box>
       {etiqueta}
       <box spacing={6} homogeneous>

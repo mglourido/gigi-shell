@@ -119,9 +119,9 @@ export function Temporizador({ visible }: { visible: Visible }): Gtk.Widget {
 
   return (
     <box cssClasses={["reloj-tarjeta", "reloj-herramienta"]} orientation={Gtk.Orientation.VERTICAL} spacing={7} hexpand>
-      <box spacing={6}>
-        <label cssClasses={["reloj-tarjeta-icono"]} label="󰔛" />
-        <label cssClasses={["reloj-tarjeta-titulo"]} label="Temporizador" halign={Gtk.Align.START} />
+      <box spacing={4} valign={Gtk.Align.CENTER}>
+        <label cssClasses={["reloj-tarjeta-icono"]} valign={Gtk.Align.CENTER} label="󰔛" />
+        <label cssClasses={["reloj-tarjeta-titulo"]} valign={Gtk.Align.CENTER} label="Temporizador" halign={Gtk.Align.START} />
       </box>
       {display}
       {campoDuracion.widget}

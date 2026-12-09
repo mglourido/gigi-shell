@@ -98,16 +98,16 @@ export function VistaReloj({ visible }: { visible: Visible }): Gtk.Widget {
         orientation={Gtk.Orientation.VERTICAL}
         vexpand
       >
-        <box cssClasses={["reloj-alarmas-cabecera"]} spacing={7}>
-          <label cssClasses={["reloj-tarjeta-icono"]} label="󰀠" />
-          <label cssClasses={["reloj-tarjeta-titulo"]} label="Alarmas" hexpand halign={Gtk.Align.START} />
+        <box cssClasses={["reloj-alarmas-cabecera"]} spacing={4}>
+          <label cssClasses={["reloj-tarjeta-icono"]} label="󰀠" valign={Gtk.Align.CENTER} />
+          <label cssClasses={["reloj-tarjeta-titulo"]} label="Alarmas" hexpand halign={Gtk.Align.START} valign={Gtk.Align.CENTER} />
           <button
             cssClasses={["cal-btn", "primario", "reloj-nueva-alarma"]}
             valign={Gtk.Align.CENTER}
             onClicked={() => establecerEditandoAlarma({ alarma: null })}
           >
-            <box spacing={4} valign={Gtk.Align.CENTER}>
-              <label cssClasses={["reloj-nueva-alarma-icono"]} label="＋" />
+            <box spacing={8} valign={Gtk.Align.CENTER}>
+              <label cssClasses={["reloj-nueva-alarma-icono"]} label="󰐕" />
               <label label="Nueva" />
             </box>
           </button>

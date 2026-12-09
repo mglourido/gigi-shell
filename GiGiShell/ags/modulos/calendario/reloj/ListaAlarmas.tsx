@@ -31,15 +31,20 @@ export function ListaAlarmas(
     const [activa] = createState(alarma.activa)
 
     return (
-      <box cssClasses={alarma.activa ? ["reloj-alarma", "activa"] : ["reloj-alarma"]} spacing={7}>
-        <box orientation={Gtk.Orientation.VERTICAL} hexpand spacing={1}>
-          <label cssClasses={["reloj-alarma-hora"]} label={alarma.hora} halign={Gtk.Align.START} />
-          <label
-            cssClasses={["reloj-alarma-etiqueta"]}
-            label={alarma.etiqueta.trim() === "" ? "Alarma" : alarma.etiqueta}
-            halign={Gtk.Align.START}
-            xalign={0}
-          />
+      <box cssClasses={alarma.activa ? ["reloj-alarma", "activa"] : ["reloj-alarma"]} spacing={10}>
+        <box orientation={Gtk.Orientation.VERTICAL} hexpand spacing={4}>
+          <box spacing={8}>
+            <label cssClasses={["reloj-alarma-hora"]} label={alarma.hora} halign={Gtk.Align.START} />
+            <label
+              cssClasses={["reloj-alarma-etiqueta"]}
+              label={alarma.etiqueta.trim() === "" ? "Alarma" : alarma.etiqueta}
+              halign={Gtk.Align.START}
+              valign={Gtk.Align.END}
+              xalign={0}
+              hexpand
+              ellipsize={3}
+            />
+          </box>
           <box spacing={6}>
             <label cssClasses={["reloj-alarma-chip"]} label={textoRepeticion(alarma)} halign={Gtk.Align.START} />
             <label
@@ -50,13 +55,15 @@ export function ListaAlarmas(
             />
           </box>
         </box>
+        <box spacing={4} valign={Gtk.Align.CENTER}>
+          <button cssClasses={["cal-icon-btn", "small"]} tooltipText="Editar" onClicked={() => alEditar(alarma)}>
+            <label label="󰏫" />
+          </button>
+          <button cssClasses={["cal-icon-btn", "small", "peligro"]} tooltipText="Eliminar" onClicked={() => eliminarAlarma(alarma.id)}>
+            <label label="󰆴" />
+          </button>
+        </box>
         <Interruptor activo={activa} alAlternar={() => alternarAlarma(alarma.id)} />
-        <button cssClasses={["cal-icon-btn", "small"]} tooltipText="Editar" onClicked={() => alEditar(alarma)}>
-          <label label="󰏫" />
-        </button>
-        <button cssClasses={["cal-icon-btn", "small", "peligro"]} tooltipText="Eliminar" onClicked={() => eliminarAlarma(alarma.id)}>
-          <label label="󰆴" />
-        </button>
       </box>
     ) as unknown as Gtk.Widget
   }

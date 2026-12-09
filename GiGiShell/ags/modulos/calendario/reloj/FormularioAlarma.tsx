@@ -48,20 +48,23 @@ export function FormularioAlarma({
   const campoSonido = crearCampoRutaAudio({
     valor: alarma?.sonido,
     marcador: "~/GiGiShell/audio/alarm-clock-elapsed.oga  ·  vacío = sonido por defecto",
-    etiquetaProbar: "Probar",
+    etiquetaProbar: "󰕾",
     ayudaProbar: "Reproducir este audio ahora",
     avisoNoExiste: "Ese fichero no existe ahora mismo. Se guarda igual, pero no sonará hasta que esté.",
   })
 
-  const filaFecha = (
-    <box cssClasses={["cal-form-row", "reloj-alarma-fila-fecha"]} spacing={8}>
-      <label cssClasses={["cal-form-label"]} label="Fecha" halign={Gtk.Align.START} valign={Gtk.Align.CENTER} />
-      <box hexpand />
-      {campoFecha.widget}
-    </box>
-  ) as unknown as Gtk.Widget
+  // Una fila por dato: etiqueta a la izquierda y el campo a la derecha.
+  const fila = (titulo: string, ...campos: Gtk.Widget[]) =>
+    (
+      <box cssClasses={["cal-form-row"]} spacing={8}>
+        <label cssClasses={["cal-form-label", "reloj-form-etiqueta"]} label={titulo} halign={Gtk.Align.START} valign={Gtk.Align.CENTER} />
+        {campos}
+      </box>
+    ) as unknown as Gtk.Widget
 
-  const filaDias = new Gtk.Box({ spacing: 2, halign: Gtk.Align.END })
+  const filaFecha = fila("Fecha", (<box hexpand />) as unknown as Gtk.Widget, campoFecha.widget)
+
+  const filaDias = new Gtk.Box({ spacing: 2, homogeneous: true, hexpand: true })
   filaDias.set_css_classes(["reloj-dias"])
   const botonesDia = new Map<DiaSemana, Gtk.ToggleButton>()
 
@@ -73,7 +76,7 @@ export function FormularioAlarma({
 
   for (let d = 0 as DiaSemana; d <= 6; d = (d + 1) as DiaSemana) {
     const dia = d
-    const boton = new Gtk.ToggleButton({ active: diasIniciales.has(dia) })
+    const boton = new Gtk.ToggleButton({ active: diasIniciales.has(dia), hexpand: true })
     boton.set_css_classes(["reloj-dia"])
     boton.set_child(new Gtk.Label({ label: NOMBRES_DIA[dia] }))
     boton.connect("toggled", () => {
@@ -127,37 +130,28 @@ export function FormularioAlarma({
         cssClasses={["cal-dialog-card", "cal-dialog-alarma"]}
         orientation={Gtk.Orientation.VERTICAL}
         spacing={8}
-        halign={Gtk.Align.CENTER}
+        halign={Gtk.Align.FILL}
         valign={Gtk.Align.CENTER}
+        hexpand
       >
-        <box cssClasses={["reloj-alarma-datos"]} spacing={7}>
-          <box cssClasses={["reloj-alarma-campo-hora"]} valign={Gtk.Align.CENTER}>
-            {campoHora.widget}
-          </box>
-          {entradaEtiqueta}
-        </box>
+        <label
+          cssClasses={["reloj-form-titulo"]}
+          label={editando ? "Editar alarma" : "Nueva alarma"}
+          halign={Gtk.Align.START}
+        />
 
-        <box cssClasses={["cal-form-row", "reloj-alarma-repeticion"]} orientation={Gtk.Orientation.VERTICAL} spacing={4}>
-          <box spacing={8}>
-            <label cssClasses={["cal-form-label"]} label="Repetir" halign={Gtk.Align.START} valign={Gtk.Align.CENTER} />
-            <box hexpand />
-            {filaDias}
-          </box>
-          <label
-            cssClasses={["reloj-ayuda"]}
-            label="Sin días seleccionados, sonará una sola vez"
-            halign={Gtk.Align.START}
-          />
-        </box>
-
+        {fila("Hora", (<box hexpand />) as unknown as Gtk.Widget, campoHora.widget)}
+        {fila("Etiqueta", entradaEtiqueta)}
+        {fila("Repetir", filaDias)}
+        <label
+          cssClasses={["reloj-ayuda"]}
+          label="Sin días seleccionados, sonará una sola vez"
+          halign={Gtk.Align.START}
+        />
         {filaFecha}
+        {fila("Sonido", campoSonido.widget)}
 
-        <box cssClasses={["cal-form-row", "reloj-alarma-sonido"]} orientation={Gtk.Orientation.VERTICAL} spacing={4}>
-          <label cssClasses={["cal-form-label"]} label="Sonido" halign={Gtk.Align.START} />
-          {campoSonido.widget}
-        </box>
-
-        <box cssClasses={["cal-dialog-actions", "cal-dialog-alarma-actions"]} spacing={7} halign={Gtk.Align.END}>
+        <box cssClasses={["cal-dialog-actions", "cal-dialog-alarma-actions"]} spacing={8} homogeneous>
           <button cssClasses={["cal-btn"]} onClicked={alCerrar}>
             <label label="Cancelar" />
           </button>

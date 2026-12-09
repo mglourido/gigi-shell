@@ -119,9 +119,9 @@ window.cal-window.csd decoration {
 
 // ── Panel titlebar ────────────────────────────────────────────────────────────
 .cal-titlebar {
-  padding: 3px 8px;
+  padding: 8px 12px;
   border-bottom: 1px solid $cal-border;
-  background-color: rgba(255, 255, 255, 0.015);
+  background-color: transparent;
   min-height: 32px;
 
   > .cal-icon-btn {
@@ -133,18 +133,18 @@ window.cal-window.csd decoration {
 
 // ── View tabs ─────────────────────────────────────────────────────────────────
 .cal-view-tabs {
-  background-color: transparent;
-  border-radius: 8px;
-  padding: 1px;
-  border: 1px solid rgba($text, 0.055);
+  background-color: $cal-bg-surface;
+  border-radius: $radius-ajustes;
+  padding: 2px;
+  border: 0;
   margin: 0;
 }
 
 .cal-panel .cal-view-tab {
-  padding: 2px 8px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  min-height: 24px;
+  padding: 2px 12px;
+  border-radius: $radius-ajustes;
+  border: 0;
+  min-height: 26px;
   background-color: transparent;
   transition: background 150ms, border-color 150ms;
 
@@ -156,9 +156,7 @@ window.cal-window.csd decoration {
   }
 
   &.active {
-    background-color: $cal-accent-bg;
-    border-color: acento(0.22);
-    box-shadow: inset 0 1px 0 acento(0.07);
+    background-color: acento(0.15);
 
     .cal-view-tab-icono,
     .cal-view-tab-texto { color: $cal-violet; }
@@ -182,13 +180,13 @@ window.cal-window.csd decoration {
 
 // ── Month nav ─────────────────────────────────────────────────────────────────
 .cal-month-nav {
-  padding: 11px 12px 7px;
+  padding: 14px 14px 8px;
   min-height: 42px;
-  background-color: rgba(255, 255, 255, 0.012);
+  background-color: transparent;
 }
 
 .cal-month-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: $cal-text;
@@ -204,13 +202,13 @@ window.cal-window.csd decoration {
 .cal-btn.cal-hoy {
   padding: 4px 9px;
   min-height: 26px;
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
 }
 
 .cal-month-stepper {
   padding: 1px;
   border: 0;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   background-color: transparent;
 }
 
@@ -219,7 +217,7 @@ window.cal-window.csd decoration {
   min-height: 22px;
   padding: 0 5px;
   border: 0;
-  border-radius: 5px;
+  border-radius: $radius-ajustes;
   background-color: transparent;
 
   &:hover {
@@ -262,7 +260,7 @@ window.cal-window.csd decoration {
 .cal-day-cell {
   min-width: 40px;
   min-height: 43px;
-  border-radius: 9px;
+  border-radius: $radius-ajustes;
   padding: 3px 2px 2px;
   background-color: transparent;
   border-width: 0;
@@ -274,8 +272,11 @@ window.cal-window.csd decoration {
     color: $cal-text-hint;
   }
 
+  // «Hoy» va como anillo y «seleccionado» como relleno: son dos cosas distintas y con las dos
+  // en relleno, hoy y el día elegido se confundían cuando no eran el mismo.
   &.today {
-    background-color: acento(0.07);
+    background-color: transparent;
+    border: 1px solid acento(0.45);
 
     .cal-day-num {
       color: $cal-violet;
@@ -284,8 +285,8 @@ window.cal-window.csd decoration {
   }
 
   &.selected {
-    background-color: $cal-accent-bg;
-    border: 1px solid acento(0.28);
+    background-color: acento(0.18);
+    border: 1px solid transparent;
 
     .cal-day-num {
       color: $cal-violet;
@@ -293,7 +294,7 @@ window.cal-window.csd decoration {
     }
 
     &:hover {
-      background-color: acento(0.2);
+      background-color: acento(0.26);
     }
   }
 }
@@ -344,11 +345,10 @@ window.cal-window.csd decoration {
 }
 
 .cal-agenda-header {
-  padding: 6px 10px;
+  padding: 8px 12px;
   border-bottom: 1px solid $cal-border;
   min-height: 0;
-  background-color: acento(0.025);
-  box-shadow: inset 0 1px 0 acento(0.025);
+  background-color: transparent;
 
   > .cal-icon-btn {
     min-width: 32px;
@@ -366,15 +366,18 @@ window.cal-window.csd decoration {
 }
 
 .cal-agenda-day-events {
-  padding: 8px 10px 6px;
+  padding: 10px 12px 6px;
 }
 
 .cal-agenda-event-row {
   background-color: $cal-bg-surface;
-  border-radius: 10px;
-  padding: 8px 9px;
-  border: 1px solid $cal-border;
-  margin-bottom: 5px;
+  border-radius: $radius-ajustes;
+  padding: 10px 12px;
+  border: 0;
+  margin-bottom: 6px;
+  transition: background 120ms;
+
+  &:hover { background-color: $cal-bg-surface2; }
 
   &:hover .cal-event-actions {
     opacity: 1;
@@ -430,9 +433,9 @@ window.cal-window.csd decoration {
 // ── Icon buttons ──────────────────────────────────────────────────────────────
 .cal-icon-btn {
   padding: 4px 7px;
-  border: 1px solid $cal-border;
-  border-radius: 7px;
-  background-color: transparent;
+  border: 1px solid rgba($text, 0.1);
+  border-radius: $radius-ajustes;
+  background-color: rgba($text, 0.045);
   color: $cal-text-dim;
   font-size: 14px;
   transition: background 120ms, color 120ms;
@@ -442,7 +445,7 @@ window.cal-window.csd decoration {
   label { margin: 0; color: $cal-text-dim; }
 
   &:hover {
-    background-color: $cal-bg-surface2;
+    background-color: rgba($text, 0.08);
     label { color: $cal-text; }
   }
 
@@ -463,19 +466,19 @@ window.cal-window.csd decoration {
 // ── General buttons ───────────────────────────────────────────────────────────
 .cal-btn {
   padding: 5px 11px;
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   font-size: 11px;
   font-weight: 600;
   transition: background 120ms, color 120ms;
-  border: 1px solid $cal-border;
+  border: 1px solid rgba($text, 0.1);
   color: $cal-text-dim;
-  background-color: transparent;
+  background-color: rgba($text, 0.045);
   font-family: $cal-font;
 
   label { margin: 0; }
 
   &:hover {
-    background-color: $cal-bg-surface2;
+    background-color: rgba($text, 0.08);
     color: $cal-text;
   }
 
@@ -494,7 +497,7 @@ window.cal-window.csd decoration {
 .cal-dialog-card {
   background-color: rgba(14, 14, 22, 0.98);
   border: 1px solid $cal-border;
-  border-radius: 14px;
+  border-radius: $radius-ajustes;
   padding: 16px;
   min-width: 300px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
@@ -508,7 +511,7 @@ window.cal-window.csd decoration {
   padding: 10px;
   background-color: rgba(8, 8, 12, 0.99);
   border-color: rgba($text, 0.08);
-  border-radius: 10px;
+  border-radius: $radius-ajustes;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
 
   .cal-form-label { min-width: 0; }
@@ -516,7 +519,7 @@ window.cal-window.csd decoration {
   .cal-form-entry {
     min-height: 24px;
     padding: 3px 7px;
-    border-radius: 6px;
+    border-radius: $radius-ajustes;
     font-size: 10px;
   }
 
@@ -526,7 +529,7 @@ window.cal-window.csd decoration {
 
   .cal-spin {
     padding: 0 1px;
-    border-radius: 5px;
+    border-radius: $radius-ajustes;
     font-size: 10px;
     min-height: 19px;
   }
@@ -560,10 +563,6 @@ window.cal-window.csd decoration {
   padding: 6px;
 }
 
-.cal-dialog-card.cal-dialog-alarma {
-  min-width: 330px;
-}
-
 .cal-dialog-scroll {
   background-color: transparent;
 }
@@ -590,9 +589,9 @@ window.cal-window.csd decoration {
 
 // ── Form elements ─────────────────────────────────────────────────────────────
 .cal-form-entry {
-  background-color: rgba(255, 255, 255, 0.035);
-  border: 1px solid $cal-border;
-  border-radius: 8px;
+  background-color: rgba($text, 0.045);
+  border: 1px solid rgba($text, 0.1);
+  border-radius: $radius-ajustes;
   padding: 6px 9px;
   color: $cal-text;
   font-size: 12px;
@@ -664,7 +663,7 @@ window.cal-window.csd decoration {
 .cal-panel switch {
   background-color: $cal-bg-surface;
   border: 1px solid $cal-border;
-  border-radius: 12px;
+  border-radius: $radius-pill;
   min-width: 40px;
   min-height: 22px;
 
@@ -760,7 +759,7 @@ window.cal-window.csd decoration {
   color: $cal-text-hint;
   font-family: $cal-font;
   background-color: $cal-bg-surface;
-  border-radius: 4px;
+  border-radius: $radius-ajustes;
   padding: 0 5px;
 }
 
@@ -779,7 +778,7 @@ window.cal-window.csd decoration {
 .cal-spin {
   background-color: $cal-bg-surface;
   border: 1px solid $cal-border;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   color: $cal-text;
   font-size: 12px;
   font-family: $cal-font;
@@ -799,13 +798,17 @@ window.cal-window.csd decoration {
   border-radius: 50%;
 }
 
+// Mismos valores que `.account-secondary-btn` de Ajustes, el botón de acento del shell.
 .cal-btn.primario,
 .cal-icon-btn.primario {
-  background-color: $cal-accent-bg;
+  background-color: acento(0.12);
   color: $cal-violet;
-  border-color: acento(0.24);
+  border-color: acento(0.22);
   label { color: $cal-violet; }
-  &:hover { background-color: acento(0.21); }
+  &:hover {
+    background-color: acento(0.2);
+    border-color: acento(0.34);
+  }
 }
 
 .cal-icon-btn.peligro {
@@ -825,7 +828,7 @@ window.cal-window.csd decoration {
 // ── Sección Reloj ───────────────────────────────────────────────────────────
 .reloj-vista {
   min-height: 0;
-  padding: 8px 10px 10px;
+  padding: 12px 12px 12px;
 }
 
 .reloj-cabecera {
@@ -835,7 +838,7 @@ window.cal-window.csd decoration {
 }
 
 .reloj-hora-grande {
-  font-size: 25px;
+  font-size: 28px;
   font-weight: 700;
   color: $cal-text;
   font-family: $cal-font;
@@ -844,7 +847,7 @@ window.cal-window.csd decoration {
 
 .reloj-fecha {
   font-size: 11px;
-  color: $cal-text-dim;
+  color: rgba($text, 0.85);
   font-family: $cal-font;
 }
 
@@ -853,10 +856,9 @@ window.cal-window.csd decoration {
 }
 
 .reloj-tarjeta {
-  background-color: rgba($text, 0.022);
-  border: 1px solid rgba($text, 0.065);
-  border-radius: 11px;
-  box-shadow: inset 0 1px 0 rgba($text, 0.018);
+  background-color: $cal-bg-surface;
+  border: 1px solid $cal-border;
+  border-radius: $radius-ajustes;
 }
 
 .reloj-herramienta {
@@ -870,17 +872,17 @@ window.cal-window.csd decoration {
 }
 
 .reloj-tarjeta-titulo {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: $cal-text;
   font-family: $cal-font;
 }
 
 .reloj-tarjeta-icono {
-  min-width: 15px;
+  min-width: 17px;
   color: $cal-violet;
   font-family: $cal-font;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 // Las dos cifras grandes van en la misma fuente y tamaño: son la misma clase de dato y saltar de
@@ -904,11 +906,11 @@ window.cal-window.csd decoration {
 
   spinbutton.cal-spin {
     min-width: 0;
-    min-height: 0;
-    padding: 0;
+    min-height: 32px;
+    padding: 0 4px;
     background-color: transparent;
     border-color: transparent;
-    border-radius: 5px;
+    border-radius: $radius-ajustes;
     font-size: 21px;
     font-weight: 700;
     color: $cal-text;
@@ -916,7 +918,7 @@ window.cal-window.csd decoration {
     font-variant-numeric: tabular-nums;
 
     text {
-      min-width: 34px;
+      min-width: 38px;
       padding: 0;
       margin: 0;
       caret-color: $cal-violet;
@@ -948,21 +950,23 @@ window.cal-window.csd decoration {
 }
 
 .reloj-alarmas-cabecera {
-  min-height: 31px;
-  padding: 6px 9px;
-  background-color: acento(0.035);
-  border-bottom: 1px solid rgba($text, 0.055);
+  min-height: 36px;
+  padding: 6px 12px;
+  background-color: transparent;
+  border-bottom: 1px solid $cal-border;
 }
 
-.reloj-nueva-alarma {
-  min-height: 24px;
-  padding: 3px 10px;
-  border-radius: 6px;
-  font-size: 10px;
+// Con `.cal-panel` delante a propósito: `.cal-panel button { padding: 0 }` (más arriba) gana en
+// especificidad a una clase suelta y deja el botón sin relleno lateral, sin ningún error.
+.cal-panel .reloj-nueva-alarma {
+  min-height: 30px;
+  padding: 0 20px;
+  border-radius: $radius-ajustes;
+  font-size: 11px;
 
   .reloj-nueva-alarma-icono {
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 12px;
+    font-weight: 700;
   }
 }
 
@@ -974,20 +978,20 @@ window.cal-window.csd decoration {
 }
 
 .reloj-lista-alarmas {
-  padding: 7px;
+  padding: 8px;
 }
 
 .reloj-alarma {
-  background-color: rgba($text, 0.018);
-  border: 1px solid rgba($text, 0.05);
-  border-radius: 8px;
-  padding: 6px 7px;
+  background-color: $cal-bg-surface;
+  border: 1px solid transparent;
+  border-radius: $radius-ajustes;
+  padding: 10px 12px;
   opacity: 0.55; // por defecto atenuada: la lista distingue activas de inactivas a simple vista
 
   &.activa {
     opacity: 1;
-    background-color: acento(0.045);
-    border-color: acento(0.13);
+    background-color: acento(0.06);
+    border-color: acento(0.16);
   }
 
   .cal-icon-btn {
@@ -997,7 +1001,7 @@ window.cal-window.csd decoration {
 }
 
 .reloj-alarma-hora {
-  font-size: 17px;
+  font-size: 22px;
   font-weight: 700;
   color: $cal-text;
   font-family: $cal-font;
@@ -1005,7 +1009,7 @@ window.cal-window.csd decoration {
 }
 
 .reloj-alarma-etiqueta {
-  font-size: 11px;
+  font-size: 12px;
   color: $cal-text-dim;
   font-family: $cal-font;
 }
@@ -1016,7 +1020,7 @@ window.cal-window.csd decoration {
   color: $cal-text-hint;
   font-family: $cal-font;
   background-color: rgba($text, 0.035);
-  border-radius: 4px;
+  border-radius: $radius-ajustes;
   padding: 0 4px;
 }
 
@@ -1027,38 +1031,91 @@ window.cal-window.csd decoration {
   margin-top: 6px;
 }
 
-.reloj-alarma-datos {
-  min-height: 0;
+// ── Formulario de alarma ─────────────────────────────────────────────────────
+// La tarjeta ocupa el ancho del panel. Los selectores llevan `.cal-dialog-card.cal-dialog-alarma`
+// delante porque las reglas compactas que comparte con el formulario de evento (campos de 24 px,
+// spinbuttons de 28 px) pesan más que una clase suelta y deshacerían estos tamaños sin error.
+.reloj-form-titulo {
+  font-size: 13px;
+  font-weight: 700;
+  color: $cal-text;
+  font-family: $cal-font;
+}
 
-  .cal-form-entry {
+.cal-dialog-card.cal-dialog-alarma {
+  padding: 14px;
+
+  // Todos los controles en una misma medida: el campo de hora grande junto a una fecha pequeña
+  // se leía como dos formularios distintos.
+  > .cal-form-row .cal-form-entry {
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  spinbutton.cal-spin {
+    min-height: 28px;
+    font-size: 12px;
+  }
+
+  .reloj-form-etiqueta { min-width: 64px; font-size: 11px; }
+
+  .reloj-dia {
+    min-height: 26px;
     min-width: 0;
+    font-size: 11px;
+  }
+
+  // Texto en blanco (el atenuado del resto del panel se leía apagado sobre este fondo tan oscuro);
+  // solo el marcador de los campos queda tenue, y el día marcado conserva el acento.
+  .cal-form-label,
+  .reloj-ayuda,
+  .cal-campo-sep,
+  .reloj-dia,
+  .reloj-dia label,
+  .cal-spin,
+  .cal-spin text,
+  .cal-form-entry,
+  .re-entry { color: $white; }
+
+  .cal-form-entry text placeholder,
+  .re-entry text placeholder { color: rgba($white, 0.38); }
+
+  .reloj-dia:checked,
+  .reloj-dia:checked label { color: $cal-violet; }
+
+  // Campo de sonido (compartido con Ajustes > Notificaciones) y su botón de probar, que es un
+  // icono de volumen: mismas medidas que los demás controles.
+  .re-entry {
+    min-height: 26px;
+    padding: 0 8px;
+  }
+
+  button.re-seg {
+    min-width: 28px;
+    min-height: 26px;
+    padding: 0;
+    font-size: 14px;
+    color: $white;
   }
 }
 
-.reloj-alarma-campo-hora {
-  padding: 2px 6px;
-  background-color: rgba($text, 0.025);
-  border: 1px solid rgba($text, 0.06);
-  border-radius: 7px;
-}
-
-.reloj-alarma-repeticion,
-.reloj-alarma-fila-fecha {
-  padding-top: 7px;
-  border-top: 1px solid rgba($text, 0.05);
+.cal-dialog-card.cal-dialog-alarma .cal-dialog-alarma-actions .cal-btn {
+  min-height: 26px;
+  font-size: 12px;
 }
 
 .reloj-dias {
   padding: 2px;
   background-color: rgba($text, 0.035);
   border: 1px solid rgba($text, 0.065);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
 }
 
 .reloj-dia {
   min-width: 27px;
   min-height: 24px;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   border: 0;
   background-color: transparent;
   color: $cal-text-dim;
