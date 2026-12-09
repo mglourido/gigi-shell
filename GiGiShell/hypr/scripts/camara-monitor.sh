@@ -150,7 +150,7 @@ comprobar() {
         if ((ultimo_uso == 0)); then
             # Solo en el encendido. El apagado no se avisa: no es un suceso de
             # privacidad y duplicaría el ruido de cada videollamada.
-            notificar camara.en-uso -u low "Cámara en uso" "$primera_nombre" -t 4000
+            notificar camara.en-uso -u low "Cámara en uso" "$primera_nombre"
         fi
         ultimo_uso=1
     else
