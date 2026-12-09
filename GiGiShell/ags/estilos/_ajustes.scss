@@ -610,6 +610,13 @@ spinbutton.sp-espera-arranque {
   button:hover { color: $text; }
 }
 .sp-content button.sp-add-rule { min-height: 28px; padding: 0 12px; }
+// Hover y pulsación como los de `.account-secondary-btn`: fondo, borde y texto cambian a la vez
+// (el base de Quick Settings solo subía el fondo y apenas se notaba). Va antes de `.confirmar`
+// para que el botón armado conserve su rojo.
+.sp-content button.sp-add-rule {
+  &:hover:not(:disabled) { color: $text; background: acento(0.24); border-color: acento(0.55); }
+  &:active:not(:disabled) { color: $text; background: acento(0.34); border-color: acento(0.7); }
+}
 /* BotonConfirmar armado (Ajustes > Seguridad > Antivirus): esperando la segunda pulsación de una
    acción destructiva. Lleno y en rojo para que se vea que el siguiente clic ya ejecuta. */
 .sp-content button.sp-add-rule.confirmar {
