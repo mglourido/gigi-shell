@@ -1587,6 +1587,18 @@ button.qs-user-settings-btn {
   }
 }
 
+// Redes nunca conectadas (sin `known`, `active`, `portal` ni el formulario de contraseña): mismo
+// relleno y borde claros que las entradas de Bluetooth, porque sobre el fondo casi negro del panel
+// la píldora normal (borde transparente) no se distinguía.
+.qs-wifi-menu .qs-wifi-item:not(.known):not(.active):not(.portal):not(.password-prompt) {
+  background: fondo-qs-opaco(rgba(255, 255, 255, 0.05));
+  border-color: rgba(255, 255, 255, 0.08);
+
+  &:hover {
+    background: fondo-qs-opaco(rgba(255, 255, 255, 0.09));
+  }
+}
+
 .qs-wifi-password-label {
   font-size: 0.9em;
 
@@ -1597,9 +1609,9 @@ button.qs-user-settings-btn {
 
 .qs-wifi-info-section {
   background: fondo-qs-opaco(rgba(20, 20, 30, 0.45));
-  margin: 0 10px 10px 10px;
-  padding: 12px;
-  border-radius: 12px;
+  margin: 0 4px 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2);
 

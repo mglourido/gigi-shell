@@ -5007,7 +5007,9 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                       <label cssClasses={["qs-wifi-info-value"]} label={`${ap.strength}%`} />
                       <label cssClasses={["qs-wifi-info-sep"]} label="•" />
                       <label cssClasses={["qs-wifi-info-label"]} label="Seguridad:" />
-                      <label cssClasses={["qs-wifi-info-value"]} label={secType} />
+                      {/* Con ellipsis: sin ella el tipo («Abierta · Portal Cautivo») fijaba el ancho mínimo de
+                          toda la lista y recortaba las entradas por la derecha. */}
+                      <TextoAcotadoQs cssClasses={["qs-wifi-info-value"]} label={secType} />
                     </box>
                   </box>
                 </revealer>
