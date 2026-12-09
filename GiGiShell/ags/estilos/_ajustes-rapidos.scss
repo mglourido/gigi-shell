@@ -81,7 +81,7 @@ window.qs-window > box,
   border: none;
   border-top-right-radius: 0;
   border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+  border-bottom-left-radius: $radius-ajustes;
   border-bottom-right-radius: 0;
   padding: 10px;
   box-shadow: none;
@@ -137,11 +137,12 @@ window.qs-window > box,
 }
 
 // ── Tiles 2×2 ─────────────────────────────────────────────────────────────────
-// Apagada: sin borde, pero con el fondo de la activa (el tinte del acento) mucho más suave, para
-// que la sección se vea sobre el panel. Antes era el fondo del panel tal cual y solo se intuía.
+// Los cuatro estados (apagada, apagada con ratón, activa, activa con ratón) toman el acento principal
+// del tema (`acento()`, el mismo del avatar del pie), cada uno más fuerte que el anterior, y no el
+// cian de los demás controles. Los tintes salen de `$tile-tinte-*` (`_colores.scss`).
 .qs-tile {
-  background: acento-cian-sobre($qs-bg-opaco, 0.05);
-  border: 1px solid transparent;
+  background: acento-sobre($qs-bg-opaco, $tile-tinte-apagado);
+  border: 1px solid acento(0.18);
   border-radius: $radius-ajustes;
   padding: 4px 6px;
   transition:
@@ -152,27 +153,26 @@ window.qs-window > box,
   margin: 1px;
 
   &:hover {
-    background-color: acento-cian-sobre($qs-bg-opaco, 0.08);
-    border-color: rgba(255, 255, 255, 0.045);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.008);
+    background-color: acento-sobre($qs-bg-opaco, $tile-tinte-apagado-hover);
+    border-color: acento(0.38);
   }
 
   &.active {
-    background: acento-cian-sobre($qs-bg-opaco, 0.12);
-    border-color: acento-cian(0.6);
-    box-shadow: inset 0 1px 0 acento-cian(0.18);
+    background: acento-sobre($qs-bg-opaco, $tile-tinte-activo);
+    border-color: acento(0.6);
+    box-shadow: inset 0 1px 0 acento(0.18);
 
     .qs-tile-label { color: $white; }
 
     .qs-tile-icon {
-      color: $qs-accent;
-      text-shadow: 0 0 3px acento-cian(0.35);
+      color: acento();
+      text-shadow: 0 0 3px acento(0.35);
     }
 
     &:hover {
-      background-color: acento-cian-sobre($qs-bg-opaco, 0.16);
-      border-color: acento-cian(0.75);
-      box-shadow: inset 0 1px 0 acento-cian(0.22);
+      background-color: acento-sobre($qs-bg-opaco, $tile-tinte-activo-hover);
+      border-color: acento(0.8);
+      box-shadow: inset 0 1px 0 acento(0.22);
     }
   }
 
@@ -208,7 +208,7 @@ window.qs-window > box,
   }
 
   &.active .qs-wifi-signal-bar.active {
-    background-color: $qs-accent;
+    background-color: acento();
   }
 
   .qs-tile-label {
@@ -220,7 +220,7 @@ window.qs-window > box,
 
   .qs-tile-sub {
     font-size: 9px;
-    color: $qs-text-dim;
+    color: rgba($text, 0.7);
     margin: 1px 0 0;
   }
 
@@ -1238,15 +1238,16 @@ button.qs-toggle {
 // Iniciales de respaldo cuando no hay foto de perfil (ver AvatarPerfil.tsx).
 // `min-width`/`min-height` de GTK CSS son del CONTENIDO: el borde se SUMA. Con 30
 // aquí el label medía 32 dentro del hueco de 30 que le pide el widget, así que las
-// iniciales quedaban descentradas respecto al círculo. 28 + 1 px de borde por lado
-// = los 30 que pide `ProfileAvatar size={30}`.
+// iniciales quedaban descentradas respecto al círculo. 30 + 2 px de borde por lado
+// = los 34 que pide `ProfileAvatar size={34}`. Mismo énfasis que `.account-avatar.fallback` de
+// Ajustes (borde de 2 px, tinte y letras en el acento), con el tinte sobre el fondo opaco del panel.
 .qs-avatar {
-  background: fondo-qs-opaco(rgba(139, 120, 255, 0.2));
-  border: 1px solid rgba(139, 120, 255, 0.3);
+  background: acento-sobre($qs-bg-opaco, 0.18);
+  border: 2px solid acento(0.45);
   border-radius: 999px;
-  min-width: 28px;
-  min-height: 28px;
-  color: $qs-accent2;
+  min-width: 30px;
+  min-height: 30px;
+  color: acento();
   font-size: 10px;
   font-weight: 700;
   margin: 0;
@@ -1362,7 +1363,7 @@ button.qs-user-settings-btn {
   outline: none;
 
   label {
-    font-size: 15px;
+    font-size: 17px;
     margin: 0 2px 0 0;
   }
 
@@ -1399,6 +1400,12 @@ button.qs-user-settings-btn {
 
     label {
       font-size: 13px;
+    }
+
+    // El engranaje de MesloLGS Nerd Font (no Mono) mide 1661 u frente a un avance de 1233: su tinta
+    // sobresale a la derecha y se ve ~1,4 px descentrado. 2 px de margen derecho lo llevan 1 px a la izquierda.
+    label.qs-glifo-ajustes {
+      margin-right: 2px;
     }
   }
 
@@ -1479,6 +1486,15 @@ button.qs-user-settings-btn {
 
     .qs-wifi-signal-bar.active {
       background-color: acento-cian();
+    }
+
+    // Blanco y no el lavanda de las demás filas: sobre el tinte cian apenas se leía.
+    .qs-wifi-name {
+      color: #fff;
+    }
+
+    .qs-wifi-sec {
+      color: rgba(255, 255, 255, 0.72);
     }
   }
 
@@ -1947,8 +1963,18 @@ button.qs-bt-otros {
   border-radius: $radius-ajustes;
 }
 
+// 17 px y no los 16 de la barra (`.nb-icon`, que comparte la pastilla de notificaciones).
 .qs-header-actions .bar-pill.nb-pill .nb-icon {
+  font-size: 17px;
   margin-left: -1px;
+}
+
+// Modo ahorro y modo juego: sus glifos quedaban 1 px a la derecha. El glifo se centra en
+// (margen izquierdo - margen derecho) / 2, así que 2 px de margen derecho lo mueven 1 px. La
+// campana ya estaba centrada y no lleva este margen.
+.qs-header-actions .bar-pill.nb-pill .nb-icon.ps-icon,
+.qs-header-actions .bar-pill.nb-pill .nb-icon.gm-icon {
+  margin-right: 2px;
 }
 
 // Cierre de la cadena contra quick settings (ver

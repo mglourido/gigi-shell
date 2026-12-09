@@ -40,11 +40,11 @@
     .qs-panel { background-color: $translucido; }
 
     .qs-tile {
-      background: acento-cian-sobre($bg, 0.05);
-      &:hover { background-color: acento-cian-sobre($bg, 0.08); }
+      background: acento-sobre($bg, $tile-tinte-apagado);
+      &:hover { background-color: acento-sobre($bg, $tile-tinte-apagado-hover); }
       &.active {
-        background: acento-cian-sobre($bg, 0.12);
-        &:hover { background-color: acento-cian-sobre($bg, 0.16); }
+        background: acento-sobre($bg, $tile-tinte-activo);
+        &:hover { background-color: acento-sobre($bg, $tile-tinte-activo-hover); }
       }
     }
 

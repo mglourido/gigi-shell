@@ -3977,11 +3977,11 @@ function QsFooter() {
     <box cssClasses={["qs-footer"]} spacing={10}>
       <box cssClasses={["qs-user-block"]} spacing={10} hexpand>
         <ProfileAvatar
-          size={30}
+          size={34}
           fallbackLabel={initials}
           fallbackCssClasses={["qs-avatar"]}
-          borderWidth={1}
-          borderRgba={[139 / 255, 120 / 255, 1, 0.3]}
+          borderWidth={2}
+          borderRgba={[203 / 255, 166 / 255, 247 / 255, 0.45]}
         />
         <box orientation={Gtk.Orientation.VERTICAL} spacing={1} valign={Gtk.Align.CENTER} hexpand>
           <TextoAcotadoQs cssClasses={["qs-username"]} label={user} />
@@ -4288,7 +4288,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
           cssClasses={["qs-icon-btn"]}
           visible={btSupported}
           onClicked={() => execAsync("blueman-manager").catch(() => {})}
-        ><label label="󰒓" /></button>
+        ><label cssClasses={["qs-glifo-ajustes"]} label="󰒓" /></button>
         <button
           cssClasses={escaneandoBt((s) => s ? ["qs-icon-btn", "scanning"] : ["qs-icon-btn"])}
           visible={btSupported}
@@ -4416,7 +4416,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
           <button
             cssClasses={["qs-icon-btn"]}
             onClicked={abrirEditorConexiones}
-          ><label label="󰒓" /></button>
+          ><label cssClasses={["qs-glifo-ajustes"]} label="󰒓" /></button>
         </QsMenuHeader>
         <ListaDesplazableQs>
           <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
@@ -4790,7 +4790,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
         <button
           cssClasses={["qs-icon-btn"]}
           onClicked={abrirEditorConexiones}
-        ><label label="󰒓" /></button>
+        ><label cssClasses={["qs-glifo-ajustes"]} label="󰒓" /></button>
         <button
           cssClasses={scanning((s) => s ? ["qs-icon-btn", "scanning"] : ["qs-icon-btn"])}
           onClicked={() => rescan(true)}

@@ -74,7 +74,7 @@ $solape-curva: 0.5px;
 // Los paneles unidos a la barra quedan abiertos por arriba y reservan los 18 px
 // de su curva. La ventana da prioridad frente al reset de cada módulo.
 window.qs-window .qs-panel {
-  @include bordes-panel-unido(18px, 0px);
+  @include bordes-panel-unido(18px, 0px, $grosor-derecho: 0);
 }
 
 window.np-window .np-panel {

@@ -38,6 +38,14 @@ $turquesa: #87fae9;
 $cian: #00f2ff;
 $white: #ffffff;
 
+// Tinte del acento de los botones de sección de Quick Settings (`.qs-tile`), por estado. Los usan
+// `_ajustes-rapidos.scss` y `_tema.scss` (que repite el fondo sobre el color de cada tema): una sola
+// escala para que no se desincronicen.
+$tile-tinte-apagado: 0.08;
+$tile-tinte-apagado-hover: 0.14;
+$tile-tinte-activo: 0.18;
+$tile-tinte-activo-hover: 0.26;
+
 // ── Estados del icono de batería de la barra ──────────────────────────────────
 // Colores con SIGNIFICADO, así que no se derivan del acento adaptativo (un fondo no puede
 // decidir de qué color se avisa de que la batería se acaba), y cada estado tiene su propio
