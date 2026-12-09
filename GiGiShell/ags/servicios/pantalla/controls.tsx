@@ -228,7 +228,6 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
               cssClasses={opt.active
                 ? [...clase("qs-display-select-opt"), "active"]
                 : clase("qs-display-select-opt")}
-              tooltipText={opt.label}
               onClicked={() => {
                 onSelect(opt.value)
                 close()

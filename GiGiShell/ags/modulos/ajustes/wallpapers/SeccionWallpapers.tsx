@@ -15,7 +15,7 @@ import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import Interruptor from "../../../componentes/Interruptor"
 import {
-  BotonAjustes, FilaAjuste, ListaAjustes, TarjetaAjustes, TextoInformativo, TituloAjuste,
+  BotonAjustes, FilaAjuste, FilaSelector, ListaAjustes, TarjetaAjustes, TextoInformativo, TituloAjuste,
 } from "../componentes"
 import { miniatura } from "../../orion/components/sections/rice/comunes"
 import {
@@ -25,7 +25,7 @@ import {
 } from "../../../servicios/fondos/perfilTransicion"
 import { formatearBytes } from "../../../servicios/disco/formato"
 import { setTransicionFondo, transicionFondo, type TransicionFondo } from "../preferences"
-import Segmentado from "../energia/Segmentado"
+import { DisplaySelect } from "../../../servicios/pantalla/controls"
 import TarjetaArranque from "./TarjetaArranque"
 import textos from "../../../textos/ajustes/wallpapers.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
@@ -102,6 +102,8 @@ function FilaFondo({ inicial }: { inicial: FondoPerfil }) {
   )
 }
 
+const OPCIONES_TRANSICION: TransicionFondo[] = ["animada", "ahorro", "awww"]
+
 export default function SeccionWallpapers() {
   // Una lectura por visita: el estado no cambia solo (nada prepara fondos sin pasar por aquí).
   refrescarPerfil()
@@ -113,21 +115,22 @@ export default function SeccionWallpapers() {
   const ram = estadoPerfil(textoRam)
 
   return (
-    <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section"]} hexpand>
+    // `display-select-host`: ahí se dibuja la lista del `DisplaySelect` de la transición; el
+    // contenido va `valign START` para que el overlay se estire y la lista tenga alto por debajo.
+    <overlay cssClasses={["display-select-host"]} vexpand>
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section"]} hexpand valign={Gtk.Align.START}>
 
       <TarjetaAjustes titulo={textos.transicion.titulo} icono="󰕧">
-        <FilaAjuste titulo={textos.transicion.modo}
+        <FilaSelector titulo={textos.transicion.modo}
           informacion={transicionFondo((t) => textos.transicion.explicacion[t])}>
-          <Segmentado
-            current={transicionFondo}
+          <DisplaySelect compact={false}
+            current={transicionFondo((t) => textos.transicion[t])}
+            options={transicionFondo((actual) => OPCIONES_TRANSICION.map((value) => ({
+              value, label: textos.transicion[value], active: value === actual,
+            })))}
             onSelect={(v) => setTransicionFondo(v as TransicionFondo)}
-            options={[
-              { value: "animada", label: textos.transicion.animada },
-              { value: "ahorro", label: textos.transicion.ahorro },
-              { value: "awww", label: textos.transicion.awww },
-            ]}
           />
-        </FilaAjuste>
+        </FilaSelector>
       </TarjetaAjustes>
 
       <TarjetaArranque />
@@ -183,5 +186,6 @@ export default function SeccionWallpapers() {
         </ListaAjustes>
       </TarjetaAjustes>
     </box>
+    </overlay>
   )
 }

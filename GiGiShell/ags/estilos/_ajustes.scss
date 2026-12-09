@@ -325,14 +325,22 @@ button.pred-gestionar {
 // no es el del botón: lo fija `ANCHO_LISTA_AJUSTES` en `servicios/pantalla/controls.tsx`.
 .sp-content .qs-display-select-list {
   border-radius: $radius-ajustes;
+  border-color: rgba($text, 0.2);
   viewport { border-radius: $radius-ajustes; }
   .qs-display-select-options {
-    padding: 2px;
+    padding: 4px;
     border-radius: $radius-ajustes;
   }
+  /* Opciones con aire (alto ~34 px) y los mismos estados que la nav de Ajustes: reposo
+     atenuado, hover claro y la elegida con el acento sobre fondo acento tenue. */
   button.qs-display-select-opt {
-    padding: 3px 8px;
+    padding: 8px 12px;
+    margin: 1px 0;
     border-radius: $radius-ajustes;
+    background-color: transparent;
+    color: rgba($text, 0.78);
+    &:hover { background-color: rgba(255, 255, 255, 0.06); color: $text; }
+    &.active { background-color: acento(0.15); color: acento(); }
   }
 }
 

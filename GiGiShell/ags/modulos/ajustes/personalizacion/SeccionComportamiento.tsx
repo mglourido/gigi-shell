@@ -133,7 +133,10 @@ function UmbralAvisoBateria({ visible }: { visible: any }) {
  *  Ver la sección "Reparto de ajustes en Diseño / Comportamiento" de la spec. */
 export default function SeccionComportamiento() {
   return (
-    <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section"]} hexpand>
+    // `display-select-host`: ahí se dibuja la lista del `DisplaySelect` de la transparencia al
+    // perder el foco; el contenido va `valign START` para que el overlay se estire.
+    <overlay cssClasses={["display-select-host"]} vexpand>
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section"]} hexpand valign={Gtk.Align.START}>
 
       <TarjetaAjustes titulo={textosPersonalizacion.seccionesNuevas.barraEscritorios.comportamiento} icono="󰍜">
         <AjusteInterruptor
@@ -224,5 +227,6 @@ export default function SeccionComportamiento() {
 
       <TarjetaSpotify />
     </box>
+    </overlay>
   )
 }

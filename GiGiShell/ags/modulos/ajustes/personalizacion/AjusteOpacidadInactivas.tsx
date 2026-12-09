@@ -1,9 +1,9 @@
 // modulos/ajustes/personalizacion/AjusteOpacidadInactivas.tsx
 //
-// Selector de tres valores de la transparencia de las ventanas al perder el foco.
+// Desplegable de tres valores de la transparencia de las ventanas al perder el foco.
 // Solo toca la opacidad INACTIVA; lo aplica hypr/gigishell/ventanas.lua.
-import { Gtk } from "ags/gtk4"
-import { FilaAjuste } from "../componentes"
+import { FilaSelector } from "../componentes"
+import { DisplaySelect } from "../../../servicios/pantalla/controls"
 import {
   opacidadVentanasInactivas,
   setOpacidadVentanasInactivas,
@@ -21,18 +21,14 @@ const OPCIONES: { valor: ModoOpacidadInactivas, etiqueta: string }[] = [
 
 export default function AjusteOpacidadInactivas() {
   return (
-    <FilaAjuste titulo={t.titulo} informacion={t.descripcion}>
-      <box cssClasses={["dl-seg"]} valign={Gtk.Align.CENTER}>
-        {OPCIONES.map(({ valor, etiqueta }) => (
-          <button
-            cssClasses={opacidadVentanasInactivas((actual) =>
-              actual === valor ? ["dl-seg-btn", "active"] : ["dl-seg-btn"])}
-            onClicked={() => setOpacidadVentanasInactivas(valor)}
-          >
-            <label label={etiqueta} />
-          </button>
-        ))}
-      </box>
-    </FilaAjuste>
+    <FilaSelector titulo={t.titulo} informacion={t.descripcion}>
+      <DisplaySelect compact={false}
+        current={opacidadVentanasInactivas((actual) => t.opciones[actual])}
+        options={opacidadVentanasInactivas((actual) => OPCIONES.map(({ valor, etiqueta }) => ({
+          value: valor, label: etiqueta, active: valor === actual,
+        })))}
+        onSelect={(valor) => setOpacidadVentanasInactivas(valor as ModoOpacidadInactivas)}
+      />
+    </FilaSelector>
   )
 }
