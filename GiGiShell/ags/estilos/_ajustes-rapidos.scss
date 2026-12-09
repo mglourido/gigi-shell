@@ -260,7 +260,7 @@ window.qs-window > box,
   }
 
   .qs-media-title {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     color: $white;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
@@ -268,7 +268,7 @@ window.qs-window > box,
   }
 
   .qs-media-artist {
-    font-size: 9px;
+    font-size: 10px;
     color: $white;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
     margin: -1px 0 0;
@@ -329,11 +329,17 @@ window.qs-window > box,
     }
   }
 
-  // Anterior, play y siguiente: 2 px más de ancho cada uno (1 px de relleno extra por lado). Solo
-  // los tres de `.qs-media-controls`: el corazón comparte `.qs-media-btn` pero su posición está
-  // medida al píxel (ver `.qs-media-like`) y no debe moverse.
+  // Anterior, play y siguiente: 2 px más de ancho cada uno (1 px de relleno extra por lado) y el
+  // glifo 2 px mayor (16 → 18). Solo los tres de `.qs-media-controls`: el corazón comparte
+  // `.qs-media-btn` pero su posición está medida al píxel (ver `.qs-media-like`) y no debe moverse.
+  // El glifo mayor engorda el botón ~2 px, y la tarjeta no tiene holgura: los márgenes pasan de
+  // 3/-3 a 2/-4 para que la fila siga midiendo lo mismo y el centro del glifo no se mueva (con
+  // 3/-5 el centro bajaba 1 px respecto al corazón).
   .qs-media-controls .qs-media-btn {
     padding: 0 2px;
+    font-size: 18px;
+    margin-top: 2px;
+    margin-bottom: -4px;
   }
 
   // El corazón de "Me gusta" hereda TODO el diseño de `.qs-media-btn` (tamaño, color,
@@ -351,25 +357,29 @@ window.qs-window > box,
   }
 
   .qs-media-time {
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.72);
+    color: rgba(255, 255, 255, 0.95);
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
     margin-top: -3px;
   }
 
   // Título + artista van en una caja con `valign: center` dentro del hueco que deja
-  // `vexpand`, así que un margen inferior los sube LA MITAD de su valor: estos 10 px
-  // son los 5 que se apartan de las ondas. Subirlos con un margen negativo en el
-  // título no serviría — encoge la caja y el centrado devuelve el bloque a su sitio.
+  // `vexpand`, así que un margen inferior los sube LA MITAD de su valor: estos 16 px
+  // son los 8 que se apartan de las ondas (5 de antes + 3 de subida neta: el pie sube 3
+  // y el texto 3). Subirlos con un margen negativo en el título no serviría — encoge la
+  // caja y el centrado devuelve el bloque a su sitio.
   .qs-media-meta {
-    margin-bottom: 10px;
+    margin-bottom: 16px;
   }
 
-  // Barra, ondas, botones y tiempos bajan juntos: son un solo bloque y lo que se
-  // busca es aire entre ellos y el texto, no separarlos entre sí.
+  // Barra, ondas, botones y tiempos suben juntos 3 px con el texto: son un solo bloque y
+  // lo que se busca es aire arriba, no separarlos entre sí. El pie está anclado al fondo
+  // de la tarjeta, así que el margen inferior lo sube y el superior (antes 3 px, que
+  // ya bajaba el bloque) se quita para que el alto natural no cambie.
   .qs-media-footer {
-    margin-top: 3px;
+    margin-top: 0;
+    margin-bottom: 3px;
   }
 
   // El DrawingArea del progreso pinta la barra (4 px, abajo) MÁS las dos ondas que
@@ -419,7 +429,7 @@ window.qs-window > box,
 
   .qs-media-app-icon {
     color: $white;
-    -gtk-icon-size: 14px;
+    -gtk-icon-size: 15px;
     -gtk-icon-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
   }
 
@@ -431,16 +441,16 @@ window.qs-window > box,
   .qs-media-dispositivo-glifo {
     color: $white;
     font-family: $font-icon;
-    font-size: 10px;
+    font-size: 11px;
     margin-bottom: 4px;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
   }
 
   .qs-media-app-glyph {
-    min-width: 14px;
+    min-width: 15px;
     color: $white;
     font-family: $font-icon;
-    font-size: 14px;
+    font-size: 15px;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
   }
 
@@ -489,7 +499,7 @@ window.qs-window > box,
     border: none;
     color: $white;
     font-family: $font-icon;
-    font-size: 12px;
+    font-size: 13px;
     min-width: 17px;
     padding: 0 3px;
     border-radius: $radius-ajustes;
@@ -504,7 +514,7 @@ window.qs-window > box,
   }
 
   .qs-media-count {
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 700;
     color: $white;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);

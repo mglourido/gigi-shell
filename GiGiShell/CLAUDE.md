@@ -172,7 +172,7 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 - Los tests van junto a la implementación y sobre lógica pura, sin imports de GTK. TypeScript, con el
   ejecutor nativo de Node: `node --test ruta/al/archivo.test.ts`. Python (`hypr/scripts/*.test.py`, versionados):
   `python3 ruta/al/archivo.test.py`. Rust: `cargo test` en el crate.
-- Los cambios de interfaz se verifican a mano: `ags quit` y después `ags run ~/.config/ags/app.ts`.
+- Los cambios de interfaz se verifican a mano: `ags/scripts/compilar-css.sh`, `ags quit` y después `ags run ~/.config/ags/app.ts` (`ags run` no recompila el CSS: sin el primer paso ves los estilos viejos).
 - `hyprctl reload` aplica la config de Hyprland sin reiniciar los `exec-once`;
   `hyprctl reload full-reset` los reinicia y vuelve a ejecutar `hypr/gigishell/autostart.lua`.
 
