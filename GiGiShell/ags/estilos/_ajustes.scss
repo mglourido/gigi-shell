@@ -292,6 +292,24 @@ $filete-panel: rgba(255, 255, 255, 0.08);
   border-bottom: 1px solid rgba(255, 255, 255, 0.045);
   &:last-child { border-bottom: none; }
 }
+// Fila desplegable (Ajustes avanzados del acento, ficheros protegidos): la cabecera es un botón que
+// ocupa TODO el ancho de la fila y lleva él el relleno de una `dev-row`, así que texto y chevron
+// quedan alineados con el resto de ajustes y el hover cubre la fila entera. El contenido
+// desplegado conserva el mismo relleno lateral.
+.dev-row.sp-fila-desplegable {
+  padding: 0;
+  > button {
+    min-width: 0;
+    min-height: 0;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    &:hover { background: rgba(255, 255, 255, 0.035); }
+  }
+  > box { padding: 4px 14px 12px; }
+}
 .dev-value { min-width: 64px; }
 .dev-status-dot {
   min-width: 9px;

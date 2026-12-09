@@ -132,7 +132,7 @@ export default function AcentoAvanzado() {
   ])
 
   return (
-    <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["dev-row"]} visible={acentoAdaptativoEnabled}>
+    <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["dev-row", "sp-fila-desplegable"]} visible={acentoAdaptativoEnabled}>
       <button cssClasses={["flat"]} onClicked={() => setAbierto(!abierto.get())}>
         <box spacing={10}>
           <box orientation={Gtk.Orientation.VERTICAL} spacing={2} hexpand>

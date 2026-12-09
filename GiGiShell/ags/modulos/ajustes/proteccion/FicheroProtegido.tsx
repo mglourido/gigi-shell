@@ -252,7 +252,7 @@ export default function FicheroProtegido({ inicial }: { inicial: Fichero }) {
   }
 
   return (
-    <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["dev-row"]}>
+    <box orientation={Gtk.Orientation.VERTICAL} cssClasses={["dev-row", "sp-fila-desplegable"]}>
       <button
         cssClasses={["flat"]}
         onClicked={() => {
