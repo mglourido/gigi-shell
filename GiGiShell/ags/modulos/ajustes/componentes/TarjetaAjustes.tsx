@@ -29,7 +29,9 @@ export default function TarjetaAjustes({
       overflow={Gtk.Overflow.HIDDEN}>
       <box spacing={8} cssClasses={["dev-card-header"]}>
         <label cssClasses={["dev-card-icon"]} label={icono} />
-        <TituloSubseccion label={titulo} halign={Gtk.Align.START} />
+        {/* Con `detalle` el título no envuelve: el mínimo de una etiqueta que envuelve es de un carácter
+            (WORD_CHAR) y el detalle, que se expande, lo dejaba partido («Autoli-/mpieza»). */}
+        <TituloSubseccion label={titulo} halign={Gtk.Align.START} wrap={detalle === undefined} />
         {detalle ?? <box />}
       </box>
       {children}
