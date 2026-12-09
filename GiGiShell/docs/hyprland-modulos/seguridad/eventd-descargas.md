@@ -1,0 +1,133 @@
+# eventd: escáner de Descargas
+
+Código: `eventd/src/descargas.rs`. Barre el directorio de descargas del usuario (`xdg-user-dir DOWNLOAD`, con
+`~/Downloads`/`~/Descargas` de respaldo) con dos trabajos: **avisar de ejecutables nuevos** (`+x`, magia ELF,
+`.appimage/.run/.exe/…`) con el botón «Lanzar aislado» (`hypr/scripts/run-untrusted.sh`, abajo), y **pasar
+ClamAV a todo lo nuevo** (un virus puede ser un `.com` o un documento). Prefiere `clamscan` (autónomo) a
+`clamdscan` (necesita `clamd`). La primera vez siembra en silencio para no inundar.
+
+## Cuándo barre
+
+**inotify es el despertador, no el escáner.** Ante un evento espera ~3 s de calma (tope 30 s) para que extraer un
+juego sea *un* barrido. **Solo se barre si hay algo que hacer**: un evento (también `IN_Q_OVERFLOW`) o algo que el
+barrido anterior dejó pendiente. `barrer()` devuelve cuándo volver:
+
+| Situación | Vuelve a los |
+|---|---|
+| Un fichero aún asentándose (`SETTLE`) | 15 s |
+| En pausa (solo mira las banderas, no recorre) | 30 s |
+| Lote sin analizar (motor roto, mtime en el futuro, escáner apagado, watch negado por `ENOSPC`) | 300 s |
+| Nada pendiente | poll bloqueado hasta 1 h (última red) |
+
+Antes barría a ciegas cada 300 s (~80 ms de CPU, 288 veces al día para nada). El debounce (3 s) es más corto que
+`SETTLE` (15 s): **una descarga recién cerrada cae siempre en «asentándose»** y no llega otro evento; sin el
+reintento a los 15 s esperaría a la red. **Histéresis al salir de una pausa**: no se retoma hasta que lleva 15 s
+levantada (`CALMA_PAUSA`), para que salir del juego y volver no arranque un `clamscan` (~13 s solo de cargar
+firmas) que la pausa mataría enseguida. **La raíz de Descargas se vigila siempre**, también en pausa: un barrido en
+pausa no recorre nada y sin la raíz nadie despertaría el bucle.
+
+## Estado en `~/.cache/gigishell/`
+
+- **`download-index`**: binario, cabecera `GGDIDX1\n` y 24 B por fichero (XXH64 de la ruta, mtime, tamaño;
+  `clave()`). Con la ruta entera el índice ocupaba ~5 MB, la arena del hilo se quedaba en ~15 MB y cada cambio
+  reescribía 4 MB. El recorrido calcula la clave sobre un búfer reutilizado y **solo crea la ruta de lo que no
+  coincide**. Una colisión solo saltaría un fichero si además coincidieran mtime y tamaño. Se **poda** a lo que
+  existe en cada pasada. Guarda `mtime|tamaño` como dos números (`Firma`, 16 B) y los hashes como `u64`; tras cada
+  barrido corre `malloc_trim(0)` (solo glibc): el recorrido materializa el árbol y glibc se quedaba esas páginas.
+- **`download-hashes`**: un XXH64 por *contenido* ya analizado, persistente; pasados 10 MB se trunca a las
+  últimas 100 entradas. XXH64 **en proceso** da byte a byte lo mismo que `xxh64sum` (un test lo compara).
+- **`download-reintentos.json`**: contadores de reintentos (abajo), escrito solo al cambiar y borrado al vaciarse.
+- **Una caché que no se entiende se borra entera** (`cargar_cache`): otra cabecera, registros cortados, una línea
+  de hashes que no sea hex o una entrada ilegible de reintentos. Se regenera, sin migrar formatos viejos. Sin
+  índice válido el primer barrido **no siembra avisos** y vuelve a hashear lo que haya, con prioridad idle; lo ya
+  presente en `download-hashes` no pasa por `clamscan`.
+- **Rutas como bytes, nunca texto**: un nombre no UTF-8 (un `.zip` de Windows extraído sin `-O`) pasado a `String`
+  llevaba U+FFFD y dejaba de existir (ni hash, ni aviso, ni ClamAV, en cada barrido). En JSON van en `rutaHex`.
+
+**Regla de dedup**: memo intacto → se salta sin hashear; nuevo o cambiado → se hashea y, si ese contenido ya se
+analizó, se salta; si no, se analiza. Se hashea en un hilo de vida corta con `nice 19` + E/S idle, **no en el hilo
+del escáner**: la prioridad se hereda y «Lanzar aislado» lanza la app del usuario desde ese hilo.
+
+## Pausas, tope y recursos
+
+Releídos de `security.json` en cada barrido. El hash y ClamAV corren con `nice -n19 ionice -c3`. Se aplaza el
+barrido **entero** si una pausa está activa ahora: `dlPauseOnBattery`, `dlPauseInPowerSave` (umbral en
+`~/.config/power-save/config.json`) o `dlPauseWhileGaming` (`runtime-state.json` `{gaming}`, [juegos](../juegos/README.md)).
+Lo aplazado no marca nada y se recupera al levantarse la pausa. El tope de tamaño es `dlMaxScanGB` (1 GB por
+defecto); lo que lo pasa avisa con el botón «Escanear» (`scan-file.sh`).
+
+**`/sys/class/power_supply/` no lista solo la batería del equipo.** Un ratón inalámbrico aparece ahí (`hidpp_battery_0`)
+y reporta `Discharging` siempre: un sobremesa se creería «a batería» y `dlPauseOnBattery` pausaría el escáner
+para siempre y sin pista en la UI. La batería del equipo es `scope=System` o **no trae `scope`**; fuera
+`scope=Device` y fuera `type != Battery`. `boot-healthcheck.sh` tiene un patrón parecido en `HAS_BATTERY`
+(inofensivo ahí porque el bucle que sigue busca `BAT*`).
+
+## `clamscan`: un solo proceso por lote, interrumpible
+
+Cada invocación carga la base entera: ~13 s, **~970 MB de RAM de pico y ~5,4 s de CPU** (ClamAV 1.5.4, fichero de
+5 bytes; `--bytecode=no` no cambia nada). Por eso el lote **no se trocea**: un solo `clamscan --file-list` (la lista va a
+`$XDG_RUNTIME_DIR`, no a `/tmp` con nombre predecible: con `protected_regular` otro usuario podía impedir escribirla).
+Si acaba, se marcan índice y hashes de todo; si se mata, no se marca nada (las líneas `FOUND` ya emitidas sí
+avisan). Se saltan las **descargas en curso** (temporales `.part`/`.crdownload`/`.aria2`/`.!qB`… *y su nombre
+base*, y lo modificado en los últimos 15 s) y lo movido fuera durante el escaneo.
+
+- **Un `clamscan` que FALLA no es uno limpio.** Con **0 (limpio) o 1 (virus, ya notificado)** se marca el lote.
+  Con **2 (error)**, muerto por señal (OOM), 126/127 (desinstalado a mitad de sesión) o cortado por una pausa,
+  **solo se marca lo que trae su línea de resultado completa** en stdout (`ruta: OK` / `ruta: Firma FOUND`) y el
+  resto se reintenta. Darlo todo por limpio fue un agujero real: con la base vacía (ClamAV recién instalado sin
+  `freshclam`) se sellaron 747 hashes con 0 firmas y, siendo el memo permanente y por contenido, no se
+  reanalizaron nunca.
+- **rc 2 no es «sin firmas»**: un fichero borrado o movido durante el análisis, o ilegible, da el mismo código
+  y `clamscan` analiza el resto. El aviso crítico de firmas exige rc 2, **nada** analizado y una línea
+  `LibClamAV Error:` de carga de base en stderr (`error_de_firmas`; solo esas, porque los errores de fichero empiezan
+  por la ruta y una descarga `database.sql` no debe parecer la base). Sale una vez por proceso, y uno por fichero
+  y sesión. Lo demás va al log con la primera línea de stderr.
+- **Lo sellado en falso no se reevalúa solo**: tras instalar las firmas hay que borrar **los dos** ficheros
+  (`download-index` **y** `download-hashes`: con solo el segundo, el memo salta el fichero antes de hashearlo) y
+  relanzar `gigishell-eventd`. Alternativa: el escaneo forzado de Ajustes (`scan-downloads.sh`), que ignora el memo
+  pero tampoco lo actualiza.
+- **Reintentos con límite** (`dlRetryEnabled`, `dlMaxRetries` 1 por defecto/0 = ninguno, `dlNotifyUnscanned`).
+  Un fichero que el motor no analiza **por culpa suya** se reintenta cada 300 s hasta `dlMaxRetries` veces. Agotados
+  se marca **solo en `download-index`**, **nunca su hash** (si cambia se reanaliza y ese contenido no queda sellado
+  como limpio para otra copia), se libera su contador y, con el aviso activo, sale `descargas.sin-analizar` con
+  «Volver a analizar» (`scan-file.sh`: manual, notifica el resultado y no toca índice ni contadores). **No cuentan** un
+  lote cortado por una pausa ni un fallo del motor entero: agotar los reintentos por un problema ajeno los dejaría
+  marcados sin analizar.
+- **Ilegible = fallo sin `clamscan`**: si no se puede abrir para el hash, `clamscan` (mismo usuario) tampoco, así
+  que cuenta como intento fallido sin lanzarlo. Si no se pudo crear el hilo del hash, el lote va entero a
+  `clamscan`.
+- **Enlazar descargas simultáneas** (`dlLinkDownloads`, activo por defecto): si algo aún se está escribiendo (un
+  temporal escrito hace <15 s o un fichero que asienta), lo ya listo **espera** para ir en el mismo `clamscan`. No
+  sondea: renombrar el temporal despierta por inotify; la revisión de 15 s (`SEGUIMIENTO`) cubre una descarga que
+  se para sin terminar, y el tope de 45 s (`ENLACE_TOPE`) evita que una larga retrase lo listo. La decisión va
+  **antes** del hash.
+- **Un `.zip` lleno de muestras daba una crítica `-t 0` por firma.** Las líneas `FOUND` se encolan y se vuelcan al
+  terminar de leer la salida del `clamscan`. Los **archivos grandes sin analizar** siguen el mismo tope que los
+  ejecutables nuevos (≤4 individuales con su botón, más → un resumen sin botón: el botón es por fichero).
+
+## Juegos y RAM
+
+Lo que retiene ~1 GB es `clamscan`, así que todo va a que no coincida con un juego: (1) la pausa se vuelve a mirar
+**justo antes de lanzarlo** (el hash previo de ficheros grandes puede tardar); (2) mientras corre se mira cada
+segundo y, si hay pausa, se mata en el acto (lo analizado cuenta, lo demás se retoma tras la histéresis); (3) sale
+con **`oom_score_adj` 1000**, primero al que mata el OOM-killer; (4) muerto por señal o no lanzable **no gasta
+reintentos**; (5) guarda de RAM: con menos de 1,5 GB de `MemAvailable` no se lanza (`RAM_MINIMA`; se aplaza a la red de
+300 s sin gastar reintentos). Con menos de 1,5 GB de RAM **total** el escáner no corre aunque `security.json` lo
+active, y Ajustes > Seguridad > Descargas pinta el interruptor apagado y bloqueado con el motivo
+(`ramSuficienteAntivirus` en `preferencias.ts`, que lee `MemTotal` una vez). `/proc/meminfo` ilegible → se permite.
+El análisis manual (`scan-file.sh`, `scan-downloads.sh`) no lleva la guarda: lo pide el usuario.
+
+## Scripts manuales
+
+- **`hypr/scripts/run-untrusted.sh`**: lanza un fichero con *escanear y luego contener*: ClamAV primero
+  (`clamdscan` si el daemon corre, si no `clamscan`; un positivo bloquea el lanzamiento, un resultado no
+  concluyente avisa pero sigue) y después Firejail (`--whitelist` solo del home, `--noroot --nodbus --net=none`).
+  **No desinfecta**: limita el radio de daño. Requiere `firejail` (y `wine` para `.exe`/`.msi`); sin ellos avisa y
+  se niega en vez de ejecutar sin sandbox. Lo invoca el botón de las notificaciones de ejecutable nuevo
+  (`notify-send -A`).
+- **`hypr/scripts/scan-file.sh`**: análisis a demanda de una ruta (sin tope de tamaño; `clamscan -r` desciende a
+  archivos comprimidos) que notifica limpio/infectado/no analizable. Lo llaman el botón «Escanear» y el campo
+  «Analizar un archivo con ClamAV» de Ajustes > Seguridad. Ambos scripts prefieren `clamscan` y caen entre motores, y
+  sugieren `sudo freshclam` si falta la base.
+- **`hypr/scripts/scan-downloads.sh`**: escaneo **forzado** (botón de Ajustes): ignora el interruptor maestro, las pausas y el
+  tope, resuelve la carpeta y delega en `scan-file.sh` con `nice`/`ionice`.

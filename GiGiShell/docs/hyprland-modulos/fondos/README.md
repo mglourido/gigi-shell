@@ -1,0 +1,67 @@
+# Franjas horarias y grupos de fondos (`wallpaper-select.py` + `lib/seleccion_fondos.py`)
+
+El sorteo de fondos no es «uno cualquiera de la carpeta»: primero se mira **qué fondos están permitidos a esta hora** y
+solo entre esos se sortea (que no salga un fondo claro de madrugada; permite atardeceres a su hora). Todo se gestiona
+desde Orion > Temas ([`ags/modulos/orion/CLAUDE.md`](../../../ags/modulos/orion/CLAUDE.md) para la UI); solo **añadir
+imágenes** a `Wallpapers/` se hace por el explorador de archivos. Config: `~/.config/gigishell/wallpapers.json`
+(`{version, franjas, grupos, fondos}`), escrita solo por Orion. **Ausente o vacía = el comportamiento de siempre** (todo apto,
+sorteo plano). `wallpaper.sh` (quien aplica) está en [utilidades](../utilidades/atajos-cortos.md).
+
+## Dos sistemas de franjas, no uno
+
+- Las **franjas globales** (`día`/`tarde`/`noche` de fábrica, N libres) gobiernan los fondos **sueltos**. Cada fondo declara en
+  cuáles es apto; **sin declaración es apto siempre**, así que estrenar la función o copiar una imagen nueva no deja nada
+  invisible.
+- La **línea de 24 h propia de cada grupo** gobierna sus variantes y es **independiente** de las globales (un grupo puede mudar
+  a las 5:00 aunque «día» empiece a las 7:00). Cada tramo lleva una **lista** de imágenes: con varias se sortea entre ellas.
+
+Ambas se definen **solo por el inicio** de cada entrada y llegan hasta el comienzo de la siguiente, envolviendo la medianoche.
+**Antes del primer inicio del día manda la ÚLTIMA entrada** (a las 00:30 con la primera franja a las 07:00 rige «noche»): es
+el caso que se olvida al escribir esta aritmética a mano, y hay test a los dos lados.
+
+**Un grupo es UNA entidad de cara al sorteo** (para el sistema es un fondo, no N) y sus imágenes **no compiten además como
+sueltas** (cuatro variantes cuadruplicarían sus posibilidades). **Un tramo con la lista vacía es «aquí este grupo no sale»**,
+sin segunda marca de aptitud. Un grupo cuyas imágenes desaparecieron del disco queda fuera por la misma vía.
+
+## La decisión tiene un solo dueño
+
+Dos disparadores para la misma elección: el arranque (`wallpaper.sh` desde el autostart, t=0, sin AGS) y el cruce de franja
+(AGS, con el escritorio vivo). Con dos implementaciones acabarían discrepando en silencio, así que la lógica vive entera en
+`hypr/scripts/lib/seleccion_fondos.py` (**puro**: no lee ficheros ni mira el reloj; todo entra por parámetros; sus pruebas
+están en `lib/seleccion_fondos_test.py`, local según las reglas del repo). `wallpaper-select.py` es su única cara: hace la E/S
+y emite `<grupo o vacío>\t<ruta>`. **Python y no jq**: el `//` ya mordió tres veces y es demasiada lógica para bash.
+
+- **Al cambiar de franja, un GRUPO conserva su identidad y solo muda de variante; un fondo SUELTO que deja de ser apto se
+  sustituye al azar**, y si sigue siendo apto no se toca. Lo sostiene `currentGroup` en `wallpaper.json`.
+- **Dentro de un tramo con varias imágenes no se re-sortea en cada pasada** (`preferir` en `resolver_grupo`): el planificador
+  puede despertar más veces de las previstas (suspensión, arranque a mitad de tramo). Por lo mismo `--auto` **no imprime nada**
+  si lo que toca ya está puesto: reaplicarlo dispararía la transición de `awww` (un parpadeo).
+- **Fail-open en dos escalones**: sin ni un candidato tras los filtros (todo no apto de noche) se **ignoran los filtros** (un
+  fondo «equivocado» es corregible, un escritorio sin fondo no); y si el selector entero falla (falta python, JSON corrupto),
+  `wallpaper.sh` cae a su `shuf`. `--auto` no se repliega.
+
+## Arranque y transición
+
+- **Al iniciar sesión el fondo aparece sobre negro** (`grow` desde el centro, 1,5 s). `autostart.lua` borra la caché de `awww`
+  justo antes de lanzar el daemon (con ella repondría el último fondo; `--no-cache` apagaría también la reposición al conectar un
+  monitor). Sin caché que tape un `awww img` perdido, el modo arranque espera a que `awww query` liste una salida en vez de dormir.
+- **Con la sesión en marcha** `apply()` guarda el estado (`save_current`, **antes** de animar) y lanza `gigishell-transicion-fondo
+  --nuevo RUTA` («contagio», ver [`transicion-fondo/CLAUDE.md`](../../../transicion-fondo/CLAUDE.md)); con cualquier código ≠ 0 y ≠ 143
+  (SIGTERM: lo reemplazó otra llamada), o sin el binario, aplica `awww img` con fundido de 0,5 s. Consecuencias: `wallpaper.sh`
+  dura ~2,5 s (AGS serializa las llamadas: una en curso y solo la última pendiente) y, como el estado se guarda antes, el acento y
+  el resaltado de Orion cambian cuando la animación empieza, no cuando acaba. Para llamadas fuera de la cola de AGS, `contagio()`
+  mata la transición anterior con `pkill -f` y la ruta del binario (`-x` no casa: el `comm` se trunca a 15 caracteres).
+
+## El reloj lo pone AGS (`ags/servicios/fondos/planificador.ts`)
+
+No decide nada: pregunta `next-change` al mismo script y llama a `wallpaper.sh --auto`.
+
+- **Un solo temporizador, armado exacto, sin sondeo**: entre dos cambios de franja el coste es cero. El tiempo es el del próximo
+  límite **relevante** (`limites_relevantes()` mira el estado): **con un grupo puesto solo cuentan los tramos de ESE grupo** y
+  **con un fondo suelto, solo las franjas globales**. Sin límites relevantes no se arma ninguno. Se rearma al vencer, al editarse
+  `wallpapers.json` y al cambiar el fondo puesto (`wallpaper.json`): aplicar un grupo cambia qué límites importan.
+- **La suspensión se resuelve con una señal, no troceando**: `GLib.timeout_add` cuenta sobre el reloj **monotónico**, que no avanza
+  durmiendo (una espera de ocho horas sonaría ocho horas de *actividad* después: suspendes de día, despiertas de noche con un fondo
+  claro). Se escucha **`PrepareForSleep`** de logind: al volver (`false`) se reevalúa contra el reloj de pared y se rearma (una
+  suscripción, ningún despertar; la primera versión troceaba a 15 min = 96 despertares al día). Sin logind se corrige en el
+  siguiente límite. Reevaluar de más es gratis (`--auto` no aplica si ya está puesto).
