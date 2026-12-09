@@ -99,7 +99,7 @@ export default function PanelCalendario(gdkmonitor: Gdk.Monitor) {
   const hayEdicion = createComputed(() => edicion() !== null)
   function sincronizarEditor() {
     if (hayEdicion.get()) {
-      editor.montar(() => FormularioEvento({ altoDisponible: overlay.get_allocated_height() }))
+      editor.montar(() => FormularioEvento())
     } else {
       editor.desmontar()
     }

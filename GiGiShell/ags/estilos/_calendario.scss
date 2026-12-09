@@ -488,9 +488,12 @@ window.cal-window.csd decoration {
 
 // ── Dialog ────────────────────────────────────────────────────────────────────
 .cal-dialog-backdrop {
-  background-color: rgba(0, 0, 0, 0.62);
+  background-color: rgba(0, 0, 0, 0.82);
   padding: 16px;
 }
+
+// Contenido del panel bajo un formulario abierto (lo pone `formularioEnOverlay.ts`).
+.cal-desenfocado { filter: blur(6px); }
 
 .cal-dialog-card {
   background-color: rgba(14, 14, 22, 0.98);
@@ -507,10 +510,11 @@ window.cal-window.csd decoration {
 .cal-dialog-card.cal-dialog-alarma {
   min-width: 0;
   padding: 10px;
-  background-color: rgba(8, 8, 12, 0.99);
-  border-color: rgba($text, 0.08);
-  border-radius: $radius-ajustes;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  background-color: rgba(28, 28, 40, 0.99);
+  // Sin caja: la tarjeta ocupa el ancho entero del panel, sin borde, esquinas ni sombra.
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 
   .cal-form-label { min-width: 0; }
 
@@ -556,7 +560,7 @@ window.cal-window.csd decoration {
 
 .cal-dialog-evento-backdrop,
 .cal-dialog-alarma-backdrop {
-  padding: 6px;
+  padding: 0;
 }
 
 .cal-dialog-scroll {

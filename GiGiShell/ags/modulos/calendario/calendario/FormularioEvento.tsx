@@ -26,7 +26,7 @@ import { filaFormulario, relleno } from "../filaFormulario.tsx"
  *
  * Lo único que sí reacciona es el mensaje de validación, que es una etiqueta y no reconstruye nada.
  */
-export function FormularioEvento({ altoDisponible = 0 }: { altoDisponible?: number } = {}): Gtk.Widget {
+export function FormularioEvento(): Gtk.Widget {
   const actual = edicion.get()
   if (!actual) return new Gtk.Box()
 
@@ -227,7 +227,6 @@ export function FormularioEvento({ altoDisponible = 0 }: { altoDisponible?: numb
           cssClasses={["cal-dialog-centro"]}
           orientation={Gtk.Orientation.VERTICAL}
           hexpand
-          heightRequest={altoDisponible > 12 ? altoDisponible - 12 : -1}
         >
           <box
             cssClasses={["cal-dialog-card", "cal-dialog-evento"]}
@@ -236,6 +235,9 @@ export function FormularioEvento({ altoDisponible = 0 }: { altoDisponible?: numb
             halign={Gtk.Align.FILL}
             valign={Gtk.Align.CENTER}
             hexpand
+            // `vexpand` es lo que centra: en una caja vertical un hijo solo recibe su alto natural y
+            // `valign` no tiene espacio donde actuar (sin él, la tarjeta se queda arriba del todo).
+            vexpand
           >
             <label
               cssClasses={["cal-form-titulo"]}

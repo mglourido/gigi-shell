@@ -21,6 +21,7 @@ export function crearFormularioEnOverlay(overlay: Gtk.Overlay) {
       overlay.remove_overlay(vivo)
       vivo = null
     }
+    overlay.get_child()?.remove_css_class("cal-desenfocado")
     desecharAmbito?.()
     desecharAmbito = null
   }
@@ -40,6 +41,10 @@ export function crearFormularioEnOverlay(overlay: Gtk.Overlay) {
     formulario.set_halign(Gtk.Align.FILL)
     formulario.set_valign(Gtk.Align.FILL)
     overlay.add_overlay(formulario)
+    // Lo que queda debajo se desenfoca con `filter: blur()` sobre su propio widget: GTK no tiene un
+    // `backdrop-filter` por widget (el de `_base.scss` es de ventana entera) y el blur del
+    // compositor no distingue el velo del resto del panel. Solo está puesto mientras hay formulario.
+    overlay.get_child()?.add_css_class("cal-desenfocado")
     vivo = formulario
   }
 
