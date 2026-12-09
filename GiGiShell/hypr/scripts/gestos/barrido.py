@@ -26,7 +26,7 @@ varios de ellos DESMINTIERON lo que parecía evidente. Ejemplos reales:
     aguanta 8 frames perdidos; a 15 no llegaría a 3.
 
 Las tablas que imprime son las que están citadas en la sección de gestos de
-`docs/hyprland-modulos.md`. Si tocas un umbral, re-córrelo y actualiza el
+`docs/hyprland-modulos/gestos/motor.md`. Si tocas un umbral, re-córrelo y actualiza el
 documento: un número sin su medición al lado vuelve a ser una suposición.
 """
 

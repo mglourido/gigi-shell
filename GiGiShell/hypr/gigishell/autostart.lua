@@ -160,8 +160,8 @@ hl.on("hyprland.start", function()
   -- wl-clip-persist va detrás de la limpieza por lo mismo, y es independiente de
   -- la preferencia de historial: en Wayland el portapapeles lo sirve la app que
   -- copió, y si esa app se cierra (Orion, rofi, un diálogo) la selección queda
-  -- VACÍA aunque cliphist sí la guardara — pegar no pegaba nada. Ver la sección
-  -- del portapapeles en docs/hyprland-modulos.md.
+  -- VACÍA aunque cliphist sí la guardara — pegar no pegaba nada. Ver
+  -- docs/hyprland-modulos/utilidades/portapapeles.md.
   hl.exec_cmd("~/.config/hypr/scripts/limpiar-portapapeles.sh al-iniciar; ~/.config/hypr/scripts/clipboard-history.sh persistir; ~/.config/hypr/scripts/clipboard-history.sh start")
   -- Monitor de eventos de seguridad (daemon Rust, eventd/). Sin retardo: el
   -- journal se sigue sin backlog, así que arrancar tarde = ventana ciega en

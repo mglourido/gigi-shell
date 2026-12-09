@@ -39,7 +39,7 @@ repository and is deployed to your `$HOME` with symlinks.
   `hyprctl reload` never loses your resolution, refresh rate or scale.
 - GPU profiles per machine, colorblind filters, a "home" desktop, and a game detector.
 
-→ [`docs/hypr-estructura.md`](docs/hypr-estructura.md), [`docs/hyprland-modulos.md`](docs/hyprland-modulos.md), [`docs/deteccion-juegos.md`](docs/deteccion-juegos.md)
+→ [`docs/hypr-estructura.md`](docs/hypr-estructura.md), [`docs/hyprland-modulos/`](docs/hyprland-modulos/README.md), [`docs/deteccion-juegos.md`](docs/deteccion-juegos.md)
 
 ### Rust for everything that must not die
 Heavy or concurrent work, and anything that has to survive a shell crash, is a compiled binary: the

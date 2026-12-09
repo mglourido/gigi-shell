@@ -21,7 +21,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   sordos que absorben SUPER + tecla sin atajo, para que no se escriba en la aplicación. Antes esto
   llamaba a un generador (`generar-nop-binds.sh`) que reescribía un fichero de 335 líneas y había
   que **regenerar** al añadir un atajo; con el config en Lua ya no hay nada que regenerar ni que
-  pueda desincronizarse. Detalle completo en `docs/hyprland-modulos.md` § «SUPER + tecla sin atajo no debe escribirse».
+  pueda desincronizarse. Detalle completo en `docs/hyprland-modulos/ventanas/nop-binds.md`.
 
   **`seguirVentanaAlMover`** (Ajustes > Comportamiento > Ventanas, por defecto activado) decide si
   SUPER+MAYÚS+número y SUPER+MAYÚS+rueda llevan también al escritorio destino. A diferencia de

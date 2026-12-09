@@ -106,7 +106,7 @@ bind(mod .. " + X", hl.dsp.exec_cmd("~/.config/hypr/scripts/captura-pantalla.sh 
 -- sentido, comprueba el killswitch de la cámara y avisa si algo falta. Ojo, este
 -- modo NO se autoarranca (no hay línea suya en gigishell/autostart.lua) — enciende
 -- la webcam y la deja ocupada para el resto de apps, así que se pide a
--- propósito. Ver la sección de gestos en docs/hyprland-modulos.md.
+-- propósito. Ver docs/hyprland-modulos/gestos/README.md.
 bind(mod .. " + SHIFT + G", hl.dsp.exec_cmd("~/.config/hypr/scripts/gestos.sh"))
 
 -- portapapeles

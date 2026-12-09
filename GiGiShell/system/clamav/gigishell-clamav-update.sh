@@ -8,7 +8,7 @@
 # `clamavAutoUpdate` de ~/.config/gigishell/security.json. Este helper solo expone tres verbos
 # internos: `update` (los dos botones y el arranque), `auto-off` (AGS apaga el servicio si lo
 # encuentra activo, para no dejar un actualizador periódico invisible) y `purge` (el botón «Borrar
-# firmas»). Ver "Firmas de ClamAV desde la UI" en docs/hyprland-modulos.md.
+# firmas»). Ver "Firmas de ClamAV desde la UI" en docs/hyprland-modulos/seguridad/clamav.md.
 #
 # ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-clamav-update (install.sh paso 9).
 # NO se symlinkea desde ~/GiGiShell: corre como root vía /etc/sudoers.d/gigishell-clamav, y apuntar a un

@@ -17,5 +17,5 @@ asume: `gigishell-hibernacion estado` pregunta a logind y, si dice que no, la fi
 apagada con el motivo escrito **y un botón «Preparar hibernación…»** que lanza ese paso en una
 terminal (con «Quitar hibernación…» a la inversa) — ninguno de los dos por NOPASSWD, a propósito.
 **Detalle completo, trampas y por qué de cada pieza en la sección de
-hibernación de [`docs/hyprland-modulos.md`](docs/hyprland-modulos.md) — léela antes de tocar
+hibernación de [`docs/hyprland-modulos/energia/hibernacion.md`](../../docs/hyprland-modulos/energia/hibernacion.md) — léela antes de tocar
 `servicios/energia/hibernacion.ts`, `system/hibernacion/` o el listener `hibernate`.**

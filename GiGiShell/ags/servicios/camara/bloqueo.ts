@@ -8,7 +8,7 @@
 // `/etc/sudoers.d/gigishell-camara` SOLO para sus dos verbos. Mismo esquema que
 // `servicios/energia/tlp.ts` y `servicios/seguridad/clamav.ts`; el porqué de cada decisión —y en
 // especial por qué la regla udev se llama `71-` y no `99-`— está en la cabecera del helper y en la
-// sección de cámara de `docs/hyprland-modulos.md`.
+// `docs/hyprland-modulos/camara/README.md`.
 //
 // ── LEER EL ESTADO NO NECESITA SUDO, Y POR ESO NO PASA POR LA REGLA ──────────────────────────
 // El estado ES la presencia de `/etc/udev/rules.d/71-gigishell-camara-bloqueada.rules`, que es

@@ -28,7 +28,7 @@ si `/sys/class/backlight` está vacío (solo el panel interno de un portátil pu
 allí el brillo lo guarda el **propio monitor** en su firmware y AGS se lo lee por DDC/CI al arrancar.
 Cuando sí aplica, la llamada fija `-c backlight`: sin dispositivos de esa clase `brightnessctl` **no
 falla** — cae al primer dispositivo `leds` y encendía el **LED de scroll-lock del teclado** en cada
-login. Ver la sección de brillo en [`docs/hyprland-modulos.md`](../docs/hyprland-modulos.md).
+login. Ver [`docs/hyprland-modulos/energia/brillo.md`](../docs/hyprland-modulos/energia/brillo.md).
 
 El volumen espera antes (`wait_for_sink`, techo 10 s): init.sh sale de un `exec-once` de Hyprland
 y puede ganarle la carrera al arranque de PipeWire/WirePlumber en la sesión de usuario. Hasta que

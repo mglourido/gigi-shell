@@ -5,13 +5,9 @@ Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUD
 Antes de tocar un `.lua`: lee la sección «El config es LUA» de abajo.
 
 Para el directorio, el orden de carga de módulos y qué script se dispara desde dónde, ver
-[`docs/hypr-estructura.md`](docs/hypr-estructura.md). Para el detalle y el porqué de cada módulo
-individual (GPU/pantalla/idioma por máquina, Wake up, congelar tareas al jugar, USB, brillo DDC,
-puntero/hyprcursor, TLP, security monitor, ClamAV, protección de archivos, desinstalar apps, almacenamiento y autolimpieza,
-boot-healthcheck, apps al inicio, grabar pantalla, portapapeles, cámara (ajustes V4L2 y
-detector de uso), franjas horarias de fondos,
-monitores de batería/temperatura/RAM/disco/BT, y una decena más), ver
-**[`docs/hyprland-modulos.md`](docs/hyprland-modulos.md) — léelo antes de
+[`docs/hypr-estructura.md`](../docs/hypr-estructura.md). Para el detalle y el porqué de cada módulo (GPU/pantalla/idioma por máquina, energía, ventanas, monitores,
+cámara y gestos, USB, puntero, seguridad, almacenamiento, fondos y utilidades), ver
+**[`docs/hyprland-modulos/`](../docs/hyprland-modulos/README.md): un documento por módulo, con su índice. Léelo antes de
 tocar el script o módulo que nombra su título**, porque casi todos documentan un fallo silencioso
 ya medido (efecto sin error visible) que se repite si no se conoce.
 
@@ -37,14 +33,14 @@ Puntos que conviene recordar sin abrir el documento:
 - **Nadie llama a `hyprlock` directamente**: los cuatro sitios que bloquean la sesión pasan por
   `hypr/scripts/bloquear.sh`, que sortea el fondo del bloqueo (un wallpaper al azar, vía un symlink
   sin extensión en la caché — hyprlang no sabe sustituir comandos) y lleva la única guarda de
-  instancia única, que hyprlock no tiene. Ver su sección en
-  [`docs/hyprland-modulos.md`](docs/hyprland-modulos.md).
+  instancia única, que hyprlock no tiene. Ver
+  [`docs/hyprland-modulos/energia/bloqueo.md`](../docs/hyprland-modulos/energia/bloqueo.md).
 - **El modo gestos por cámara (SUPER+SHIFT+G) es el único daemon de `hypr/scripts/` que NO sale del
   autostart**: abre la webcam, cuesta medio núcleo y la deja ocupada para el resto de apps (no se
   puede hacer una videollamada con él encendido), así que se pide a propósito. Lo enciende y apaga
   `hypr/scripts/gestos.sh`; el trabajo está en `hypr/scripts/gestos/` y su entorno (venv con
   MediaPipe + modelo de manos) lo instala `install.sh` fuera del repo. **Antes de
-  tocarlo lee su sección en [`docs/hyprland-modulos.md`](docs/hyprland-modulos.md)**: documenta que
+  tocarlo lee su sección en [`docs/hyprland-modulos/gestos/README.md`](../docs/hyprland-modulos/gestos/README.md)**: documenta que
   **el pellizco NO saca la ventana del mosaico** (hacerlo movía bien pero la dejaba sin recolocarse
   nunca más: una tilada se recoloca por pasos con la secuencia `preselect`/`movewindow`/`preselect
   none`, y solo una que YA estaba flotando recibe coordenadas), que el arrastre nativo
@@ -72,7 +68,7 @@ Puntos que conviene recordar sin abrir el documento:
   encendido dentro de la mochila, sin ningún síntoma hasta que quema. Se usa un **inhibidor** de
   logind (sin privilegios) que sostiene `hypr/scripts/tapa-inhibidor.sh` mientras Hyprland viva:
   si la sesión se cae, logind recupera la tapa y vuelve a suspender. Ver su sección en
-  [`docs/hyprland-modulos.md`](docs/hyprland-modulos.md) antes de tocar nada de esto — documenta
+  [`docs/hyprland-modulos/energia/tapa.md`](../docs/hyprland-modulos/energia/tapa.md) antes de tocar nada de esto — documenta
   también por qué el inhibidor se ata a un `tail --pid` y no a un `sleep`, y por qué «no hacer nada
   si hay una pantalla externa» tiene que reimplementarse a mano.
 - **Puente con AGS.** Los requests se registran en `ags/puentes.ts`, y se buscan solo por el
@@ -114,7 +110,7 @@ propósito. Lo que no puedes dar por hecho al tocar un `.lua`:
   `if (!lua_istable(...)) return TOGGLE_ACTION_TOGGLE` y tira el `'on'`, respondiendo `ok`. La forma
   correcta es la TABLA: `hl.dsp.dpms({ action = 'on' })`. Vale para todo `eTogglableAction` (dpms,
   fullscreen, float, pin, lockgroups…). Costó el bug de la pantalla negra al salir de suspensión
-  (ver la sección de suspensión en [`docs/hyprland-modulos.md`](../docs/hyprland-modulos.md)). Como
+  (ver la sección de suspensión en [`docs/hyprland-modulos/energia/salir-suspension.md`](../docs/hyprland-modulos/energia/salir-suspension.md)). Como
   el stdout es `ok` y el rc 0, ni la regla anterior lo detecta: el único síntoma es el estado
   invertido.
 - **Desde 0.57 los dispatchers rechazan argumentos de más**, como error de runtime en pantalla y solo

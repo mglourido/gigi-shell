@@ -6,4 +6,4 @@ Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUD
 Almacenamiento. Lo llaman desde `~/.local/bin` AGS (`ags/servicios/disco/analisis.ts`, `limpieza.ts`
 y `modulos/ajustes/disco/RutasPersonalizadas.tsx`) y `hypr/scripts/limpieza-arranque.sh`.
 Análisis y limpieza salen del MISMO planificador
-—ver la subsección «La reescritura en Rust» en `docs/hyprland-modulos.md` antes de tocarlo—).
+—ver `docs/hyprland-modulos/almacenamiento/README.md` antes de tocarlo—).

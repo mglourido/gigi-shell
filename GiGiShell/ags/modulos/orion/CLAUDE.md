@@ -13,12 +13,12 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   de Hyprland con el motor compartido `hypr/scripts/anclaje.py` (el mismo de `rofi-launch.py`:
   identidad por la primera ventana nueva, 15 s de observación, rama `urgent` para single-instance).
   La regla cubre **solo la primera ventana** (medido), así que el observador sigue siendo la red de
-  los splash y los multiventana. Detalle en `docs/hyprland-modulos.md` § «Anclar las ventanas al escritorio donde las lanzaste».
+  los splash y los multiventana. Detalle en `docs/hyprland-modulos/ventanas/anclaje.md`.
   **El panel derecho (`components/shell/RightPanel.tsx`) puede DESINSTALAR la app**, además de
   abrirla, editar su config y fijarla. Lo que decide y ejecuta es
   `hypr/scripts/desinstalar-app.sh` (pacman/AUR, Flatpak, Steam o borrado de ficheros, con `pkexec`
   para el diálogo gráfico de contraseña); aquí solo hay E/S (`data/uninstall.ts`) y la lectura del
-  desenlace (`data/uninstall.parse.ts`, **puro y con test**). Detalle del script en `docs/hyprland-modulos.md` § «Desinstalar apps desde Orion (`desinstalar-app.sh`)».
+  desenlace (`data/uninstall.parse.ts`, **puro y con test**). Detalle del script en `docs/hyprland-modulos/almacenamiento/desinstalar-app.md`.
   - **Se confirma UNA vez, nunca dos.** Cuando hay diálogo de contraseña de polkit, ese diálogo es la
     confirmación (no se puede saltar) y no se pregunta antes. Cuando no lo hay —Flatpak de usuario,
     borrado manual dentro de `$HOME`, o una regla de polkit que concede sin contraseña— el clic

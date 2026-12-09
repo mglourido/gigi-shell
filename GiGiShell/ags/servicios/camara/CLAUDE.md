@@ -6,7 +6,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   `modulos/barra/indicadores/sistema/Camara.tsx` — **la cámara**. Toda la parte de sistema vive en el
   servicio y ninguna de las tres vistas enumera, parsea o persiste por su cuenta. Lo que hay que saber
   antes de tocar cualquiera de ellas está en la sección «Cámara» de
-  [`../docs/hyprland-modulos.md`](../docs/hyprland-modulos.md); en corto:
+  [`../docs/hyprland-modulos/camara/README.md`](../../../docs/hyprland-modulos/camara/README.md); en corto:
   - **La UI se GENERA de lo que publique el firmware**, nunca sliders fijos. Los rangos cambian por
     modelo (`brightness` es 0..255 en unas cámaras y -64..64 en otras) y `v4l2-ctl --set-ctrl`
     **acota en silencio**: un slider 0..100 mandando el valor tal cual movería la imagen en el primer

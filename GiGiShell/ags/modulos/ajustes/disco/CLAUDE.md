@@ -6,8 +6,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
   («Almacenamiento» = qué ocupa el disco + catálogo de apps por tamaño; «Liberar espacio» = limpiezas
   manuales y autolimpieza). El trabajo sucio lo hacen el binario Rust
   `gigishell-almacenamiento` (`almacenamiento/`: `analizar` y `limpiar`), el script
-  `hypr/scripts/limpieza-arranque.sh` y un helper root (`system/limpieza/`); **el porqué de cada decisión está en la sección «Almacenamiento y
-  autolimpieza» de [`docs/hyprland-modulos.md`](../docs/hyprland-modulos.md) — léela antes de tocar
+  `hypr/scripts/limpieza-arranque.sh` y un helper root (`system/limpieza/`); **el porqué de cada decisión está en [`docs/hyprland-modulos/almacenamiento/`](../../../../docs/hyprland-modulos/almacenamiento/README.md) (README, autolimpieza, rutas a medida) — léela antes de tocar
   nada de esto.** Lo que hay que saber del lado del shell:
   - **El directorio se llama `disco/`, no `almacenamiento/`, y el servicio `servicios/disco/`.** Ese
     nombre ya está cogido por `servicios/almacenamiento/`, que es la lectura y escritura de los JSON
@@ -26,7 +25,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     avisos por el mero hecho de leer el disco. Va **antes** del `if (referencias > 0)`: con Ajustes
     ya cerrado la medida sigue siendo válida y llenar el disco es justo lo que hay que contar
     aunque no quede nadie mirando la sección. Los tres puntos que deben seguir coincidiendo con el
-    binario están en `docs/hyprland-modulos.md`.
+    binario están en `docs/hyprland-modulos/monitores/recursos.md` (`disk-monitor.sh`).
   - **Se pinta llena en el primer frame**, con la caché de `~/.cache/gigishell/almacenamiento.json`
     (síncrona, ~1 ms) mientras el análisis nuevo entra por detrás. Mismo patrón que
     `modulos/ajustes/sistema/informacion.ts`: el análisis tarda ~1,4 s y puede volver con la

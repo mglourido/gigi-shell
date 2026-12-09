@@ -5,4 +5,4 @@ Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUD
 `guardian/` (daemon Rust root `gigishell-guardian`, la **protección de archivos**: BPF LSM +
 fanotify, gobernado desde Ajustes > Seguridad > Protección de archivos. Se instala **apagado**; su
 política vive en `/var/lib/gigishell-guardian/`, no en `~/.config`, a propósito. Ver su sección en
-[`docs/hyprland-modulos.md`](docs/hyprland-modulos.md) antes de tocarlo).
+[`docs/hyprland-modulos/seguridad/guardian.md`](../docs/hyprland-modulos/seguridad/guardian.md) antes de tocarlo).

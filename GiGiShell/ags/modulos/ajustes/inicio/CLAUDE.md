@@ -6,7 +6,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
   **Ajustes > Apps al inicio**: qué se abre solo al entrar al escritorio. El shell **escribe**
   `~/.config/gigishell/apps-inicio.json` y no lanza nada; quien ejecuta la lista es
   `inicializador/apps-inicio.sh`, llamado desde `hypr/gigishell/autostart.lua` a t=7. **El porqué está
-  en la sección «Apps al inicio» de [`docs/hyprland-modulos.md`](../docs/hyprland-modulos.md).** Del
+  en [`docs/hyprland-modulos/inicio/apps-inicio.md`](../../../../docs/hyprland-modulos/inicio/apps-inicio.md).** Del
   lado del shell:
   - **Si AGS lanzara estas apps, dejarían de arrancar en la sesión en que el shell falla** — que es
     cuando más falta hace tener delante el navegador. Por eso el reparto es escribir/ejecutar. La

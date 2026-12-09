@@ -27,7 +27,7 @@ llama `install.sh`.
   ya cuestan ~0 %): lo que mejora es el número de procesos y el mantenimiento.
 - **Excepción deliberada:** `almacenamiento` envuelve CLIs, pero análisis y limpieza salen del mismo
   planificador para que lo que promete la cifra sea lo que se libera. Motivo en
-  «Un planificador, no dos programas», de `hyprland-modulos.md`.
+  «Un planificador, no dos programas», de `hyprland-modulos/almacenamiento/README.md`.
 - **Se quedan en shell sin Rust:** `usb-monitor`, `camara-monitor`, `bt-monitor`, `wifi-monitor`,
   `screencast-monitor.sh` y `updates-monitor.sh`. Los dos últimos podrían pasar a servicios Astal
   dentro de AGS, que ya corre y pinta esos datos. `battery-monitor.sh` no: un aviso de batería baja

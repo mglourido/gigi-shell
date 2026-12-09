@@ -480,7 +480,7 @@ export default function SeccionCamara() {
             detalle que no se ve y que sostiene todo esto es el NÚMERO de la regla udev que
             instala —`71-`, entre el `70-uaccess` que etiqueta y el `73-seat-late` que concede la
             ACL—: en `99-` no bloquearía nada y no daría ningún error. Está explicado en la
-            cabecera del helper y en la sección de cámara de `docs/hyprland-modulos.md`.
+            cabecera del helper y en `docs/hyprland-modulos/camara/README.md`.
 
             La tarjeta entera cuelga de `bloqueoDisponible`: sin helper instalado (paso `sistema`
             del instalador no ejecutado) no se pinta, en vez de ofrecer un interruptor que

@@ -7,7 +7,7 @@
 // por install.sh (/usr/local/bin/gigishell-tlp-apply), autorizado sin contraseña por
 // /etc/sudoers.d/gigishell-tlp SOLO para argumentos fijos. La copia versionada
 // vive en ~/GiGiShell/system/tlp/; las de confianza en /etc/gigishell/tlp/, root-owned.
-// Ver la sección "Perfiles TLP conmutables" de docs/hyprland-modulos.md para el porqué de esta separación.
+// Ver docs/hyprland-modulos/energia/tlp.md para el porqué de esta separación.
 //
 // Estado inicial = lo que el helper dejó anotado en /etc/gigishell/tlp/active (ausente =
 // "normal") y en /run/gigishell-tlp-perfil (ausente = "auto"), ambos legibles sin sudo.

@@ -1,6 +1,6 @@
 # CLAUDE.md — Vista de escritorios (SUPER+Tab)
 
-Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md)). Aquí: el menú que enseña en vivo los escritorios del monitor enfocado, con una vista grande bajo demanda. El submap y sus trampas, en la sección «Vista de escritorios» de [`docs/hyprland-modulos.md`](../../../docs/hyprland-modulos.md); el binario, en [`vista-escritorio/CLAUDE.md`](../../../vista-escritorio/CLAUDE.md).
+Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md)). Aquí: el menú que enseña en vivo los escritorios del monitor enfocado, con una vista grande bajo demanda. El submap y sus trampas, en la sección «Vista de escritorios» de [`docs/hyprland-modulos/ventanas/vista-escritorios.md`](../../../docs/hyprland-modulos/ventanas/vista-escritorios.md); el binario, en [`vista-escritorio/CLAUDE.md`](../../../vista-escritorio/CLAUDE.md).
 
 ## Archivos
 

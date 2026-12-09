@@ -152,7 +152,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     `mismosDispositivos` (`modelo.ts`, puro y con test) evita republicar, porque por el mismo gestor
     llegan los cambios de propiedades de los discos internos. Se filtra por `ConnectionBus == "usb"`
     y `MediaAvailable` (un lector de tarjetas vacío no cuenta). Razones y reparto de papeles con el
-    monitor en la sección USB de `docs/hyprland-modulos.md`.
+    monitor en `docs/hyprland-modulos/usb/README.md`.
   - **El espacio libre no se sigue**: se pide (statvfs asíncrono) al abrir el menú y cuando cambia un
     montaje con él abierto, y se tira al cerrarlo. El `Gio.Menu` se rellena **en sitio**, así que el
     menú abierto se actualiza sin recrear el popover.

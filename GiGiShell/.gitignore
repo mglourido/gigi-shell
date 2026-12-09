@@ -39,7 +39,7 @@ vista-escritorio/target/
 transicion-fondo/target/
 
 # Planes y especificaciones generados durante el trabajo; se conservan solo localmente
-docs/superpowers/
+*/superpowers/*
 docs/specs/
 
 # scripts de inspección y pruebas de usar y tirar

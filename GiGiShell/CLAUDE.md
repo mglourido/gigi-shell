@@ -7,11 +7,11 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | Zona | Qué hay | Leer |
 |---|---|---|
 | `ags/` | el shell: arquitectura, estado global, estilos y el índice de sus áreas (`modulos/` para la interfaz, `servicios/` para la lógica) | `ags/CLAUDE.md`, y de ahí el de cada área (abajo) |
-| `hypr/` | config de Hyprland en **Lua** (`hyprland.lua` + `gigishell/*.lua`; un `hyprland.conf` se ignora), hypridle/hyprlock, scripts, perfiles de GPU y sus trampas | `hypr/CLAUDE.md` (obligatorio antes de tocar un `.lua`: reglas que no te puedes saltar), `docs/hypr-estructura.md` (orden de carga, qué script se dispara desde dónde), `docs/hyprland-modulos.md` (el porqué de cada módulo; una sección por script) |
+| `hypr/` | config de Hyprland en **Lua** (`hyprland.lua` + `gigishell/*.lua`; un `hyprland.conf` se ignora), hypridle/hyprlock, scripts, perfiles de GPU y sus trampas | `hypr/CLAUDE.md` (obligatorio antes de tocar un `.lua`: reglas que no te puedes saltar), `docs/hypr-estructura.md` (orden de carga, qué script se dispara desde dónde), `docs/hyprland-modulos/` (el porqué de cada módulo: un documento por script o grupo, índice en su `README.md`) |
 | `inicializador/` | Arranque de la sesión: repone el estado del hardware y lanza las apps de inicio, repartido en varios scripts | `inicializador/CLAUDE.md` (lista qué hace cada script) |
 | `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara, sudoers, polkit…) | `system/CLAUDE.md` |
 | `system/sddm/` | pantalla de login (greeter de SDDM): plantilla y tema | `system/sddm/CLAUDE.md`, `system/sddm/tema/README.md` |
-| `system/hibernacion/` | hibernación (suspend-to-disk): helper que la lanza y preparación de lo que necesita (swap, `resume=` en el kernel, initramfs…). Un solo tiempo en la UI pero dos mecanismos debajo: léelo también antes de tocar `ags/servicios/energia/hibernacion.ts` o el listener `hibernate` de `hypridle.conf` | `system/hibernacion/CLAUDE.md`, sección de hibernación de `docs/hyprland-modulos.md` |
+| `system/hibernacion/` | hibernación (suspend-to-disk): helper que la lanza y preparación de lo que necesita (swap, `resume=` en el kernel, initramfs…). Un solo tiempo en la UI pero dos mecanismos debajo: léelo también antes de tocar `ags/servicios/energia/hibernacion.ts` o el listener `hibernate` de `hypridle.conf` | `system/hibernacion/CLAUDE.md`, `docs/hyprland-modulos/energia/hibernacion.md` |
 | `eventd/` | daemon Rust del monitor de eventos de seguridad (journal, archivos críticos, unidades, SMART, Descargas) | `eventd/CLAUDE.md`, `docs/rust-migracion.md` |
 | `almacenamiento/` | binario Rust de análisis y limpieza de disco | `almacenamiento/CLAUDE.md` |
 | `guardian/` | daemon Rust root de protección de archivos | `guardian/CLAUDE.md` |
@@ -22,11 +22,11 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | `audio/` | sonidos de alarmas y notificaciones | `audio/README.md` |
 | `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | `bin/CLAUDE.md` (symlinks y el resto de scripts), «Perfiles de aplicación por equipo» de este archivo, `docs/SETUP.md` |
 
-**Buscar código y contexto sin leer de más.** El repo es pequeño (~1000 archivos) pero tiene archivos enormes: `docs/hyprland-modulos.md` (5200 líneas), `ags/modulos/ajustes-rapidos/QuickSettings.tsx`, `ags/modulos/ajustes/estado/preferencias.ts`, `install.sh`. No los leas enteros: ubica con `rg -n` y lee solo el tramo (`Read` con `offset`/`limit`). `rg` es herramienta de desarrollo, no dependencia del shell (`install.sh` no lo instala); si falta, `grep -rn` hace lo mismo.
+**Buscar código y contexto sin leer de más.** El repo es pequeño (~1000 archivos) pero tiene archivos enormes: `ags/modulos/ajustes-rapidos/QuickSettings.tsx`, `ags/modulos/ajustes/estado/preferencias.ts`, `install.sh`. No los leas enteros: ubica con `rg -n` y lee solo el tramo (`Read` con `offset`/`limit`). `rg` es herramienta de desarrollo, no dependencia del shell (`install.sh` no lo instala); si falta, `grep -rn` hace lo mismo.
 - **Código:** `rg -n -M 200 '<símbolo>' -g '!*.md' -g '!Wallpapers'`. Excluir `*.md` evita que la prosa de `docs/` ahogue los resultados; la lógica está en `ags/servicios/<área>/`, la interfaz en `ags/modulos/<área>/` y los textos visibles de Ajustes en `ags/textos/ajustes/*.json` (para llegar al componente desde un texto de pantalla, busca la cadena literal).
 - **El porqué:** `rg -n -i '<término>' -g '*.md'` (docs, `CLAUDE.md` y READMEs a la vez). `rg --files -g CLAUDE.md` lista todas las guías por zona. Si no aparece, prueba variantes (sinónimos, español/inglés, con y sin tilde) y no asumas que algo no está documentado solo porque una búsqueda no lo encontró.
-- **Un documento de `docs/`:** lista sus encabezados con `rg -n '^#{2,3} ' docs/<archivo>.md`, no con `^#`: así no salen los comentarios de los bloques de shell (en `SETUP.md`) ni los ~60 `####` o más profundos de `hyprland-modulos.md` (sobre todo de cámara y gestos). Lee la sección con `Read` desde su línea hasta el siguiente encabezado; si es larga, baja un nivel (`'^#{4,} '`) o busca la palabra clave dentro. El archivo entero solo si es corto.
-- Hyprland: `hyprland-modulos.md` (muy largo), `hypr-estructura.md` (directorio de `hypr/`, orden de carga, qué script se dispara desde dónde), `suspension-falsa.md` (el porqué de la suspensión falsa, que evita los fallos de la S3 real)
+- **Un documento de `docs/`:** lista sus encabezados con `rg -n '^#{2,3} ' docs/<archivo>.md`, no con `^#`: así no salen los comentarios de los bloques de shell (en `SETUP.md`). Lee la sección con `Read` desde su línea hasta el siguiente encabezado; si es larga, baja un nivel (`'^#{4,} '`) o busca la palabra clave dentro. El archivo entero solo si es corto.
+- Hyprland: `hyprland-modulos/` (una carpeta por área, un documento por módulo; empieza por su `README.md`), `hypr-estructura.md` (directorio de `hypr/`, orden de carga, qué script se dispara desde dónde), `suspension-falsa.md` (el porqué de la suspensión falsa, que evita los fallos de la S3 real)
 - Rust: `rust-migracion.md` (los siete binarios Rust, qué va en Rust y qué en shell, compilación en caché y CPU nativa)
 - AGS: `deteccion-juegos.md` (detector de juegos en `ags/servicios/juegos/` y consultas del estado)
 - Shells: la cabecera de `bin/shell-local.sh` (config de bash/zsh/fish, compartida y local)
@@ -119,7 +119,7 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 **Documentación: al terminar, repasa qué toca y actualízalo en el mismo cambio.**
 - **El porqué y los fallos silenciosos**, no lo que el código ya dice: un bug recurrente o una
   decisión (tomada o descartada) que evite regresiones, en el `CLAUDE.md` de la carpeta del
-  componente (Hyprland: `docs/hyprland-modulos.md`).
+  componente (Hyprland: el documento del módulo en `docs/hyprland-modulos/`, índice en su `README.md`).
 - **Lo que ve el usuario o quien instala**: función añadida o quitada → `docs/caracteristicas.md`;
   dependencias, rutas o instalación → `install.sh`, `bin/link.sh` y `docs/SETUP.md`.
 - **`README.md` y `~/.github/`** (`DEVELOPMENT.md` y plantillas): es lo que ve quien llega
@@ -178,7 +178,7 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 
 ## Configuración de runtime y secretos: viven FUERA del repo
 
-El estado de usuario y de runtime **no** se versiona. Vive en `~/.config/gigishell/` (y en `~/.config/power-save/` y `~/.local/share/orion/`, sin symlink) y lo leen y escriben widgets y scripts. Qué fichero es de quién: `ags/CLAUDE.md` § «User-editable config» para los del shell, y el `CLAUDE.md` de cada zona o `docs/hyprland-modulos.md` para los de Hyprland (inactividad, hibernación, cámara, gestos).
+El estado de usuario y de runtime **no** se versiona. Vive en `~/.config/gigishell/` (y en `~/.config/power-save/` y `~/.local/share/orion/`, sin symlink) y lo leen y escriben widgets y scripts. Qué fichero es de quién: `ags/CLAUDE.md` § «User-editable config» para los del shell, y el `CLAUDE.md` de cada zona o el documento del módulo en `docs/hyprland-modulos/` para los de Hyprland (inactividad, hibernación, cámara, gestos).
 
 - **Al repo va lo estático** que forma parte del código (`ags/config/`: `app_icons.json`, `avisos-sistema.json`, `acento-parametros.json`); **a `~/.config/gigishell/` va lo que el usuario edita desde la UI** o el estado de sesión.
 - **Nunca escribas estado de usuario bajo `~/.config/ags/`**: es un symlink a `~/GiGiShell/ags`, así que un fichero ahí cae en el árbol versionado (por eso el calendario guarda en `calendario.json` y `reloj.json`; la migración, en `ags/CLAUDE.md`).

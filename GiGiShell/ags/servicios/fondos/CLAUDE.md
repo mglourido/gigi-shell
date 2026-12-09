@@ -18,7 +18,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     horas sonaría ocho horas de *actividad* después (suspendes de día, despiertas de noche). La
     primera versión troceaba a 15 min — 96 despertares diarios para no hacer nada casi ninguno — y la
     señal lo resuelve mejor y sin coste. Si algún día se quita, hay que devolver el troceo.
-  - Fail-open hacia "las franjas no cambian el fondo". Detalle completo en `docs/hyprland-modulos.md` § «Franjas horarias y grupos de fondos».
+  - Fail-open hacia "las franjas no cambian el fondo". Detalle completo en `docs/hyprland-modulos/fondos/README.md`.
 - `servicios/fondos/acento.ts` + `acentoCss.ts` + `acentoCache.ts` + `scripts/acento-fondo.py` —
   **el acento adaptativo**: los tres colores de acento del tema salen del fondo de escritorio. El
   reparto es: el script (Pillow) extrae la paleta, `acentoCss.ts` la valida y la convierte en una

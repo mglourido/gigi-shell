@@ -257,7 +257,7 @@ def _hueco_en(clientes, ws_id, addr, limite):
     Deshacía además justo lo que el tope existe para evitar: la novena ventana
     volvía a apretujarse con las otras ocho.
 
-    Manda el tope, que es la misma jerarquía que documenta docs/hyprland-modulos.md (tope de ventanas): el
+    Manda el tope, que es la misma jerarquía que documenta docs/hyprland-modulos/ventanas/limite.md (tope de ventanas): el
     lanzador decide DÓNDE nace la ventana, el tope decide SI ahí cabe — y es el
     único de los dos que sabe algo que el lanzador no podía saber al lanzar.
 

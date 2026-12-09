@@ -2,7 +2,7 @@
 
 Mapa de qué hay en `hypr/` y en qué orden se carga. Para el **porqué** de cada decisión (por qué el
 arranque se escalona así, qué falla si tocas X sin saber Y) ver [`../hypr/CLAUDE.md`](../hypr/CLAUDE.md)
-y las secciones de [`hyprland-modulos.md`](hyprland-modulos.md), que este documento no duplica.
+y las secciones de [`hyprland-modulos/README.md`](hyprland-modulos/README.md), que este documento no duplica.
 
 El config es **Lua**: si existe `hyprland.lua`, Hyprland lo carga y no mira ningún `hyprland.conf`.
 Los `.conf` que hay en `hypr/` son de **otros programas** (`hypridle`, `hyprlock`, `hyprtoolkit`), que
@@ -148,5 +148,5 @@ usado desde Ajustes > Seguridad). `scan-downloads.sh` es el escaneo forzado desd
 ## Ver también
 
 - [`SETUP.md`](SETUP.md): instalación y perfil de GPU.
-- [`hyprland-modulos.md`](hyprland-modulos.md), [`../hypr/CLAUDE.md`](../hypr/CLAUDE.md) y
+- [`hyprland-modulos/README.md`](hyprland-modulos/README.md), [`../hypr/CLAUDE.md`](../hypr/CLAUDE.md) y
   [`../CLAUDE.md`](../CLAUDE.md): el porqué detrás de cada script y cada decisión no obvia.
