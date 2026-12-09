@@ -42,7 +42,7 @@ import {
 import { usarAnalisis } from "./usarAnalisis"
 import { autolimpiezaEnCurso, ejecutarAutolimpieza, usarLimpiezas, type Limpiezas } from "./usarLimpiezas"
 import RutasPersonalizadas, { RutasProtegidas } from "./RutasPersonalizadas"
-import CampoNumerico from "../pantalla/CampoNumerico"
+import CampoNumerico, { ALTO_CAMPO } from "../pantalla/CampoNumerico"
 import textos from "../../../textos/ajustes/almacenamiento.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 
@@ -214,6 +214,9 @@ function textoResultado(r: ResultadoLimpieza): string {
 // ── Catálogo de aplicaciones ─────────────────────────────────────────────────
 
 type FiltroApps = "todas" | "explicitas" | "dependencias" | "aur"
+
+/** Ancho común de los campos de «Autolimpieza»: cabe «200M» y cuatro cifras (96 px menos un 20 %). */
+const ANCHO_CAMPO = 77
 
 const FILTROS: { id: FiltroApps; etiqueta: string }[] = [
   { id: "todas",        etiqueta: textos.apps.filtros.todas },
@@ -478,15 +481,21 @@ function VistaLimpieza() {
           alAlternar={() => setAutoLimpieza(!autoLimpieza.get())}
         />
         <FilaAjuste titulo={textos.auto.intervalo.titulo} informacion={textos.auto.intervalo.descripcion}>
-          <CampoNumerico valor={intervaloHoras} minimo={1} maximo={720} caracteres={3} relleno={1} alConfirmar={setIntervaloHoras} />
+          <CampoNumerico valor={intervaloHoras} minimo={1} maximo={720} caracteres={3} relleno={1} ancho={ANCHO_CAMPO} alConfirmar={setIntervaloHoras} />
         </FilaAjuste>
         <FilaAjuste titulo={textos.auto.umbral.titulo} informacion={textos.auto.umbral.descripcion}>
-          <CampoNumerico valor={umbralUso} minimo={0} maximo={100} caracteres={3} relleno={1} alConfirmar={setUmbralUso} />
+          <CampoNumerico valor={umbralUso} minimo={0} maximo={100} caracteres={3} relleno={1} ancho={ANCHO_CAMPO} alConfirmar={setUmbralUso} />
         </FilaAjuste>
         <FilaAjuste titulo={textos.auto.retencion.titulo} informacion={textos.auto.retencion.descripcion}>
           <entry
             cssClasses={["sp-num-input"]}
-            widthChars={6}
+            widthChars={1}
+            maxWidthChars={1}
+            widthRequest={ANCHO_CAMPO}
+            heightRequest={ALTO_CAMPO}
+            valign={Gtk.Align.CENTER}
+            halign={Gtk.Align.END}
+            hexpand={false}
             xalign={0.5}
             $={(self: Gtk.Entry) => {
               self.set_text(retenerJournal.get())
@@ -504,10 +513,10 @@ function VistaLimpieza() {
           />
         </FilaAjuste>
         <FilaAjuste titulo={textos.auto.diasPapelera.titulo} informacion={textos.auto.diasPapelera.descripcion}>
-          <CampoNumerico valor={diasPapelera} minimo={0} maximo={3650} caracteres={4} relleno={1} alConfirmar={setDiasPapelera} />
+          <CampoNumerico valor={diasPapelera} minimo={0} maximo={3650} caracteres={4} relleno={1} ancho={ANCHO_CAMPO} alConfirmar={setDiasPapelera} />
         </FilaAjuste>
         <FilaAjuste titulo={textos.auto.diasDescargas.titulo} informacion={textos.auto.diasDescargas.descripcion}>
-          <CampoNumerico valor={diasDescargas} minimo={0} maximo={3650} caracteres={4} relleno={1} alConfirmar={setDiasDescargas} />
+          <CampoNumerico valor={diasDescargas} minimo={0} maximo={3650} caracteres={4} relleno={1} ancho={ANCHO_CAMPO} alConfirmar={setDiasDescargas} />
         </FilaAjuste>
         {/* Va pegado a los días de Descargas porque solo matiza a esa acción, no a las once
             restantes: es la única que toca ficheros que pusiste tú a mano. */}
