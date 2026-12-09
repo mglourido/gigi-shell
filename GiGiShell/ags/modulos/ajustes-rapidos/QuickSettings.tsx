@@ -9,6 +9,7 @@ import { puntosAccesoVisibles } from "./listaWifi"
 import { iniciarPreparacion, trasPreparacion } from "../../estado/relevoPaneles"
 import ProfileAvatar from "../ajustes/ProfileAvatar"
 import Interruptor from "../../componentes/Interruptor"
+import TextoCentradoPorTinta from "../../componentes/TextoCentradoPorTinta"
 import {
   barTopMargin, clasesFondoShell,
   audioDispositivosOcultos, alternarDispositivoAudioOculto,
@@ -3994,8 +3995,9 @@ function QsFooter() {
         cssClasses={["qs-icon-btn", "qs-user-settings-btn"]}
         onClicked={() => openSettingsPanel()}
         valign={Gtk.Align.CENTER}
+        hexpand={false}
       >
-        <label label="󰒓" />
+        <TextoCentradoPorTinta texto="󰒓" />
       </button>
 
     </box>

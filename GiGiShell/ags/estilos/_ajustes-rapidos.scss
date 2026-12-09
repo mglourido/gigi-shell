@@ -1366,6 +1366,7 @@ popover.titulo-barra {
 
 // Botón de ajustes del pie: en reposo conserva el aspecto de `.qs-icon-btn`; solo el hover toma el
 // acento (tinte y glifo, como el avatar de al lado) en vez del blanco de los demás botones. Sin borde.
+// El glifo lo pinta `TextoCentradoPorTinta`, que hereda fuente y color del botón (no de un `label`).
 button.qs-user-settings-btn {
   border-radius: $radius-ajustes;
   min-width: 26px;
@@ -1373,16 +1374,13 @@ button.qs-user-settings-btn {
   border: none;
   box-shadow: none;
   outline: none;
-
-  label {
-    font-size: 17px;
-    margin: 0 2px 0 0;
-  }
+  font-family: $font-icon;
+  font-size: 17px;
+  color: rgba($text, 0.45);
 
   &:hover {
     background-color: acento-sobre($qs-bg-opaco, $tile-tinte-activo);
-
-    label { color: acento(); }
+    color: acento();
   }
 
   &:hover,
