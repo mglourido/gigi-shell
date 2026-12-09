@@ -388,8 +388,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   puntos, insignias, tirador del volumen) y los radios de dentro de una tarjeta con borde, que
   restan su grosor (`c.$radius-ajustes - 1px` en `.fi-carta-img`). Ya no existen
   `$j-radius-md/sm/xs`.
-- **El borde del fondo puesto en Temas (`.rice-thumb.wp-current`) lleva 1 px de separación.** Es un
-  `box-shadow` doble: un anillo de 1 px con `$j-bg-shell-opaco` (el negro de Orion) debajo del
+- **El borde del fondo puesto en Temas (`.rice-thumb.wp-current`) lleva 2 px de separación.** Es un
+  `box-shadow` doble: un anillo de 2 px con `$j-bg-shell-opaco` (el negro de Orion) debajo del
   acento de 2 px. El acento sale del propio fondo de escritorio, así que pegado a la miniatura se
   confundía con imágenes de su mismo tono; la separación lo hace legible con cualquier imagen y
   mantiene el énfasis. Cabe en el hueco de 8 px de la rejilla y en el padding de `.rice-content`.
