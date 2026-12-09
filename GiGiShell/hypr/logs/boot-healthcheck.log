@@ -1,0 +1,597 @@
+[2026-09-24 18:54:27] === Boot healthcheck START ===
+[2026-09-24 18:54:27] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-24 18:54:27] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-24 18:54:27] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-09-24 18:54:27] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-09-24 18:54:27] === Boot healthcheck END ===
+[2026-09-24 21:59:03] === Boot healthcheck START ===
+[2026-09-24 21:59:03] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-24 21:59:03] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-24 21:59:03] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-09-24 21:59:03] === Boot healthcheck END ===
+[2026-09-25 02:12:56] === Boot healthcheck START ===
+[2026-09-25 02:12:56] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-25 02:12:56] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-25 02:12:56] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-09-25 02:12:56] === Boot healthcheck END ===
+[2026-09-25 15:57:13] === Boot healthcheck START ===
+[2026-09-25 15:57:13] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-25 15:57:13] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-25 15:57:13] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-09-25 15:57:13] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-09-25 15:57:13] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-09-25 15:57:13] === Boot healthcheck END ===
+[2026-09-25 16:04:13] === Boot healthcheck START ===
+[2026-09-25 16:04:13] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-25 16:04:13] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-25 16:04:13] [warning] Arranque lento — Tiempo total: 35.692s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-09-25 16:04:13] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-09-25 16:04:13] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-09-25 16:04:13] Healthcheck completado: 4 problema(s) notificado(s)
+[2026-09-25 16:04:13] === Boot healthcheck END ===
+[2026-09-25 18:02:07] === Boot healthcheck START ===
+[2026-09-25 18:02:07] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-25 18:02:07] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-25 18:02:07] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-09-25 18:02:07] === Boot healthcheck END ===
+[2026-09-25 21:23:22] === Boot healthcheck START ===
+[2026-09-25 21:23:22] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-25 21:23:22] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-25 21:23:22] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-09-25 21:23:22] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-09-25 21:23:22] === Boot healthcheck END ===
+[2026-09-28 09:00:59] === Boot healthcheck START ===
+[2026-09-28 09:00:59] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-28 09:00:59] [critical] Servicios fallidos — 1 servicio(s) no arrancaron: ●
+[2026-09-28 09:00:59] [warning] Errores en el arranque — 3 fuente(s) con errores: kernel,systemd,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-28 09:00:59] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-09-28 09:00:59] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-09-28 09:00:59] === Boot healthcheck END ===
+[2026-09-28 09:36:36] === Boot healthcheck START ===
+[2026-09-28 09:36:36] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-28 09:36:36] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-28 09:36:36] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-09-28 09:36:36] === Boot healthcheck END ===
+[2026-09-28 11:05:31] === Boot healthcheck START ===
+[2026-09-28 11:05:31] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-28 11:05:31] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-28 11:05:31] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-09-28 11:05:31] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-09-28 11:05:31] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-09-28 11:05:31] === Boot healthcheck END ===
+[2026-09-28 12:59:11] === Boot healthcheck START ===
+[2026-09-28 12:59:11] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-28 12:59:11] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-28 12:59:11] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-09-28 12:59:11] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-09-28 12:59:11] === Boot healthcheck END ===
+[2026-09-29 14:02:15] === Boot healthcheck START ===
+[2026-09-29 14:02:15] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-29 14:02:15] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-29 14:02:15] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-09-29 14:02:15] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-09-29 14:02:15] === Boot healthcheck END ===
+[2026-09-30 08:47:12] === Boot healthcheck START ===
+[2026-09-30 08:47:12] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-30 08:47:12] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-30 08:47:12] [warning] Arranque lento — Tiempo total: 58.456s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-09-30 08:47:12] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-09-30 08:47:12] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-09-30 08:47:12] Healthcheck completado: 4 problema(s) notificado(s)
+[2026-09-30 08:47:12] === Boot healthcheck END ===
+[2026-09-30 10:01:12] === Boot healthcheck START ===
+[2026-09-30 10:01:12] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-30 10:01:12] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-30 10:01:12] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-09-30 10:01:12] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-09-30 10:01:12] === Boot healthcheck END ===
+[2026-09-30 12:05:55] === Boot healthcheck START ===
+[2026-09-30 12:05:55] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-09-30 12:05:55] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-09-30 12:05:55] [warning] Sin conectividad — No se puede alcanzar 1.1.1.1 (interfaces activas: wlan0)
+[2026-09-30 12:05:55] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-09-30 12:05:55] === Boot healthcheck END ===
+[2026-10-01 19:50:38] === Boot healthcheck START ===
+[2026-10-01 19:50:38] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-01 19:50:38] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-01 19:50:38] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-10-01 19:50:38] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-01 19:50:38] === Boot healthcheck END ===
+[2026-10-01 20:25:42] === Boot healthcheck START ===
+[2026-10-01 20:25:42] Hardware discovered: battery=true nvidia=true nvme=true sata=true fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-01 20:25:42] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-01 20:25:42] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-01 20:25:42] === Boot healthcheck END ===
+[2026-10-02 10:06:15] === Boot healthcheck START ===
+[2026-10-02 10:06:15] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-02 10:06:15] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-02 10:06:15] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-10-02 10:06:15] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-02 10:06:15] === Boot healthcheck END ===
+[2026-10-02 11:59:40] === Boot healthcheck START ===
+[2026-10-02 11:59:40] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-02 11:59:40] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-02 11:59:40] [warning] Sin conectividad — No se puede alcanzar 1.1.1.1 (interfaces activas: wlan0)
+[2026-10-02 11:59:40] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-02 11:59:40] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-10-02 11:59:40] === Boot healthcheck END ===
+[2026-10-02 12:06:47] === Boot healthcheck START ===
+[2026-10-02 12:06:47] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-02 12:06:47] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-02 12:06:47] [warning] Sin conectividad — No se puede alcanzar 1.1.1.1 (interfaces activas: wlan0)
+[2026-10-02 12:06:47] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-02 12:06:47] === Boot healthcheck END ===
+[2026-10-04 17:42:40] === Boot healthcheck START ===
+[2026-10-04 17:42:40] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-04 17:42:40] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-04 17:42:40] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-10-04 17:42:40] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-04 17:42:40] === Boot healthcheck END ===
+[2026-10-05 09:04:18] === Boot healthcheck START ===
+[2026-10-05 09:04:18] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-05 09:04:18] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-05 09:04:18] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-05 09:04:18] === Boot healthcheck END ===
+[2026-10-06 08:26:31] === Boot healthcheck START ===
+[2026-10-06 08:26:31] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-06 08:26:31] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-06 08:26:31] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-06 08:26:31] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-06 08:26:31] === Boot healthcheck END ===
+[2026-10-07 08:45:49] === Boot healthcheck START ===
+[2026-10-07 08:45:49] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-07 08:45:49] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-07 08:45:49] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-07 08:45:49] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-07 08:45:49] === Boot healthcheck END ===
+[2026-10-07 18:04:58] === Boot healthcheck START ===
+[2026-10-07 18:04:58] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-07 18:04:58] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-07 18:04:58] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-07 18:04:58] === Boot healthcheck END ===
+[2026-10-09 09:04:31] === Boot healthcheck START ===
+[2026-10-09 09:04:31] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-09 09:04:31] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-09 09:04:31] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-10-09 09:04:31] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-09 09:04:31] === Boot healthcheck END ===
+[2026-10-09 13:52:36] === Boot healthcheck START ===
+[2026-10-09 13:52:36] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-09 13:52:36] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-09 13:52:36] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-09 13:52:36] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-09 13:52:36] === Boot healthcheck END ===
+[2026-10-09 14:49:06] === Boot healthcheck START ===
+[2026-10-09 14:49:06] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-09 14:49:06] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-09 14:49:06] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-10-09 14:49:06] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-09 14:49:06] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-10-09 14:49:06] === Boot healthcheck END ===
+[2026-10-13 08:41:06] === Boot healthcheck START ===
+[2026-10-13 08:41:06] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-13 08:41:06] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-13 08:41:06] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-13 08:41:06] === Boot healthcheck END ===
+[2026-10-14 08:44:17] === Boot healthcheck START ===
+[2026-10-14 08:44:17] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-14 08:44:17] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-14 08:44:17] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-14 08:44:17] === Boot healthcheck END ===
+[2026-10-14 13:10:23] === Boot healthcheck START ===
+[2026-10-14 13:10:23] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-14 13:10:23] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-14 13:10:23] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-14 13:10:23] === Boot healthcheck END ===
+[2026-10-14 14:46:00] === Boot healthcheck START ===
+[2026-10-14 14:46:00] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-14 14:46:00] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-14 14:46:00] [warning] Arranque lento — Tiempo total: 36.418s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-10-14 14:46:00] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-14 14:46:00] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-10-14 14:46:00] === Boot healthcheck END ===
+[2026-10-14 15:12:00] === Boot healthcheck START ===
+[2026-10-14 15:12:00] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-14 15:12:00] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-14 15:12:00] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-14 15:12:00] === Boot healthcheck END ===
+[2026-10-14 17:16:51] === Boot healthcheck START ===
+[2026-10-14 17:16:51] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-14 17:16:51] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-14 17:16:51] [warning] Arranque lento — Tiempo total: 40.193s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-10-14 17:16:51] [warning] Errores USB en el arranque — 2 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-14 17:16:51] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-10-14 17:16:51] === Boot healthcheck END ===
+[2026-10-16 08:47:22] === Boot healthcheck START ===
+[2026-10-16 08:47:22] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-16 08:47:22] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-16 08:47:22] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-16 08:47:22] === Boot healthcheck END ===
+[2026-10-16 08:48:45] === Boot healthcheck START ===
+[2026-10-16 08:48:45] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-16 08:48:45] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-16 08:48:45] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-16 08:48:45] === Boot healthcheck END ===
+[2026-10-16 12:02:31] === Boot healthcheck START ===
+[2026-10-16 12:02:31] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-16 12:02:31] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-16 12:02:31] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-16 12:02:31] === Boot healthcheck END ===
+[2026-10-16 15:31:23] === Boot healthcheck START ===
+[2026-10-16 15:31:23] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-16 15:31:23] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-16 15:31:23] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-16 15:31:23] === Boot healthcheck END ===
+[2026-10-19 08:53:33] === Boot healthcheck START ===
+[2026-10-19 08:53:33] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-19 08:53:33] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-19 08:53:33] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-19 08:53:33] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-19 08:53:33] === Boot healthcheck END ===
+[2026-10-19 09:07:09] === Boot healthcheck START ===
+[2026-10-19 09:07:09] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-19 09:07:09] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-19 09:07:09] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-19 09:07:09] === Boot healthcheck END ===
+[2026-10-19 12:04:55] === Boot healthcheck START ===
+[2026-10-19 12:04:55] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-19 12:04:55] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-19 12:04:55] [warning] Arranque lento — Tiempo total: 33.862s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-10-19 12:04:55] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-19 12:04:55] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-10-19 12:04:55] === Boot healthcheck END ===
+[2026-10-19 14:47:21] === Boot healthcheck START ===
+[2026-10-19 14:47:21] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-19 14:47:21] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-19 14:47:21] [warning] Errores USB en el arranque — 3 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-19 14:47:21] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-19 14:47:21] === Boot healthcheck END ===
+[2026-10-19 17:07:50] === Boot healthcheck START ===
+[2026-10-19 17:07:50] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-19 17:07:50] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-19 17:07:50] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-19 17:07:50] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-19 17:07:50] === Boot healthcheck END ===
+[2026-10-20 08:52:50] === Boot healthcheck START ===
+[2026-10-20 08:52:50] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-20 08:52:50] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-20 08:52:50] [warning] Fallo de suspensión/hibernación — El arranque anterior terminó de forma no limpia — errores de suspend/hibernate en journal anterior
+[2026-10-20 08:52:50] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-20 08:52:50] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-10-20 08:52:50] === Boot healthcheck END ===
+[2026-10-21 09:49:52] === Boot healthcheck START ===
+[2026-10-21 09:49:52] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-21 09:49:52] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-21 09:49:52] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-21 09:49:52] === Boot healthcheck END ===
+[2026-10-21 15:16:15] === Boot healthcheck START ===
+[2026-10-21 15:16:15] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-21 15:16:15] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-21 15:16:15] [warning] Arranque lento — Tiempo total: 33.398s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-10-21 15:16:15] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-21 15:16:15] === Boot healthcheck END ===
+[2026-10-23 13:41:10] === Boot healthcheck START ===
+[2026-10-23 13:41:10] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-23 13:41:10] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-23 13:41:10] [warning] Arranque lento — Tiempo total: 35.369s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-10-23 13:41:10] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-23 13:41:10] === Boot healthcheck END ===
+[2026-10-23 13:58:46] === Boot healthcheck START ===
+[2026-10-23 13:58:46] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-23 13:58:46] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-23 13:58:46] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-10-23 13:58:46] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-23 13:58:46] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-10-23 13:58:46] === Boot healthcheck END ===
+[2026-10-23 14:53:40] === Boot healthcheck START ===
+[2026-10-23 14:53:40] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-23 14:53:40] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-23 14:53:40] [warning] Arranque lento — Tiempo total: 37.419s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-10-23 14:53:40] [warning] Errores USB en el arranque — 2 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-23 14:53:40] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-10-23 14:53:40] === Boot healthcheck END ===
+[2026-10-26 08:48:23] === Boot healthcheck START ===
+[2026-10-26 08:48:23] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-26 08:48:23] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-26 08:48:23] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-26 08:48:23] === Boot healthcheck END ===
+[2026-10-26 08:52:18] === Boot healthcheck START ===
+[2026-10-26 08:52:18] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-26 08:52:18] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-26 08:52:18] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-26 08:52:18] === Boot healthcheck END ===
+[2026-10-26 11:54:38] === Boot healthcheck START ===
+[2026-10-26 11:54:38] Hardware discovered: battery=true nvidia=true nvme=true sata=true fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-26 11:54:38] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-26 11:54:38] [warning] Arranque lento — Tiempo total: 35.751s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-10-26 11:54:38] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-26 11:54:38] Healthcheck completado: 3 problema(s) notificado(s)
+[2026-10-26 11:54:38] === Boot healthcheck END ===
+[2026-10-27 08:48:45] === Boot healthcheck START ===
+[2026-10-27 08:48:45] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-27 08:48:45] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-27 08:48:45] [warning] Sin conectividad — No se puede alcanzar 1.1.1.1 (interfaces activas: wlan0)
+[2026-10-27 08:48:45] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-27 08:48:45] === Boot healthcheck END ===
+[2026-10-29 08:50:52] === Boot healthcheck START ===
+[2026-10-29 08:50:52] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-29 08:50:52] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-29 08:50:52] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-29 08:50:52] === Boot healthcheck END ===
+[2026-10-29 08:55:27] === Boot healthcheck START ===
+[2026-10-29 08:55:27] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-29 08:55:27] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-29 08:55:27] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-29 08:55:27] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-29 08:55:27] === Boot healthcheck END ===
+[2026-10-29 23:10:21] === Boot healthcheck START ===
+[2026-10-29 23:10:21] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-29 23:10:21] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-29 23:10:21] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-10-29 23:10:21] === Boot healthcheck END ===
+[2026-10-30 14:41:31] === Boot healthcheck START ===
+[2026-10-30 14:41:31] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-10-30 14:41:31] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-10-30 14:41:31] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-10-30 14:41:31] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-10-30 14:41:31] === Boot healthcheck END ===
+[2026-11-02 08:41:17] === Boot healthcheck START ===
+[2026-11-02 08:41:17] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-02 08:41:17] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-02 08:41:17] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-11-02 08:41:17] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-02 08:41:17] === Boot healthcheck END ===
+[2026-11-02 08:58:49] === Boot healthcheck START ===
+[2026-11-02 08:58:49] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-02 08:58:49] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-02 08:58:49] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-02 08:58:49] === Boot healthcheck END ===
+[2026-11-02 12:00:37] === Boot healthcheck START ===
+[2026-11-02 12:00:37] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-02 12:00:37] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-02 12:00:37] [warning] Fallo de suspensión/hibernación — El arranque anterior terminó de forma no limpia — errores de suspend/hibernate en journal anterior
+[2026-11-02 12:00:37] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-02 12:00:37] === Boot healthcheck END ===
+[2026-11-02 12:02:21] === Boot healthcheck START ===
+[2026-11-02 12:02:21] Hardware discovered: battery=true nvidia=true nvme=true sata=true fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-02 12:02:21] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-02 12:02:21] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-11-02 12:02:21] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-02 12:02:21] === Boot healthcheck END ===
+[2026-11-02 13:46:59] === Boot healthcheck START ===
+[2026-11-02 13:46:59] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-02 13:46:59] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-02 13:46:59] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-11-02 13:46:59] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-02 13:46:59] === Boot healthcheck END ===
+[2026-11-02 15:24:33] === Boot healthcheck START ===
+[2026-11-02 15:24:33] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-02 15:24:33] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-02 15:24:33] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-11-02 15:24:33] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-02 15:24:33] === Boot healthcheck END ===
+[2026-11-03 00:56:35] === Boot healthcheck START ===
+[2026-11-03 00:56:35] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-03 00:56:35] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-03 00:56:35] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-11-03 00:56:35] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-03 00:56:35] === Boot healthcheck END ===
+[2026-11-03 01:54:50] === Boot healthcheck START ===
+[2026-11-03 01:54:50] Hardware discovered: battery=true nvidia=true nvme=true sata=true fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-03 01:54:50] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-03 01:54:50] [warning] Errores USB en el arranque — 1 error(s) USB en el journal — revisa: journalctl -b | grep -i 'usb.*error'
+[2026-11-03 01:54:50] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-03 01:54:50] === Boot healthcheck END ===
+[2026-11-03 08:57:45] === Boot healthcheck START ===
+[2026-11-03 08:57:45] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-03 08:57:45] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-03 08:57:45] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-03 08:57:45] === Boot healthcheck END ===
+[2026-11-04 21:42:53] === Boot healthcheck START ===
+[2026-11-04 21:42:53] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-04 21:42:53] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-04 21:42:53] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-04 21:42:53] === Boot healthcheck END ===
+[2026-11-06 17:01:41] === Boot healthcheck START ===
+[2026-11-06 17:01:41] Hardware discovered: battery=true nvidia=true nvme=true sata=true fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-06 17:01:41] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-06 17:01:41] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-06 17:01:41] === Boot healthcheck END ===
+[2026-11-09 08:42:30] === Boot healthcheck START ===
+[2026-11-09 08:42:30] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-09 08:42:30] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-09 08:42:30] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-09 08:42:30] === Boot healthcheck END ===
+[2026-11-09 09:01:21] === Boot healthcheck START ===
+[2026-11-09 09:01:21] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-09 09:01:21] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-09 09:01:21] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-09 09:01:21] === Boot healthcheck END ===
+[2026-11-15 14:58:56] === Boot healthcheck START ===
+[2026-11-15 14:58:56] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-15 14:58:56] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-15 14:58:56] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-15 14:58:56] === Boot healthcheck END ===
+[2026-11-16 08:51:15] === Boot healthcheck START ===
+[2026-11-16 08:51:15] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-16 08:51:15] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-16 08:51:15] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-11-16 08:51:15] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-16 08:51:15] === Boot healthcheck END ===
+[2026-11-16 08:58:26] === Boot healthcheck START ===
+[2026-11-16 08:58:26] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-16 08:58:26] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-16 08:58:26] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-16 08:58:26] === Boot healthcheck END ===
+[2026-11-16 11:44:58] === Boot healthcheck START ===
+[2026-11-16 11:44:58] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-16 11:44:58] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-16 11:44:58] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-16 11:44:58] === Boot healthcheck END ===
+[2026-11-16 13:45:02] === Boot healthcheck START ===
+[2026-11-16 13:45:02] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-16 13:45:02] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-16 13:45:02] [warning] Fallo de suspensión/hibernación — El arranque anterior terminó de forma no limpia — errores de suspend/hibernate en journal anterior
+[2026-11-16 13:45:02] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-16 13:45:02] === Boot healthcheck END ===
+[2026-11-18 11:03:49] === Boot healthcheck START ===
+[2026-11-18 11:03:49] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-18 11:03:49] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-18 11:03:49] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-18 11:03:49] === Boot healthcheck END ===
+[2026-11-18 12:03:04] === Boot healthcheck START ===
+[2026-11-18 12:03:04] Hardware discovered: battery=true nvidia=true nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-18 12:03:04] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-18 12:03:04] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-18 12:03:04] === Boot healthcheck END ===
+[2026-11-18 13:35:05] === Boot healthcheck START ===
+[2026-11-18 13:35:05] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-18 13:35:05] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-18 13:35:05] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-18 13:35:05] === Boot healthcheck END ===
+[2026-11-18 15:21:05] === Boot healthcheck START ===
+[2026-11-18 15:21:05] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-18 15:21:05] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-18 15:21:05] [warning] Arranque lento — Tiempo total: 34.101s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-11-18 15:21:05] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-18 15:21:05] === Boot healthcheck END ===
+[2026-11-18 17:31:40] === Boot healthcheck START ===
+[2026-11-18 17:31:40] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-18 17:31:40] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-18 17:31:40] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-18 17:31:40] === Boot healthcheck END ===
+[2026-11-20 15:37:23] === Boot healthcheck START ===
+[2026-11-20 15:37:23] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-20 15:37:23] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-20 15:37:23] [warning] Arranque lento — Tiempo total: 37.129s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-11-20 15:37:23] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-20 15:37:23] === Boot healthcheck END ===
+[2026-11-20 21:39:05] === Boot healthcheck START ===
+[2026-11-20 21:39:05] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-20 21:39:05] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-20 21:39:05] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-20 21:39:05] === Boot healthcheck END ===
+[2026-11-21 14:06:55] === Boot healthcheck START ===
+[2026-11-21 14:06:55] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-21 14:06:55] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-21 14:06:55] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-21 14:06:55] === Boot healthcheck END ===
+[2026-11-23 08:59:03] === Boot healthcheck START ===
+[2026-11-23 08:59:03] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-23 08:59:03] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-23 08:59:03] [warning] Arranque lento — Tiempo total: 34.165s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-11-23 08:59:03] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-23 08:59:03] === Boot healthcheck END ===
+[2026-11-23 09:23:42] === Boot healthcheck START ===
+[2026-11-23 09:23:42] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-23 09:23:42] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-23 09:23:42] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-23 09:23:42] === Boot healthcheck END ===
+[2026-11-23 11:47:52] === Boot healthcheck START ===
+[2026-11-23 11:47:52] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-23 11:47:52] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-23 11:47:52] [warning] Arranque lento — Tiempo total: 32.790s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-11-23 11:47:52] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-23 11:47:52] === Boot healthcheck END ===
+[2026-11-23 13:56:00] === Boot healthcheck START ===
+[2026-11-23 13:56:00] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-23 13:56:00] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-23 13:56:00] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-23 13:56:00] === Boot healthcheck END ===
+[2026-11-23 15:24:50] === Boot healthcheck START ===
+[2026-11-23 15:24:50] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-23 15:24:50] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-23 15:24:50] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-11-23 15:24:50] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-23 15:24:50] === Boot healthcheck END ===
+[2026-11-24 09:09:53] === Boot healthcheck START ===
+[2026-11-24 09:09:53] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-24 09:09:53] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-24 09:09:53] [warning] Arranque lento — Tiempo total: 35.138s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-11-24 09:09:53] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-24 09:09:53] === Boot healthcheck END ===
+[2026-11-25 17:30:40] === Boot healthcheck START ===
+[2026-11-25 17:30:40] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-25 17:30:40] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-25 17:30:40] [warning] Arranque lento — Tiempo total: 36.484s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-11-25 17:30:40] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-25 17:30:40] === Boot healthcheck END ===
+[2026-11-27 14:31:32] === Boot healthcheck START ===
+[2026-11-27 14:31:32] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-27 14:31:32] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-27 14:31:32] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-27 14:31:32] === Boot healthcheck END ===
+[2026-11-27 16:23:57] === Boot healthcheck START ===
+[2026-11-27 16:23:57] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-27 16:23:57] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-27 16:23:57] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-27 16:23:57] === Boot healthcheck END ===
+[2026-11-30 08:49:49] === Boot healthcheck START ===
+[2026-11-30 08:49:49] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-30 08:49:49] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-30 08:49:49] [warning] Arranque lento — Tiempo total: 38.485s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-11-30 08:49:49] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-11-30 08:49:49] === Boot healthcheck END ===
+[2026-11-30 08:54:35] === Boot healthcheck START ===
+[2026-11-30 08:54:35] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-30 08:54:35] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-30 08:54:35] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-30 08:54:35] === Boot healthcheck END ===
+[2026-11-30 08:58:52] === Boot healthcheck START ===
+[2026-11-30 08:58:52] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-11-30 08:58:52] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-11-30 08:58:52] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-11-30 08:58:52] === Boot healthcheck END ===
+[2026-12-02 17:05:57] === Boot healthcheck START ===
+[2026-12-02 17:05:57] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-02 17:05:57] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-02 17:05:57] [warning] Red inactiva — Ninguna interfaz en estado UP
+[2026-12-02 17:05:57] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-12-02 17:05:57] === Boot healthcheck END ===
+[2026-12-02 17:09:32] === Boot healthcheck START ===
+[2026-12-02 17:09:32] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-02 17:09:32] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-02 17:09:32] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-12-02 17:09:32] === Boot healthcheck END ===
+[2026-12-02 19:40:53] === Boot healthcheck START ===
+[2026-12-02 19:40:53] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-02 19:40:53] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-02 19:40:53] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-12-02 19:40:53] === Boot healthcheck END ===
+[2026-12-04 14:19:53] === Boot healthcheck START ===
+[2026-12-04 14:19:53] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-04 14:19:53] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-04 14:19:53] [warning] Arranque lento — Tiempo total: 32.646s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-12-04 14:19:53] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-12-04 14:19:53] === Boot healthcheck END ===
+[2026-12-04 14:26:43] === Boot healthcheck START ===
+[2026-12-04 14:26:43] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-04 14:26:43] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-04 14:26:43] [warning] Arranque lento — Tiempo total: 34.327s (umbral: 30s) — revisa: systemd-analyze blame
+[2026-12-04 14:26:43] Healthcheck completado: 2 problema(s) notificado(s)
+[2026-12-04 14:26:43] === Boot healthcheck END ===
+[2026-12-04 15:15:10] === Boot healthcheck START ===
+[2026-12-04 15:15:10] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-04 15:15:10] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-04 15:15:10] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-12-04 15:15:10] === Boot healthcheck END ===
+[2026-12-04 15:32:59] === Boot healthcheck START ===
+[2026-12-04 15:32:59] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-04 15:32:59] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-04 15:32:59] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-12-04 15:32:59] === Boot healthcheck END ===
+[2026-12-04 18:28:06] === Boot healthcheck START ===
+[2026-12-04 18:28:06] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-04 18:28:06] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-04 18:28:06] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-12-04 18:28:06] === Boot healthcheck END ===
+[2026-12-09 08:53:56] === Boot healthcheck START ===
+[2026-12-09 08:53:56] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-09 08:53:56] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-09 08:53:56] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-12-09 08:53:56] === Boot healthcheck END ===
+[2026-12-09 09:03:38] === Boot healthcheck START ===
+[2026-12-09 09:03:38] Hardware discovered: battery=true nvidia=false nvme=true sata=false fans=true swap=true bt=true audio=true net=true usb=true
+[2026-12-09 09:03:38] [warning] Errores en el arranque — 2 fuente(s) con errores: kernel,wpa_supplicant, — revisa: journalctl -b -p err
+[2026-12-09 09:03:38] Healthcheck completado: 1 problema(s) notificado(s)
+[2026-12-09 09:03:38] === Boot healthcheck END ===

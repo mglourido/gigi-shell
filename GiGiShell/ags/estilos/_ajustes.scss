@@ -14,7 +14,7 @@
      aquí reintroducirlo vuelve a sacar el panel de una pantalla pequeña. */
   background: #08080c;
   border: 1px solid transparent;
-  border-radius: 16px;
+  border-radius: $radius-ajustes;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
 }
 
@@ -26,14 +26,14 @@
   min-width: 252px;
   padding: 16px 10px;
   background: rgba(255, 255, 255, 0.02);
-  border-right: 1px solid rgba($text, 0.14);
+  border-right: 0.75px solid rgba($text, 0.43);
 }
 .sp-panel.compacto .sp-nav {
   /* Al apilar la nav sobre el contenido deja de necesitar el ancho reservado lateral. */
   min-width: 0;
   padding: 8px 10px;
   border-right: none;
-  border-bottom: 1px solid rgba($text, 0.14);
+  border-bottom: 0.75px solid rgba($text, 0.43);
 }
 .sp-panel.compacto .sp-nav-title {
   margin: 2px 8px 4px;
@@ -112,8 +112,11 @@
    los 20 px laterales son los del padding de `.sp-content`, así que el título sigue
    alineado con el resto de textos de la sección. */
 .sp-cabecera-fija {
+  /* Alto total fijo (18 + 33 + 12 + 1 = 64, múltiplo de 4): a escala 1,25 la base del filete cae
+     en un píxel físico entero y se pinta en 2 filas en vez de repartirse en 3 y verse gordo. */
+  min-height: 36px;
   padding: 18px 20px 12px;
-  border-bottom: 1px solid rgba($text, 0.14);
+  border-bottom: 0.75px solid rgba($text, 0.43);
 }
 .sp-content {
   /* Sin min-width: este ScrolledWindow ocupa lo que sobra del ancho del panel. */
@@ -271,7 +274,7 @@
 .dev-section { padding-bottom: 12px; }
 .dev-card {
   background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba($text, 0.2);
   border-radius: $radius-ajustes;
 }
 .dev-card-header {

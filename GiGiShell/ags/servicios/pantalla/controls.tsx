@@ -207,7 +207,11 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
     <Gtk.ScrolledWindow
       $={(self: Gtk.ScrolledWindow) => { desplazable = self; self.set_overflow(Gtk.Overflow.HIDDEN) }}
       hscrollbarPolicy={Gtk.PolicyType.NEVER}
-      vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
+      // EXTERNAL y no AUTOMATIC: con AUTOMATIC GTK suma al alto mínimo el de la barra de
+      // scroll (48 px medidos con 1 opción) aunque aquí sea invisible, y la lista con 1-2
+      // opciones salía con un hueco vacío debajo. EXTERNAL sigue desplazando con la rueda y
+      // respeta el tope de `maxContentHeight`, pero el alto es el de las opciones.
+      vscrollbarPolicy={Gtk.PolicyType.EXTERNAL}
       propagateNaturalHeight
       maxContentHeight={ALTO_MAXIMO - (buscador ? 34 : 0)}
       vexpand={false}
