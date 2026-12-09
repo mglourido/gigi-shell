@@ -156,8 +156,8 @@ window.cal-window.csd decoration {
   &.active {
     background-color: acento(0.15);
 
-    .cal-view-tab-icono,
-    .cal-view-tab-texto { color: $cal-violet; }
+    .cal-view-tab-icono { color: $cal-violet; }
+    .cal-view-tab-texto { color: $cal-text; }
   }
 }
 
@@ -410,6 +410,24 @@ window.cal-window.csd decoration {
 .cal-event-actions {
   opacity: 0;
   transition: opacity 150ms;
+
+  // Con la confirmación de borrado pendiente los botones se quedan a la vista aunque el puntero
+  // salga de la fila: invisibles pero pulsables dejaban una pregunta sin respuesta posible.
+  &.confirmando { opacity: 1; }
+}
+
+// «Eliminar» es texto, no un glifo. Con `.cal-panel` delante porque `.cal-panel button` (fondo
+// transparente, sin borde, `padding: 0`) pesa más que `.cal-icon-btn` y lo dejaba con el texto
+// pegado a los bordes, sin ninguna señal de que fuera un botón.
+.cal-panel .cal-icon-btn.confirmar {
+  padding: 0 10px;
+  min-width: 0;
+  background-color: $cal-danger-bg;
+  border: 1px solid rgba($cal-danger, 0.35);
+
+  label { font-size: 11px; font-weight: 600; }
+
+  &:hover { background-color: rgba($cal-danger, 0.2); }
 }
 
 .cal-agenda-empty {
@@ -771,9 +789,9 @@ window.cal-window.csd decoration {
 .cal-btn.primario,
 .cal-icon-btn.primario {
   background-color: acento(0.12);
-  color: $cal-violet;
+  color: $cal-text;
   border-color: acento(0.22);
-  label { color: $cal-violet; }
+  label { color: $cal-text; }
   &:hover {
     background-color: acento(0.2);
     border-color: acento(0.34);
@@ -963,9 +981,14 @@ window.cal-window.csd decoration {
     border-color: acento(0.16);
   }
 
+  // Sin caja en reposo, pero con el hover de todos los botones del panel: el fondo transparente de
+  // aquí iguala en especificidad a `.cal-icon-btn:hover` y, al ir después, lo anulaba sin error.
   .cal-icon-btn {
     border-color: transparent;
     background-color: transparent;
+
+    &:hover { background-color: rgba($text, 0.08); }
+    &.peligro:hover { background-color: $cal-danger-bg; }
   }
 }
 
@@ -979,14 +1002,14 @@ window.cal-window.csd decoration {
 
 .reloj-alarma-etiqueta {
   font-size: 12px;
-  color: $cal-text-dim;
+  color: $cal-text;
   font-family: $cal-font;
 }
 
 .reloj-alarma-chip,
 .reloj-alarma-proxima {
   font-size: 9px;
-  color: $cal-text-hint;
+  color: rgba($text, 0.72);
   font-family: $cal-font;
   background-color: rgba($text, 0.035);
   border-radius: $radius-ajustes;
@@ -995,7 +1018,7 @@ window.cal-window.csd decoration {
 
 .reloj-separador {
   font-size: 10px;
-  color: $cal-text-hint;
+  color: rgba($text, 0.72);
   font-family: $cal-font;
   margin-top: 6px;
 }
@@ -1058,8 +1081,8 @@ window.cal-window.csd decoration {
     font-size: 11px;
   }
 
-  // Lo propio de la alarma, en blanco como el resto del formulario; el día marcado conserva el
-  // acento y solo el marcador del campo de sonido queda tenue.
+  // Lo propio de la alarma, en blanco como el resto del formulario; solo el marcador del campo de
+  // sonido queda tenue. El día marcado se distingue por su fondo de acento, no por el color del texto.
   .reloj-ayuda,
   .reloj-dia,
   .reloj-dia label,
@@ -1068,7 +1091,7 @@ window.cal-window.csd decoration {
   .re-entry text placeholder { color: rgba($white, 0.38); }
 
   .reloj-dia:checked,
-  .reloj-dia:checked label { color: $cal-violet; }
+  .reloj-dia:checked label { color: $cal-text; }
 
   // Campo de sonido (compartido con Ajustes > Notificaciones) y su botón de probar, que es un
   // icono de volumen: mismas medidas que los demás controles.
@@ -1111,8 +1134,8 @@ window.cal-window.csd decoration {
 
   &:checked {
     background-color: acento(0.16);
-    color: $cal-violet;
-    label { color: $cal-violet; }
+    color: $cal-text;
+    label { color: $cal-text; }
   }
 }
 

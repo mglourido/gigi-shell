@@ -71,7 +71,12 @@ export function TarjetaEvento({ item }: { item: EventoEnDia }): Gtk.Widget {
         {detalles}
       </box>
 
-      <box cssClasses={["cal-event-actions"]} spacing={2} valign={Gtk.Align.START} visible={editable}>
+      <box
+        cssClasses={pendiente((p) => (p ? ["cal-event-actions", "confirmando"] : ["cal-event-actions"]))}
+        spacing={2}
+        valign={Gtk.Align.START}
+        visible={editable}
+      >
         <box visible={pendiente((p) => !p)} spacing={2}>
           <button cssClasses={["cal-icon-btn"]} tooltipText="Editar" onClicked={() => abrirEdicion(evento)}>
             <label label="󰏫" />
@@ -86,7 +91,7 @@ export function TarjetaEvento({ item }: { item: EventoEnDia }): Gtk.Widget {
         </box>
         <box visible={pendiente} spacing={2}>
           <button
-            cssClasses={["cal-icon-btn", "peligro"]}
+            cssClasses={["cal-icon-btn", "peligro", "confirmar"]}
             tooltipText="Confirmar eliminación"
             onClicked={() => eliminarEvento(evento.id)}
           >

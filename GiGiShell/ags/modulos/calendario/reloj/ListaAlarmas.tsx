@@ -39,7 +39,7 @@ export function ListaAlarmas(
               cssClasses={["reloj-alarma-etiqueta"]}
               label={alarma.etiqueta.trim() === "" ? "Alarma" : alarma.etiqueta}
               halign={Gtk.Align.START}
-              valign={Gtk.Align.END}
+              valign={Gtk.Align.CENTER}
               xalign={0}
               hexpand
               ellipsize={3}
