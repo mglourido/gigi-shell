@@ -379,3 +379,12 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   deja de anclar. El interruptor es `anclarVentanasRofi` y lo lee el script, no este lado — dos
   lecturas del mismo ajuste podrían discrepar. Si el script falta, `launchApp` cae al `sh -c` de
   siempre: degradar a "se abre sin anclar" es preferible a "no se abre".
+
+- **Esquinas de Orion = las de Ajustes y Quick Settings (diciembre de 2026).** Todo lo no redondo
+  de dentro del panel (índice de secciones, buscador, tarjetas, chips, botones, miniaturas, menú
+  contextual…) usa `c.$radius-ajustes` (4 px, `estilos/_colores.scss`), no un número suelto: un
+  componente nuevo parte de ahí. Excepciones a propósito: el panel exterior (`.orion-panel`,
+  `$j-radius`: cuelga del borde inferior), las píldoras/círculos (`99px`: barras de progreso,
+  puntos, insignias, tirador del volumen) y los radios de dentro de una tarjeta con borde, que
+  restan su grosor (`c.$radius-ajustes - 1px` en `.fi-carta-img`). Ya no existen
+  `$j-radius-md/sm/xs`.

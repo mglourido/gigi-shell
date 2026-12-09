@@ -50,10 +50,9 @@ $j-border-subtle:  rgba(255, 255, 255, 0.055);
 $j-border-normal:  rgba(255, 255, 255, 0.105);
 $j-border-active:  c.acento(0.42);
 
-$j-radius:    24px;
-$j-radius-md: 14px;
-$j-radius-sm: 11px;
-$j-radius-xs: 8px;
+// Solo el panel exterior (cuelga del borde inferior) conserva radio propio; lo de dentro usa
+// `c.$radius-ajustes`, el mismo que Ajustes y Quick Settings.
+$j-radius: 24px;
 
 $j-font-mono: c.$font-icon, 'Fira Code', monospace;
 $j-font-sans: 'Inter', system-ui, sans-serif;
@@ -117,7 +116,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .centro-comandos {
   background: rgba(255, 255, 255, 0.055);
   border: none;
-  border-radius: $j-radius-md;
+  border-radius: c.$radius-ajustes;
   padding: 2px;
   box-shadow: inset 0 3px 9px rgba(0, 0, 0, 0.34);
 }
@@ -126,7 +125,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .section-index {
   background: transparent;
   border: none;
-  border-radius: 11px 11px 7px 7px;
+  border-radius: c.$radius-ajustes;
   min-height: 27px;
   padding: 2px;
   box-shadow: none;
@@ -153,7 +152,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   font-family: $j-font-mono;
   color: $j-text-secondary;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: c.$radius-ajustes;
   transition: all 140ms ease;
   image { color: $j-text-secondary; }
   &:hover { @include hover-con-profundidad; color: $j-text-primary; image { color: $j-text-primary; } }
@@ -162,7 +161,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
     color: $j-text-primary;
     background: transparent;
     border-color: transparent;
-    border-radius: 9px;
+    border-radius: c.$radius-ajustes;
     box-shadow: none;
     image { color: c.acento(); }
   }
@@ -170,7 +169,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 
 .section-index-indicator {
   background: c.acento(0.14);
-  border-radius: 9px;
+  border-radius: c.$radius-ajustes;
   box-shadow:
     inset 0 -1px rgba(0, 0, 0, 0.12),
     0 3px 10px c.acento(0.1);
@@ -186,7 +185,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .search-bar {
   background: rgba(0, 0, 0, 0.1);
   border: none;
-  border-radius: 10px;
+  border-radius: c.$radius-ajustes;
   padding: 2px 8px;
   min-height: 19px;
   box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.28);
@@ -217,7 +216,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .ns {
   background: $j-bg-shell-opaco;
   padding: 5px 9px;
-  border-radius: $j-radius-xs;
+  border-radius: c.$radius-ajustes;
   font-size: 10px;
   color: $j-text-muted;
   border: 1px solid transparent;
@@ -261,7 +260,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .apps-all-grid flowboxchild {
   background: transparent;
   border: none;
-  border-radius: 12px;
+  border-radius: c.$radius-ajustes;
   box-shadow: none;
   outline: none;
   padding: 0;
@@ -288,7 +287,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .Orion .sys-card {
   background: fondo-control-opaco(rgba(255, 255, 255, 0.018));
   border: 1px solid $j-border-subtle;
-  border-radius: 8px;
+  border-radius: c.$radius-ajustes;
   margin: 1px 2px;
   padding: 4px 7px 5px;
 }
@@ -315,7 +314,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .Orion .fx-tarjeta {
   background: fondo-control-opaco(rgba(255, 255, 255, 0.022));
   border: 1px solid $j-border-subtle;
-  border-radius: $j-radius-sm;
+  border-radius: c.$radius-ajustes;
   padding: 6px 9px;
 }
 
@@ -337,9 +336,9 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   letter-spacing: 0.4px;
   color: c.acento(0.95);
   background: c.acento(0.14);
-  // Esquinas suaves y no una píldora: con ~14 px de alto, 99px (o los 8 px de `$j-radius-xs`) la
-  // redondeaban entera y el texto quedaba estrujado.
-  border-radius: 4px;
+  // Esquinas suaves y no una píldora: con ~14 px de alto, 99px la
+  // redondeaba entera y el texto quedaba estrujado.
+  border-radius: c.$radius-ajustes;
   padding: 2px 7px;
 }
 .fi-nombre {
@@ -355,13 +354,13 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 // Las cartas: la de delante nítida y con sombra; las de detrás más oscuras y
 // giradas, para que el mazo se entienda de un vistazo.
 .fi-carta {
-  border-radius: $j-radius-xs;
+  border-radius: c.$radius-ajustes;
   border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.40);
 }
 .fi-carta .rice-thumb-viewport,
 .fi-carta .rice-thumb-placeholder,
-.fi-carta-img { border-radius: $j-radius-xs - 1px; }
+.fi-carta-img { border-radius: c.$radius-ajustes - 1px; }
 .fi-carta .rice-thumb-placeholder { background: rgba(255, 255, 255, 0.05); }
 .fi-carta.detras-1 { transform: rotate(4deg);  opacity: 0.78; }
 .fi-carta.detras-2 { transform: rotate(8deg);  opacity: 0.5; }
@@ -402,7 +401,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .Orion .fc-accion {
   min-width: 18px;
   min-height: 18px;
-  border-radius: 6px;
+  border-radius: c.$radius-ajustes;
   color: $j-text-muted;
   &:hover { color: $j-accent-red; background: rgba($j-accent-red, 0.1); }
 }
@@ -411,7 +410,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .Orion .fh-fila {
   min-height: 22px;
   padding: 0 5px;
-  border-radius: 7px;
+  border-radius: c.$radius-ajustes;
   &:hover { @include hover-con-profundidad; }
 }
 .fh-icono { min-width: 18px; }
@@ -429,7 +428,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   color: c.acento-azul(0.92);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid $j-border-subtle;
-  border-radius: 5px;
+  border-radius: c.$radius-ajustes;
   padding: 0 4px;
 }
 // Página "Notificaciones" del carrusel: mismas filas que Reciente, con el glifo
@@ -460,7 +459,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   min-width: 20px;
   min-height: 20px;
   padding: 1px;
-  border-radius: 6px;
+  border-radius: c.$radius-ajustes;
   &:hover { @include hover-con-profundidad; }
 }
 .fh-tiempo {
@@ -497,7 +496,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .fj-icono {
   min-width: 40px;
   min-height: 40px;
-  border-radius: 10px;
+  border-radius: c.$radius-ajustes;
   background: rgba(255, 255, 255, 0.04);
 }
 .fj-glifo { font-family: $j-font-mono; font-size: 26px; color: c.acento(); }
@@ -526,12 +525,12 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 // glifo sin carátula van con él para que casen; el fallback es el acento del tema.
 .Orion .fs-abrir {
   padding: 2px;
-  border-radius: 9px;
+  border-radius: c.$radius-ajustes;
 }
 // El texto, alineado con la cabecera pese al relleno del botón.
-.Orion .fs-abrir.fs-abrir-texto { padding: 0 3px; margin: 0 -3px; border-radius: 6px; }
+.Orion .fs-abrir.fs-abrir-texto { padding: 0 3px; margin: 0 -3px; border-radius: c.$radius-ajustes; }
 .fs-portada {
-  border-radius: 8px;
+  border-radius: c.$radius-ajustes;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
@@ -569,7 +568,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   min-width: 14px;
   min-height: 0;
   padding: 0 2px;
-  border-radius: 4px;
+  border-radius: c.$radius-ajustes;
   color: $j-text-secondary;
   &:hover { color: $j-text-primary; background: c.acento-azul(0.1); }
 }
@@ -655,7 +654,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   background: transparent;
   min-height: 25px;
   padding: 3px 5px;
-  border-radius: 6px;
+  border-radius: c.$radius-ajustes;
   transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 
   &:hover {
@@ -687,7 +686,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 .rx-item {
   background: fondo-control-opaco(rgba(255, 255, 255, 0.022));
   border: 1px solid rgba(255, 255, 255, 0.035);
-  border-radius: 11px;
+  border-radius: c.$radius-ajustes;
   padding: 0;
 
   &:hover {
@@ -746,14 +745,14 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
 
 // ── Result row with options button ───────────────────────────────────────────
 .rx-result-row {
-  border-radius: 11px;
+  border-radius: c.$radius-ajustes;
   margin-bottom: 4px;
 }
 // ── App context menu (popover) ───────────────────────────────────────────────
 popover.background {
   background: fondo-control-opaco(rgba(12, 16, 28, 0.97));
   border: 1px solid $j-border-normal;
-  border-radius: $j-radius-sm;
+  border-radius: c.$radius-ajustes;
   padding: 4px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
@@ -807,7 +806,7 @@ popover.background {
 
 .orion-panel .rp-action {
   margin: 0;
-  border-radius: 7px;
+  border-radius: c.$radius-ajustes;
   border: none;
   background: transparent;
 
@@ -921,7 +920,7 @@ popover.background {
   // ("grafito", "gris") repiten estos estados sobre su propio color en `orion-fondo-shell`.
   background: fondo-control-opaco(rgba(255, 255, 255, 0.03));
   border: none;
-  border-radius: 6px;
+  border-radius: c.$radius-ajustes;
   color: rgba(226, 226, 226, 0.82);
   font-size: 11px;
   font-weight: 500;
@@ -963,7 +962,7 @@ popover.background {
 
 .Orion .apps-mode-toggle {
   background: fondo-control-opaco(rgba(255, 255, 255, 0.03));
-  border-radius: 6px;
+  border-radius: c.$radius-ajustes;
   transition: background 100ms ease;
 
   // Icono y texto claros (el gris apagado de `.apps-meta` no se leía sobre el fondo).
@@ -984,7 +983,7 @@ popover.background {
 .apps-tile {
   background: transparent;
   border: 1px solid transparent;
-  border-radius: $j-radius-sm;
+  border-radius: c.$radius-ajustes;
   // Hover simple: un velo claro y un filo fino, sin la sombra grande de `hover-con-profundidad`,
   // que sobre un icono suelto se veía como una mancha oscura alrededor.
   &:hover {
@@ -1037,7 +1036,7 @@ popover.background {
 
 .apps-row {
   background: fondo-control-opaco(rgba(255, 255, 255, 0.022));
-  border-radius: 10px;
+  border-radius: c.$radius-ajustes;
   border: 1px solid rgba(255, 255, 255, 0.035);
   padding: 0;
   margin-bottom: 4px;
@@ -1104,7 +1103,7 @@ popover.background {
 .rice-random-btn {
   min-width: 27px;
   min-height: 27px;
-  border-radius: 7px;
+  border-radius: c.$radius-ajustes;
   border: 1px solid transparent;
   background: transparent;
   color: $j-text-secondary;
@@ -1155,7 +1154,7 @@ popover.background {
 
 .rice-thumb {
   padding: 0;
-  border-radius: $j-radius-sm;
+  border-radius: c.$radius-ajustes;
   border: 0;
   background: transparent;
   min-width: 168px;
@@ -1201,7 +1200,7 @@ popover.background {
 .rice-thumb-viewport,
 .rice-thumb-img,
 .rice-thumb-placeholder {
-  border-radius: $j-radius-sm;
+  border-radius: c.$radius-ajustes;
 }
 
 .rice-thumb-img {
@@ -1261,7 +1260,7 @@ popover.background {
 .rice-apagado {
   margin: 5px;
   padding: 3px;
-  border-radius: $j-radius-xs;
+  border-radius: c.$radius-ajustes;
   background: rgba(0, 0, 0, 0.62);
   color: $j-text-primary;
   -gtk-icon-size: 11px;
@@ -1276,7 +1275,7 @@ popover.background {
 .rice-badge {
   margin: 5px;
   padding: 1px 6px;
-  border-radius: $j-radius-xs;
+  border-radius: c.$radius-ajustes;
   background: rgba(0, 0, 0, 0.62);
   color: $j-text-primary;
   font-family: $j-font-sans;
@@ -1329,7 +1328,7 @@ popover.background {
   min-width: 26px;
   min-height: 26px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: c.$radius-ajustes;
   border: 1px solid transparent;
   background: transparent;
   color: $j-text-secondary;
@@ -1355,7 +1354,7 @@ popover.background {
 .rice-row,
 .rice-tramo {
   padding: 7px 8px;
-  border-radius: $j-radius-sm;
+  border-radius: c.$radius-ajustes;
   border: 1px solid $j-border-subtle;
   background: $j-bg-item;
 
@@ -1369,7 +1368,7 @@ popover.background {
 .rice-hora {
   min-height: 24px;
   padding: 2px 7px;
-  border-radius: $j-radius-xs;
+  border-radius: c.$radius-ajustes;
   border: 1px solid $j-border-subtle;
   background: $j-bg-shell-opaco;
   color: $j-text-primary;
@@ -1390,7 +1389,7 @@ popover.background {
 
 .rice-chip-ahora {
   padding: 1px 6px;
-  border-radius: $j-radius-xs;
+  border-radius: c.$radius-ajustes;
   background: c.acento-sobre($j-bg-shell-opaco, 0.2);
   color: c.acento();
   font-family: $j-font-sans;
@@ -1402,7 +1401,7 @@ popover.background {
   min-width: 24px;
   min-height: 24px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: c.$radius-ajustes;
   border: 1px solid transparent;
   background: transparent;
   color: $j-text-muted;
@@ -1412,7 +1411,7 @@ popover.background {
 
 .Orion .rice-btn {
   padding: 4px 10px;
-  border-radius: $j-radius-xs;
+  border-radius: c.$radius-ajustes;
   border: 1px solid $j-border-subtle;
   background: $j-bg-item;
   color: $j-text-primary;
@@ -1440,7 +1439,7 @@ popover.background {
   min-width: 34px;
   min-height: 34px;
   padding: 0 3px;
-  border-radius: 8px;
+  border-radius: c.$radius-ajustes;
   border: 1px solid $j-border-subtle;
   background: $j-bg-item;
   color: $j-text-muted;
@@ -1472,11 +1471,11 @@ popover.background {
 .Orion .rice-chip-img-btn {
   padding: 0;
   border: 0;
-  border-radius: $j-radius-xs;
+  border-radius: c.$radius-ajustes;
   background: transparent;
   box-shadow: none;
 
   &:hover { box-shadow: 0 0 0 2px c.acento(0.55); }
 }
 
-.rice-chip-img { border-radius: $j-radius-xs; }
+.rice-chip-img { border-radius: c.$radius-ajustes; }
