@@ -476,6 +476,27 @@ button.dl-city-result {
   &:hover { color: $text; background: acento(0.1); border-color: acento(0.2); }
 }
 
+// Interruptores de Ajustes: 2 px más grandes por cada lado que los de Quick Settings (que usan el
+// mismo `Interruptor` y no se tocan): botón 32×20, pista 30×16 + borde, punto 10×10. El recorrido
+// del punto (`margin-left` encendido) = ancho de pista − punto − margen izquierdo.
+.sp-panel button.qs-toggle {
+  min-width: 32px;
+  min-height: 20px;
+
+  .qs-toggle-track {
+    min-width: 30px;
+    min-height: 16px;
+  }
+
+  .qs-toggle-dot {
+    min-width: 10px;
+    min-height: 10px;
+    margin: 3px 4px;
+
+    &.on { margin-left: 16px; }
+  }
+}
+
 // ── Apps predeterminadas ────────────────────────────────────────────────────
 // Panel flotante de «Abrir con»: se monta en el overlay de la sección para no
 // desplazar las demás categorías ni quedar recortado por la tarjeta de origen.
