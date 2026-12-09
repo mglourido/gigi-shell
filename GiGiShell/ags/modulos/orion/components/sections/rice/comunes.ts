@@ -22,24 +22,25 @@ import { aMinutos } from "../../../data/wallpaperSchedule"
  * `podar: false` es obligatorio: sin él, pedir una sola miniatura borraría de la
  * caché las de todos los demás fondos (ver el aviso en `wallpaperThumbs.ts`).
  */
-export function miniatura(path: string, ancho: number, alto: number, clase = "rice-chip-img"): Gtk.Box {
-  const caja = new Gtk.Box({ cssClasses: ["rice-thumb-viewport"] })
+export function miniatura(path: string, ancho: number, alto: number, clase = "rice-chip-img"): Gtk.Overlay {
+  // `Gtk.Overlay` y no `Gtk.Box`: un `Gtk.Picture` hijo directo aporta su tamaño natural (el de la
+  // textura), y las imágenes con otra proporción salían más anchas que las demás. El overlay solo
+  // mide su hijo principal (el hueco, de tamaño fijo); la imagen va encima y se recorta a ese tamaño.
+  const caja = new Gtk.Overlay({ cssClasses: ["rice-thumb-viewport"] })
   caja.set_overflow(Gtk.Overflow.HIDDEN)
   caja.set_size_request(ancho, alto)
 
   const hueco = new Gtk.Box({ cssClasses: ["rice-thumb-placeholder"] })
   hueco.set_size_request(ancho, alto)
-  caja.append(hueco)
+  caja.set_child(hueco)
 
   loadThumbnails([path], (_p, tex) => {
-    const anterior = caja.get_first_child()
-    if (!anterior) return
+    if (caja.get_child() !== hueco) return
     const pic = new Gtk.Picture({ cssClasses: [clase] })
     pic.set_paintable(tex)
     pic.content_fit = Gtk.ContentFit.COVER
-    pic.set_size_request(ancho, alto)
-    caja.remove(anterior)
-    caja.append(pic)
+    caja.add_overlay(pic)
+    hueco.set_visible(false)
   }, { podar: false })
 
   return caja
