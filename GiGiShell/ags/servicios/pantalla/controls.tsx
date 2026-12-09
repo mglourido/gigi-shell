@@ -19,6 +19,9 @@ const ALTO_MINIMO_LISTA = 96
 // por qué seguirlo. Una opción que no cabe en este ancho salta de línea en vez de cortarse
 // con elipsis. Quick Settings (`compact`) sigue usando el ancho de su botón.
 const ANCHO_LISTA_AJUSTES = 260
+// Suelo de esa lista: con opciones cortas («Plana», «Adaptativa») no se estira hasta el tope, pero
+// tampoco se queda en el ancho de un botón pequeño.
+const ANCHO_MINIMO_LISTA_AJUSTES = 160
 
 export function DisplaySelect({ current, options, onSelect, compact = true, buscador, anchoCaracteres, ajustarAlContenido = false, listaFija = !compact }: {
   current: any, options: any, onSelect: (value: string) => void, compact?: boolean, buscador?: string,
@@ -138,12 +141,28 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
         list.set_valign(Gtk.Align.START)
         // Los márgenes cuentan dentro de `measure`: medir ya desplazado resta
         // el margen al ancho útil y provoca avisos y tamaños incorrectos de GTK.
-        const anchoLista = !listaFija ? anchoBoton : Math.min(ANCHO_LISTA_AJUSTES, host.get_width())
+        // Colgada ya del host antes de medir: sin padre no hereda la tipografía de Ajustes y mide
+        // más estrecha de lo que luego se pinta (partía opciones que cabían).
         list.set_margin_start(0)
         list.set_margin_top(0)
+        host.add_overlay(list)
+        host.set_clip_overlay(list, false)
+        host.set_measure_overlay(list, false)
+        // Con `listaFija` el ancho sale del contenido: el natural de sus opciones, entre el suelo y el
+        // tope de Ajustes (las que no caben saltan de línea). Se mide sin el `size_request` previo y las
+        // etiquetas llevan `naturalWrapMode` NONE: con `wrap` a secas GTK4 pide un ancho estrecho, no el del texto.
+        let anchoLista = anchoBoton
+        if (listaFija) {
+          list.set_size_request(-1, -1)
+          const [, naturalAncho] = list.measure(Gtk.Orientation.HORIZONTAL, -1)
+          anchoLista = Math.min(
+            Math.max(ANCHO_MINIMO_LISTA_AJUSTES, Math.min(naturalAncho, ANCHO_LISTA_AJUSTES)),
+            host.get_width(),
+          )
+        }
         list.set_size_request(anchoLista, -1)
         list.set_vexpand(false)
-        // `measure` sobre el widget aún sin padre: hace falta el alto REAL (que con
+        // `measure` ya con padre pero aún sin dibujar: hace falta el alto REAL (que con
         // pocas opciones es menor que el tope) para que, desplegando hacia arriba, la
         // lista termine pegada al botón y no flotando por encima. Si devolviera 0 —no
         // debería, pero es una medida sin realizar— se cae al tope, que es el peor caso
@@ -154,9 +173,6 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
         // del host: se desplaza a la izquierda lo justo para que quepa entera.
         list.set_margin_start(Math.max(0, Math.min(Math.round(point.x), host.get_width() - anchoLista)))
         list.set_margin_top(haciaArriba ? Math.max(limiteSuperior, yBoton - 3 - alto) : yBoton + altoBoton + 3)
-        host.add_overlay(list)
-        host.set_clip_overlay(list, false)
-        host.set_measure_overlay(list, false)
         outsideClick = new Gtk.GestureClick()
         outsideClick.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         outsideClick.connect("pressed", (gesture, _press, x, y) => {
@@ -213,6 +229,8 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
       // respeta el tope de `maxContentHeight`, pero el alto es el de las opciones.
       vscrollbarPolicy={Gtk.PolicyType.EXTERNAL}
       propagateNaturalHeight
+      propagateNaturalWidth={listaFija}
+      maxContentWidth={listaFija ? ANCHO_LISTA_AJUSTES : -1}
       maxContentHeight={ALTO_MAXIMO - (buscador ? 34 : 0)}
       vexpand={false}
       cssClasses={clase("qs-display-select-scroll")}
@@ -234,7 +252,7 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
               }}
             >
               {listaFija
-                ? <label label={opt.label} halign={Gtk.Align.START} hexpand xalign={0} wrap wrapMode={Pango.WrapMode.WORD_CHAR} />
+                ? <label label={opt.label} halign={Gtk.Align.START} hexpand xalign={0} wrap wrapMode={Pango.WrapMode.WORD_CHAR} naturalWrapMode={Gtk.NaturalWrapMode.NONE} />
                 : <label label={opt.label} halign={Gtk.Align.START} hexpand ellipsize={3} maxWidthChars={maxCaracteres} />}
             </button>
           )}
