@@ -1845,7 +1845,8 @@ function QsMedia() {
   const CARD_H = 108
   // Tope del natural de la app y del dispositivo, que comparten fila con el
   // paginador en los 282 px útiles de la tarjeta; si no caben, la elipsis recorta.
-  const MEDIA_SOURCE_MAX_CHARS = 16
+  // 20 caracteres a 8 px ≈ 108 px, o sea ~40 % del ancho útil para cada uno.
+  const MEDIA_SOURCE_MAX_CHARS = 20
   // El contenido útil de la tarjeta son 282 px. Sin este tope, el tamaño natural
   // de una etiqueta larga se propaga al Overlay antes de que `ellipsize` actúe.
   const MEDIA_METADATA_MAX_CHARS = 42
