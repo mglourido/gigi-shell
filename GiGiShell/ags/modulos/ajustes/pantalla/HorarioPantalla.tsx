@@ -148,6 +148,7 @@ export default function FilaReglaHorario({
       halign={Gtk.Align.START}
     >
       <DisplaySelect
+        listaFija
         current={valor((actual) => modos.find((modo) => modo.value === actual)!.label)}
         options={valor((actual) => modos.map((modo) => ({
           label: modo.label,

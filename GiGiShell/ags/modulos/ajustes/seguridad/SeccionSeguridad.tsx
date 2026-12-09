@@ -305,7 +305,7 @@ function Escaneos() {
 
 export default function SeccionSeguridad({ vista }: { vista: VistaProteccion }) {
   return (
-    <box orientation={Gtk.Orientation.VERTICAL} spacing={12} cssClasses={["sp-section", "dev-section"]} hexpand>
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section"]} hexpand>
 
       <TextoInformativo label={textos.descripciones[vista]} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
       {vista === "vigilancia" ? <Vigilancia /> : <Escaneos />}

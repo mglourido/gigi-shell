@@ -824,7 +824,7 @@ button.qs-display-select-opt {
 button.sp-step-btn {
   @extend %chrome-reset;
   background: rgba(255, 255, 255, 0.06);
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   padding: 2px 10px;
   color: #dfe1f0;
   font-size: 15px;
@@ -850,7 +850,7 @@ button.sp-step-btn {
 entry.sp-num-input {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.10);
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   padding: 4px 6px;
   min-height: 0;
   color: #dfe1f0;
@@ -869,7 +869,7 @@ entry.sp-num-input {
 .sp-rule-card {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 10px;
+  border-radius: $radius-ajustes;
   padding: 6px 8px;
 
   // La franja que rige ahora mismo: sin esto, "por qué está encendida" no se ve en ningún sitio
@@ -881,7 +881,7 @@ entry.sp-num-input {
 
 .sp-rule-active-chip {
   background: acento(0.18);
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   padding: 1px 7px;
   margin-left: 4px;
   color: acento();
@@ -907,7 +907,7 @@ entry.sp-num-input {
 button.sp-rule-del {
   @extend %chrome-reset;
   background: rgba(255, 255, 255, 0.05);
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   padding: 4px 8px;
   color: $qs-text-dim;
   transition: all 120ms ease;
@@ -919,7 +919,7 @@ button.sp-add-rule {
   @extend %chrome-reset;
   background: acento(0.12);
   border: 1px solid acento(0.30);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   padding: 5px 12px;
   color: acento();
   font-size: 12px;
@@ -1045,7 +1045,7 @@ $azul-silenciado: #1f4585;
   // un halo que aparece al pasar el ratón y se ensancha al arrastrar; es `box-shadow`
   // y no un cambio de tamaño para no mover el layout. Va aquí y no en la regla general
   // de `scale.qs-slider`, que lo oculta, porque este bloque es más específico.
-  &.speaker, &.mic, &.app, &.media, &.brightness, &.temperature {
+  &.speaker, &.mic, &.app, &.media, &.brightness, &.temperature, &.dev-slider {
     slider {
       min-width: 10px;
       min-height: 10px;

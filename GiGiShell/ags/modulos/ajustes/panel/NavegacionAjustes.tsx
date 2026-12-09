@@ -177,7 +177,7 @@ export default function NavegacionAjustes({
             return (
               <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
                 <button
-                  cssClasses={["sp-nav-item", "sp-nav-item-grupo"]}
+                  cssClasses={seccion((id: IdSeccion) => grupo.hijos.includes(id) ? ["sp-nav-item", "sp-nav-item-grupo", "con-activa"] : ["sp-nav-item", "sp-nav-item-grupo"])}
                   onClicked={() => setAbierto(!abierto.get())}
                   valign={Gtk.Align.CENTER}
                   overflow={Gtk.Overflow.VISIBLE}
@@ -194,7 +194,7 @@ export default function NavegacionAjustes({
                     <label cssClasses={["sp-nav-chevron"]} label={abierto((a: boolean) => a ? "▾" : "▸")} valign={Gtk.Align.CENTER} />
                   </box>
                 </button>
-                <box cssClasses={["sp-nav-grupo-hijos"]} orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={abierto}>
+                <box cssClasses={seccion((id: IdSeccion) => grupo.hijos.includes(id) ? ["sp-nav-grupo-hijos", "activo"] : ["sp-nav-grupo-hijos"])} orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={abierto}>
                   {grupo.hijos.map((idHijo) => (
                     <FilaDestino
                       destino={SECCIONES_POR_ID[idHijo]}

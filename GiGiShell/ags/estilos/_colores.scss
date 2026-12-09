@@ -50,6 +50,9 @@ $bateria-aviso: color.adjust($orange, $hue: 14deg, $lightness: -14%);
 $bateria-carga: color.adjust($green, $saturation: 20%, $lightness: -16%);
 $font-icon: "MesloLGS Nerd Font";
 $radius-pill: 999px;
+// Esquinas de todo lo que se dibuja dentro de Ajustes (selects, botones, entradas, tarjetas).
+// Excluye lo redondo de verdad: barras de progreso, interruptores-pastilla y círculos.
+$radius-ajustes: 4px;
 
 // ── Acentos ───────────────────────────────────────────────────────────────────
 // Los acentos del tema NO se escriben ya como color: se escriben con estas

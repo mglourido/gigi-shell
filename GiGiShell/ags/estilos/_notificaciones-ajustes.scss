@@ -7,7 +7,7 @@
 .st-tab {
   background: transparent;
   border: none;
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   padding: 6px 10px;
   color: rgba($text, 0.5);
   font-family: $font-icon;
@@ -16,11 +16,11 @@
   &:hover { background: rgba(255, 255, 255, 0.05); color: $text; }
   &.active { background: acento(0.15); color: acento(); }
 }
-.st-tab-hint { font-size: 10px; color: rgba($text, 0.4); font-family: $font-icon; }
+.st-tab-hint { font-size: 10px; color: rgba($text, 0.7); font-family: $font-icon; }
 .st-add-btn {
   background: rgba(166, 227, 161, 0.12);
   border: 1px solid rgba(166, 227, 161, 0.3);
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   min-width: 0;
   min-height: 28px;
   padding: 3px 8px;
@@ -34,20 +34,20 @@
 .re-row {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   padding: 8px 10px;
 }
 .re-row-name { font-size: 12px; color: $text; font-family: $font-icon; font-weight: 500; }
-.re-row-summary { font-size: 10px; color: rgba($text, 0.45); font-family: $font-icon; }
-.re-row-body { font-size: 9px; color: rgba($text, 0.3); font-family: $font-icon; }
-.re-row-time { font-size: 9px; color: rgba($text, 0.35); font-family: $font-icon; }
+.re-row-summary { font-size: 10px; color: rgba($text, 0.7); font-family: $font-icon; }
+.re-row-body { font-size: 9px; color: rgba($text, 0.58); font-family: $font-icon; }
+.re-row-time { font-size: 9px; color: rgba($text, 0.6); font-family: $font-icon; }
 .re-badge {
   font-size: 9px; color: rgba($text, 0.5);
-  background: rgba(255, 255, 255, 0.06); border-radius: 4px; padding: 1px 5px;
+  background: rgba(255, 255, 255, 0.06); border-radius: $radius-ajustes; padding: 1px 5px;
   font-family: $font-icon;
 }
 .re-edit-btn, .re-delete, .re-save, .re-advanced-toggle, .re-seg, .re-toggle {
-  font-family: $font-icon; transition: all 100ms ease; border-radius: 6px;
+  font-family: $font-icon; transition: all 100ms ease; border-radius: $radius-ajustes;
 }
 .re-edit-btn {
   background: transparent; border: 1px solid rgba(255, 255, 255, 0.08);
@@ -56,10 +56,10 @@
 }
 .re-panel { padding: 4px 2px; }
 .re-section { font-size: 11px; color: acento(); font-family: $font-icon; font-weight: 600; margin-top: 4px; }
-.re-field-label { font-size: 10px; color: rgba($text, 0.5); font-family: $font-icon; }
+.re-field-label { font-size: 10px; color: rgba($text, 0.75); font-family: $font-icon; }
 .re-entry {
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px; padding: 4px 8px; font-size: 11px; color: $text; font-family: $font-icon;
+  border-radius: $radius-ajustes; padding: 4px 8px; font-size: 11px; color: $text; font-family: $font-icon;
 }
 .re-entry.re-system-search { min-height: 28px; padding: 2px 8px; }
 .re-seg, .re-toggle {
@@ -88,7 +88,7 @@
      que la siguiente pulsación ya borra, no que no ha pasado nada. */
   &.confirm { background: rgba($pink, 0.32); border-color: rgba($pink, 0.6); color: $text; }
 }
-.re-hint { font-size: 9px; color: rgba($text, 0.4); font-family: $font-icon; }
+.re-hint { font-size: 9px; color: rgba($text, 0.7); font-family: $font-icon; }
 /* Aviso de ruta de audio inexistente: no bloquea el guardado, solo advierte. */
 .re-hint.aviso { color: rgba($orange, 0.85); }
 
@@ -96,7 +96,7 @@
 .cp-auto {
   background: transparent;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   padding: 3px 8px;
   font-size: 10px;
   color: rgba($text, 0.6);
@@ -107,7 +107,7 @@
 }
 .cp-swatch {
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   min-width: 24px;
   min-height: 24px;
   padding: 0;
@@ -124,7 +124,7 @@
 /* Per-app color button in the Apps tab (shows the effective accent). */
 .ns-color-btn {
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   min-width: 28px;
   min-height: 28px;
   padding: 0;

@@ -92,8 +92,7 @@
     }
   },
   "brillo": {
-    "titulo": "Brillo",
-    "descripcion": ""
+    "titulo": "Brillo"
   },
   "luzNocturna": {
     "titulo": "Luz nocturna manual",
@@ -101,7 +100,7 @@
   },
   "programacion": {
     "titulo": "Programación horaria",
-    "descripcion": ""
+    "activar": "Usar la programación horaria"
   },
   "globales": {
     "titulo": "Fluidez y juegos",

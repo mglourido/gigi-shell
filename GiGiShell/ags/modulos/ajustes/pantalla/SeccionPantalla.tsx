@@ -7,8 +7,7 @@ import { Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import { createState, createComputed, For, onCleanup } from "ags"
 import { DisplaySelect } from "../../../servicios/pantalla/controls"
-import Interruptor from "../../../componentes/Interruptor"
-import { TextoInformativo, TituloAjuste, TituloSubseccion } from "../componentes"
+import { AjusteInterruptor, FilaSelector, TarjetaAjustes, TextoInformativo } from "../componentes"
 import {
   monitors, monitorPrefs, monitorCaps, applyPatch, acquirePoll, releasePoll,
   globalVrrMode, applyGlobalVrr, revisionPrefs,
@@ -142,6 +141,7 @@ export default function SeccionPantalla() {
   const admiteDiezBits = capOf("bitdepth10")
   const admiteHdr = capOf("hdr")
   const admiteColor = createComputed(() => admiteDiezBits() || admiteHdr())
+  const monitorActivo = createComputed(() => { const s = selected(); return !!s && !s.disabled })
   const anyVrr = createComputed(() => Object.values(monitorCaps()).some((c) => c.vrr))
 
   // `vexpand` en el overlay + `valign START` en su hijo: la LISTA del select se dibuja
@@ -152,7 +152,7 @@ export default function SeccionPantalla() {
   // panel y el contenido se queda arriba, así que la lista tiene alto por debajo.
   return (
     <overlay cssClasses={["display-select-host"]} vexpand>
-    <box orientation={Gtk.Orientation.VERTICAL} spacing={10} cssClasses={["sp-section"]} hexpand valign={Gtk.Align.START}>
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section"]} hexpand valign={Gtk.Align.START}>
 
       {/* Selector de monitor */}
       <TextoInformativo cssClasses={["sp-display-detected-title"]} label={textos.seccion.pantallasDetectadas} halign={Gtk.Align.START} />
@@ -172,13 +172,10 @@ export default function SeccionPantalla() {
         </For>
       </box>
 
-      {/* ── Por monitor ── */}
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={5} cssClasses={["sp-field", "sp-display-monitor-fields"]}
-        visible={createComputed(() => { const s = selected(); return !!s && !s.disabled })}>
-        <TituloSubseccion label={textos.grupos.disposicion} halign={Gtk.Align.START} />
-
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
-          <TituloAjuste label={textos.monitor.resolucion.titulo} halign={Gtk.Align.START} />
+      {/* ── Por monitor: tarjetas con el mismo formato que Comportamiento ── */}
+      <TarjetaAjustes titulo={textos.grupos.disposicion} icono="󰍹" visible={monitorActivo}>
+        <FilaSelector
+          titulo={textos.monitor.resolucion.titulo}>
           <DisplaySelect compact={false}
             current={createComputed(() => { const s = selected(); return s ? `${s.width}×${s.height}` : "—" })}
             options={createComputed(() => {
@@ -199,10 +196,9 @@ export default function SeccionPantalla() {
               applyPatch(s, { mode: `${value}@${hz}Hz` })
             }}
           />
-        </box>
-
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
-          <TituloAjuste label={textos.monitor.frecuencia.titulo} halign={Gtk.Align.START} />
+        </FilaSelector>
+        <FilaSelector
+          titulo={textos.monitor.frecuencia.titulo}>
           <DisplaySelect compact={false}
             current={createComputed(() => { const s = selected(); return s ? `${Math.round(s.refreshRate)} Hz` : "—" })}
             options={createComputed(() => {
@@ -211,10 +207,9 @@ export default function SeccionPantalla() {
             })}
             onSelect={(value) => { const s = selected(); if (s) applyPatch(s, { mode: `${s.width}x${s.height}@${value}Hz` }) }}
           />
-        </box>
-
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
-          <TituloAjuste label={textos.monitor.escala.titulo} halign={Gtk.Align.START} />
+        </FilaSelector>
+        <FilaSelector
+          titulo={textos.monitor.escala.titulo}>
           <DisplaySelect compact={false}
             current={createComputed(() => { const s = selected(); return s ? matchScalePreset(s.scale).toFixed(2) : "—" })}
             options={createComputed(() => {
@@ -224,10 +219,9 @@ export default function SeccionPantalla() {
             })}
             onSelect={(value) => { const s = selected(); if (s) applyPatch(s, { scale: Number(value) }) }}
           />
-        </box>
-
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
-          <TituloAjuste label={textos.monitor.rotacion.titulo} halign={Gtk.Align.START} />
+        </FilaSelector>
+        <FilaSelector
+          titulo={textos.monitor.rotacion.titulo}>
           <DisplaySelect compact={false}
             current={createComputed(() => { const s = selected(); const t = s ? (s.transform ?? 0) : 0; return etiquetaTransformacion(t) })}
             options={createComputed(() => {
@@ -236,11 +230,10 @@ export default function SeccionPantalla() {
             })}
             onSelect={(value) => { const s = selected(); if (s) applyPatch(s, { transform: Number(value) }) }}
           />
-        </box>
-
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={0}
+        </FilaSelector>
+        <FilaSelector
+          titulo={textos.monitor.posicion.titulo}
           visible={createComputed(() => monitors().length > 1)}>
-          <TituloAjuste label={textos.monitor.posicion.titulo} halign={Gtk.Align.START} />
           <DisplaySelect compact={false}
             current={textos.monitor.posicion.seleccionar}
             options={createComputed(() => {
@@ -267,11 +260,11 @@ export default function SeccionPantalla() {
               applyPatch(s, { position: pos })
             }}
           />
-        </box>
-
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={0}
+        </FilaSelector>
+        <FilaSelector
+          titulo={textos.monitor.duplicar.titulo}
+          informacion={textos.monitor.duplicar.descripcion}
           visible={createComputed(() => monitors().length > 1)}>
-          <TituloAjuste label={textos.monitor.duplicar.titulo} halign={Gtk.Align.START} />
           <DisplaySelect compact={false}
             current={createComputed(() => { const s = selected(); return s && s.mirrorOf && s.mirrorOf !== "none" ? s.mirrorOf : textos.monitor.duplicar.ninguno })}
             options={createComputed(() => {
@@ -283,16 +276,14 @@ export default function SeccionPantalla() {
             })}
             onSelect={(value) => { const s = selected(); if (s) applyPatch(s, { mirrorOf: value }) }}
           />
-          <TextoInformativo
-            label={textos.monitor.duplicar.descripcion}
-            halign={Gtk.Align.START} wrap xalign={0}
-          />
-        </box>
+        </FilaSelector>
+      </TarjetaAjustes>
 
-        <TituloSubseccion label={textos.grupos.colorMonitor} halign={Gtk.Align.START} visible={admiteColor} />
-
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={0} visible={admiteDiezBits}>
-          <TituloAjuste label={textos.monitor.profundidadColor.titulo} halign={Gtk.Align.START} />
+      <TarjetaAjustes titulo={textos.grupos.colorMonitor} icono="󰏘" visible={createComputed(() => monitorActivo() && admiteColor())}>
+        <FilaSelector
+          titulo={textos.monitor.profundidadColor.titulo}
+          informacion={textos.monitor.profundidadColor.descripcion}
+          visible={admiteDiezBits}>
           <DisplaySelect compact={false}
             current={createComputed(() => { revisionPrefs(); return `${curBitdepth(selected())}-bit` })}
             options={createComputed(() => { revisionPrefs(); const bd = curBitdepth(selected()); return [
@@ -301,97 +292,89 @@ export default function SeccionPantalla() {
             ] })}
             onSelect={(value) => { const s = selected(); if (s) applyPatch(s, { bitdepth: Number(value) }) }}
           />
-          <TextoInformativo
-            label={textos.monitor.profundidadColor.descripcion}
-            halign={Gtk.Align.START} wrap xalign={0}
-          />
-        </box>
-
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={0} visible={admiteHdr}>
-          <TituloAjuste label={textos.monitor.gestionColor.titulo} halign={Gtk.Align.START} />
+        </FilaSelector>
+        <FilaSelector
+          titulo={textos.monitor.gestionColor.titulo}
+          visible={admiteHdr}>
           <DisplaySelect compact={false}
             current={createComputed(() => { revisionPrefs(); return etiquetaColor(curCm(selected())) })}
             options={createComputed(() => { revisionPrefs(); const cm = curCm(selected()); return CM_MODES.map(c => ({ label: etiquetaColor(c.value), value: c.value, active: c.value === cm })) })}
             onSelect={(value) => { const s = selected(); if (s) applyPatch(s, { cm: value }) }}
           />
-        </box>
-
-      </box>
+        </FilaSelector>
+      </TarjetaAjustes>
 
       <ControlesLuz />
 
       {/* ── Reglas horarias: luz nocturna y/o brillo (independiente del manual) ── */}
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={8} cssClasses={["sp-field"]}>
-        <box spacing={6} valign={Gtk.Align.CENTER}>
-          <TituloAjuste label={textos.programacion.titulo} hexpand halign={Gtk.Align.START} />
-          <Interruptor
-            activo={nightRulesEnabled}
-            alAlternar={() => setNightRulesEnabled(!nightRulesEnabled.get())}
-          />
-        </box>
-        <TextoInformativo
-          label={textos.programacion.descripcion}
-          halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0}
-        />
-        <label
-          cssClasses={["sp-schedule-now"]}
-          label={scheduleSummary}
-          visible={nightRulesEnabled}
-          halign={Gtk.Align.START} xalign={0}
-          wrap wrapMode={Pango.WrapMode.WORD_CHAR}
+      <TarjetaAjustes titulo={textos.programacion.titulo} icono="󰥔">
+        <AjusteInterruptor
+          titulo={textos.programacion.activar}
+          activo={nightRulesEnabled}
+          alAlternar={() => setNightRulesEnabled(!nightRulesEnabled.get())}
         />
         {/* La otra mitad de la respuesta a "¿por qué NO se ha encendido?": con un juego
-            abierto y la pausa activa, el resumen de arriba sigue diciendo la verdad sobre
+            abierto y la pausa activa, el resumen de la franja sigue diciendo la verdad sobre
             qué regla rige, pero nada de eso llega a la pantalla. Sin este renglón la
             función sería invisible justo cuando actúa. Va fuera del `visible` del horario:
             la pausa también retiene la luz encendida a mano, sin ninguna regla de por medio. */}
-        <label
-          cssClasses={["sp-schedule-now"]}
-          label={textos.reglas.horario.pausadaPorJuego}
-          visible={luzPausadaPorJuego}
-          halign={Gtk.Align.START} xalign={0}
-          wrap wrapMode={Pango.WrapMode.WORD_CHAR}
-        />
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={6} visible={nightRulesEnabled}>
-          {/* La regla que se añade nace SIN final ("en adelante"): añadir una es decir "a esta
-              hora quiero esto", y obligar a inventarse un final era justo la fricción que se
-              quitó; la franja sigue a un clic, en el selector de la propia fila. El horario por
-              defecto al ENCENDER la programación sí es una franja 22:00–07:00 completa (ver
-              `setNightRulesEnabled`). */}
-          <button
-            cssClasses={["sp-add-rule"]}
-            halign={Gtk.Align.START}
-            onClicked={() => setNightRulesAndSave([...nightRules.get(), {
-              start: "22:00",
-              end: null,
-              temp: TEMPERATURA_REGLA_PREDETERMINADA,
-              brightness: null,
-            }])}
-          >
-            <box spacing={6} valign={Gtk.Align.CENTER}>
-              <label label="󰐕" />
-              <label label={textos.reglas.acciones.anadir} />
+        <box orientation={Gtk.Orientation.VERTICAL} spacing={8} cssClasses={["dev-row"]}
+          visible={createComputed(() => nightRulesEnabled() || luzPausadaPorJuego())}>
+          <label
+            cssClasses={["sp-schedule-now"]}
+            label={scheduleSummary}
+            visible={nightRulesEnabled}
+            halign={Gtk.Align.START} xalign={0}
+            wrap wrapMode={Pango.WrapMode.WORD_CHAR}
+          />
+          <label
+            cssClasses={["sp-schedule-now"]}
+            label={textos.reglas.horario.pausadaPorJuego}
+            visible={luzPausadaPorJuego}
+            halign={Gtk.Align.START} xalign={0}
+            wrap wrapMode={Pango.WrapMode.WORD_CHAR}
+          />
+          <box orientation={Gtk.Orientation.VERTICAL} spacing={6} visible={nightRulesEnabled}>
+            {/* La regla que se añade nace SIN final ("en adelante"): añadir una es decir "a esta
+                hora quiero esto", y obligar a inventarse un final era justo la fricción que se
+                quitó; la franja sigue a un clic, en el selector de la propia fila. El horario por
+                defecto al ENCENDER la programación sí es una franja 22:00–07:00 completa (ver
+                `setNightRulesEnabled`). */}
+            <button
+              cssClasses={["sp-add-rule"]}
+              halign={Gtk.Align.START}
+              onClicked={() => setNightRulesAndSave([...nightRules.get(), {
+                start: "22:00",
+                end: null,
+                temp: TEMPERATURA_REGLA_PREDETERMINADA,
+                brightness: null,
+              }])}
+            >
+              <box spacing={6} valign={Gtk.Align.CENTER}>
+                <label label="󰐕" />
+                <label label={textos.reglas.acciones.anadir} />
+              </box>
+            </button>
+            {/* El `<For>` va en su PROPIA caja, no suelto entre los hermanos de este contenedor.
+                `For` no inserta por índice: en cada cambio de la lista quita todos sus hijos y los
+                vuelve a añadir, y añadir en un `Gtk.Box` es siempre AL FINAL — con el botón como
+                hermano directo, tocar una franja reordenaba tarjetas y botón entre sí. */}
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
+              <For each={nightRules} id={claveReglaHorario}>
+                {(rule: NightRule, index: any) => <FilaReglaHorario regla={rule} indice={index} />}
+              </For>
             </box>
-          </button>
-          {/* El `<For>` va en su PROPIA caja, no suelto entre los hermanos de este contenedor.
-              `For` no inserta por índice: en cada cambio de la lista quita todos sus hijos y los
-              vuelve a añadir, y añadir en un `Gtk.Box` es siempre AL FINAL — con el botón como
-              hermano directo, tocar una franja reordenaba tarjetas y botón entre sí. */}
-          <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
-            <For each={nightRules} id={claveReglaHorario}>
-              {(rule: NightRule, index: any) => <FilaReglaHorario regla={rule} indice={index} />}
-            </For>
           </box>
         </box>
-      </box>
+      </TarjetaAjustes>
 
       {/* ── Globales ── */}
       {/* El VRR se oculta sin ningún monitor compatible; el tope de fps está siempre. */}
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={10} cssClasses={["sp-field"]}>
-        <TituloSubseccion label={textos.globales.titulo} halign={Gtk.Align.START} />
-
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={anyVrr}>
-          <TextoInformativo label={textos.globales.vrr.titulo} halign={Gtk.Align.START} />
+      <TarjetaAjustes titulo={textos.globales.titulo} icono="󰓅">
+        <FilaSelector
+          titulo={textos.globales.vrr.titulo}
+          informacion={textos.globales.vrr.descripcion}
+          visible={anyVrr}>
           <DisplaySelect compact={false}
             current={globalVrrMode((v: number) => v === 0
               ? textos.globales.vrr.opciones.desactivado
@@ -408,11 +391,7 @@ export default function SeccionPantalla() {
             ])}
             onSelect={(value) => applyGlobalVrr(Number(value))}
           />
-          <TextoInformativo
-            label={textos.globales.vrr.descripcion}
-            halign={Gtk.Align.START} wrap xalign={0}
-          />
-        </box>
+        </FilaSelector>
 
         <SelectorFps
           titulo={textos.globales.fps.titulo}
@@ -426,8 +405,7 @@ export default function SeccionPantalla() {
           valor={fpsAnimacionesJuego}
           alElegir={setFpsAnimacionesJuego}
         />
-
-      </box>
+      </TarjetaAjustes>
 
     </box>
     </overlay>

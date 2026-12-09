@@ -18,7 +18,7 @@ export default function TituloSeccion({
   return (
     <label
       cssClasses={["sp-section-title", ...cssClasses]}
-      label={typeof titulo === "function" ? titulo((texto: string) => `✦ ${texto}`) : `✦ ${titulo}`}
+      label={titulo}
       halign={halign}
       wrap
       wrapMode={Pango.WrapMode.WORD_CHAR}

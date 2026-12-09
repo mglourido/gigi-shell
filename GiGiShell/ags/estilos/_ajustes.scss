@@ -1,6 +1,9 @@
 @use 'sass:color';
 @use 'colores' as *;
 @use 'base' as *;
+// Solo el mixin del deslizador de volumen de Quick Settings. El módulo ya está cargado por
+// `style.scss` antes que éste, así que el `@use` no vuelve a emitir su CSS.
+@use 'ajustes-rapidos' as qs;
 
 /* ── General settings window (QuickSettings gear) — left vertical nav ── */
 .sp-window { background: transparent; }
@@ -23,14 +26,14 @@
   min-width: 252px;
   padding: 16px 10px;
   background: rgba(255, 255, 255, 0.02);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba($text, 0.14);
 }
 .sp-panel.compacto .sp-nav {
   /* Al apilar la nav sobre el contenido deja de necesitar el ancho reservado lateral. */
   min-width: 0;
   padding: 8px 10px;
   border-right: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba($text, 0.14);
 }
 .sp-panel.compacto .sp-nav-title {
   margin: 2px 8px 4px;
@@ -52,13 +55,15 @@
   min-height: 32px;
   background: transparent;
   border: none;
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   padding: 2px 10px;
-  color: rgba($text, 0.6);
+  color: rgba($text, 0.82);
   font-family: $font-icon;
   font-size: 12px;
   transition: all 120ms ease;
   &:hover { background: rgba(255, 255, 255, 0.05); color: $text; }
+  /* Grupo cerrado o abierto cuya sección abierta es uno de sus hijos: se ve como en hover. */
+  &.con-activa { background: rgba(255, 255, 255, 0.05); color: $text; }
   &.active { background: acento(0.15); color: acento(); }
   .sp-nav-content {
     min-height: 24px;
@@ -83,25 +88,36 @@
 }
 .sp-nav-chevron {
   font-size: 10px;
-  color: rgba($text, 0.35);
+  color: rgba($text, 0.6);
 }
 /* La guía vertical del acordeón abierto. Va en la CAJA de los hijos, no en cada fila:
    así es una sola línea continua de arriba abajo del grupo, y no un trocito por fila
    con huecos en el `spacing={2}` que las separa. */
 .sp-nav-grupo-hijos {
   margin-left: 15px;
+  /* Hueco entre la guía y las filas: la píldora de la sección activa ya no toca la línea. */
+  padding-left: 6px;
   border-left: 1px solid rgba($text, 0.14);
+  transition: border-color 120ms ease;
+  /* Un hijo de este grupo es la sección abierta: la guía pasa al color claro del texto. */
+  &.activo { border-left-color: $text; }
 }
 .sp-nav-item-hijo {
-  /* 15 de margen + 1 de línea + estos 8 = la sangría total del hijo. */
-  .sp-nav-content { padding-left: 8px; }
+  /* 15 de margen + 1 de línea + 6 de hueco + estos 4 = la sangría total del hijo. */
+  .sp-nav-content { padding-left: 4px; }
 }
 
 .sp-area-contenido { min-width: 0; }
-.sp-cabecera-fija { padding: 18px 20px 14px; }
+/* El filete va de borde a borde del área de contenido (la caja del scroll), no del texto;
+   los 20 px laterales son los del padding de `.sp-content`, así que el título sigue
+   alineado con el resto de textos de la sección. */
+.sp-cabecera-fija {
+  padding: 18px 20px 12px;
+  border-bottom: 1px solid rgba($text, 0.14);
+}
 .sp-content {
   /* Sin min-width: este ScrolledWindow ocupa lo que sobra del ancho del panel. */
-  padding: 0 20px 18px;
+  padding: 14px 20px 18px;
 }
 
 // Solo los scrolls de Ajustes: el selector flotante conserva su estilo propio.
@@ -143,10 +159,10 @@
 .dev-card > .sp-lista { margin: 10px 14px; }
 .sp-lista-scroll {
   border: 1px solid rgba(255, 255, 255, 0.055);
-  border-radius: 8px;
+  border-radius: $radius-ajustes;
   background: rgba(0, 0, 0, 0.07);
 }
-.sp-lista-resumen { font-size: 10px; color: rgba($text, 0.55); padding: 0; }
+.sp-lista-resumen { font-size: 10px; color: rgba($text, 0.78); padding: 0; }
 .sp-lista-vacia { padding: 12px; }
 .sp-paginacion { padding: 8px 12px; }
 .sp-lista-scroll .sp-rule-row { min-height: 30px; padding: 6px 12px; }
@@ -159,6 +175,9 @@
      eso el panel salía más ancho de lo que decía su propio min-width. */
   min-width: 420px;
 }
+/* Aire extra entre subsecciones: 14 px de `spacing` de la sección + este margen. */
+.sp-section > .dev-card { margin-bottom: 4px; }
+.sp-section > .sp-subsection-title { margin-top: 4px; }
 .sp-section-title {
   font-size: 15px;
   font-weight: 700;
@@ -215,7 +234,7 @@
   min-height: 28px;
   padding: 0 7px;
   border: 1px solid rgba(255, 255, 255, 0.10);
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   background: rgba(255, 255, 255, 0.045);
   color: $text;
   font-size: 12px;
@@ -224,7 +243,7 @@
     background: rgba(255, 255, 255, 0.06);
   }
 }
-.sp-field-hint { font-size: 10px; color: rgba($text, 0.58); font-family: $font-icon; }
+.sp-field-hint { font-size: 10px; color: rgba($text, 0.78); font-family: $font-icon; }
 // Aviso de configuración: una pista que el usuario TIENE que leer (p. ej. que
 // logind se queda el botón de encendido), no una descripción más.
 .sp-field-hint-warn { color: $orange; }
@@ -253,7 +272,7 @@
 .dev-card {
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid rgba(255, 255, 255, 0.065);
-  border-radius: 11px;
+  border-radius: $radius-ajustes;
 }
 .dev-card-header {
   padding: 11px 14px 9px;
@@ -291,10 +310,59 @@ button.pred-gestionar {
   font-family: $font-icon;
   font-weight: 400;
   border: 1px solid rgba($text, 0.1);
+  border-radius: $radius-ajustes;
   background: rgba($text, 0.045);
   &:hover { background: rgba($text, 0.08); }
   &.open { border-color: acento(0.55); }
   .qs-display-select-value { font-weight: 400; }
+}
+
+// Lista desplegable de los selects de Ajustes (la lista cuelga del host de la sección, dentro de `.sp-content`): esquinas
+// como el resto del panel y opciones apretadas, sin hueco sobrante bajo la última. Su ancho
+// no es el del botón: lo fija `ANCHO_LISTA_AJUSTES` en `servicios/pantalla/controls.tsx`.
+.sp-content .qs-display-select-list {
+  border-radius: $radius-ajustes;
+  viewport { border-radius: $radius-ajustes; }
+  .qs-display-select-options {
+    padding: 2px;
+    border-radius: $radius-ajustes;
+  }
+  button.qs-display-select-opt {
+    padding: 3px 8px;
+    border-radius: $radius-ajustes;
+  }
+}
+
+// ── Deslizadores ─────────────────────────────────────────────────────────────
+// Todos los deslizadores de Ajustes usan el diseño del de volumen de Quick Settings (pista de
+// 4 px, tirador circular con halo, sin el relleno de 12 px del tema). El margen vertical
+// sustituye al hueco que daba ese relleno. La luz nocturna conserva su degradado fijo de
+// calor a frío en la pista: su relleno va transparente o el azul lo taparía hasta el tirador.
+.sp-content scale.qs-slider {
+  @include qs.deslizador-qs;
+  margin: 6px 0 4px;
+
+  &.temperature highlight { background: transparent; }
+}
+
+// Casilla del valor junto a un deslizador de Pantalla (brillo %, luz nocturna K): el mismo
+// aspecto que en la sección Pantalla de Quick Settings — número de 11 px y gris tenue, pegado
+// a la derecha de su caja — y no el chip centrado de `.sp-content button.qs-inline-value-btn`.
+.sp-content .qs-display-panel {
+  button.qs-inline-value-btn {
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .qs-section-pct { font-size: 11px; min-width: 16px; color: qs.$qs-text-dim; }
+  entry.qs-inline-number-input.compact {
+    padding: 0 6px;
+    border: none;
+    border-radius: 4px;
+    min-height: 0;
+    font-size: 11px;
+    color: qs.$qs-text-dim;
+    background: rgba(255, 255, 255, 0.06);
+  }
 }
 
 // ── Ajustes > Atajos de teclado ───────────────────────────────────────────────
@@ -323,7 +391,7 @@ button.pred-gestionar {
 .kb-ajustes-fila {
   min-height: 28px;
   padding: 4px 14px;
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   &:hover { background: rgba(255, 255, 255, 0.035); }
 }
 .kb-ajustes-tecla {
@@ -335,12 +403,12 @@ button.pred-gestionar {
 }
 .kb-ajustes-desc {
   font-size: 11px;
-  color: rgba($text, 0.62);
+  color: rgba($text, 0.82);
   font-family: $font-icon;
 }
 .kb-ajustes-vacia {
   font-size: 11px;
-  color: rgba($text, 0.45);
+  color: rgba($text, 0.65);
   font-family: $font-icon;
   padding: 18px 14px;
 }
@@ -348,14 +416,14 @@ scale.dev-slider { margin: 0 2px 2px; }
 .dev-reset-row {
   padding: 12px 14px;
   border: 1px solid rgba(245, 50, 105, 0.14);
-  border-radius: 10px;
+  border-radius: $radius-ajustes;
   background: rgba(245, 50, 105, 0.025);
 }
 button.dev-reset {
   min-height: 28px;
   padding: 0 10px;
   font-size: 11px;
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   color: rgba($text, 0.72);
   background: rgba(255, 255, 255, 0.055);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -367,7 +435,7 @@ button.dev-reset {
 // Control segmentado (formato de hora, origen de ubicación). Mismo lenguaje
 // visual que las pestañas .st-tab: contenedor sutil, botón activo violeta suave.
 .dl-seg {
-  border-radius: 9px;
+  border-radius: $radius-ajustes;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.07);
   padding: 3px;
@@ -376,10 +444,10 @@ button.dl-seg-btn {
   min-height: 24px;
   min-width: 50px;
   padding: 4px 14px;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   font-size: 11px;
   font-weight: 600;
-  color: rgba($text, 0.5);
+  color: rgba($text, 0.72);
   background: transparent;
   border: none;
   transition: all 120ms ease;
@@ -389,7 +457,7 @@ button.dl-seg-btn {
 button.dl-city-result {
   min-height: 32px;
   padding: 5px 10px;
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   color: rgba($text, 0.82);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -404,14 +472,14 @@ button.dl-city-result {
   min-width: 0;
   padding: 10px;
   border: 1px solid rgba(255, 255, 255, 0.10);
-  border-radius: 10px;
+  border-radius: $radius-ajustes;
   background: rgba(24, 24, 32, 0.98);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
 }
 button.pred-opcion {
   min-height: 32px;
   padding: 4px 10px;
-  border-radius: 7px;
+  border-radius: $radius-ajustes;
   color: rgba($text, 0.82);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -432,7 +500,7 @@ button.pred-opcion {
 
 // ── Cuenta ──────────────────────────────────────────────────────────────────
 .account-section { padding-bottom: 10px; }
-.account-card { border-radius: 11px; }
+.account-card { border-radius: $radius-ajustes; }
 .account-card .dev-card-header { padding: 8px 12px 6px; }
 .account-card .dev-row {
   min-height: 38px;
@@ -452,7 +520,7 @@ button.pred-opcion {
 .account-current-user { color: $text; font-size: 14px; font-weight: 700; }
 .account-controls { min-width: 0; }
 .account-entry {
-  min-height: 28px; padding: 0 9px; border-radius: 7px;
+  min-height: 28px; padding: 0 9px; border-radius: $radius-ajustes;
   font-size: 12px; font-family: $font-icon;
   color: $text; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08);
   &:focus { border-color: acento(.6); }
@@ -478,7 +546,7 @@ spinbutton.sp-espera-arranque {
 .sp-content button.sp-add-rule.orion-notis-sugerencia {
   min-height: 25px;
   padding: 2px 9px;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   font-size: 11px;
 }
 .sp-content .orion-notis-lista .sp-rule-row {
@@ -489,12 +557,12 @@ spinbutton.sp-espera-arranque {
   min-width: 27px;
   min-height: 27px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
 }
 .sp-content button.sp-step-btn { min-height: 28px; padding: 0 10px; }
 .account-entry.account-entry-compact { font-size: 12px; }
 .account-secondary-btn, .account-save-btn {
-  min-height: 0; padding: 0 12px; border-radius: 7px; font-size: 11px; font-weight: 600;
+  min-height: 0; padding: 0 12px; border-radius: $radius-ajustes; font-size: 11px; font-weight: 600;
 }
 .account-secondary-btn.sp-boton-icono {
   min-width: 30px; padding: 0; font-family: $font-icon; font-size: 15px;
@@ -546,7 +614,7 @@ button.account-save-pending {
 .sys-row {
   min-height: 20px;
   padding: 8px 0;
-  border-radius: 6px;
+  border-radius: $radius-ajustes;
   background: transparent;
   transition: background-color 160ms ease;
   &:hover { background: rgba(255, 255, 255, 0.035); }
@@ -554,7 +622,7 @@ button.account-save-pending {
 .sys-row.bordered { border-top: 1px solid rgba(255, 255, 255, 0.045); }
 .sys-label {
   min-width: 150px;
-  color: #aaa7b4;
+  color: #cfccda;
   font-family: 'Inter', sans-serif;
   font-size: 11px;
   font-weight: 500;
@@ -565,7 +633,7 @@ button.account-save-pending {
   font-size: 11.5px;
   font-weight: 500;
 }
-.sys-loading { min-height: 220px; color: #aaa7b4; font-family: 'Inter', sans-serif; font-size: 11px; }
+.sys-loading { min-height: 220px; color: #cfccda; font-family: 'Inter', sans-serif; font-size: 11px; }
 .sys-loading spinner { margin-right: 9px; color: acento(); }
 
 /* ── Ajustes > Almacenamiento ────────────────────────────────────────────────
@@ -605,7 +673,7 @@ button.account-save-pending {
      verde de "espacio recuperable" se lee de refilón como si SÍ liberara — es
      justo la fila en la que el color tiene que decir lo contrario. */
   &.algo { color: $green; }
-  &.nada { color: #8b8799; }
+  &.nada { color: #b6b2c4; }
 }
 /* Filas de «carpetas que quieras vaciar». Sin fondo propio: son una lista dentro
    de una fila, no filas de la tarjeta, y darles el mismo relieve que a `dev-row`
@@ -625,8 +693,8 @@ button.account-save-pending {
 .alm-nota { color: $green; }
 .alm-disco { padding-top: 12px; padding-bottom: 12px; }
 .alm-disco-punto { color: $text; font-family: $font-icon; font-size: 12.5px; font-weight: 600; }
-.alm-disco-fs { color: #8b8799; font-family: 'Inter', sans-serif; font-size: 10.5px; }
-.alm-disco-libre { color: #aaa7b4; font-family: 'Inter', sans-serif; font-size: 11px; }
+.alm-disco-fs { color: #b6b2c4; font-family: 'Inter', sans-serif; font-size: 10.5px; }
+.alm-disco-libre { color: #cfccda; font-family: 'Inter', sans-serif; font-size: 11px; }
 .alm-disco-uso {
   font-family: 'Inter', sans-serif;
   font-size: 11.5px;
@@ -657,12 +725,12 @@ progressbar.alm-barra {
 .alm-resultado {
   font-size: 11px;
   &.ok { color: $green; }
-  &.omitida, &.cancelado { color: #aaa7b4; }
+  &.omitida, &.cancelado { color: #cfccda; }
   &.error, &.sin-permisos { color: $red; }
 }
 /* Aclaración del análisis bajo la fila (instantáneas, restos sin medir): informativa, no un aviso. */
-.alm-nota { font-size: 11px; color: #aaa7b4; font-style: italic; }
-.alm-cargando { min-height: 220px; color: #aaa7b4; font-family: 'Inter', sans-serif; font-size: 11px; }
+.alm-nota { font-size: 11px; color: #cfccda; font-style: italic; }
+.alm-cargando { min-height: 220px; color: #cfccda; font-family: 'Inter', sans-serif; font-size: 11px; }
 .alm-cargando spinner { color: acento(); }
 .alm-totales { color: acento(); font-family: $font-icon; font-size: 11.5px; font-weight: 600; }
 .alm-buscador { min-width: 240px; }
@@ -681,5 +749,5 @@ progressbar.alm-barra {
 
   &.aur { color: acento-azul(); background: acento-azul(0.13); }
   &.explicita { color: $green; background: rgba($green, 0.13); }
-  &.dependencia { color: #8b8799; }
+  &.dependencia { color: #b6b2c4; }
 }

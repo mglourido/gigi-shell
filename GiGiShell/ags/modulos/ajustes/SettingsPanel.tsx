@@ -21,9 +21,10 @@ import { medidasLamina, seguirGeometriaMonitor, seguirTamanoLamina } from "../..
 // Tamaño de diseño del panel. `medidasLamina` lo recorta a la pantalla y el alto se estira
 // hasta donde permita la navegación. Bajo el ancho lateral mínimo, la nav pasa arriba para
 // que el contenido conserve un área útil y sus destinos sigan accesibles con scroll.
-const DISENO = { ancho: 860, alto: 700 }
+const DISENO = { ancho: 880, alto: 700 }
 // 252 px de nav + 20 de padding y 1 de borde; 420 px de sección + 40 de padding;
 // más el borde del panel (≈735 px). Se deja una pequeña holgura para el reparto GTK.
+// El panel mide 20 px más que antes (860 → 880) y todos van al contenido: la nav no cambia.
 const ANCHO_NAV_LATERAL = 740
 
 /**

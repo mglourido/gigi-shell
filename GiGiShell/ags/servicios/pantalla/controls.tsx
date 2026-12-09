@@ -5,6 +5,7 @@ import { Gtk } from "ags/gtk4"
 import { createComputed, createState, For, onCleanup } from "ags"
 import Graphene from "gi://Graphene"
 import GLib from "gi://GLib"
+import Pango from "gi://Pango"
 import textos from "../../textos/ajustes/general.json" with { type: "json" }
 
 let closeActiveSelect: (() => void) | null = null
@@ -13,10 +14,20 @@ let closeActiveSelect: (() => void) | null = null
 // salga un poco del host a que quede una franja ilegible.
 const ALTO_MINIMO_LISTA = 96
 
-export function DisplaySelect({ current, options, onSelect, compact = true, buscador, anchoCaracteres, ajustarAlContenido = false }: {
+// Ancho de la lista en Ajustes (`listaFija`, por defecto todo select no `compact`). No es el del botón: un select de
+// Ajustes puede medir 600 px (Pantalla) o 190 (Apps predeterminadas) y la lista no tiene
+// por qué seguirlo. Una opción que no cabe en este ancho salta de línea en vez de cortarse
+// con elipsis. Quick Settings (`compact`) sigue usando el ancho de su botón.
+const ANCHO_LISTA_AJUSTES = 260
+
+export function DisplaySelect({ current, options, onSelect, compact = true, buscador, anchoCaracteres, ajustarAlContenido = false, listaFija = !compact }: {
   current: any, options: any, onSelect: (value: string) => void, compact?: boolean, buscador?: string,
   anchoCaracteres?: number,
   ajustarAlContenido?: boolean,
+  /** Lista de ancho fijo (`ANCHO_LISTA_AJUSTES`) con opciones que saltan de línea, en vez de
+   *  copiar el ancho del botón y cortar con elipsis. Es lo de Ajustes: por defecto, todo
+   *  select no `compact`; los compactos de Ajustes (franjas horarias) lo piden a mano. */
+  listaFija?: boolean,
 }) {
   const [open, setOpen] = createState(false)
   const [consulta, establecerConsulta] = createState("")
@@ -127,18 +138,21 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
         list.set_valign(Gtk.Align.START)
         // Los márgenes cuentan dentro de `measure`: medir ya desplazado resta
         // el margen al ancho útil y provoca avisos y tamaños incorrectos de GTK.
+        const anchoLista = !listaFija ? anchoBoton : Math.min(ANCHO_LISTA_AJUSTES, host.get_width())
         list.set_margin_start(0)
         list.set_margin_top(0)
-        list.set_size_request(anchoBoton, -1)
+        list.set_size_request(anchoLista, -1)
         list.set_vexpand(false)
         // `measure` sobre el widget aún sin padre: hace falta el alto REAL (que con
         // pocas opciones es menor que el tope) para que, desplegando hacia arriba, la
         // lista termine pegada al botón y no flotando por encima. Si devolviera 0 —no
         // debería, pero es una medida sin realizar— se cae al tope, que es el peor caso
         // pintable y nunca deja la lista fuera del host.
-        const [, natural] = list.measure(Gtk.Orientation.VERTICAL, anchoBoton)
+        const [, natural] = list.measure(Gtk.Orientation.VERTICAL, anchoLista)
         const alto = natural > 0 ? Math.min(natural, tope) : tope
-        list.set_margin_start(Math.round(point.x))
+        // Con la lista más ancha que el botón, un select pegado al borde derecho la sacaría
+        // del host: se desplaza a la izquierda lo justo para que quepa entera.
+        list.set_margin_start(Math.max(0, Math.min(Math.round(point.x), host.get_width() - anchoLista)))
         list.set_margin_top(haciaArriba ? Math.max(limiteSuperior, yBoton - 3 - alto) : yBoton + altoBoton + 3)
         host.add_overlay(list)
         host.set_clip_overlay(list, false)
@@ -216,7 +230,9 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
                 close()
               }}
             >
-              <label label={opt.label} halign={Gtk.Align.START} hexpand ellipsize={3} maxWidthChars={maxCaracteres} />
+              {listaFija
+                ? <label label={opt.label} halign={Gtk.Align.START} hexpand xalign={0} wrap wrapMode={Pango.WrapMode.WORD_CHAR} />
+                : <label label={opt.label} halign={Gtk.Align.START} hexpand ellipsize={3} maxWidthChars={maxCaracteres} />}
             </button>
           )}
         </For>
