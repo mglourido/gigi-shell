@@ -5,6 +5,9 @@
 // `style.scss` antes que éste, así que el `@use` no vuelve a emitir su CSS.
 @use 'ajustes-rapidos' as qs;
 
+// Filete del panel de Ajustes: borde lateral de la nav y borde inferior de la cabecera del título.
+$filete-panel: rgba(255, 255, 255, 0.08);
+
 /* ── General settings window (QuickSettings gear) — left vertical nav ── */
 .sp-window { background: transparent; }
 .sp-backdrop { @include fondo-bloqueo; }
@@ -26,14 +29,14 @@
   min-width: 252px;
   padding: 16px 10px;
   background: rgba(255, 255, 255, 0.02);
-  border-right: 0.75px solid rgba($text, 0.43);
+  border-right: 0.75px solid $filete-panel;
 }
 .sp-panel.compacto .sp-nav {
   /* Al apilar la nav sobre el contenido deja de necesitar el ancho reservado lateral. */
   min-width: 0;
   padding: 8px 10px;
   border-right: none;
-  border-bottom: 0.75px solid rgba($text, 0.43);
+  border-bottom: 0.75px solid $filete-panel;
 }
 .sp-panel.compacto .sp-nav-title {
   margin: 2px 8px 4px;
@@ -116,7 +119,7 @@
      en un píxel físico entero y se pinta en 2 filas en vez de repartirse en 3 y verse gordo. */
   min-height: 36px;
   padding: 18px 20px 12px;
-  border-bottom: 0.75px solid rgba($text, 0.43);
+  border-bottom: 0.75px solid $filete-panel;
 }
 .sp-content {
   /* Sin min-width: este ScrolledWindow ocupa lo que sobra del ancho del panel. */
@@ -274,7 +277,7 @@
 .dev-section { padding-bottom: 12px; }
 .dev-card {
   background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba($text, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: $radius-ajustes;
 }
 .dev-card-header {
