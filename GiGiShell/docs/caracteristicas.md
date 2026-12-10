@@ -92,7 +92,7 @@ GiGiShell
 │   ├── Tope por escritorio
 │   ├── Anclaje al escritorio de origen
 │   ├── Traer la ventana de una app ya abierta al relanzarla
-│   ├── Escritorio ancla
+│   ├── Escritorio ancla (con su punto bajo el número en la barra)
 │   ├── Steam single-instance
 │   └── Detección de juegos
 ├── Captura y grabación de pantalla

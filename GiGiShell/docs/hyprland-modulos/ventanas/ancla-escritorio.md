@@ -11,7 +11,7 @@ salto, no un historial.
 - **El estado va a un fichero, no a un local de Lua**: un `hyprctl reload` (AGS dispara uno al tocar
   `absorberSuperSinAtajo`, entre otros) borraría el ancla sin que se note hasta que el atajo no fuera a
   ninguna parte. Vive en `$XDG_RUNTIME_DIR/gigishell-ancla-escritorio` (tmpfs): **por sesión**. En
-  `~/.config` sobreviviría a un reinicio y saltarías a un escritorio de ayer.
+  `~/.config` sobreviviría a un reinicio y saltarías a un escritorio de ayer. AGS lo lee (solo lectura, `ags/servicios/escritorios/ancla.ts`) para pintar un punto bajo el número del escritorio ancla en la barra: si cambias el formato del fichero, cambia también su `interpretar`.
 - **Fail-open hacia «el atajo no hace nada»**: todo en `pcall`; fichero ilegible, contenido a medias o API
   con `nil` degradan a «no hay ancla». Saltar a un escritorio cualquiera por leer mal un número movería al
   usuario sin pedirlo. Un id `<= 0` cuenta como ninguno; los especiales quedan fuera (como en

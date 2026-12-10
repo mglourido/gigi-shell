@@ -7,7 +7,9 @@ import { execAsync } from "ags/process"
 
 import { titulosAppsWorkspaceActivos, workspaceAppLimit } from "../../ajustes/preferences"
 import type { EscritorioVisible, IconoClienteEscritorio } from "./modelo"
+import { TAMANO_IMAGEN } from "./iconos"
 import { claseAplicacionCssSegura, etiquetaEscritorio } from "./modelo"
+import { idEscritorioAncla } from "../../../servicios/escritorios/ancla"
 import { enfocarEscritorio } from "../../../servicios/escritorios/operaciones"
 import type { GestorVistaPreviaEscritorios } from "./gestorVistaPrevia"
 import { tituloBarra } from "../componentes/tituloBarra"
@@ -105,7 +107,11 @@ export default function BotonEscritorio({
           ...(indice === 0 ? ["ws-primer-icono"] : []),
           cliente?.esGlifo ? "ws-glyph-btn" : "ws-image-btn",
         ])}
-        widthRequest={clienteMostrado((cliente) => cliente?.esGlifo ? 16 : 24)}
+        // El hueco sigue al icono: 4 px de aire a los lados de una imagen (24 con 20 px, antes del
+        // tamaño por app) y al menos 16 para un glifo.
+        widthRequest={clienteMostrado((cliente) => cliente?.esGlifo
+          ? Math.max(16, cliente.tamano)
+          : (cliente?.tamano ?? TAMANO_IMAGEN) + 4)}
         // Función y no accessor: el texto —lo único que hay que construir para el
         // icono— se arma al abrir el título y no en cada señal de Hyprland. Vacío deja
         // el título sin abrir (títulos desactivados o icono ya sin cliente).
@@ -160,6 +166,7 @@ export default function BotonEscritorio({
                 cliente?.esGlifo
                   ? `ws-glyph-${claseAplicacionCssSegura(cliente.claseAplicacion)}`
                   : "",
+                cliente?.esGlifo ? `ws-tam-${cliente.tamano}` : "",
               ].filter(Boolean))}
               label={clienteMostrado((cliente) => cliente?.esGlifo ? cliente.icono : "")}
               visible={clienteMostrado((cliente) => !!cliente?.esGlifo)}
@@ -169,7 +176,7 @@ export default function BotonEscritorio({
             <Gtk.Image
               cssClasses={["ws-app-icon", "ws-image-icon"]}
               gicon={clienteMostrado((cliente) => cliente?.iconoGio ?? null)}
-              pixelSize={20}
+              pixelSize={clienteMostrado((cliente) => cliente?.tamano ?? TAMANO_IMAGEN)}
               visible={clienteMostrado((cliente) => !!(
                 cliente && !cliente.esGlifo && cliente.iconoGio
               ))}
@@ -181,7 +188,7 @@ export default function BotonEscritorio({
               iconName={clienteMostrado((cliente) =>
                 cliente?.esGlifo ? "" : (cliente?.icono ?? "")
               )}
-              pixelSize={20}
+              pixelSize={clienteMostrado((cliente) => cliente?.tamano ?? TAMANO_IMAGEN)}
               visible={clienteMostrado((cliente) => !!(
                 cliente && !cliente.esGlifo && !cliente.iconoGio
               ))}
@@ -395,7 +402,21 @@ export default function BotonEscritorio({
             vistaPrevia.mostrar(gesto.get_widget(), escritorio.id, escritorio.nombre)
           }}
         />
-        <label cssClasses={["ws-id"]} label={etiquetaEscritorio(escritorio.id)} />
+        {/* Overlay por lo mismo que el punto de «flotante»: el punto del ancla no ocupa sitio ni
+            mueve el número. */}
+        <Gtk.Overlay
+          $={(self: Gtk.Overlay) => self.add_overlay(
+            <box
+              cssClasses={["ws-ancla-punto"]}
+              halign={Gtk.Align.CENTER}
+              valign={Gtk.Align.END}
+              canTarget={false}
+              visible={idEscritorioAncla((idAncla) => idAncla === escritorio.id)}
+            /> as Gtk.Widget,
+          )}
+        >
+          <label cssClasses={["ws-id"]} label={etiquetaEscritorio(escritorio.id)} />
+        </Gtk.Overlay>
       </button>
       <revealer
         revealChild={clientes((iconos: IconoClienteEscritorio[]) => iconos.length > 0)}

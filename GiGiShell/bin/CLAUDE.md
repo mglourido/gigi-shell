@@ -16,8 +16,8 @@ directorio real: avisa, y `--force` lo respalda en `~/.gigishell-backup-<fecha>`
 - **Las migraciones se hacen una sola vez y no pisan lo ya migrado:** `gigios` → `gigishell` (queda
   un symlink en la ruta vieja porque una sesión abierta sigue escribiendo allí),
   `~/.config/ags/config/` → `~/.config/gigishell/` y la foto de perfil desde `~/.cache/gigios/`.
-  - `ags/config/` **no** se migra entero: `app_icons.json`, `avisos-sistema.json` y
-    `acento-parametros.json` son datos versionados del shell. Migrarlos deja AGS sin iconos ni avisos.
+  - `ags/config/` **no** se migra entero: `app_icons.json`, `tamanos_iconos.json`,
+    `avisos-sistema.json` y `acento-parametros.json` son datos versionados del shell. Migrarlos deja AGS sin iconos ni avisos.
   - El `calendar-events.json` antiguo lo migra AGS al arrancar (`modulos/calendario/persistencia/
     repositorio.ts`), no `link.sh`: solo AGS sabe convertirlo al esquema nuevo.
 - **Foto de perfil:** una sola copia en `~/.local/share/gigishell/face.png`, nunca versionada (es

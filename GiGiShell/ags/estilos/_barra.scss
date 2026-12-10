@@ -222,12 +222,14 @@
       min-height: 18px;
     }
 
+    // 1 px menos de pegado al número que antes (-3): un poco de aire sin gastar barra.
     .ws-primer-icono {
-      margin-left: -3px;
+      margin-left: -1px;
     }
 
+    // El ancho de un botón de imagen y el lado de su icono los pone `BotonEscritorio.tsx`
+    // (tamaño por app, `config/tamanos_iconos.json`): aquí un suelo fijo los falsearía.
     .ws-image-btn {
-      min-width: 24px;
       padding: 0;
     }
 
@@ -237,20 +239,16 @@
       padding: 0 1px;
     }
 
-    .ws-image-wrap {
-      min-width: 20px;
-    }
-
     .ws-icon-separator {
       min-width: 1px;
       min-height: 5px;
-      margin: 6px 1px;
+      margin: 6px 2px;
       background-color: currentColor;
       opacity: 0.35;
     }
 
     .ws-id {
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 700;
       margin: 1px 0 0 -3px;
       min-height: 16px;
@@ -268,17 +266,22 @@
       min-height: 16px;
     }
 
+    // El tamaño del glifo lo da `ws-tam-N` (abajo); sin clase, el `font-size` de `.ws-icons`.
     .ws-glyph-icon {
-      font-size: 16px;
       min-width: 0;
       min-height: 18px;
       margin-left: 1px;
       margin-top: 0;
     }
 
+    @for $n from 8 through 24 {
+      .ws-tam-#{$n} {
+        font-size: #{$n}px;
+      }
+    }
+
     .ws-app-icon {
       margin: 0;
-      min-height: 20px;
     }
 
     // Puntito bajo el icono de una ventana flotante. Es un overlay (no ocupa sitio):
@@ -291,6 +294,25 @@
       border-radius: 50%;
       background-color: currentColor;
       opacity: 0.9;
+    }
+
+    // Puntito bajo el número del escritorio ancla (SUPER+SHIFT+S). Mismo recurso que el de
+    // arriba: overlay que asoma bajo la etiqueta. `.ws-id` lleva `margin-left: -3px` y por eso
+    // su centro queda 1,5 px a la izquierda del de su overlay: el punto se corre lo mismo.
+    .ws-ancla-punto {
+      min-width: 3px;
+      min-height: 3px;
+      margin-bottom: -2px;
+      transform: translateX(-1.5px);
+      border-radius: 50%;
+      background-color: currentColor;
+      opacity: 0.9;
+    }
+
+    .ws-num-btn.sin-apps .ws-ancla-punto {
+      // El número de la pastilla vacía se corre +1,5 px (ver `.ws-id`) y compensa el margen: sin
+      // desplazamiento propio.
+      transform: none;
     }
 
     .ws-icon-wrap.active-client {
