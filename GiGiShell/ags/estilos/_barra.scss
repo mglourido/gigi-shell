@@ -118,6 +118,8 @@
   font-size: 11px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.94);
+  // Misma sombra negra que el reproductor de Quick Settings (`.qs-media-title`).
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
 }
 
 .bar-spotify-artist {
@@ -125,6 +127,7 @@
   font-weight: 400;
   color: rgba(255, 255, 255, 0.85);
   transition: color 200ms ease;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.65);
 }
 
 // Sin relleno ni margen lateral en el centerbox: el botón de apagado tiene que llegar hasta
