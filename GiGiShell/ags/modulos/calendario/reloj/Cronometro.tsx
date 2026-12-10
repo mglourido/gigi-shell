@@ -26,6 +26,10 @@ import type { Visible } from "./visible.ts"
 export function Cronometro({ visible }: { visible: Visible }): Gtk.Widget {
   const etiqueta = new Gtk.Label({ label: formatearCronometro(0) })
   etiqueta.set_css_classes(["reloj-crono-display"])
+  // Mismo reparto que el temporizador: la cifra centrada en el hueco y los botones abajo, para que
+  // las dos tarjetas, que se estiran a la misma altura, alineen cifras y botones.
+  etiqueta.set_vexpand(true)
+  etiqueta.set_valign(Gtk.Align.CENTER)
 
   const botonPrincipal = new Gtk.Button()
   botonPrincipal.set_css_classes(["cal-btn", "primario"])
@@ -90,7 +94,15 @@ export function Cronometro({ visible }: { visible: Visible }): Gtk.Widget {
   sincronizar()
 
   return (
-    <box cssClasses={["reloj-tarjeta", "reloj-herramienta"]} orientation={Gtk.Orientation.VERTICAL} spacing={7} hexpand>
+    <box
+      cssClasses={["reloj-tarjeta", "reloj-herramienta"]}
+      orientation={Gtk.Orientation.VERTICAL}
+      spacing={7}
+      hexpand
+      // Explícito: el `vexpand` de la cifra sube por los padres y, sin esto, la tarjeta se expande y
+      // reparte el panel a medias con la lista de alarmas.
+      vexpand={false}
+    >
       <box spacing={4} valign={Gtk.Align.CENTER}>
         <label cssClasses={["reloj-tarjeta-icono"]} valign={Gtk.Align.CENTER} label="󰔟" />
         <label cssClasses={["reloj-tarjeta-titulo"]} valign={Gtk.Align.CENTER} label="Cronómetro" halign={Gtk.Align.START} />

@@ -39,6 +39,10 @@ import type { Visible } from "./visible.ts"
 export function Temporizador({ visible }: { visible: Visible }): Gtk.Widget {
   const display = new Gtk.Label({ label: "00:00" })
   display.set_css_classes(["reloj-temporizador-display"])
+  // La cifra (etiqueta o campo) ocupa el hueco entre el título y los botones, centrada: así queda a
+  // la misma altura que la del cronómetro aunque el campo editable mida más que la etiqueta.
+  display.set_vexpand(true)
+  display.set_valign(Gtk.Align.CENTER)
 
   // El campo escribe en el estado global, y el estado global vuelve por `sincronizar`. El bucle lo
   // corta la comparación de allí (solo se reescribe si el valor difiere), no un flag aparte: así el
@@ -50,6 +54,8 @@ export function Temporizador({ visible }: { visible: Visible }): Gtk.Widget {
   )
   campoDuracion.widget.set_css_classes(["cal-campo-duracion", "reloj-temporizador-campo"])
   campoDuracion.widget.set_halign(Gtk.Align.CENTER)
+  campoDuracion.widget.set_vexpand(true)
+  campoDuracion.widget.set_valign(Gtk.Align.CENTER)
 
   const botonPrincipal = new Gtk.Button()
   botonPrincipal.set_css_classes(["cal-btn", "primario"])
@@ -118,7 +124,15 @@ export function Temporizador({ visible }: { visible: Visible }): Gtk.Widget {
   sincronizar()
 
   return (
-    <box cssClasses={["reloj-tarjeta", "reloj-herramienta"]} orientation={Gtk.Orientation.VERTICAL} spacing={7} hexpand>
+    <box
+      cssClasses={["reloj-tarjeta", "reloj-herramienta"]}
+      orientation={Gtk.Orientation.VERTICAL}
+      spacing={7}
+      hexpand
+      // Explícito: el `vexpand` de la cifra sube por los padres y, sin esto, la tarjeta se expande y
+      // reparte el panel a medias con la lista de alarmas.
+      vexpand={false}
+    >
       <box spacing={4} valign={Gtk.Align.CENTER}>
         <label cssClasses={["reloj-tarjeta-icono"]} valign={Gtk.Align.CENTER} label="󰔛" />
         <label cssClasses={["reloj-tarjeta-titulo"]} valign={Gtk.Align.CENTER} label="Temporizador" halign={Gtk.Align.START} />

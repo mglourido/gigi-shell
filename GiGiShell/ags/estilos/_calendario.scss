@@ -894,9 +894,10 @@ window.cal-window.csd decoration {
   spinbutton.cal-spin {
     min-width: 0;
     min-height: 32px;
-    padding: 0 4px;
+    padding: 0;
     background-color: transparent;
-    border-color: transparent;
+    // Sin trazo: `border-color: transparent` dejaba 1 px de borde por lado, que ensanchaba cada cifra.
+    border: none;
     border-radius: $radius-ajustes;
     font-size: 21px;
     font-weight: 700;
@@ -904,8 +905,10 @@ window.cal-window.csd decoration {
     font-family: $cal-font;
     font-variant-numeric: tabular-nums;
 
+    // El ancho lo da `width_chars` (dos dígitos), sin mínimo en píxeles ni relleno: cualquier holgura
+    // separa las cifras más que en el cronómetro, que es una sola etiqueta del mismo tamaño.
     text {
-      min-width: 38px;
+      min-width: 0;
       padding: 0;
       margin: 0;
       caret-color: $cal-violet;
@@ -915,7 +918,6 @@ window.cal-window.csd decoration {
     &:focus,
     &:focus-within {
       background-color: acento(0.12);
-      border-color: transparent;
     }
 
     text:focus {
@@ -925,9 +927,10 @@ window.cal-window.csd decoration {
   }
 
   .cal-campo-sep {
-    font-size: 19px;
+    font-size: 21px;
     font-weight: 700;
-    color: $cal-text-hint;
+    // Los dos puntos van en el color de la cifra, como en la etiqueta del cronómetro.
+    color: $cal-text;
   }
 }
 
