@@ -17,6 +17,12 @@ $bg-shell-gris: rgb(32, 32, 32);
 // sigue la selección, vía la variable `--bg-shell` (ver `servicios/apariencia/`).
 $borde-menu: rgba(255, 255, 255, 0.08);
 $bg-pill: rgba(255, 255, 255, 0.07);
+// Fondo de los botones de la barra (escritorios, bandeja, quick settings y la cadena de
+// indicadores): reposo, hover y clic. Una sola familia de blancos translúcidos para que
+// todos se enciendan igual; el reposo es el de las pastillas de escritorio.
+$fondo-boton-barra: rgba(255, 255, 255, 0.03);
+$fondo-boton-barra-hover: rgba(255, 255, 255, 0.09);
+$fondo-boton-barra-activo: rgba(255, 255, 255, 0.065);
 $text: #e2e2e2;
 $text-dim: rgba($text, 0.45);
 $blue: #89b4fa;

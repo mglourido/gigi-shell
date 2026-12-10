@@ -137,7 +137,7 @@ export default function BotonElementoBandeja({
           quedan ligadas al proveedor anterior. El popover conserva su superficie;
           GTK actualiza las filas y el tamaño al cambiar el modelo remoto. */}
       <Gtk.PopoverMenu menuModel={createBinding(elemento, "menuModel")} />
-      <image gicon={createBinding(elemento, "gicon")} pixelSize={17} />
+      <image gicon={createBinding(elemento, "gicon")} pixelSize={20} />
     </menubutton>
   )
 }

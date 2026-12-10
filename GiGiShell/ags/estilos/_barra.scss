@@ -182,7 +182,7 @@
     border-radius: 8px;
     margin: 4px 2px;
     min-height: 22px;
-    background-color: rgba(255, 255, 255, 0.03);
+    background-color: $fondo-boton-barra;
     transition: background 300ms cubic-bezier(0.4, 0, 0.2, 1),
                 box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1),
                 color 300ms cubic-bezier(0.4, 0, 0.2, 1),
@@ -504,14 +504,14 @@ window.ws-preview-window.background {
   label {
     color: $text;
     font-family: $font-icon;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
   }
 
   .icon {
     color: acento-turquesa();
     font-family: $font-icon;
-    font-size: 15px;
+    font-size: 17px;
     margin: 0 1px;
   }
 
@@ -789,11 +789,13 @@ popover.cpuram-popover {
 }
 
 // ── Tray: botón de icono + menú propio tipo funciones ──────────────────────
+// Misma geometría que `.Workspaces .ws-btn` (31 px de alto, 4 px de margen vertical, radio 8) y su
+// mismo fondo en reposo (`$fondo-boton-barra`): la bandeja y los escritorios se leen como una familia.
 .Bar .tray-item {
-  border-radius: 7px;
+  border-radius: 8px;
   padding: 0;
-  margin: 4px 0;
-  min-height: 30px;
+  margin: 4px 2px;
+  min-height: 31px;
 
   // Menú nativo de GTK: el Gtk.MenuButton envuelve el icono en un <button>
   // interno con estilo de tema; lo aplanamos para que solo se vea el icono.
@@ -802,18 +804,19 @@ popover.cpuram-popover {
     border: none;
     box-shadow: none;
     outline: none;
-    border-radius: 7px;
-    min-height: 30px;
-    padding: 0 4px;
+    border-radius: 8px;
+    min-height: 31px;
+    padding: 0 5px;
+    background-color: $fondo-boton-barra;
     transition: background-color 140ms ease;
 
     &:hover {
-      background-color: rgba(255, 255, 255, 0.07);
+      background-color: $fondo-boton-barra-hover;
     }
 
     &:active,
     &:checked {
-      background-color: rgba(255, 255, 255, 0.07);
+      background-color: $fondo-boton-barra-activo;
     }
   }
 }
@@ -931,7 +934,7 @@ popover.tray-popover popover {
   .tray-overflow-chevron {
     font-family: $font-icon;
     color: acento-azul();
-    font-size: 14px;
+    font-size: 16px;
     margin: 2px 3px -2px;
     transform: rotate(90deg);
   }
@@ -999,7 +1002,7 @@ popover.tray-overflow-popover.closing > contents {
 // `<box valign=CENTER>` salvo el volumen, que es un `<button>` y por defecto
 // llena el alto: así el `<button>` anclaba ~6px más abajo que el resto y su
 // título quedaba bien debajo de la barra mientras el de los demás la pisaba.
-// Estirándolos al alto de la pastilla (30px) todos anclan a la misma altura.
+// Estirándolos al alto de la pastilla (31px) todos anclan a la misma altura.
 // Solo cambia la hitbox: el icono sigue centrado por su cuenta, los huecos son
 // transparentes y las cajas internas (barras de red, cuerpo de batería) llevan
 // su propio `valign` centrado, así que no se descuelgan.
@@ -1013,7 +1016,7 @@ popover.tray-overflow-popover.closing > contents {
   .network,
   .volume,
   .battery {
-    min-height: 30px;
+    min-height: 31px;
   }
 }
 
@@ -1033,14 +1036,18 @@ popover.tray-overflow-popover.closing > contents {
     border: none;
     box-shadow: none;
     // El lado que da al eslabón siguiente lo cierra su junta, no una esquina propia.
-    border-radius: 7px 0 0 7px;
+    border-radius: 8px 0 0 8px;
+    min-height: 31px;
+    font-size: 18px;
   }
 
   // Quick settings cierra la cadena: conserva sus cuatro esquinas y el margen
   // derecho que la separa del resto de la barra.
   .bar-pill.qs-system-pill {
-    border-radius: 7px;
+    border-radius: 8px;
     margin-right: 2px;
+    background-color: $fondo-boton-barra;
+    transition: none;
   }
 }
 
@@ -1049,7 +1056,7 @@ popover.tray-overflow-popover.closing > contents {
   box-shadow: none;
 
   &:hover {
-    background-color: rgba(255, 255, 255, 0.07);
+    background-color: $fondo-boton-barra-hover;
   }
 }
 
@@ -1168,7 +1175,7 @@ popover.tray-overflow-popover.closing > contents {
 
   .wakeup-icon {
     font-family: $font-icon;
-    font-size: 16px;
+    font-size: 18px;
     color: acento-teal();
   }
 }
@@ -1176,7 +1183,7 @@ popover.tray-overflow-popover.closing > contents {
 .bar-modo {
   padding: 0 4px;
   font-family: $font-icon;
-  font-size: 16px;
+  font-size: 18px;
 
   &.bar-modo-ahorro { color: #a6e3a1; }
   &.bar-modo-juego { color: acento(); }
@@ -1190,17 +1197,17 @@ popover.tray-overflow-popover.closing > contents {
 
 .mic-indicator .icon {
   font-family: $font-icon;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .network {
   color: acento-turquesa();
   font-family: $font-icon;
-  font-size: 16px;
+  font-size: 18px;
 
   .network-bars {
     min-width: 17px;
-    min-height: 14px;
+    min-height: 16px;
   }
 
   .network-bar {
@@ -1212,10 +1219,10 @@ popover.tray-overflow-popover.closing > contents {
       background-color: acento-turquesa();
     }
 
-    &.bar-1 { min-height: 4px; }
-    &.bar-2 { min-height: 7px; }
-    &.bar-3 { min-height: 10px; }
-    &.bar-4 { min-height: 13px; }
+    &.bar-1 { min-height: 5px; }
+    &.bar-2 { min-height: 8px; }
+    &.bar-3 { min-height: 11px; }
+    &.bar-4 { min-height: 15px; }
   }
 
   .network-bars.offline .network-bar {
@@ -1233,7 +1240,7 @@ popover.tray-overflow-popover.closing > contents {
 
   // Glyph de ethernet (reemplaza las barras cuando el medio activo es cable).
   .network-wired-glyph {
-    font-size: 15px;
+    font-size: 17px;
   }
 
   .network-status-glyph {
@@ -1247,7 +1254,7 @@ popover.tray-overflow-popover.closing > contents {
 .volume {
   color: $text;
   font-family: $font-icon;
-  font-size: 17px;
+  font-size: 19px;
 
   &.muted {
     color: $text-dim;
@@ -1277,7 +1284,7 @@ popover.tray-overflow-popover.closing > contents {
 
   .bluetooth-icon {
     font-family: $font-icon;
-    font-size: 16px;
+    font-size: 18px;
     color: #6c7086;              // gris: activo pero sin dispositivo conectado
   }
 

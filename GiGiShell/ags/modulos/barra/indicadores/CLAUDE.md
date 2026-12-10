@@ -83,12 +83,14 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
   - **Sin costuras**: el eslabón que se enciende por arrastre (todos menos el que está bajo el
     cursor) pierde sus esquinas redondeadas —clase `cadena-continua`—, así que la banda es un
     rectángulo liso y solo la cabecera conserva su curva. Lo único que hay que coser es el final:
-    **UNA** `JuntaCadena` en `Barra.tsx`, 7 px con `margin-right: -7px`, que se solapa con las
+    **UNA** `JuntaCadena` en `Barra.tsx`, 8 px con `margin-right: -8px` (el radio de las
+    pastillas: si cambia el radio, cambian la junta y sus gradientes a la vez), que se solapa con las
     esquinas izquierdas de quick settings —que sí conserva las cuatro— y las rellena con dos
-    `radial-gradient` de 7x7. **Una junta por eslabón NO vale**, y es lo que se intentó primero: su
+    `radial-gradient` de 8x8. **Una junta por eslabón NO vale**, y es lo que se intentó primero: su
     relleno cae DEBAJO de la pastilla siguiente y son dos capas del mismo blanco translúcido, que
     suman una hebra más clara siguiendo el arco (cuadrar la esquina no lo arregla: la empeora,
     porque entonces se solapan del todo).
+  - **Sin `transition` en la cadena ni en la junta** (`transition: none`, decisión del usuario): el realce, las esquinas y el color cambian de golpe. No reañadas fundidos en `.nb-pill`/`.upd-pill`/`.usb-pill`/`.sc-pill` ni en `.qs-system-pill`. El `.nb-pill` de la cabecera de Quick Settings sí conserva el suyo.
   Tres puntos que no se deducen del código:
   - **El estado es POR BARRA** (`crearCadenaEstado()` en `Barra.tsx`, pasado como prop): a nivel de
     módulo encendería también la cadena del monitor donde no hay ningún puntero.
