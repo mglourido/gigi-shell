@@ -5,9 +5,11 @@ Comprueba actualizaciones pendientes y publica solo las **importantes** como ico
 drivers de GPU**, cada uno visible solo si su categoría tiene algo. Las actualizaciones ordinarias no
 muestran icono (eran ruido): solo salen como contexto («Otros: N paquetes») en el popover. No emite avisos.
 
-Se lanza desde `autostart.lua` a t=5 (`sleep 5 && …`): la primera consulta toca la **red** y sincroniza una
-BD temporal de pacman. El retardo vive en la llamada porque el toggle maestro de AGS lo re-ejecuta en
-caliente y ahí se quiere inmediato.
+Se lanza desde `autostart.lua` a t=0,5 (`sleep 0.5 && …`), junto a AGS, para que los iconos estén cuando
+aparece la barra: la primera pasada es local (BD temporal de la sesión anterior, sin red) y la
+sincronización por red va detrás; ambas con `nice -n19 ionice -c3`, así que apenas compiten con el
+arranque. Antes iba a t=5 y los iconos tardaban segundos. El retardo vive en la llamada porque el toggle
+maestro de AGS lo re-ejecuta en caliente y ahí se quiere inmediato.
 
 ## Qué hace
 

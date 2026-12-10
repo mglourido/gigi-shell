@@ -103,10 +103,11 @@ el motivo de cada uno están en la cabecera de ese módulo.
 | Cuándo | Qué |
 |---|---|
 | t=0 | Lo que se ve o no puede perder eventos: `wallpaper.sh`, `hypridle.sh`, el portapapeles, `tapa-inhibidor.sh`, `gigishell-eventd` (sus partes caras se escalonan por dentro) |
+| t=0,5 | `updates-monitor.sh`: los iconos de actualizaciones salen con la barra (primera pasada local sin red; todo con `nice`/`ionice`) |
 | t=1–3 | Monitores dirigidos por eventos: `bt-`, `usb-`, `wifi-`, `screencast-` y `camara-monitor.sh` |
 | t=3,5 | Apps de inicio (`inicializador/apps-inicio.sh`) |
 | t=4–5,5 | Sondeos de estado: `ram-`, `temp-`, `battery-` y `disk-monitor.sh` |
-| t=5–10 | Lo caro: `updates-monitor.sh`, `boot-healthcheck.sh` (tras `esperar-arranque.sh 3 8`) y `actualizar-firmas.sh --auto` |
+| t=5–10 | Lo caro: `boot-healthcheck.sh` (tras `esperar-arranque.sh 3 8`) y `actualizar-firmas.sh --auto` |
 | t=15 | `limpieza-arranque.sh`: no es un daemon, lee un JSON, decide y sale |
 
 El retardo es una propiedad del **arranque** y vive en la llamada, no en los scripts: AGS relanza

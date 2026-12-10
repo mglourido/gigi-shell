@@ -172,6 +172,13 @@ hl.on("hyprland.start", function()
   -- (el escáner de apps de inicio vive en gigishell/escaner-apps.lua, que escucha
   -- `window.open` nativo desde su propio hl.on("hyprland.start") — misma ventana
   -- de 30 s, sin socket ni nc. Su .sh ya no existe: se borró con la migración.)
+  -- Monitor de actualizaciones (SO + drivers GPU). Casi sin retardo para que los
+  -- iconos estén ya cuando aparece la barra: su primera pasada es local
+  -- (`checkupdates --nosync`, BD temporal de la sesión anterior, sin red) y pinta
+  -- al momento; la sincronización por red va justo detrás. Las dos corren con
+  -- `nice -n19 ionice -c3`, así que ceden CPU y disco al resto del arranque.
+  -- Antes iba a t=5 y los iconos tardaban segundos en salir.
+  hl.exec_cmd("sleep 0.5 && ~/.config/hypr/scripts/updates-monitor.sh")
 
   -- ── t=1..3,5 · monitores dirigidos por eventos ────────────────────────────
   -- Bloquean en un socket (udev/D-Bus/nmcli/PipeWire): en reposo no cuestan
@@ -250,10 +257,6 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("sleep 5.5 && ~/.config/hypr/scripts/disk-monitor.sh")
 
   -- ── t=3..8 · lo caro ───────────────────────────────────────────────────────
-  -- Monitor de actualizaciones (SO + drivers GPU). Toca RED y sincroniza una BD
-  -- temporal de pacman: lo último que quieres compitiendo con el arranque de la
-  -- sesión.
-  hl.exec_cmd("sleep 5 && ~/.config/hypr/scripts/updates-monitor.sh")
   -- Healthcheck de arranque: es el más caro de todos (lee el journal entero del
   -- boot dos veces, SMART de cada disco, sensores, ping). Es un DIAGNÓSTICO, no
   -- una alarma en vivo — nadie lo necesita en los primeros segundos. Antes
