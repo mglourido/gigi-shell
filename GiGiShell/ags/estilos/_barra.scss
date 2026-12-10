@@ -140,22 +140,13 @@
 }
 
 // ── Reloj ─────────────────────────────────────────────────────────────────────
+// Solo la tipografía: la pastilla (tamaño, radio y fondo) vive en `.bar-pill.clock-pill`.
 .clock {
-  margin: 4px 4px;
-  background-color: rgba(255, 255, 255, 0.03);
   font-size: 16px;
   color: acento();
   font-family: $font-icon;
   font-weight: 700;
-  padding: 0 8px;
-  border-radius: 6px;
-  min-height: 30px;
-
-  &:hover {
-    background-color: $bg-pill-hover;
-  }
 }
-
 
 .icon-bare {
   color: $text-dim;
@@ -997,17 +988,34 @@ popover.tray-overflow-popover.closing > contents {
   padding: 0;
 }
 
+// Misma geometría y mismo lenguaje que la pastilla de Spotify (`.bar-spotify`): 36 px de alto (la
+// barra de 38 px menos 1 px arriba y abajo), el radio de Ajustes y un degradado blanco casi
+// invisible en reposo que el hover enciende con un resplandor interior. Solo blancos y grises.
+// El fondo va en `background-image` y no en `background-color` para que no lo pise el realce
+// genérico de `.bar-pill-btn:hover .bar-pill` (`_ajustes-rapidos.scss`).
 .bar-pill.clock-pill {
-  border: none;
-  box-shadow: none;
-  margin-left: 4px;
-  padding: 0 8px;
   min-width: 44px;
+  min-height: 36px;
+  margin: 1px 4px;
+  padding: 0 8px;
+  border: none;
+  border-radius: $radius-ajustes;
+  background-color: transparent;
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0.01), rgba(255, 255, 255, 0.03));
+  box-shadow: inset 0 0 10px 0 rgba(255, 255, 255, 0);
+  transition: background-image 200ms ease, box-shadow 200ms ease;
 
   label {
     margin: 0;
     margin-top: 2px;
   }
+}
+
+// Un selector más específico que el realce genérico del botón, que pondría un fondo plano.
+.Bar .bar-pill-btn:hover .bar-pill.clock-pill {
+  background-color: transparent;
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.085));
+  box-shadow: inset 0 0 10px 0 rgba(255, 255, 255, 0.1);
 }
 
 // El reloj enseñando el cronómetro en vez de la hora. Sin una marca, la pastilla pasa a dar un
