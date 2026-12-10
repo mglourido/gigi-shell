@@ -79,14 +79,8 @@ const CACHE = `${GLib.get_user_cache_dir()}/gigishell/acento-fondo.json`
  * salida. Ver la nota de códigos de salida de `acento-fondo.py`. */
 const MARCA_SIN_ACENTO = "sin-acento"
 
-/** Hasta cuándo, desde que arranca AGS, no se lanza el `python3` del extractor: es
- * lo que antes hacía el `setTimeout` de 4 s de `app.ts` para todo el módulo. Ahora
- * solo frena la extracción; la caché se consulta en el acto. */
-const EXTRACCION_NO_ANTES_MS = 3000
-
 /** Pausa tras el último movimiento de un ajuste avanzado antes de recalcular. */
 const RETARDO_AJUSTES_MS = 350
-const ARRANQUE_US = GLib.get_monotonic_time()
 
 let arrancado = false
 let provider: Gtk.CssProvider | null = null
@@ -279,12 +273,14 @@ async function calcular(token: number) {
   // salida que no parsea). `sin-acento` es una propiedad de la imagen y no se
   // reintenta. Cada espera comprueba el token: si el fondo cambió, esta petición
   // ya no pinta nada y la nueva se encarga.
-  const espera = EXTRACCION_NO_ANTES_MS - (GLib.get_monotonic_time() - ARRANQUE_US) / 1000
-  if (espera > 0) {
-    await pausa(espera)
-    if (token !== peticion) return
-  }
-
+  //
+  // ⚠️ SIN ESPERA DE ARRANQUE (issue #378). Antes el extractor no se lanzaba hasta
+  // 3 s después de arrancar AGS, para no competir con la construcción de ventanas.
+  // Pero `wallpaper.sh` publica el fondo de la sesión casi a la vez (al instante en
+  // el portátil), y con la caché fría —un sorteo que cae en una imagen sin paleta
+  // guardada— el shell salía con el tema de fábrica y cambiaba de color segundos
+  // después de verse. El extractor es otro proceso y `execAsync` no bloquea GTK: se
+  // lanza en cuanto se sabe el fondo.
   for (;;) {
     intentos++
     try {
@@ -323,10 +319,9 @@ async function calcular(token: number) {
 /**
  * Arranca el acento adaptativo. Idempotente.
  *
- * Va con el resto de `init*` de fondo (el `setTimeout` de 4 s de `app.ts`): el
- * shell arranca con sus colores de reserva —que son un tema completo y válido, no
- * un estado a medias— y se tiñe cuando el extractor contesta. Adelantarlo solo
- * pondría a competir un `python3` con el pintado de las ventanas.
+ * `app.ts` lo llama ANTES de construir las ventanas: con la caché en caliente nacen
+ * ya teñidas; en frío el shell arranca con sus colores de reserva —un tema completo
+ * y válido, no un estado a medias— y se tiñe en cuanto el extractor contesta.
  */
 export function initAcentoAdaptativo() {
   if (arrancado) return

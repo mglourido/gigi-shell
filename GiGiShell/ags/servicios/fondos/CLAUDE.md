@@ -39,6 +39,13 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     fondo y en cada inicio de sesión**, siempre por las mismas imágenes: con franjas horarias el
     fondo rota entre un puñado fijo. Con caché, acertar es un `stat` y se pinta **síncrono**, sin
     fork y sin un fotograma con el acento anterior.
+  - **Con la caché fría el extractor se lanza en cuanto se sabe el fondo, sin espera de arranque**
+    (issue #378). Antes no corría hasta 3 s después de arrancar AGS; `wallpaper.sh` publica el fondo
+    de la sesión casi a la vez (al instante en el portátil), así que un sorteo que caía en una imagen
+    sin paleta guardada dejaba el shell con el tema de fábrica y el cambio de color llegaba segundos
+    después de verse. No vuelvas a poner esa espera: el extractor es otro proceso y no frena GTK.
+    Si aun así se nota el retraso, lo siguiente es la preelección del fondo en el modo arranque de
+    `wallpaper.sh` (publicar `current` antes de `esperar_pantalla`).
   - **La clave es un sello, y lleva dentro el mtime del PROPIO script.** Editar `acento-fondo.py`
     invalida la caché entera por construcción; sin eso, tocar los umbrales y seguir viendo los
     colores viejos sería un fallo mudo perfecto. La imagen se sella con tamaño + mtime, igual que la

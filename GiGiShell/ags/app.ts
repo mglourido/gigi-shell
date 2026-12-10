@@ -69,8 +69,8 @@ app.start({
     try { Gtk.Settings.get_default()?.set_property("gtk-cursor-blink", false) } catch (_) {}
     // Acento adaptativo ANTES de construir ventanas: con la caché en caliente (lo
     // normal) acertar cuesta un `stat` y un JSON, así que las ventanas nacen ya
-    // teñidas en vez de recibir el color a los 4 s. Con la caché en frío el
-    // extractor espera por su cuenta a que pase el arranque (ver `acento.ts`).
+    // teñidas. Con la caché en frío el extractor se lanza en cuanto se sabe el
+    // fondo, fuera del hilo de GTK (ver `acento.ts`).
     try { initAcentoAdaptativo() } catch (e) { console.error("[app] initAcentoAdaptativo failed:", e) }
     // Medición de la espera del fondo al arrancar (Ajustes > Wallpapers): solo construye algo si
     // está pendiente, y va antes que la barra porque mide cuándo el usuario ve la pantalla.
