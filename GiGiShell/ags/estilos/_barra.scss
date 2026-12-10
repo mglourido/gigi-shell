@@ -157,6 +157,14 @@
   }
 }
 
+// Aspecto de «enfocado» compartido por la pastilla del escritorio activo y el logo con su menú
+// abierto: el degradado de acento con el texto oscuro y un resplandor corto.
+@mixin pastilla-enfocada {
+  background: linear-gradient(135deg, acento-azul(), acento());
+  color: #11111b;
+  box-shadow: 0 1px 4px acento-azul(0.3);
+}
+
 .own-functions {
   & label {
     font-family: $font-icon;
@@ -183,9 +191,7 @@
     font-family: $font-icon;
 
     &.focused {
-      background: linear-gradient(135deg, acento-azul(), acento());
-      color: #11111b;
-      box-shadow: 0 1px 4px acento-azul(0.3);
+      @include pastilla-enfocada;
     }
 
     &.ws-hold-ready {
@@ -1004,7 +1010,7 @@ popover.tray-overflow-popover.closing > contents {
 
 // Misma geometría que `.Workspaces .ws-btn` (31 px medidos con grim, 4 px de margen superior,
 // radio 8), pero SIN fondo en reposo: solo se enciende con hover o clic, vía el genérico de
-// `.bar-pill-btn:hover .bar-pill` (`_ajustes-rapidos.scss`).
+// `.bar-pill-btn:hover .bar-pill` (`_ajustes-rapidos.scss`), o con el menú abierto (`.abierto`).
 .bar-pill.own-functions {
   background-color: transparent;
   border: none;
@@ -1014,6 +1020,15 @@ popover.tray-overflow-popover.closing > contents {
   min-height: 31px;
   margin: 4px 2px;
   padding: 0;
+
+  // Menú abierto: el mismo aspecto que el escritorio enfocado. El glifo hereda el texto oscuro.
+  &.abierto {
+    @include pastilla-enfocada;
+
+    label {
+      color: #11111b;
+    }
+  }
 }
 
 // Misma geometría y mismo lenguaje que la pastilla de Spotify (`.bar-spotify`): 36 px de alto (la

@@ -77,7 +77,8 @@ export default function Funciones() {
       onClicked={alternarMenuFunciones}
     >
       <box
-        cssClasses={["bar-pill", "own-functions"]}
+        cssClasses={functionsMenuVisible((abierto) =>
+          abierto ? ["bar-pill", "own-functions", "abierto"] : ["bar-pill", "own-functions"])}
         halign={Gtk.Align.CENTER}
         valign={Gtk.Align.CENTER}
       >
