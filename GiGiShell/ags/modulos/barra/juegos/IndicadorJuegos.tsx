@@ -198,13 +198,13 @@ export default function IndicadorJuegos({ visibilidad }: { visibilidad: ControlV
           <image
             gicon={entrada((actual) => actual.iconoGio)}
             visible={entrada((actual) => !!actual.iconoGio)}
-            pixelSize={18}
+            pixelSize={22}
             cssClasses={["game-tray-img"]}
           />
           <image
             iconName={entrada((actual) => actual.iconoGio ? "" : (actual.nombreIcono ?? ""))}
             visible={entrada((actual) => !actual.iconoGio && !!actual.nombreIcono)}
-            pixelSize={18}
+            pixelSize={22}
             cssClasses={["game-tray-img"]}
           />
           <label
@@ -222,7 +222,7 @@ export default function IndicadorJuegos({ visibilidad }: { visibilidad: ControlV
       cssClasses={["game-tray"]}
       visible={juegos((lista) => lista.length > 0)}
       valign={Gtk.Align.CENTER}
-      spacing={4}
+      spacing={0}
     >
       <box cssClasses={["game-tray-items"]} valign={Gtk.Align.CENTER} spacing={2}>
         {/* Indexado por dirección: sin `id`, un cambio de título de UN juego

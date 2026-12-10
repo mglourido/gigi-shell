@@ -387,23 +387,27 @@ window.ws-preview-window.background {
 /* Games tray — purple container to the right of the workspaces. Muestra un icono
    POR JUEGO: el icono real de la app (entrada .desktop / tema / steam_icon_<appid>),
    con el glifo de mando solo como último recurso. Se oculta entera (via `visible`)
-   cuando no hay ningún juego. */
+   cuando no hay ningún juego.
+   Misma geometría que `.ws-btn`: 31 px de alto (29 de contenido + 2 del borde), 4 px de
+   margen vertical y radio 8. Sin padding: el botón de cada juego llena toda la pastilla,
+   así que con un solo juego la pastilla ENTERA es el botón (antes 16 px laterales no
+   respondían al clic). Radio del botón = 8 - 1 del borde, para que encaje. */
 .game-tray {
   background: linear-gradient(135deg, acento(0.22), acento-azul(0.18));
   border: 1px solid acento(0.40);
   border-radius: 8px;
-  padding: 2px 8px;
+  padding: 0;
   margin: 4px 2px;
-  min-height: 26px;
+  min-height: 29px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
 
   .game-tray-icon {
     @extend %chrome-reset;
-    min-width: 24px;
-    min-height: 24px;
-    padding: 0 2px;
-    border-radius: 8px;
-    transition: all 160ms cubic-bezier(0.4, 0, 0.2, 1);
+    min-width: 34px;
+    min-height: 29px;
+    padding: 0;
+    border-radius: 7px;
+    transition: background 160ms cubic-bezier(0.4, 0, 0.2, 1);
 
     /* Icono real de la app: se deja a su color, solo se le da un poco de sombra. */
     image.game-tray-img {
@@ -414,15 +418,15 @@ window.ws-preview-window.background {
     /* Último recurso: la app no tiene icono resoluble. */
     label.game-tray-glyph {
       font-family: $font-icon;
-      font-size: 16px;
+      font-size: 20px;
       color: acento();
       text-shadow: 0 0 6px acento(0.5);
       transform: translateX(-2px);
     }
 
+    /* Solo fondo, como los workspaces: un `scale` sacaba el botón de la pastilla. */
     &:hover {
       background: acento(0.25);
-      transform: scale(1.08);
     }
   }
 }
