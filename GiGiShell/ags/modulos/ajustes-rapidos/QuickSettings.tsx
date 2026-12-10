@@ -3991,6 +3991,23 @@ function QsFooter() {
 
 
 // ── Bluetooth Menu ────────────────────────────────────────────────────────────
+// Una MAC con `:` o `-`. Constante de módulo: un literal dentro de la función se re-creaba en cada llamada.
+const REGEX_MAC = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i
+
+// Ordena por nombre en minúsculas calculado UNA vez por elemento (no dos `toLowerCase()` por
+// comparación). `conectadosPrimero` lee `connected` una sola vez, no dentro del comparador.
+function ordenarPorNombre(lista: any[], clave: (dev: any) => string, conectadosPrimero = false) {
+  const filas = lista.map((dev) => ({
+    dev,
+    conectado: conectadosPrimero && !!dev.connected,
+    clave: clave(dev).toLowerCase(),
+  }))
+  filas.sort((a, b) => a.conectado !== b.conectado
+    ? (a.conectado ? -1 : 1)
+    : a.clave.localeCompare(b.clave))
+  return filas.map((fila) => fila.dev)
+}
+
 function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   const bt = AstalBluetooth.get_default()
   const btPowered = createBinding(bt, "isPowered")
@@ -4023,11 +4040,17 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   //
   // Las suscripciones se rehacen en cada `update()` (altas nuevas) y se sueltan
   // las de los dispositivos que ya no están: sin eso, un escaneo largo en una
-  // zona concurrida deja cientos de handlers colgando de objetos muertos.
+  // zona concurrida deja cientos de handlers colgando de objetos muertos. Al SALIR
+  // de la vista (o perder el adaptador) se sueltan todas, `wireDevices([])`: fuera de
+  // ella `update()` no corre, así que los dispositivos dados de baja con el panel
+  // cerrado se quedaban retenidos, con sus handlers, hasta la siguiente entrada.
+  //
+  // `trusted` no está: ni la fila ni el orden lo usan, y reconstruir la lista por eso era trabajo
+  // perdido (al emparejar llega junto a `paired`/`connected`).
   const devSignals = new Map<any, number[]>()
   const DEV_PROPS = [
     "notify::alias", "notify::name", "notify::icon",
-    "notify::connected", "notify::paired", "notify::trusted",
+    "notify::connected", "notify::paired",
   ]
   const wireDevices = (lista: any[]) => {
     const vivos = new Set(lista)
@@ -4039,22 +4062,37 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
     for (const dev of lista) {
       if (devSignals.has(dev)) continue
       const ids: number[] = []
-      // El guard de `inBtView` va DENTRO del handler, no alrededor del connect:
-      // el mismo criterio que el resto de señales de esta vista — se sigue
-      // suscrito, pero con el QS cerrado o en otra pestaña no se reconstruye
-      // nada. Evaluarlo aquí lo congelaría al valor del momento del alta.
+      // El guard de `inBtView` va DENTRO de `programarUpdate`, no alrededor del connect:
+      // evaluarlo aquí lo congelaría al valor del momento del alta.
       for (const sig of DEV_PROPS) {
-        try { ids.push(dev.connect(sig, () => { if (inBtView()) update() })) } catch {}
+        try { ids.push(dev.connect(sig, programarUpdate)) } catch {}
       }
       devSignals.set(dev, ids)
     }
   }
 
   const update = () => {
+    // Un `update()` directo absorbe al pendiente: haría exactamente lo mismo.
+    if (updatePendiente !== null) { GLib.source_remove(updatePendiente); updatePendiente = null }
     if (volcandoCacheBt.get()) return
     const lista = bt.get_devices()
     wireDevices(lista)
     setDevices(lista)
+  }
+
+  // Cada `update()` es caro (array nuevo → los tres bloques recalculan y cada `<For>` reordena a
+  // todos sus hijos), y un solo cambio dispara varias señales a la vez: `notify::devices` y
+  // `device-added` por la misma alta, o `paired` + `connected` al emparejar. Las señales piden
+  // el refresco con esto y se atiende UNA vez en el siguiente idle; las acciones del usuario
+  // (entrar en la vista, encender el BT) llaman a `update()` directo, que quiere ser inmediato.
+  let updatePendiente: number | null = null
+  const programarUpdate = () => {
+    if (!inBtView() || updatePendiente !== null) return
+    updatePendiente = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      updatePendiente = null
+      if (inBtView()) update()
+      return GLib.SOURCE_REMOVE
+    })
   }
 
   // ── El discovery vive lo que dura la VISTA, no un contador ──────────────────
@@ -4131,6 +4169,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
     if (!supported) {
       stopScan()
       clearPowerOnTimer()
+      wireDevices([])
       setDevices([])
     } else if (inBtView()) {
       update()
@@ -4139,14 +4178,14 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   }
   // Al encender el BT dentro de la sección: refresco inmediato + escaneo activo.
   bt.connect("notify::is-powered", () => { if (inBtView()) { update(); autoScan() } })
-  bt.connect("notify::devices", () => { if (inBtView()) update() })
+  bt.connect("notify::devices", programarUpdate)
   bt.connect("notify::adapter", syncAdapter)
   bt.connect("adapter-added", syncAdapter)
   bt.connect("adapter-removed", syncAdapter)
-  bt.connect("device-added", () => { if (inBtView()) update() })
-  bt.connect("device-removed", () => { if (inBtView()) update() })
+  bt.connect("device-added", programarUpdate)
+  bt.connect("device-removed", programarUpdate)
 
-  const isMac = (str: string) => /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/i.test(str)
+  const isMac = (str: string) => REGEX_MAC.test(str)
   const hasRealName = (dev: any) => {
     if (dev.alias && !isMac(dev.alias)) return true;
     if (dev.name && !isMac(dev.name)) return true;
@@ -4163,36 +4202,29 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
     return "󰂯"
   }
 
-  const pairedBinding = createComputed(() => {
-    const arr = devices() || []
+  // Una sola pasada reparte los dispositivos en los tres bloques (antes eran tres `createComputed`
+  // que recorrían la lista entera, normalizaban la búsqueda cada uno y evaluaban `hasRealName`
+  // dos veces por dispositivo sin vincular). Los tres accessors de abajo cuelgan de ella.
+  const bloques = createComputed(() => {
     const query = search().trim().toLowerCase()
-    return arr.filter(d => (d.paired || d.connected) && matchesSearch(d, query)).sort((a, b) => {
-      if (a.connected !== b.connected) return a.connected ? -1 : 1;
-      const nameA = (a.alias || a.name || a.address || "").toLowerCase();
-      const nameB = (b.alias || b.name || b.address || "").toLowerCase();
-      return nameA.localeCompare(nameB);
-    })
+    const vinculados: any[] = []
+    const disponibles: any[] = []
+    const sinNombre: any[] = []
+    for (const d of devices() || []) {
+      if (!matchesSearch(d, query)) continue
+      if (d.paired || d.connected) vinculados.push(d)
+      else if (hasRealName(d)) disponibles.push(d)
+      else sinNombre.push(d)
+    }
+    return {
+      vinculados: ordenarPorNombre(vinculados, (d) => d.alias || d.name || d.address || "", true),
+      disponibles: ordenarPorNombre(disponibles, (d) => d.alias || d.name || ""),
+      sinNombre: ordenarPorNombre(sinNombre, (d) => d.address || ""),
+    }
   })
-
-  const availableBinding = createComputed(() => {
-    const arr = devices() || []
-    const query = search().trim().toLowerCase()
-    return arr.filter(d => !d.paired && !d.connected && hasRealName(d) && matchesSearch(d, query)).sort((a, b) => {
-      const nameA = (a.alias || a.name || "").toLowerCase();
-      const nameB = (b.alias || b.name || "").toLowerCase();
-      return nameA.localeCompare(nameB);
-    })
-  })
-
-  const unnamedBinding = createComputed(() => {
-    const arr = devices() || []
-    const query = search().trim().toLowerCase()
-    return arr.filter(d => !d.paired && !d.connected && !hasRealName(d) && matchesSearch(d, query)).sort((a, b) => {
-      const nameA = (a.address || "").toLowerCase();
-      const nameB = (b.address || "").toLowerCase();
-      return nameA.localeCompare(nameB);
-    })
-  })
+  const pairedBinding = bloques((b) => b.vinculados)
+  const availableBinding = bloques((b) => b.disponibles)
+  const unnamedBinding = bloques((b) => b.sinNombre)
 
   const renderDevice = (dev: any) => {
     const connectedBinding = createBinding(dev, "connected");
@@ -4245,7 +4277,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   // activo (mismo patrón que WiFi). autoScan() es idempotente y no
   // hace nada si el BT está apagado. Al salir, stopScan() lo suelta (el último en soltarlo lo corta).
   qsView.subscribe(() => {
-    if (qsView.get() !== "bluetooth") { stopScan(); clearPowerOnTimer(); return }
+    if (qsView.get() !== "bluetooth") { stopScan(); clearPowerOnTimer(); wireDevices([]); return }
     // Entrar en la vista es una acción del usuario: levanta la pausa tras un fallo del escaneo.
     rearmarDescubrimiento()
     update()
