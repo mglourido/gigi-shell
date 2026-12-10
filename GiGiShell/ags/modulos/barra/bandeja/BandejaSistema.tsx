@@ -25,7 +25,7 @@ export default function BandejaSistema({ visibilidad }: { visibilidad: ControlVi
         {(desbordamientoActivo) => desbordamientoActivo ? (
           <DesbordamientoBandeja elementos={elementos} visibilidad={visibilidad} />
         ) : (
-          <box spacing={0}>
+          <box cssClasses={["tray-capsula"]} spacing={2} valign={Gtk.Align.CENTER}>
             <For each={elementos}>
               {(elemento) => (
                 <BotonElementoBandeja elemento={elemento} visibilidad={visibilidad} />

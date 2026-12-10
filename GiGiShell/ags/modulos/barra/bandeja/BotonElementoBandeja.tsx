@@ -33,6 +33,10 @@ export default function BotonElementoBandeja({
   let limpiarLimites: (() => void) | null = null
   let grupoAccionesAplicado: Gio.ActionGroup | null | undefined
 
+  const pideAtencion = createBinding(elemento, "status")(
+    (estado) => estado === AstalTray.Status.NEEDS_ATTENTION,
+  )
+
   const autoCierre = panelAutoClose(() => boton?.get_popover()?.popdown(), 250)
 
   const aplicarGrupoAcciones = (destino: Gtk.MenuButton) => {
@@ -137,7 +141,18 @@ export default function BotonElementoBandeja({
           quedan ligadas al proveedor anterior. El popover conserva su superficie;
           GTK actualiza las filas y el tamaño al cambiar el modelo remoto. */}
       <Gtk.PopoverMenu menuModel={createBinding(elemento, "menuModel")} />
-      <image gicon={createBinding(elemento, "gicon")} pixelSize={20} />
+      <overlay>
+        <image gicon={createBinding(elemento, "gicon")} pixelSize={20} />
+        {/* Punto estático (nada de animación continua) cuando la app pide atención. */}
+        <box
+          $type="overlay"
+          cssClasses={["tray-atencion"]}
+          halign={Gtk.Align.END}
+          valign={Gtk.Align.START}
+          canTarget={false}
+          visible={pideAtencion}
+        />
+      </overlay>
     </menubutton>
   )
 }

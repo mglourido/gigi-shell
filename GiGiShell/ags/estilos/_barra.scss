@@ -821,6 +821,51 @@ popover.cpuram-popover {
   }
 }
 
+// Bandeja en línea (sin agrupar): UNA cápsula con todas las apps, con el fondo y la altura de los
+// escritorios, y un cuadrado redondeado de 26 px que solo se enciende en el icono tocado. Los
+// márgenes son fijos: no dependen de cuántas apps haya. El botón de desbordamiento y la rejilla de su
+// popover siguen usando el `.tray-item` suelto de arriba.
+.Bar .tray-capsula {
+  min-height: 31px;
+  margin: 4px 2px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background-color: $fondo-boton-barra;
+
+  .tray-item {
+    margin: 0;
+    min-width: 26px;
+    min-height: 26px;
+
+    > button {
+      min-width: 26px;
+      min-height: 26px;
+      padding: 0;
+      border-radius: 6px;
+      background-color: transparent;
+
+      &:hover,
+      &:checked {
+        background-color: $fondo-boton-barra-hover;
+      }
+
+      &:active {
+        background-color: $fondo-boton-barra-activo;
+      }
+    }
+  }
+}
+
+// App que pide atención (`AstalTray.Status.NEEDS_ATTENTION`): punto de acento en la esquina del
+// icono, con un aro del color de la barra para despegarlo de iconos claros.
+.tray-atencion {
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 50%;
+  background-color: acento();
+  box-shadow: 0 0 0 1.5px $bg-bar;
+}
+
 // ── Menú del tray: Gtk.PopoverMenu nativo, estilado como los .fn-menu ─────────
 // El segundo selector es el SUBMENÚ LATERAL de un menú en modo `NESTED` (el de USB): GTK lo crea
 // como otro `popover` hijo, sin la clase, y `> contents` no le llegaba — salía con el marco del tema.
