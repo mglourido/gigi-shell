@@ -7,6 +7,8 @@ import GLib from "gi://GLib"
 import { bytesPorSegundo, formatearVelocidad, sumarBytesInterfaces } from "../../servicios/red/velocidadRed"
 import { puntosAccesoVisibles, tipoSeguridad } from "./listaWifi"
 import FichaWifiQs from "./componentes/FichaWifiQs"
+import BarrasSenalWifi from "./componentes/BarrasSenalWifi"
+import { ssidsGuardados, perfilesConSeguridadPara } from "../../servicios/red/perfilesWifi"
 import { iniciarPreparacion, trasPreparacion } from "../../estado/relevoPaneles"
 import ProfileAvatar from "../ajustes/ProfileAvatar"
 import Interruptor from "../../componentes/Interruptor"
@@ -163,26 +165,6 @@ import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
 import FilaEthernetQs from "./componentes/FilaEthernetQs"
 import { observarEstadoEthernet, refrescarEstadoEthernet, type EstadoEthernet } from "../../servicios/red/estadoEthernet"
-
-const WIFI_SIGNAL_BARS = 4
-
-function activeWifiBars(strength: number) {
-  if (strength >= 80) return 4
-  if (strength >= 60) return 3
-  if (strength >= 35) return 2
-  if (strength >= 15) return 1
-  return 0
-}
-
-function wifiSignalBarClasses(strength: number) {
-  const active = activeWifiBars(strength)
-
-  return Array.from({ length: WIFI_SIGNAL_BARS }, (_, i) => {
-    const classes = ["qs-wifi-signal-bar", `bar-${i + 1}`]
-    if (i < active) classes.push("active")
-    return classes
-  })
-}
 
 function focusSearchAndType(entry: Gtk.Entry, char: string) {
   entry.text = entry.text + char
@@ -1116,10 +1098,11 @@ const sampleNetSpeed = () => {
     const now = Date.now()
     if (lastBytes.time > 0) {
       const segundos = (now - lastBytes.time) / 1000
-      setNetSpeed({
-        down: formatearVelocidad(bytesPorSegundo(lastBytes.down, total.bajada, segundos)),
-        up: formatearVelocidad(bytesPorSegundo(lastBytes.up, total.subida, segundos)),
-      })
+      const down = formatearVelocidad(bytesPorSegundo(lastBytes.down, total.bajada, segundos))
+      const up = formatearVelocidad(bytesPorSegundo(lastBytes.up, total.subida, segundos))
+      // Con la red en reposo el texto no cambia: sin emitir no se reevalúa el tile ni cada fila.
+      const actual = netSpeed.get()
+      if (actual.down !== down || actual.up !== up) setNetSpeed({ down, up })
     }
     lastBytes = { down: total.bajada, up: total.subida, time: now }
   } catch (error) {
@@ -1301,16 +1284,11 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
                 label={ETHERNET_GLYPH}
                 visible={netTile((t) => t.icon === ETHERNET_GLYPH)}
               />
-              <box
+              <BarrasSenalWifi
                 cssClasses={["qs-tile-icon", "qs-tile-wifi-signal"]}
-                spacing={1}
-                valign={Gtk.Align.CENTER}
                 visible={netTile((t) => t.icon !== ETHERNET_GLYPH)}
-              >
-                <For each={estadoWifi((s) => wifiSignalBarClasses(s.intensidad))}>
-                  {(classes) => <box cssClasses={classes} valign={Gtk.Align.END} />}
-                </For>
-              </box>
+                intensidad={createComputed([estadoWifi], (s) => s.intensidad)}
+              />
             </box>
           }
           label={netTile((t) => t.label)}
@@ -4390,6 +4368,12 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
 
 // ── WiFi Menu ─────────────────────────────────────────────────────────────────
 
+// Hueco que la fila deja a la derecha para el botón «i», que se superpone dentro de ella: su ancho
+// REAL (`min-width` + relleno de `.qs-icon-btn`: medido 32 px, el `min-width` no incluye el relleno)
+// y 4 px de margen. Si ese botón cambia de medidas, cambia este número; la ficha NO depende de él
+// (comparte columna con la fila, así que mide siempre lo mismo), solo el texto de la fila.
+const ANCHO_RESERVA_INFO_WIFI = 36
+
 function QsWifiMenu({ onBack }: { onBack: () => void }) {
   const network = AstalNetwork.get_default()
   const wifi = network.wifi
@@ -4459,40 +4443,17 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
   let conexionWifiEnCurso = false
   let revisionIntentoWifi = 0
 
-  const perfilesWifi = async () => {
-    const salida = await execAsync(["nmcli", "-t", "-f", "UUID,TYPE", "connection", "show"])
-    return salida.split(/\r?\n/)
-      .map((linea) => linea.split(":"))
-      .filter((partes) => partes.length >= 2 && partes[0] && partes[1] === "802-11-wireless")
-      .map((partes) => partes[0])
-  }
-  const valorNmcli = (valor: string) => valor.replace(/\r?\n$/, "").replace(/\\([:\\])/g, "$1")
-  const propiedadPerfilWifi = async (uuid: string, propiedad: string) =>
-    valorNmcli(await execAsync(["nmcli", "-g", propiedad, "connection", "show", "uuid", uuid]))
-  const perfilesWifiConSeguridadPara = async (ssid: string, seguridades: string[]) => {
-    const perfiles = await perfilesWifi()
-    const coincidentes = await Promise.all(perfiles.map(async (uuid) => {
-      const [ssidPerfil, tipoSeguridad] = await Promise.all([
-        propiedadPerfilWifi(uuid, "802-11-wireless.ssid"),
-        propiedadPerfilWifi(uuid, "802-11-wireless-security.key-mgmt"),
-      ])
-      return ssidPerfil === ssid && seguridades.includes(tipoSeguridad) ? uuid : null
-    }))
-    return coincidentes.filter((uuid): uuid is string => uuid !== null)
-  }
-  let revisionListaGuardadas = 0
+  // Lectura síncrona del cliente libnm (`servicios/red/perfilesWifi.ts`): no lanza procesos. Solo
+  // publica si la lista cambió; un array nuevo con el mismo contenido repintaba todas las filas.
   const updateSaved = () => {
-    const revision = ++revisionListaGuardadas
-    perfilesWifi()
-      .then((perfiles) => Promise.all(perfiles.map((uuid) => propiedadPerfilWifi(uuid, "802-11-wireless.ssid"))))
-      .then((ssids) => {
-        if (revision === revisionListaGuardadas) {
-          setSavedSsids([...new Set(ssids.filter(Boolean))])
-        }
-      })
-      .catch(() => { })
+    try {
+      const nuevos = ssidsGuardados()
+      const actuales = savedSsids.get()
+      if (nuevos.length !== actuales.length || nuevos.some((ssid, i) => ssid !== actuales[i])) setSavedSsids(nuevos)
+    } catch (error) {
+      console.warn("No se pudo leer la lista de redes guardadas:", error)
+    }
   }
-  savedSsids.subscribe(() => setWifiState({ ...wifiState() }))
 
   // Solo procesamos señales de red mientras la vista WiFi está visible. Con QS
   // cerrado (qsView vuelve a "main") o en otra pestaña las ignoramos: antes cada
@@ -4553,11 +4514,11 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
   // usamos `device wifi connect` para estas redes: ese comando intenta la ruta
   // PSK y puede terminar mostrando un formulario de contraseña que no aplica.
   const perfilesEmpresarialesPara = (ssid: string) =>
-    perfilesWifiConSeguridadPara(ssid, ["wpa-eap", "wpa-eap-suite-b-192"])
+    perfilesConSeguridadPara(ssid, ["wpa-eap", "wpa-eap-suite-b-192"])
 
   const conectarPerfilEmpresarial = async (ssid: string, revision: number): Promise<"connected" | "missing" | "ambiguous" | "failed" | "cancelled"> => {
     try {
-      const perfiles = await perfilesEmpresarialesPara(ssid)
+      const perfiles = perfilesEmpresarialesPara(ssid)
       if (!operacionWifiVigente(revision)) return "cancelled"
       if (perfiles.length !== 1) {
         if (perfiles.length === 0) {
@@ -4858,35 +4819,34 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
               // nació con el AP recién visto— aunque la red siguiera conectada.
               // La fila conectada lee la MISMA fuente que el tile
               // (`estadoWifi`, libnm directo); el resto, su propio AP.
-              const barrasFila = createComputed(
+              const intensidadFila = createComputed(
                 [wifiState, estadoWifi, createBinding(ap, "strength")],
-                (s, estado, intensidad) => wifiSignalBarClasses(
-                  s.ssid === ap.ssid && estado.conectada ? estado.intensidad : (intensidad ?? 0)),
+                (s, estado, intensidad) => s.ssid === ap.ssid && estado.conectada ? estado.intensidad : (intensidad ?? 0),
               )
 
               // Conectando / velocidad / portal / «WPA2 · Guardada». Depende de `wifiState` (conexión y
               // lista de guardadas) y de `netSpeed`: leer uno con `.get()` dejaba la fila vieja hasta
               // que el otro emitiera.
-              const subtituloFila = createComputed([wifiState, netSpeed], (s, ns) => {
+              const subtituloFila = createComputed([wifiState, netSpeed, savedSsids], (s, ns, guardadas) => {
                 if (s.connecting === ap.ssid) return "Conectando..."
                 if (s.ssid === ap.ssid) {
                   if (network.connectivity === AstalNetwork.Connectivity.PORTAL) return "󰀦 Autenticación necesaria"
                   return `󰇚${ns.down} 󰕒${ns.up}`
                 }
-                return isSecure && savedSsids.get().includes(ap.ssid) ? `${secType} · Guardada` : secType
+                return isSecure && guardadas.includes(ap.ssid) ? `${secType} · Guardada` : secType
               })
 
               const alternarFicha = () => setInfoSsid(infoSsid() === ap.ssid ? null : ap.ssid)
 
               return (
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
-                  <box spacing={4}>
+                  <overlay>
                   <button
                     hexpand
-                    cssClasses={createComputed([wifiState, infoSsid], (s, fichaAbierta) => {
+                    cssClasses={createComputed([wifiState, infoSsid, savedSsids], (s, fichaAbierta, guardadas) => {
                     const active = s.ssid === ap.ssid
                     const isPortal = active && network.connectivity === AstalNetwork.Connectivity.PORTAL
-                    const isKnown = !active && savedSsids.get().includes(ap.ssid) && isSecure
+                    const isKnown = !active && guardadas.includes(ap.ssid) && isSecure
                     // `abierta`: con la ficha desplegada debajo, la fila pierde las esquinas de abajo para fundirse con ella.
                     return ["qs-wifi-item", active ? "active" : "", isPortal ? "portal" : "", isKnown ? "known" : "", fichaAbierta === ap.ssid ? "abierta" : ""].filter(Boolean)
                   })}
@@ -4960,18 +4920,14 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                     button={Gdk.BUTTON_SECONDARY}
                     onPressed={alternarFicha}
                   />
-                  <box spacing={8}>
+                  <box spacing={8} marginEnd={ANCHO_RESERVA_INFO_WIFI}>
                     <QsRowLabel
                       icon={
-                        <box cssClasses={["qs-wifi-icon", "qs-wifi-signal"]} spacing={1} valign={Gtk.Align.CENTER}>
-                          <For each={barrasFila}>
-                            {(classes) => <box cssClasses={classes} valign={Gtk.Align.END} />}
-                          </For>
-                        </box>
+                        <BarrasSenalWifi cssClasses={["qs-wifi-icon", "qs-wifi-signal"]} intensidad={intensidadFila} />
                       }
                       title={ap.ssid}
                       subtitle={
-                        <label label={subtituloFila} halign={Gtk.Align.START} cssClasses={["qs-wifi-sec"]} />
+                        <TextoAcotadoQs label={subtituloFila} cssClasses={["qs-wifi-sec"]} />
                       }
                     />
                     <label
@@ -4996,11 +4952,14 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                   </box>
                 </button>
                 <button
+                  $type="overlay"
+                  halign={Gtk.Align.END}
                   valign={Gtk.Align.CENTER}
+                  marginEnd={4}
                   cssClasses={infoSsid((i) => i === ap.ssid ? ["qs-icon-btn", "qs-wifi-info-btn", "active"] : ["qs-icon-btn", "qs-wifi-info-btn"])}
                   onClicked={alternarFicha}
                 ><label label="󰋽" /></button>
-                </box>
+                </overlay>
                 <revealer
                   revealChild={infoSsid((s) => s === ap.ssid)}
                   transitionType={Gtk.RevealerTransitionType.SLIDE_DOWN}
