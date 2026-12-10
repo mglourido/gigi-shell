@@ -1,10 +1,9 @@
 // Barra de pestañas de Orion (Inicio/Apps/Flujos/…) con un indicador
-// deslizante que se anima entre botones usando `Gtk.Overlay` + transform CSS
-// en vez de reconstruirse — el mismo patrón de "medir, luego animar por
-// transform" que usa la entrada de `Orion.tsx`.
+// deslizante que se anima entre botones usando `Gtk.Overlay`: su posición y su
+// ancho los pone `get-child-position`, y el movimiento es un tick callback que
+// interpola esos dos bordes por tiempo transcurrido.
 
 import { Gtk } from "ags/gtk4"
-import { createState } from "ags"
 import GLib from "gi://GLib"
 import { activeSection, setSection, type SectionId } from "../../state"
 
@@ -41,25 +40,22 @@ export default function SectionIndex() {
   scroll.add_controller(controladorScroll)
 
   const DURACION_MOVIMIENTO_MS = 260
-  const PREPARACION_MOVIMIENTO_MS = 32
-  let temporizadorPreparacion: number | null = null
-  let temporizadorFin: number | null = null
-  let secuenciaAnimacion = 0
+  // El borde que va delante arranca antes que el de atrás: el indicador se
+  // estira hacia el destino y se recoge al llegar.
+  const RETRASO_BORDE_TRASERO = 0.18
+  let idFrameMovimiento: number | null = null
   let posicionActual = 0
   let posicionYActual = 0
   let anchoActual = 0
   let altoActual = 0
   let geometriaDisponible = false
-  const [cssIndicador, establecerCssIndicador] = createState(".section-index-indicator {}")
 
   // La fila conserva el layout natural. El indicador se asigna mediante el
   // mecanismo nativo del Overlay y su movimiento se pinta con transform.
   const fila = new Gtk.Box({ cssClasses: ["section-index-row"], spacing: 2 })
   const capa = new Gtk.Overlay()
   capa.set_child(fila)
-  const indicador = (
-    <box cssClasses={["section-index-indicator"]} css={cssIndicador} />
-  ) as unknown as Gtk.Widget
+  const indicador = new Gtk.Box({ cssClasses: ["section-index-indicator"] })
   indicador.set_can_target(false)
   capa.add_overlay(indicador)
   capa.set_clip_overlay(indicador, true)
@@ -117,14 +113,9 @@ export default function SectionIndex() {
   }
 
   function detenerAnimacion() {
-    if (temporizadorPreparacion !== null) {
-      GLib.source_remove(temporizadorPreparacion)
-      temporizadorPreparacion = null
-    }
-    if (temporizadorFin !== null) {
-      GLib.source_remove(temporizadorFin)
-      temporizadorFin = null
-    }
+    if (idFrameMovimiento === null) return
+    root.remove_tick_callback(idFrameMovimiento)
+    idFrameMovimiento = null
   }
 
   function aplicarGeometria(x: number, y: number, ancho: number, alto: number) {
@@ -135,15 +126,10 @@ export default function SectionIndex() {
     capa.queue_allocate()
   }
 
-  function dejarIndicadorQuieto() {
-    establecerCssIndicador(".section-index-indicator { transform: none; }")
-  }
-
   function colocarSinAnimar(geometria: { x: number; y: number; ancho: number; alto: number }) {
     detenerAnimacion()
     indicador.opacity = 1
     aplicarGeometria(geometria.x, geometria.y, geometria.ancho, geometria.alto)
-    dejarIndicadorQuieto()
   }
 
   // `compute_bounds()` falla mientras la fila no está asignada, y eso pasa de
@@ -196,56 +182,40 @@ export default function SectionIndex() {
     }
   }
 
-  function animarIndicador(
-    xAnterior: number,
-    anchoAnterior: number,
-    geometria: { x: number; y: number; ancho: number; alto: number },
-  ) {
+  const suavizar = (t: number) => 1 - Math.pow(1 - t, 4)
+
+  // Antes era una animación CSS `translateX() scaleX()` con `transform-origin`
+  // a la derecha al ir hacia la izquierda: escalar desde el borde derecho solo
+  // cuadra si los dos botones miden lo mismo, así que entre «Aplicaciones» y
+  // «Temas» el indicador arrancaba desplazado ~40 px y parecía salir de un
+  // extremo. Además recargaba un CssProvider con un `@keyframes` nuevo por
+  // cambio y esperaba 32 ms antes de moverse. Interpolar los dos bordes de la
+  // asignación es exacto con cualquier ancho y no toca el CSS.
+  function animarIndicador(geometria: { x: number; y: number; ancho: number; alto: number }) {
     detenerAnimacion()
-    const desplazamiento = xAnterior - geometria.x
-    const escalaInicial = Math.max(0.35, anchoAnterior / Math.max(1, geometria.ancho))
-    const origen = desplazamiento < 0 ? "left center" : "right center"
-    const nombre = `indice-movil-${++secuenciaAnimacion}`
-    const transformacionInicial = `translateX(${desplazamiento.toFixed(2)}px) scaleX(${escalaInicial.toFixed(4)})`
-
-    // Igual que la entrada de Orion: primero GTK asigna el widget en el destino
-    // mientras el transform lo mantiene visualmente en el origen.
-    establecerCssIndicador(`
-      .section-index-indicator {
-        transform-origin: ${origen};
-        transform: ${transformacionInicial};
-      }
-    `)
-    aplicarGeometria(geometria.x, geometria.y, geometria.ancho, geometria.alto)
-
-    temporizadorPreparacion = GLib.timeout_add(
-      GLib.PRIORITY_DEFAULT,
-      PREPARACION_MOVIMIENTO_MS,
-      () => {
-        establecerCssIndicador(`
-          @keyframes ${nombre} {
-            from { transform: ${transformacionInicial}; }
-            58% { transform: translateX(${(desplazamiento * 0.22).toFixed(2)}px) scaleX(1.06); }
-            to { transform: translateX(0) scaleX(1); }
-          }
-          .section-index-indicator {
-            transform-origin: ${origen};
-            animation: ${nombre} ${DURACION_MOVIMIENTO_MS}ms cubic-bezier(0.22, 1, 0.36, 1);
-          }
-        `)
-        temporizadorPreparacion = null
-        temporizadorFin = GLib.timeout_add(
-          GLib.PRIORITY_DEFAULT,
-          DURACION_MOVIMIENTO_MS + 32,
-          () => {
-            dejarIndicadorQuieto()
-            temporizadorFin = null
-            return GLib.SOURCE_REMOVE
-          },
-        )
-        return GLib.SOURCE_REMOVE
-      },
-    )
+    // Parte de donde se VE el indicador ahora (a mitad de un movimiento, si lo
+    // hay), no del destino anterior: así encadenar clics no da saltos.
+    const izquierdaInicial = posicionActual
+    const derechaInicial = posicionActual + anchoActual
+    const izquierdaFinal = geometria.x
+    const derechaFinal = geometria.x + geometria.ancho
+    const haciaDerecha = izquierdaFinal >= izquierdaInicial
+    // El inicio se toma en el primer frame, no al pulsar: si el cambio de
+    // sección bloquea el bucle un momento, la animación no llega ya avanzada.
+    let inicio = -1
+    idFrameMovimiento = root.add_tick_callback((_widget, reloj) => {
+      const ahora = reloj.get_frame_time()
+      if (inicio < 0) inicio = ahora
+      const t = Math.min(1, (ahora - inicio) / (DURACION_MOVIMIENTO_MS * 1000))
+      const delante = suavizar(t)
+      const detras = suavizar(Math.max(0, (t - RETRASO_BORDE_TRASERO) / (1 - RETRASO_BORDE_TRASERO)))
+      const izquierda = izquierdaInicial + (izquierdaFinal - izquierdaInicial) * (haciaDerecha ? detras : delante)
+      const derecha = derechaInicial + (derechaFinal - derechaInicial) * (haciaDerecha ? delante : detras)
+      aplicarGeometria(izquierda, geometria.y, derecha - izquierda, geometria.alto)
+      if (t < 1) return GLib.SOURCE_CONTINUE
+      idFrameMovimiento = null
+      return GLib.SOURCE_REMOVE
+    })
   }
 
   function moverIndicador(section: SectionId, animar: boolean) {
@@ -272,9 +242,7 @@ export default function SectionIndex() {
       return
     }
 
-    const xInicial = posicionActual
-    const anchoInicial = anchoActual
-    animarIndicador(xInicial, anchoInicial, geometria)
+    animarIndicador(geometria)
   }
 
   // Cada apertura de Orion vuelve a mapear este widget (la ventana alterna

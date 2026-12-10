@@ -128,6 +128,17 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     oculto — `preparePanelOpen()` corre ANTES de volver a mostrar la ventana, así que el `subscribe`
     de `activeSection` llegaba con el widget desmapeado y animaba sobre una medida no fiable,
     dejando el fondo bajo el botón anterior.
+  - **El deslizamiento interpola los DOS bordes de la asignación** (tick callback por tiempo
+    transcurrido, desde donde se ve el indicador en ese momento), **no un `transform` CSS.** Antes
+    era `translateX() scaleX()` con `transform-origin` a la derecha al ir hacia la izquierda, y
+    escalar desde el borde derecho solo cuadra si los dos botones miden igual: de «Temas» a
+    «Aplicaciones» el indicador arrancaba ~40 px fuera de sitio y parecía salir de un extremo.
+    Encima recargaba un `CssProvider` con un `@keyframes` nuevo por cambio y esperaba 32 ms.
+  - **Temas no rehace su rejilla en cada `map`**: lo hacía siempre (41 botones y sus miniaturas
+    releídas del disco) en el mismo frame en que arranca el indicador, y eso eran los tirones al
+    entrar. Ahora solo si cambia `firmaRejilla()` (config, ficheros, franja vigente, modo edición)
+    o si la carpeta avisó estando oculta; si no, basta `syncHighlight()`. Lo que cambie lo que
+    pinta la rejilla tiene que entrar en esa firma, o no se verá hasta el siguiente cambio.
 
   **La franja de Inicio (`components/sections/home/franjaInicio.tsx`) va en dos pisos**, fuera del
   viewport como las métricas: arriba **Sonando** y **Jugando ahora** (tarjetas separadas, el piso solo

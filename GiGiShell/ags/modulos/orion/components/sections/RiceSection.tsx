@@ -154,8 +154,28 @@ export function RiceSection() {
   // añadido mientras se generaban), y deben descartarse.
   let generation = 0
 
+  // Lo que pinta la rejilla, salvo el resaltado (eso es `syncHighlight`). Entrar
+  // en la sección la reconstruía SIEMPRE —41 botones y otras tantas miniaturas
+  // releídas del disco— en el mismo frame en que arranca el indicador del
+  // índice, y por eso el cambio a Temas daba tirones. Ahora el `map` solo la
+  // rehace si esta firma cambió (config, ficheros, franja vigente, modo
+  // edición) o si la carpeta avisó de algo mientras no se veía.
+  const firmaRejilla = () => {
+    const vigente = franjaActual(wallpapersConfig.get(), ahoraFranjas.get())
+    return JSON.stringify([
+      modoEdicion,
+      vigente?.nombre ?? null,
+      entidadesAhora().map(e => [claveDe(e), e.activo,
+        e.tipo === "grupo" ? [e.grupo.nombre, e.portada, variantesDe(e.grupo).length] : null]),
+    ])
+  }
+  let firmaConstruida = ""
+  let carpetaCambiada = false
+
   const reconstruirRejilla = () => {
     const mine = ++generation
+    firmaConstruida = firmaRejilla()
+    carpetaCambiada = false
     btnByKey.clear()
     viewportByPath.clear()
     flow.remove_all()
@@ -297,7 +317,11 @@ export function RiceSection() {
     // perpetuo para refrescar una etiqueta que nadie mira).
     if (!soltarReloj) soltarReloj = adquirirRelojFranjas()
     if (loaded) {
-      if (vista.v === "rejilla") reconstruirRejilla()
+      if (vista.v === "rejilla") {
+        if (carpetaCambiada || firmaRejilla() !== firmaConstruida) reconstruirRejilla()
+        // Las suscripciones al fondo puesto se ignoran con la sección oculta.
+        else syncHighlight()
+      }
       return
     }
     loaded = true
@@ -332,9 +356,12 @@ export function RiceSection() {
   const dir = Gio.File.new_for_path(WALLPAPER_DIR)
   const dirMonitor = dir.monitor_directory(Gio.FileMonitorFlags.NONE, null)
   dirMonitor.connect("changed", () => {
-    // Sin la sección a la vista no se rebota ni se reconstruye: el `map` rehace
-    // la rejilla (y genera las miniaturas nuevas) cuando se vuelva a ella.
-    if (!loaded || vista.v !== "rejilla" || !root.get_mapped()) return
+    // Sin la sección a la vista no se rebota ni se reconstruye: se apunta y el
+    // `map` rehace la rejilla (y genera las miniaturas nuevas) al volver a ella.
+    // El aviso cuenta aunque la firma no cambie: un fondo sobrescrito con el
+    // mismo nombre necesita miniatura nueva.
+    if (!loaded) return
+    if (vista.v !== "rejilla" || !root.get_mapped()) { carpetaCambiada = true; return }
     if (debounce) GLib.source_remove(debounce)
     debounce = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 800, () => {
       debounce = 0
