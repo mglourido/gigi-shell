@@ -5,7 +5,8 @@ import { createBinding } from "ags"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import { bytesPorSegundo, formatearVelocidad, sumarBytesInterfaces } from "../../servicios/red/velocidadRed"
-import { puntosAccesoVisibles } from "./listaWifi"
+import { puntosAccesoVisibles, tipoSeguridad } from "./listaWifi"
+import FichaWifiQs from "./componentes/FichaWifiQs"
 import { iniciarPreparacion, trasPreparacion } from "../../estado/relevoPaneles"
 import ProfileAvatar from "../ajustes/ProfileAvatar"
 import Interruptor from "../../componentes/Interruptor"
@@ -889,13 +890,6 @@ function endpointLabel(e: AstalWp.Endpoint): { titulo: string; subtitulo: string
     perfil: prop("device.profile.description"),
     nombre: e.name,
   })
-}
-
-const getBand = (freq: number) => {
-  if (freq >= 5900) return "6GHz"
-  if (freq >= 4900) return "5GHz"
-  if (freq > 0) return "2.4GHz"
-  return "—"
 }
 
 /** Create a Gtk.Scale (0..1) that stays in sync with a reactive value. */
@@ -4465,13 +4459,6 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
   let conexionWifiEnCurso = false
   let revisionIntentoWifi = 0
 
-  const getBand = (freq: number) => {
-    if (freq >= 5900) return "6GHz"
-    if (freq >= 4900) return "5GHz"
-    if (freq > 0) return "2.4GHz"
-    return "—"
-  }
-
   const perfilesWifi = async () => {
     const salida = await execAsync(["nmcli", "-t", "-f", "UUID,TYPE", "connection", "show"])
     return salida.split(/\r?\n/)
@@ -4862,11 +4849,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
             {(ap: any) => {
               const isSecure = ap.flags > 0 || ap.wpaFlags > 0 || ap.rsnFlags > 0
 
-              let secType = "Abierta · Portal Cautivo"
-              if (ap.rsnFlags > 0 && ap.wpaFlags > 0) secType = "WPA/WPA2"
-              else if (ap.rsnFlags > 0) secType = "WPA2"
-              else if (ap.wpaFlags > 0) secType = "WPA"
-              else if (ap.flags > 0) secType = "WEP"
+              const secType = tipoSeguridad(ap.flags, ap.wpaFlags, ap.rsnFlags)
 
               // Barras de señal REACTIVAS. Antes eran `each={() => …ap.strength}`:
               // una función suelta no es un accessor, `For` la evalúa una vez y
@@ -4881,14 +4864,31 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                   s.ssid === ap.ssid && estado.conectada ? estado.intensidad : (intensidad ?? 0)),
               )
 
+              // Conectando / velocidad / portal / «WPA2 · Guardada». Depende de `wifiState` (conexión y
+              // lista de guardadas) y de `netSpeed`: leer uno con `.get()` dejaba la fila vieja hasta
+              // que el otro emitiera.
+              const subtituloFila = createComputed([wifiState, netSpeed], (s, ns) => {
+                if (s.connecting === ap.ssid) return "Conectando..."
+                if (s.ssid === ap.ssid) {
+                  if (network.connectivity === AstalNetwork.Connectivity.PORTAL) return "󰀦 Autenticación necesaria"
+                  return `󰇚${ns.down} 󰕒${ns.up}`
+                }
+                return isSecure && savedSsids.get().includes(ap.ssid) ? `${secType} · Guardada` : secType
+              })
+
+              const alternarFicha = () => setInfoSsid(infoSsid() === ap.ssid ? null : ap.ssid)
+
               return (
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
+                  <box spacing={4}>
                   <button
-                    cssClasses={wifiState((s) => {
+                    hexpand
+                    cssClasses={createComputed([wifiState, infoSsid], (s, fichaAbierta) => {
                     const active = s.ssid === ap.ssid
                     const isPortal = active && network.connectivity === AstalNetwork.Connectivity.PORTAL
                     const isKnown = !active && savedSsids.get().includes(ap.ssid) && isSecure
-                    return ["qs-wifi-item", active ? "active" : "", isPortal ? "portal" : "", isKnown ? "known" : ""].filter(Boolean)
+                    // `abierta`: con la ficha desplegada debajo, la fila pierde las esquinas de abajo para fundirse con ella.
+                    return ["qs-wifi-item", active ? "active" : "", isPortal ? "portal" : "", isKnown ? "known" : "", fichaAbierta === ap.ssid ? "abierta" : ""].filter(Boolean)
                   })}
                   onClicked={() => {
                     if (wifiState().ssid === ap.ssid) {
@@ -4958,7 +4958,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                 >
                   <Gtk.GestureClick
                     button={Gdk.BUTTON_SECONDARY}
-                    onPressed={() => setInfoSsid(infoSsid() === ap.ssid ? null : ap.ssid)}
+                    onPressed={alternarFicha}
                   />
                   <box spacing={8}>
                     <QsRowLabel
@@ -4971,17 +4971,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                       }
                       title={ap.ssid}
                       subtitle={
-                        <label label={netSpeed((ns) => {
-                          const s = wifiState.get()
-                          if (s.connecting === ap.ssid) return "Conectando..."
-                          if (s.ssid === ap.ssid) {
-                            if (network.connectivity === AstalNetwork.Connectivity.PORTAL) {
-                              return "󰀦 Autenticación necesaria"
-                            }
-                            return `󰇚${ns.down} 󰕒${ns.up}`
-                          }
-                          return secType
-                        })} halign={Gtk.Align.START} cssClasses={["qs-wifi-sec"]} />
+                        <label label={subtituloFila} halign={Gtk.Align.START} cssClasses={["qs-wifi-sec"]} />
                       }
                     />
                     <label
@@ -5005,29 +4995,18 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                     />
                   </box>
                 </button>
+                <button
+                  valign={Gtk.Align.CENTER}
+                  cssClasses={infoSsid((i) => i === ap.ssid ? ["qs-icon-btn", "qs-wifi-info-btn", "active"] : ["qs-icon-btn", "qs-wifi-info-btn"])}
+                  onClicked={alternarFicha}
+                ><label label="󰋽" /></button>
+                </box>
                 <revealer
                   revealChild={infoSsid((s) => s === ap.ssid)}
                   transitionType={Gtk.RevealerTransitionType.SLIDE_DOWN}
                   transitionDuration={200}
                 >
-                  <box cssClasses={["qs-wifi-info-section"]} orientation={Gtk.Orientation.VERTICAL} spacing={4}>
-                    <box spacing={8}>
-                      <label cssClasses={["qs-wifi-info-label"]} label="Banda:" />
-                      <label cssClasses={["qs-wifi-info-value"]} label={getBand(ap.frequency)} />
-                      <label cssClasses={["qs-wifi-info-sep"]} label="•" />
-                      <label cssClasses={["qs-wifi-info-label"]} label="Frecuencia:" />
-                      <label cssClasses={["qs-wifi-info-value"]} label={`${ap.frequency} MHz`} />
-                    </box>
-                    <box spacing={8}>
-                      <label cssClasses={["qs-wifi-info-label"]} label="Señal:" />
-                      <label cssClasses={["qs-wifi-info-value"]} label={`${ap.strength}%`} />
-                      <label cssClasses={["qs-wifi-info-sep"]} label="•" />
-                      <label cssClasses={["qs-wifi-info-label"]} label="Seguridad:" />
-                      {/* Con ellipsis: sin ella el tipo («Abierta · Portal Cautivo») fijaba el ancho mínimo de
-                          toda la lista y recortaba las entradas por la derecha. */}
-                      <TextoAcotadoQs cssClasses={["qs-wifi-info-value"]} label={secType} />
-                    </box>
-                  </box>
+                  <FichaWifiQs ap={ap} seguridad={secType} />
                 </revealer>
               </box>
             )

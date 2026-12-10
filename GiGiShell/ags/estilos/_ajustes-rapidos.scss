@@ -1357,7 +1357,7 @@ popover.titulo-barra {
     label { color: acento(); }
   }
 
-  &.scanning label { color: #a78bfa; }
+  &.scanning label { color: acento(); }
 }
 
 // Botón de ajustes del pie: en reposo conserva el aspecto de `.qs-icon-btn`; solo el hover toma el
@@ -1488,6 +1488,11 @@ button.qs-user-settings-btn {
     background: fondo-qs-opaco(rgba(255, 255, 255, 0.06));
   }
 
+  &.abierta {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
   &.active {
     background: acento-cian-sobre($qs-bg-opaco, 0.12);
     border-color: acento-cian(0.35);
@@ -1506,31 +1511,34 @@ button.qs-user-settings-btn {
     }
   }
 
+  // Portal cautivo: es un aviso, así que el ámbar de la paleta (`$orange`, el mismo de los avisos
+  // del shell) y sin halo exterior: se cortaba contra el borde del panel, como el del tile activo.
   &.portal {
-    background: fondo-qs-opaco(rgba(255, 123, 0, 0.15));
-    border-color: rgba(255, 123, 0, 0.4);
-    box-shadow: 0 0 15px rgba(255, 123, 0, 0.1);
+    background: fondo-qs-opaco(rgba($orange, 0.14));
+    border-color: rgba($orange, 0.4);
 
     .qs-wifi-signal-bar.active {
       background-color: $orange;
     }
 
-    .qs-wifi-name {
-      color: #ffca99;
+    .qs-wifi-name,
+    .qs-wifi-sec {
+      color: $orange;
     }
 
     .qs-wifi-sec {
-      color: #ffca99;
       font-weight: 700;
     }
   }
 
+  // Red guardada: el azul secundario del shell, como la fila de audio activa. Antes era el rosa
+  // `$red`, que en el resto del panel significa error o «cámara en uso» y no «ya la conozco».
   &.known {
-    background: fondo-qs-opaco(rgba(245, 50, 105, 0.03));
-    border-color: rgba(245, 50, 105, 0.1);
+    background: acento-azul-sobre($qs-bg-opaco, 0.07);
+    border-color: acento-azul(0.22);
 
     .qs-wifi-signal-bar.active {
-      background-color: rgba(245, 50, 105, 0.62);
+      background-color: acento-azul(0.7);
     }
 
     .qs-wifi-name {
@@ -1558,16 +1566,18 @@ button.qs-user-settings-btn {
     &.bar-4 { min-height: 13px; }
   }
 
+  // Nombre y subtítulo, a la medida de las filas de audio (`.qs-audio-name` / `.qs-audio-sub`):
+  // Wi-Fi, Bluetooth y Ethernet comparten `QsRowLabel`, así que las tres quedan igual.
   .qs-wifi-name {
-    font-size: 11px;
-    font-weight: 600;
-    color: rgba(230, 225, 255, 0.92);
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.75);
     margin: 0;
   }
 
   .qs-wifi-sec {
-    font-size: 9px;
-    color: rgba(200, 190, 255, 0.55);
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.45);
     margin: 0;
   }
 
@@ -1581,7 +1591,7 @@ button.qs-user-settings-btn {
 
 
   .qs-wifi-portal-icon {
-    color: #ff7b00;
+    color: $orange;
     font-size: 14px;
   }
 
@@ -1625,39 +1635,52 @@ button.qs-user-settings-btn {
 }
 
 .qs-wifi-password-label {
-  font-size: 0.9em;
+  font-size: 11px;
 
   &.error {
-    color: #ff6b6b;
+    color: $pink;
   }
 }
 
+// Ficha de una red (`FichaWifiQs`): cuelga de la fila y se funde con ella. Mide lo mismo que la
+// píldora (no pasa por debajo del botón «i»: `margin-right` = ancho del botón 26 px + los 4 px de
+// separación de la fila) y sin esquinas ni borde arriba; la fila `.abierta` pierde las de abajo.
+// Relleno y borde casi blancos como `.qs-audio-item`, sin sombra interior.
 .qs-wifi-info-section {
-  background: fondo-qs-opaco(rgba(20, 20, 30, 0.45));
-  margin: 0 4px 6px;
-  padding: 8px 10px;
-  border-radius: $radius-ajustes;
+  background: fondo-qs-opaco(rgba(255, 255, 255, 0.03));
+  margin: 0 30px 4px 0;
+  padding: 7px 10px;
+  border-radius: 0 0 $radius-ajustes $radius-ajustes;
   border: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2);
+  border-top: none;
 
   .qs-wifi-info-label {
     font-size: 10px;
-    font-weight: 800;
-    color: rgba(180, 170, 255, 0.5);
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.4);
   }
 
   .qs-wifi-info-value {
     font-size: 11px;
     font-weight: 600;
-    color: rgba(230, 225, 255, 0.95);
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+// Botón «i» al lado de cada red: abre la ficha (también se abre con el clic derecho). Es el
+// `.qs-icon-btn` de siempre, pero con la altura de una fila y el relleno de las píldoras de la lista.
+button.qs-wifi-info-btn {
+  min-width: 26px;
+  min-height: 26px;
+  background: fondo-qs-opaco(rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+
+  &:hover {
+    background: fondo-qs-opaco(rgba(255, 255, 255, 0.09));
   }
 
-  .qs-wifi-info-sep {
-    color: rgba(255, 255, 255, 0.1);
-    font-size: 10px;
-    margin: 0 4px;
+  &.active {
+    border-color: acento(0.35);
   }
 }
 
