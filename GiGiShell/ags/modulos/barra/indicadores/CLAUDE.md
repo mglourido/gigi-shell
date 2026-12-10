@@ -73,43 +73,14 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
   - Fail-open: sin `pactl`, con un JSON que no parsea o con la consulta fallando, no se clasifica
     nada y el indicador vuelve a avisar de todo. Avisar de más es tolerable; callar un micro
     abierto, no.
-- `modulos/barra/componentes/cadenaEstado.tsx` — **la cadena de indicadores de estado**: lo que hay
-  dentro de `.bar-status-pair` entre la bandeja y quick settings (actualizaciones de kernel y de GPU,
-  captura de pantalla, notificaciones y USB, en ese orden). Dos cosas a la vez:
-  - **El realce se propaga HACIA LA DERECHA**: el cursor sobre un eslabón lo enciende a él y a todos
-    los que quedan a su derecha, hasta quick settings, para que se lea como una banda que sale de
-    quick settings y no como una isla suelta en medio de la barra. Quick settings **no** se realza
-    (es otro botón con su acción), solo recibe la banda.
-  - **Sin costuras**: el eslabón que se enciende por arrastre (todos menos el que está bajo el
-    cursor) pierde sus esquinas redondeadas —clase `cadena-continua`—, así que la banda es un
-    rectángulo liso y solo la cabecera conserva su curva. Lo único que hay que coser es el final:
-    **UNA** `JuntaCadena` en `Barra.tsx`, 8 px con `margin-right: -8px` (el radio de las
-    pastillas: si cambia el radio, cambian la junta y sus gradientes a la vez), que se solapa con las
-    esquinas izquierdas de quick settings —que sí conserva las cuatro— y las rellena con dos
-    `radial-gradient` de 8x8. **Una junta por eslabón NO vale**, y es lo que se intentó primero: su
-    relleno cae DEBAJO de la pastilla siguiente y son dos capas del mismo blanco translúcido, que
-    suman una hebra más clara siguiendo el arco (cuadrar la esquina no lo arregla: la empeora,
-    porque entonces se solapan del todo).
-  - **Sin `transition` en la cadena ni en la junta** (`transition: none`, decisión del usuario): el realce, las esquinas y el color cambian de golpe. No reañadas fundidos en `.nb-pill`/`.upd-pill`/`.usb-pill`/`.sc-pill` ni en `.qs-system-pill`. El `.nb-pill` de la cabecera de Quick Settings sí conserva el suyo.
-  Tres puntos que no se deducen del código:
-  - **El estado es POR BARRA** (`crearCadenaEstado()` en `Barra.tsx`, pasado como prop): a nivel de
-    módulo encendería también la cadena del monitor donde no hay ningún puntero.
-  - **Es el índice del eslabón bajo el cursor, no un conjunto de eslabones dentro.** Con un conjunto,
-    un `leave` que no llegue deja el eslabón encendido para siempre; así lo corrige el `enter`
-    siguiente. Y `SensorCadena` lleva `onCleanup` porque un eslabón que se oculta bajo el cursor
-    (la captura al dejar de grabar) tampoco recibe `leave`.
-  - **Pero si NINGÚN `enter` llega después, la banda se quedaba encendida** —quick settings
-    «conectado» a los indicadores con el puntero lejos y sin panel abierto (issue #330)—, y lo
-    mismo el `:hover` de la propia pastilla de quick settings. `reconciliarRealces()` en `Barra.tsx`
-    mira dónde está el puntero de verdad (`get_device_position` + `pick`) al mostrarse la barra, al
-    abrirse o cerrarse un panel y al salir el puntero de la barra: fuera de `.bar-status-pair`,
-    `cadena.reiniciar()`; fuera del botón de quick settings, le quita `PRELIGHT`. El realce legítimo
-    con el panel de notificaciones abierto no depende de eso: es `notifPanelVisible` (`forzado` de
-    `JuntaCadena` y `panel-open`), un binding que no puede desincronizarse.
-  - **Dentro de la cadena el realce lo pone SOLO el estado, no `:hover`** (hay un override que anula
-    el hover de `.nb-pill`/`.upd-pill` en `.bar-status-pair`). Ningún selector llega desde un botón
-    al hijo del hermano anterior, o sea que `:hover` no puede pintar la junta: al desincronizarse
-    dejaba una pastilla encendida con su junta apagada.
+- **La cápsula de la derecha** (`.bar-status-pair`, en `Barra.tsx`): lo que hay entre la bandeja y el final de la barra —actualizaciones de kernel y de GPU, captura de pantalla, notificaciones, USB y, al final, quick settings—, unido **desde el reposo** en una sola pastilla (fondo `$fondo-boton-barra`, radio 8, 31 px). Los estilos viven al final de las pastillas en `estilos/_ajustes-rapidos.scss`.
+  - **Cada botón se enciende por sí solo**, llenando su hueco entero, con el `:hover` de GTK vía el genérico `.bar-pill-btn:hover .bar-pill`. No hay banda hacia la derecha ni estado compartido. Eso sustituyó a `componentes/cadenaEstado.tsx` (índice del eslabón bajo el cursor, `SensorCadena`, `JuntaCadena`, clases `cadena-resaltada`/`cadena-continua`): existía solo para fingir una banda continua entre pastillas sueltas; con la cápsula ya unida no hace falta, y no hay que reintroducirla.
+  - **Las esquinas las pone la cápsula, no los botones**: sus hijos van con `border-radius: 0` y la caja lleva `overflow={Gtk.Overflow.HIDDEN}` en `Barra.tsx`, así que el realce del primer y del último botón se recorta con el radio de la cápsula. Si quitas el `overflow`, el realce de los extremos sale cuadrado por encima de las esquinas.
+  - **El margen vertical (4 px) es de la cápsula**, no de cada pastilla: con el margen en el hijo la cápsula mediría 39 px en vez de 31.
+  - **Sin `transition`** (`transition: none`, decisión del usuario): el color cambia de golpe. No reañadas fundidos en `.nb-pill`/`.upd-pill`/`.usb-pill`/`.sc-pill` ni en `.qs-system-pill`. El `.nb-pill` de la cabecera de Quick Settings sí conserva el suyo.
+  - **Raya entre los indicadores y quick settings** (1×17 px a la izquierda de `.qs-system-pill`, en `background-image` para que el hover de `background-color` no la pise). **Solo se pinta con indicadores a la vista**: sin ellos quedaría una raya suelta en el borde de la cápsula. GTK no avisa de «hay hijos visibles», así que cada indicador se registra con `registrarIndicadorCapsula` (`componentes/indicadorCapsula.ts`), que vigila su `map`/`unmap` y pone o quita `con-indicadores` en la cápsula. `map`/`unmap` cubre de una vez el `visible`, el montaje de la ranura y la barra oculta. **La raya se apaga (`raya-oculta`) con el cursor en el último indicador o en quick settings**, los dos botones que la rodean: lo calcula el mismo helper con `state-flags-changed` (`PRELIGHT`), que también salta con el `unset_state_flags` del reconciliador de hover. **Un indicador nuevo dentro de la cápsula tiene que registrarse**, o su aparición no encenderá la raya; quick settings se registra con `registrarCierreCapsula`.
+  - **`.sc-pill` (captura de pantalla) no es un botón** y no se enciende con el cursor.
+  - **Un `:hover` huérfano** dejaba un botón «conectado» con el puntero lejos y sin panel abierto (issue #330), porque GTK no siempre entrega el `leave` (salto del puntero, una superficie que se mapea debajo, la barra retrayéndose). `reconciliarRealces()` en `Barra.tsx` mira dónde está el puntero de verdad (`get_device_position` + `pick`) al mostrarse la barra, al abrirse o cerrarse un panel y al salir el puntero de la barra, y le quita `PRELIGHT` a cada `.bar-pill-btn` de la cápsula que no lo contenga. El realce legítimo con el panel de notificaciones abierto es la clase `panel-open`, un binding que no puede desincronizarse.
   - **Para PROBAR el hover no vale warpar el cursor** con `hyprctl dispatch "hl.dsp.cursor.move{…}"`:
     mueve el puntero pero **no entrega eventos de cruce** a la superficie, así que el widget no se
     entera y las capturas salen con estados viejos que parecen bugs. Hace falta input de verdad (un
@@ -128,7 +99,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
   (Discord, OBS, navegador). Condicionado en `Barra.tsx` por `screencastIndicatorEnabled`, cuyo setter
   en `preferences.ts` es **maestro y en caliente**: lanza o mata el script.
 - `modulos/barra/indicadores/sistema/Usb.tsx` + `servicios/usb/` — **USB de almacenamiento
-  conectados**, último eslabón de la cadena (siempre pegado a quick settings), visible solo con alguno enchufado (contador con dos o
+  conectados**, último botón de la cápsula de la derecha (siempre pegado a quick settings), visible solo con alguno enchufado (contador con dos o
   más). El menú es un `Gtk.PopoverMenu` con la clase `tray-popover`, el mismo aspecto que el de las
   apps en segundo plano: una fila por dispositivo y, al pasar el ratón, su **submenú lateral** con el
   espacio libre, Abrir (una por volumen), Reparar si está sucio y Expulsar. Cinco cosas que no se

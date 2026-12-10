@@ -14,9 +14,9 @@ import { panelAutoClose } from "../../../../estado/shell"
 import { datosActualizaciones } from "../../../../servicios/sistema/actualizaciones"
 import { abrirEnTerminal } from "../../../../utilidades/abrirTerminal"
 import { colgarDeBarra } from "../../componentes/anclaBarra"
+import { registrarIndicadorCapsula } from "../../componentes/indicadorCapsula"
 import { tituloBarra } from "../../componentes/tituloBarra"
 import { crearControlPopoverAnclado } from "../../componentes/controlPopoverAnclado"
-import { ESLABON, SensorCadena, type CadenaEstado } from "../../componentes/cadenaEstado"
 import type { ControlVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 
 // Abre la actualización en el terminal elegido en Ajustes > Apps predeterminadas (con fallback).
@@ -36,19 +36,7 @@ const METADATOS_TIPO: Record<TipoActualizacion, { icon: string; title: string; n
   watched: { icon: "󰀦", title: "Actualización de paquete vigilado", noun: "paquetes vigilados" },
 }
 
-const INDICE_ESLABON: Record<TipoActualizacion, number> = {
-  kernel: ESLABON.actualizacionesKernel,
-  gpu: ESLABON.actualizacionesGpu,
-  watched: ESLABON.actualizacionesVigiladas,
-}
-
-export default function Actualizaciones({
-  visibilidad,
-  cadena,
-}: {
-  visibilidad: ControlVisibilidadBarra
-  cadena: CadenaEstado
-}) {
+export default function Actualizaciones({ visibilidad }: { visibilidad: ControlVisibilidadBarra }) {
   const data = datosActualizaciones
 
   // Construye uno de los dos iconos. Cada uno tiene su propio popover, anclado a sí
@@ -56,7 +44,6 @@ export default function Actualizaciones({
   const crearIcono = (kind: TipoActualizacion) => {
     const meta = METADATOS_TIPO[kind]
     const list = data((d) => d[kind])
-    const indice = INDICE_ESLABON[kind]
 
     let activePopover: Gtk.Popover | null = null
     let btnRef: Gtk.Widget | null = null
@@ -165,6 +152,7 @@ export default function Actualizaciones({
         // que un gesture primario encima no llegaría a dispararse.
         $={(self: Gtk.Widget) => {
           btnRef = self
+          registrarIndicadorCapsula(self)
           if (titulo) tituloBarra(self, titulo)
         }}
         visible={list((l) => l.length > 0)}
@@ -172,10 +160,9 @@ export default function Actualizaciones({
         onClicked={openPopover}
       >
         <Gtk.EventControllerMotion onEnter={autoClose.onEnter} onLeave={autoClose.onLeave} />
-        <SensorCadena cadena={cadena} indice={indice} />
         {/* El detalle de paquetes y versiones está en el menú que se abre al pulsar. */}
         <box
-          cssClasses={cadena.clases(indice, ["bar-pill", "upd-pill", kind])}
+          cssClasses={["bar-pill", "upd-pill", kind]}
           halign={Gtk.Align.CENTER}
           valign={Gtk.Align.CENTER}
         >

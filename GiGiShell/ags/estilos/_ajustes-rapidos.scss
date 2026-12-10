@@ -2,10 +2,6 @@
 @use 'colores' as *;
 @use 'base' as *;
 
-// Realce compartido por la cadena de indicadores y el hover normal de una pastilla.
-$cadena-realce: $fondo-boton-barra-hover;
-$cadena-realce-activo: $fondo-boton-barra-activo;
-
 // ── bar-pill-btn (wrapper del bar-pill clickeable) ────────────────────────────
 .Bar .bar-pill-btn {
   @extend %chrome-reset;
@@ -1959,7 +1955,7 @@ button.qs-bt-otros {
   transition: background-color 140ms ease, color 140ms ease;
 
   &:hover {
-    background-color: rgba(255, 255, 255, 0.07);
+    background-color: $fondo-boton-barra-hover;
   }
 
   .nb-icon {
@@ -1980,7 +1976,7 @@ button.qs-bt-otros {
   }
 
   &.panel-open {
-    background-color: rgba(255, 255, 255, 0.07);
+    background-color: $fondo-boton-barra-hover;
     border-color: rgba(255, 255, 255, 0.075);
   }
 }
@@ -2004,107 +2000,8 @@ button.qs-bt-otros {
   margin-right: 2px;
 }
 
-// Cierre de la cadena contra quick settings (ver
-// `modulos/barra/componentes/cadenaEstado.tsx`). Hay UNA sola, al final: entre dos
-// eslabones no hace falta —se tocan y el de la derecha va sin esquinas mientras está
-// encendido—, y ponerla ahí solo pintaba su relleno DEBAJO de la pastilla, dos capas
-// del mismo blanco translúcido que sumaban una hebra más clara siguiendo el arco.
-//
-// Quick settings sí conserva sus cuatro esquinas, así que entre la banda y ella
-// quedaba un pellizco con el fondo de la barra a la vista. La junta mide 8 px y los
-// recupera con `margin-right: -8px`: se SOLAPA con las esquinas izquierdas de la
-// pastilla sin desplazarla ni ensanchar nada.
-//
-// El fondo no puede ser un color plano: taparía también el arco que ocupa la propia
-// pastilla y se notaría como una banda clara de 8 px dentro de ella. Se pinta con dos
-// radial-gradient de 8x8 —arriba y abajo— centrados justo en el centro de curvatura de
-// cada esquina (borde derecho de la junta, a 7 px del canto): dentro del radio
-// transparente —ahí manda quick settings, que además se dibuja encima por ser hermano
-// posterior— y fuera el mismo realce que la banda. Sale la curva hacia fuera que encaja
-// en la esquina redondeada, en vez de un pellizco.
-.cadena-junta {
-  min-width: 8px;
-  min-height: 31px;
-  margin: 4px -8px 4px 0;
-  background-color: transparent;
-  background-repeat: no-repeat;
-  background-size: 8px 8px, 8px 8px;
-  background-position: left top, left bottom;
-  background-image:
-    radial-gradient(circle at 100% 100%, transparent 7.4px, transparent 8.1px),
-    radial-gradient(circle at 100% 0%, transparent 7.4px, transparent 8.1px);
-}
-
-// El arco arranca 0,6 px DENTRO del radio nominal (7,4 en vez de 8): el borde
-// redondeado del eslabón siguiente se dibuja suavizado sobre ~1 px, así que un relleno
-// que empiece justo en 8 px deja media cobertura en la costura y se ve una hebra más
-// oscura. Solaparse un poco es gratis —el eslabón se pinta encima y el color es el
-// mismo— y la costura desaparece.
-@mixin cadena-junta-relleno($color) {
-  background-image:
-    radial-gradient(circle at 100% 100%, transparent 7.4px, $color 8.1px),
-    radial-gradient(circle at 100% 0%, transparent 7.4px, $color 8.1px);
-}
-
-.cadena-junta.cadena-resaltada {
-  @include cadena-junta-relleno($cadena-realce);
-}
-
-// El realce lo pone el ESTADO de la cadena, no `:hover`: pasar el ratón por un
-// eslabón enciende también a los de su derecha, y GTK CSS no tiene forma de expresar
-// eso. Tres clases de especificidad para ganarle a los `background-color: transparent`
-// de cada pastilla (`.nb-pill`, `.upd-pill`, `.sc-pill`), que van más abajo.
-.bar-status-pair .bar-pill.cadena-resaltada {
-  background-color: $cadena-realce;
-}
-
-// Ver `cadena-continua` en cadenaEstado.tsx: el eslabón encendido que tiene otro
-// encendido a su izquierda va sin esquinas, así que la banda es un rectángulo liso
-// hasta la cabecera —que sí conserva las suyas— y no queda ninguna curva contra la
-// que la junta tenga que encajar.
-.bar-status-pair .bar-pill.cadena-continua {
-  border-radius: 0;
-}
-
-.Bar .bar-pill-btn:active .bar-pill.cadena-resaltada {
-  background-color: $cadena-realce-activo;
-}
-
-// Dentro de la cadena el realce lo pone SOLO el estado. `:hover` sigue activo en el
-// resto de la barra, pero aquí sería una segunda fuente de verdad que además no puede
-// pintar la junta (ningún selector llega desde un botón al hijo del hermano
-// anterior), así que al desincronizarse —GTK conserva el `:hover` en casos como un
-// grab o un salto del puntero— dejaba una pastilla encendida con su junta apagada.
-// `.sc-pill` no aparece porque no es un botón y nunca tuvo hover.
-.bar-status-pair {
-  .bar-pill-btn:hover .bar-pill.nb-pill:not(.cadena-resaltada),
-  .bar-pill-btn:hover .bar-pill.upd-pill:not(.cadena-resaltada),
-  .bar-pill-btn:hover .bar-pill.usb-pill:not(.cadena-resaltada),
-  .bar-pill.nb-pill:hover:not(.cadena-resaltada),
-  .bar-pill.upd-pill:hover:not(.cadena-resaltada),
-  .bar-pill.usb-pill:hover:not(.cadena-resaltada) {
-    background-color: transparent;
-  }
-
-  // Y NINGÚN eslabón pinta borde. Cada pastilla trae el suyo de 1 px transparente y
-  // el hover (o `.panel-open`) le pone color: suelta, eso era el contorno de la
-  // pastilla; dentro de una banda continua es un RECUADRO CLARO alrededor de una sola
-  // de ellas. Se quita el borde entero, no solo su color, para que tampoco cuente en
-  // la anchura y todos los eslabones midan igual — quick settings, que cierra la
-  // cadena, tampoco tiene borde.
-  .bar-pill.nb-pill,
-  .bar-pill.upd-pill,
-  .bar-pill.usb-pill,
-  .bar-pill.sc-pill {
-    border: none;
-    // Sin transición: la cadena cambia de estado de golpe. Un fundido aquí hacía que el
-    // realce y las esquinas (`cadena-continua`) de eslabones vecinos se cruzaran a medias.
-    transition: none;
-  }
-}
-
-// Indicador de captura de pantalla: pastilla sin fondo propio, como las otras dos de
-// la cadena. El pulso rojo vive en el icono (`.recording`), no aquí.
+// Indicador de captura de pantalla: pastilla sin fondo propio (lo da la cápsula
+// `.bar-status-pair`). El pulso rojo vive en el icono (`.recording`), no aquí.
 .bar-pill.sc-pill {
   background-color: transparent;
   border: 1px solid transparent;
@@ -2155,6 +2052,47 @@ button.qs-bt-otros {
   &.kernel .upd-icon { color: $orange; }
   &.gpu    .upd-icon { color: #a6e3a1; }
   &.watched .upd-icon { color: #f9e2af; }
+}
+
+// ── Cápsula de la derecha: indicadores de estado + quick settings ──────────────────────
+// Una sola pastilla (fondo y radio de los escritorios) con los botones UNIDOS desde el reposo,
+// sin huecos ni esquinas propias: `overflow: hidden` (puesto en `Barra.tsx`) recorta el realce de
+// los extremos con las esquinas de la cápsula. Cada botón se enciende POR SÍ SOLO con el genérico
+// `.bar-pill-btn:hover .bar-pill` (`:hover` de GTK) y llena su hueco entero. No hay estado
+// compartido ni junta entre botones, ni transición: el color cambia de golpe. Va DESPUÉS de las
+// pastillas (`.nb-pill`, `.upd-pill`, `.usb-pill`, `.sc-pill`) para ganarles el borde y el fondo.
+// El margen vertical es el de la cápsula, no el de cada pastilla (así mide 31 px y no 39).
+.bar-status-pair {
+  margin: 4px 2px 4px 0;
+  border-radius: 8px;
+  background-color: $fondo-boton-barra;
+
+  .bar-pill {
+    margin: 0;
+    min-height: 31px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background-color: transparent;
+    transition: none;
+    font-size: 18px;
+  }
+
+  // Menú abierto: el botón se queda encendido aunque el puntero esté lejos.
+  .bar-pill.panel-open {
+    background-color: $fondo-boton-barra-hover;
+  }
+
+  // Raya que separa los indicadores de quick settings en reposo (con hover ya se distinguen por el
+  // relleno). Va en `background-image`, que el realce de `background-color` no pisa, y solo con
+  // indicadores a la vista y sin hover en el último indicador ni en quick settings: `con-indicadores` y
+  // `raya-oculta` los pone `componentes/indicadorCapsula.ts`.
+  &.con-indicadores:not(.raya-oculta) .bar-pill.qs-system-pill {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.16));
+    background-repeat: no-repeat;
+    background-size: 1px 17px;
+    background-position: left center;
+  }
 }
 
 popover.upd-popover-container {

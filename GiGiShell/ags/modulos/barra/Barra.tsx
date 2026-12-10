@@ -23,10 +23,10 @@ import Gestos from "./indicadores/sistema/Gestos"
 import BotonNotificaciones from "./indicadores/notificaciones/BotonNotificaciones"
 import Actualizaciones from "./indicadores/sistema/Actualizaciones"
 import BotonMenuEnergia from "./controles/BotonMenuEnergia"
+import { registrarCierreCapsula } from "./componentes/indicadorCapsula"
 import ReproduccionSpotify from "./multimedia/spotify/ReproduccionSpotify"
 import RanuraCondicionalBarra from "./componentes/RanuraCondicionalBarra"
 import IndicadorModo from "./componentes/IndicadorModo"
-import { crearCadenaEstado, JuntaCadena } from "./componentes/cadenaEstado"
 import { obtenerControlVisibilidadBarra } from "../../estado/visibilidadBarra"
 import { suscribirPantallaCompleta } from "../../servicios/escritorios/pantallaCompleta"
 import { desactivarAhorroHastaReinicio, powerSaveActive, spotifyBarSuspended } from "../../servicios/energia/powerState"
@@ -36,16 +36,12 @@ import { barAutoHideEnabled, batteryBarEnabled, fondoShell, micIndicatorEnabled,
 import { camaraEnUso } from "../../servicios/camara/uso"
 import { gestosActivos } from "../../servicios/gestos/estado"
 import { anyPanelVisible, alternarQuickSettings, solicitudAlternarBar } from "../../estado/shell"
-import { notifPanelVisible } from "../notificaciones/store"
 import { suspensionFalsaActiva } from "../../servicios/energia/suspensionFalsa"
 import { avisoBateriaBaja } from "../../servicios/energia/avisoBateriaBarra"
 
 export default function Barra(gdkmonitor: Gdk.Monitor) {
   const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
   const visibilidad = obtenerControlVisibilidadBarra(gdkmonitor)
-  // Realce encadenado de los indicadores de estado. Uno POR BARRA: compartirlo
-  // encendería también la cadena del monitor donde no está el puntero.
-  const cadena = crearCadenaEstado()
   const mostrarSpotify = createComputed(() => spotifyBarEnabled() && !spotifyBarSuspended())
   const { visible, fijarVisible: setVisible, fijarRefrescar: setWidgetsRefresh } = visibilidad
   const [isHovered, setIsHovered] = createState(false)
@@ -240,23 +236,27 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   bajas.push(suscribirPantallaCompleta(gdkmonitor, setBarTapada))
   bajas.push(barTapada.subscribe(checkVisibility))
 
-  // ── Realces de la cadena y de quick settings: se comprueban, no se suponen ─────
-  // La banda blanca que une los indicadores con la pastilla de quick settings la pone
-  // el ESTADO de la cadena (`SensorCadena`, por enter/leave), y el realce propio de la
-  // pastilla, el `:hover` de GTK. Los dos dependen de que llegue un `leave`, y GTK no
-  // siempre lo entrega (salto del puntero, una superficie que se mapea debajo de él,
-  // la barra retrayéndose): el botón se quedaba «conectado» con el puntero lejos y sin
-  // panel abierto. Al mostrarse la barra, al abrirse o cerrarse un panel y al salir el
-  // puntero de la barra se mira dónde está el puntero DE VERDAD y se apaga lo que no
-  // toque. El realce legítimo con el panel de notificaciones abierto no pasa por aquí:
-  // lo da `notifPanelVisible` (el `forzado` de `JuntaCadena` y `panel-open`).
+  // ── Realce de los botones de la cápsula derecha: se comprueba, no se supone ────
+  // Cada botón de la cápsula (`.bar-status-pair`: indicadores y quick settings) se enciende
+  // con el `:hover` de GTK, que depende de que llegue un `leave`, y GTK no siempre lo entrega
+  // (salto del puntero, una superficie que se mapea debajo de él, la barra retrayéndose): el
+  // botón se quedaba «conectado» con el puntero lejos y sin panel abierto. Al mostrarse la
+  // barra, al abrirse o cerrarse un panel y al salir el puntero de la barra se mira dónde está
+  // el puntero DE VERDAD y se apaga lo que no toque. El realce legítimo con el panel de
+  // notificaciones abierto no pasa por aquí: lo da la clase `panel-open`.
   let ventanaBarra: Gtk.Window | null = null
-  let cajaCadena: Gtk.Widget | null = null
-  let botonQuickSettings: Gtk.Widget | null = null
+  let capsulaDerecha: Gtk.Widget | null = null
 
   const contiene = (ancestro: Gtk.Widget | null, widget: Gtk.Widget | null) => {
     for (let w = widget; w; w = w.get_parent()) if (w === ancestro) return true
     return false
+  }
+
+  const apagarHoverHuerfano = (raiz: Gtk.Widget | null, bajoPuntero: Gtk.Widget | null) => {
+    for (let hijo = raiz?.get_first_child() ?? null; hijo; hijo = hijo.get_next_sibling()) {
+      if (!hijo.has_css_class("bar-pill-btn")) apagarHoverHuerfano(hijo, bajoPuntero)
+      else if (!contiene(hijo, bajoPuntero)) hijo.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+    }
   }
 
   function reconciliarRealces(): void {
@@ -271,9 +271,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
     } catch (error) {
       console.error("[barra] reconciliarRealces:", error)
     }
-    if (!contiene(cajaCadena, bajoPuntero)) cadena.reiniciar()
-    if (botonQuickSettings && !contiene(botonQuickSettings, bajoPuntero))
-      botonQuickSettings.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+    apagarHoverHuerfano(capsulaDerecha, bajoPuntero)
   }
 
   bajas.push(visible.subscribe(() => { if (visible.get()) reconciliarRealces() }))
@@ -458,40 +456,40 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
           estado={trayBarEnabled}
           construir={() => <BandejaSistema visibilidad={visibilidad} />}
         />
-        {/* Centrar la cadena completa evita que quicksettings y su junta se
-            estiren si otro elemento (por ejemplo, juegos) aumenta el alto de la
-            barra, mientras las pastillas de los indicadores siguen centradas. */}
+        {/* Una sola cápsula con los indicadores y quick settings, unidos desde el
+            reposo; cada botón se enciende por su cuenta. `overflow` hidden recorta el
+            realce de los extremos con las esquinas redondeadas de la cápsula. Centrarla
+            evita que se estire si otro elemento (por ejemplo, juegos) aumenta el alto
+            de la barra. */}
         <box
           cssClasses={["bar-status-pair"]}
           spacing={0}
           valign={Gtk.Align.CENTER}
-          $={(self: Gtk.Widget) => { cajaCadena = self }}
+          overflow={Gtk.Overflow.HIDDEN}
+          $={(self: Gtk.Widget) => { capsulaDerecha = self }}
         >
           <RanuraCondicionalBarra
             estado={updatesMonitorEnabled}
-            construir={() => <Actualizaciones visibilidad={visibilidad} cadena={cadena} />}
+            construir={() => <Actualizaciones visibilidad={visibilidad} />}
           />
           {/* La ranura conserva esta posición al montar y desmontar el indicador
               desde Ajustes, entre Actualizaciones y Notificaciones. */}
           <RanuraCondicionalBarra
             estado={screencastIndicatorEnabled}
-            construir={() => <CapturaPantalla cadena={cadena} />}
+            construir={() => <CapturaPantalla />}
           />
           <RanuraCondicionalBarra
             estado={notificationBarEnabled}
-            construir={() => <BotonNotificaciones cadena={cadena} />}
+            construir={() => <BotonNotificaciones />}
           />
           {/* Último eslabón, siempre pegado a quick settings: USB de almacenamiento
               conectados (UDisks2). Sin ajuste que lo apague, así que no necesita ranura:
               nunca se remonta y no puede acabar fuera de su sitio. */}
-          <Usb visibilidad={visibilidad} cadena={cadena} />
-          {/* Cierre de la cadena: cose la banda del realce con las esquinas
-              redondeadas de quick settings. Ver `componentes/cadenaEstado.tsx`. */}
-          <JuntaCadena cadena={cadena} forzado={notifPanelVisible} />
+          <Usb visibilidad={visibilidad} />
           <button
             cssClasses={["bar-pill-btn"]}
             onClicked={alternarQuickSettings}
-            $={(self: Gtk.Widget) => { botonQuickSettings = self }}
+            $={(self: Gtk.Widget) => registrarCierreCapsula(self)}
           >
             <box cssClasses={["bar-pill", "qs-system-pill"]}>
               <IndicadorModo

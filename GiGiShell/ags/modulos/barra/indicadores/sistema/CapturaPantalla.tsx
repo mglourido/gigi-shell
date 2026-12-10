@@ -7,30 +7,29 @@
 // igual que Actualizaciones. Sustituye al antiguo indicador, que hacía un
 // `pgrep -x wf-recorder` cada 2 s POR MONITOR y no veía los screencasts.
 //
-// Es un eslabón de la cadena de estado (ver `componentes/cadenaEstado.tsx`): no se
-// pulsa, pero sí se realza con el cursor y enciende a los de su derecha.
+// Va dentro de la cápsula de la derecha de la barra (`.bar-status-pair`); no es un botón, así que
+// no se enciende con el cursor.
 import { Gtk } from "ags/gtk4"
 import { datosCapturaPantalla } from "../../../../servicios/pantalla/captura"
 import { tooltipCaptura } from "../../../../servicios/pantalla/capturaDatos"
-import { ESLABON, SensorCadena, type CadenaEstado } from "../../componentes/cadenaEstado"
+import { registrarIndicadorCapsula } from "../../componentes/indicadorCapsula"
 import { tituloBarra } from "../../componentes/tituloBarra"
 import { pulsar } from "../../componentes/pulso"
 
-export default function CapturaPantalla({ cadena }: { cadena: CadenaEstado }) {
-  const indice = ESLABON.capturaPantalla
-
+export default function CapturaPantalla() {
   return (
     <box
       visible={datosCapturaPantalla((datos) => datos.active)}
       valign={Gtk.Align.CENTER}
-      $={(self: Gtk.Widget) => tituloBarra(self, datosCapturaPantalla(tooltipCaptura))}
+      $={(self: Gtk.Widget) => {
+        registrarIndicadorCapsula(self)
+        tituloBarra(self, datosCapturaPantalla(tooltipCaptura))
+      }}
     >
-      <SensorCadena cadena={cadena} indice={indice} />
       {/* El pulso vive en el ICONO, no en la pastilla: en la pastilla haría
-          parpadear también el fondo del realce y la junta con el eslabón
-          siguiente, que es justo lo que tiene que quedarse quieto. */}
+          parpadear también su fondo, que es justo lo que tiene que quedarse quieto. */}
       <box
-        cssClasses={cadena.clases(indice, ["bar-pill", "sc-pill"])}
+        cssClasses={["bar-pill", "sc-pill"]}
         halign={Gtk.Align.CENTER}
         valign={Gtk.Align.CENTER}
       >

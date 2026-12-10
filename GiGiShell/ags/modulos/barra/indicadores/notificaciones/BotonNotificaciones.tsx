@@ -1,15 +1,14 @@
-import { createComputed, createState } from "ags"
+import { createState } from "ags"
 import { Gtk } from "ags/gtk4"
 import AstalNotifd from "gi://AstalNotifd"
 import { notifications, notifPanelVisible } from "../../../notificaciones/store"
 import { alternarPanelNotificaciones } from "../../../../estado/shell"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
-import { ESLABON, SensorCadena, type CadenaEstado } from "../../componentes/cadenaEstado"
+import { registrarIndicadorCapsula } from "../../componentes/indicadorCapsula"
 import { tituloBarra } from "../../componentes/tituloBarra"
 
-export default function BotonNotificaciones({ cadena }: { cadena: CadenaEstado }) {
+export default function BotonNotificaciones() {
   const cicloVida = crearCicloVida()
-  const indice = ESLABON.notificaciones
   const notifd = AstalNotifd.get_default()
 
   const getResumenNotificaciones = () => {
@@ -55,28 +54,25 @@ export default function BotonNotificaciones({ cadena }: { cadena: CadenaEstado }
   cicloVida.suscribir(notifications, update)
   cicloVida.suscribir(notifPanelVisible, update)
 
-  // `panel-open` deja la pastilla realzada aunque el cursor esté lejos; se compone
-  // con el realce de la cadena en vez de encadenar transformaciones, porque una
-  // transformación solo reacciona al accessor del que cuelga.
-  const clasesPastilla = createComputed(
-    [cadena.clases(indice, ["bar-pill", "nb-pill"]), panelOpen],
-    // Parte de las clases QUE DA LA CADENA, no de una lista propia: así llegan también
-    // las que decide ella (`cadena-continua`) sin tener que enumerarlas aquí.
-    (clases, abierto) => (abierto ? [...clases, "panel-open"] : clases),
+  // `panel-open` deja la pastilla realzada aunque el cursor esté lejos.
+  const clasesPastilla = panelOpen((abierto) =>
+    abierto ? ["bar-pill", "nb-pill", "panel-open"] : ["bar-pill", "nb-pill"],
   )
 
   return (
     <button
       visible={hasNotifs((hn) => hn)}
       cssClasses={["bar-pill-btn"]}
-      $={(self: Gtk.Widget) => tituloBarra(self, unread((u) => String(u)))}
+      $={(self: Gtk.Widget) => {
+        registrarIndicadorCapsula(self)
+        tituloBarra(self, unread((u) => String(u)))
+      }}
       onClicked={alternarPanelNotificaciones}
     >
       <Gtk.GestureClick
         button={3}
         onPressed={() => { notifd.dontDisturb = !notifd.dontDisturb }}
       />
-      <SensorCadena cadena={cadena} indice={indice} />
       <box
         cssClasses={clasesPastilla}
         halign={Gtk.Align.CENTER}

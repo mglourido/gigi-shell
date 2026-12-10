@@ -1,5 +1,5 @@
-// Icono de la barra con los USB de almacenamiento conectados. Es el ÚLTIMO eslabón de la cadena de
-// estado (ver `componentes/cadenaEstado.tsx`), siempre pegado a quick settings. Al pulsarlo sale un menú con el
+// Icono de la barra con los USB de almacenamiento conectados. Es el ÚLTIMO botón de la cápsula de
+// la derecha (`.bar-status-pair`), siempre pegado a quick settings. Al pulsarlo sale un menú con el
 // mismo aspecto que el de las apps en segundo plano (`popover.tray-popover`, un
 // `Gtk.PopoverMenu` nativo): una fila por dispositivo, y al pasar el ratón por ella se abre AL LADO
 // su submenú con el espacio libre (pulsarlo monta el volumen si no lo está), Abrir, Reparar (solo si el monitor lo dejó marcado como sucio) y
@@ -14,18 +14,17 @@
 // abierto: es un statvfs asíncrono por volumen montado.
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
-import { createComputed, onCleanup } from "ags"
+import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 
 import { panelAutoClose } from "../../../../estado/shell"
-import { notifPanelVisible } from "../../../notificaciones/store"
 import { consultarEspacio, dispositivosUsb, volumenSucio } from "../../../../servicios/usb/udisks"
 import { abrirVolumen, expulsarDisco, montarVolumen, repararVolumen } from "../../../../servicios/usb/acciones"
 import { textoVolumen, tituloUsb, type DispositivoUsb, type EspacioVolumen } from "../../../../servicios/usb/modelo.ts"
 import { colgarDeBarra } from "../../componentes/anclaBarra"
+import { registrarIndicadorCapsula } from "../../componentes/indicadorCapsula"
 import { tituloBarra } from "../../componentes/tituloBarra"
 import { crearControlPopoverAnclado } from "../../componentes/controlPopoverAnclado"
-import { ESLABON, SensorCadena, type CadenaEstado } from "../../componentes/cadenaEstado"
 import type { ControlVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 
 const GRUPO = "usb"
@@ -113,8 +112,7 @@ function submenus(raiz: Gtk.Widget, encontrados: Gtk.Popover[] = []): Gtk.Popove
   return encontrados
 }
 
-export default function Usb({ visibilidad, cadena }: { visibilidad: ControlVisibilidadBarra; cadena: CadenaEstado }) {
-  const indice = ESLABON.usb
+export default function Usb({ visibilidad }: { visibilidad: ControlVisibilidadBarra }) {
   const controlMenu = crearControlPopoverAnclado(visibilidad)
   const menu = new Gio.Menu()
   const rellenarMenu = crearRellenoMenu(menu)
@@ -242,28 +240,20 @@ export default function Usb({ visibilidad, cadena }: { visibilidad: ControlVisib
 
   const cuantos = dispositivosUsb((l) => l.length)
 
-  // Con el panel de notificaciones abierto, su pastilla y la junta con quick settings quedan
-  // encendidas a la fuerza (`forzado` de `JuntaCadena`). Este eslabón está ENTRE las dos, así que
-  // tiene que encenderse también o la banda queda partida por un hueco oscuro.
-  const clasesPastilla = createComputed(
-    [cadena.clases(indice, ["bar-pill", "usb-pill"]), notifPanelVisible],
-    (clases, panel) => (panel && !clases.includes("cadena-resaltada") ? [...clases, "cadena-resaltada"] : clases),
-  )
-
   return (
     <button
       visible={cuantos((n) => n > 0)}
       cssClasses={["bar-pill-btn"]}
       $={(self: Gtk.Widget) => {
         boton = self
+        registrarIndicadorCapsula(self)
         tituloBarra(self, dispositivosUsb(tituloUsb))
       }}
       onClicked={alternar}
     >
       <Gtk.EventControllerMotion onEnter={() => entrar("boton")} onLeave={() => salir("boton")} />
-      <SensorCadena cadena={cadena} indice={indice} />
       <box
-        cssClasses={clasesPastilla}
+        cssClasses={["bar-pill", "usb-pill"]}
         halign={Gtk.Align.CENTER}
         valign={Gtk.Align.CENTER}
         spacing={2}

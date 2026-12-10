@@ -1069,33 +1069,6 @@ popover.tray-overflow-popover.closing > contents {
   margin-left: 20px;
 }
 
-// Cadena de indicadores de estado (actualizaciones, captura de pantalla,
-// notificaciones) + la pastilla de quick settings al final. Los eslabones se TOCAN:
-// el hueco entre dos pastillas lo cierra la junta del de la izquierda, que se solapa
-// con las esquinas redondeadas del de la derecha (ver `.cadena-junta`). Con márgenes
-// de por medio el realce encadenado se vería como una fila de islas.
-.bar-status-pair {
-  .bar-pill {
-    margin-left: 0;
-    margin-right: 0;
-    border: none;
-    box-shadow: none;
-    // El lado que da al eslabón siguiente lo cierra su junta, no una esquina propia.
-    border-radius: 8px 0 0 8px;
-    min-height: 31px;
-    font-size: 18px;
-  }
-
-  // Quick settings cierra la cadena: conserva sus cuatro esquinas y el margen
-  // derecho que la separa del resto de la barra.
-  .bar-pill.qs-system-pill {
-    border-radius: 8px;
-    margin-right: 2px;
-    background-color: $fondo-boton-barra;
-    transition: none;
-  }
-}
-
 .bar-pill.cpuram {
   border: none;
   box-shadow: none;
