@@ -1227,7 +1227,7 @@ popover.tray-overflow-popover.closing > contents {
   min-height: 30px;
   // Las esquinas derechas van a 0: el botón está pegado al borde de la pantalla, y una
   // esquina redondeada deja sin hover justo el píxel donde acaba el puntero al «tirar» a la esquina.
-  border-radius: 4px 0 0 4px;
+  border-radius: $radius-ajustes 0 0 $radius-ajustes;
   border: none;
   font-family: $font-icon;
   font-size: 17px;
