@@ -253,6 +253,21 @@ hl.layer_rule({
     above_lock = 1,
 })
 
+-- El menú del logo Arch crece al desplegar las opciones de una función (Wake up,
+-- Suspensión falsa) y encoge al plegarlas. Es el mismo caso que la pila de
+-- popups: Hyprland animaba el cambio de tamaño y el contenido nuevo se veía
+-- aplastado dentro de la caja vieja y creciendo ~200 ms, como si el menú se
+-- volviera a abrir (medido con grim en ráfaga). La entrada ya la anima GTK
+-- (pop-liquid-in en estilos/_barra.scss).
+-- Ojo: es `no_anim = true`. Con `animation = "none"` (lo que usan las otras dos
+-- reglas «sin-anim» de este archivo) la animación del cambio de tamaño SEGUÍA
+-- igual, medido en la misma ráfaga con Hyprland 0.57 y sin ningún error.
+hl.layer_rule({
+    name  = "menu-funciones-sin-anim",
+    match = { namespace = "functions-menu" },
+    no_anim = true,
+})
+
 -- La capa de la transición de fondo cubre a awww y awww cambia por debajo a los
 -- ~130 ms; con el fundido de entrada por defecto (layersIn, ~180 ms) aún no es
 -- opaca y se vería un destello del fondo nuevo. Su fundido lo lleva ella misma.

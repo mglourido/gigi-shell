@@ -9,5 +9,5 @@ export default function ChipEstadoFuncion({
   activa: boolean
 }) {
   if (!funcion.estado) return <label label={activa ? "ON" : "OFF"} />
-  return <With value={funcion.estado}>{(texto: string) => <label label={texto} />}</With>
+  return <With value={funcion.estado}>{(texto: string) => <label label={texto} cssClasses={texto === "∞" ? ["fn-menu-infinito"] : []} />}</With>
 }

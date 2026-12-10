@@ -30,6 +30,18 @@ export function MenuFunciones(monitorGdk: Gdk.Monitor) {
 
   cicloVida.suscribir(functionsMenuVisible, () => establecerTecladoActivo(false))
 
+  // GTK4 agranda la ventana cuando una función despliega sus opciones, pero NO la encoge al
+  // plegarlas: sin esto, tras abrir Wake up una vez la capa se quedaba con el alto del
+  // desplegable para siempre. Pedir un alto de 1 px deja que GTK la recorte a su mínimo,
+  // que es justo lo que ocupa el contenido.
+  let ventana: Astal.Window | null = null
+  for (const funcion of FUNCIONES_BARRA) {
+    if (!funcion.expandir) continue
+    cicloVida.suscribir(funcion.habilitada, (activa: boolean) => {
+      if (!activa) ventana?.set_default_size(ANCHO_MENU, 1)
+    })
+  }
+
   const manejarEntrada = () => {
     autoCierre.onEnter()
     establecerTecladoActivo(true)
@@ -38,6 +50,8 @@ export function MenuFunciones(monitorGdk: Gdk.Monitor) {
   return (
     <window
       name="functions-menu"
+      namespace="functions-menu"
+      $={(self: Astal.Window) => { ventana = self }}
       visible={functionsMenuVisible}
       gdkmonitor={monitorGdk}
       layer={Astal.Layer.TOP}
@@ -61,7 +75,9 @@ export function MenuFunciones(monitorGdk: Gdk.Monitor) {
           return false
         }}
       />
-      <box cssClasses={["fn-menu"]} orientation={Gtk.Orientation.VERTICAL}>
+      {/* valign START: GTK4 agranda la ventana al desplegar Wake up pero no la encoge al
+          plegarlo, y sin esto el panel (que rellena la ventana) se quedaba alto y vacío. */}
+      <box cssClasses={["fn-menu"]} orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.START}>
         <Gtk.EventControllerMotion onEnter={manejarEntrada} onLeave={autoCierre.onLeave} />
         {FUNCIONES_BARRA.map((funcion) => <FilaFuncion funcion={funcion} />)}
       </box>

@@ -606,9 +606,9 @@ popover.cpuram-popover {
 .fn-menu-button {
   background: transparent;
   border: none;
-  border-radius: 3px;
+  border-radius: 6px;
   box-shadow: none;
-  margin: 0;
+  margin: 1px 0;
   padding: 0;
   outline: none;
 
@@ -623,8 +623,20 @@ popover.cpuram-popover {
     background: rgba(255, 255, 255, 0.13);
   }
 
+  // Función encendida: el mismo aspecto que el escritorio enfocado y el logo con el menú
+  // abierto (`pastilla-enfocada`), con el texto oscuro. Va DESPUÉS de :hover/:active y con
+  // la misma especificidad para que el realce blanco no le quite el degradado.
   &.active {
-    background: rgba(255, 255, 255, 0.05);
+    @include pastilla-enfocada;
+
+    &:hover {
+      box-shadow: 0 1px 7px acento-azul(0.5);
+    }
+
+    .fn-menu-label {
+      color: #11111b;
+      font-weight: 700;
+    }
   }
 }
 
@@ -640,34 +652,49 @@ popover.cpuram-popover {
   color: #e2e2e2;
 }
 
+// Chip de estado (ON/OFF o el tiempo restante). Apagado: texto claro sobre un fondo
+// tenue. Encendido: texto oscuro; en una fila de función, sobre un velo oscuro del propio
+// degradado, y en una subopción (`.on`), relleno con el mismo acento.
 .fn-menu-state {
-  min-width: 16px;
-  padding: 0;
-  background: transparent;
+  min-width: 20px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.07);
 
+  // Inter y no la monoespaciada: el ∞ del chip («sin límite») en JetBrains Mono queda
+  // comprimido a una celda y se lee como un punto al lado de «ON»/«OFF».
   label {
-    font-family: $font-icon;
-    font-size: 7px;
+    font-family: 'Inter', sans-serif, $font-icon;
+    font-size: 9px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.38);
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  &.on {
+    @include pastilla-enfocada;
+    box-shadow: none;
+
+    label {
+      color: #11111b;
+    }
   }
 }
 
 .fn-menu-button.active .fn-menu-state {
-  background: transparent;
+  background: rgba(17, 17, 27, 0.16);
 
   label {
-    color: rgba(255, 255, 255, 0.7);
+    color: #11111b;
   }
 }
 
 // ── Desplegable de una función (hoy: Wake up) ──────────────────────────────
-// Sangrado y filete a la izquierda para que se lea como "opciones DE la fila de
+// Sangrado y filete de acento a la izquierda para que se lea como "opciones DE la fila de
 // arriba" y no como dos funciones más del menú.
 .fn-menu-expand {
-  margin: 1px 5px 3px 9px;
-  padding-left: 7px;
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 1px 1px 3px 6px;
+  padding-left: 6px;
+  border-left: 1px solid acento-azul(0.5);
 }
 
 .fn-menu-subrow {
@@ -675,11 +702,23 @@ popover.cpuram-popover {
   min-height: 18px;
 }
 
+// Las filas que no son botón (la de minutos, las notas) llevan el mismo margen lateral que
+// el botón de las demás, para que etiquetas y valores queden alineados en columna.
+.fn-menu-expand > .fn-menu-subrow {
+  padding: 1px;
+}
+
 .fn-menu-sublabel {
   font-family: 'Inter', sans-serif, $font-icon;
   font-size: 10px;
   font-weight: 500;
-  color: rgba($text, 0.62);
+  color: rgba($text, 0.85);
+}
+
+// Línea explicativa (plazo restante, etc.): un punto por debajo de las etiquetas.
+.fn-menu-nota,
+.fn-menu-unidad {
+  color: rgba($text, 0.6);
 }
 
 .fn-menu-subbutton {
@@ -688,59 +727,65 @@ popover.cpuram-popover {
   border-radius: 3px;
   box-shadow: none;
   margin: 0;
-  padding: 0 2px;
+  padding: 0 1px;
   outline: none;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  &:disabled {
+    opacity: 0.5;
   }
 }
 
-// El chip de una subopción se colorea por su propia clase .on: el de las filas
-// normales cuelga de `.fn-menu-button.active`, y aquí el botón padre no es el que
-// está encendido.
-.fn-menu-state.on label {
-  color: rgba(255, 255, 255, 0.7);
+// Campo de minutos: el valor/entrada estándar de Quick Settings (`InlineEditableValue`),
+// con el fondo del menú en vez del opaco de QS (que no sigue "Color de fondo global").
+.fn-menu {
+  button.qs-inline-value-btn,
+  entry.qs-inline-number-input {
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 3px;
+    transition: background-color 120ms ease;
+  }
+
+  button.qs-inline-value-btn:hover,
+  entry.qs-inline-number-input:focus {
+    background: rgba(255, 255, 255, 0.13);
+  }
+
+  entry.qs-inline-number-input {
+    font-size: 10px;
+    color: #f0f0f0;
+    caret-color: acento-azul();
+
+    // GTK4 pinta el placeholder en un nodo `text > placeholder`.
+    > text > placeholder {
+      color: rgba($text, 0.75);
+      font-family: 'Inter', sans-serif, $font-icon;
+      font-size: 14px;
+    }
+
+    selection {
+      background: acento-azul(0.35);
+      color: #f0f0f0;
+    }
+  }
 }
 
-// Campo de minutos. Vacío = sin límite, y el placeholder (∞) lo dice.
-//
-// Va con el prefijo `entry.` y matando outline/box-shadow a mano por el mismo
-// motivo que .qs-inline-number-input: sin el elemento, el selector pierde en
-// especificidad contra las reglas `entry` del tema GTK y este pinta su propio
-// marco — un aro blanco y grueso que no pega con el menú. `border: none` a secas
-// tampoco basta: el aro es `outline`, no `border`.
-entry.fn-menu-minutes {
-  font-family: $font-icon;
+// El ∞ («sin límite») se dibuja mucho más pequeño que los dígitos de su fuente: se sube solo
+// él, con margen negativo para que no agrande la fila. Va con el prefijo `.fn-menu` para ganar
+// al `font-size` del chip y del valor.
+.fn-menu .fn-menu-infinito {
+  font-size: 14px;
+  margin: -3px 0;
+}
+
+.fn-menu-valor {
+  font-family: 'Inter', sans-serif, $font-icon;
   font-size: 10px;
-  color: #e2e2e2;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  outline: none;
-  box-shadow: none;
-  border-radius: 3px;
-  padding: 0 4px;
-  margin: 0;
-  min-width: 0;
-  min-height: 16px;
-  caret-color: rgba(255, 255, 255, 0.8);
-
-  &:focus, &:focus-visible {
-    outline: none;
-    box-shadow: none;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    background: rgba(255, 255, 255, 0.1);
-  }
-
-  // GTK4 pinta el placeholder en un nodo `text > placeholder`.
-  > text > placeholder {
-    color: rgba($text, 0.3);
-  }
-
-  selection {
-    background: rgba(255, 255, 255, 0.22);
-    color: #e2e2e2;
-  }
+  font-weight: 600;
+  color: #f0f0f0;
 }
 
 // ── Tray: botón de icono + menú propio tipo funciones ──────────────────────
