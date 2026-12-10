@@ -434,7 +434,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
     <centerbox>
       <box $type="start" halign={Gtk.Align.START} spacing={6}>
         <Reloj visibilidad={visibilidad} />
-        <box spacing={1}>
+        <box spacing={2}>
           <Funciones />
           <RanuraCondicionalBarra
             estado={workspacesBarEnabled}

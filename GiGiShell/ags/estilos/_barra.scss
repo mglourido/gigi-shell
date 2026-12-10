@@ -1002,11 +1002,17 @@ popover.tray-overflow-popover.closing > contents {
   }
 }
 
+// Misma geometría que `.Workspaces .ws-btn` (31 px medidos con grim, 4 px de margen superior,
+// radio 8), pero SIN fondo en reposo: solo se enciende con hover o clic, vía el genérico de
+// `.bar-pill-btn:hover .bar-pill` (`_ajustes-rapidos.scss`).
 .bar-pill.own-functions {
   background-color: transparent;
   border: none;
+  border-radius: 8px;
   box-shadow: none;
   min-width: 30px;
+  min-height: 31px;
+  margin: 4px 2px;
   padding: 0;
 }
 
