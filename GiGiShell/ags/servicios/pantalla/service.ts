@@ -616,8 +616,14 @@ function applyNight() {
     execAsync(["bash", "-c", `pkill -HUP -x hyprsunset; hyprsunset -t ${t} -g ${gamma} &`]).catch(() => {})
   } else {
     // on → on: cada canal se cambia en caliente y solo si de verdad se movió.
-    if (t !== lastAppliedTemp) execAsync(["bash", "-c", `hyprctl hyprsunset temperature ${t}`]).catch(() => {})
-    if (gamma !== lastAppliedGamma) execAsync(["bash", "-c", `hyprctl hyprsunset gamma ${gamma}`]).catch(() => {})
+    // argv directo, sin `bash -c`. El `try` cubre el lanzamiento SÍNCRONO de `execAsync` si
+    // faltara el binario: sin él, la excepción saltaría las asignaciones de `lastApplied*`.
+    try {
+      if (t !== lastAppliedTemp) execAsync(["hyprctl", "hyprsunset", "temperature", `${t}`]).catch(() => {})
+      if (gamma !== lastAppliedGamma) execAsync(["hyprctl", "hyprsunset", "gamma", `${gamma}`]).catch(() => {})
+    } catch {
+      // sin hyprctl: igual que antes con bash, la orden se pierde en silencio
+    }
   }
   lastAppliedTemp = t
   lastAppliedGamma = gamma

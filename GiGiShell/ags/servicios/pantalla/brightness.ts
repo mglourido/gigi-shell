@@ -119,6 +119,18 @@ function watchBacklight() {
   }
 }
 
+/** `execAsync` con argv directo (sin `bash -c`: un proceso menos por escritura, y el slider
+ *  escribe varias veces por segundo). Un binario ausente hace que `execAsync` lance SÍNCRONO
+ *  en vez de rechazar (ver `ags/CLAUDE.md`); aquí se convierte en rechazo para que lo recojan
+ *  los `.catch` de siempre y, en `ddcWrite`, el `.then` libere `_ddcInFlight`. */
+function ejecutar(argv: string[]): Promise<string> {
+  try {
+    return execAsync(argv)
+  } catch (e) {
+    return Promise.reject(e)
+  }
+}
+
 // ── Backend 2: DDC/CI ───────────────────────────────────────────────────────
 
 const DDC_BRIGHTNESS_VCP = "10" // código VCP estándar del brillo
@@ -131,9 +143,7 @@ let _ddcMax = 100
  *  sin DDC/CI, monitor dormido): el resultado es simplemente `none` y el slider no aparece. */
 async function detectDdc(): Promise<void> {
   try {
-    const detected = await execAsync([
-      "bash", "-c", `timeout ${DDC_TIMEOUT_S} ddcutil detect --terse 2>/dev/null`,
-    ])
+    const detected = await ejecutar(["timeout", `${DDC_TIMEOUT_S}`, "ddcutil", "detect", "--terse"])
     // Primer display detectado. Limitación conocida: con varios monitores DDC solo se
     // controla este (el slider es uno solo, como en el camino backlight).
     const bus = detected.match(/\/dev\/i2c-(\d+)/)
@@ -141,9 +151,8 @@ async function detectDdc(): Promise<void> {
 
     // No basta con que el monitor conteste: hay que confirmar que soporta el VCP 10.
     // `getvcp --terse` da una línea: "VCP 10 C <actual> <max>".
-    const probe = await execAsync([
-      "bash", "-c",
-      `timeout ${DDC_TIMEOUT_S} ddcutil --bus ${bus[1]} getvcp ${DDC_BRIGHTNESS_VCP} --terse 2>/dev/null`,
+    const probe = await ejecutar([
+      "timeout", `${DDC_TIMEOUT_S}`, "ddcutil", "--bus", bus[1], "getvcp", DDC_BRIGHTNESS_VCP, "--terse",
     ])
     const f = probe.trim().split(/\s+/)
     if (f[0] !== "VCP" || f[1] !== DDC_BRIGHTNESS_VCP) return
@@ -176,9 +185,9 @@ function ddcWrite(pct: number) {
   }
   _ddcInFlight = true
   const raw = Math.round((pct / 100) * _ddcMax)
-  execAsync([
-    "bash", "-c",
-    `timeout ${DDC_TIMEOUT_S} ddcutil --bus ${_ddcBus} --noverify setvcp ${DDC_BRIGHTNESS_VCP} ${raw}`,
+  ejecutar([
+    "timeout", `${DDC_TIMEOUT_S}`, "ddcutil", "--bus", `${_ddcBus}`, "--noverify",
+    "setvcp", DDC_BRIGHTNESS_VCP, `${raw}`,
   ])
     .catch(() => {}) // monitor dormido / bus ocupado: el siguiente intento lo arregla
     .then(() => {
@@ -206,7 +215,7 @@ export function applyBrightness(ratio: number) {
   if (_backend === "backlight") {
     // `-c backlight` no es decorativo: sin dispositivos de esa clase, brightnessctl no
     // falla — cae al primer dispositivo `leds` y enciende el LED de scroll-lock.
-    execAsync(["bash", "-c", `brightnessctl -c backlight -n2 s ${pct}%`]).catch(() => {})
+    ejecutar(["brightnessctl", "-c", "backlight", "-n2", "s", `${pct}%`]).catch(() => {})
   } else if (_backend === "ddc") {
     ddcWrite(pct)
   }
