@@ -5,6 +5,7 @@ import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { createState } from "ags"
 import { reiniciarHypridle } from "../pantalla/reinicioHypridle"
+import { alReanudar } from "../sistema/reanudacion"
 import { interpretarMinutos, normalizarTextoMinutos } from "./tiempoMantenerDespierto"
 
 const RUTA_ESTADO = `${GLib.get_user_config_dir()}/gigishell/wakeup.json`
@@ -127,34 +128,83 @@ function detenerTemporizador() {
   temporizador = null
 }
 
-function iniciarTemporizador() {
+/**
+ * El tick de la cuenta atrás, con la cadencia AJUSTADA A QUIÉN LA MIRA.
+ *
+ * Antes era un `timeout_add_seconds(…, 1, …)` fijo durante todo el plazo: con 8 h de Wake up,
+ * 28 800 despertares del bucle principal para refrescar una cifra que casi siempre está oculta.
+ * Este tick no decide la caducidad real —eso lo aplica `idle-action.sh` por su cuenta con
+ * `until` y la guarda de pid—: solo alimenta la UI y lanza el aviso de fin.
+ *
+ * Al revés que en `suspensionFalsa.ts`, aquí NO vale «por minuto y fino por debajo de 90 s»:
+ * los dos consumidores (`formatearTiempoRestante`: M:SS o H:MM:SS) enseñan SEGUNDOS siempre,
+ * así que con alguno a la vista hace falta el tick de 1 s haya el plazo que haya. Por eso la
+ * cadencia la pone la demanda (`pedirSegundosMantenerDespierto`):
+ *
+ *   · con algún consumidor visible → 1 s, como siempre.
+ *   · sin ninguno → se duerme hasta la caducidad, con un tope de `ESPERA_MAXIMA_S`.
+ *
+ * El aviso de fin no se retrasa: la última espera es exactamente `restante`, y cada vuelta se
+ * recalcula contra `instanteLimite`, que es un epoch ABSOLUTO. Lo que el monotónico no ve lo
+ * cubren dos cosas: la suspensión, con `alReanudar` (CLOCK_MONOTONIC se congela al suspender y
+ * la espera pendiente sonaría tarde: ver `servicios/sistema/reanudacion.ts`); y un salto del
+ * reloj de pared hacia delante, con el tope, que lo acota a un minuto como mucho.
+ */
+const ESPERA_MAXIMA_S = 60
+
+let demandasSegundos = 0
+let escuchandoReanudacion = false
+
+function programarTick() {
   detenerTemporizador()
   if (instanteLimite === null) return
-  temporizador = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
-    const restante = instanteLimite === null ? null : instanteLimite - instanteActual()
-    if (restante === null) {
-      temporizador = null
-      return GLib.SOURCE_REMOVE
-    }
-    if (restante <= 0) {
-      temporizador = null
-      fijarMantenerDespiertoActivo(false)
-      notificarFin()
-      return GLib.SOURCE_REMOVE
-    }
-    establecerTiempoRestanteMantenerDespierto(restante)
-    return GLib.SOURCE_CONTINUE
+
+  const restante = instanteLimite - instanteActual()
+  if (restante <= 0) {
+    fijarMantenerDespiertoActivo(false)
+    notificarFin()
+    return
+  }
+  establecerTiempoRestanteMantenerDespierto(restante)
+
+  const espera = demandasSegundos > 0 ? 1 : Math.min(restante, ESPERA_MAXIMA_S)
+  temporizador = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, espera, () => {
+    temporizador = null
+    programarTick()
+    return GLib.SOURCE_REMOVE
   })
+}
+
+/**
+ * Un consumidor que pinta los segundos se hace visible (la fila del menú de funciones, el
+ * título del icono de la barra). Devuelve la función que lo suelta (idempotente). Al llegar
+ * el primero se publica el valor al instante y se pasa a 1 s; al irse el último, el siguiente
+ * tick ya vuelve a la espera larga.
+ */
+export function pedirSegundosMantenerDespierto(): () => void {
+  demandasSegundos++
+  if (demandasSegundos === 1 && instanteLimite !== null) programarTick()
+  let suelto = false
+  return () => {
+    if (suelto) return
+    suelto = true
+    demandasSegundos = Math.max(0, demandasSegundos - 1)
+  }
 }
 
 function programarCaducidad() {
   const minutos = interpretarMinutos(minutosMantenerDespierto.get())
   instanteLimite = minutos === null ? null : instanteActual() + minutos * 60
-  establecerTiempoRestanteMantenerDespierto(
-    instanteLimite === null ? null : instanteLimite - instanteActual(),
-  )
+  // Con plazo, el primer `programarTick()` publica el restante; sin él, no lo publicaría nadie.
+  if (instanteLimite === null) establecerTiempoRestanteMantenerDespierto(null)
   escribirEstado(true)
-  iniciarTemporizador()
+  // Perezoso: la suscripción a logind solo se abre el día que hay un plazo que vigilar, no en
+  // `inicializarMantenerDespierto()`, que corre a t=0. No se desregistra (ver `alReanudar`).
+  if (!escuchandoReanudacion && instanteLimite !== null) {
+    escuchandoReanudacion = true
+    alReanudar(() => { if (instanteLimite !== null) programarTick() })
+  }
+  programarTick()
 }
 
 export function fijarMantenerDespiertoActivo(activo: boolean) {

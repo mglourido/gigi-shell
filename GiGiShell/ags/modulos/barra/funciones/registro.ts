@@ -2,6 +2,7 @@ import { createComputed, type Accessor } from "ags"
 import {
   fijarMantenerDespiertoActivo,
   mantenerDespiertoActivo,
+  pedirSegundosMantenerDespierto,
   tiempoRestanteMantenerDespierto,
 } from "../../../servicios/energia/mantenerDespierto"
 import {
@@ -28,6 +29,9 @@ export type FuncionBarra = {
   estado?: EstadoReactivo<string>
   /** Contenido desplegable bajo la fila mientras la función está encendida. */
   expandir?: () => any
+  /** Se llama al mostrarse la fila (menú abierto) y devuelve con qué soltarla al ocultarse:
+   *  para que el servicio afine su cadencia solo mientras alguien ve el chip. */
+  mientrasVisible?: () => () => void
 }
 
 const chipMantenerDespierto = createComputed(
@@ -59,6 +63,8 @@ export const FUNCIONES_BARRA: FuncionBarra[] = [
     alternar: fijarMantenerDespiertoActivo,
     estado: chipMantenerDespierto,
     expandir: OpcionesMantenerDespierto,
+    // El chip cuenta segundos (M:SS): con el menú abierto la cuenta atrás va a 1 s.
+    mientrasVisible: pedirSegundosMantenerDespierto,
   },
   {
     etiqueta: "Suspensión falsa",
