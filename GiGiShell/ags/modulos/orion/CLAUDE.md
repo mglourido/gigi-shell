@@ -290,7 +290,12 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   - **SIN extensión también se buscan ficheros** (≥ 2 caracteres), contra un índice más, sin filtro
     (`ejecutablesIndexados(null)`, clave `""`, patrón `*`). Es lo que permite encontrar **binarios**,
     que no tienen extensión que teclear. `find` imprime además los permisos (`%m`), así que saber si
-    algo es ejecutable no cuesta un `stat` por fichero. El reparto:
+    algo es ejecutable no cuesta un `stat` por fichero. **El nombre a comparar (sin extensión y en
+    minúsculas, `nombreBusqueda`) se calcula al parsear el escaneo, no en cada tecla**, y se compara
+    con `fuzzyNormalizado` (`search/fuzzy.ts`, puro): recortar y pasar a minúsculas cada nombre en
+    cada tecla era la mayor parte del coste. Medido con 40 000 nombres sintéticos en GJS: 6-9 ms por
+    tecla antes, 1,5-4 ms después, a cambio de ~45 B por entrada (~1,8 MB con 40 000). Usa
+    `fuzzyNormalizado`, no `fuzzy`, para cualquier corpus grande que se compare por tecla. El reparto:
     - **Con prioridad** (filas de `build` con `primero`, delante de todo): solo los programas
       (`tienePrioridad`: bit de ejecución y, o sin extensión, o una de las cuatro de `EXTENSIONES`;
       un `.png` con el bit, típico de un USB en FAT, no cuenta) cuyo nombre **EMPIEZA** por lo

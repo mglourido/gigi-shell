@@ -8,58 +8,7 @@ import type { HandlerMatch, SearchHandler, SearchResult } from "../types"
 import { launchApp } from "../../data/launch"
 import { getAppInfos } from "../../data/appsInfo"
 import { separarConsulta } from "../../data/ejecutables.modelo"
-
-// ── Fuzzy subsequence scoring ─────────────────────────────────────────────────
-// All query chars must appear in target in order (rofi fuzzy algorithm).
-// Returns null if target is not a match; positive score if it is.
-// Higher score = better match.
-export function fuzzy(target: string, query: string): number | null {
-  const t = target.toLowerCase()
-  const q = query.toLowerCase()
-
-  // Fast exact paths
-  if (t === q)          return 2000
-  if (t.startsWith(q)) return 1800
-  if (t.includes(q))   return 1600
-
-  // Subsequence scan: find each query char in order
-  const pos: number[] = []
-  let ti = 0
-  for (let qi = 0; qi < q.length; qi++) {
-    const idx = t.indexOf(q[qi], ti)
-    if (idx === -1) return null   // not a subsequence → no match
-    pos.push(idx)
-    ti = idx + 1
-  }
-
-  let score = 200
-
-  // Consecutive-run bonus: tightly-grouped chars score much higher
-  let run = 1
-  for (let i = 1; i < pos.length; i++) {
-    if (pos[i] === pos[i - 1] + 1) {
-      score += 20 + (++run) * 10
-    } else {
-      run = 1
-    }
-  }
-
-  // Word-boundary bonus: match starts at a word start
-  for (const p of pos) {
-    if (p === 0 || /[\s\-_.]/.test(t[p - 1])) score += 20
-  }
-
-  // Penalise late first-match (earlier = more relevant)
-  score -= pos[0] * 4
-
-  // Penalise wide span (tighter match = better)
-  score -= pos[pos.length - 1] - pos[0]
-
-  // Penalise long targets (shorter = more specific match)
-  score -= (t.length - q.length) * 0.4
-
-  return Math.max(score, 1)
-}
+import { fuzzy } from "../fuzzy"
 
 const PESO_NOMBRE = 1.5
 

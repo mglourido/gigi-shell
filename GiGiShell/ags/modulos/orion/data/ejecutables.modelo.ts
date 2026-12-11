@@ -262,12 +262,33 @@ export interface FicheroEjecutable {
 }
 
 /**
+ * Entrada del índice en disco: el fichero más su nombre ya preparado para
+ * compararlo con lo tecleado (`nombreBusqueda`). Se calcula una vez por
+ * escaneo, no una vez por fichero en cada tecla: sin extensión el índice tiene
+ * decenas de miles de entradas y recortar y pasar a minúsculas cada nombre era
+ * la mayor parte del coste de la búsqueda.
+ */
+export interface FicheroIndexado extends FicheroEjecutable {
+  nombreBusqueda: string
+}
+
+/**
+ * Nombre del fichero sin la extensión (si la tiene) y en minúsculas: la forma
+ * que se compara con `fuzzyNormalizado`.
+ */
+export function nombreBusqueda(ruta: string): string {
+  const nombre = ruta.slice(ruta.lastIndexOf("/") + 1)
+  const sinExt = extensionDe(ruta) === null ? nombre : nombre.slice(0, nombre.lastIndexOf("."))
+  return sinExt.toLowerCase()
+}
+
+/**
  * Parsea la salida de `find -printf '%T@\t%m\t%p\n'` (mtime, permisos en
  * octal, ruta). Las líneas que no tienen esa forma, o cuya extensión no es
  * `ext` cuando se pide una, se descartan. Con `ext` a `null` vale cualquiera.
  */
-export function parsearFind(salida: string, ext: string | null): FicheroEjecutable[] {
-  const out: FicheroEjecutable[] = []
+export function parsearFind(salida: string, ext: string | null): FicheroIndexado[] {
+  const out: FicheroIndexado[] = []
   for (const linea of salida.split("\n")) {
     const [t, modo, ...resto] = linea.split("\t")
     const ruta = resto.join("\t")
@@ -275,7 +296,7 @@ export function parsearFind(salida: string, ext: string | null): FicheroEjecutab
     const permisos = parseInt(modo ?? "", 8)
     if (!t || !Number.isFinite(mtime) || !Number.isFinite(permisos) || !ruta.startsWith("/")) continue
     if (ext !== null && extensionDe(ruta) !== ext) continue
-    out.push({ ruta, mtime, ejecutable: (permisos & 0o111) !== 0 })
+    out.push({ ruta, mtime, ejecutable: (permisos & 0o111) !== 0, nombreBusqueda: nombreBusqueda(ruta) })
   }
   return out
 }

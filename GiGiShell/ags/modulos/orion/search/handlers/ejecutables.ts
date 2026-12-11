@@ -18,10 +18,11 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import type { HandlerMatch, SearchHandler, SearchResult } from "../types"
-import { fuzzy } from "./apps"
+import { fuzzyNormalizado } from "../fuzzy"
 import { ejecutablesIndexados, comandoDe, lanzarEjecutable } from "../../data/ejecutables"
 import {
-  separarConsulta, carpetaCorta, extensionDe, tienePrioridad, type FicheroEjecutable,
+  separarConsulta, carpetaCorta, extensionDe, tienePrioridad,
+  type FicheroEjecutable, type FicheroIndexado,
 } from "../../data/ejecutables.modelo"
 
 /** Tope propio: deja sitio debajo para las apps parecidas. */
@@ -97,10 +98,7 @@ export const ejecutablesHandler: SearchHandler = {
     const base = consulta.base.toLowerCase()
     const candidatos = ejecutablesIndexados(consulta.ext)
     const puntuados = candidatos
-      .map(f => {
-        const sinExt = nombreDe(f.ruta).replace(/\.[^.]+$/, "")
-        return { f, s: base ? fuzzy(sinExt, base) ?? 0 : 1 }
-      })
+      .map(f => ({ f, s: base ? fuzzyNormalizado(f.nombreBusqueda, base) ?? 0 : 1 }))
       .filter(({ s }) => s > 0)
       .sort((a, b) => b.s - a.s || b.f.mtime - a.f.mtime)
 
@@ -113,25 +111,22 @@ export const ejecutablesHandler: SearchHandler = {
   },
 }
 
-/** Nombre sin la extensión (si la tiene) para compararlo con lo tecleado. */
-function sinExtension(ruta: string): string {
-  const nombre = nombreDe(ruta)
-  return extensionDe(ruta) === null ? nombre : nombre.slice(0, nombre.lastIndexOf("."))
-}
-
 function buscarSinExtension(q: string): HandlerMatch {
   if (q.length < 2) return { score: 0 }
 
-  const prioritarios: { f: FicheroEjecutable; s: number }[] = []
-  const parecidos: { f: FicheroEjecutable; s: number }[] = []
+  // El nombre de cada fichero ya viene en minúsculas y sin extensión del índice
+  // (`nombreBusqueda`): por tecla solo se normaliza la consulta.
+  const ql = q.toLowerCase()
+  const prioritarios: { f: FicheroIndexado; s: number }[] = []
+  const parecidos: { f: FicheroIndexado; s: number }[] = []
   for (const f of ejecutablesIndexados(null)) {
-    const s = fuzzy(sinExtension(f.ruta), q) ?? 0
+    const s = fuzzyNormalizado(f.nombreBusqueda, ql) ?? 0
     if (s < SIMILITUD_MINIMA) continue
     ;(s >= SIMILITUD_PRIORIDAD && tienePrioridad(f) ? prioritarios : parecidos).push({ f, s })
   }
   if (prioritarios.length === 0 && parecidos.length === 0) return { score: 0 }
 
-  const orden = (a: { f: FicheroEjecutable; s: number }, b: { f: FicheroEjecutable; s: number }) =>
+  const orden = (a: { f: FicheroIndexado; s: number }, b: { f: FicheroIndexado; s: number }) =>
     b.s - a.s || b.f.mtime - a.f.mtime
   prioritarios.sort(orden)
   parecidos.sort(orden)

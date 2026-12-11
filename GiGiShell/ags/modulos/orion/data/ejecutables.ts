@@ -18,7 +18,7 @@ import { esperarOrionOculto } from "./uninstall"
 import {
   comandoEjecutable, comandoComoRoot, citar, expandirCarpeta,
   parsearFind, programaDeExec, limpiarExec, extensionDe, esExtensionEjecutable,
-  type FicheroEjecutable,
+  type FicheroIndexado,
 } from "./ejecutables.modelo"
 
 const CASA = GLib.get_home_dir()
@@ -69,7 +69,7 @@ const SCRIPT_FIND = [
  * son unos milisegundos por carpeta y caducan a los 30 s.
  */
 interface IndiceExtension {
-  ficheros: FicheroEjecutable[]
+  ficheros: FicheroIndexado[]
   actualizadoEn: number
   escaneando: Promise<void> | null
 }
@@ -107,10 +107,10 @@ function escanear(ext: string | null, idx: IndiceExtension): void {
   idx.escaneando = Promise.all(carpetasAEscanear().map(c =>
     execAsync(["sh", "-c", SCRIPT_FIND, "sh", c.ruta, String(c.profundidad), patron])
       .then(salida => parsearFind(salida, ext))
-      .catch(() => [] as FicheroEjecutable[]),
+      .catch(() => [] as FicheroIndexado[]),
   )).then(listas => {
     // Una carpeta del usuario puede estar dentro de otra (p. ej. ~/Descargas/juegos).
-    const porRuta = new Map<string, FicheroEjecutable>()
+    const porRuta = new Map<string, FicheroIndexado>()
     for (const lista of listas) for (const f of lista) porRuta.set(f.ruta, f)
     idx.ficheros = [...porRuta.values()]
     idx.actualizadoEn = Date.now()
@@ -125,7 +125,7 @@ function escanear(ext: string | null, idx: IndiceExtension): void {
  * mismo (síncrono: lo llama el motor de búsqueda en cada tecla). Si está
  * caducado o no existe, lanza un escaneo en segundo plano.
  */
-export function ejecutablesIndexados(ext: string | null): FicheroEjecutable[] {
+export function ejecutablesIndexados(ext: string | null): FicheroIndexado[] {
   const clave = ext ?? ""
   let idx = indices.get(clave)
   if (!idx) {
