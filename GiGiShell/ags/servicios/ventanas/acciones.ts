@@ -25,6 +25,19 @@ function despachar(expr: string): Promise<string> {
   return execAsync(["hyprctl", "dispatch", expr])
 }
 
+/** Actuar y enfocar en UN solo proceso (`hyprctl --batch`) en vez de dos en fila.
+ *  El lote parte por `;`, así que ninguna expresión puede llevar uno (aquí solo
+ *  van números y direcciones hex). Diferencia asumida con el `.then` de antes: el
+ *  lote ejecuta el foco aunque falle la acción, y eso solo enfoca la ventana
+ *  pedida, lo mismo que hace `enfocarVentana`. */
+function despacharYEnfocar(expr: string, dir: string): Promise<string> {
+  return execAsync([
+    "hyprctl",
+    "--batch",
+    `dispatch ${expr} ; dispatch hl.dsp.focus({window='address:${dir}'})`,
+  ])
+}
+
 /** Enfoca la ventana (y con ello salta a su escritorio). */
 export function enfocarVentana(direccion: string): Promise<unknown> {
   return despachar(`hl.dsp.focus({window='address:${normalizar(direccion)}'})`).catch(() => {})
@@ -35,15 +48,13 @@ export function traerVentanaAqui(direccion: string): Promise<unknown> {
   const destino = idEscritorioEnfocado(hypr)
   if (destino === null) return enfocarVentana(direccion)
   const dir = normalizar(direccion)
-  return despachar(`hl.dsp.window.move({workspace=${destino}, window='address:${dir}'})`)
-    .then(() => despachar(`hl.dsp.focus({window='address:${dir}'})`))
+  return despacharYEnfocar(`hl.dsp.window.move({workspace=${destino}, window='address:${dir}'})`, dir)
     .catch(() => {})
 }
 
 function alternarModo(direccion: string, modo: "fullscreen" | "maximized"): Promise<unknown> {
   const dir = normalizar(direccion)
-  return despachar(`hl.dsp.window.fullscreen({mode='${modo}', action='toggle', window='address:${dir}'})`)
-    .then(() => despachar(`hl.dsp.focus({window='address:${dir}'})`))
+  return despacharYEnfocar(`hl.dsp.window.fullscreen({mode='${modo}', action='toggle', window='address:${dir}'})`, dir)
     .catch(() => {})
 }
 

@@ -56,17 +56,34 @@ async function leerClientes(): Promise<ClienteHyprctl[]> {
   return datos as ClienteHyprctl[]
 }
 
-async function ejecutarPlan(plan: PlanMovimientoEscritorios) {
-  for (const movimiento of plan.movimientos) {
-    // Equivalente Lua de `movetoworkspacesilent`: sin `follow=false`, window.move
-    // ARRASTRA el foco al workspace destino (verificado en instancia anidada), que
-    // es justo lo que "silent" evita.
-    await execAsync([
-      "hyprctl",
-      "dispatch",
-      `hl.dsp.window.move({workspace='${movimiento.idDestino}', window='address:${movimiento.direccion}', follow=false})`,
-    ])
+/** Todos los movimientos en UN `hyprctl --batch` en vez de un proceso por ventana.
+ *  El lote no se comporta como `dispatch` suelto (medido en 0.57): sale con rc 0
+ *  siempre, incluso sin socket («Couldn't connect…»), y sigue con los comandos
+ *  que vienen detrás de uno que falla; las respuestas salen en orden separadas
+ *  por una línea en blanco doble. Por eso se revisa cada una: `ok` y `warning`
+ *  siguen siendo éxito como antes (un `dispatch` suelto también da rc 0 con
+ *  ellas), y cualquier otra cosa, o que falten respuestas, se lanza como el rc≠0
+ *  de antes para que no se enfoque. Lo que no se conserva es cortar a mitad: un
+ *  error de Lua ya no frena los movimientos que le siguen, pero todos salen de la
+ *  misma plantilla con números y direcciones hex, así que si uno falla así fallan
+ *  todos. Ninguna expresión puede llevar `;`, que es el separador del lote. */
+async function moverVentanasEnLote(movimientos: PlanMovimientoEscritorios["movimientos"]): Promise<void> {
+  if (movimientos.length === 0) return
+  // Equivalente Lua de `movetoworkspacesilent`: sin `follow=false`, window.move
+  // ARRASTRA el foco al workspace destino (verificado en instancia anidada), que
+  // es justo lo que "silent" evita.
+  const comandos = movimientos.map((movimiento) =>
+    `dispatch hl.dsp.window.move({workspace='${movimiento.idDestino}', window='address:${movimiento.direccion}', follow=false})`)
+  const salida = await execAsync(["hyprctl", "--batch", comandos.join(" ; ")])
+  const respuestas = salida.split("\n\n\n").map((respuesta) => respuesta.trim())
+  const fallida = respuestas.find((respuesta) => !respuesta.startsWith("ok") && !respuesta.startsWith("warning"))
+  if (respuestas.length !== comandos.length || fallida !== undefined) {
+    throw new Error(`hyprctl --batch de movimientos falló: ${fallida ?? salida.trim()}`)
   }
+}
+
+async function ejecutarPlan(plan: PlanMovimientoEscritorios) {
+  await moverVentanasEnLote(plan.movimientos)
   if (plan.idFocoDestino !== null) {
     await enfocarEscritorio(plan.idFocoDestino)
   }
