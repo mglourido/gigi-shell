@@ -15,8 +15,9 @@ import { execAsync } from "ags/process"
 import { orionRutasEjecutables, orionComandosArchivo } from "../../ajustes/preferences"
 import { launchApp } from "./launch"
 import { esperarOrionOculto } from "./uninstall"
+import { mostrarUbicacion } from "../../../utilidades/mostrarUbicacion"
 import {
-  comandoEjecutable, comandoComoRoot, citar, expandirCarpeta,
+  comandoEjecutable, comandoComoRoot, expandirCarpeta,
   parsearFind, programaDeExec, limpiarExec, extensionDe, esExtensionEjecutable,
   type FicheroIndexado,
 } from "./ejecutables.modelo"
@@ -209,11 +210,12 @@ export function ubicacionDeApp(execRaw: string, desktopFile: string): string | n
 }
 
 /**
- * Abre el gestor de archivos en la carpeta de `ruta`, con el fichero
- * seleccionado. Dolphin es el gestor del sistema y sabe seleccionar
- * (`--select`); sin él se abre la carpeta con lo que diga `xdg-open`.
+ * "Mostrar ubicación" de la ficha: el gestor de archivos con `ruta`
+ * seleccionada (`utilidades/mostrarUbicacion.ts`, compartido con la acción
+ * «Abrir ubicación» de las notificaciones). Sin ruta, lo único propio de Orion:
+ * avisar de que la app no dice dónde está.
  */
-export function mostrarUbicacion(ruta: string | null): void {
+export function mostrarUbicacionFicha(ruta: string | null): void {
   if (!ruta) {
     execAsync([
       "notify-send", "-a", "Orion", "-u", "low",
@@ -221,9 +223,5 @@ export function mostrarUbicacion(ruta: string | null): void {
     ]).catch(() => {})
     return
   }
-  if (GLib.find_program_in_path("dolphin")) {
-    launchApp(`dolphin --select ${citar(ruta)}`)
-  } else {
-    execAsync(["xdg-open", GLib.path_get_dirname(ruta)]).catch(() => {})
-  }
+  mostrarUbicacion(ruta)
 }

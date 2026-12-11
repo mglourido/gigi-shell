@@ -337,7 +337,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     Root es `pkexec env DISPLAY=… WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… XAUTHORITY=… sh -c …`
     (`pkexec` arranca con el entorno vacío y una app gráfica no encontraría la sesión) y espera con
     `esperarOrionOculto()` igual que desinstalar, por la misma capa OVERLAY. Ubicación abre
-    `dolphin --select` sobre el binario real del `Exec`, o sobre el `.desktop` si el `Exec` es un
+    `dolphin --select` (anclado; `utilidades/mostrarUbicacion.ts`, el mismo que la acción «Abrir
+    ubicación» de las notificaciones) sobre el binario real del `Exec`, o sobre el `.desktop` si el `Exec` es un
     envoltorio (`flatpak`, `steam`, `env`…) — señalar `/usr/bin/flatpak` no diría nada.
   - La ficha de un fichero (`rutaEjecutable` en `AppContextItem`) **no ofrece editar config,
     fijar ni desinstalar**: no hay `.desktop`, y los favoritos se resuelven por id de `.desktop`.

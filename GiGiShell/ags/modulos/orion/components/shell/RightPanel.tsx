@@ -18,7 +18,7 @@ import { olvidarApp } from "../../data/historial"
 import { invalidarCatalogoApps } from "../../data/catalogo"
 import { desinstalarApp } from "../../data/uninstall"
 import {
-  lanzarComoRoot, comandoDe, execDeApp, mostrarUbicacion, ubicacionDeApp, seEjecuta,
+  lanzarComoRoot, comandoDe, execDeApp, mostrarUbicacionFicha, ubicacionDeApp, seEjecuta,
 } from "../../data/ejecutables"
 import { carpetaCorta, extensionDe } from "../../data/ejecutables.modelo"
 import { abrirEnExplorador, entrarEnCarpeta, permisosDe } from "../../data/rutas"
@@ -314,7 +314,7 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
     }
 
     agregarAccion("folder-open-symbolic", "Mostrar ubicación", () => {
-      mostrarUbicacion(app.rutaEjecutable ?? ubicacionDeApp(app.execRaw, app.desktopFile ?? ""))
+      mostrarUbicacionFicha(app.rutaEjecutable ?? ubicacionDeApp(app.execRaw, app.desktopFile ?? ""))
       hidePanel()
     })
 
