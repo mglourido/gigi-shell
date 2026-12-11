@@ -14,7 +14,7 @@ import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import { loadThumbnails } from "../../../services/wallpaperThumbs"
-import { aMinutos } from "../../../data/wallpaperSchedule"
+import { normalizarHora } from "../../../data/wallpaperSchedule"
 
 /**
  * Miniatura de UNA imagen.
@@ -76,11 +76,18 @@ export function columna(spacing = 6, clases: string[] = []): Gtk.Box {
  * Campo de hora "HH:MM".
  *
  * Confirma al salir del campo y con Enter — así se puede teclear la hora entera
- * antes de que nadie la interprete. Una hora inválida NO se propaga: el campo
- * revierte al valor bueno, porque guardar basura dejaría la franja sin efecto sin
- * ninguna señal visible (el motor descarta las entradas mal formadas).
+ * antes de que nadie la interprete — y acepta `7`, `730` o `7.30` (se guarda
+ * normalizado). Una hora inválida, o que `alConfirmar` rechace devolviendo `false`
+ * (p. ej. porque otro tramo ya la usa), NO se propaga: el campo revierte a la
+ * última hora buena y, si el usuario sigue en él (Enter), se marca con `.invalida`
+ * hasta el siguiente cambio, porque
+ * guardar basura dejaría la franja sin efecto sin ninguna señal visible.
+ *
+ * "Última hora buena" se actualiza al confirmar: comparar siempre contra el
+ * `valor` con que nació el campo hacía que volver a teclear la hora original tras
+ * un cambio no hiciera nada.
  */
-export function campoHora(valor: string, alConfirmar: (nuevo: string) => void): Gtk.Entry {
+export function campoHora(valor: string, alConfirmar: (nueva: string) => boolean | void): Gtk.Entry {
   const entry = new Gtk.Entry({
     text: valor,
     cssClasses: ["rice-hora"],
@@ -88,19 +95,24 @@ export function campoHora(valor: string, alConfirmar: (nuevo: string) => void): 
     widthChars: 5,
     xalign: 0.5,
   })
+  let aceptada = valor
 
-  const confirmar = () => {
-    const texto = entry.get_text().trim()
-    if (aMinutos(texto) === null) {
-      entry.set_text(valor)     // revierte: nunca se guarda una hora inservible
-      return
+  const confirmar = (avisar: boolean) => {
+    const hora = normalizarHora(entry.get_text())
+    let valida = hora !== null
+    if (hora !== null && hora !== aceptada) {
+      if (alConfirmar(hora) === false) valida = false
+      else aceptada = hora
     }
-    if (texto !== valor) alConfirmar(texto)
+    // Primero el texto y después la marca: `set_text` dispara `changed`, que la quita.
+    entry.set_text(aceptada)
+    if (!valida && avisar) entry.add_css_class("invalida")
   }
 
-  entry.connect("activate", confirmar)
+  entry.connect("changed", () => entry.remove_css_class("invalida"))
+  entry.connect("activate", () => confirmar(true))
   const foco = new Gtk.EventControllerFocus()
-  foco.connect("leave", confirmar)
+  foco.connect("leave", () => confirmar(false))   // al salir se revierte sin más: el campo ya no está a la vista del usuario
   entry.add_controller(foco)
   return entry
 }

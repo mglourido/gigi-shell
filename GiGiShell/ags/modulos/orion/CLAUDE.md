@@ -258,6 +258,25 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     vigente, qué se atenúa) — el peor fallo posible por esa duplicación es una etiqueta equivocada,
     nunca un fondo equivocado. Si tocas la regla de vigencia, tócala en los dos sitios; los casos
     límite están probados en ambos ficheros a propósito.
+  - **Las tarjetas de tramo del editor de grupo son PERSISTENTES y se reordenan en su sitio.** Editar
+    una hora no puede reconstruir (el SIGSEGV de arriba, también con Enter), y antes tampoco
+    reordenaba: la tarjeta seguía atada a la hora con que nació, así que **la segunda edición de un
+    mismo tramo llamaba a `moverTramo` con una hora que ya no existía y no hacía nada, sin error**
+    («Enter no aplica»). Ahora `sincronizar()` mueve las tarjetas con `reorder_child_after` (no
+    destruye: el foco del campo sigue, medido con un gjs suelto) y refresca rango, icono y «ahora»; la
+    tarjeta guarda su hora ACTUAL. `campoHora` tenía el mismo fallo en pequeño (comparaba con la hora
+    original: volver a teclearla tras un cambio no hacía nada) y ahora normaliza lo tecleado
+    (`normalizarHora`: `7`, `730`, `7.30`), revierte y marca `.invalida` con Enter si la rechazan, y
+    `moverTramo` rechaza una hora que ya usa otro tramo (dos a la misma hora dejan uno inalcanzable).
+    Los botones sí reconstruyen todo. Un grupo recién creado (un solo tramo) ofrece **plantillas**
+    (`plantillasDeTramos`: día/noche, día/tarde/noche y las franjas del usuario si difieren): el primer
+    inicio conserva las imágenes y los demás nacen **vacíos**, a propósito —clonar la imagen obligaría a
+    quitarla en cada tramo—; el coste es que ese grupo no sale en los tramos vacíos hasta que se les
+    ponga imagen, y la tarjeta lo dice. **La × de cada imagen va en un overlay propio**, no en el de
+    `miniatura`: la imagen se añade a ese al terminar de cargar y tapa lo que hubiera.
+  - **La miniatura de la ficha de un fondo suelto lleva `halign START`.** Un `Gtk.Overlay` hijo de una
+    columna se estira al ancho entero aunque tenga `set_size_request`, y la imagen salía recortada en
+    una franja de lado a lado.
   - **`wallpapers.json` se escribe SÍNCRONO**, no con el guardado diferido del resto del shell: en
     cuanto se edita, la UI dispara `wallpaper.sh` para enseñar el resultado y ese script relee el
     JSON **desde otro proceso**. Es la misma razón que `saveMonitorPref` → `saveDisplayConfigNow()`.

@@ -339,12 +339,34 @@ export function borrarTramo(gid: string, start: string) {
   conGrupo(gid, g => ({ ...g, tramos: g.tramos.filter(t => t.start !== start) }))
 }
 
-export function moverTramo(gid: string, start: string, nuevoStart: string) {
-  if (aMinutos(nuevoStart) === null) return
+/**
+ * Cambia la hora de inicio de un tramo. Devuelve si se aplicó: una hora mal
+ * formada o que ya usa OTRO tramo se rechaza (dos tramos a la misma hora dejarían
+ * uno inalcanzable, sin ningún error), y quien llama revierte el campo.
+ */
+export function moverTramo(gid: string, start: string, nuevoStart: string): boolean {
+  if (aMinutos(nuevoStart) === null) return false
+  const grupo = wallpapersConfig.get().grupos.find(g => g.id === gid)
+  if (!grupo?.tramos.some(t => t.start === start)) return false
+  if (nuevoStart !== start && grupo.tramos.some(t => t.start === nuevoStart)) return false
   conGrupo(gid, g => ({
     ...g,
     tramos: g.tramos.map(t => t.start === start ? { ...t, start: nuevoStart } : t),
   }))
+  return true
+}
+
+/**
+ * Reparte un grupo recién creado (un solo tramo) en varios: el primer inicio
+ * conserva las imágenes que ya había y el resto nacen vacíos, para que el usuario
+ * ponga la suya en cada uno. Con más de un tramo no hace nada: sería pisar a mano
+ * un horario ya trabajado.
+ */
+export function repartirTramos(gid: string, inicios: string[]) {
+  conGrupo(gid, g => g.tramos.length !== 1 ? g : {
+    ...g,
+    tramos: inicios.map((start, i) => ({ start, paths: i === 0 ? g.tramos[0].paths : [] })),
+  })
 }
 
 /**

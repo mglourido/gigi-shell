@@ -71,6 +71,69 @@ export function aHora(minutos: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 }
 
+/**
+ * Lo que el usuario teclea en un campo de hora -> "HH:MM", o null si no es una hora.
+ *
+ * Es más permisiva que `aMinutos` a propósito: se teclea `7`, `730`, `7.30` o
+ * `7h30` más deprisa que `07:30`, y rechazarlo obligaba a escribir los dos puntos.
+ * Lo que se GUARDA es siempre el formato normalizado, nunca lo tecleado.
+ */
+export function normalizarHora(texto: string): string | null {
+  const m = /^(\d{1,2})(?:[:.hH]?(\d{2}))?$/.exec(texto.trim())
+  if (!m) return null
+  const min = aMinutos(`${m[1]}:${m[2] ?? "00"}`)
+  return min === null ? null : aHora(min)
+}
+
+/**
+ * Hora con la que proponer un tramo nuevo: el centro del hueco más largo entre los
+ * inicios que ya hay (la línea es cíclica), redondeado a 5 min y sin chocar con
+ * ninguno. Dos tramos a la misma hora dejarían uno inalcanzable sin ningún error.
+ */
+export function horaParaTramoNuevo(inicios: number[]): number {
+  const ord = [...new Set(inicios)].sort((a, b) => a - b)
+  if (ord.length === 0) return 0
+  let mejor = { desde: ord[0], largo: 0 }
+  ord.forEach((desde, i) => {
+    const hasta = ord[(i + 1) % ord.length]
+    const largo = ((hasta - desde + MINUTOS_DIA) % MINUTOS_DIA) || MINUTOS_DIA
+    if (largo > mejor.largo) mejor = { desde, largo }
+  })
+  let m = (Math.round((mejor.desde + mejor.largo / 2) / 5) * 5) % MINUTOS_DIA
+  for (let i = 0; i < MINUTOS_DIA / 5 && ord.includes(m); i++) m = (m + 5) % MINUTOS_DIA
+  return m
+}
+
+/** Momento del día de una hora, solo para escoger el icono del tramo. */
+export function fasePorHora(minutos: number): "dia" | "tarde" | "noche" {
+  const h = (((minutos % MINUTOS_DIA) + MINUTOS_DIA) % MINUTOS_DIA) / 60
+  return h >= 6 && h < 17 ? "dia" : h >= 17 && h < 20 ? "tarde" : "noche"
+}
+
+export interface PlantillaTramos { nombre: string; inicios: string[] }
+
+/**
+ * Repartos de 24 h que se ofrecen al abrir un grupo recién creado (un solo tramo).
+ * Los dos primeros son de fábrica; el tercero sale de las franjas globales del
+ * usuario y solo se ofrece si difiere de ellos (si no, sería un botón repetido).
+ */
+export function plantillasDeTramos(cfg: WallpapersConfig): PlantillaTramos[] {
+  const lista: PlantillaTramos[] = [
+    { nombre: "Día y noche", inicios: ["07:00", "20:00"] },
+    { nombre: "Día, tarde y noche", inicios: FRANJAS_POR_DEFECTO.map(f => f.start) },
+  ]
+  const propios = [...cfg.franjas]
+    .map(f => aMinutos(f.start))
+    .filter((m): m is number => m !== null)
+    .sort((a, b) => a - b)
+    .map(aHora)
+  const clave = (l: string[]) => l.join("|")
+  if (propios.length >= 2 && !lista.some(p => clave(p.inicios) === clave(propios))) {
+    lista.push({ nombre: "Como mis franjas", inicios: propios })
+  }
+  return lista
+}
+
 /** Minutos del día de una fecha, en hora LOCAL: "de noche" es hora de reloj. */
 export function minutosDe(fecha: Date): number {
   return fecha.getHours() * 60 + fecha.getMinutes()

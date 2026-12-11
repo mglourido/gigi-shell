@@ -1399,6 +1399,8 @@ popover.background {
 
   &:focus { border-color: $j-border-active; }
   &.grande { font-size: 13px; font-weight: 700; }
+  // Hora rechazada con Enter (mal formada o ya usada por otro tramo).
+  &.invalida { border-color: $j-accent-red; color: $j-accent-red; }
 }
 
 .rice-hora { font-family: $j-font-mono; }
@@ -1459,8 +1461,8 @@ popover.background {
 
 .Orion .rice-chip {
   min-width: 34px;
-  min-height: 34px;
-  padding: 0 3px;
+  min-height: 30px;
+  padding: 0 14px;
   border-radius: c.$radius-ajustes;
   border: 1px solid $j-border-subtle;
   background: $j-bg-item;
@@ -1501,3 +1503,48 @@ popover.background {
 }
 
 .rice-chip-img { border-radius: c.$radius-ajustes; }
+
+// ── Editores: ficha de fondo y tarjetas de tramo ─────────────
+.rice-ficha { padding: 2px 0 6px; }
+
+// Separa los apartados de una ficha sin meter un separador por cada uno.
+.rice-seccion { padding-top: 8px; }
+
+.rice-plantillas { padding: 2px 0 4px; }
+
+.rice-tramo-icono {
+  min-width: 18px;
+  color: $j-text-secondary;
+  font-family: $j-font-mono;
+  font-size: 15px;
+}
+
+// Tile «+ Añadir» al final de la tira de imágenes de un tramo: del tamaño de una miniatura.
+.Orion .rice-add-tile {
+  padding: 0;
+  border-radius: c.$radius-ajustes;
+  border: 1px solid $j-border-subtle;
+  background: transparent;
+  color: $j-text-secondary;
+  font-family: $j-font-sans;
+  font-size: 10px;
+  font-weight: 600;
+
+  &:hover { @include hover-con-profundidad; color: $j-text-primary; }
+}
+
+// × de cada imagen de un tramo: siempre visible, rojo al apuntar la imagen.
+.rice-quitar {
+  margin: 3px;
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.62);
+  color: $j-text-primary;
+  font-family: $j-font-sans;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rice-chip-img-btn:hover .rice-quitar { background: $j-accent-red; color: $j-bg-shell-opaco; }
+
+.rice-picker-scroll { padding-top: 2px; }

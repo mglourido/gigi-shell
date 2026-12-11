@@ -23,6 +23,11 @@ import {
   boton, cabeceraVuelta, chip, columna, etiqueta, fila, miniatura, nombreDe,
 } from "./comunes"
 
+// Miniatura 16:9. Con `halign START` mide lo que pide: sin eso el `Gtk.Overlay` se
+// estiraba a todo el ancho del panel y la imagen salía recortada en una franja.
+const FICHA_W = 176
+const FICHA_H = 99
+
 export function EditorFondo(
   path: string,
   alVolver: () => void,
@@ -42,24 +47,35 @@ export function EditorFondo(
     const apto = esApto(cfg, path, ahora)
     const vigente = franjaActual(cfg, ahora)
 
-    cuerpo.append(miniatura(path, 168, 96))
+    // ── Ficha: miniatura + estado + aplicar ───────────────────────────────────
+    const ficha = fila(14, ["rice-ficha"])
+    const vista = miniatura(path, FICHA_W, FICHA_H)
+    vista.set_valign(Gtk.Align.START)
+    ficha.append(vista)
 
-    // ── Aptitud ───────────────────────────────────────────────────────────────
-    const cabeceraAptitud = fila(8)
-    cabeceraAptitud.append(etiqueta("¿Cuándo puede salir?", ["rice-subtitle"]))
-    cabeceraAptitud.append(etiqueta(
-      apto ? "Ahora puede salir." : `Ahora no sale (estamos en ${vigente?.nombre ?? "—"}).`,
+    const datos = columna(8)
+    datos.set_valign(Gtk.Align.CENTER)
+    datos.set_hexpand(true)
+    datos.append(etiqueta(
+      apto ? "Puede salir ahora" : `No sale ahora (franja actual: ${vigente?.nombre ?? "—"})`,
       ["rice-estado", apto ? "ok" : "dim"]))
-    cuerpo.append(cabeceraAptitud)
+    const aplicar = boton("Aplicar ahora", ["rice-btn"], () => applyWallpaper(path))
+    aplicar.set_halign(Gtk.Align.START)
+    datos.append(aplicar)
+    ficha.append(datos)
+    cuerpo.append(ficha)
+
+    // ── Franjas en las que puede salir ────────────────────────────────────────
+    cuerpo.append(etiqueta("¿En qué franjas puede salir?", ["rice-subtitle", "rice-seccion"]))
 
     if (cfg.franjas.length === 0) {
       cuerpo.append(etiqueta(
-        "Todavía no hay franjas horarias, así que este fondo puede salir a " +
+        "Aún no hay franjas horarias (día, tarde, noche…), así que este fondo sale a " +
         "cualquier hora.", ["rice-help"]))
-      cuerpo.append(boton("Configurar franjas", ["rice-btn"], alAbrirFranjas))
+      const acciones = fila(8, ["rice-acciones"])
+      acciones.append(boton("Configurar franjas", ["rice-btn"], alAbrirFranjas))
+      cuerpo.append(acciones)
     } else {
-      cuerpo.append(etiqueta(
-        "Sin marcar ninguna, puede salir siempre.", ["rice-help"]))
       const chips = fila(6, ["rice-chips"])
       for (const f of cfg.franjas) {
         // Con la lista vacía el fondo es apto en todas, así que los chips se
@@ -77,23 +93,23 @@ export function EditorFondo(
         }))
       }
       cuerpo.append(chips)
-      if (declaradas.length === 0) {
-        cuerpo.append(etiqueta("Puede salir a cualquier hora.", ["rice-help", "dim"]))
-      }
+      const marcadas = cfg.franjas.filter(f => declaradas.length === 0 || declaradas.includes(f.id))
+      cuerpo.append(etiqueta(
+        marcadas.length === cfg.franjas.length
+          ? "Sale a cualquier hora. Desmarca las franjas en las que no quieras verlo."
+          : `Solo sale en: ${marcadas.map(f => f.nombre).join(", ")}.`,
+        ["rice-help", "dim"]))
     }
 
     // ── Grupo ─────────────────────────────────────────────────────────────────
-    cuerpo.append(etiqueta("Variantes", ["rice-subtitle"]))
+    cuerpo.append(etiqueta("Variantes", ["rice-subtitle", "rice-seccion"]))
     cuerpo.append(etiqueta(
-      "Convierte este fondo en un grupo para vincularle otras versiones (día, " +
-      "tarde, noche…). El sistema lo tratará como un solo fondo e irá cambiando " +
-      "de versión según la hora.", ["rice-help"]))
-
+      "Agrupa este fondo con otras versiones (día, tarde, noche…). Orion lo tratará " +
+      "como un solo fondo y cambiará de versión según la hora.", ["rice-help"]))
     const acciones = fila(8, ["rice-acciones"])
     acciones.append(boton("Crear grupo con este fondo", ["rice-btn", "primario"], () => {
       alAbrirGrupo(crearGrupo(path))
     }))
-    acciones.append(boton("Aplicar ahora", ["rice-btn"], () => applyWallpaper(path)))
     cuerpo.append(acciones)
   }
 
