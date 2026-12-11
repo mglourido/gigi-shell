@@ -138,22 +138,32 @@ export default function SeccionCuenta() {
   let seccionViva = true
   onCleanup(() => { seccionViva = false; cancelacionFoto.cancel() })
 
-  const applyAvatar = () => {
+  // La importación es asíncrona (ver avatar.ts): mientras dura se ignoran el doble
+  // clic y el Intro repetido, y si la sección se cierra antes de acabar la foto se
+  // guarda igual y la barra se refresca, pero no se toca el estado de la sección.
+  let importandoFoto = false
+  const applyAvatar = async () => {
+    if (importandoFoto) return
     const raw = avatarInput.get().trim()
     if (!raw) return setAvatarNotice({ kind: "error", text: textos.avisos.rutaVacia })
     const path = raw === "~" ? GLib.get_home_dir()
       : raw.startsWith("~/") ? `${GLib.get_home_dir()}/${raw.slice(2)}`
       : raw
+    importandoFoto = true
     try {
       if (!GLib.path_is_absolute(path)) throw new Error(textos.avisos.rutaInvalida)
       if (!GLib.file_test(path, GLib.FileTest.IS_REGULAR)) throw new Error(textos.avisos.imagenAusente)
       // No es una copia del original: se recorta cuadrado y se reduce (ver avatar.ts).
-      importarFotoPerfil(path)
+      await importarFotoPerfil(path)
       refreshAvatar()
-      setAvatarInput("")
+      if (!seccionViva) return
+      // Solo si no se ha escrito otra ruta mientras tanto.
+      if (avatarInput.get().trim() === raw) setAvatarInput("")
       setAvatarNotice({ kind: "ok", text: textos.avisos.fotoActualizada })
     } catch (error) {
-      setAvatarNotice({ kind: "error", text: error instanceof Error ? error.message : String(error) })
+      if (seccionViva) setAvatarNotice({ kind: "error", text: error instanceof Error ? error.message : String(error) })
+    } finally {
+      importandoFoto = false
     }
   }
 
@@ -162,7 +172,7 @@ export default function SeccionCuenta() {
     establecerEligiendoFoto(true)
     try {
       const ruta = await elegirFotoPerfil(cancelacionFoto)
-      if (ruta && seccionViva) { setAvatarInput(ruta); applyAvatar() }
+      if (ruta && seccionViva) { setAvatarInput(ruta); await applyAvatar() }
     } catch (error) {
       if (seccionViva) setAvatarNotice({ kind: "error", text: String(error) })
     } finally {
