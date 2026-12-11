@@ -59,7 +59,7 @@ import Gio from "gi://Gio"
 import Pango from "gi://Pango"
 import GdkPixbuf from "gi://GdkPixbuf"
 import {
-  ACENTO_MEDIA_PREDETERMINADO, rgbToCss, tonosDeAcento, dominantPixbufColor,
+  ACENTO_MEDIA_PREDETERMINADO, tonosDeAcento, semillaDeCaratula,
 } from "../../servicios/multimedia/colorCaratula"
 import cairo from "gi://cairo"
 import {
@@ -1840,11 +1840,13 @@ function QsMedia() {
     if (!c || c.startsWith("http")) { coverPicture.set_paintable(null); return }
     const path = c.startsWith("file://") ? c.slice(7) : c
     try {
-      const pixbuf = GdkPixbuf.Pixbuf.new_from_file(path)
+      // El fondo conserva la resolución original; el color sale de la lectura reducida
+      // y memorizada por ruta de `semillaDeCaratula` (la misma que usa Orion). Si la
+      // imagen no se puede leer, el acento se queda como estaba.
+      coverPicture.set_paintable(Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file(path)))
       // Guardamos la semilla cruda; el tono (fondo oscuro / seekbar claro) se
       // deriva en cada sitio de dibujo con oneUiBgTone / oneUiFgTone.
-      setCoverAccent(rgbToCss(dominantPixbufColor(pixbuf)))
-      coverPicture.set_paintable(Gdk.Texture.new_for_pixbuf(pixbuf))
+      setCoverAccent(semillaDeCaratula(path))
     } catch (_) { coverPicture.set_paintable(null) }
   }
   const cancelarCaratula = cover.subscribe(applyCover)

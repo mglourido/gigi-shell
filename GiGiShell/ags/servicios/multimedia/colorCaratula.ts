@@ -226,17 +226,29 @@ export function paletaPixbuf(pixbuf: GdkPixbuf.Pixbuf, n: number): RGB[] {
 }
 
 // Semilla por RUTA de carátula, memorizada: la tarjeta de Orion se reconstruye en
-// cada cambio de estado del reproductor, y decodificar la imagen entera en cada
-// una sería trabajo repetido para el mismo resultado. La ruta cambia con la pista.
+// cada cambio de estado del reproductor, y decodificar la imagen en cada una sería
+// trabajo repetido para el mismo resultado. La ruta cambia con la pista. La comparten
+// Orion y el reproductor de Quick Settings: la misma pista solo se lee una vez.
 const semillaPorRuta = new Map<string, string>()
 const MAX_SEMILLAS = 32
+
+// Lado de la lectura reducida para sacar color: el muestreo es una cuadrícula de ~28×28,
+// así que 160 px sobran. Medido con tres carátulas de Spotify (640×640): la semilla
+// cambia ΔE76 ≤ 0,7 frente a leer la imagen entera (imperceptible) y el pixbuf pasa de
+// 1,2 MB a 77 KB. No ahorra tiempo (gdk-pixbuf decodifica entera y luego escala, ~1 ms
+// más); lo que se ahorra es RAM, que en GJS no se libera hasta que pasa el GC.
+const LADO_MUESTREO = 160
+
+function leerParaMuestrear(ruta: string): GdkPixbuf.Pixbuf {
+  return GdkPixbuf.Pixbuf.new_from_file_at_scale(ruta, LADO_MUESTREO, LADO_MUESTREO, true)
+}
 
 /** Semilla (`rgb(...)`) de la carátula en `ruta`, o el acento por defecto si no se puede leer. */
 export function semillaDeCaratula(ruta: string): string {
   const cacheada = semillaPorRuta.get(ruta)
   if (cacheada) return cacheada
   let semilla = ACENTO_MEDIA_PREDETERMINADO
-  try { semilla = rgbToCss(dominantPixbufColor(GdkPixbuf.Pixbuf.new_from_file(ruta))) } catch (_) {}
+  try { semilla = rgbToCss(dominantPixbufColor(leerParaMuestrear(ruta))) } catch (_) {}
   if (semillaPorRuta.size >= MAX_SEMILLAS) semillaPorRuta.delete(semillaPorRuta.keys().next().value!)
   semillaPorRuta.set(ruta, semilla)
   return semilla
@@ -245,13 +257,13 @@ export function semillaDeCaratula(ruta: string): string {
 const paletaPorRuta = new Map<string, RGB[]>()
 
 /** Paleta (hasta `n` colores, vacía si no se puede leer) de la carátula en `ruta`,
- * memorizada por ruta como la semilla. Decodifica reducida: basta para muestrear. */
+ * memorizada por ruta como la semilla, y con la misma lectura reducida. */
 export function paletaDeCaratula(ruta: string, n: number): RGB[] {
   const clave = `${n}:${ruta}`
   const cacheada = paletaPorRuta.get(clave)
   if (cacheada) return cacheada
   let paleta: RGB[] = []
-  try { paleta = paletaPixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(ruta, 160, 160, true), n) } catch (_) {}
+  try { paleta = paletaPixbuf(leerParaMuestrear(ruta), n) } catch (_) {}
   if (paletaPorRuta.size >= MAX_SEMILLAS) paletaPorRuta.delete(paletaPorRuta.keys().next().value!)
   paletaPorRuta.set(clave, paleta)
   return paleta
