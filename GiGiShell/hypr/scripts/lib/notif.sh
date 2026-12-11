@@ -79,7 +79,7 @@ notificar() {
         gestos.*) remitente="Gestos" ;;
         energia.*) remitente="Energía" ;;
         juegos.*) remitente="Juegos" ;;
-        grabacion.*|emojis.*|desinstalar.*) remitente="Escritorio" ;;
+        grabacion.*|captura.*|emojis.*|desinstalar.*) remitente="Escritorio" ;;
     esac
     local -a extra=()
     [[ -n "$remitente" ]] && extra+=(-a "$remitente")

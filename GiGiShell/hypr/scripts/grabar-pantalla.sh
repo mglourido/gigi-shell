@@ -25,11 +25,13 @@ if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
     }
 fi
 
+# avisar <evento> <urgencia> <título> <cuerpo> [opciones de notify-send…]
 avisar() {
     local evento="$1" urgencia="$2" titulo="$3" cuerpo="$4"
+    shift 4
 
     command -v notify-send >/dev/null 2>&1 || return 0
-    notificar "$evento" -u "$urgencia" "$titulo" "$cuerpo" 2>/dev/null || true
+    notificar "$evento" -u "$urgencia" "$@" "$titulo" "$cuerpo" 2>/dev/null || true
 }
 
 fallar() {
@@ -282,7 +284,10 @@ fi
 flock -u 9 || true
 
 if [[ -s "$ruta_grabacion" ]]; then
-    avisar grabacion.guardada normal "Grabación guardada" "$ruta_grabacion"
+    # El hint da en AGS la acción «Abrir ubicación» (la resuelve el shell, sin `--wait`:
+    # ver ags/modulos/notificaciones/procesamiento/ubicacionArchivo.ts).
+    avisar grabacion.guardada normal "Grabación guardada" "$ruta_grabacion" \
+        -h "string:x-gigishell-archivo:$ruta_grabacion"
     exit 0
 fi
 

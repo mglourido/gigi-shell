@@ -8,7 +8,7 @@ import {
   resolveNotifColor,
   type StoredNotification,
 } from "../store"
-import { invocarAccionViva } from "../panel/item/acciones"
+import { invocarAccion } from "../panel/item/acciones"
 import IconoAppNotificacion from "../panel/item/IconoAplicacion"
 import { aMarcadoPango, aplanarParrafos, limpiarMarcado } from "../marcado"
 import { resolverAccionesPopup } from "./logica.ts"
@@ -79,7 +79,7 @@ export default function ElementoPopup({
     if (clicPrematuro()) return
     // Invocar SIEMPRE antes de descartar: `dismiss()` cierra la notificación en el
     // daemon y a partir de ahí `get_notification(id)` ya no la encuentra.
-    invocarAccionViva(notificacion.id, idAccion)
+    invocarAccion(notificacion, idAccion)
     descartar()
   }
 

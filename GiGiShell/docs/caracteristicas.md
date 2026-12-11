@@ -95,7 +95,7 @@ GiGiShell
 │   ├── Escritorio ancla (con su punto bajo el número en la barra)
 │   ├── Steam single-instance
 │   └── Detección de juegos
-├── Captura y grabación de pantalla
+├── Captura y grabación de pantalla (aviso con «Abrir ubicación»: el gestor de archivos con el archivo seleccionado)
 ├── Brillo (respaldo Rust con AGS caído)
 ├── Comprobación de arranque
 ├── Perfiles por equipo (laptop/desktop): Kitty, Firefox, GPU

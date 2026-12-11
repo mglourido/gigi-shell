@@ -1,6 +1,6 @@
 import type { Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
-import { invocarAccionViva } from "./acciones"
+import { invocarAccion } from "./acciones"
 import { obtenerAccionesVisibles } from "../../popup/logica"
 import { markRead, type StoredNotification } from "../../store"
 
@@ -20,7 +20,7 @@ export default function AccionesDbusItemNotificacion({
           <button
             cssClasses={["notif-dbus-btn"]}
             onClicked={() => {
-              invocarAccionViva(notificacion.id, accion.id)
+              invocarAccion(notificacion, accion.id)
               markRead(notificacion.id)
             }}
           >

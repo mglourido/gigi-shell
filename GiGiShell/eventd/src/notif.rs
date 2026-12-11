@@ -81,7 +81,7 @@ fn seudonimo(evento: &str) -> &'static str {
             "gestos" => "Gestos",
             "energia" => "Energía",
             "juegos" => "Juegos",
-            "grabacion" | "emojis" | "desinstalar" => "Escritorio",
+            "grabacion" | "captura" | "emojis" | "desinstalar" => "Escritorio",
             _ => "GiGiShell",
         },
     }

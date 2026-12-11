@@ -91,11 +91,12 @@ end)
 -- devuelve además CTRL+S y CTRL+F a las aplicaciones: eran binds GLOBALES, así
 -- que el compositor se los tragaba antes de que llegara a ninguna ventana y en
 -- esta sesión no se podía guardar ni buscar con el atajo de siempre.
-bind(mod .. " + Z", hl.dsp.exec_cmd("mkdir -p " .. vars.ruta_captura_pantalla
-  .. " && hyprshot -m region -o " .. vars.ruta_captura_pantalla))
--- La completa pasa por un script que oculta los popups de notificaciones mientras
--- captura (ver captura-pantalla.sh). La de recorte no: ahí el usuario elige la zona.
-bind(mod .. " + X", hl.dsp.exec_cmd("~/.config/hypr/scripts/captura-pantalla.sh "
+-- Las dos pasan por captura-pantalla.sh, que emite el aviso «Captura guardada» (con
+-- «Abrir ubicación») en vez del de hyprshot. La completa además oculta los popups de
+-- notificaciones mientras captura; la de recorte no: ahí el usuario elige la zona.
+bind(mod .. " + Z", hl.dsp.exec_cmd("~/.config/hypr/scripts/captura-pantalla.sh region "
+  .. vars.ruta_captura_pantalla))
+bind(mod .. " + X", hl.dsp.exec_cmd("~/.config/hypr/scripts/captura-pantalla.sh monitor "
   .. vars.ruta_captura_pantalla))
 
 -- modo gestos por cámara (toggle). La MISMA tecla enciende y apaga, como las

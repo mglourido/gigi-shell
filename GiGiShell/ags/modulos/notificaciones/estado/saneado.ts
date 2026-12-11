@@ -127,6 +127,7 @@ export function sanearNotificaciones(valor: unknown, ahora: number): Objeto[] {
           .filter((a) => typeof a.id === "string")
           .map((a) => ({ id: a.id as string, label: texto(a.label, a.id as string) }))
         : [],
+      archivo: typeof n.archivo === "string" ? n.archivo : undefined,
       meta: sanearMeta(n.meta, appName, summary),
     })
   }

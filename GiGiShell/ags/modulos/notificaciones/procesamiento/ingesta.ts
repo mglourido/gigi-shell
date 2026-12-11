@@ -17,6 +17,7 @@ import { reproducirSonidoNotificacion } from "../sonido/reproductor.ts"
 import { notificacionPermitida } from "../autoDnd/watcher.ts"
 import { esPopupDuplicado } from "../popup/pila.ts"
 import { cerrarCopiaAstalAlTerminar } from "../daemon/copiaAstal.ts"
+import { HINT_ARCHIVO, accionesConUbicacion, rutaArchivoDeHint } from "./ubicacionArchivo.ts"
 // El estado de la suspensión falsa entra por la puerta más estrecha posible: una función del
 // EFECTOR (`servicios/energia/suspensionFalsa/dnd.ts`), no el orquestador. Importar
 // `suspensionFalsa.ts` desde aquí arrastraría `estado/shell` —que monta los paneles, y algunos
@@ -127,6 +128,7 @@ export function ingest(n: NotifEntrante): StoredNotification | null {
     if (rewrite.body !== undefined) body = applyTemplate(rewrite.body, fields)
   })
 
+  const archivo = rutaArchivoDeHint(n.hint(HINT_ARCHIVO))
   const stored: StoredNotification = {
     id: n.id,
     appName: appName,
@@ -136,7 +138,7 @@ export function ingest(n: NotifEntrante): StoredNotification | null {
     timestamp: n.timestamp,
     read: false,
     urgency: input.urgency,
-    actions: n.actions,
+    actions: accionesConUbicacion(n.actions, archivo),
     // Lo pide NotificationPopup para dar más vida al popup cuando trae acciones: el
     // botón solo existe mientras el popup está en pantalla (las notificaciones de
     // hypr/scripts no llegan al historial), así que con los 5,5 s fijos de siempre no
@@ -145,6 +147,7 @@ export function ingest(n: NotifEntrante): StoredNotification | null {
     image: n.image,
     source,
     event,
+    archivo,
     meta,
   }
 

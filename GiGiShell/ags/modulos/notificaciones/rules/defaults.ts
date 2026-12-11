@@ -32,7 +32,13 @@ export const BUILTIN_RULES: NotifRule[] = [
     id: "builtin.screenshot",
     name: textos.predefinidas.capturas,
     enabled: true, priority: 50, source: "builtin", stopOnMatch: true,
-    match: { summary: { op: "contains", value: "captura" } },
+    // Solo para APPS: los avisos del propio sistema (`source` "system") los gobierna su entrada del
+    // catálogo, y «Captura guardada» (`captura.guardada`, `hypr/scripts/captura-pantalla.sh`) se
+    // descartaría entero por llevar la palabra en el título.
+    match: {
+      summary: { op: "contains", value: "captura" },
+      source: { op: "regex", value: "^(?!system$)" },
+    },
     effects: { suppress: true, noHistory: true },
   },
   {

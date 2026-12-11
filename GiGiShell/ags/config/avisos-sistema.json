@@ -143,6 +143,7 @@
       {"id": "desinstalar.steam", "nombre": "Desinstalación pendiente de confirmar en Steam", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true}},
       {"id": "desinstalar.no-soportado", "nombre": "No se sabe cómo desinstalar esa app", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true}},
       {"id": "desinstalar.falta-script", "nombre": "Falta el script de desinstalación", "origen": "modulos/orion/data/uninstall.ts", "efectos": {"clearOnBoot": true}},
+      {"id": "captura.guardada", "nombre": "Captura de pantalla guardada", "origen": "captura-pantalla.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}, "nota": "Lleva la acción local «Abrir ubicación» (hint x-gigishell-archivo)."},
       {"id": "grabacion.guardada", "nombre": "Grabación de pantalla guardada", "origen": "grabar-pantalla.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "grabacion.error", "nombre": "Error al grabar la pantalla", "origen": "grabar-pantalla.sh", "efectos": {"clearOnBoot": true}},
       {"id": "emojis.no-disponible", "nombre": "Selector de emojis no disponible", "origen": "emoji-picker.sh", "efectos": {"clearOnBoot": true}}

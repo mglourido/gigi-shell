@@ -19,6 +19,9 @@ export interface StoredNotification {
    *  además de casarse porque la pestaña Sistema de Ajustes enseña la última vez que llegó
    *  cada aviso, y eso se saca del historial ya almacenado. */
   event?: string
+  /** Hint `x-gigishell-archivo`: el archivo que señala el aviso (una captura, una grabación).
+   *  Da la acción local «Abrir ubicación» (`procesamiento/ubicacionArchivo.ts`). */
+  archivo?: string
   meta: NotifMeta
 }
 

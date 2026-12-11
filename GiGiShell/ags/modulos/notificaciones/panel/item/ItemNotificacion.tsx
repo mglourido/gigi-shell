@@ -13,7 +13,7 @@ import GLib from "gi://GLib"
 import AccionesDbusItemNotificacion from "./AccionesDbus"
 import AccionesLateralesItemNotificacion from "./AccionesLaterales"
 import RespuestaItemNotificacion from "./Respuesta"
-import { invocarAccionViva } from "./acciones"
+import { invocarAccion } from "./acciones"
 import ContenidoItemNotificacion from "./Contenido"
 import { usarExpansionItemNotificacion } from "./estado"
 import {
@@ -69,7 +69,7 @@ export default function ItemNotificacion({ notif }: { notif: StoredNotification 
     markRead(notif.id)
     if (necesitaExpansion) expansion.alternar()
     expansion.restaurarFoco()
-    invocarAccionViva(notif.id, "default")
+    invocarAccion(notif, "default")
   }
 
   function descartar(): void {
