@@ -29,16 +29,35 @@ export function interpretarRamUsadaGiB(contenido: string): number | null {
   return (total - disponible) / 1024 / 1024
 }
 
-export function formatearProcesoCpu(salida: string): string | null {
-  const partes = salida.trim().split(/\s+/)
-  const uso = Number(partes[0])
-  if (partes.length < 2 || !Number.isFinite(uso)) return null
-  return `${partes.slice(1).join(" ")} (${partes[0]}%)`
-}
+export interface ProcesosTop { cpu: string | null; ram: string | null }
 
-export function formatearProcesoRam(salida: string): string | null {
-  const partes = salida.trim().split(/\s+/)
-  const kib = Number(partes[0])
-  if (partes.length < 2 || !Number.isFinite(kib)) return null
-  return `${partes.slice(1).join(" ")} (${(kib / 1024 / 1024).toFixed(1)}G)`
+/**
+ * Elige el proceso que más CPU y el que más RAM usan a partir de una sola salida de
+ * `ps axch -o pcpu,rss,comm` (una línea por proceso, `comm` al final porque puede llevar espacios).
+ * Equivale a quedarse con la primera línea de `--sort=-pcpu` y de `--sort=-rss`: en empate gana el
+ * primero en orden de PID (comparación estricta). Una línea mal formada se salta.
+ */
+export function elegirProcesosTop(salida: string): ProcesosTop {
+  let partesCpu: string[] | null = null
+  let partesRam: string[] | null = null
+  let maxCpu = -Infinity
+  let maxRam = -Infinity
+  for (const linea of salida.split("\n")) {
+    const partes = linea.trim().split(/\s+/)
+    if (partes.length < 3) continue
+    const uso = Number(partes[0])
+    const kib = Number(partes[1])
+    if (Number.isFinite(uso) && uso > maxCpu) {
+      maxCpu = uso
+      partesCpu = partes
+    }
+    if (Number.isFinite(kib) && kib > maxRam) {
+      maxRam = kib
+      partesRam = partes
+    }
+  }
+  return {
+    cpu: partesCpu ? `${partesCpu.slice(2).join(" ")} (${partesCpu[0]}%)` : null,
+    ram: partesRam ? `${partesRam.slice(2).join(" ")} (${(maxRam / 1024 / 1024).toFixed(1)}G)` : null,
+  }
 }

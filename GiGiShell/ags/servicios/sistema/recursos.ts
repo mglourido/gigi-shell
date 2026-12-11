@@ -4,8 +4,7 @@ import { readFileAsync } from "ags/file"
 import { execAsync } from "ags/process"
 import {
   calcularUsoCpu,
-  formatearProcesoCpu,
-  formatearProcesoRam,
+  elegirProcesosTop,
   interpretarMuestraCpu,
   interpretarRamUsadaGiB,
 } from "./recursosDatos"
@@ -53,12 +52,11 @@ async function actualizarDetalle(): Promise<void> {
   if (leyendoDetalle) return
   leyendoDetalle = true
   try {
-    const [cpuTexto, ramTexto] = await Promise.all([
-      execAsync(["ps", "axch", "-o", "pcpu,comm", "--sort=-pcpu"]),
-      execAsync(["ps", "axch", "-o", "rss,comm", "--sort=-rss"]),
-    ])
-    establecerProcesoCpu(formatearProcesoCpu(cpuTexto.split("\n")[0] ?? "") ?? "—")
-    establecerProcesoRam(formatearProcesoRam(ramTexto.split("\n")[0] ?? "") ?? "—")
+    // Un solo `ps` para los dos máximos: ordenar dos veces en `ps` costaba dos procesos y dos
+    // recorridos de /proc cada 5 s; elegir el máximo aquí es una pasada sobre unos cientos de líneas.
+    const top = elegirProcesosTop(await execAsync(["ps", "axch", "-o", "pcpu,rss,comm"]))
+    establecerProcesoCpu(top.cpu ?? "—")
+    establecerProcesoRam(top.ram ?? "—")
   } catch (_) {
     establecerProcesoCpu("—")
     establecerProcesoRam("—")
