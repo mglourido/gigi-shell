@@ -274,6 +274,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     quitarla en cada tramo—; el coste es que ese grupo no sale en los tramos vacíos hasta que se les
     ponga imagen, y la tarjeta lo dice. **La × de cada imagen va en un overlay propio**, no en el de
     `miniatura`: la imagen se añade a ese al terminar de cargar y tapa lo que hubiera.
+  - **Añadir imagen a un tramo abre `SelectorFondo.ts` en lugar del editor, no dentro de la
+    tarjeta**: con su propio `ScrolledWindow`, en pantallas pequeñas solo asomaba una franja de
+    miniaturas. El editor se **oculta** (no se destruye) y se desplaza con el scroll de la sección,
+    que se pone arriba al abrir y se repone al cerrar, al segundo frame (antes GTK recorta el valor).
   - **La miniatura de la ficha de un fondo suelto lleva `halign START`.** Un `Gtk.Overlay` hijo de una
     columna se estira al ancho entero aunque tenga `set_size_request`, y la imagen salía recortada en
     una franja de lado a lado.

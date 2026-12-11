@@ -36,6 +36,7 @@ import {
 import {
   boton, cabeceraVuelta, campoHora, columna, etiqueta, fila, miniatura, nombreDe,
 } from "./comunes"
+import { SelectorFondo } from "./SelectorFondo"
 
 const CHIP_W = 92
 const CHIP_H = 52
@@ -84,14 +85,13 @@ function miniaturaQuitable(path: string, alQuitar: () => void): Gtk.Button {
 
 export function EditorGrupo(gid: string, alVolver: () => void): Gtk.Widget {
   const raiz = columna(0, ["rice-editor"])
+  // El editor entero se esconde mientras el selector de fondos ocupa su sitio.
+  const editor = columna(0)
   const cuerpo = columna(10)
 
   const grupoActual = (): Grupo | null =>
     wallpapersConfig.get().grupos.find(g => g.id === gid) ?? null
 
-  // Sub-vista "añadir imagen a este tramo". Se guarda cuál está abierta (por su
-  // hora) para que reconstruir no la cierre: se abre y se cierra con botones.
-  let selectorAbiertoEn: string | null = null
   // Hora del tramo recién añadido: tras reconstruir, su campo recibe el foco para
   // teclear la hora de una vez.
   let enfocarTramo: string | null = null
@@ -137,9 +137,51 @@ export function EditorGrupo(gid: string, alVolver: () => void): Gtk.Widget {
     estadoAhora.add_css_class(activo.length > 0 ? "ok" : "dim")
   }
 
-  const tarjetaDeTramo = (
-    grupo: Grupo, tramo: Tramo, sueltos: string[], reconstruir: () => void,
-  ): Tarjeta => {
+  /** Sustituye el editor por el selector de fondos; elegir uno (o volver) lo cierra. */
+  const abrirSelector = (start: string, reconstruir: () => void) => {
+    const grupo = grupoActual()
+    const tramo = grupo?.tramos.find(t => t.start === start)
+    if (!grupo || !tramo) return
+
+    // Candidatas = fondos sueltos + las que ya están en OTROS tramos de este grupo
+    // (repetir una imagen en dos tramos es legítimo: "esta vale de día y de noche").
+    const agrupadas = rutasAgrupadas(wallpapersConfig.get())
+    const candidatas = [
+      ...listWallpapers().filter(p => !agrupadas.has(p)),
+      ...grupo.tramos.flatMap(t => t.paths),
+    ].filter((p, idx, arr) => arr.indexOf(p) === idx && !tramo.paths.includes(p))
+
+    // El desplazamiento es el de la sección: el selector empieza arriba y al cerrar
+    // se vuelve a donde estaba el tramo.
+    const marco = raiz.get_ancestor(Gtk.ScrolledWindow.$gtype) as Gtk.ScrolledWindow | null
+    const ajuste = marco?.get_vadjustment()
+    const posicion = ajuste?.get_value() ?? 0
+
+    const cerrar = () => {
+      raiz.remove(selector)
+      editor.set_visible(true)
+      // Hasta el segundo frame el editor no tiene su altura y GTK recortaría el valor.
+      let frames = 0
+      raiz.add_tick_callback(() => {
+        if (++frames < 2) return GLib.SOURCE_CONTINUE
+        ajuste?.set_value(posicion)
+        return GLib.SOURCE_REMOVE
+      })
+    }
+
+    const selector = SelectorFondo(`Añadir fondo · tramo ${start}`, candidatas, path => {
+      alternarEnTramo(gid, start, path)
+      reevaluar()
+      reconstruir()
+      cerrar()
+    }, cerrar)
+
+    editor.set_visible(false)
+    raiz.append(selector)
+    ajuste?.set_value(0)
+  }
+
+  const tarjetaDeTramo = (grupo: Grupo, tramo: Tramo, reconstruir: () => void): Tarjeta => {
     const caja = columna(8, ["rice-tramo"])
 
     const cabecera = fila(8)
@@ -195,54 +237,13 @@ export function EditorGrupo(gid: string, alVolver: () => void): Gtk.Widget {
         reconstruir()
       }))
     }
-    const abierto = selectorAbiertoEn === tramo.start
-    const anadir = boton(abierto ? "Cancelar" : "+ Añadir", ["rice-add-tile"], () => {
-      selectorAbiertoEn = abierto ? null : tj.start
-      reconstruir()
-    })
+    const anadir = boton("+ Añadir", ["rice-add-tile"], () => abrirSelector(tj.start, reconstruir))
     anadir.set_size_request(CHIP_W, CHIP_H)
     imagenes.append(anadir)
     caja.append(imagenes)
 
-    if (tramo.paths.length === 0 && !abierto) {
+    if (tramo.paths.length === 0) {
       caja.append(etiqueta("Sin imágenes: a estas horas el grupo no sale.", ["rice-help", "dim"]))
-    }
-
-    // Selector de imágenes: candidatas = fondos sueltos + las que ya están en
-    // OTROS tramos de este grupo (repetir una imagen en dos tramos es legítimo:
-    // "esta vale de día y de noche").
-    if (abierto) {
-      const candidatas = [
-        ...sueltos,
-        ...grupo.tramos.flatMap(t => t.paths),
-      ].filter((p, idx, arr) => arr.indexOf(p) === idx && !tramo.paths.includes(p))
-
-      if (candidatas.length === 0) {
-        caja.append(etiqueta("No queda ningún fondo libre que añadir.", ["rice-help", "dim"]))
-      } else {
-        caja.append(etiqueta("Elige una imagen:", ["rice-help"]))
-        const picker = tira()
-        picker.add_css_class("picker")
-        for (const path of candidatas) {
-          const b = new Gtk.Button({ cssClasses: ["rice-chip-img-btn"] })
-          b.set_child(miniatura(path, CHIP_W, CHIP_H))
-          b.set_tooltip_text(nombreDe(path))
-          b.connect("clicked", () => {
-            alternarEnTramo(gid, tj.start, path)
-            selectorAbiertoEn = null
-            reevaluar()
-            reconstruir()
-          })
-          picker.append(b)
-        }
-        // Con 40 fondos el selector empujaba el resto del editor fuera de pantalla.
-        const marco = new Gtk.ScrolledWindow({ cssClasses: ["rice-picker-scroll"] })
-        marco.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        marco.set_max_content_height(190)
-        marco.set_propagate_natural_height(true)
-        marco.set_child(picker)
-        caja.append(marco)
-      }
     }
     return tj
   }
@@ -295,12 +296,9 @@ export function EditorGrupo(gid: string, alVolver: () => void): Gtk.Widget {
     }
 
     // ── Tramos ────────────────────────────────────────────────────────────────
-    const agrupadas = rutasAgrupadas(wallpapersConfig.get())
-    const sueltos = listWallpapers().filter(p => !agrupadas.has(p))
-
     listaTramos = columna(8)
     for (const tramo of grupo.tramos) {
-      const tj = tarjetaDeTramo(grupo, tramo, sueltos, reconstruir)
+      const tj = tarjetaDeTramo(grupo, tramo, reconstruir)
       tarjetas.set(tramo.start, tj)
       listaTramos.append(tj.caja)
     }
@@ -340,8 +338,9 @@ export function EditorGrupo(gid: string, alVolver: () => void): Gtk.Widget {
     }
   }
 
-  raiz.append(cabeceraVuelta("Grupo", alVolver))
-  raiz.append(cuerpo)
+  editor.append(cabeceraVuelta("Grupo", alVolver))
+  editor.append(cuerpo)
+  raiz.append(editor)
   reconstruir()
   return raiz
 }
