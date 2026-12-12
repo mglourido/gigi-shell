@@ -1639,9 +1639,9 @@ button.qs-user-settings-btn {
 }
 
 // Ficha de una red (`FichaWifiQs`): cuelga de la fila y se funde con ella. Comparte columna con la
-// píldora (el botón «i» va superpuesto DENTRO de ella), así que mide lo mismo sin márgenes que lo
-// fuercen; sin esquinas ni borde arriba, y la fila `.abierta` pierde las de abajo. Relleno y borde
-// casi blancos como `.qs-audio-item`, sin sombra interior.
+// píldora, así que mide lo mismo sin márgenes que lo fuercen; sin esquinas ni borde arriba, y la
+// fila `.abierta` pierde las de abajo. Relleno y borde casi blancos como `.qs-audio-item`, sin
+// sombra interior.
 .qs-wifi-info-section {
   background: fondo-qs-opaco(rgba(255, 255, 255, 0.03));
   margin: 0 0 4px;
@@ -1660,19 +1660,6 @@ button.qs-user-settings-btn {
     font-size: 11px;
     font-weight: 600;
     color: rgba(255, 255, 255, 0.85);
-  }
-}
-
-// Botón «i» de cada red: abre la ficha (también con el clic derecho). Va superpuesto en el borde
-// derecho de la fila, así que sin relleno ni borde propios: el de la fila ya lo es. Es el
-// `.qs-icon-btn` de siempre; su ancho real (32 px) lo reserva `ANCHO_RESERVA_INFO_WIFI` en el TSX.
-button.qs-wifi-info-btn {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-
-  &:hover {
-    background: fondo-qs-opaco(rgba(255, 255, 255, 0.09));
   }
 }
 

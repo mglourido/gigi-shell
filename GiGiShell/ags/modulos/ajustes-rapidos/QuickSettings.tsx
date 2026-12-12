@@ -4402,12 +4402,6 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
 
 // ── WiFi Menu ─────────────────────────────────────────────────────────────────
 
-// Hueco que la fila deja a la derecha para el botón «i», que se superpone dentro de ella: su ancho
-// REAL (`min-width` + relleno de `.qs-icon-btn`: medido 32 px, el `min-width` no incluye el relleno)
-// y 4 px de margen. Si ese botón cambia de medidas, cambia este número; la ficha NO depende de él
-// (comparte columna con la fila, así que mide siempre lo mismo), solo el texto de la fila.
-const ANCHO_RESERVA_INFO_WIFI = 36
-
 function QsWifiMenu({ onBack }: { onBack: () => void }) {
   const network = AstalNetwork.get_default()
   const wifi = network.wifi
@@ -4874,7 +4868,6 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
 
               return (
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
-                  <overlay>
                   <button
                     hexpand
                     cssClasses={createComputed([wifiState, infoSsid, savedSsids], (s, fichaAbierta, guardadas) => {
@@ -4954,7 +4947,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                     button={Gdk.BUTTON_SECONDARY}
                     onPressed={alternarFicha}
                   />
-                  <box spacing={8} marginEnd={ANCHO_RESERVA_INFO_WIFI}>
+                  <box spacing={8}>
                     <QsRowLabel
                       icon={
                         <BarrasSenalWifi cssClasses={["qs-wifi-icon", "qs-wifi-signal"]} intensidad={intensidadFila} />
@@ -4985,15 +4978,6 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                     />
                   </box>
                 </button>
-                <button
-                  $type="overlay"
-                  halign={Gtk.Align.END}
-                  valign={Gtk.Align.CENTER}
-                  marginEnd={4}
-                  cssClasses={infoSsid((i) => i === ap.ssid ? ["qs-icon-btn", "qs-wifi-info-btn", "active"] : ["qs-icon-btn", "qs-wifi-info-btn"])}
-                  onClicked={alternarFicha}
-                ><label label="󰋽" /></button>
-                </overlay>
                 <revealer
                   revealChild={infoSsid((s) => s === ap.ssid)}
                   transitionType={Gtk.RevealerTransitionType.SLIDE_DOWN}
