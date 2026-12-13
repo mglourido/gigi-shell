@@ -58,12 +58,39 @@ function clamp(value: unknown, min: number, max: number, fallback: number): numb
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
 }
 
+// Variantes que ofrece Ajustes y las distribuciones de XKB que las tienen
+// (/usr/share/X11/xkb/rules/evdev.lst). Una pareja que XKB no conoce —`es` con
+// `colemak`— no la rechaza nadie antes de Hyprland: el `hl.config` falla con
+// "Invalid keyboard layout passed" y el aviso rojo se queda en pantalla aunque
+// luego se elija una variante válida (solo lo quita una recarga). Por eso la
+// pareja se valida aquí, en el único sitio por el que pasa todo lo que se guarda,
+// y la UI solo enseña las variantes de la distribución elegida.
+export const VARIANTES_POR_DISTRIBUCION: Record<string, readonly string[]> = {
+  es: ["nodeadkeys", "dvorak"],
+  latam: ["nodeadkeys", "dvorak", "colemak"],
+  us: ["dvorak", "colemak"],
+  gb: ["dvorak", "colemak"],
+  fr: ["nodeadkeys", "dvorak"],
+  de: ["nodeadkeys", "dvorak"],
+  pt: ["nodeadkeys"],
+  it: ["nodeadkeys"],
+}
+
+/** "" (predeterminada) siempre vale; una distribución fuera de la tabla se deja pasar sin filtrar. */
+export function varianteValida(distribucion: string, variante: string): boolean {
+  const lista = VARIANTES_POR_DISTRIBUCION[distribucion]
+  return variante === "" || !lista || lista.includes(variante)
+}
+
 function normalize(raw: Partial<DeviceSettings> = {}): DeviceSettings {
   const d = DEFAULT_DEVICE_SETTINGS
+  const kbLayout = typeof raw.kbLayout === "string" && raw.kbLayout.trim() ? raw.kbLayout.trim() : d.kbLayout
+  const kbVariant = typeof raw.kbVariant === "string" ? raw.kbVariant.trim() : d.kbVariant
   return {
     ...d, ...raw,
-    kbLayout: typeof raw.kbLayout === "string" && raw.kbLayout.trim() ? raw.kbLayout.trim() : d.kbLayout,
-    kbVariant: typeof raw.kbVariant === "string" ? raw.kbVariant.trim() : d.kbVariant,
+    kbLayout,
+    // Al cambiar a una distribución que no tiene la variante guardada, vuelve a la predeterminada.
+    kbVariant: varianteValida(kbLayout, kbVariant) ? kbVariant : d.kbVariant,
     repeatRate: Math.round(clamp(raw.repeatRate, 1, 100, d.repeatRate)),
     repeatDelay: Math.round(clamp(raw.repeatDelay, 100, 2000, d.repeatDelay)),
     followMouse: Math.round(clamp(raw.followMouse, 0, 3, d.followMouse)),
@@ -195,7 +222,12 @@ function liveConfigLua(patch: Partial<DeviceSettings>, next: DeviceSettings): st
     return `hl.config({ cursor = { warp_on_monitor_change = ${next.warpCambioMonitor} } })`
   }
   const input: Record<string, unknown> = {}
-  for (const key of Object.keys(patch) as (keyof DeviceSettings)[]) {
+  // Distribución y variante viajan SIEMPRE juntas: normalize() puede vaciar la
+  // variante al cambiar de distribución, y mandar solo `kb_layout` dejaría a
+  // Hyprland con la variante vieja, una pareja que XKB rechaza.
+  const claves = Object.keys(patch) as (keyof DeviceSettings)[]
+  if (patch.kbLayout !== undefined || patch.kbVariant !== undefined) claves.push("kbLayout", "kbVariant")
+  for (const key of claves) {
     const path = LIVE_LUA_PATHS[key]
     if (!path) continue
     let cursor = input

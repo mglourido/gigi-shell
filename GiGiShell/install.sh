@@ -1243,6 +1243,13 @@ configure_default_shell() {
       || warn "No pude instalar el script auxiliar de cámara; no aparecerá el interruptor de bloqueo."
     instalar_sudoers "$SYSTEM_DIR/camara/sudoers-gigishell-camara" /etc/sudoers.d/gigishell-camara \
       "bloquear la cámara pedirá contraseña." || true
+    # Teclado: interruptor "F1–F12 como teclas de función" de Ajustes > Dispositivos > Teclado, para
+    # los teclados que coge hid_apple (Apple y clónicos SONiX con su ID). Mismo esquema que la
+    # cámara: el parámetro del módulo y /etc/modprobe.d son de root. Sin esto la fila no se pinta.
+    sudo install -Dm755 "$SYSTEM_DIR/teclado/gigishell-teclado-fn.sh" /usr/local/bin/gigishell-teclado-fn \
+      || warn "No pude instalar el script auxiliar del teclado; no aparecerá el ajuste de F1–F12."
+    instalar_sudoers "$SYSTEM_DIR/teclado/sudoers-gigishell-teclado-fn" /etc/sudoers.d/gigishell-teclado-fn \
+      "cambiar el modo de F1–F12 pedirá contraseña." || true
     # ClamAV: botón "Actualizar firmas" de Ajustes > Seguridad > Antivirus. Mismo esquema que TLP
     # (helper root-owned + regla sudoers acotada al comando exacto) porque /var/lib/clamav es de
     # `clamav` y detener/iniciar/deshabilitar el servicio es de root. Sin esto el botón no se pinta;

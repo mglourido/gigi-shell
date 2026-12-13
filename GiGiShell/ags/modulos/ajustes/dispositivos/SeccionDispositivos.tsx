@@ -5,9 +5,12 @@ import { conectarCambioDeslizador } from "../../../utilidades/deslizador"
 import Interruptor from "../../../componentes/Interruptor"
 import { EncabezadoAjuste, FilaAjuste, TarjetaAjustes } from "../componentes"
 import {
-  deviceSettings, updateDeviceSettings, resetDeviceSettings,
+  deviceSettings, updateDeviceSettings, resetDeviceSettings, varianteValida,
   type DeviceSettings,
 } from "../../../servicios/dispositivos/service"
+import {
+  teclasFnEstandar, teclasFnDisponible, teclasFnOcupado, refrescarTeclasFn, alternarTeclasFn,
+} from "../../../servicios/dispositivos/teclasFn"
 import {
   printerStatus, printerBusy, refresh as refreshPrinters,
   setCupsEnabled, openCupsWeb,
@@ -55,16 +58,21 @@ function SliderRow({ setting, label, hint, min, max, step, format }: {
   )
 }
 
-function SelectRow({ setting, label, hint, choices }: {
-  setting: Key, label: string, hint?: string, choices: { value: string | number, label: string }[],
+type Opcion = { value: string | number, label: string }
+
+// `choices` puede depender de otros ajustes (las variantes de la distribución elegida).
+function SelectRow({ setting, label, hint, choices: todas, filtro }: {
+  setting: Key, label: string, hint?: string, choices: Opcion[],
+  filtro?: (opcion: Opcion, s: DeviceSettings) => boolean,
 }) {
-  const current = deviceSettings((s) => choices.find(c => String(c.value) === String(s[setting]))?.label ?? String(s[setting]))
-  const options = deviceSettings((s) => choices.map(c => ({ ...c, value: String(c.value), active: String(c.value) === String(s[setting]) })))
+  const choices = (s: DeviceSettings) => filtro ? todas.filter((c) => filtro(c, s)) : todas
+  const current = deviceSettings((s) => todas.find(c => String(c.value) === String(s[setting]))?.label ?? String(s[setting]))
+  const options = deviceSettings((s) => choices(s).map(c => ({ ...c, value: String(c.value), active: String(c.value) === String(s[setting]) })))
   return (
     <FilaAjuste titulo={label} informacion={hint}>
       <box cssClasses={["dev-select", "al-contenido"]} valign={Gtk.Align.CENTER} hexpand={false}>
         <DisplaySelect compact={false} anchoCaracteres={18} ajustarAlContenido current={current} options={options} onSelect={(v) => {
-          const choice = choices.find(c => String(c.value) === v)
+          const choice = choices(deviceSettings.get()).find(c => String(c.value) === v)
           if (choice) updateDeviceSettings({ [setting]: choice.value } as Partial<DeviceSettings>)
         }} />
       </box>
@@ -139,6 +147,16 @@ function PrintersCard() {
   )
 }
 
+// Solo existe en teclados del driver hid_apple (ver servicios/dispositivos/teclasFn.ts).
+function TeclasFnRow() {
+  void refrescarTeclasFn()
+  return (
+    <FilaAjuste titulo={textos.teclado.teclasFn.titulo} informacion={textos.teclado.teclasFn.descripcion} spacing={12} maxCaracteresInformacion={54} visible={teclasFnDisponible}>
+      <Interruptor activo={teclasFnEstandar} sensible={teclasFnOcupado((o) => !o)} alAlternar={() => void alternarTeclasFn()} />
+    </FilaAjuste>
+  )
+}
+
 type VistaDispositivos = "raton" | "touchpad" | "teclado" | "impresoras"
 
 export default function SeccionDispositivos({ vista }: { vista: VistaDispositivos }) {
@@ -176,10 +194,11 @@ export default function SeccionDispositivos({ vista }: { vista: VistaDispositivo
 
         {vista === "teclado" && <TarjetaAjustes titulo={textos.tarjetas.teclado} icono="󰌌">
           <SelectRow setting="kbLayout" label={textos.teclado.distribucion.titulo} hint={textos.teclado.distribucion.descripcion} choices={[{ value: "es", label: textos.teclado.distribucion.opciones.espanol }, { value: "latam", label: textos.teclado.distribucion.opciones.latinoamericano }, { value: "us", label: textos.teclado.distribucion.opciones.inglesEstadosUnidos }, { value: "gb", label: textos.teclado.distribucion.opciones.inglesReinoUnido }, { value: "fr", label: textos.teclado.distribucion.opciones.frances }, { value: "de", label: textos.teclado.distribucion.opciones.aleman }, { value: "pt", label: textos.teclado.distribucion.opciones.portugues }, { value: "it", label: textos.teclado.distribucion.opciones.italiano }]} />
-          <SelectRow setting="kbVariant" label={textos.teclado.variante.titulo} choices={[{ value: "", label: textos.teclado.variante.opciones.predeterminada }, { value: "nodeadkeys", label: textos.teclado.variante.opciones.sinTeclasMuertas }, { value: "dvorak", label: textos.teclado.variante.opciones.dvorak }, { value: "colemak", label: textos.teclado.variante.opciones.colemak }]} />
+          <SelectRow setting="kbVariant" label={textos.teclado.variante.titulo} choices={[{ value: "", label: textos.teclado.variante.opciones.predeterminada }, { value: "nodeadkeys", label: textos.teclado.variante.opciones.sinTeclasMuertas }, { value: "dvorak", label: textos.teclado.variante.opciones.dvorak }, { value: "colemak", label: textos.teclado.variante.opciones.colemak }]} filtro={(c, s) => varianteValida(s.kbLayout, String(c.value))} />
           <SliderRow setting="repeatRate" label={textos.teclado.velocidadRepeticion.titulo} min={1} max={60} step={1} format={v => formatearTexto(textos.formatos.porSegundo, { valor: v })} />
           <SliderRow setting="repeatDelay" label={textos.teclado.esperaRepeticion.titulo} min={100} max={1200} step={50} format={v => formatearTexto(textos.formatos.milisegundos, { valor: v })} />
           <ToggleRow setting="numlock" label={textos.teclado.bloqueoNumerico.titulo} hint={textos.teclado.bloqueoNumerico.descripcion} />
+          <TeclasFnRow />
         </TarjetaAjustes>}
 
         {vista === "raton" && <TarjetaAjustes titulo={textos.tarjetas.puntero} icono="󰆽">

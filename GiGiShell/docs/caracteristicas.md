@@ -51,7 +51,7 @@ GiGiShell
 │   ├── Inactividad: apagar pantalla, bloquear, suspender, hibernar
 │   ├── Personalización: diseño, comportamiento (incluye vincular Spotify), acento, daltonismo
 │   ├── Wallpapers
-│   ├── Ratón, touchpad y teclado
+│   ├── Ratón, touchpad y teclado (incluye F1–F12 como teclas de función en teclados hid_apple)
 │   ├── Impresoras
 │   ├── Cámara (opcional) y modo gestos (opcional)
 │   ├── Energía: perfiles TLP, modo ahorro, hibernación, tapa, botón de encendido

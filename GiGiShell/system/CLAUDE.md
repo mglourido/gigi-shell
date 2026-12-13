@@ -4,8 +4,20 @@ Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUD
 
 `system/` (ficheros que van a `/etc` y `/usr/local/bin`, **no** se symlinkean: se instalan con `sudo` —
 la regla udev de escritura en USB, la carga del módulo `i2c-dev`, los perfiles TLP, el helper de
-firmas de ClamAV, el helper de limpieza de disco, el helper de bloqueo de la cámara, el helper y la
+firmas de ClamAV, el helper de limpieza de disco, el helper de bloqueo de la cámara, el helper de la fila F1–F12 del teclado (`system/teclado/`), el helper y la
 preparación de la **hibernación**, la cesión del
 botón de encendido a Hyprland, la configuración de SDDM y la unidad systemd de la **protección de
 archivos** (`system/guardian/`); ver las secciones de USB, de brillo, de TLP, de ClamAV, de almacenamiento, de
 cámara, de hibernación, del botón de encendido y de protección de archivos).
+
+## Teclado: F1–F12 (`system/teclado/`)
+
+`gigishell-teclado-fn {estandar|multimedia|status}` fija `hid_apple.fnmode`. Hace falta porque
+teclados SONiX como el Calibur V2 PRO se anuncian como teclado de Apple (`05ac:0250`) y el
+`fnmode=3` («auto») del kernel solo reconoce como no-Apple una lista fija de nombres: la fila F
+manda multimedia y F1–F12 solo salen con Fn. XKB/Hyprland no pueden arreglarlo (el keycode ya llega
+cambiado). Persiste con **dos** ficheros, y los dos hacen falta: `modprobe.d` para cargas tardías y
+`tmpfiles.d` (escribe en sysfs al arrancar) porque con el hook `keyboard` el módulo suele cargarse
+desde el initramfs, que lleva el `modprobe.d` viejo hasta regenerarlo. La presencia del de
+`modprobe.d` es el interruptor. Lo usa `ags/servicios/dispositivos/teclasFn.ts`; sin helper o sin
+`hid_apple` cargado la fila no se pinta.

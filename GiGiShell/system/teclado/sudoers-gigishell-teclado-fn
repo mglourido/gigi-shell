@@ -1,0 +1,8 @@
+# /etc/sudoers.d/gigishell-teclado-fn — permite a GiGiShell cambiar el modo de F1–F12 sin contraseña.
+#
+# NO se symlinkea: lo instala install.sh (paso `sistema`) sustituyendo __GIGISHELL_USER__ y
+# validándolo con `visudo -cf`. Grant mínimo: el helper root-owned y solo sus dos verbos de
+# escritura (el interruptor de Ajustes > Dispositivos > Teclado). `status` no necesita root.
+Cmnd_Alias GIGISHELL_TECLADO_FN = /usr/local/bin/gigishell-teclado-fn estandar, \
+                               /usr/local/bin/gigishell-teclado-fn multimedia
+__GIGISHELL_USER__ ALL=(root) NOPASSWD: GIGISHELL_TECLADO_FN

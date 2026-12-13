@@ -118,6 +118,10 @@
     "bloqueoNumerico": {
       "titulo": "Bloqueo numérico al iniciar",
       "descripcion": ""
+    },
+    "teclasFn": {
+      "titulo": "F1–F12 como teclas de función",
+      "descripcion": "Las funciones especiales (brillo, volumen, multimedia) pasan a Fn + F1–F12"
     }
   },
   "puntero": {
