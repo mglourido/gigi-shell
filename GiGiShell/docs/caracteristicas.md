@@ -11,6 +11,7 @@ GiGiShell
 │   ├── Menú del logo Arch
 │   └── Mantener despierto (Wake up)
 ├── Orion (lanzador)
+│   ├── Se abre con SUPER+ALT+ESPACIO o, sin teclado, con el botón «Abrir» de Ajustes > Orion
 │   ├── Buscador avanzado de apps y ejecutables
 │   ├── Explorador de rutas: listar, autocompletar, renombrar, mandar a la papelera
 │   ├── Favoritos, historial y apps en juego

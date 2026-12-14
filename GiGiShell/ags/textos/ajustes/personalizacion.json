@@ -258,6 +258,11 @@
     }
   },
   "orion": {
+    "abrir": {
+      "titulo": "Abrir Orion",
+      "descripcion": "Cierra Ajustes y abre Orion, igual que SUPER+ALT+ESPACIO.",
+      "boton": "Abrir"
+    },
     "menu": {
       "titulo": "Menú Orion",
       "descripcion": "Activa o desactiva Orion al reiniciar la interfaz."
