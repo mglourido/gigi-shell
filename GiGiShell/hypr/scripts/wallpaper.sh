@@ -229,7 +229,11 @@ seleccionar_y_aplicar() {
     local salida grupo ruta
     salida="$(python3 "$SELECT" "$@" 2>/dev/null)" || return 1
     [[ -z "$salida" ]] && return 0
-    IFS=$'\t' read -r grupo ruta <<< "$salida"
+    # ⚠️ No con `IFS=$'\t' read`: el tabulador es espacio en blanco de IFS, así que el `read` se
+    # come el del principio y, con un fondo suelto (grupo vacío), la ruta acababa en `grupo`. El
+    # `--auto` de las franjas y el `--random` de Orion no aplicaban nunca un fondo suelto.
+    grupo="${salida%%$'\t'*}"
+    ruta="${salida#*$'\t'}"
     apply "$ruta" "$grupo"
 }
 

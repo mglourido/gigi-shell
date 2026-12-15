@@ -36,6 +36,9 @@ y emite `<grupo o vacío>\t<ruta>`. **Python y no jq**: el `//` ya mordió tres 
 - **Dentro de un tramo con varias imágenes no se re-sortea en cada pasada** (`preferir` en `resolver_grupo`): el planificador
   puede despertar más veces de las previstas (suspensión, arranque a mitad de tramo). Por lo mismo `--auto` **no imprime nada**
   si lo que toca ya está puesto: reaplicarlo dispararía la transición de `awww` (un parpadeo).
+- **⚠️ La línea se parte a mano, no con `IFS=$'\t' read`.** El tabulador es espacio en blanco de IFS: `read` se come el del
+  principio y, con un fondo suelto (grupo vacío), la ruta caía en el grupo. `--auto` y `--random` no aplicaban nunca un fondo
+  suelto (el segundo caía en silencio al `shuf`).
 - **Fail-open en dos escalones**: sin ni un candidato tras los filtros (todo no apto de noche) se **ignoran los filtros** (un
   fondo «equivocado» es corregible, un escritorio sin fondo no); y si el selector entero falla (falta python, JSON corrupto),
   `wallpaper.sh` cae a su `shuf`. `--auto` no se repliega.
