@@ -1,7 +1,11 @@
 // modulos/orion/components/sections/rice/EditorFondo.ts
 //
-// Ficha de un fondo SUELTO: en qué franjas globales puede salir, y el paso para
-// convertirlo en un grupo.
+// Ficha de un fondo: en qué franjas globales puede salir y el paso para
+// convertirlo en un grupo (solo si está SUELTO), y su énfasis (`FichaEnfasis`).
+//
+// La misma ficha se abre desde una imagen de un grupo (`grupo` = su id): entonces
+// sobran franjas, «Aplicar» y «Variantes» —de cuándo sale manda la línea del
+// grupo— y se queda el énfasis, que es del fichero y no de su sitio.
 //
 // "Ninguna franja marcada" y "todas marcadas" significan lo mismo —apto siempre—
 // y se guardan igual (sin entrada en la config). No es un descuido: guardar la
@@ -19,6 +23,7 @@ import {
   reevaluar,
 } from "../../../data/wallpaperConfig"
 import { esApto, franjaActual } from "../../../data/wallpaperSchedule"
+import { FichaEnfasis } from "./FichaEnfasis"
 import {
   boton, cabeceraVuelta, chip, columna, etiqueta, fila, miniatura, nombreDe,
 } from "./comunes"
@@ -33,6 +38,7 @@ export function EditorFondo(
   alVolver: () => void,
   alAbrirGrupo: (gid: string) => void,
   alAbrirFranjas: () => void,
+  grupo: string | null = null,
 ): Gtk.Widget {
   const raiz = columna(0, ["rice-editor"])
   const cuerpo = columna(10)
@@ -56,6 +62,14 @@ export function EditorFondo(
     const datos = columna(8)
     datos.set_valign(Gtk.Align.CENTER)
     datos.set_hexpand(true)
+    if (grupo !== null) {
+      const nombreGrupo = cfg.grupos.find(g => g.id === grupo)?.nombre ?? ""
+      datos.append(etiqueta(`Imagen del grupo «${nombreGrupo}»`, ["rice-estado", "ok"]))
+      ficha.append(datos)
+      cuerpo.append(ficha)
+      cuerpo.append(FichaEnfasis(path))
+      return
+    }
     datos.append(etiqueta(
       apto ? "Puede salir ahora" : `No sale ahora (franja actual: ${vigente?.nombre ?? "—"})`,
       ["rice-estado", apto ? "ok" : "dim"]))
@@ -111,6 +125,8 @@ export function EditorFondo(
       alAbrirGrupo(crearGrupo(path))
     }))
     cuerpo.append(acciones)
+
+    cuerpo.append(FichaEnfasis(path))
   }
 
   raiz.append(cabeceraVuelta(nombreDe(path), alVolver))

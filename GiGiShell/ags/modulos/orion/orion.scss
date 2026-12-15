@@ -1533,16 +1533,21 @@ popover.background {
   &:hover { @include hover-con-profundidad; color: $j-text-primary; }
 }
 
-// × de cada imagen de un tramo: siempre visible, rojo al apuntar la imagen.
-.rice-quitar {
+// × de cada imagen de un tramo: siempre visible, roja al apuntarla. Es un botón
+// aparte (pulsar la imagen abre su ficha), así que lleva el prefijo `.Orion`
+// contra el reset `.Orion button`.
+.Orion button.rice-quitar {
   margin: 3px;
+  padding: 0;
   min-width: 16px;
   min-height: 16px;
+  border: 0;
   border-radius: 99px;
   background: rgba(0, 0, 0, 0.62);
   color: $j-text-primary;
   font-family: $j-font-sans;
   font-size: 12px;
   font-weight: 700;
+
+  &:hover { background: $j-accent-red; color: $j-bg-shell-opaco; }
 }
-.rice-chip-img-btn:hover .rice-quitar { background: $j-accent-red; color: $j-bg-shell-opaco; }

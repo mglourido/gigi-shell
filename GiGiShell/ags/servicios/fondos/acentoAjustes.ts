@@ -148,5 +148,50 @@ export function argumentoParametros(parametros: Parametros): string {
  */
 export function paletaEfectiva(extraida: readonly string[] | null, manuales: Manuales): string[] | null {
   if (manuales.every((m) => m === null)) return extraida === null ? null : [...extraida]
+  return coloresVisibles(extraida, manuales)
+}
+
+/** Lo que `wallpapers.json` guarda del énfasis de un fondo (ver `AjusteFondo` en Orion). */
+export type EnfasisFondo = {
+  sinEnfasis?: boolean
+  acentos?: readonly (string | null)[]
+}
+
+/**
+ * Qué hace el acento con el fondo puesto. El primero que aplique:
+ *   1. «Enfatizar» apagado → `apagado` (hoja vacía).
+ *   2. Un vídeo con «Enfatizar fondos de vídeo» apagado → `fabrica`.
+ *   3. «Quitar enfatización» en la ficha del fondo → `fabrica`.
+ *   4./5. `paleta`: la extraída con estos fijados encima. Los colores propios del
+ *      fondo mandan sobre los fijados a mano en Ajustes: son más específicos.
+ * `fabrica` y `apagado` pintan lo mismo (los colores de fábrica); se distinguen
+ * solo para el registro de `acento-estado.json`.
+ */
+export type DecisionAcento =
+  | { tipo: "apagado" }
+  | { tipo: "fabrica"; motivo: "apagado-video" | "sin-enfasis" }
+  | { tipo: "paleta"; manuales: Manuales }
+
+export function decidirAcento(entrada: {
+  activado: boolean
+  video: boolean
+  acentoVideos: boolean
+  fondo: EnfasisFondo | null | undefined
+  manuales: Manuales
+}): DecisionAcento {
+  if (!entrada.activado) return { tipo: "apagado" }
+  if (entrada.video && !entrada.acentoVideos) return { tipo: "fabrica", motivo: "apagado-video" }
+  if (entrada.fondo?.sinEnfasis === true) return { tipo: "fabrica", motivo: "sin-enfasis" }
+  return { tipo: "paleta", manuales: fijadosDeFondo(entrada.fondo, entrada.manuales) }
+}
+
+/** Los fijados que valen con ese fondo: sus colores propios y, donde no hay, los de Ajustes. */
+export function fijadosDeFondo(fondo: EnfasisFondo | null | undefined, manuales: Manuales): Manuales {
+  const propios = fondo?.acentos ?? []
+  return Array.from({ length: ACENTOS }, (_, i) => normalizarHexAcento(propios[i]) ?? manuales[i] ?? null)
+}
+
+/** Los colores que se ven con esa paleta extraída y esos fijados: los de la ficha. */
+export function coloresVisibles(extraida: readonly string[] | null, manuales: Manuales): string[] {
   return Array.from({ length: ACENTOS }, (_, i) => manuales[i] ?? extraida?.[i] ?? ACENTOS_FABRICA[i])
 }

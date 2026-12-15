@@ -18,6 +18,7 @@ import { conectarCambioDeslizador } from "../../../utilidades/deslizador"
 import { BotonAjustes, TextoInformativo, TituloAjuste, TituloSubseccion } from "../componentes"
 import { acentoAdaptativoEnabled } from "../preferences"
 import { acentosExtraidos } from "../../../servicios/fondos/acento"
+import { hexDeRgba } from "../../../servicios/fondos/acentoCss"
 import {
   ACENTOS_FABRICA, CLAVES, DEFINICIONES, EN_GRADOS, decimalesDe, sonFabrica,
   type GrupoParametro,
@@ -29,12 +30,6 @@ import textosPersonalizacion from "../../../textos/ajustes/personalizacion.json"
 
 const t = textosPersonalizacion.apariencia.acento.avanzado
 const GRUPOS: GrupoParametro[] = ["correccion", "candidatos", "paleta"]
-
-function hexDeRgba(rgba: Gdk.RGBA): string {
-  return "#" + [rgba.red, rgba.green, rgba.blue]
-    .map((c) => Math.round(c * 255).toString(16).padStart(2, "0"))
-    .join("")
-}
 
 function FilaColor({ indice }: { indice: number }) {
   const manual = ajustesAcento((a) => a.manuales[indice])

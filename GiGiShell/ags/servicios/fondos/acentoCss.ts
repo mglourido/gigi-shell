@@ -43,6 +43,14 @@ export function normalizarHexAcento(valor: unknown): string | null {
   return /^#[0-9a-f]{6}$/.test(limpio) ? limpio : null
 }
 
+/** `#rrggbb` de un color de GTK (`Gdk.RGBA`, canales 0..1). Tipado por forma para
+ * que este módulo siga sin importar GTK. */
+export function hexDeRgba(rgba: { red: number, green: number, blue: number }): string {
+  return "#" + [rgba.red, rgba.green, rgba.blue]
+    .map((c) => Math.round(c * 255).toString(16).padStart(2, "0"))
+    .join("")
+}
+
 /**
  * La hoja que define la paleta, o la hoja VACÍA si no hay paleta que aplicar.
  *

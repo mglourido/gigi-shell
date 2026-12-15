@@ -31,12 +31,13 @@ import Gio from "gi://Gio"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import {
-  normalizar, entidades, sinRuta, nuevoId, aMinutos, minutosDe,
-  CONFIG_VACIA, FRANJAS_POR_DEFECTO,
+  normalizar, entidades, sinRuta, sinFranjasDe, conAjusteDe, normalizarAcentosFondo,
+  nuevoId, aMinutos, minutosDe, CONFIG_VACIA, FRANJAS_POR_DEFECTO,
   type WallpapersConfig, type Grupo, type Entidad, type Franja,
 } from "./wallpaperSchedule"
 import { RAIZ_REPO } from "../../../utilidades/rutas"
 import { EXT_IMAGEN, EXT_VIDEO, DIR_FONDOS_VIDEO } from "../../../servicios/fondos/formatosFondo"
+import { ACENTOS } from "../../../servicios/fondos/acentoCss"
 
 export const WALLPAPER_DIR = `${RAIZ_REPO}/Wallpapers`
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
@@ -287,14 +288,34 @@ export function borrarFranja(id: string) {
 
 export function setFranjasDeFondo(path: string, ids: string[]) {
   editar(cfg => {
-    const fondos = { ...cfg.fondos }
     // Marcar TODAS las franjas es lo mismo que no marcar ninguna (apto siempre),
     // y guardarlo como lista completa dejaría el fondo atado a los ids de hoy: al
     // añadir una franja nueva dejaría de ser apto en ella sin que nadie lo pida.
-    if (ids.length === 0 || ids.length === cfg.franjas.length) delete fondos[path]
-    else fondos[path] = { franjas: ids }
-    return { ...cfg, fondos }
+    const todas = ids.length === 0 || ids.length === cfg.franjas.length
+    return { ...cfg, fondos: conAjusteDe(cfg.fondos, path, { franjas: todas ? undefined : ids }) }
   })
+}
+
+// ── Énfasis de cada fondo (suelto o de un grupo) ──────────────────────────────
+// Lo lee `servicios/fondos/acento.ts`, suscrito a `wallpapersConfig`: el fondo
+// puesto se repinta en el acto, sin pasar por `wallpaper.sh`.
+
+export function setSinEnfasis(path: string, on: boolean) {
+  editar(cfg => ({ ...cfg, fondos: conAjusteDe(cfg.fondos, path, { sinEnfasis: on ? true : undefined }) }))
+}
+
+/** Un color propio (`null` = volver al calculado en ese acento). */
+export function setAcentoFondo(path: string, indice: number, hex: string | null) {
+  editar(cfg => {
+    const actuales = cfg.fondos[path]?.acentos ?? []
+    const lista = Array.from({ length: ACENTOS }, (_, i) => i === indice ? hex : actuales[i] ?? null)
+    return { ...cfg, fondos: conAjusteDe(cfg.fondos, path, { acentos: normalizarAcentosFondo(lista) ?? undefined }) }
+  })
+}
+
+/** «Volver a los calculados»: quita los tres colores propios. */
+export function quitarAcentosFondo(path: string) {
+  editar(cfg => ({ ...cfg, fondos: conAjusteDe(cfg.fondos, path, { acentos: undefined }) }))
 }
 
 // ── Acciones sobre los grupos ─────────────────────────────────────────────────
@@ -397,10 +418,8 @@ export function alternarEnTramo(gid: string, start: string, path: string) {
     }) }
     // La aptitud por franjas globales es de los fondos SUELTOS; dentro de un
     // grupo manda la línea de tiempo del grupo, así que se descarta para no
-    // dejar dos reglas contradictorias sobre la misma imagen.
-    const fondos = { ...base.fondos }
-    delete fondos[path]
-    return { ...base, fondos }
+    // dejar dos reglas contradictorias sobre la misma imagen. El énfasis se queda.
+    return { ...base, fondos: sinFranjasDe(base.fondos, path) }
   })
 }
 

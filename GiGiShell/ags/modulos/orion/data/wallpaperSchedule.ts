@@ -29,12 +29,32 @@
 // Ambas listas se definen solo por el INICIO de cada entrada y llegan hasta el
 // comienzo de la siguiente, envolviendo la medianoche.
 
+// Puro también por dentro: `acentoCss.ts` no toca GTK (lo prueba Node).
+import { ACENTOS, normalizarHexAcento } from "../../../servicios/fondos/acentoCss.ts"
+
 export const MINUTOS_DIA = 24 * 60
 
 export interface Franja  { id: string; nombre: string; start: string }
 export interface Tramo   { start: string; paths: string[] }
 export interface Grupo   { id: string; nombre: string; tramos: Tramo[] }
-export interface AjusteFondo { franjas: string[] }
+/**
+ * Lo que se guarda de cada fondo, suelto o dentro de un grupo. Todo opcional:
+ * un campo ausente es el comportamiento de siempre, y una entrada sin ninguno
+ * no se escribe.
+ *   - `franjas`: en qué franjas globales sale. Solo tiene sentido para un fondo
+ *     SUELTO (dentro de un grupo manda la línea del grupo), así que agrupar lo quita.
+ *   - `sinEnfasis`: «Quitar enfatización»: este fondo deja el Shell con los
+ *     colores de fábrica. Solo cuenta con «Enfatizar» encendido.
+ *   - `acentos`: colores propios, uno por acento; `null` = el calculado. Mandan
+ *     sobre los fijados a mano en Ajustes (son más específicos).
+ * Los ajustes de énfasis SOBREVIVEN a agrupar y desagrupar: son del fichero, no
+ * de su sitio en la rejilla.
+ */
+export interface AjusteFondo {
+  franjas?: string[]
+  sinEnfasis?: boolean
+  acentos?: (string | null)[]
+}
 
 export interface WallpapersConfig {
   version: number
@@ -316,17 +336,65 @@ export function normalizar(bruto: unknown): WallpapersConfig {
   const fondos: Record<string, AjusteFondo> = {}
   const bruteFondos = (cfg.fondos && typeof cfg.fondos === "object") ? cfg.fondos : {}
   const idsValidos = new Set(franjas.map(f => f.id))
-  for (const [path, ajuste] of Object.entries(bruteFondos)) {
-    const lista = (ajuste as AjusteFondo)?.franjas
-    if (!Array.isArray(lista)) continue
-    // Una franja borrada deja referencias huérfanas; se limpian al leer para que
-    // un fondo no quede apto "para una franja que ya no existe", que en la
-    // práctica lo dejaría fuera de la selección para siempre.
-    const franjasFondo = lista.filter(x => typeof x === "string" && idsValidos.has(x))
-    if (franjasFondo.length > 0) fondos[path] = { franjas: franjasFondo }
+  for (const [path, bruto] of Object.entries(bruteFondos)) {
+    if (!bruto || typeof bruto !== "object") continue
+    const ajuste: AjusteFondo = {}
+    const lista = (bruto as AjusteFondo).franjas
+    if (Array.isArray(lista)) {
+      // Una franja borrada deja referencias huérfanas; se limpian al leer para que
+      // un fondo no quede apto "para una franja que ya no existe", que en la
+      // práctica lo dejaría fuera de la selección para siempre.
+      const franjasFondo = lista.filter(x => typeof x === "string" && idsValidos.has(x))
+      if (franjasFondo.length > 0) ajuste.franjas = franjasFondo
+    }
+    if ((bruto as AjusteFondo).sinEnfasis === true) ajuste.sinEnfasis = true
+    const acentos = normalizarAcentosFondo((bruto as AjusteFondo).acentos)
+    if (acentos !== null) ajuste.acentos = acentos
+    if (Object.keys(ajuste).length > 0) fondos[path] = ajuste
   }
 
   return { version: 1, franjas, grupos, fondos }
+}
+
+/**
+ * Los colores propios de un fondo: siempre `ACENTOS` huecos, cada uno un hex
+ * válido o `null`. Sin ninguno puesto devuelve `null` (no se guarda la clave).
+ * El hex se valida con la misma frontera que la salida del extractor: acaba
+ * dentro de una hoja de estilo y el fichero se puede editar a mano.
+ */
+export function normalizarAcentosFondo(valor: unknown): (string | null)[] | null {
+  if (!Array.isArray(valor)) return null
+  const lista = Array.from({ length: ACENTOS }, (_, i) => normalizarHexAcento(valor[i]))
+  return lista.some(c => c !== null) ? lista : null
+}
+
+/**
+ * `fondos` sin las franjas de esa ruta, conservando el resto de su entrada. Se
+ * usa al meter un fondo en un grupo: su aptitud por franjas globales deja de
+ * tener sentido (manda la línea del grupo), pero su énfasis sigue siendo suyo.
+ */
+export function sinFranjasDe(fondos: Record<string, AjusteFondo>, path: string): Record<string, AjusteFondo> {
+  const entrada = fondos[path]
+  if (!entrada?.franjas) return fondos
+  const { franjas: _, ...resto } = entrada
+  const salida = { ...fondos }
+  if (Object.keys(resto).length > 0) salida[path] = resto
+  else delete salida[path]
+  return salida
+}
+
+/** `fondos` con la entrada de esa ruta retocada; una entrada que se queda vacía se quita. */
+export function conAjusteDe(
+  fondos: Record<string, AjusteFondo>, path: string, patch: Partial<AjusteFondo>,
+): Record<string, AjusteFondo> {
+  const entrada: AjusteFondo = { ...fondos[path], ...patch }
+  for (const k of Object.keys(entrada) as (keyof AjusteFondo)[]) {
+    if (entrada[k] === undefined) delete entrada[k]
+  }
+  const salida = { ...fondos }
+  if (Object.keys(entrada).length > 0) salida[path] = entrada
+  else delete salida[path]
+  return salida
 }
 
 /** Ids cortos y estables; no se enseñan, solo enlazan grupos y franjas. */
@@ -338,15 +406,16 @@ export function nuevoId(prefijo: string, existentes: string[]): string {
 
 /**
  * Quita una ruta de todos los tramos de todos los grupos, y borra los grupos que
- * se queden sin ninguna imagen. Es lo que se ejecuta al sacar un fondo de un
- * grupo y también al desaparecer un fichero del disco: un grupo vacío no es una
- * entidad que se pueda elegir, solo una tarjeta muerta en la rejilla.
+ * se queden sin ninguna imagen: un grupo vacío no es una entidad que se pueda
+ * elegir, solo una tarjeta muerta en la rejilla. Se ejecuta al sacar un fondo de
+ * un grupo y al crear un grupo con él (para que no quede en otro).
+ *
+ * De su entrada en `fondos` solo caen las franjas: el énfasis y los colores son
+ * del fichero y siguen con él (ver `AjusteFondo`).
  */
 export function sinRuta(cfg: WallpapersConfig, path: string): WallpapersConfig {
   const grupos = cfg.grupos
     .map(g => ({ ...g, tramos: g.tramos.map(t => ({ ...t, paths: t.paths.filter(p => p !== path) })) }))
     .filter(g => g.tramos.some(t => t.paths.length > 0))
-  const fondos = { ...cfg.fondos }
-  delete fondos[path]
-  return { ...cfg, grupos, fondos }
+  return { ...cfg, grupos, fondos: sinFranjasDe(cfg.fondos, path) }
 }

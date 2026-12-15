@@ -26,7 +26,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   es lo único que toca GTK. Apagarlo es **vaciar la hoja**, con lo que cada `var(--acento…, <color
   de siempre>)` de `out.css` cae en su reserva — mismo mecanismo que `opacidadAhorro.ts`.
   - **En segundo plano no consume NADA, y conviene saber por qué antes de tocarlo**: no hay
-    temporizador ni sondeo, solo dos suscripciones (`currentWallpaper`, que se mueve por el
+    temporizador ni sondeo, solo suscripciones (`currentWallpaper`, que se mueve por el
     `Gio.FileMonitor` de `wallpaper.json`, o sea inotify; y la preferencia). Un `Accessor` de
     `createState` **no notifica si el valor no cambia** (`Object.is`), así que reescribir
     `wallpaper.json` con el mismo fondo —el toggle de "aleatorio al iniciar", una franja que vuelve a
@@ -56,6 +56,14 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     vídeo» apagado (`acentoVideos` en `preferences.json`, Ajustes > Personalización, visible solo con
     el acento encendido) y un vídeo puesto, la hoja se vacía igual que con el acento apagado (estado
     `apagado-video`).
+  - **Ficha de cada fondo** (Orion > Temas, `sinEnfasis` y `acentos` en `wallpapers.json`). El orden
+    de decisión es puro y con test (`decidirAcento` en `acentoAjustes.ts`): «Enfatizar» apagado →
+    vídeo con «Enfatizar fondos de vídeo» apagado → «Quitar enfatización» (las dos, colores de
+    fábrica) → colores propios **encima** de los fijados en Ajustes (más específicos) → calculados.
+    `acento.ts` se suscribe a `wallpapersConfig`, pero ese estado cambia con **cualquier** edición
+    de franjas o grupos: solo recalcula si cambió el énfasis del fondo **puesto** (`enfasisDe`), y
+    entonces acierta en caché. `paletaCalculada(ruta)` da la paleta de un fondo cualquiera para que
+    la ficha enseñe «los calculados»; comparte caché y reintentos con el acento (`extraer`).
   - **Se cachea también "este fondo no tiene acento"**, que es una respuesta legítima (un fondo en
     blanco y negro, un boceto a lápiz): si no, justo esos fondos serían los únicos que forkearían
     siempre. Lo demás que falla (Pillow ausente, imagen a medio copiar) **no** se cachea, porque es

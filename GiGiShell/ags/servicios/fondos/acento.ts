@@ -46,9 +46,9 @@
 // pinta en el acto, sin proceso. Las reglas están en `acentoCache.ts`.
 //
 // EN SEGUNDO PLANO ESTO NO CONSUME NADA, y no por casualidad: no hay temporizador ni
-// sondeo ninguno: solo dos suscripciones. Se recalcula cuando cambia el fondo (lo
-// avisa el `FileMonitor` de `wallpaper.json`, o sea inotify) y cuando se enciende o
-// apaga el ajuste. Un `Accessor` de `createState` además NO notifica si el valor no
+// sondeo ninguno: solo suscripciones. Se recalcula cuando cambia el fondo (lo
+// avisa el `FileMonitor` de `wallpaper.json`, o sea inotify), cuando se toca un
+// ajuste del acento y cuando cambia la ficha del fondo puesto en Orion. Un `Accessor` de `createState` además NO notifica si el valor no
 // cambia, así que reescribir `wallpaper.json` con el mismo fondo —el toggle de
 // "aleatorio al iniciar", o una franja que vuelve a elegir la misma imagen— no
 // dispara nada. Si algún día esto empieza a costar CPU con el escritorio quieto,
@@ -60,12 +60,12 @@ import GLib from "gi://GLib"
 import { createState } from "ags"
 import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
-import { argumentoParametros, paletaEfectiva } from "./acentoAjustes"
+import { argumentoParametros, decidirAcento, paletaEfectiva, type Manuales } from "./acentoAjustes"
 import { ajustesAcento } from "./acentoPreferencias"
 import { acentoAdaptativoEnabled, acentoVideos, fondoShell } from "../../modulos/ajustes/preferences"
 import { esVideo } from "./formatosFondo"
 import { rgbFondoShell } from "../apariencia/fondoShellVar"
-import { currentWallpaper, releerEstadoFondo } from "../../modulos/orion/data/wallpaperConfig"
+import { currentWallpaper, releerEstadoFondo, wallpapersConfig } from "../../modulos/orion/data/wallpaperConfig"
 import {
   buscarEntrada, conEntrada, leerEntradas, sello, serializarEntradas,
   type EntradaAcento,
@@ -132,10 +132,11 @@ function selloDe(fondo: string, barra: string, parametros: string): string {
 const [acentosExtraidos, setAcentosExtraidos] = createState<string[] | null>(null)
 export { acentosExtraidos }
 
-/** Pinta la paleta extraída con los acentos fijados a mano encima. */
-function pintarPaleta(extraida: string[] | null) {
+/** Pinta la paleta extraída con los acentos fijados encima (los de la ficha del
+ * fondo y, debajo, los de Ajustes: ver `decidirAcento`). */
+function pintarPaleta(extraida: string[] | null, manuales: Manuales) {
   setAcentosExtraidos(extraida)
-  pintar(hojaDePaleta(paletaEfectiva(extraida, ajustesAcento.get().manuales)))
+  pintar(hojaDePaleta(paletaEfectiva(extraida, manuales)))
 }
 
 function cargarCache(): EntradaAcento[] {
@@ -176,7 +177,7 @@ function pintar(hoja: string) {
 /** Cómo terminó el último cálculo. `fallo` y `salida-ilegible` son los únicos que
  * dejan el shell SIN teñir por una causa que no es el fondo. */
 type Estado =
-  | "apagado" | "apagado-video" | "sin-fondo" | "cache" | "extraido" | "sin-acento"
+  | "apagado" | "apagado-video" | "sin-enfasis" | "sin-fondo" | "cache" | "extraido" | "sin-acento"
   | "fallo" | "salida-ilegible" | "error-interno"
 
 const ESTADO_PATH = `${GLib.get_user_cache_dir()}/gigishell/acento-estado.json`
@@ -234,14 +235,32 @@ async function recalcular() {
   }
 }
 
+/** El énfasis de la ficha del fondo puesto tal como lo usa la decisión. Si cambia,
+ * se recalcula; si se edita otra cosa de `wallpapers.json` (una franja, otro fondo),
+ * no. */
+function enfasisDe(fondo: string): string {
+  const e = wallpapersConfig.get().fondos[fondo]
+  return JSON.stringify([e?.sinEnfasis ?? false, e?.acentos ?? null])
+}
+let enfasisVisto = ""
+
 async function calcular(token: number) {
-  if (!acentoAdaptativoEnabled.get()) {
+  const fondo = currentWallpaper.get()
+  enfasisVisto = enfasisDe(fondo)
+  const video = esVideo(fondo)
+  const decision = decidirAcento({
+    activado: acentoAdaptativoEnabled.get(),
+    video,
+    acentoVideos: acentoVideos.get(),
+    fondo: wallpapersConfig.get().fondos[fondo],
+    manuales: ajustesAcento.get().manuales,
+  })
+
+  if (decision.tipo === "apagado") {
     pintar(hojaDePaleta(null))
     registrar("apagado", "", 0, null)
     return
   }
-
-  const fondo = currentWallpaper.get()
   // Sin fondo conocido no hay nada que extraer, pero tampoco hay que borrar el
   // acento vigente: `wallpaper.json` se reescribe entero en cada cambio y el
   // monitor puede pillarlo a medias. Un parpadeo al azul por eso sería peor que
@@ -250,10 +269,9 @@ async function calcular(token: number) {
     registrar("sin-fondo", "", 0, null, "wallpaper.json sin `current`")
     return
   }
-  const video = esVideo(fondo)
-  if (video && !acentoVideos.get()) {
+  if (decision.tipo === "fabrica") {
     pintar(hojaDePaleta(null))
-    registrar("apagado-video", fondo, 0, null)
+    registrar(decision.motivo, fondo, 0, null)
     return
   }
 
@@ -263,40 +281,57 @@ async function calcular(token: number) {
   const barra = hexFondoBarra()
   const parametros = argumentoParametros(ajustesAcento.get().parametros)
   const selloActual = selloDe(fondo, barra, parametros)
-  if (selloActual !== "") {
-    const guardada = buscarEntrada(cargarCache(), fondo, selloActual)
-    if (guardada !== null) {
-      pintarPaleta(guardada.acentos)
-      registrar("cache", fondo, 0, guardada.acentos)
-      return
-    }
+  const guardada = selloActual === "" ? null : buscarEntrada(cargarCache(), fondo, selloActual)
+  if (guardada !== null) {
+    pintarPaleta(guardada.acentos, decision.manuales)
+    registrar("cache", fondo, 0, guardada.acentos)
+    return
   }
 
+  const r = await extraer(fondo, barra, parametros, selloActual, () => token === peticion)
+  if (r === null || token !== peticion) return   // llegó tarde: manda una petición posterior
+  pintarPaleta(r.paleta, decision.manuales)
+  registrar(r.estado, fondo, r.intentos, r.paleta, r.detalle)
+}
+
+type Extraccion = { paleta: string[] | null, estado: Estado, detalle: string, intentos: number }
+
+/**
+ * Lanza el extractor sobre un fondo, con reintentos, y guarda en la caché lo que
+ * sea propiedad de la imagen. `null` si `sigueVigente` dice que ya no hace falta.
+ *
+ * Reintentos: solo para fallos del ENTORNO (rc != 0 sin `sin-acento`, o una
+ * salida que no parsea). `sin-acento` es una propiedad de la imagen y no se
+ * reintenta. Cada espera comprueba `sigueVigente`: si el fondo cambió, esta
+ * petición ya no pinta nada y la nueva se encarga.
+ *
+ * ⚠️ SIN ESPERA DE ARRANQUE (issue #378). Antes el extractor no se lanzaba hasta
+ * 3 s después de arrancar AGS, para no competir con la construcción de ventanas.
+ * Pero `wallpaper.sh` publica el fondo de la sesión casi a la vez (al instante en
+ * el portátil), y con la caché fría —un sorteo que cae en una imagen sin paleta
+ * guardada— el shell salía con el tema de fábrica y cambiaba de color segundos
+ * después de verse. El extractor es otro proceso y `execAsync` no bloquea GTK: se
+ * lanza en cuanto se sabe el fondo.
+ *
+ * Un vídeo se analiza por un fotograma suyo (`muestra`, al 10 %: muchos arrancan en
+ * negro) que prepara `preparar-fondo.py`, el mismo que usa wallpaper.sh: casi siempre
+ * ya está en caché. La caché del acento sigue con la ruta y el sello del VÍDEO, así
+ * que acertar no necesita el fotograma.
+ */
+async function extraer(
+  fondo: string, barra: string, parametros: string, selloActual: string, sigueVigente: () => boolean,
+): Promise<Extraccion | null> {
+  const video = esVideo(fondo)
   let paleta: string[] | null = null
   let estado: Estado = "fallo"
   let detalle = ""
   let intentos = 0
 
-  // Reintentos: solo para fallos del ENTORNO (rc != 0 sin `sin-acento`, o una
-  // salida que no parsea). `sin-acento` es una propiedad de la imagen y no se
-  // reintenta. Cada espera comprueba el token: si el fondo cambió, esta petición
-  // ya no pinta nada y la nueva se encarga.
-  //
-  // ⚠️ SIN ESPERA DE ARRANQUE (issue #378). Antes el extractor no se lanzaba hasta
-  // 3 s después de arrancar AGS, para no competir con la construcción de ventanas.
-  // Pero `wallpaper.sh` publica el fondo de la sesión casi a la vez (al instante en
-  // el portátil), y con la caché fría —un sorteo que cae en una imagen sin paleta
-  // guardada— el shell salía con el tema de fábrica y cambiaba de color segundos
-  // después de verse. El extractor es otro proceso y `execAsync` no bloquea GTK: se
-  // lanza en cuanto se sabe el fondo.
-  // Un vídeo se analiza por un fotograma suyo (`muestra`, al 10 %: muchos arrancan en negro) que
-  // prepara `preparar-fondo.py`, el mismo que usa wallpaper.sh: casi siempre ya está en caché. La
-  // caché del acento sigue con la ruta y el sello del VÍDEO, así que acertar no necesita el fotograma.
   for (;;) {
     intentos++
     try {
       const analizar = video ? String(JSON.parse(await execAsync(["python3", PREPARAR, fondo]))?.muestra ?? "") : fondo
-      if (token !== peticion) return
+      if (!sigueVigente()) return null
       paleta = paletaDeSalida(await execAsync(["python3", EXTRACTOR, analizar, `--fondo-barra=${barra}`, parametros]))
       estado = paleta !== null ? "extraido" : "salida-ilegible"
       detalle = paleta !== null ? "" : "el extractor salió con 0 pero la línea no es una paleta válida"
@@ -313,20 +348,37 @@ async function calcular(token: number) {
     }
 
     if (estado === "extraido" || estado === "sin-acento") break
-    if (token !== peticion) return
+    if (!sigueVigente()) return null
     if (intentos > REINTENTOS_MS.length) break
     await pausa(REINTENTOS_MS[intentos - 1])
-    if (token !== peticion) return
+    if (!sigueVigente()) return null
   }
 
   // Solo se cachea lo que es propiedad de la imagen: una paleta buena o `sin-acento`.
   if (selloActual !== "" && (estado === "extraido" || estado === "sin-acento")) {
     guardarCache({ ruta: fondo, sello: selloActual, acentos: paleta })
   }
+  return { paleta, estado, detalle, intentos }
+}
 
-  if (token !== peticion) return   // llegó tarde: manda una petición posterior
-  pintarPaleta(paleta)
-  registrar(estado, fondo, intentos, paleta, detalle)
+/**
+ * La paleta que sale de un fondo cualquiera (no tiene por qué ser el puesto), sin
+ * fijados encima: `null` si no tiene color o no se pudo calcular. La usa la ficha
+ * del fondo en Orion para enseñar «los calculados». Comparte caché con el acento,
+ * así que abrir la ficha del fondo puesto no lanza nada, y calcular la de otro deja
+ * su paleta lista para cuando se ponga.
+ */
+export async function paletaCalculada(fondo: string): Promise<string[] | null> {
+  try {
+    const barra = hexFondoBarra()
+    const parametros = argumentoParametros(ajustesAcento.get().parametros)
+    const selloActual = selloDe(fondo, barra, parametros)
+    const guardada = selloActual === "" ? null : buscarEntrada(cargarCache(), fondo, selloActual)
+    if (guardada !== null) return guardada.acentos
+    return (await extraer(fondo, barra, parametros, selloActual, () => true))?.paleta ?? null
+  } catch (_) {
+    return null
+  }
 }
 
 /**
@@ -358,6 +410,12 @@ export function initAcentoAdaptativo() {
   currentWallpaper.subscribe(() => void recalcular())
   acentoAdaptativoEnabled.subscribe(() => void recalcular())
   acentoVideos.subscribe(() => void recalcular())
+  // La ficha de cada fondo en Orion (quitar enfatización, colores propios) vive en
+  // `wallpapers.json`. Se escribe también al tocar franjas o grupos: solo se
+  // recalcula si cambió lo del fondo PUESTO, y entonces acierta en caché.
+  wallpapersConfig.subscribe(() => {
+    if (enfasisDe(currentWallpaper.get()) !== enfasisVisto) void recalcular()
+  })
   fondoShell.subscribe(() => void recalcular())
   // El cuarto: los ajustes avanzados. Con retardo, porque un deslizador emite un
   // valor por píxel y cada uno con la caché fría sería un `python3`: se recalcula

@@ -46,7 +46,7 @@ type Vista =
   | { v: "rejilla" }
   | { v: "franjas" }
   | { v: "grupo"; id: string }
-  | { v: "fondo"; path: string }
+  | { v: "fondo"; path: string; grupo?: string }
 
 export function RiceSection() {
   const root = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: ["rice-content"] })
@@ -301,10 +301,13 @@ export function RiceSection() {
     const volver = () => ir({ v: "rejilla" })
     const w =
       destino.v === "franjas" ? EditorFranjas(volver)
-      : destino.v === "grupo" ? EditorGrupo(destino.id, volver)
-      : EditorFondo(destino.path, volver,
+      : destino.v === "grupo"
+        ? EditorGrupo(destino.id, volver, path => ir({ v: "fondo", path, grupo: destino.id }))
+      : EditorFondo(destino.path,
+          destino.grupo ? () => ir({ v: "grupo", id: destino.grupo! }) : volver,
           gid => ir({ v: "grupo", id: gid }),
-          () => ir({ v: "franjas" }))
+          () => ir({ v: "franjas" }),
+          destino.grupo ?? null)
 
     actual = w
     pila.add_named(w, "sub")

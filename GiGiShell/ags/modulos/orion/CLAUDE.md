@@ -284,6 +284,18 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     tarjeta**: con su propio `ScrolledWindow`, en pantallas pequeñas solo asomaba una franja de
     miniaturas. El editor se **oculta** (no se destruye) y se desplaza con el scroll de la sección,
     que se pone arriba al abrir y se repone al cerrar, al segundo frame (antes GTK recorta el valor).
+  - **La ficha de un fondo tiene un apartado «Énfasis» (`rice/FichaEnfasis.ts`) y se abre también
+    para cada imagen de un grupo** (pulsar la miniatura en su tramo; la × es un botón aparte encima,
+    con `.Orion button.rice-quitar` contra el reset). En modo grupo (`EditorFondo(…, grupo)`) sobran
+    franjas, «Aplicar» y «Variantes» y vuelve al grupo. `sinEnfasis` y `acentos` viven en
+    `fondos[ruta]` de `wallpapers.json` y **sobreviven a agrupar y desagrupar**: `sinRuta` y
+    `alternarEnTramo` quitan solo `franjas` (`sinFranjasDe`); antes borraban la entrada entera, que
+    con el énfasis dentro habría tirado los colores del usuario al agrupar. Una entrada sin campos
+    no se escribe (`conAjusteDe`). Los colores salen **rellenos con los que se ven** (propios >
+    fijados en Ajustes > calculados, `paletaCalculada` de `servicios/fondos/acento.ts`) y el
+    apartado **no se reconstruye al editar**: el `notify::rgba` llega del propio
+    `Gtk.ColorDialogButton` y destruirlo en su manejador es el SIGSEGV de las listas; se actualiza
+    en su sitio, con una guarda para que rellenarlo no guarde los calculados como propios.
   - **La miniatura de la ficha de un fondo suelto lleva `halign START`.** Un `Gtk.Overlay` hijo de una
     columna se estira al ancho entero aunque tenga `set_size_request`, y la imagen salía recortada en
     una franja de lado a lado.

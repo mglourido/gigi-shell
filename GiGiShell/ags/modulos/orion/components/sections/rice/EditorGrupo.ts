@@ -64,26 +64,31 @@ function tira(): Gtk.FlowBox {
   return t
 }
 
-/** Miniatura con una × siempre visible: pulsarla la quita del tramo. */
-function miniaturaQuitable(path: string, alQuitar: () => void): Gtk.Button {
+/**
+ * Miniatura de una imagen del tramo: pulsarla abre su ficha (énfasis y colores) y
+ * la × de la esquina, siempre visible, la quita del tramo.
+ */
+function miniaturaQuitable(path: string, alAbrir: () => void, alQuitar: () => void): Gtk.Overlay {
+  const b = new Gtk.Button({ cssClasses: ["rice-chip-img-btn"] })
+  b.set_child(miniatura(path, CHIP_W, CHIP_H))
+  b.connect("clicked", alAbrir)
+
   // La × va en un overlay PROPIO y no dentro del de `miniatura`: la imagen se añade
-  // a ese cuando termina de cargar y taparía la × (el último hijo queda encima).
+  // a ese cuando termina de cargar y taparía la × (el último hijo queda encima). Es
+  // un botón aparte, encima del de la ficha: un clic en ella no abre la ficha.
   const caja = new Gtk.Overlay()
-  caja.set_child(miniatura(path, CHIP_W, CHIP_H))
-  const x = new Gtk.Label({ label: "×", cssClasses: ["rice-quitar"] })
+  caja.set_child(b)
+  const x = new Gtk.Button({ label: "×", cssClasses: ["rice-quitar"] })
   x.set_halign(Gtk.Align.END)
   x.set_valign(Gtk.Align.START)
-  x.set_can_target(false)
+  x.connect("clicked", alQuitar)
   caja.add_overlay(x)
-
-  const b = new Gtk.Button({ cssClasses: ["rice-chip-img-btn"] })
-  b.set_child(caja)
-  b.set_tooltip_text(`${nombreDe(path)} — quitar de este tramo`)
-  b.connect("clicked", alQuitar)
-  return b
+  return caja
 }
 
-export function EditorGrupo(gid: string, alVolver: () => void): Gtk.Widget {
+export function EditorGrupo(
+  gid: string, alVolver: () => void, alAbrirFondo: (path: string) => void,
+): Gtk.Widget {
   const raiz = columna(0, ["rice-editor"])
   // El editor entero se esconde mientras el selector de fondos ocupa su sitio.
   const editor = columna(0)
@@ -231,7 +236,7 @@ export function EditorGrupo(gid: string, alVolver: () => void): Gtk.Widget {
     // Imágenes del tramo + tile «Añadir».
     const imagenes = tira()
     for (const path of tramo.paths) {
-      imagenes.append(miniaturaQuitable(path, () => {
+      imagenes.append(miniaturaQuitable(path, () => alAbrirFondo(path), () => {
         alternarEnTramo(gid, tj.start, path)
         reevaluar()
         reconstruir()

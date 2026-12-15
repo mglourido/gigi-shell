@@ -5,7 +5,9 @@ solo entre esos se sortea (que no salga un fondo claro de madrugada; permite ata
 desde Orion > Temas ([`ags/modulos/orion/CLAUDE.md`](../../../ags/modulos/orion/CLAUDE.md) para la UI); solo **añadir
 imágenes** a `Wallpapers/` se hace por el explorador de archivos. Config: `~/.config/gigishell/wallpapers.json`
 (`{version, franjas, grupos, fondos}`), escrita solo por Orion. **Ausente o vacía = el comportamiento de siempre** (todo apto,
-sorteo plano). `wallpaper.sh` (quien aplica) está en [utilidades](../utilidades/atajos-cortos.md).
+sorteo plano). `fondos[ruta]` lleva también el énfasis de la ficha de cada fondo (`sinEnfasis`, `acentos`): eso lo lee el
+acento de AGS ([`ags/servicios/fondos/CLAUDE.md`](../../../ags/servicios/fondos/CLAUDE.md)) y el selector lo ignora; solo
+mira `franjas`. `wallpaper.sh` (quien aplica) está en [utilidades](../utilidades/atajos-cortos.md).
 
 ## Dos sistemas de franjas, no uno
 
