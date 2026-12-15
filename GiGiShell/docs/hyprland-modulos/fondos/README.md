@@ -91,7 +91,8 @@ es un fondo más: lo único que cambia es **cómo se muestra** y **qué se anali
   - `muestra`: uno al 10 % de la duración, reducido a 1280 px. Lo usan el acento y las miniaturas: muchos vídeos arrancan en
     negro o con un fundido y el acento saldría vacío.
 - **Pintado.** `wallpaper.sh` anima hacia `primer` (transición normal: «perfil» o «contagio») y entonces lanza
-  `mpvpaper -p -a FULL … ALL vídeo` con `loop no-audio hwdec=auto panscan=1.0`. mpvpaper va en la misma capa `background` que
+  `mpvpaper -p -a FULL … ALL vídeo` con `loop panscan=1.0` y las propiedades de su ficha (por defecto `aid=no hwdec=auto`:
+  sin audio; ver la sección de abajo). mpvpaper va en la misma capa `background` que
   awww y Hyprland lo apila **encima** por orden de creación (medido con `hyprctl layers`). `panscan=1.0` recorta para cubrir,
   igual que awww: el primer fotograma de mpv casa con el que había, y el relevo no se ve. Un solo mpvpaper a la vez (PID en
   `$XDG_RUNTIME_DIR/gigishell/mpvpaper.pid`, comprobado contra `/proc/<pid>/comm`). Se lanza con stdin/stdout fuera: AGS espera
@@ -111,3 +112,34 @@ es un fondo más: lo único que cambia es **cómo se muestra** y **qué se anali
   llamador sortea otro. El bloqueo de pantalla (`fondo-bloqueo.py`) no admite vídeos: solo mira imágenes de `Wallpapers/`.
 - **La miniatura de escritorios de la barra** (`fondoMiniatura.ts`) lee la ruta de `awww query`, que con un vídeo es su
   `primer`: funciona sin cambios.
+
+## Corrección de imagen y controles de vídeo (ficha de cada fondo en Orion)
+
+Cada fondo (suelto o de un grupo) puede llevar en su ficha brillo, contraste, saturación, gamma, tono, temperatura y desenfoque
+(`fondos[ruta].imagen` en `wallpapers.json`) y, si es un vídeo, velocidad, tope de fps y volumen (`.video`). Por defecto un vídeo
+va a 1×, a sus propios fps y en silencio.
+
+- **Una tabla, tres salidas** (`lib/ajustes_fondo.py`): todo se traduce a UN grafo de filtros de ffmpeg (`eq`, `hue`,
+  `colortemperature`, `gblur`) que usan ffmpeg para la copia ajustada de una imagen y para los fotogramas de un vídeo, y mpv
+  (`vf=lavfi=[…]`) para el vídeo en marcha. Con dos traducciones (la idea inicial era `magick` para imágenes) el primer
+  fotograma de mpv no casaría con la imagen de llegada de la transición. Rangos, pasos y neutros en
+  `ags/config/ajustes-fondo.json`, que es también lo que pinta los deslizadores (`KEEP_IN_REPO` de `bin/link.sh`). La
+  temperatura va de 4000 a 9000 K: más allá todo sale naranja o azul.
+- **`preparar-fondo.py` lee los ajustes él mismo** (de `wallpapers.json`): nadie tiene que pasarlos, y `wallpaper.sh`, el
+  acento, las miniaturas y el bloqueo reciben ya la versión ajustada (`mostrar`/`muestra`). Cada corrección es otra entrada de
+  la caché (resumen del filtro en el nombre), así que volver a una ya vista no regenera nada. `perfil.py` llama sin ajustes:
+  el recorte no depende del color.
+- **⚠️ Sin `-ss` para imágenes.** `extraer_fotograma` sirve también para la copia ajustada, y un `-ss 0` antes de `-i` deja a
+  ffmpeg sin fotograma en un JPEG («Output file is empty», sin error de verdad): solo se busca con posición > 0. Hay test con
+  un JPEG.
+- **Desenfoque → «contagio».** El recorte de «perfil» tiene bordes nítidos y no casa con un fondo desenfocado: con desenfoque
+  `preparar-fondo.py` devuelve `perfil: false` y `wallpaper.sh` no pasa la clave del fondo (`--clave-de` = la copia), así que el
+  binario no encuentra mapas y anima con «contagio».
+- **mpv**: `opciones_mpv` da `speed`, `volume`, `aid` (`no` en silencio: ni se decodifica el audio), `vf` y `hwdec`. Con
+  filtros va `hwdec=auto-copy`: los filtros por software necesitan el fotograma en RAM y con `auto` mpv quitaría la
+  decodificación por hardware (medido: `vaapi-copy`). En un vídeo, temperatura y desenfoque cuestan CPU en cada fotograma;
+  la ficha lo avisa.
+- **En vivo, sin cambiar de fondo** (`wallpaper.sh --refrescar`, que Orion pide solo si el fondo editado es el puesto): la
+  imagen ajustada se pone con un fundido corto de awww; un vídeo cambia sus propiedades por IPC (`set_property`, sin
+  reiniciarse ni volver al principio) y awww recibe debajo su nuevo `primer`. Si mpv no contesta, se relanza.
+- **Bloqueo**: `fondo-bloqueo.py` enlaza la copia ajustada si el fondo tiene corrección (casi siempre ya en caché).

@@ -1,0 +1,16 @@
+{
+  "imagen": {
+    "brillo":      { "valor": 0, "min": -100, "max": 100, "paso": 1 },
+    "contraste":   { "valor": 0, "min": -100, "max": 100, "paso": 1 },
+    "saturacion":  { "valor": 0, "min": -100, "max": 100, "paso": 1 },
+    "gamma":       { "valor": 1, "min": 0.5, "max": 2, "paso": 0.05 },
+    "tono":        { "valor": 0, "min": -180, "max": 180, "paso": 1 },
+    "temperatura": { "valor": 0, "min": -100, "max": 100, "paso": 1 },
+    "desenfoque":  { "valor": 0, "min": 0, "max": 30, "paso": 1 }
+  },
+  "video": {
+    "velocidad": { "valor": 1, "min": 0.25, "max": 2, "paso": 0.05 },
+    "fps":       { "valor": 0, "min": 0, "max": 120, "paso": 1 },
+    "volumen":   { "valor": 0, "min": 0, "max": 100, "paso": 1 }
+  }
+}

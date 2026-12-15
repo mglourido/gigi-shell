@@ -296,6 +296,13 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     apartado **no se reconstruye al editar**: el `notify::rgba` llega del propio
     `Gtk.ColorDialogButton` y destruirlo en su manejador es el SIGSEGV de las listas; se actualiza
     en su sitio, con una guarda para que rellenarlo no guarde los calculados como propios.
+  - **Apartados «Imagen» y «Vídeo» de la ficha (`rice/FichaAjustes.ts`)**: deslizadores que salen de
+    `ags/config/ajustes-fondo.json` (reglas puras en `servicios/fondos/ajustesFondo.ts`, con test, que
+    normalizan igual que `hypr/scripts/lib/ajustes_fondo.py`). Se guardan **400 ms después del último
+    movimiento** (cada valor con el fondo puesto es una copia nueva por ffmpeg) y entonces
+    `refrescarSiPuesto` pide `wallpaper.sh --refrescar` y la ficha cambia su miniatura. **La firma de la
+    corrección entra en la clave de la miniatura** (`firmaImagenDe`) y, con corrección, la miniatura sale
+    de la `muestra` de `preparar-fondo.py` como la de un vídeo (`generarDePreparado`).
   - **La miniatura de la ficha de un fondo suelto lleva `halign START`.** Un `Gtk.Overlay` hijo de una
     columna se estira al ancho entero aunque tenga `set_size_request`, y la imagen salía recortada en
     una franja de lado a lado.

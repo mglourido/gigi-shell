@@ -15,7 +15,9 @@ y la [suspensión falsa](../../suspension-falsa.md). El script avanza la cola de
   hyprgraphics, que usa libmagic y decide el formato por los bytes. Si algún día cambia el cargador,
   el fallo sería mudo (fondo negro, bloqueo por lo demás correcto). Vive en la caché porque no es
   preferencia de nadie; la cola barajada también (no repite antes de agotar una vuelta y continúa los
-  pendientes tras desbloquear).
+  pendientes tras desbloquear). Si el fondo tiene corrección de imagen en su ficha de Orion, el
+  enlace apunta a su copia ajustada (`fondos-preparados/`, ver `docs/hyprland-modulos/fondos/README.md`);
+  si no se puede preparar, al original.
 - **La selección no puede impedir el bloqueo** (carpeta vacía, sin Python, caché sin escritura): se
   bloquea igual con el fondo anterior o sin fondo. Un bloqueo que no se pone por no hallar una imagen
   deja la sesión abierta.

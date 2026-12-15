@@ -1551,3 +1551,20 @@ popover.background {
 
   &:hover { background: $j-accent-red; color: $j-bg-shell-opaco; }
 }
+
+// ── Ficha de un fondo: deslizadores de imagen y vídeo ────────
+.rice-ajuste { padding: 1px 0; }
+
+.rice-ajuste-nombre {
+  min-width: 92px;
+  color: $j-text-secondary;
+  font-family: $j-font-sans;
+  font-size: 10px;
+}
+
+.rice-ajuste-valor {
+  min-width: 58px;
+  color: $j-text-primary;
+  font-family: $j-font-mono;
+  font-size: 10px;
+}

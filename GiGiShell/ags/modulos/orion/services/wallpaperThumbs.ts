@@ -34,6 +34,7 @@ import Gio from "gi://Gio"
 import Gdk from "gi://Gdk"
 import GdkPixbuf from "gi://GdkPixbuf"
 import { esVideo } from "../../../servicios/fondos/formatosFondo"
+import { firmaImagenDe } from "../data/wallpaperConfig"
 
 const CACHE_DIR = `${GLib.get_user_cache_dir()}/gigishell/wp-thumbs`
 
@@ -72,7 +73,9 @@ function cacheKeyFor(path: string): string | null {
       null,
     )
     const mtime = info.get_modification_date_time()?.to_unix() ?? 0
-    const key = `${path}|${info.get_size()}|${mtime}|${PIX_W}x${PIX_H}`
+    // Con corrección de imagen (ficha del fondo) la miniatura es de la copia ajustada: otra clave.
+    const firma = firmaImagenDe(path)
+    const key = `${path}|${info.get_size()}|${mtime}|${PIX_W}x${PIX_H}${firma ? `|${firma}` : ""}`
     return GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, key, -1) + ".jpg"
   } catch (_) {
     return null // fondo ilegible o desaparecido entre el listado y ahora
@@ -150,7 +153,7 @@ export function loadThumbnails(paths: string[], onThumb: OnThumb, opciones?: { p
           discard(file) // se generó algo ilegible: fuera, no la damos por buena
         }
       }
-      if (esVideo(path)) generarDeVideo(path, file, show, onThumb, done)
+      if (esVideo(path) || firmaImagenDe(path) !== "") generarDePreparado(path, file, show, onThumb, done)
       else if (HAS_MAGICK) generateWithMagick(path, file, show, done)
       else            generateWithPixbuf(path, file, onThumb, done)
     }
@@ -212,9 +215,10 @@ function generateWithMagick(path: string, file: string, show: () => void, done: 
   }
 }
 
-// Un vídeo se miniaturiza desde su fotograma de muestra (`preparar-fondo.py`, el mismo que usa el
-// acento, en caché). La clave de la miniatura sigue siendo la del vídeo.
-function generarDeVideo(path: string, file: string, show: () => void, onThumb: OnThumb, done: () => void) {
+// Un vídeo, o una imagen con corrección, se miniaturiza desde su `muestra` de `preparar-fondo.py`
+// (el fotograma de muestra, o la copia ajustada: lo mismo que usa el acento, en caché). La clave de
+// la miniatura sigue siendo la del fondo, más la firma de su corrección.
+function generarDePreparado(path: string, file: string, show: () => void, onThumb: OnThumb, done: () => void) {
   try {
     const proc = Gio.Subprocess.new(["python3", PREPARAR, path],
       Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)

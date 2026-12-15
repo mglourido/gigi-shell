@@ -24,6 +24,8 @@ import {
 } from "../../../data/wallpaperConfig"
 import { esApto, franjaActual } from "../../../data/wallpaperSchedule"
 import { FichaEnfasis } from "./FichaEnfasis"
+import { FichaAjustes } from "./FichaAjustes"
+import { esVideo } from "../../../../../servicios/fondos/formatosFondo"
 import {
   boton, cabeceraVuelta, chip, columna, etiqueta, fila, miniatura, nombreDe,
 } from "./comunes"
@@ -55,9 +57,24 @@ export function EditorFondo(
 
     // ── Ficha: miniatura + estado + aplicar ───────────────────────────────────
     const ficha = fila(14, ["rice-ficha"])
-    const vista = miniatura(path, FICHA_W, FICHA_H)
+    let vista = miniatura(path, FICHA_W, FICHA_H)
     vista.set_valign(Gtk.Align.START)
     ficha.append(vista)
+    // Tras cambiar la corrección: la miniatura nueva (otra clave de caché) sustituye a la vieja.
+    const renovarVista = () => {
+      if (vista.get_parent() !== ficha) return
+      const nueva = miniatura(path, FICHA_W, FICHA_H)
+      nueva.set_valign(Gtk.Align.START)
+      ficha.insert_child_after(nueva, vista)
+      ficha.remove(vista)
+      vista = nueva
+    }
+    // Énfasis y ajustes van en las dos fichas (suelto y de grupo): son del fichero.
+    const apartadosDelFichero = () => {
+      cuerpo.append(FichaEnfasis(path))
+      cuerpo.append(FichaAjustes(path, "imagen", renovarVista))
+      if (esVideo(path)) cuerpo.append(FichaAjustes(path, "video", renovarVista))
+    }
 
     const datos = columna(8)
     datos.set_valign(Gtk.Align.CENTER)
@@ -67,7 +84,7 @@ export function EditorFondo(
       datos.append(etiqueta(`Imagen del grupo «${nombreGrupo}»`, ["rice-estado", "ok"]))
       ficha.append(datos)
       cuerpo.append(ficha)
-      cuerpo.append(FichaEnfasis(path))
+      apartadosDelFichero()
       return
     }
     datos.append(etiqueta(
@@ -126,7 +143,7 @@ export function EditorFondo(
     }))
     cuerpo.append(acciones)
 
-    cuerpo.append(FichaEnfasis(path))
+    apartadosDelFichero()
   }
 
   raiz.append(cabeceraVuelta(nombreDe(path), alVolver))

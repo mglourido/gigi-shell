@@ -38,6 +38,7 @@ import {
 import { RAIZ_REPO } from "../../../utilidades/rutas"
 import { EXT_IMAGEN, EXT_VIDEO, DIR_FONDOS_VIDEO } from "../../../servicios/fondos/formatosFondo"
 import { ACENTOS } from "../../../servicios/fondos/acentoCss"
+import { firmaImagen, type GrupoAjustes } from "../../../servicios/fondos/ajustesFondo"
 
 export const WALLPAPER_DIR = `${RAIZ_REPO}/Wallpapers`
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
@@ -176,6 +177,12 @@ export function entidadesAhora(): Entidad[] {
   return entidades(wallpapersConfig.get(), listWallpapers(), ahoraFranjas.get())
 }
 
+/** La corrección de imagen de un fondo, como firma ("" sin ella). La miniatura y el acento se
+ * calculan sobre la imagen ajustada, así que esto entra en sus claves de caché. */
+export function firmaImagenDe(path: string): string {
+  return firmaImagen(wallpapersConfig.get().fondos[path]?.imagen)
+}
+
 // ── Acciones sobre el fondo ───────────────────────────────────────────────────
 
 let argumentosPendientes: string[] | null = null
@@ -311,6 +318,31 @@ export function setAcentoFondo(path: string, indice: number, hex: string | null)
     const lista = Array.from({ length: ACENTOS }, (_, i) => i === indice ? hex : actuales[i] ?? null)
     return { ...cfg, fondos: conAjusteDe(cfg.fondos, path, { acentos: normalizarAcentosFondo(lista) ?? undefined }) }
   })
+}
+
+/**
+ * Un ajuste de corrección de imagen o de vídeo. Lo que vuelve al neutro desaparece
+ * al normalizar, y con él la copia ajustada deja de usarse.
+ */
+export function setAjusteFondo(path: string, grupo: GrupoAjustes, clave: string, valor: number) {
+  editar(cfg => ({
+    ...cfg,
+    fondos: conAjusteDe(cfg.fondos, path, { [grupo]: { ...cfg.fondos[path]?.[grupo], [clave]: valor } }),
+  }))
+}
+
+/** «Restablecer» de un apartado (imagen o vídeo) de la ficha. */
+export function restablecerAjustesFondo(path: string, grupo: GrupoAjustes) {
+  editar(cfg => ({ ...cfg, fondos: conAjusteDe(cfg.fondos, path, { [grupo]: undefined }) }))
+}
+
+/**
+ * Tras editar la corrección o los controles de vídeo: si es el fondo PUESTO, se
+ * vuelve a preparar y se pone ya (sin transición; un vídeo cambia por IPC, sin
+ * reiniciarse). Por la misma cola que el resto: dos refrescos seguidos no se pisan.
+ */
+export function refrescarSiPuesto(path: string) {
+  if (currentWallpaper.get() === path) ejecutarWallpaper(["--refrescar"])
 }
 
 /** «Volver a los calculados»: quita los tres colores propios. */

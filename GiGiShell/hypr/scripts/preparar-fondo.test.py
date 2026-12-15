@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).with_name("lib")))
 
+import ajustes_fondo as af         # noqa: E402
 import formatos_fondo as ff        # noqa: E402
 import preparacion_fondo as pf     # noqa: E402
 
@@ -64,7 +65,8 @@ class PruebasPreparacion(unittest.TestCase):
         img.write_bytes(b"x")
         with patch.object(pf.subprocess, "run", side_effect=AssertionError("no debe lanzar nada")):
             r = pf.preparar(str(img))
-        self.assertEqual(r, {"tipo": "imagen", "mostrar": str(img), "primer": str(img), "muestra": str(img)})
+        self.assertEqual(r, {"tipo": "imagen", "mostrar": str(img), "primer": str(img), "muestra": str(img),
+                             "perfil": True})
 
     def test_fichero_ausente_falla(self):
         with self.assertRaises(pf.FalloPreparacion):
@@ -116,6 +118,63 @@ class PruebasPreparacion(unittest.TestCase):
         with patch.object(pf, "LIMITE_CACHE", 150):
             pf.podar({rutas[0]})
         self.assertEqual(sorted(os.listdir(pf.CACHE)), ["0.png"])
+
+    def test_imagen_con_correccion_saca_copia_ajustada_y_cachea(self):
+        if not HAY_FFMPEG:
+            self.skipTest("sin ffmpeg")
+        img = os.path.join(self.tmp.name, "gris.jpg")   # JPEG: es el que rompía un `-ss 0`
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x808080:size=64x36",
+                        "-frames:v", "1", img], check=True)
+        r = pf.preparar(img, {"brillo": 50.0})
+        self.assertNotEqual(r["mostrar"], img)
+        self.assertEqual(r["mostrar"], r["muestra"])
+        self.assertTrue(r["perfil"])
+        media = lambda p: float(subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", p, "-vf", "scale=1:1,format=gray", "-f", "rawvideo", "-"],
+            capture_output=True, check=True).stdout[0])
+        self.assertGreater(media(r["mostrar"]), media(img) + 20)
+        with patch.object(pf.subprocess, "run", side_effect=AssertionError("debía salir de caché")):
+            self.assertEqual(pf.preparar(img, {"brillo": 50.0}), r)
+        # Otra corrección, otra entrada; con desenfoque no hay «perfil».
+        r2 = pf.preparar(img, {"desenfoque": 3.0})
+        self.assertNotEqual(r2["mostrar"], r["mostrar"])
+        self.assertFalse(r2["perfil"])
+
+    def test_video_lleva_las_opciones_de_mpv(self):
+        if not HAY_FFMPEG:
+            self.skipTest("sin ffmpeg")
+        v = os.path.join(self.tmp.name, "v.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                        "testsrc2=size=320x180:rate=10:duration=1", "-pix_fmt", "yuv420p", v], check=True)
+        sin = pf.preparar(v)
+        self.assertEqual(sin["mpv"], {"speed": "1", "volume": "0", "aid": "no", "vf": "", "hwdec": "auto"})
+        con = pf.preparar(v, {"saturacion": -100.0}, {"velocidad": 1.5, "fps": 30.0, "volumen": 40.0})
+        self.assertNotEqual(con["primer"], sin["primer"])
+        self.assertEqual(con["mpv"]["vf"], "lavfi=[eq=saturation=0,fps=fps=30]")
+        self.assertEqual((con["mpv"]["speed"], con["mpv"]["volume"], con["mpv"]["aid"]), ("1.5", "40", "auto"))
+
+
+class PruebasAjustes(unittest.TestCase):
+    def test_normalizar_acota_redondea_y_quita_lo_neutro(self):
+        self.assertEqual(af.normalizar("imagen", {"brillo": 250, "gamma": 1.0, "tono": "x", "raro": 3,
+                                                  "contraste": 12.4, "saturacion": True}),
+                         {"brillo": 100.0, "contraste": 12.0})
+        self.assertEqual(af.normalizar("video", {"velocidad": 1.27}), {"velocidad": 1.25})
+        self.assertEqual(af.normalizar("imagen", None), {})
+
+    def test_filtro_sin_espacios_y_en_orden(self):
+        f = af.filtro_imagen({"brillo": 50, "gamma": 1.2, "tono": 90, "temperatura": 100, "desenfoque": 4})
+        self.assertEqual(f, "eq=brightness=0.2:gamma=1.2,hue=h=90,colortemperature=temperature=4000,gblur=sigma=4")
+        self.assertEqual(af.filtro_imagen({}), "")
+
+    def test_de_config_lee_la_entrada_del_fondo(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = os.path.join(d, "wallpapers.json")
+            with open(cfg, "w") as f:
+                f.write('{"fondos": {"/a.jpg": {"imagen": {"brillo": 10}, "video": {"volumen": 5}, "franjas": ["x"]}}}')
+            with patch.object(af, "CONFIG", cfg):
+                self.assertEqual(af.de_config("/a.jpg"), ({"brillo": 10.0}, {"volumen": 5.0}))
+                self.assertEqual(af.de_config("/b.jpg"), ({}, {}))
 
 
 if __name__ == "__main__":

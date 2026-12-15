@@ -37,6 +37,9 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
 - **Fondos de vídeo: la clave es la del FONDO, no la de la imagen que se anima.** Con un vídeo, `--nuevo` es su primer
   fotograma en caché (`hypr/scripts/lib/preparacion_fondo.py`) y `--clave-de` el vídeo: los mapas y la lista de exclusión se
   buscan por este último, y `perfil.py` (`imagen_de`) recorta ese mismo primer fotograma. Sin `--clave-de` se usa `--nuevo`.
+  Una imagen con corrección (ficha del fondo en Orion) llega como copia ajustada en `--nuevo` y su clave sigue siendo la del
+  original: el recorte vale (misma geometría). Con **desenfoque** no casa, y `wallpaper.sh` pasa la copia como clave: sin
+  mapas, anima con «contagio».
   Detalle del relevo con mpvpaper en [`docs/hyprland-modulos/fondos/README.md`](../docs/hyprland-modulos/fondos/README.md).
 - **Lista de exclusión** `~/.config/gigishell/fondos-sin-perfil.txt` (un nombre de archivo por
   línea): el modelo encuentra ALGO en casi cualquier imagen (la aurora de `aurora_borealis.png`) y

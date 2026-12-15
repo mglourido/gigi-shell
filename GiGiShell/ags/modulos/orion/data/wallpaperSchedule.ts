@@ -31,6 +31,7 @@
 
 // Puro también por dentro: `acentoCss.ts` no toca GTK (lo prueba Node).
 import { ACENTOS, normalizarHexAcento } from "../../../servicios/fondos/acentoCss.ts"
+import { normalizarAjustes, type Ajustes } from "../../../servicios/fondos/ajustesFondo.ts"
 
 export const MINUTOS_DIA = 24 * 60
 
@@ -47,6 +48,9 @@ export interface Grupo   { id: string; nombre: string; tramos: Tramo[] }
  *     colores de fábrica. Solo cuenta con «Enfatizar» encendido.
  *   - `acentos`: colores propios, uno por acento; `null` = el calculado. Mandan
  *     sobre los fijados a mano en Ajustes (son más específicos).
+ *   - `imagen`: corrección de imagen (brillo, contraste…); `video`: velocidad,
+ *     tope de fps y volumen. Solo lo que se aparta del neutro (`ajustesFondo.ts`);
+ *     los aplica `preparar-fondo.py`, que los lee de aquí.
  * Los ajustes de énfasis SOBREVIVEN a agrupar y desagrupar: son del fichero, no
  * de su sitio en la rejilla.
  */
@@ -54,6 +58,8 @@ export interface AjusteFondo {
   franjas?: string[]
   sinEnfasis?: boolean
   acentos?: (string | null)[]
+  imagen?: Ajustes
+  video?: Ajustes
 }
 
 export interface WallpapersConfig {
@@ -350,6 +356,10 @@ export function normalizar(bruto: unknown): WallpapersConfig {
     if ((bruto as AjusteFondo).sinEnfasis === true) ajuste.sinEnfasis = true
     const acentos = normalizarAcentosFondo((bruto as AjusteFondo).acentos)
     if (acentos !== null) ajuste.acentos = acentos
+    const imagen = normalizarAjustes("imagen", (bruto as AjusteFondo).imagen)
+    if (imagen !== null) ajuste.imagen = imagen
+    const video = normalizarAjustes("video", (bruto as AjusteFondo).video)
+    if (video !== null) ajuste.video = video
     if (Object.keys(ajuste).length > 0) fondos[path] = ajuste
   }
 

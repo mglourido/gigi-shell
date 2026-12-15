@@ -21,6 +21,10 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import ajustes_fondo  # noqa: E402
+import preparacion_fondo  # noqa: E402
+
 
 DIRECTORIO = Path(__file__).resolve().parents[2] / "Wallpapers"
 # La ruta debe coincidir con `path` en hyprlock.conf, cuyo parser no puede
@@ -74,10 +78,22 @@ def guardar_estado(estado: dict) -> None:
     temporal.replace(ESTADO)
 
 
+def con_correccion(ruta: str) -> str:
+    """La copia ajustada si el fondo tiene corrección de imagen en su ficha (Orion), o él mismo.
+    Casi siempre ya está en caché (se generó al ponerlo de escritorio); si falla, el original."""
+    imagen, _ = ajustes_fondo.de_config(ruta)
+    if not imagen:
+        return ruta
+    try:
+        return preparacion_fondo.preparar(ruta, imagen)["mostrar"]
+    except (preparacion_fondo.FalloPreparacion, OSError):
+        return ruta
+
+
 def actualizar_enlace(ruta: str) -> None:
     temporal = CACHE / "hyprlock-fondo.tmp"
     temporal.unlink(missing_ok=True)
-    temporal.symlink_to(ruta)
+    temporal.symlink_to(con_correccion(ruta))
     temporal.replace(ENLACE)
 
 

@@ -320,7 +320,8 @@ fi
 #
 # ags/config/ NO desapareció: sigue siendo la carpeta de datos versionados del
 # shell (app_icons.json, tamanos_iconos.json, avisos-sistema.json, acento-parametros.json — los valores
-# de fábrica del acento adaptativo, que lee también acento-fondo.py). Solo migran los JSON de usuario, así que KEEP_IN_REPO
+# de fábrica del acento adaptativo, que lee también acento-fondo.py; ajustes-fondo.json — los rangos
+# de la ficha de cada fondo, que lee también hypr/scripts/lib/ajustes_fondo.py). Solo migran los JSON de usuario, así que KEEP_IN_REPO
 # se queda donde está — sin esta lista la migración se lo llevaba a
 # ~/.config/gigishell/ y AGS dejaba de encontrarlo (workspaces sin iconos).
 #
@@ -334,7 +335,7 @@ new_cfg="$HOME/.config/gigishell"
 # avisos-sistema.json es el catálogo de avisos del sistema (modulos/notificaciones/rules/
 # catalogoSistema.ts): migrado, Ajustes > Notificaciones > Sistema saldría vacía y ningún
 # aviso tendría sus efectos de fábrica.
-KEEP_IN_REPO=(app_icons.json avisos-sistema.json acento-parametros.json tamanos_iconos.json)
+KEEP_IN_REPO=(app_icons.json avisos-sistema.json acento-parametros.json ajustes-fondo.json tamanos_iconos.json)
 if [[ "$mode" != check ]]; then
   mkdir -p "$new_cfg"
 fi

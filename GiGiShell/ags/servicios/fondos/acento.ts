@@ -65,7 +65,9 @@ import { ajustesAcento } from "./acentoPreferencias"
 import { acentoAdaptativoEnabled, acentoVideos, fondoShell } from "../../modulos/ajustes/preferences"
 import { esVideo } from "./formatosFondo"
 import { rgbFondoShell } from "../apariencia/fondoShellVar"
-import { currentWallpaper, releerEstadoFondo, wallpapersConfig } from "../../modulos/orion/data/wallpaperConfig"
+import {
+  currentWallpaper, firmaImagenDe, releerEstadoFondo, wallpapersConfig,
+} from "../../modulos/orion/data/wallpaperConfig"
 import {
   buscarEntrada, conEntrada, leerEntradas, sello, serializarEntradas,
   type EntradaAcento,
@@ -123,7 +125,11 @@ function hexFondoBarra(): string {
 function selloDe(fondo: string, barra: string, parametros: string): string {
   const imagen = selloDeFichero(fondo)
   const script = selloDeFichero(EXTRACTOR)
-  return imagen === "" || script === "" ? "" : sello(imagen, script, barra, parametros)
+  // La corrección de imagen de la ficha cambia los colores que se miden: entra en el sello. Solo si
+  // la hay, para que los sellos de siempre (y la caché que ya existe) sigan valiendo.
+  const correccion = firmaImagenDe(fondo)
+  if (imagen === "" || script === "") return ""
+  return correccion ? sello(imagen, script, barra, parametros, correccion) : sello(imagen, script, barra, parametros)
 }
 
 /** La última paleta que salió del fondo (sin los acentos fijados a mano), o `null`.
@@ -240,7 +246,7 @@ async function recalcular() {
  * no. */
 function enfasisDe(fondo: string): string {
   const e = wallpapersConfig.get().fondos[fondo]
-  return JSON.stringify([e?.sinEnfasis ?? false, e?.acentos ?? null])
+  return JSON.stringify([e?.sinEnfasis ?? false, e?.acentos ?? null, firmaImagenDe(fondo)])
 }
 let enfasisVisto = ""
 
@@ -321,7 +327,8 @@ type Extraccion = { paleta: string[] | null, estado: Estado, detalle: string, in
 async function extraer(
   fondo: string, barra: string, parametros: string, selloActual: string, sigueVigente: () => boolean,
 ): Promise<Extraccion | null> {
-  const video = esVideo(fondo)
+  // Un vídeo, o una imagen con corrección, se analiza por lo que da preparar-fondo.py.
+  const preparado = esVideo(fondo) || firmaImagenDe(fondo) !== ""
   let paleta: string[] | null = null
   let estado: Estado = "fallo"
   let detalle = ""
@@ -330,7 +337,7 @@ async function extraer(
   for (;;) {
     intentos++
     try {
-      const analizar = video ? String(JSON.parse(await execAsync(["python3", PREPARAR, fondo]))?.muestra ?? "") : fondo
+      const analizar = preparado ? String(JSON.parse(await execAsync(["python3", PREPARAR, fondo]))?.muestra ?? "") : fondo
       if (!sigueVigente()) return null
       paleta = paletaDeSalida(await execAsync(["python3", EXTRACTOR, analizar, `--fondo-barra=${barra}`, parametros]))
       estado = paleta !== null ? "extraido" : "salida-ilegible"

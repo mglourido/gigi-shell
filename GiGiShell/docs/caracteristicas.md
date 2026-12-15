@@ -45,6 +45,8 @@ GiGiShell
 │   ├── Fondos de vídeo en bucle (mp4, webm, gif…, con mpvpaper)
 │   ├── Acento adaptativo al fondo
 │   ├── Ficha de cada fondo en Orion: quitarle el énfasis o elegir sus colores
+│   ├── Corrección de imagen por fondo (brillo, contraste, saturación, gamma, tono, temperatura, desenfoque)
+│   ├── Velocidad, tope de fps y volumen por vídeo
 │   ├── Transición «contagio» (binario Rust)
 │   └── Transición «perfil» con IA de recorte BiRefNet (opcional, ~7,5 GB de RAM al prepararla)
 ├── Ajustes

@@ -65,7 +65,8 @@ root file-protection daemon (BPF LSM).
   game has focus, and a "Wake Up" mode that keeps the machine awake for a chosen time.
 - **Wallpapers** by time of day, with scheduled groups and animated transitions. Video wallpapers
   (mp4, webm, mkv, gif…) loop through mpvpaper and work with everything else: schedule, accent, transitions.
-  Each wallpaper can opt out of the accent or pin its own accent colors.
+  Each wallpaper can opt out of the accent or pin its own accent colors, and has its own image correction
+  (brightness, contrast, saturation, gamma, hue, temperature, blur); videos also get speed, an fps cap and volume.
 
 → [`docs/anadir-perfiles-por-equipo.md`](docs/anadir-perfiles-por-equipo.md), [`docs/suspension-falsa.md`](docs/suspension-falsa.md)
 

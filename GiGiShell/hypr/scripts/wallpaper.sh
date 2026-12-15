@@ -6,6 +6,8 @@
 #   wallpaper.sh --auto       -> reevaluar la franja horaria actual (planificador de AGS)
 #   wallpaper.sh --grupo <id> -> aplicar la variante que toque de ese grupo (Orion)
 #   wallpaper.sh <ruta>       -> aplicar ese archivo (clic en una miniatura suelta)
+#   wallpaper.sh --refrescar  -> repreparar el fondo PUESTO tras editar su ficha en Orion (corrección
+#                                de imagen, controles de vídeo), sin transición ni cambiar de fondo
 #
 # QUIÉN DECIDE: `wallpaper-select.py`, y este script solo aplica lo que le diga.
 # La elección tiene DOS disparadores —el arranque (aquí, en t=0, antes de que AGS
@@ -35,6 +37,17 @@ SELECT="$(dirname "$(readlink -f "$0")")/wallpaper-select.py"
 # Formatos y carpeta de vídeos: una sola lista para bash, Python y AGS (lib/formatos-fondo.json).
 FORMATOS="$(dirname "$(readlink -f "$0")")/lib/formatos-fondo.json"
 PREPARAR="$(dirname "$(readlink -f "$0")")/preparar-fondo.py"
+
+# ¿Es un vídeo, por su extensión? Sin poder leer la lista: no (se tratará como imagen).
+ff_es_video() {
+    local e
+    shopt -s nocasematch
+    while IFS= read -r e; do
+        [[ -n "$e" && "$1" == *"$e" ]] && { shopt -u nocasematch; return 0; }
+    done < <(jq -r '.video[]' "$FORMATOS" 2>/dev/null)
+    shopt -u nocasematch
+    return 1
+}
 
 # Respaldo cuando el selector no funciona: así que nada de python. Si tampoco hay jq, solo imágenes.
 pick_random_plano() {
@@ -190,40 +203,91 @@ PY
 # (pantalla completa), que no se nota. `panscan=1.0` recorta para cubrir, como awww: el primer
 # fotograma de mpv casa con el de awww. stdin/stdout fuera: AGS espera a que se cierre la salida de
 # este script, y un hijo que la heredase lo dejaría colgado.
+# $2: las propiedades de mpv de la ficha del vídeo (`clave=valor` separadas por espacios, de
+# preparar-fondo.py: velocidad, volumen, filtro…). Sin ellas, lo de siempre: sin audio.
 iniciar_video() {
     cerrar_video
     command -v mpvpaper >/dev/null 2>&1 || return 0
     mkdir -p "$MPV_DIR"
     setsid mpvpaper -p -a FULL \
-        -o "loop no-audio hwdec=auto panscan=1.0 input-ipc-server=$MPV_SOCK" \
+        -o "loop panscan=1.0 input-ipc-server=$MPV_SOCK ${2:-aid=no hwdec=auto}" \
         ALL "$1" </dev/null >/dev/null 2>&1 &
     echo $! > "$MPV_PID"
 }
 
+# Cambia en vivo las propiedades del vídeo en marcha (por IPC: no se reinicia ni salta al principio).
+# $1: el JSON de `mpv` que da preparar-fondo.py. rc != 0 si mpv no contesta.
+ajustar_video() {
+    python3 -I - "$MPV_SOCK" "$1" 2>/dev/null <<'PY'
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(2)
+s.connect(sys.argv[1])
+f = s.makefile("rb")
+for clave, valor in json.loads(sys.argv[2]).items():
+    s.sendall((json.dumps({"command": ["set_property", clave, valor]}) + "\n").encode())
+    while b'"error"' not in (linea := f.readline()):   # saltar los eventos hasta la respuesta
+        if not linea:
+            sys.exit(1)
+PY
+}
+
+# Lo que sale de preparar-fondo.py, en variables: TIPO, MOSTRAR (la imagen que pinta awww: la copia
+# ajustada, o el primer fotograma de un vídeo), PERFIL (true/false), MPV_OPC (para mpvpaper -o) y
+# MPV_JSON (para `ajustar_video`). rc 1 si no se pudo preparar.
+leer_preparacion() {
+    local prep
+    prep="$(python3 "$PREPARAR" "$1" 2>/dev/null)" || return 1
+    IFS=$'\t' read -r TIPO MOSTRAR PERFIL MPV_OPC MPV_JSON < <(jq -r '[
+        .tipo,
+        (if .tipo == "video" then .primer else .mostrar end),
+        (.perfil != false),
+        ((.mpv // {}) | to_entries | map(select(.value != "") | "\(.key)=\(.value)") | join(" ")),
+        ((.mpv // {}) | tojson)
+    ] | @tsv' <<< "$prep" 2>/dev/null)
+    [[ -n "$TIPO" && -f "$MOSTRAR" ]]
+}
+
+# Tras editar la ficha del fondo puesto: la imagen ajustada se pone sin transición (es el mismo
+# fondo); un vídeo cambia sus propiedades en vivo y, debajo, awww recibe el primer fotograma nuevo.
+# Si mpvpaper no responde, se relanza con las opciones nuevas.
+refrescar() {
+    local wp
+    command -v jq >/dev/null 2>&1 || return 0
+    wp="$(jq -r '.current // empty' "$CONFIG" 2>/dev/null)"
+    [[ -f "$wp" ]] && leer_preparacion "$wp" || return 0
+    awww img "$MOSTRAR" --transition-type fade --transition-duration 0.4 2>/dev/null
+    if [[ "$TIPO" == video ]]; then
+        video_pid >/dev/null && ajustar_video "$MPV_JSON" || iniciar_video "$wp" "$MPV_OPC"
+    fi
+}
+
 apply() {
-    local wp="$1" grupo="$2" prep tipo="imagen" mostrar="$1"
+    local wp="$1" grupo="$2"
     [[ -z "$wp" || ! -f "$wp" ]] && return 1
     # Un vídeo necesita su primer fotograma (en caché tras la primera vez). Si no se deja leer, no se
-    # aplica: rc 1 y el llamador sortea otro.
-    prep="$(python3 "$PREPARAR" "$wp" 2>/dev/null)" \
-        && IFS=$'\t' read -r tipo mostrar < <(jq -r '[.tipo, .primer] | @tsv' <<< "$prep" 2>/dev/null)
-    if [[ "$tipo" == video ]]; then
-        [[ -f "$mostrar" ]] || return 1
-    else
-        tipo=imagen mostrar="$wp"
+    # aplica: rc 1 y el llamador sortea otro. Una imagen que no se pudo ajustar se pone tal cual.
+    if ! leer_preparacion "$wp"; then
+        ff_es_video "$wp" && return 1
+        TIPO=imagen MOSTRAR="$wp" PERFIL=true MPV_OPC=""
     fi
+    local tipo="$TIPO" mostrar="$MOSTRAR"
+    # Con desenfoque el recorte de «perfil» no casa: sin la clave del fondo, la transición no
+    # encuentra sus mapas y anima con «contagio».
+    local clave="$wp"
+    [[ "$PERFIL" == true ]] || clave="$mostrar"
     # Primero el estado: AGS recalcula el acento mientras corre la animación, y todo el
     # escritorio cambia a la vez.
     save_current "$wp" "$grupo"
     congelar_video
-    transicion "$mostrar" "$wp" || awww img "$mostrar" \
+    transicion "$mostrar" "$clave" || awww img "$mostrar" \
         "${TRANSICION[@]}" \
         --transition-fps 60 \
         --transition-step 90
     # La captura congelada ya no hace falta (awww tiene la imagen nueva) y en /run ocupa RAM.
     rm -f "$MPV_CONGELADO"
     # Reemplazado (143): otra llamada ya aplica su fondo y el vídeo de esta taparía el suyo.
-    [[ "$tipo" == video && $REEMPLAZADO -eq 0 ]] && iniciar_video "$wp"
+    [[ "$tipo" == video && $REEMPLAZADO -eq 0 ]] && iniciar_video "$wp" "$MPV_OPC"
     # El rc ha de ser 0: el `||` de los llamadores (fondo aleatorio, que borra currentGroup) es solo para «nada que aplicar».
     return 0
 }
@@ -341,6 +405,9 @@ case "$1" in
         ;;
     --grupo)
         [[ -n "$2" ]] && seleccionar_y_aplicar grupo "$2"
+        ;;
+    --refrescar)
+        refrescar
         ;;
     "")
         # Modo arranque: primero el fondo predeterminado, sin transición, y la animación sale de él

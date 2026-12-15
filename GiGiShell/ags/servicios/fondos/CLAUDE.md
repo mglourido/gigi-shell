@@ -64,6 +64,11 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     de franjas o grupos: solo recalcula si cambió el énfasis del fondo **puesto** (`enfasisDe`), y
     entonces acierta en caché. `paletaCalculada(ruta)` da la paleta de un fondo cualquiera para que
     la ficha enseñe «los calculados»; comparte caché y reintentos con el acento (`extraer`).
+  - **Corrección de imagen** (ficha del fondo): el acento se saca de la imagen **ajustada** (`muestra` de
+    `preparar-fondo.py`) y la firma de la corrección (`firmaImagenDe`) entra en el sello **solo si la
+    hay**, para que los sellos de siempre sigan valiendo; también entra en `enfasisDe`, así que mover un
+    deslizador del fondo puesto recalcula. La caché guarda una entrada por fondo: cambiar su corrección
+    la sustituye y volver atrás vuelve a extraer (un proceso por cambio).
   - **Se cachea también "este fondo no tiene acento"**, que es una respuesta legítima (un fondo en
     blanco y negro, un boceto a lápiz): si no, justo esos fondos serían los únicos que forkearían
     siempre. Lo demás que falla (Pillow ausente, imagen a medio copiar) **no** se cachea, porque es
