@@ -36,13 +36,13 @@ import {
   type WallpapersConfig, type Grupo, type Entidad, type Franja,
 } from "./wallpaperSchedule"
 import { RAIZ_REPO } from "../../../utilidades/rutas"
+import { EXT_IMAGEN, EXT_VIDEO, DIR_FONDOS_VIDEO } from "../../../servicios/fondos/formatosFondo"
 
 export const WALLPAPER_DIR = `${RAIZ_REPO}/Wallpapers`
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
 const CONFIG_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpapers.json`
 const WALLPAPER_SH = `${GLib.get_user_config_dir()}/hypr/scripts/wallpaper.sh`
 
-const EXTS = [".jpg", ".jpeg", ".png", ".webp"]
 
 // ── Estado reactivo ───────────────────────────────────────────────────────────
 const [randomOnStart,    _setRandomOnStart]    = createState(true)
@@ -52,18 +52,25 @@ const [wallpapersConfig, _setWallpapersConfig] = createState<WallpapersConfig>(C
 export { randomOnStart, currentWallpaper, currentGroup, wallpapersConfig }
 
 // ── Listado de wallpapers ─────────────────────────────────────────────────────
-export function listWallpapers(): string[] {
-  const out: string[] = []
+// Imágenes (y algún vídeo suelto) de Wallpapers/, y los vídeos de su carpeta (formatosFondo.ts).
+// Primer nivel nada más, como el selector: una carpeta de Wallpaper Engine traería su preview.gif.
+function listarCarpeta(dir: string, exts: readonly string[], out: string[]) {
   try {
-    const dir  = Gio.File.new_for_path(WALLPAPER_DIR)
-    const enumr = dir.enumerate_children("standard::name", Gio.FileQueryInfoFlags.NONE, null)
+    const enumr = Gio.File.new_for_path(dir).enumerate_children("standard::name,standard::type", Gio.FileQueryInfoFlags.NONE, null)
     let info: Gio.FileInfo | null
     while ((info = enumr.next_file(null)) !== null) {
-      const name  = info.get_name()
+      if (info.get_file_type() !== Gio.FileType.REGULAR) continue
+      const name = info.get_name()
       const lower = name.toLowerCase()
-      if (EXTS.some(e => lower.endsWith(e))) out.push(`${WALLPAPER_DIR}/${name}`)
+      if (exts.some(e => lower.endsWith(e))) out.push(`${dir}/${name}`)
     }
-  } catch (_) { /* carpeta ausente => lista vacía */ }
+  } catch (_) { /* carpeta ausente => nada de ella */ }
+}
+
+export function listWallpapers(): string[] {
+  const out: string[] = []
+  listarCarpeta(WALLPAPER_DIR, [...EXT_IMAGEN, ...EXT_VIDEO], out)
+  listarCarpeta(DIR_FONDOS_VIDEO, EXT_VIDEO, out)
   out.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
   return out
 }

@@ -2,6 +2,9 @@
 //! solo lo que dura un cambio (~1–1,5 s). Diseño: docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md
 //!
 //!   gigishell-transicion-fondo --nuevo RUTA                 anima de lo que muestra awww a RUTA
+//!   … --clave-de FONDO                                      los mapas de «perfil» y la exclusión
+//!                                                           salen de FONDO, no de RUTA (un vídeo,
+//!                                                           cuya RUTA es su primer fotograma)
 //!   gigishell-transicion-fondo --nuevo RUTA --desde-negro   arranque: anima desde negro
 //!   gigishell-transicion-fondo --comprobar                  ¿hay layer-shell y EGL/GLES 3? (preflight)
 //!
@@ -30,7 +33,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const USO: &str = "uso: gigishell-transicion-fondo --nuevo RUTA [--desde-negro]\n       gigishell-transicion-fondo --comprobar";
+const USO: &str = "uso: gigishell-transicion-fondo --nuevo RUTA [--clave-de FONDO] [--desde-negro]\n       gigishell-transicion-fondo --comprobar";
 /// Si cargar (awww + Wayland + decodificar + mapas + GL) tarda más, no se enseña nada y se sale
 /// con 1: el fondo tiene que cambiar ya, aunque sea con el fundido de awww. Lo vigila un hilo
 /// aparte porque lo que se cuelga (awww, un roundtrip, una decodificación) no vuelve a mirar el reloj.
@@ -42,11 +45,13 @@ const ESPERA_EVENTOS_MS: i32 = 4;
 fn main() -> ExitCode {
     let mut argumentos = std::env::args().skip(1);
     let mut nuevo: Option<PathBuf> = None;
+    let mut clave_de: Option<PathBuf> = None;
     let mut comprobar = false;
     let mut desde_negro = false;
     while let Some(a) = argumentos.next() {
         match a.as_str() {
             "--nuevo" => nuevo = argumentos.next().map(PathBuf::from),
+            "--clave-de" => clave_de = argumentos.next().map(PathBuf::from),
             "--comprobar" => comprobar = true,
             "--desde-negro" => desde_negro = true,
             _ => nuevo = None,
@@ -56,7 +61,7 @@ fn main() -> ExitCode {
         comprobar_soporte()
     } else {
         match nuevo {
-            Some(n) if n.is_file() => ejecutar(&n, desde_negro),
+            Some(n) if n.is_file() => ejecutar(&n, clave_de.as_deref().unwrap_or(&n), desde_negro),
             Some(n) => Err(Fallo::Error(format!("no existe: {}", n.display()))),
             None => Err(Fallo::Uso(USO.into())),
         }
@@ -88,7 +93,7 @@ fn vigilar_carga(cargado: Arc<AtomicBool>) {
     });
 }
 
-fn ejecutar(nuevo: &Path, desde_negro: bool) -> Result<(), Fallo> {
+fn ejecutar(nuevo: &Path, clave_de: &Path, desde_negro: bool) -> Result<(), Fallo> {
     let cargado = Arc::new(AtomicBool::new(false));
     vigilar_carga(cargado.clone());
     let en_awww = awww::consultar()?;
@@ -151,7 +156,7 @@ fn ejecutar(nuevo: &Path, desde_negro: bool) -> Result<(), Fallo> {
         let h_viejos: Vec<_> = grupos.iter().map(|(ruta, tams)| s.spawn(move || imagenes::abrir_a_tamanos(ruta, tams))).collect();
         // Los mapas del perfil son dos PNG de ~1280 px: se leen antes de decidir si hacen falta
         // los del contagio.
-        let mapas_perfil = perfil::buscar(nuevo).map(Arc::new);
+        let mapas_perfil = perfil::buscar(clave_de).map(Arc::new);
         // Contagio: un mapa por salida (su propia semilla y proporción), barato frente a decodificar.
         let n_mapas = if mapas_perfil.is_some() { 0 } else { tamanos.len() };
         let h_mapas: Vec<_> = tamanos[..n_mapas]

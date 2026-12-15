@@ -52,7 +52,7 @@ Con `--sin-paquetes` el instalador no instala nada, así que las dependencias de
 tienen que estar ya en el equipo. En otra distro hay que traducir esa lista a mano. Lo
 imprescindible: Hyprland y sus utilidades (`hyprlock`, `hypridle`, `hyprsunset`, `uwsm`, los portales),
 AGS v2 con las librerías Astal (`aylurs-gtk-shell-git` y `libastal-meta`, de AUR), `gjs`,
-`gtk4-layer-shell`, `dart-sass`, `awww`, `rofi`, `cliphist`, `wl-clipboard`, `pipewire` con
+`gtk4-layer-shell`, `dart-sass`, `awww`, `mpvpaper` y `ffmpeg` (fondos de vídeo), `rofi`, `cliphist`, `wl-clipboard`, `pipewire` con
 `wireplumber`, `networkmanager`, `bluez`, `clamav`, `firejail` y Rust.
 
 ## Después del instalador
@@ -112,12 +112,17 @@ No hace falta reiniciar AGS ni desinstalar `dunst`.
 
 ## Fondos de pantalla
 
-Los fondos son los `*.jpg` y `*.png` de `~/GiGiShell/Wallpapers/` (el script no mira otras
-extensiones). Al iniciar sesión `wallpaper.sh` elige uno al azar. Para cambiarlo en caliente:
+Los fondos son las imágenes (`jpg`, `jpeg`, `png`, `webp`) de `~/GiGiShell/Wallpapers/` y los vídeos
+(`mp4`, `webm`, `mkv`, `mov`, `m4v`, `avi`, `gif`) de `~/Vídeos/Fondos/` (la carpeta de vídeos de
+`xdg-user-dir VIDEOS` + `Fondos`; créala tú). La lista de formatos está en
+`hypr/scripts/lib/formatos-fondo.json`. Solo se mira el primer nivel: de un fondo de Wallpaper Engine
+copia el vídeo suelto, no su carpeta. Los vídeos se versionan como el resto si los añades con
+`gigishell add` (GitHub rechaza ficheros de más de 100 MB). Al iniciar sesión `wallpaper.sh` elige uno
+al azar. Para cambiarlo en caliente:
 
 ```sh
 ~/.config/hypr/scripts/wallpaper.sh                    # otro al azar
-awww img ~/GiGiShell/Wallpapers/mi-foto.png --transition-type grow
+~/.config/hypr/scripts/wallpaper.sh ~/Vídeos/Fondos/mi-video.mp4
 ```
 
 Desde Orion (`SUPER+ALT+Space` > *Temas*) hay una rejilla con aplicar, aleatorio y el interruptor de

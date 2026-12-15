@@ -1277,7 +1277,7 @@ popover.background {
   box-shadow: inset 0 0 0 1px c.acento(0.55);
 }
 
-// Icono de apagado de las miniaturas fuera del sorteo: una pastilla como la de `.rice-badge`.
+// Icono de apagado de las miniaturas fuera del sorteo (y la marca de vídeo, que no se oculta): una pastilla como la de `.rice-badge`.
 // Se oculta al apuntar la miniatura (que ya sube su opacidad y enseña el resto de su estado).
 .rice-apagado {
   margin: 5px;
@@ -1289,7 +1289,7 @@ popover.background {
   transition: opacity 140ms ease;
 }
 
-.rice-thumb:hover .rice-apagado { opacity: 0; }
+.rice-thumb:hover .rice-apagado:not(.rice-video) { opacity: 0; }
 
 // Con el contador de versiones al lado (grupos) no se suman los márgenes de los dos.
 .rice-apagado:not(:last-child) { margin-right: 0; }

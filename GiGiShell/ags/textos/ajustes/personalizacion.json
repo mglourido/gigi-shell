@@ -49,6 +49,10 @@
       "titulo": "Aura de la portada",
       "descripcion": "Un aura con los colores de la portada asoma por detrás de ella y se desvanece hacia el texto.\nLos tonos giran mientras suena y se quedan quietos al pausar. Sin portada legible usa violeta, azul y turquesa. Independiente del color de las barras."
     },
+    "acentoVideos": {
+      "titulo": "Enfatizar fondos de vídeo",
+      "descripcion": "Con un vídeo de fondo, saca los colores de un fotograma suyo.\nApagado, mientras haya un vídeo el Shell usa los colores de fábrica."
+    },
     "acento": {
       "titulo": "Enfatizar fondo de escritorio",
       "descripcion": "Saca del fondo de escritorio los colores para el Shell y los cambia con él.\nLos avisos conservan su color: verde correcto, ámbar aviso, rojo error.\nSi el fondo no tiene color del que sacarlos, se conserva la paleta del tema.",

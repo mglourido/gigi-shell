@@ -68,3 +68,44 @@ No decide nada: pregunta `next-change` al mismo script y llama a `wallpaper.sh -
   claro). Se escucha **`PrepareForSleep`** de logind: al volver (`false`) se reevalúa contra el reloj de pared y se rearma (una
   suscripción, ningún despertar; la primera versión troceaba a 15 min = 96 despertares al día). Sin logind se corrige en el
   siguiente límite. Reevaluar de más es gratis (`--auto` no aplica si ya está puesto).
+
+## Fondos de vídeo (`mpvpaper`, `preparar-fondo.py`)
+
+Un fondo puede ser un vídeo (`mp4`, `webm`, `mkv`, `mov`, `m4v`, `avi`, `gif`). Para el sorteo, las franjas, los grupos y Orion
+es un fondo más: lo único que cambia es **cómo se muestra** y **qué se analiza**.
+
+- **Dónde viven.** En `<carpeta de vídeos de XDG>/Fondos` (`~/Vídeos/Fondos`), fuera de `GiGiShell/`: pesan cientos de MB.
+  Se versionan igual con el repo bare si se añaden con `gigishell add` (el work-tree es `$HOME`); GitHub rechaza ficheros de
+  más de 100 MB y eso queda en manos del usuario. Un vídeo suelto en `Wallpapers/` también vale. Solo el primer nivel: de un
+  fondo de Wallpaper Engine se copia el vídeo, no su carpeta (su `preview.gif` saldría como un fondo más).
+- **Una sola lista de formatos**, `hypr/scripts/lib/formatos-fondo.json`, que leen `formatos_fondo.py` (selector, preparación,
+  «perfil»), `wallpaper.sh` (su respaldo sin python) y `ags/servicios/fondos/formatosFondo.ts` (Orion, acento, miniaturas).
+  Con una copia por lenguaje, un vídeo salía en Orion y no en el sorteo, sin error.
+- **`preparar-fondo.py` (+ `lib/preparacion_fondo.py`) es el único dueño de «qué se muestra y qué se analiza»**. Una imagen no
+  necesita nada (sin fork). Un vídeo da dos fotogramas en `~/.cache/gigishell/fondos-preparados/` (sello ruta + tamaño + mtime,
+  tope de 300 MB con poda por uso):
+  - `primer`: el fotograma con el que arranca, a resolución nativa. Es la imagen de **llegada** de la transición y lo que
+    awww deja **debajo** de mpvpaper: si este muere, se ve esa imagen y no negro.
+  - `muestra`: uno al 10 % de la duración, reducido a 1280 px. Lo usan el acento y las miniaturas: muchos vídeos arrancan en
+    negro o con un fundido y el acento saldría vacío.
+- **Pintado.** `wallpaper.sh` anima hacia `primer` (transición normal: «perfil» o «contagio») y entonces lanza
+  `mpvpaper -p -a FULL … ALL vídeo` con `loop no-audio hwdec=auto panscan=1.0`. mpvpaper va en la misma capa `background` que
+  awww y Hyprland lo apila **encima** por orden de creación (medido con `hyprctl layers`). `panscan=1.0` recorta para cubrir,
+  igual que awww: el primer fotograma de mpv casa con el que había, y el relevo no se ve. Un solo mpvpaper a la vez (PID en
+  `$XDG_RUNTIME_DIR/gigishell/mpvpaper.pid`, comprobado contra `/proc/<pid>/comm`). Se lanza con stdin/stdout fuera: AGS espera
+  a que se cierre la salida de `wallpaper.sh` y un hijo que la heredase lo colgaría. Si la transición devuelve 143 (otra
+  llamada la reemplazó), no se lanza el vídeo: taparía el fondo de esa otra llamada.
+- **⚠️ Salir de un vídeo sin salto.** La transición parte de lo que muestra awww, que es el primer fotograma: el vídeo saltaría
+  atrás justo antes de animar. `congelar_video` le pide a mpv el fotograma actual por IPC (`screenshot-to-file … video`,
+  socket en `$XDG_RUNTIME_DIR/gigishell/mpvpaper.sock`), lo pone en awww sin transición, cierra mpvpaper y entonces se anima
+  desde esa imagen. **`grim` no sirve**: captura la salida compuesta, con las ventanas y la barra encima. La captura se borra
+  al acabar (en `/run` ocupa RAM).
+- **Sin pausa mientras se ve, y sin tope de fps** (decisión del usuario, excepción explícita a la regla de fps del `CLAUDE.md`
+  raíz): el vídeo va a sus propios fps. `-p -a FULL` lo pausa solo cuando está tapado entero (pantalla completa), que no se
+  nota. Medido con un 1080p a 30 fps: ~6 % de CPU y ~160 MB de RSS.
+- **«Perfil» en vídeos**: `perfil.py` recorta el `primer` fotograma, pero la clave de los mapas y la lista de exclusión son las
+  del **vídeo**; `wallpaper.sh` se la pasa al binario con `--clave-de`. Ver [`transicion-fondo/CLAUDE.md`](../../../transicion-fondo/CLAUDE.md).
+- **Degradado.** Sin mpvpaper, el vídeo se queda en su primer fotograma. Un vídeo que ffmpeg no lee no se aplica (rc 1) y el
+  llamador sortea otro. El bloqueo de pantalla (`fondo-bloqueo.py`) no admite vídeos: solo mira imágenes de `Wallpapers/`.
+- **La miniatura de escritorios de la barra** (`fondoMiniatura.ts`) lee la ruta de `awww query`, que con un vídeo es su
+  `primer`: funciona sin cambios.

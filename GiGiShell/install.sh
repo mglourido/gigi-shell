@@ -704,6 +704,8 @@ install_packages() {
     fzf eza bat duf pkgfile fastfetch
     libpulse pipewire pipewire-audio pipewire-pulse pipewire-alsa wireplumber
     gst-plugin-pipewire libnotify awww upower libgudev
+    # Fondos de vídeo: mpvpaper los pinta (repo de CachyOS, AUR en Arch); ffmpeg saca sus fotogramas.
+    mpvpaper ffmpeg
     smartmontools lm_sensors pciutils usbutils udisks2 lsof ntfsprogs dosfstools exfatprogs
     alsa-utils inotify-tools dbus kmod
     networkmanager bluez bluez-utils xdg-user-dirs

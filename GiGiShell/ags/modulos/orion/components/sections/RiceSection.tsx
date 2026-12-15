@@ -33,6 +33,7 @@ import {
   wallpapersConfig, ahoraFranjas, adquirirRelojFranjas, WALLPAPER_DIR,
 } from "../../data/wallpaperConfig"
 import { franjaActual, variantesDe, type Entidad } from "../../data/wallpaperSchedule"
+import { DIR_FONDOS_VIDEO, esVideo } from "../../../../servicios/fondos/formatosFondo"
 import { loadThumbnails, THUMB_W, THUMB_H } from "../../services/wallpaperThumbs"
 import { EditorFranjas } from "./rice/EditorFranjas"
 import { EditorGrupo } from "./rice/EditorGrupo"
@@ -218,8 +219,12 @@ export function RiceSection() {
       // Esquina superior derecha: el icono de apagado (solo si el fondo no entra en el sorteo
       // ahora; el CSS lo oculta al apuntar la miniatura) y, en los grupos, el contador de
       // versiones. Van en una misma caja para que no se pisen.
-      if (!e.activo || e.tipo === "grupo") {
+      const video = e.tipo !== "grupo" && esVideo(e.path)
+      if (!e.activo || e.tipo === "grupo" || video) {
         const esquina = new Gtk.Box({ cssClasses: ["rice-esquina"], halign: Gtk.Align.END, valign: Gtk.Align.START })
+        if (video) {
+          esquina.append(new Gtk.Image({ iconName: "media-playback-start-symbolic", pixelSize: 11, cssClasses: ["rice-apagado", "rice-video"] }))
+        }
         if (!e.activo) {
           esquina.append(new Gtk.Image({ iconName: "system-shutdown-symbolic", pixelSize: 11, cssClasses: ["rice-apagado"] }))
         }
@@ -353,9 +358,9 @@ export function RiceSection() {
   // 800 ms sin novedades. La caché es por fichero, así que rehacer la rejilla
   // solo genera las miniaturas nuevas; las demás se releen del disco (~30 ms).
   let debounce = 0
-  const dir = Gio.File.new_for_path(WALLPAPER_DIR)
-  const dirMonitor = dir.monitor_directory(Gio.FileMonitorFlags.NONE, null)
-  dirMonitor.connect("changed", () => {
+  // Dos carpetas: Wallpapers/ y la de vídeos (formatosFondo.ts). La de vídeos puede no existir;
+  // GIO la vigila igual y avisa cuando se crea.
+  const alCambiarCarpeta = () => {
     // Sin la sección a la vista no se rebota ni se reconstruye: se apunta y el
     // `map` rehace la rejilla (y genera las miniaturas nuevas) al volver a ella.
     // El aviso cuenta aunque la firma no cambie: un fondo sobrescrito con el
@@ -368,9 +373,15 @@ export function RiceSection() {
       reconstruirRejilla()
       return GLib.SOURCE_REMOVE
     })
+  }
+  // Sin esta referencia los monitores serían recolectados por el GC y dejarían de avisar.
+  ;(root as any)._wallpaperDirMonitors = [WALLPAPER_DIR, DIR_FONDOS_VIDEO].flatMap((ruta) => {
+    try {
+      const m = Gio.File.new_for_path(ruta).monitor_directory(Gio.FileMonitorFlags.NONE, null)
+      m.connect("changed", alCambiarCarpeta)
+      return [m]
+    } catch (_) { return [] }
   })
-  // Sin esta referencia el monitor sería recolectado por el GC y dejaría de avisar.
-  ;(root as any)._wallpaperDirMonitor = dirMonitor
 
   return root
 }

@@ -246,6 +246,10 @@ export function clasesFondoShell(...clasesBase: string[]) {
 // cambia el aspecto de todo el shell y eso tiene que elegirlo el usuario.
 const [acentoAdaptativoEnabled, _setAcentoAdaptativoEnabled] = createState(false)
 export { acentoAdaptativoEnabled }
+// Con un fondo de vídeo puesto, ¿también se tiñe el shell? Solo cuenta con el acento encendido.
+// Default: sí (lo mismo que con una imagen); apagarlo deja los colores de fábrica mientras haya un vídeo.
+const [acentoVideos, _setAcentoVideos] = createState(true)
+export { acentoVideos }
 
 // Margen superior efectivo de una superficie anclada arriba (paneles, popups, OSD).
 // Con auto-ocultado el bar vive en exclusivity NORMAL: no reserva nada, así que cada
@@ -718,6 +722,7 @@ function load() {
     if (typeof saved.acentoAdaptativo === "boolean") {
       _setAcentoAdaptativoEnabled(saved.acentoAdaptativo)
     }
+    if (typeof saved.acentoVideos === "boolean") _setAcentoVideos(saved.acentoVideos)
     if (typeof saved.batteryMonitor === "boolean") _setBatteryMonitorEnabled(saved.batteryMonitor)
     if (typeof saved.tempMonitor === "boolean") _setTempMonitorEnabled(saved.tempMonitor)
     if (typeof saved.ramMonitor === "boolean") _setRamMonitorEnabled(saved.ramMonitor)
@@ -860,6 +865,7 @@ function save() {
       fpsAnimacionesJuego: fpsAnimacionesJuego.get(),
       fondoShell: fondoShell.get(),
       acentoAdaptativo: acentoAdaptativoEnabled.get(),
+      acentoVideos: acentoVideos.get(),
       batteryMonitor: batteryMonitorEnabled.get(),
       tempMonitor: tempMonitorEnabled.get(),
       ramMonitor: ramMonitorEnabled.get(),
@@ -1081,6 +1087,11 @@ export function setFondoShell(fondo: FondoShell) {
 export function setAcentoAdaptativoEnabled(on: boolean) {
   if (acentoAdaptativoEnabled.get() === on) return
   _setAcentoAdaptativoEnabled(on)
+  save()
+}
+export function setAcentoVideos(on: boolean) {
+  if (acentoVideos.get() === on) return
+  _setAcentoVideos(on)
   save()
 }
 export function setBatteryMonitorEnabled(on: boolean) {

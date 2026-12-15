@@ -50,6 +50,12 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     invalida la caché entera por construcción; sin eso, tocar los umbrales y seguir viendo los
     colores viejos sería un fallo mudo perfecto. La imagen se sella con tamaño + mtime, igual que la
     caché de miniaturas de `modulos/orion/services/wallpaperThumbs.ts`.
+  - **Fondos de vídeo**: se analiza su fotograma de **muestra** (al 10 %, de `preparar-fondo.py`, el
+    mismo que usa `wallpaper.sh`, casi siempre ya en caché), pero la entrada de la caché lleva la ruta
+    y el sello del **vídeo**: acertar no necesita ni el fotograma ni un fork. Con «Enfatizar fondos de
+    vídeo» apagado (`acentoVideos` en `preferences.json`, Ajustes > Personalización, visible solo con
+    el acento encendido) y un vídeo puesto, la hoja se vacía igual que con el acento apagado (estado
+    `apagado-video`).
   - **Se cachea también "este fondo no tiene acento"**, que es una respuesta legítima (un fondo en
     blanco y negro, un boceto a lápiz): si no, justo esos fondos serían los únicos que forkearían
     siempre. Lo demás que falla (Pillow ausente, imagen a medio copiar) **no** se cachea, porque es

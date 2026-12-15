@@ -32,8 +32,25 @@ WALLPAPER_DIR="$(readlink -f "$(dirname "$(readlink -f "$0")")/../..")/Wallpaper
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/wallpaper.json"
 SELECT="$(dirname "$(readlink -f "$0")")/wallpaper-select.py"
 
+# Formatos y carpeta de vídeos: una sola lista para bash, Python y AGS (lib/formatos-fondo.json).
+FORMATOS="$(dirname "$(readlink -f "$0")")/lib/formatos-fondo.json"
+PREPARAR="$(dirname "$(readlink -f "$0")")/preparar-fondo.py"
+
+# Respaldo cuando el selector no funciona: así que nada de python. Si tampoco hay jq, solo imágenes.
 pick_random_plano() {
-    ls "$WALLPAPER_DIR"/*.{jpg,jpeg,png,webp} 2>/dev/null | shuf -n 1
+    local -a exts=() candidatos=()
+    local sub dir f
+    mapfile -t exts < <(jq -r '(.imagen + .video)[]' "$FORMATOS" 2>/dev/null)
+    (( ${#exts[@]} )) || exts=(.jpg .jpeg .png .webp)
+    sub="$(jq -r '.subcarpetaVideos // "Fondos"' "$FORMATOS" 2>/dev/null)"
+    shopt -s nullglob nocasematch
+    for dir in "$WALLPAPER_DIR" "$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")/${sub:-Fondos}"; do
+        for f in "$dir"/*; do
+            for e in "${exts[@]}"; do [[ "$f" == *"$e" ]] && { candidatos+=("$f"); break; }; done
+        done
+    done
+    shopt -u nullglob nocasematch
+    (( ${#candidatos[@]} )) && printf '%s\n' "${candidatos[@]}" | shuf -n 1
 }
 
 # ⚠️ UN ESTADO VACÍO O CORRUPTO SE REESCRIBE ENTERO, no se parchea. `jq` con un
@@ -113,25 +130,100 @@ transicion_permitida() {
     esac
 }
 
+# $1: la imagen a la que se anima. $2: el FONDO de verdad (el vídeo, o la imagen sin ajustes): de él
+# salen la clave de los mapas de «perfil» y la lista de exclusión (transicion-fondo/CLAUDE.md).
 transicion() {
     transicion_permitida || return 1
     pkill -f -- "$TRANSICION_BIN " 2>/dev/null
     local rc=0
-    "$TRANSICION_BIN" --nuevo "$1" "${TRANSICION_ARGS[@]}" || rc=$?
+    "$TRANSICION_BIN" --nuevo "$1" --clave-de "${2:-$1}" "${TRANSICION_ARGS[@]}" || rc=$?
+    [[ $rc -eq 143 ]] && REEMPLAZADO=1
     [[ $rc -eq 0 || $rc -eq 143 ]]
+}
+REEMPLAZADO=0
+
+# ── Fondos de vídeo (mpvpaper) ────────────────────────────────────────────────
+# awww pinta las imágenes; un vídeo lo pinta mpvpaper en la misma capa `background`, ENCIMA de awww
+# (Hyprland apila por orden de creación: medido con `hyprctl layers`). Debajo, awww deja puesto el
+# primer fotograma: si mpvpaper muere, se ve esa imagen y no negro. Solo hay un mpvpaper a la vez.
+#
+# ⚠️ Al SALIR de un vídeo no basta con matar mpvpaper: la transición anima desde lo que muestra
+# awww (el primer fotograma), y el vídeo saltaría atrás justo antes de animar. Se le pide a mpv el
+# fotograma que se ve (IPC `screenshot-to-file`; `grim` no sirve, captura también las ventanas), se
+# pone en awww sin transición y AHÍ se cierra mpvpaper: la animación parte de esa imagen.
+MPV_DIR="${XDG_RUNTIME_DIR:-/tmp}/gigishell"
+MPV_PID="$MPV_DIR/mpvpaper.pid"
+MPV_SOCK="$MPV_DIR/mpvpaper.sock"
+MPV_CONGELADO="$MPV_DIR/fondo-congelado.png"
+
+video_pid() {
+    local pid comm
+    [[ -r "$MPV_PID" ]] && read -r pid < "$MPV_PID" || return 1
+    [[ "$pid" =~ ^[0-9]+$ ]] && read -r comm < "/proc/$pid/comm" 2>/dev/null || return 1
+    [[ "$comm" == mpvpaper ]] && echo "$pid"
+}
+
+cerrar_video() {
+    local pid
+    pid="$(video_pid)" && kill "$pid" 2>/dev/null
+    rm -f "$MPV_PID" "$MPV_SOCK"
+}
+
+congelar_video() {
+    video_pid >/dev/null || return 0
+    rm -f "$MPV_CONGELADO"
+    if python3 -I - "$MPV_SOCK" "$MPV_CONGELADO" 2>/dev/null <<'PY'
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(2)
+s.connect(sys.argv[1])
+s.sendall((json.dumps({"command": ["screenshot-to-file", sys.argv[2], "video"]}) + "\n").encode())
+sys.exit(0 if b'"success"' in s.recv(4096) else 1)
+PY
+    then
+        [[ -s "$MPV_CONGELADO" ]] && awww img "$MPV_CONGELADO" --transition-type none 2>/dev/null
+    fi
+    cerrar_video
+}
+
+# Bucle sin fin y sin pausa mientras se ve; `-p -a FULL` lo pausa solo cuando está tapado entero
+# (pantalla completa), que no se nota. `panscan=1.0` recorta para cubrir, como awww: el primer
+# fotograma de mpv casa con el de awww. stdin/stdout fuera: AGS espera a que se cierre la salida de
+# este script, y un hijo que la heredase lo dejaría colgado.
+iniciar_video() {
+    cerrar_video
+    command -v mpvpaper >/dev/null 2>&1 || return 0
+    mkdir -p "$MPV_DIR"
+    setsid mpvpaper -p -a FULL \
+        -o "loop no-audio hwdec=auto panscan=1.0 input-ipc-server=$MPV_SOCK" \
+        ALL "$1" </dev/null >/dev/null 2>&1 &
+    echo $! > "$MPV_PID"
 }
 
 apply() {
-    local wp="$1" grupo="$2"
+    local wp="$1" grupo="$2" prep tipo="imagen" mostrar="$1"
     [[ -z "$wp" || ! -f "$wp" ]] && return 1
+    # Un vídeo necesita su primer fotograma (en caché tras la primera vez). Si no se deja leer, no se
+    # aplica: rc 1 y el llamador sortea otro.
+    prep="$(python3 "$PREPARAR" "$wp" 2>/dev/null)" \
+        && IFS=$'\t' read -r tipo mostrar < <(jq -r '[.tipo, .primer] | @tsv' <<< "$prep" 2>/dev/null)
+    if [[ "$tipo" == video ]]; then
+        [[ -f "$mostrar" ]] || return 1
+    else
+        tipo=imagen mostrar="$wp"
+    fi
     # Primero el estado: AGS recalcula el acento mientras corre la animación, y todo el
     # escritorio cambia a la vez.
     save_current "$wp" "$grupo"
-    transicion "$wp" && return 0
-    awww img "$wp" \
+    congelar_video
+    transicion "$mostrar" "$wp" || awww img "$mostrar" \
         "${TRANSICION[@]}" \
         --transition-fps 60 \
         --transition-step 90
+    # La captura congelada ya no hace falta (awww tiene la imagen nueva) y en /run ocupa RAM.
+    rm -f "$MPV_CONGELADO"
+    # Reemplazado (143): otra llamada ya aplica su fondo y el vídeo de esta taparía el suyo.
+    [[ "$tipo" == video && $REEMPLAZADO -eq 0 ]] && iniciar_video "$wp"
     # El rc ha de ser 0: el `||` de los llamadores (fondo aleatorio, que borra currentGroup) es solo para «nada que aplicar».
     return 0
 }

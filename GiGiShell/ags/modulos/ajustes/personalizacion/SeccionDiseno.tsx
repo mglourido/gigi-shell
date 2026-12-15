@@ -13,6 +13,7 @@ import {
 } from "../componentes"
 import {
   acentoAdaptativoEnabled, setAcentoAdaptativoEnabled,
+  acentoVideos, setAcentoVideos,
   bordeRgbCaratulaSpotify, setBordeRgbCaratulaSpotify,
   spotifyBarEnabled, setSpotifyBarEnabled,
   batteryBarEnabled, setBatteryBarEnabled,
@@ -86,6 +87,7 @@ export default function SeccionDiseno() {
       <TarjetaAjustes titulo={textosPersonalizacion.seccionesNuevas.funcionesShell.apariencia} icono="󰏘">
         <SelectorFondoShell />
         <AjusteInterruptor titulo={textosPersonalizacion.apariencia.acento.titulo} informacion={textosPersonalizacion.apariencia.acento.descripcion} activo={acentoAdaptativoEnabled} alAlternar={() => setAcentoAdaptativoEnabled(!acentoAdaptativoEnabled.get())} />
+        <AjusteInterruptor titulo={textosPersonalizacion.apariencia.acentoVideos.titulo} informacion={textosPersonalizacion.apariencia.acentoVideos.descripcion} activo={acentoVideos} alAlternar={() => setAcentoVideos(!acentoVideos.get())} visible={acentoAdaptativoEnabled} />
         <AcentoAvanzado />
         <SelectorColorBarrasSpotify />
         <AjusteInterruptor titulo={textosPersonalizacion.apariencia.bordeCaratulaSpotify.titulo} informacion={textosPersonalizacion.apariencia.bordeCaratulaSpotify.descripcion} activo={bordeRgbCaratulaSpotify} alAlternar={() => setBordeRgbCaratulaSpotify(!bordeRgbCaratulaSpotify.get())} />

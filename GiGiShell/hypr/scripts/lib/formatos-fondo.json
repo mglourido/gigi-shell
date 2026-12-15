@@ -1,0 +1,5 @@
+{
+  "imagen": [".jpg", ".jpeg", ".png", ".webp"],
+  "video": [".mp4", ".webm", ".mkv", ".mov", ".m4v", ".avi", ".gif"],
+  "subcarpetaVideos": "Fondos"
+}

@@ -238,6 +238,12 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   Puntos que no se deducen del código:
   - **La rejilla lista ENTIDADES, no ficheros**: un grupo ocupa **una** tarjeta y sus imágenes no
     aparecen además sueltas, igual que en el sorteo — lo que ves es lo que puede tocarte.
+  - **Dos carpetas, una lista de formatos.** `listWallpapers()` junta `Wallpapers/` y la carpeta de
+    vídeos (`servicios/fondos/formatosFondo.ts`, que lee `hypr/scripts/lib/formatos-fondo.json`: no
+    copies las extensiones aquí) y vigila las dos. Un vídeo lleva la marca ▶ en la esquina (no se
+    oculta al apuntar, a diferencia de la de apagado) y su miniatura sale del fotograma de muestra de
+    `preparar-fondo.py` (`generarDeVideo` en `services/wallpaperThumbs.ts`); la clave de la miniatura
+    sigue siendo la del vídeo. Ver `docs/hyprland-modulos/fondos/README.md`.
   - **Lo que no sale a esta hora se ATENÚA, no se oculta.** Esconderlo dejaría media biblioteca
     invisible de noche sin nada que explicara la ausencia; atenuado se sigue pudiendo aplicar a mano,
     porque el filtro es para el **sorteo**, no una prohibición.

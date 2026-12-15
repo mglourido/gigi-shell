@@ -139,13 +139,25 @@ def ruido_valor(rng, w, h, escala):
     return arriba * (1 - fy)[:, None] + abajo * fy[:, None]
 
 
+def imagen_de(fondo):
+    """Lo que se recorta: la imagen tal cual o, si es un vídeo, su PRIMER fotograma (a resolución
+    nativa): es la imagen de llegada de la transición (hypr/scripts/lib/preparacion_fondo.py). La
+    clave sigue siendo la del vídeo, que es lo que el binario recibe en `--clave-de`."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "hypr", "scripts", "lib"))
+    import formatos_fondo
+    if not formatos_fondo.es_video(fondo):
+        return fondo
+    import preparacion_fondo
+    return preparacion_fondo.preparar(fondo)["primer"]
+
+
 def mapas(img, k):
     """(campo, linea) como arrays RGB8, o None si la imagen no tiene un personaje claro."""
     import cv2
     import numpy as np
     from PIL import Image
 
-    im = Image.open(img).convert("RGB")
+    im = Image.open(imagen_de(img)).convert("RGB")
     im.thumbnail((MAPA_MAX, MAPA_MAX))
     m = mascara(im)
     h, w = m.shape

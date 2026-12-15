@@ -34,6 +34,10 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
 - **Caché con tope de 100 MB** (`LIMITE_CACHE`): ~2,5 MB por fondo con personaje; los demás solo
   dejan la marca. Se poda por fecha de la marca y **el binario la renueva al usarla**, así que se va
   primero lo que hace más que no se usa (probado con el tope a 3 MB).
+- **Fondos de vídeo: la clave es la del FONDO, no la de la imagen que se anima.** Con un vídeo, `--nuevo` es su primer
+  fotograma en caché (`hypr/scripts/lib/preparacion_fondo.py`) y `--clave-de` el vídeo: los mapas y la lista de exclusión se
+  buscan por este último, y `perfil.py` (`imagen_de`) recorta ese mismo primer fotograma. Sin `--clave-de` se usa `--nuevo`.
+  Detalle del relevo con mpvpaper en [`docs/hyprland-modulos/fondos/README.md`](../docs/hyprland-modulos/fondos/README.md).
 - **Lista de exclusión** `~/.config/gigishell/fondos-sin-perfil.txt` (un nombre de archivo por
   línea): el modelo encuentra ALGO en casi cualquier imagen (la aurora de `aurora_borealis.png`) y
   perfilarlo parece un error. La lee el binario en cada cambio; la escribe `perfil.py usar` desde el
@@ -67,7 +71,7 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
   carga. Se decodifica una vez por ruta distinta y se redimensiona una vez por tamaño distinto: dos
   monitores con el mismo fondo cuestan una decodificación.
 - **Solo jpeg, png y webp** (features de `image`). Cualquier otro formato sale con 1 y awww hace su
-  fundido.
+  fundido. Un vídeo nunca llega aquí: `wallpaper.sh` pasa su primer fotograma (PNG).
 - **Vigilante de carga: 2,5 s.** Un hilo hace `libc::_exit(1)` (no `exit`: los atexit de Mesa esperan a sus hilos y se cuelgan si el principal está atascado en el controlador) pasado ese tiempo salvo que la carga haya
   acabado (la marca se pone antes de adjuntar el primer búfer). Cubre un `awww query` o un
   roundtrip de Wayland colgados, que dejarían bloqueado `wallpaper.sh` y, con él, la cola

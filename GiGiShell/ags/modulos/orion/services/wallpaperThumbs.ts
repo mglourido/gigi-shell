@@ -33,6 +33,7 @@ import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import Gdk from "gi://Gdk"
 import GdkPixbuf from "gi://GdkPixbuf"
+import { esVideo } from "../../../servicios/fondos/formatosFondo"
 
 const CACHE_DIR = `${GLib.get_user_cache_dir()}/gigishell/wp-thumbs`
 
@@ -58,6 +59,7 @@ const CACHED_PER_TICK = 6
 const JPEG_QUALITY = 85
 
 const HAS_MAGICK = GLib.find_program_in_path("magick") !== null
+const PREPARAR = `${GLib.get_user_config_dir()}/hypr/scripts/preparar-fondo.py`
 
 type OnThumb = (path: string, texture: Gdk.Texture) => void
 type Job = { path: string; file: string }
@@ -148,7 +150,8 @@ export function loadThumbnails(paths: string[], onThumb: OnThumb, opciones?: { p
           discard(file) // se generó algo ilegible: fuera, no la damos por buena
         }
       }
-      if (HAS_MAGICK) generateWithMagick(path, file, show, done)
+      if (esVideo(path)) generarDeVideo(path, file, show, onThumb, done)
+      else if (HAS_MAGICK) generateWithMagick(path, file, show, done)
       else            generateWithPixbuf(path, file, onThumb, done)
     }
   }
@@ -206,6 +209,27 @@ function generateWithMagick(path: string, file: string, show: () => void, done: 
     })
   } catch (_) {
     done() // no se pudo lanzar el proceso: ese fondo se queda sin miniatura
+  }
+}
+
+// Un vídeo se miniaturiza desde su fotograma de muestra (`preparar-fondo.py`, el mismo que usa el
+// acento, en caché). La clave de la miniatura sigue siendo la del vídeo.
+function generarDeVideo(path: string, file: string, show: () => void, onThumb: OnThumb, done: () => void) {
+  try {
+    const proc = Gio.Subprocess.new(["python3", PREPARAR, path],
+      Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
+    proc.communicate_utf8_async(null, null, (p, res) => {
+      let muestra = ""
+      try {
+        const [, salida] = (p as Gio.Subprocess).communicate_utf8_finish(res)
+        if ((p as Gio.Subprocess).get_successful()) muestra = String(JSON.parse(salida ?? "")?.muestra ?? "")
+      } catch (_) { /* vídeo ilegible: sin miniatura */ }
+      if (muestra === "") { done(); return }
+      if (HAS_MAGICK) generateWithMagick(muestra, file, show, done)
+      else generateWithPixbuf(muestra, file, (_, t) => onThumb(path, t), done)
+    })
+  } catch (_) {
+    done()
   }
 }
 

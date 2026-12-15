@@ -62,7 +62,8 @@ import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import { argumentoParametros, paletaEfectiva } from "./acentoAjustes"
 import { ajustesAcento } from "./acentoPreferencias"
-import { acentoAdaptativoEnabled, fondoShell } from "../../modulos/ajustes/preferences"
+import { acentoAdaptativoEnabled, acentoVideos, fondoShell } from "../../modulos/ajustes/preferences"
+import { esVideo } from "./formatosFondo"
 import { rgbFondoShell } from "../apariencia/fondoShellVar"
 import { currentWallpaper, releerEstadoFondo } from "../../modulos/orion/data/wallpaperConfig"
 import {
@@ -72,6 +73,7 @@ import {
 import { hojaDePaleta, paletaDeSalida } from "./acentoCss"
 
 const EXTRACTOR = `${GLib.get_user_config_dir()}/ags/scripts/acento-fondo.py`
+const PREPARAR = `${GLib.get_user_config_dir()}/hypr/scripts/preparar-fondo.py`
 const CACHE = `${GLib.get_user_cache_dir()}/gigishell/acento-fondo.json`
 
 /** Lo que el extractor escribe en stderr cuando la imagen no tiene acento. Es la
@@ -174,7 +176,7 @@ function pintar(hoja: string) {
 /** Cómo terminó el último cálculo. `fallo` y `salida-ilegible` son los únicos que
  * dejan el shell SIN teñir por una causa que no es el fondo. */
 type Estado =
-  | "apagado" | "sin-fondo" | "cache" | "extraido" | "sin-acento"
+  | "apagado" | "apagado-video" | "sin-fondo" | "cache" | "extraido" | "sin-acento"
   | "fallo" | "salida-ilegible" | "error-interno"
 
 const ESTADO_PATH = `${GLib.get_user_cache_dir()}/gigishell/acento-estado.json`
@@ -248,6 +250,12 @@ async function calcular(token: number) {
     registrar("sin-fondo", "", 0, null, "wallpaper.json sin `current`")
     return
   }
+  const video = esVideo(fondo)
+  if (video && !acentoVideos.get()) {
+    pintar(hojaDePaleta(null))
+    registrar("apagado-video", fondo, 0, null)
+    return
+  }
 
   // La caché primero, y SIN pasar por el bucle de eventos: acertar tiene que ser
   // pintar en el acto. Un `await` aquí metería un fotograma con los colores del
@@ -281,10 +289,15 @@ async function calcular(token: number) {
   // guardada— el shell salía con el tema de fábrica y cambiaba de color segundos
   // después de verse. El extractor es otro proceso y `execAsync` no bloquea GTK: se
   // lanza en cuanto se sabe el fondo.
+  // Un vídeo se analiza por un fotograma suyo (`muestra`, al 10 %: muchos arrancan en negro) que
+  // prepara `preparar-fondo.py`, el mismo que usa wallpaper.sh: casi siempre ya está en caché. La
+  // caché del acento sigue con la ruta y el sello del VÍDEO, así que acertar no necesita el fotograma.
   for (;;) {
     intentos++
     try {
-      paleta = paletaDeSalida(await execAsync(["python3", EXTRACTOR, fondo, `--fondo-barra=${barra}`, parametros]))
+      const analizar = video ? String(JSON.parse(await execAsync(["python3", PREPARAR, fondo]))?.muestra ?? "") : fondo
+      if (token !== peticion) return
+      paleta = paletaDeSalida(await execAsync(["python3", EXTRACTOR, analizar, `--fondo-barra=${barra}`, parametros]))
       estado = paleta !== null ? "extraido" : "salida-ilegible"
       detalle = paleta !== null ? "" : "el extractor salió con 0 pero la línea no es una paleta válida"
     } catch (error) {
@@ -344,6 +357,7 @@ export function initAcentoAdaptativo() {
   // `createState`, que no notifica si el valor no cambia: sin sondeo ni coste en reposo.
   currentWallpaper.subscribe(() => void recalcular())
   acentoAdaptativoEnabled.subscribe(() => void recalcular())
+  acentoVideos.subscribe(() => void recalcular())
   fondoShell.subscribe(() => void recalcular())
   // El cuarto: los ajustes avanzados. Con retardo, porque un deslizador emite un
   // valor por píxel y cada uno con la caché fría sería un `python3`: se recalcula

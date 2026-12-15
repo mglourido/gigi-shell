@@ -37,6 +37,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 
 import seleccion_fondos as sf   # noqa: E402
+import formatos_fondo as ff     # noqa: E402
 
 HOME = os.path.expanduser("~")
 CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
@@ -46,8 +47,6 @@ CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
 DIR_FONDOS = os.environ.get("GIGISHELL_WALLPAPER_DIR") or os.path.join(HOME, "GiGiShell", "Wallpapers")
 CONFIG = os.environ.get("GIGISHELL_WALLPAPER_CONFIG") or os.path.join(CONFIG_HOME, "gigishell", "wallpapers.json")
 ESTADO = os.environ.get("GIGISHELL_WALLPAPER_STATE") or os.path.join(CONFIG_HOME, "gigishell", "wallpaper.json")
-
-EXTS = (".jpg", ".jpeg", ".png", ".webp")
 
 
 def leer_json(ruta: str) -> dict:
@@ -61,11 +60,9 @@ def leer_json(ruta: str) -> dict:
 
 
 def disponibles() -> set[str]:
-    try:
-        return {os.path.join(DIR_FONDOS, n) for n in os.listdir(DIR_FONDOS)
-                if n.lower().endswith(EXTS)}
-    except OSError:
-        return set()
+    """Imágenes de Wallpapers/ y vídeos de su carpeta (formatos_fondo.py)."""
+    return (ff.listar(DIR_FONDOS, ff.EXT_IMAGEN + ff.EXT_VIDEO)
+            | ff.listar(ff.dir_fondos_video(), ff.EXT_VIDEO))
 
 
 def ahora_min() -> int:
