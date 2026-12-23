@@ -14,6 +14,7 @@ import { showOSD } from "./modulos/osd/OSD"
 import { showMicOSD } from "./modulos/osd/MicOSD"
 import { togglePanel as alternarPanelOrion } from "./modulos/orion/state"
 import { toggleGamemode } from "./servicios/energia/gamemode"
+import { fijarBloquearApagado } from "./servicios/energia/mantenerDespierto"
 import { alternarSuspensionFalsa, entrarSuspensionFalsa } from "./servicios/energia/suspensionFalsa"
 import { sfSustituirReal } from "./servicios/energia/powerState"
 import { alternarBarPorTecla, alternarMenuEnergia, alternarPanelAjustes, alternarPanelNotificaciones, alternarQuickSettings, showBrightnessOSD, stepBrightness, toggleCalendar } from "./estado/shell"
@@ -62,9 +63,12 @@ const PUENTES = new Map<string, Atender>([
       entrarSuspensionFalsa().catch((e) => console.error("[suspend] suspensión falsa falló:", e))
       return "falsa"
     }
-    execAsync(["systemctl", "suspend"]).catch((e) => console.error("[suspend] falló:", e))
+    execAsync(["sh", "-c", "~/.config/hypr/scripts/accion-energia.sh suspend"]).catch((e) => console.error("[suspend] falló:", e))
     return "real"
   }],
+  // Lo pide apagado-preventivo.sh con la batería en el límite. Solo quita «Bloquear
+  // apagado»: el Wake up sigue.
+  ["desbloquear-apagado", sinRespuesta(() => fijarBloquearApagado(false))],
   // Entrada SIN alternar. La pide la TAPA del portátil («Suspensión falsa» en
   // Ajustes > Energía, hypr/gigishell/tapa.lua): cerrar la tapa estando ya dentro
   // tiene que dejarla puesta, y `toggle-suspension-falsa` haría justo lo

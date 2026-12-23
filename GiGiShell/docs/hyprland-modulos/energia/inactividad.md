@@ -41,6 +41,25 @@ Wake up escribe `~/.config/gigishell/wakeup.json` (`{active, until, screen, pid}
   siempre. Reiniciarlo rearma los contadores desde cero: se suspende tras el tiempo de suspensión
   completo contado desde la caducidad, nunca con el usuario delante.
 
+## «Bloquear apagado»
+
+Subopción del Wake up: mientras estén activos los dos, logind rechaza apagar, reiniciar, suspender e
+hibernar, venga la orden del menú, del botón, de la tapa o de una terminal. Es un inhibidor
+`sleep:shutdown` en modo `block` que pide AGS por D-Bus (`ags/servicios/energia/inhibidorApagado.ts`).
+
+- **Se libera solo** al apagar el Wake up, al vencer su plazo o si AGS muere (el bloqueo es un
+  descriptor abierto de AGS). Reiniciar AGS o cerrar sesión lo quita. No se persiste.
+- **Vale también para root** desde systemd 257. Lo saltan `systemctl poweroff -i` (con contraseña de
+  administrador) y `--force`, además de mantener pulsado el botón físico (corte del firmware).
+- `systemctl` falla sin que nadie vea su error, así que el menú y el botón pasan por
+  `hypr/scripts/accion-energia.sh`, que notifica el rechazo. Un botón nuevo de energía debe usarlo.
+- **El apagado preventivo por batería lo desactiva** al llegar al límite (`ags request
+  desbloquear-apagado`; el Wake up sigue activo) y continúa con su cuenta atrás. Cancelarla no lo
+  vuelve a activar. Si tras eso sigue bloqueado (inhibidor de otro programa, AGS congelado),
+  `apagado-preventivo.sh` avisa y espera sin cerrar ventanas: las cerraría y el apagado fallaría.
+- Con el inhibidor puesto, `CanHibernate` responde `inhibited` y no `yes`: quien lo consulte no debe
+  leerlo como «este equipo no puede hibernar».
+
 ## Los tiempos no viven en `hypridle.conf`
 
 El `.conf` es estático y versionado: sus `timeout` y su `before_sleep_cmd` son variables `$IDLE_*` con

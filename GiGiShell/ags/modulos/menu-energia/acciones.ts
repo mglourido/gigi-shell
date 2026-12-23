@@ -49,9 +49,11 @@ export const ACCIONES_ENERGIA: readonly AccionEnergia[] = [
     etiqueta: "Suspensión falsa",
     comando: "ags request toggle-suspension-falsa",
   },
-  { claseCss: "shutdown", icono: "󰐥", etiqueta: "Apagar", comando: "systemctl poweroff" },
-  { claseCss: "hibernate", icono: "󰒲", etiqueta: "Hibernar", comando: "systemctl hibernate" },
-  { claseCss: "reboot", icono: "󰜉", etiqueta: "Reiniciar", comando: "systemctl reboot" },
+  // Por accion-energia.sh y no por `systemctl` a pelo: avisa si «Bloquear apagado» del Wake up
+  // lo rechaza, en vez de quedarse el botón sin efecto visible.
+  { claseCss: "shutdown", icono: "󰐥", etiqueta: "Apagar", comando: "sh -c '~/.config/hypr/scripts/accion-energia.sh poweroff'" },
+  { claseCss: "hibernate", icono: "󰒲", etiqueta: "Hibernar", comando: "sh -c '~/.config/hypr/scripts/accion-energia.sh hibernate'" },
+  { claseCss: "reboot", icono: "󰜉", etiqueta: "Reiniciar", comando: "sh -c '~/.config/hypr/scripts/accion-energia.sh reboot'" },
 ]
 
 /** Ids conocidos, en el orden en que se pintan. */

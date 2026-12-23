@@ -11,7 +11,8 @@
       {"id": "bateria.apagado-cancelado", "nombre": "Apagado preventivo cancelado", "origen": "apagado-preventivo.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "energia.perfil-tlp", "nombre": "Cambio de perfil TLP", "origen": "servicios/energia/tlp.ts", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "juegos.modo-juego", "nombre": "Modo juego (GameMode)", "origen": "servicios/energia/gamemode.ts", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
-      {"id": "energia.wake-up-fin", "nombre": "Fin del plazo de Wake up", "origen": "servicios/energia/mantenerDespierto.ts", "efectos": {"clearOnBoot": true, "popupMs": 3000}}
+      {"id": "energia.wake-up-fin", "nombre": "Fin del plazo de Wake up", "origen": "servicios/energia/mantenerDespierto.ts", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
+      {"id": "energia.apagado-bloqueado", "nombre": "Apagado bloqueado por Wake up", "origen": "accion-energia.sh", "efectos": {"clearOnBoot": true, "popupMs": 6000}}
     ] },
     { "id": "hardware", "nombre": "Hardware", "avisos": [
       {"id": "temperatura.cpu-alta", "nombre": "CPU sobrecalentada", "origen": "temp-monitor.sh"},

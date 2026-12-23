@@ -14,7 +14,7 @@ export default function SubInterruptor({
   etiqueta: string
   activo: Accessor<boolean>
   alternar: () => void
-  tooltip: string | Accessor<string>
+  tooltip?: string | Accessor<string>
   sensible?: Accessor<boolean>
 }) {
   return (
@@ -22,7 +22,7 @@ export default function SubInterruptor({
       cssClasses={["fn-menu-subbutton"]}
       focusable={false}
       sensitive={sensible ?? true}
-      tooltipText={tooltip}
+      tooltipText={tooltip ?? ""}
       onClicked={alternar}
     >
       <box cssClasses={["fn-menu-subrow"]} spacing={6}>

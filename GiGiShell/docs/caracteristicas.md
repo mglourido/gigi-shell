@@ -9,7 +9,7 @@ GiGiShell
 │   ├── Indicadores: batería, RAM, temperatura, disco, red, Bluetooth, audio, micrófono
 │   ├── Indicadores: actualizaciones, USB, cámara, grabación/captura de pantalla, gestos, alarma
 │   ├── Menú del logo Arch
-│   └── Mantener despierto (Wake up)
+│   └── Mantener despierto (Wake up), con opción de bloquear el apagado del equipo
 ├── Orion (lanzador)
 │   ├── Se abre con SUPER+ALT+ESPACIO o, sin teclado, con el botón «Abrir» de Ajustes > Orion
 │   ├── Buscador avanzado de apps y ejecutables

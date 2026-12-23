@@ -47,7 +47,8 @@ estado() {
           | sed -n 's/^s "\(.*\)"$/\1/p')
   fi
   case "$can" in
-    yes|challenge) printf 'disponible=si\nmotivo=\n' ;;
+    # Los «inhibi*» son un bloqueo temporal (p. ej. el del Wake up): la máquina sí puede.
+    yes|challenge|inhibited|inhibitor-blocked|challenge-inhibitor-blocked) printf 'disponible=si\nmotivo=\n' ;;
     na)  printf 'disponible=no\nmotivo=sin-swap-o-sin-resume\n' ;;
     no)  printf 'disponible=no\nmotivo=prohibido-por-politica\n' ;;
     *)   printf 'disponible=no\nmotivo=logind-no-responde\n' ;;

@@ -26,6 +26,8 @@ adelanta** (ejecuta la acción del botón, no la de la tapa). Se quita en Ajuste
 - **Sin cuenta atrás con la sesión bloqueada** (hyprlock tapa el overlay: sería una espera invisible) **ni
   con AGS caído** (el request falla y su `|| hyprctl eval "GiGiShell.boton_confirmar()"` ejecuta al
   instante: un botón sin confirmación es mejor que uno que no hace nada).
+- **Ni con el apagado bloqueado** por el [Wake up](inactividad.md#bloquear-apagado): sale el aviso del
+  rechazo en vez de una cuenta de algo que no va a pasar.
 - **La cancelación va fuera del `pcall` fail-open**: la reserva de ese `pcall` es apagar, y un fallo al
   cancelar no puede acabar apagando.
 - Límite: un `hyprctl reload` a mitad de la cuenta cancela el `hl.timer` y la acción no sale; el overlay

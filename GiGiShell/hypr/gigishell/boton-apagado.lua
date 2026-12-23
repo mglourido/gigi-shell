@@ -43,6 +43,25 @@ local function bloqueado()
   return salida:match("%d") ~= nil
 end
 
+-- `systemctl` con aviso si «Bloquear apagado» del Wake up lo rechaza.
+local ACCION_ENERGIA = util.HOGAR .. "/.config/hypr/scripts/accion-energia.sh "
+
+-- Inhibidor de logind que rechazaría cada acción. `suspender` no está a propósito: AGS
+-- puede convertirla en suspensión falsa, que no se bloquea y conserva su cuenta atrás.
+local INHIBIDOR = { apagar = "shutdown", reiniciar = "shutdown", hibernar = "sleep" }
+
+-- ¿Va a rechazar logind esta acción? Medido: ~1 ms. Sin respuesta → false, y decide logind.
+local function rechazada(accion)
+  local tipo = INHIBIDOR[accion]
+  if not tipo then return false end
+  local f = io.popen("busctl --system get-property org.freedesktop.login1 /org/freedesktop/login1"
+    .. " org.freedesktop.login1.Manager BlockInhibited 2>/dev/null")
+  if not f then return false end
+  local salida = f:read("*a") or ""
+  f:close()
+  return salida:find('[":]' .. tipo .. '[":]') ~= nil
+end
+
 local M = {}
 
 -- Tabla de acciones EXPUESTA en el retorno del módulo, y solo por las pruebas:
@@ -79,10 +98,10 @@ M.acciones = {
   -- falsa, así que la real es la degradación correcta. pedir-ags.sh hace que salte también
   -- con AGS congelado, que `ags request` a pelo esperaría sin límite.
   suspender = function() hl.exec_cmd("sh -c '~/.config/hypr/scripts/pedir-ags.sh suspend || systemctl suspend'") end,
-  hibernar = function() hl.exec_cmd("systemctl hibernate") end,
+  hibernar = function() hl.exec_cmd(ACCION_ENERGIA .. "hibernate") end,
   cerrarSesion = function() hl.dispatch(hl.dsp.exit()) end,
-  reiniciar = function() hl.exec_cmd("systemctl reboot") end,
-  apagar = function() hl.exec_cmd("systemctl poweroff") end,
+  reiniciar = function() hl.exec_cmd(ACCION_ENERGIA .. "reboot") end,
+  apagar = function() hl.exec_cmd(ACCION_ENERGIA .. "poweroff") end,
 }
 
 -- ═══ CUENTA ATRÁS DE CONFIRMACIÓN ═══
@@ -184,7 +203,10 @@ local function cuerpo()
   -- Acción desconocida → fábrica (el `apagar|*)` del case del script).
   if not M.acciones[accion] then accion = ACCION_POR_DEFECTO end
 
-  if con_cuenta_atras and CON_CUENTA_ATRAS[accion] and not bloqueado() then
+  -- Rechazada: sin cuenta atrás de algo que no va a pasar. Se ejecuta igual y es
+  -- accion-energia.sh quien avisa.
+  if con_cuenta_atras and CON_CUENTA_ATRAS[accion] and not bloqueado()
+      and not rechazada(accion) then
     iniciar_cuenta_atras(accion)
     return
   end

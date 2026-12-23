@@ -87,6 +87,30 @@ puede_hibernar() {
     fi
 }
 
+# ── Apagado bloqueado («Bloquear apagado» del Wake up, u otro inhibidor) ───────
+# El del Wake up se quita aquí: con la batería en el límite, apagar limpio gana a no apagar.
+# Si sigue bloqueado (otro programa, o AGS congelado), logind rechazaría el paso 3 y el 2 ya
+# habría cerrado todas las ventanas para nada: se avisa una vez y se espera, sin tocar
+# nada, a que se quite el bloqueo o se enchufe el cargador. Va antes de `puede_hibernar`: inhibido, CanHibernate no responde "yes".
+# shellcheck source=lib/inhibidor.sh
+source "$HOME/.config/hypr/scripts/lib/inhibidor.sh"
+tipo_bloqueo=shutdown
+[[ "$accion" == hibernar ]] && tipo_bloqueo=sleep
+if energia_bloqueada "$tipo_bloqueo"; then
+    "$HOME/.config/hypr/scripts/pedir-ags.sh" desbloquear-apagado >/dev/null
+    sleep 0.5   # logind suelta el bloqueo al ver cerrarse el descriptor, no al instante
+fi
+if energia_bloqueada "$tipo_bloqueo"; then
+    notificar bateria.apagado-preventivo --urgency=critical --icon=battery-empty \
+        "Batería al ${pct} %: apagado bloqueado" \
+        "El equipo no se apagará solo y se cortará al agotarse la batería. Conecta el cargador o cierra el programa que lo impide (systemd-inhibit --list)."
+    while energia_bloqueada "$tipo_bloqueo"; do
+        sleep 10
+        cargando && exit 0
+    done
+    read -r pct < "$BATTERY/capacity" 2>/dev/null
+fi
+
 if [[ "$accion" == hibernar ]] && ! puede_hibernar; then
     accion=apagar
     aviso_extra=" (la hibernación no está disponible en este equipo)"
@@ -169,6 +193,9 @@ for (( s = 0; s < CUENTA_SECS; s++ )); do
 done
 cerrar_overlay
 [[ -n "$aviso_pid" ]] && kill "$aviso_pid" 2>/dev/null
+
+# Bloqueado durante la cuenta atrás: se vuelve a empezar (esperar y avisar de nuevo).
+energia_bloqueada "$tipo_bloqueo" && exec "$0" "$@"
 
 # ── Hibernar ──────────────────────────────────────────────────────────────────
 # `systemctl hibernate` vuelve con 0 al DESPERTAR, así que ahí se termina: seguir

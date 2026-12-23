@@ -1,5 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import {
+  bloquearApagado,
+  fijarBloquearApagado,
   fijarMantenerPantallaActiva,
   fijarMinutosMantenerDespierto,
   fijarSuspensionFalsaAlVencer,
@@ -30,6 +32,12 @@ export default function OpcionesMantenerDespierto() {
         activo={mantenerPantallaActiva}
         alternar={() => fijarMantenerPantallaActiva(!mantenerPantallaActiva.get())}
         tooltip={"También impide que la pantalla se apague y bloquee.\nSin esto, solo se evita la suspensión."}
+      />
+
+      <SubInterruptor
+        etiqueta="Bloquear apagado"
+        activo={bloquearApagado}
+        alternar={() => fijarBloquearApagado(!bloquearApagado.get())}
       />
 
       {/*

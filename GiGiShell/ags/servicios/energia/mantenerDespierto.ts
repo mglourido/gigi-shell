@@ -6,6 +6,7 @@ import Gio from "gi://Gio"
 import { createState } from "ags"
 import { reiniciarHypridle } from "../pantalla/reinicioHypridle"
 import { alReanudar } from "../sistema/reanudacion"
+import { fijarInhibidorApagado } from "./inhibidorApagado"
 import { interpretarMinutos, normalizarTextoMinutos } from "./tiempoMantenerDespierto"
 
 const RUTA_ESTADO = `${GLib.get_user_config_dir()}/gigishell/wakeup.json`
@@ -22,6 +23,9 @@ const instanteActual = () => Math.floor(Date.now() / 1000)
 
 export const [mantenerDespiertoActivo, establecerMantenerDespiertoActivo] = createState(false)
 export const [mantenerPantallaActiva, establecerMantenerPantallaActiva] = createState(false)
+/** «Bloquear apagado»: con el Wake up activo, logind rechaza apagar, reiniciar, suspender e
+ *  hibernar. Es por sesión, como el resto del Wake up: un bloqueo así no debe reaparecer solo. */
+export const [bloquearApagado, establecerBloquearApagado] = createState(false)
 export const [minutosMantenerDespierto, establecerMinutosMantenerDespierto] = createState("")
 /** Segundos restantes, o null cuando no existe límite. */
 export const [tiempoRestanteMantenerDespierto, establecerTiempoRestanteMantenerDespierto] =
@@ -122,6 +126,23 @@ function notificarFin() {
   }
 }
 
+/** El bloqueo existe solo con las dos cosas puestas: el Wake up y su opción. */
+function sincronizarBloqueoApagado() {
+  fijarInhibidorApagado(mantenerDespiertoActivo.get() && bloquearApagado.get(), () => {
+    establecerBloquearApagado(false)
+    try {
+      Gio.Subprocess.new(
+        ["notify-send", "-a", "Energía", "-h", "string:x-gigishell-source:system",
+          "-h", "string:x-gigishell-event:energia.apagado-bloqueado",
+          "Wake up", "No se pudo bloquear el apagado: el equipo se puede apagar con normalidad."],
+        Gio.SubprocessFlags.NONE,
+      )
+    } catch (error) {
+      console.error("[mantener-despierto] no se pudo notificar el fallo del bloqueo:", error)
+    }
+  })
+}
+
 function detenerTemporizador() {
   if (temporizador === null) return
   try { GLib.source_remove(temporizador) } catch (_) {}
@@ -211,10 +232,12 @@ export function fijarMantenerDespiertoActivo(activo: boolean) {
   if (activo) {
     establecerMantenerDespiertoActivo(true)
     programarCaducidad()
+    sincronizarBloqueoApagado()
     return
   }
   if (!mantenerDespiertoActivo.get()) return
   establecerMantenerDespiertoActivo(false)
+  sincronizarBloqueoApagado()
   instanteLimite = null
   establecerTiempoRestanteMantenerDespierto(null)
   detenerTemporizador()
@@ -232,6 +255,11 @@ export function fijarMinutosMantenerDespierto(texto: string) {
 export function fijarMantenerPantallaActiva(activa: boolean) {
   establecerMantenerPantallaActiva(activa)
   if (mantenerDespiertoActivo.get()) escribirEstado(true)
+}
+
+export function fijarBloquearApagado(activo: boolean) {
+  establecerBloquearApagado(activo)
+  sincronizarBloqueoApagado()
 }
 
 /** Cambia y persiste «al vencer la inactividad, entrar en suspensión falsa». No hace falta
