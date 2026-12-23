@@ -19,8 +19,8 @@ import {
 } from "../componentes"
 import { miniatura } from "../../orion/components/sections/rice/comunes"
 import {
-  avisoPerfil, desinstalarPerfil, detenerPreparacion, estadoPerfil, instalarPerfil,
-  olvidarFondo, prepararFondos, refrescarPerfil, trabajoPerfil, usarPerfil, vaciarCachePerfil,
+  avisoPerfil, cancelarCola, cancelarFondo, colaPerfil, desinstalarPerfil, encolarFondos, estadoPerfil,
+  instalarPerfil, olvidarFondo, refrescarPerfil, trabajoPerfil, usarPerfil, vaciarCachePerfil,
   type EstadoPerfil, type FondoPerfil, type TrabajoPerfil,
 } from "../../../servicios/fondos/perfilTransicion"
 import { formatearBytes } from "../../../servicios/disco/formato"
@@ -37,15 +37,18 @@ const MINI_ANCHO = 96
 const MINI_ALTO = 54
 
 const ocupado = trabajoPerfil((t) => t !== null)
+// Preparar otro fondo no estorba (se encola); instalar, desinstalar o vaciar sí.
+const admiteCola = createComputed([trabajoPerfil, estadoPerfil], (t, e) =>
+  (t === null || t.tipo === "preparar") && !!e?.instalado)
 const instalado = estadoPerfil((e) => e?.instalado ?? false)
 
-function textoTrabajo(t: TrabajoPerfil, aviso: string): string {
+function textoTrabajo(t: TrabajoPerfil, aviso: string, cola: string[]): string {
   if (t?.tipo === "instalar") return textos.perfil.instalando
   if (t?.tipo === "desinstalar") return textos.perfil.desinstalando
   if (t?.tipo === "vaciar") return textos.perfil.vaciando
   if (t?.tipo === "preparar") {
     return formatearTexto(textos.perfil.preparando, {
-      nombre: GLib.path_get_basename(t.ruta), hecho: t.hecho + 1, total: t.total,
+      nombre: GLib.path_get_basename(t.ruta), hecho: t.hecho + 1, total: t.hecho + 1 + cola.length,
     })
   }
   if (aviso === "sinRam") return textos.perfil.avisoSinRam
@@ -65,8 +68,10 @@ function FilaFondo({ inicial }: { inicial: FondoPerfil }) {
   const ruta = inicial.ruta
   const fondo: Accessor<FondoPerfil> = estadoPerfil((e) => e?.fondos.find((f) => f.ruta === ruta) ?? inicial)
   const preparandoEste = trabajoPerfil((t) => t?.tipo === "preparar" && t.ruta === ruta)
-  const estado = createComputed([fondo, preparandoEste], (f, p) => {
+  const enCola = colaPerfil((c) => c.includes(ruta))
+  const estado = createComputed([fondo, preparandoEste, enCola], (f, p, c) => {
     if (p) return textos.fondos.estadoPreparando
+    if (c) return textos.fondos.estadoEnCola
     if (f.estado === "perfil") return textos.fondos.estadoPerfil
     if (f.estado === "contagio") return textos.fondos.estadoContagio
     return textos.fondos.estadoPendiente
@@ -81,10 +86,10 @@ function FilaFondo({ inicial }: { inicial: FondoPerfil }) {
       </box>
       <BotonAjustes
         visible={fondo((f) => f.estado === "pendiente")}
-        sensitive={createComputed([ocupado, instalado], (o, i) => !o && i)}
-        onClicked={() => prepararFondos([ruta])}
+        sensitive={createComputed([preparandoEste, enCola, admiteCola], (p, c, a) => !p && (c || a))}
+        onClicked={() => enCola.get() ? cancelarFondo(ruta) : encolarFondos([ruta])}
       >
-        <label label={textos.fondos.preparar} />
+        <label label={enCola((c) => c ? textos.fondos.cancelar : textos.fondos.preparar)} />
       </BotonAjustes>
       <BotonAjustes
         visible={fondo((f) => f.estado !== "pendiente")}
@@ -109,9 +114,13 @@ export default function SeccionWallpapers() {
   refrescarPerfil()
 
   const fondos = estadoPerfil((e) => e?.fondos ?? [])
-  const pendientes = () => (estadoPerfil.get()?.fondos ?? []).filter((f) => f.estado === "pendiente").map((f) => f.ruta)
-  const preparandoTanda = trabajoPerfil((t) => t?.tipo === "preparar")
-  const mensaje = createComputed([trabajoPerfil, avisoPerfil], textoTrabajo)
+  // Los que aún se pueden encolar: ni preparados, ni esperando, ni en curso.
+  const pendientes = createComputed([estadoPerfil, colaPerfil, trabajoPerfil], (e, cola, t) =>
+    (e?.fondos ?? [])
+      .filter((f) => f.estado === "pendiente" && !cola.includes(f.ruta)
+        && !(t?.tipo === "preparar" && t.ruta === f.ruta))
+      .map((f) => f.ruta))
+  const mensaje = createComputed([trabajoPerfil, avisoPerfil, colaPerfil], textoTrabajo)
   const ram = estadoPerfil(textoRam)
 
   return (
@@ -165,17 +174,15 @@ export default function SeccionWallpapers() {
 
       <TarjetaAjustes titulo={textos.fondos.titulo} icono="󰋩"
         detalle={
-          <box hexpand halign={Gtk.Align.END}>
+          <box hexpand halign={Gtk.Align.END} spacing={8}>
+            <BotonAjustes visible={colaPerfil((c) => c.length > 0)} onClicked={cancelarCola}>
+              <label label={textos.fondos.cancelarCola} />
+            </BotonAjustes>
             <BotonAjustes
-              visible={preparandoTanda((p) => !p)}
-              sensitive={createComputed([ocupado, estadoPerfil], (o, e) =>
-                !o && !!e?.instalado && e.fondos.some((f) => f.estado === "pendiente"))}
-              onClicked={() => prepararFondos(pendientes())}
+              sensitive={createComputed([admiteCola, pendientes], (a, p) => a && p.length > 0)}
+              onClicked={() => encolarFondos(pendientes.get())}
             >
               <label label={textos.fondos.prepararPendientes} />
-            </BotonAjustes>
-            <BotonAjustes visible={preparandoTanda} onClicked={detenerPreparacion}>
-              <label label={textos.fondos.detener} />
             </BotonAjustes>
           </box>
         }>

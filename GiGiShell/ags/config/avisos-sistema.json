@@ -147,6 +147,7 @@
       {"id": "captura.guardada", "nombre": "Captura de pantalla guardada", "origen": "captura-pantalla.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}, "nota": "Lleva la acción local «Abrir ubicación» (hint x-gigishell-archivo)."},
       {"id": "grabacion.guardada", "nombre": "Grabación de pantalla guardada", "origen": "grabar-pantalla.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "grabacion.error", "nombre": "Error al grabar la pantalla", "origen": "grabar-pantalla.sh", "efectos": {"clearOnBoot": true}},
+      {"id": "fondos.cola-preparada", "nombre": "Cola de preparación de fondos terminada", "origen": "servicios/fondos/perfilTransicion.ts", "efectos": {"clearOnBoot": true}, "nota": "Solo sale si Ajustes > Wallpapers no está a la vista."},
       {"id": "emojis.no-disponible", "nombre": "Selector de emojis no disponible", "origen": "emoji-picker.sh", "efectos": {"clearOnBoot": true}}
     ] }
   ]

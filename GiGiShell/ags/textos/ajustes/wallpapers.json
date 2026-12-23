@@ -50,15 +50,25 @@
   "fondos": {
     "titulo": "Fondos",
     "prepararPendientes": "Preparar pendientes",
-    "detener": "Detener",
+    "cancelarCola": "Cancelar cola",
     "vacia": "No hay fondos en la carpeta Wallpapers.",
     "estadoPerfil": "Perfil",
     "estadoContagio": "Contagio (sin personaje)",
     "estadoPendiente": "Sin preparar",
     "estadoPreparando": "Preparando…",
+    "estadoEnCola": "En cola",
     "preparar": "Preparar",
+    "cancelar": "Cancelar",
     "borrarCacheAyuda": "Borrar caché: borra los contornos guardados de este fondo; vuelve a «Sin preparar».",
     "usar": "Usar el perfil con este fondo"
+  },
+  "avisoCola": {
+    "titulo": "Fondos preparados",
+    "tituloFallos": "Preparación de fondos terminada con fallos",
+    "tituloDetenida": "Preparación de fondos sin terminar",
+    "preparado": "1 fondo preparado.",
+    "preparados": "{{n}} fondos preparados.",
+    "fallos": "Con fallo: {{n}}."
   },
   "medicion": {
     "aviso": "Pulsa cualquier tecla en cuanto veas esto",
