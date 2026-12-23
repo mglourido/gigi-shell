@@ -2,6 +2,7 @@ import { createState, type Accessor } from "ags"
 import { Gtk, Gdk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import { espacioDisponible, seguirGeometriaMonitor } from "../../../utilidades/tamanoLamina"
+import { settingsPanelVisible } from "../../../estado/shell"
 import {
   ITEMS_NAVEGACION, SECCIONES_POR_ID, esGrupo,
   type IdSeccion, type SeccionNavegacion,
@@ -166,13 +167,14 @@ export default function NavegacionAjustes({
             }
 
             const grupo = item
-            // Todos los grupos arrancan cerrados. El estado de abierto/cerrado sobrevive a
-            // cerrar y reabrir la ventana de ajustes porque esta nav (y sus `createState` de
-            // acordeón) se construye una sola vez, al arrancar el shell, y vive tanto como la
-            // ventana: `SettingsPanel` solo alterna su `visible`, nunca la reconstruye. Es eso
-            // —no releer `seccion`— lo que hace que reabrir Ajustes encuentre el grupo tal
-            // como se dejó.
+            // Todos los grupos arrancan cerrados. Al cerrar Ajustes se pliegan todos menos el
+            // que contiene la sección seleccionada, que queda desplegado. Se hace al cerrar y
+            // no releyendo `seccion`: con la ventana abierta manda lo que pliegue el usuario.
             const [abierto, setAbierto] = createState(false)
+            // Sin baja: la nav se construye una sola vez y vive tanto como el shell.
+            settingsPanelVisible.subscribe(() => {
+              if (!settingsPanelVisible.get()) setAbierto(grupo.hijos.includes(seccion.get()))
+            })
 
             return (
               <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
