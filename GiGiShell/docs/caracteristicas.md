@@ -99,6 +99,7 @@ GiGiShell
 │   ├── Traer la ventana de una app ya abierta al relanzarla
 │   ├── Escritorio ancla (con su punto bajo el número en la barra)
 │   ├── Steam single-instance
+│   ├── Avisos de Steam: máximo dos a la vez; clic central los cierra y silencia 10 s
 │   └── Detección de juegos
 ├── Captura y grabación de pantalla (aviso con «Abrir ubicación»: el gestor de archivos con el archivo seleccionado)
 ├── Brillo (respaldo Rust con AGS caído)

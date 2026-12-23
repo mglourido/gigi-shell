@@ -334,6 +334,13 @@ bind(mod .. " + mouse:272", function()
   if GiGiShell.reparto_arrastre_fin then GiGiShell.reparto_arrastre_fin() end
 end, { release = true })
 
+-- Clic central sobre un aviso de Steam: lo cierra y silencia los siguientes
+-- (gigishell/avisos-steam.lua). `non_consuming`: el clic llega igual a la ventana,
+-- así que pegar o abrir enlaces con la rueda sigue funcionando en todo lo demás.
+bind("mouse:274", function()
+  if GiGiShell.cerrar_aviso_steam then GiGiShell.cerrar_aviso_steam() end
+end, { non_consuming = true })
+
 -------------------------------------------------------- teclas multimedia (bindel)
 bind("XF86AudioRaiseVolume",
   hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+; timeout 2 ags request volume-osd"),

@@ -41,7 +41,7 @@ const KEY_NAMES: Record<string, string> = {
   period: ".",
   left: "←", right: "→", up: "↑", down: "↓",
   mouse_down: "Scroll↓", mouse_up: "Scroll↑",
-  "mouse:272": "Click izq", "mouse:273": "Click der",
+  "mouse:272": "Click izq", "mouse:273": "Click der", "mouse:274": "Click rueda",
   XF86AudioRaiseVolume: "Vol↑", XF86AudioLowerVolume: "Vol↓",
   XF86AudioMute: "Mute", XF86AudioMicMute: "Mic Mute",
   XF86MonBrightnessUp: "Brillo↑", XF86MonBrightnessDown: "Brillo↓",
@@ -129,6 +129,7 @@ const GIGISHELL_LABELS: Record<string, string> = {
   saltar_ancla: "Ir al escritorio ancla / volver",
   anclar_escritorio: "Anclar este escritorio (toggle)",
   toggle_orion: "Abrir Orion (toggle)",
+  cerrar_aviso_steam: "Cerrar aviso de Steam y silenciar 10 s",
 }
 
 const DIRS: Record<string, string> = { left: "←", right: "→", up: "↑", down: "↓", l: "←", r: "→", u: "↑", d: "↓" }

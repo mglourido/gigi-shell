@@ -40,7 +40,7 @@ documento no la copia para que no se desactualice. Por grupos:
 | Aspecto | `ventanas`, `animaciones`, `reglas` |
 | Funciones `GiGiShell.*` | `compactar`, `boton-apagado`, `tapa`, `daltonismo`, `orion`, `ancla-escritorio`, `vista-en-vivo`, `blur-suave`, `vista-escritorios` |
 | Atajos y arranque | `keybinds`, `autostart`, `escaner-apps` |
-| Colocación de ventanas | `reparto-ventanas`, `anclaje-temprano`, `limite-ventanas`, `traer-steam` |
+| Colocación de ventanas | `reparto-ventanas`, `anclaje-temprano`, `limite-ventanas`, `traer-steam`, `avisos-steam` |
 | Sistema y máquina | `permisos`, `gpu`, `gaming`, `userprefs`, `dispositivos`, `env-firefox` |
 | Último | `nop-binds` |
 

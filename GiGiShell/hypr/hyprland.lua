@@ -62,6 +62,7 @@ util.carga("gigishell.reparto-ventanas") -- que una ventana nueva no nazca estru
 util.carga("gigishell.anclaje-temprano") -- ventanas posteriores de una app lanzada, a su escritorio sin parpadeo (antes que el tope)
 util.carga("gigishell.limite-ventanas") -- tope de ventanas en mosaico por escritorio
 util.carga("gigishell.traer-steam")    -- trae aquí la ventana single-instance de Steam
+util.carga("gigishell.avisos-steam")   -- avisos de Steam: máximo dos y clic central para cerrar y silenciar
 util.carga("gigishell.permisos")       -- permisos del ecosistema (screencopy, plugins)
 util.carga("gigishell.gpu")            -- perfil por máquina (~/.config/gigishell/gpu-perfil)
 util.carga("gigishell.gaming")         -- ajustes para juegos (tearing, VRR)
