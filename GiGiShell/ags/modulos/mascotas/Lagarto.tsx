@@ -23,6 +23,7 @@ import GLib from "gi://GLib"
 import { clipWindowInputToContent } from "../../utilidades/inputRegion"
 import { obtenerControlVisibilidadBarra } from "../../estado/visibilidadBarra"
 import { calendarVisible, quickSettingsVisible } from "../../estado/shell"
+import { obtenerMovimientoQuickSettings } from "../../estado/movimientoQuickSettings"
 import { notifPanelVisible } from "../notificaciones/store"
 import { lagartoBarraEnabled } from "../ajustes/preferences"
 import { mascotaSuspended } from "../../servicios/energia/powerState"
@@ -30,7 +31,7 @@ import { suscribirActividadMascota } from "./estado/monitorActividad"
 import { avanzarPasoEnSitio, estadoAleatorio, PARAMETROS_PREDETERMINADOS, type EstadoMovimiento } from "./estado/movimiento"
 import {
   ANCHO_CALENDARIO, ANCHO_NOTIFICACIONES,
-  empujeDesdeDerecha, empujeDesdeIzquierda, franjaQuickSettings,
+  empujeDesdeDerecha, empujeDesdeIzquierda, franjaQuickSettings, margenConQuickSettings, type Empuje,
 } from "./estado/paneles"
 
 // BAR_HEIGHT debe coincidir con el de modulos/barra/Barra.tsx. Se resta 1: sin
@@ -120,30 +121,6 @@ function obtenerSprites(): Sprites {
   return sprites
 }
 
-// Qué franja horizontal puede recorrer el lagarto ahora mismo y por qué.
-// "evitando" cubre Notificaciones y Calendario (huye del panel, no puede
-// volver a esa franja mientras siga abierto); "quicksettings" es el caso
-// especial en el que además cambia de superficie (sube a su borde inferior).
-// `origen` distingue Notificaciones de Calendario para no revertir por error
-// la exclusión de uno al cerrarse el otro (son mutuamente excluyentes, pero
-// esto lo deja a prueba de una condición de carrera).
-type Modo =
-  | { tipo: "normal" }
-  | { tipo: "evitando", origen: "notificaciones" | "calendario", limiteIzq: number, limiteDer: number }
-  | { tipo: "quicksettings", limiteIzq: number, limiteDer: number }
-
-// Tick propio (más fino que INTERVALO_MS, el de la marcha) para que la
-// subida/bajada a Quick Settings se sienta pegada a la animación real del
-// panel y no vaya a remolque. La curva del panel (cubic-bezier(0.16,1,0.3,1),
-// en QuickSettings.tsx) es un ease-out MUY agresivo: casi todo el recorrido
-// visual pasa en el primer tercio y el resto es solo el asentamiento final.
-// Un reparto proporcional uniforme (p. ej. 45% del resto en cada paso)
-// termina técnicamente rápido pero se SIENTE lento, porque el panel ya está
-// quieto mientras el lagarto sigue deslizándose visiblemente detrás. Con
-// 0.6 a 20ms el 99% del camino cae en ~100ms, calcado a esa misma sensación.
-const TICK_MARGEN_MS = 20
-const PASO_MARGEN_FRACCION = 0.6
-
 function clamp(valor: number, minimo: number, maximo: number): number {
   return Math.min(maximo, Math.max(minimo, valor))
 }
@@ -171,16 +148,14 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
 
   let picture: Gtk.Picture | null = null
   let reclip: ((inmediato?: boolean) => void) | null = null
-  // Franja horizontal vigente y por qué (ver tipo Modo). Empieza en "normal";
-  // las suscripciones a los paneles más abajo la actualizan.
-  let modo: Modo = { tipo: "normal" }
   // Ancho de la salida cacheado: `get_geometry()` es una llamada a GI que
   // devuelve un rectángulo nuevo, y esto se consultaba en CADA tick de la
   // marcha para un dato que solo cambia al reconfigurar la pantalla (se
   // refresca abajo con `notify::geometry`).
   let anchoMonitor = gdkmonitor.get_geometry().width
-  // Franja recorrible ya resuelta a dos números. Se recalcula solo al cambiar
-  // de modo o de ancho de pantalla, no once veces por segundo.
+  // Franja recorrible ya resuelta a dos números. Se recalcula solo al abrirse o
+  // cerrarse un panel o cambiar el ancho de pantalla (`sincronizarFranja`), no
+  // once veces por segundo.
   let limiteMin = 0
   let limiteMax = Math.max(0, anchoMonitor - ANCHO_CAMINANDO)
   // Espejo simple de `visible`: `pintar()` lo consulta en cada tick y leer un
@@ -195,7 +170,6 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
   let timerId: number | null = null
   let poseTimerId: number | null = null
   let clicPendienteId: number | null = null
-  let margenTimerId: number | null = null
   let arrastrando = false
   // Se pone a `true` en cuanto el arrastre supera el umbral EN CUALQUIER
   // momento de la pulsación actual, y se consulta al soltar para saber si lo
@@ -206,113 +180,83 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
   let xLagartoAlAgarrar = 0
 
   // Margen superior real de la ventana: MARGEN_SUPERIOR (bajo el bar) salvo
-  // mientras está subido a Quick Settings, donde `asegurarTimerMargen` lo desliza
-  // hasta el borde inferior del panel y de vuelta.
+  // mientras está subido a Quick Settings, donde `animarMargen` lo lleva pegado
+  // al borde inferior del panel, y de vuelta.
   const [margenSuperior, setMargenSuperior] = createState(MARGEN_SUPERIOR)
 
-  /** Único punto que toca `modo`: deja la franja recorrible ya resuelta en
-   * `limiteMin`/`limiteMax` para que el bucle no tenga que deducirla. */
-  function establecerModo(nuevo: Modo) {
-    modo = nuevo
-    recalcularLimites()
-  }
+  /** Único punto que decide la franja recorrible. La deduce de los paneles que
+   * están abiertos AHORA, no de cuál avisó el último: Quick Settings y el
+   * calendario pueden convivir, y recordando solo el último evento cerrar el
+   * calendario devolvía al lagarto a la barra con Quick Settings aún abierto
+   * (o lo dejaba flotando a su altura después de cerrarse). Quick Settings
+   * manda porque es el único que además cambia la altura (ver `aplicarMargen`). */
+  function sincronizarFranja() {
+    let empuje: Empuje | null = null
+    limiteMin = 0
+    limiteMax = Math.max(0, anchoMonitor - ANCHO_CAMINANDO)
 
-  function recalcularLimites() {
-    if (modo.tipo === "normal") {
-      limiteMin = 0
-      limiteMax = Math.max(0, anchoMonitor - ANCHO_CAMINANDO)
-      return
-    }
-    limiteMin = modo.limiteIzq
-    limiteMax = Math.max(modo.limiteIzq, modo.limiteDer)
-  }
-
-  /** Recalcula la franja del modo activo después de cambiar la geometría del
-   * monitor. Los límites guardados en `modo` se calcularon con el ancho que
-   * tenía la salida al abrir el panel y dejarían de ser válidos tras redimensionar. */
-  function actualizarModoConAnchoNuevo() {
-    if (modo.tipo === "normal") {
-      recalcularLimites()
-      return
-    }
-
-    if (modo.tipo === "quicksettings") {
+    if (quickSettingsVisible.get()) {
       const { minX, maxX } = franjaQuickSettings(ANCHO_CAMINANDO, anchoMonitor)
-      modo = { ...modo, limiteIzq: minX, limiteDer: maxX }
-    } else if (modo.origen === "notificaciones") {
-      const { empuje, limiteDerecho } = empujeDesdeDerecha(
-        m.x, ANCHO_CAMINANDO, anchoMonitor, ANCHO_NOTIFICACIONES,
-      )
-      modo = { ...modo, limiteIzq: 0, limiteDer: limiteDerecho }
-      if (empuje) {
-        m.x = empuje.x
-        m.direccion = empuje.direccion
-        m.vx = 0
-        m.estado = "caminando"
-      }
-    } else {
-      const { empuje, limiteIzquierdo } = empujeDesdeIzquierda(
-        m.x, anchoMonitor, ANCHO_CALENDARIO,
-      )
-      modo = {
-        ...modo,
-        limiteIzq: limiteIzquierdo,
-        limiteDer: Math.max(limiteIzquierdo, anchoMonitor - ANCHO_CAMINANDO),
-      }
-      if (empuje) {
-        m.x = empuje.x
-        m.direccion = empuje.direccion
-        m.vx = 0
-        m.estado = "caminando"
-      }
+      limiteMin = minX
+      limiteMax = maxX
+      const x = clamp(m.x, minX, maxX)
+      if (x !== m.x) empuje = { x, direccion: m.direccion }
+    } else if (notifPanelVisible.get()) {
+      const resultado = empujeDesdeDerecha(m.x, ANCHO_CAMINANDO, anchoMonitor, ANCHO_NOTIFICACIONES)
+      limiteMax = resultado.limiteDerecho
+      empuje = resultado.empuje
+    } else if (calendarVisible.get()) {
+      const resultado = empujeDesdeIzquierda(m.x, anchoMonitor, ANCHO_CALENDARIO)
+      limiteMin = resultado.limiteIzquierdo
+      limiteMax = Math.max(limiteMin, limiteMax)
+      empuje = resultado.empuje
     }
 
-    recalcularLimites()
+    if (empuje) {
+      m.x = empuje.x
+      m.direccion = empuje.direccion
+      m.vx = 0
+      m.estado = "caminando"
+    }
   }
 
-  /** Borde inferior real de Quick Settings, leído de su propia ventana para
-   * no duplicar un alto que cambia con la vista (main/wifi/bluetooth/...).
-   * Repliegue razonable si todavía no se ha asignado (panel recién mapeado). */
-  function margenBajoQuickSettings(): number {
-    const ventanaQs = app.get_window("quick-settings") as unknown as
-      { get_surface?: () => { get_height?: () => number } | null } | null
-    const alto = ventanaQs?.get_surface?.()?.get_height?.()
-    const altoQs = typeof alto === "number" && alto > 0 ? alto : 400
-    return MARGEN_SUPERIOR + altoQs - 1
+  // Deslizamiento de Quick Settings que se está siguiendo y margen desde el que
+  // se empezó a seguir.
+  const { movimiento: movimientoQs } = obtenerMovimientoQuickSettings(gdkmonitor)
+  let movimiento = movimientoQs.get()
+  let margenDesde = MARGEN_SUPERIOR
+  let tickMargenId: number | null = null
+
+  function margenEn(ahoraUs: number) {
+    return margenConQuickSettings(movimiento, margenDesde, MARGEN_SUPERIOR, ahoraUs)
   }
 
-  function detenerTimerMargen() {
-    if (margenTimerId === null) return
-    GLib.source_remove(margenTimerId)
-    margenTimerId = null
+  function detenerMargen() {
+    if (tickMargenId === null) return
+    picture?.remove_tick_callback(tickMargenId)
+    tickMargenId = null
   }
 
-  /** Acerca `margenSuperior` un paso hacia su objetivo (la barra, o el borde
-   * de Quick Settings si está subido a él) y avisa si ya llegó. El objetivo
-   * se recalcula EN CADA LLAMADA a propósito: la superficie de Quick Settings
-   * puede no tener aún su asignación real nada más abrirse (mismo caso que
-   * documenta OSD.tsx sobre su primer frame a 200×200), así que si esa
-   * primera lectura llega antes de tiempo, los siguientes pasos la corrigen
-   * solos en cuanto la medida real está disponible — y de paso sigue un
-   * cambio de alto del panel (p. ej. al entrar en un submenú) mientras siga
-   * abierto, no solo el tramo de apertura. */
-  function pasoMargen(): boolean {
-    const objetivo = modo.tipo === "quicksettings" ? margenBajoQuickSettings() : MARGEN_SUPERIOR
-    const actual = margenSuperior.get()
-    if (actual === objetivo) return true
-    const paso = Math.max(1, Math.ceil(Math.abs(objetivo - actual) * PASO_MARGEN_FRACCION))
-    setMargenSuperior(actual < objetivo ? Math.min(objetivo, actual + paso) : Math.max(objetivo, actual - paso))
-    return false
+  /** Coloca la ventana donde toca en ese instante y avisa si ya ha llegado. */
+  function aplicarMargen(ahoraUs: number): boolean {
+    const { margen, terminado } = margenEn(ahoraUs)
+    setMargenSuperior(margen)
+    return terminado
   }
 
-  function asegurarTimerMargen() {
-    if (margenTimerId !== null) return
-    margenTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TICK_MARGEN_MS, () => {
-      if (pasoMargen()) {
-        margenTimerId = null
-        return GLib.SOURCE_REMOVE
-      }
-      return GLib.SOURCE_CONTINUE
+  /** Sigue a Quick Settings fotograma a fotograma, y solo mientras se desliza.
+   * Sin tope de fps a propósito: es un movimiento que provoca el usuario y tiene
+   * que ir a la par del panel. Depende de la regla `mascotas-sin-anim` de
+   * hypr/gigishell/reglas.lua: sin ella Hyprland anima además cada cambio de
+   * margen (~380 ms) y el lagarto va a remolque. */
+  function animarMargen() {
+    if (!esVisible || !picture) return
+    if (aplicarMargen(GLib.get_monotonic_time())) { detenerMargen(); return }
+    if (tickMargenId !== null) return
+    tickMargenId = picture.add_tick_callback((_widget, reloj) => {
+      if (!aplicarMargen(reloj.get_frame_time())) return true
+      tickMargenId = null
+      return false
     })
   }
 
@@ -462,13 +406,12 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
 
   function aparecer() {
     // Punto de partida nuevo en cada aparición, no solo la primera vez. Si ya
-    // hay un panel abierto (modo distinto de "normal"), respeta su franja
-    // desde el primer fotograma.
+    // hay un panel abierto, respeta su franja desde el primer fotograma.
     m = estadoAleatorio(limiteMax, Math.random, limiteMin)
     pose = "caminando"
-    // Salto directo sin animar: si ya tocaba estar subido a Quick Settings
-    // (reaparece con el panel ya abierto), no había nada visible que animar.
-    setMargenSuperior(modo.tipo === "quicksettings" ? margenBajoQuickSettings() : MARGEN_SUPERIOR)
+    // Con Quick Settings ya abierto sale directamente en su borde; si el panel
+    // aún se está deslizando, se une a mitad de recorrido.
+    animarMargen()
     pintar()
     arrancarBucle()
   }
@@ -480,6 +423,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     if (esVisible) aparecer()
     else {
       detenerTimer()
+      detenerMargen()
       cancelarTemporizadorPose()
       cancelarClicPendiente()
     }
@@ -518,7 +462,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
       anchoMonitor = gdkmonitor.get_geometry().width
       const xAnterior = m.x
       const direccionAnterior = m.direccion
-      actualizarModoConAnchoNuevo()
+      sincronizarFranja()
       const x = clamp(m.x, limiteMin, limiteMax)
       m.x = x
       if (x !== xAnterior || m.direccion !== direccionAnterior) pintar()
@@ -528,71 +472,33 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     // una franja válida, solo que no sigue un cambio de resolución en caliente.
   }
 
-  // Notificaciones y Calendario: si el lagarto está donde va a aparecer el
-  // panel, lo empuja fuera de ese hueco y no lo deja volver mientras siga
-  // abierto (mismo patrón para los dos, solo cambia el borde y el sentido).
-  function alAbrirseEvitando(
-    origen: "notificaciones" | "calendario",
-    calcular: (x: number, anchoTotal: number) => { empuje: { x: number, direccion: 1 | -1 } | null, limiteIzq: number, limiteDer: number },
-  ) {
-    const { empuje, limiteIzq, limiteDer } = calcular(m.x, anchoMonitor)
-    establecerModo({ tipo: "evitando", origen, limiteIzq, limiteDer })
-    if (empuje) {
-      m.x = empuje.x
-      m.direccion = empuje.direccion
-      m.vx = 0
-      m.estado = "caminando"
-    }
+  // Notificaciones y Calendario empujan al lagarto fuera de su hueco y no lo
+  // dejan volver mientras sigan abiertos; a Quick Settings se sube, y pasea por
+  // su borde inferior hasta que se cierra. Cualquier cambio en uno reevalúa los
+  // tres (ver `sincronizarFranja`).
+  function alCambiarPaneles() {
+    sincronizarFranja()
     pintar()
   }
+  const bajaNotif = notifPanelVisible.subscribe(alCambiarPaneles)
+  const bajaCalendario = calendarVisible.subscribe(alCambiarPaneles)
+  const bajaQuickSettings = quickSettingsVisible.subscribe(alCambiarPaneles)
 
-  function alCerrarseEvitando(origen: "notificaciones" | "calendario") {
-    if (modo.tipo === "evitando" && modo.origen === origen) establecerModo({ tipo: "normal" })
-  }
-
-  const bajaNotif = notifPanelVisible.subscribe(() => {
-    if (notifPanelVisible.get()) {
-      alAbrirseEvitando("notificaciones", (x, anchoTotal) => {
-        const { empuje, limiteDerecho } = empujeDesdeDerecha(x, ANCHO_CAMINANDO, anchoTotal, ANCHO_NOTIFICACIONES)
-        return { empuje, limiteIzq: 0, limiteDer: limiteDerecho }
-      })
-    } else {
-      alCerrarseEvitando("notificaciones")
+  const bajaMovimientoQs = movimientoQs.subscribe(() => {
+    const nuevo = movimientoQs.get()
+    // Un cambio de alto conserva `inicioUs`: es el mismo deslizamiento, no otro.
+    if (nuevo?.inicioUs !== movimiento?.inicioUs) {
+      margenDesde = margenEn(GLib.get_monotonic_time()).margen
     }
-  })
-  const bajaCalendario = calendarVisible.subscribe(() => {
-    if (calendarVisible.get()) {
-      alAbrirseEvitando("calendario", (x, anchoTotal) => {
-        const { empuje, limiteIzquierdo } = empujeDesdeIzquierda(x, anchoTotal, ANCHO_CALENDARIO)
-        return { empuje, limiteIzq: limiteIzquierdo, limiteDer: Math.max(limiteIzquierdo, anchoTotal - ANCHO_CAMINANDO) }
-      })
-    } else {
-      alCerrarseEvitando("calendario")
-    }
-  })
-
-  // Quick Settings: en vez de esquivarlo, el lagarto se sube a su borde
-  // inferior y sigue paseándose por su ancho hasta que se cierra.
-  const bajaQuickSettings = quickSettingsVisible.subscribe(() => {
-    if (quickSettingsVisible.get()) {
-      const { minX, maxX } = franjaQuickSettings(ANCHO_CAMINANDO, anchoMonitor)
-      establecerModo({ tipo: "quicksettings", limiteIzq: minX, limiteDer: maxX })
-      m.x = clamp(m.x, minX, maxX)
-      m.vx = 0
-      m.estado = "caminando"
-      asegurarTimerMargen()
-      pintar()
-    } else if (modo.tipo === "quicksettings") {
-      establecerModo({ tipo: "normal" })
-      asegurarTimerMargen()
-    }
+    movimiento = nuevo
+    animarMargen()
   })
 
   onCleanup(() => {
     detenerTimer()
     cancelarTemporizadorPose()
     cancelarClicPendiente()
-    detenerTimerMargen()
+    detenerMargen()
     if (idGeometria !== null) {
       try { gdkmonitor.disconnect(idGeometria) } catch (_) {}
     }
@@ -603,6 +509,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     bajaNotif()
     bajaCalendario()
     bajaQuickSettings()
+    bajaMovimientoQs()
   })
 
   const win = (

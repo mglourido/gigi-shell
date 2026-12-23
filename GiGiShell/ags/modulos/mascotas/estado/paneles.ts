@@ -11,6 +11,8 @@
 //   - QuickSettings.tsx      → PANEL_TOTAL_WIDTH
 //   - NotificationPanel.tsx  → PANEL_TOTAL_WIDTH
 //   - PanelCalendario.tsx    → widthRequest
+import type { MovimientoQuickSettings } from "../../../estado/movimientoQuickSettings"
+
 export const ANCHO_QUICK_SETTINGS = 350
 export const ANCHO_NOTIFICACIONES = 407
 export const ANCHO_CALENDARIO = 428
@@ -19,10 +21,58 @@ export const ANCHO_CALENDARIO = 428
 // huye, para que no quede pegado a su sombra.
 export const MARGEN_ESQUIVAR = 6
 
-// Duración de las animaciones de apertura/cierre de Quick Settings
-// (PANEL_ENTER_MS/PANEL_EXIT_MS en QuickSettings.tsx), que el lagarto imita
-// al subirse a su borde inferior.
-export const DURACION_ANIMACION_QS_MS = 280
+/** Curva `cubic-bezier(x1, y1, x2, y2)` de CSS. La `x` es monótona, así que se
+ * despeja por bisección: 16 pasos dan un error muy por debajo de un píxel. */
+function curvaBezier(x1: number, y1: number, x2: number, y2: number): (avance: number) => number {
+  const eje = (a: number, b: number, t: number) =>
+    3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t
+  return (avance) => {
+    if (avance <= 0) return 0
+    if (avance >= 1) return 1
+    let min = 0
+    let max = 1
+    for (let i = 0; i < 16; i++) {
+      const medio = (min + max) / 2
+      if (eje(x1, x2, medio) < avance) min = medio
+      else max = medio
+    }
+    return eje(y1, y2, (min + max) / 2)
+  }
+}
+
+// Deslizamiento de Quick Settings, DUPLICADO como los anchos de arriba:
+//   - entrada: `qs-panel-slide-in` en estilos/_ajustes-rapidos.scss
+//   - salida: `qs-panel-slide-out-dynamic` en QuickSettings.tsx, que recorre el
+//     alto más PANEL_EXIT_CLEARANCE_RATIO
+const ENTRADA_QS_MS = 280
+const SALIDA_QS_MS = 220
+const RECORRIDO_SALIDA_QS = 1.2
+const curvaEntradaQs = curvaBezier(0.16, 1, 0.3, 1)
+const curvaSalidaQs = curvaBezier(0.4, 0, 1, 1)
+
+/**
+ * Margen superior del lagarto en el instante `ahoraUs` para ir pegado al borde
+ * inferior de Quick Settings. Depende solo del tiempo, no de pasos anteriores:
+ * da igual si el lagarto aparece antes, durante o después del deslizamiento.
+ * `desde` es el margen que tenía al empezar; `reposo`, el de debajo de la barra.
+ */
+export function margenConQuickSettings(
+  movimiento: MovimientoQuickSettings | null,
+  desde: number,
+  reposo: number,
+  ahoraUs: number,
+): { margen: number, terminado: boolean } {
+  if (movimiento === null) return { margen: reposo, terminado: true }
+  const ms = Math.max(0, (ahoraUs - movimiento.inicioUs) / 1000)
+  if (movimiento.tipo === "entrada") {
+    const destino = reposo + movimiento.alto - 1
+    const avance = curvaEntradaQs(ms / ENTRADA_QS_MS)
+    return { margen: Math.round(desde + (destino - desde) * avance), terminado: ms >= ENTRADA_QS_MS }
+  }
+  if (ms >= SALIDA_QS_MS) return { margen: reposo, terminado: true }
+  const subida = movimiento.alto * RECORRIDO_SALIDA_QS * curvaSalidaQs(ms / SALIDA_QS_MS)
+  return { margen: Math.max(reposo, Math.round(desde - subida)), terminado: false }
+}
 
 export interface Empuje {
   x: number

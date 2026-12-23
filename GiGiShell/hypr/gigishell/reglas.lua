@@ -268,6 +268,15 @@ hl.layer_rule({
     no_anim = true,
 })
 
+-- La mascota sigue a Quick Settings moviendo el margen de su ventana en cada
+-- fotograma. Hyprland animaba además cada uno de esos cambios (`layers`, ~380 ms)
+-- y el lagarto iba a remolque del panel al abrirlo y cerrarlo.
+hl.layer_rule({
+    name  = "mascotas-sin-anim",
+    match = { namespace = "gigishell-mascotas" },
+    no_anim = true,
+})
+
 -- La capa de la transición de fondo cubre a awww y awww cambia por debajo a los
 -- ~130 ms; con el fundido de entrada por defecto (layersIn, ~180 ms) aún no es
 -- opaca y se vería un destello del fondo nuevo. Su fundido lo lleva ella misma.

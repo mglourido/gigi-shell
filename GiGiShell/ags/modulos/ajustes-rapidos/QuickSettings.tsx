@@ -75,6 +75,7 @@ import {
 
   brightness
 } from "../../estado/shell"
+import { obtenerMovimientoQuickSettings } from "../../estado/movimientoQuickSettings"
 import { applyBrightness, brightnessSupported } from "../../servicios/pantalla/brightness"
 import { gamemodeAvailable, gamemodeActive, toggleGamemode } from "../../servicios/energia/gamemode"
 import { forcePowerSave, setForcePowerSave, powerSaveActive } from "../../servicios/energia/powerState"
@@ -5095,6 +5096,9 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
     })
   }
 
+  // Para quien va pegado al borde inferior del panel (la mascota).
+  const { movimiento, fijarMovimiento } = obtenerMovimientoQuickSettings(gdkmonitor)
+
   /** Suelta el tick y el techo de la preparación, ganen o pierdan. */
   function cancelPrepare(): void {
     if (enterTickId !== null) {
@@ -5123,6 +5127,11 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
     reclipInput?.(true)
     qsAnimationRef?.remove_css_class("qs-preparing")
     qsAnimationRef?.add_css_class("qs-entering")
+    fijarMovimiento({
+      tipo: "entrada",
+      alto: qsWindowRef?.get_surface?.()?.get_height?.() || qsWindowRef?.get_height?.() || 0,
+      inicioUs: GLib.get_monotonic_time(),
+    })
     entranceGuardTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_ENTER_MS, () => {
       entranceActive = false
       entranceGuardTimer = null
@@ -5220,6 +5229,7 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
           animation: qs-panel-slide-out-dynamic 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
         }
       `)
+      fijarMovimiento({ tipo: "salida", alto: exitBaseHeight, inicioUs: GLib.get_monotonic_time() })
       cancelExitWait()
       let firstFrameUs: number | null = null
       let finalFramePresented = false
@@ -5357,6 +5367,17 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
       </ContenedorAnchoQs>
       </box>
     </window>
+
+  // El alto cambia con la vista (Wi-Fi, Bluetooth, audio…) sin que el panel se
+  // cierre. La superficie nace en `realize` y se va con él, y su señal también.
+  qsWindowRef.connect("realize", () => {
+    const superficie = qsWindowRef.get_surface()
+    superficie?.connect("notify::height", () => {
+      const actual = movimiento.get()
+      const alto = superficie.get_height()
+      if (actual?.tipo === "entrada" && alto > 0 && alto !== actual.alto) fijarMovimiento({ ...actual, alto })
+    })
+  })
 
   reclipInput = clipWindowInputToContent(result, qsPanelRef, {
     superficieCompletaMientras: () => entranceActive,
