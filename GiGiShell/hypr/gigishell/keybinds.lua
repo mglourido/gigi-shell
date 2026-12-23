@@ -64,6 +64,10 @@ local function bind(keys, dsp, opts)
   return hl.bind(keys, dsp, opts)
 end
 
+---------------------------------------------------------------------aplicaciones
+--discord
+hl.bind(mod .. "+ CTRL + SHIFT + ntilde ", hl.dsp.global("discord:discord-toggle-mute"))
+
 --------------------------------------------------------------------- ventanas
 bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen())
 -- compactar workspaces (elimina huecos, te sigue al nuevo ID). Enlace TARDÍO a
@@ -516,3 +520,4 @@ end
 -- `usados`/`normalizar` los consume gigishell/nop-binds.lua (require cachea: es
 -- la misma tabla que acabamos de llenar, no una copia).
 return { usados = usados, normalizar = normalizar }
+
