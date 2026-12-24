@@ -451,7 +451,7 @@ window.qs-window > box,
   }
 
   // Ver comentario en QuickSettings.tsx: sobresale a propósito por debajo del
-  // fondo real (colorFilter/coverScrim) para que dos redondeos de altura
+  // fondo real (coverScrim) para que dos redondeos de altura
   // independientes a escala fraccional no dejen una fila sin cubrir;
   // `.qs-media` recorta el sobrante con overflow: hidden.
   .qs-media-bleed {

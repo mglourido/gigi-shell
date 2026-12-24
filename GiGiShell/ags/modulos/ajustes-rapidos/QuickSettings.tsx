@@ -1807,6 +1807,9 @@ function QsMedia() {
   coverPicture.set_can_shrink(true)
   coverPicture.set_hexpand(true)
   coverPicture.set_vexpand(true)
+  // Acaba 1 px antes que la tarjeta, bajo su filo: a escala fraccional el borde cae a mitad de un
+  // píxel, GTK recorta portada y filtro por separado y asomaba una línea de portada sin oscurecer.
+  coverPicture.set_margin_bottom(1)
 
   // La Picture propaga el tamaño natural de la imagen (grande) y desbordaba la tarjeta.
   // Un ScrolledWindow con propagate_natural_height=false + min/max_content_height
@@ -1846,8 +1849,7 @@ function QsMedia() {
       // y memorizada por ruta de `semillaDeCaratula` (la misma que usa Orion). Si la
       // imagen no se puede leer, el acento se queda como estaba.
       coverPicture.set_paintable(Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file(path)))
-      // Guardamos la semilla cruda; el tono (fondo oscuro / seekbar claro) se
-      // deriva en cada sitio de dibujo con oneUiBgTone / oneUiFgTone.
+      // Se guarda la semilla cruda; cada sitio de dibujo saca sus tonos con `tonosDeAcento`.
       setCoverAccent(semillaDeCaratula(path))
     } catch (_) { coverPicture.set_paintable(null) }
   }
@@ -1855,7 +1857,7 @@ function QsMedia() {
   const cancelarAnuncioCaratula = isAdState.subscribe(applyCover)
   applyCover()
 
-  // bgCap es una Picture/ScrolledWindow (textura) y colorFilter/coverScrim son
+  // bgCap es una Picture/ScrolledWindow (textura) y coverScrim es un
   // Gtk.DrawingArea (superficie cairo): a escala fraccional (p. ej. 1.25) cada
   // una redondea su alto físico por su cuenta, y aunque pidan el mismo CARD_H
   // pueden acabar 1px más cortas que el fondo que deben cubrir. cr.paint() ya
@@ -1864,38 +1866,6 @@ function QsMedia() {
   // estilos/_ajustes-rapidos.scss, fuera del clamp ≥0 de la propiedad margin-bottom de
   // GtkWidget) para que sobresalgan por abajo; el `overflow: HIDDEN` de
   // `.qs-media` recorta ese sobrante.
-  const colorFilter = new Gtk.DrawingArea()
-  colorFilter.set_can_target(false)
-  colorFilter.set_halign(Gtk.Align.FILL)
-  colorFilter.set_valign(Gtk.Align.FILL)
-  colorFilter.set_hexpand(true)
-  colorFilter.set_vexpand(true)
-  colorFilter.set_content_width(1)
-  colorFilter.set_content_height(CARD_H)
-  colorFilter.add_css_class("qs-media-bleed")
-  colorFilter.set_draw_func((_area, cr, width, _height) => {
-    if (!cover.get()) return
-    const [r, g, b] = tonosDeAcento(coverAccent.get()).fondo
-    // Más denso a la izquierda, bajo los textos, y más abierto a la derecha para DEJAR VER la
-    // carátula, como hace One UI.
-    try {
-      const grad = new (cairo as any).LinearGradient(0, 0, width, 0)
-      grad.addColorStopRGBA(0, r / 255, g / 255, b / 255, 0.78)
-      grad.addColorStopRGBA(1, r / 255, g / 255, b / 255, 0.42)
-      cr.setSource(grad)
-    } catch (_) {
-      cr.setSourceRGBA(r / 255, g / 255, b / 255, 0.55)
-    }
-    // paint() cubre todo el clip real del DrawingArea. Un rectángulo de `height`
-    // unidades podía terminar entre píxeles con escalas fraccionales (p. ej. 1.25)
-    // y dejar la última fila parcialmente sin filtrar.
-    cr.paint()
-  })
-  const queueColorFilter = () => colorFilter.queue_draw()
-  const cancelarFiltroCaratula = cover.subscribe(queueColorFilter)
-  const cancelarFiltroAnuncio = isAdState.subscribe(queueColorFilter)
-  const cancelarFiltroAcento = coverAccent.subscribe(queueColorFilter)
-
   const coverScrim = new Gtk.DrawingArea()
   coverScrim.set_can_target(false)
   coverScrim.set_halign(Gtk.Align.FILL)
@@ -1905,20 +1875,25 @@ function QsMedia() {
   coverScrim.set_content_width(1)
   coverScrim.set_content_height(CARD_H)
   coverScrim.add_css_class("qs-media-bleed")
-  coverScrim.set_draw_func((_area, cr, _width, height) => {
+  coverScrim.set_draw_func((_area, cr, width, height) => {
     if (!cover.get()) return
-    // Degradado vertical real: arriba casi transparente (se ve la carátula), abajo
-    // oscuro para dar contraste al texto/controles. Igual que One UI.
-    try {
-      const grad = new (cairo as any).LinearGradient(0, 0, 0, height)
-      grad.addColorStopRGBA(0, 0, 0, 0, 0.10)
-      grad.addColorStopRGBA(0.55, 0, 0, 0, 0.30)
-      grad.addColorStopRGBA(1, 0, 0, 0, 0.58)
+    // El filtro de One UI es NEGRO, no tiñe del color de la carátula: medido comparando cuatro
+    // portadas originales con su captura, las cuatro dan el mismo mapa. Deja pasar la mitad de
+    // la luz en el centro de arriba y cae hacia los lados y hacia abajo; es (casi) el producto de
+    // estos dos degradados. Cada parada es [posición, luz que pasa].
+    const oscurecer = (x: number, y: number, paradas: [number, number][]) => {
+      const grad = new (cairo as any).LinearGradient(0, 0, x, y)
+      for (const [en, luz] of paradas) grad.addColorStopRGBA(en, 0, 0, 0, 1 - luz)
       cr.setSource(grad)
       cr.paint()
+    }
+    try {
+      oscurecer(0, height, [[0, 0.5], [0.23, 0.49], [0.38, 0.46], [0.57, 0.4], [0.92, 0.19], [1, 0.15]])
+      oscurecer(width, 0, [[0, 0.5], [0.06, 0.53], [0.2, 0.64], [0.35, 0.87], [0.5, 1],
+        [0.65, 0.9], [0.8, 0.67], [0.94, 0.53], [1, 0.5]])
     } catch (_) {
       // Fallback si el binding de GJS no expone LinearGradient: scrim plano.
-      cr.setSourceRGBA(0, 0, 0, 0.34)
+      cr.setSourceRGBA(0, 0, 0, 0.7)
       cr.paint()
     }
   })
@@ -1975,8 +1950,10 @@ function QsMedia() {
     // centrarla las dejaría sin sitio— pero por debajo se reserva `PROGRESO_HOLGURA`
     // para la mitad inferior del tirador.
     const y = Math.max(0, height - barHeight - PROGRESO_HOLGURA)
+    // Clara, como en One UI: sobre una oscura no se distinguiría la barra azul marino de las
+    // carátulas sin color. El aro blanco del tirador está por lo mismo.
     drawRoundRect(0, y, width, barHeight)
-    cr.setSourceRGBA(0, 0, 0, 0.42)
+    cr.setSourceRGBA(1, 1, 1, 0.39)
     cr.fill()
 
     const tonos = tonosDeAcento(coverAccent.get())
@@ -1993,7 +1970,7 @@ function QsMedia() {
       const cy = y + barHeight / 2
       cr.newPath()
       cr.arc(cx, cy, radio, 0, 2 * Math.PI)
-      cr.setSourceRGBA(0, 0, 0, 0.35)
+      cr.setSourceRGBA(1, 1, 1, 1)
       cr.fill()
       cr.newPath()
       cr.arc(cx, cy, radio - 1.5, 0, 2 * Math.PI)
@@ -2294,9 +2271,6 @@ function QsMedia() {
     soltarDispositivo?.()
     cancelarCaratula()
     cancelarAnuncioCaratula()
-    cancelarFiltroCaratula()
-    cancelarFiltroAnuncio()
-    cancelarFiltroAcento()
     cancelarScrimCaratula()
     cancelarScrimAnuncio()
     cancelarProgreso()
@@ -2334,14 +2308,13 @@ function QsMedia() {
         }}
       />
       <Gtk.Overlay $={(self: any) => {
-        // colorFilter/coverScrim van en un Overlay INTERNO cuyo child principal
+        // coverScrim va en un Overlay INTERNO cuyo child principal
         // es bgCap, no en el externo junto a mediaContent: así su tamaño real
         // sale directamente de la asignación de bgCap en vez de duplicarla con
         // otra constante (CARD_H) que puede redondear distinto a escala
         // fraccional (p. ej. 1.25) y dejar sin cubrir la última fila del fondo.
         const bgOverlay = new Gtk.Overlay()
         bgOverlay.set_child(bgCap)
-        bgOverlay.add_overlay(colorFilter)
         bgOverlay.add_overlay(coverScrim)
         self.set_child(bgOverlay)
         self.add_overlay(mediaContent)

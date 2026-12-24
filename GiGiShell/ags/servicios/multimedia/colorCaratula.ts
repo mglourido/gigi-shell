@@ -1,5 +1,5 @@
 // Color de la carátula para los reproductores del shell: la semilla que se saca
-// de la imagen y los tonos derivados (fondo, acento de la barra y ondas). Lo comparten el reproductor de Quick Settings y la tarjeta "Sonando" de
+// de la imagen y los tonos derivados (acento de la barra y ondas). Lo comparten el reproductor de Quick Settings y la tarjeta "Sonando" de
 // Orion, para que la misma pista tenga el mismo color en los dos sitios.
 
 import GdkPixbuf from "gi://GdkPixbuf"
@@ -63,43 +63,37 @@ export function hslToRgb([h, s, l]: [number, number, number]): [number, number, 
   ]
 }
 
-// Tonos derivados de la semilla, VIVOS: en las capturas de One UI la barra de una carátula
-// verde o roja va a 0,84-0,99 de saturación y ~0,59 de luminosidad, y el tinte del fondo de la
-// roja a ~0,8. La saturación es proporcional a la de la semilla, así que una carátula gris
-// sigue dando grises en vez de un color inventado.
+// **Paleta FIJA de One UI: la barra no lleva el color de la carátula, sino el de esta lista más
+// cercano en tono.** Medido en 70 capturas de 35 canciones: solo salen estos trece colores, y
+// siempre exactos. Las ondas también son constantes de cada entrada (de delante a atrás: capas
+// 0, 1, 2 y 4 de `modulos/ajustes-rapidos/componentes/ondasProgreso.ts`; la 0 es la barra).
+type EntradaPaleta = { acento: RGB; media: RGB; clara: RGB; trasera: RGB }
+const PALETA: EntradaPaleta[] = [
+  { acento: [234, 65, 71], media: [250, 48, 30], clara: [255, 148, 153], trasera: [255, 89, 90] },
+  { acento: [229, 46, 0], media: [255, 73, 31], clara: [255, 164, 148], trasera: [255, 98, 37] },
+  { acento: [229, 88, 0], media: [255, 122, 31], clara: [255, 180, 148], trasera: [255, 145, 71] },
+  { acento: [229, 134, 0], media: [255, 156, 31], clara: [255, 198, 148], trasera: [255, 216, 73] },
+  { acento: [253, 229, 47], media: [252, 235, 31], clara: [255, 255, 179], trasera: [254, 236, 80] },
+  { acento: [119, 253, 47], media: [166, 251, 57], clara: [212, 255, 174], trasera: [128, 253, 60] },
+  { acento: [47, 253, 236], media: [74, 250, 176], clara: [170, 255, 252], trasera: [68, 253, 238] },
+  { acento: [47, 208, 253], media: [47, 250, 253], clara: [172, 254, 255], trasera: [59, 211, 253] },
+  { acento: [47, 167, 253], media: [47, 190, 243], clara: [183, 247, 255], trasera: [70, 183, 253] },
+  { acento: [47, 74, 253], media: [40, 80, 253], clara: [189, 211, 255], trasera: [83, 105, 253] },
+  { acento: [219, 47, 253], media: [193, 57, 238], clara: [255, 175, 255], trasera: [222, 74, 253] },
+  { acento: [253, 47, 177], media: [223, 43, 188], clara: [255, 173, 235], trasera: [253, 66, 189] },
+]
+/** La de las carátulas sin color. */
+const SIN_COLOR: EntradaPaleta =
+  { acento: [45, 56, 85], media: [200, 200, 200], clara: [142, 144, 154], trasera: [74, 84, 113] }
 
-// Tinte del fondo: oscuro, para que el texto blanco se lea encima.
-export function oneUiBgTone(rgb: [number, number, number]): [number, number, number] {
-  const [h, s] = rgbToHsl(rgb)
-  return hslToRgb([h, Math.min(0.75, s * 1.2), 0.17])
-}
-
-// Seekbar / acento activo.
-export function oneUiFgTone(rgb: [number, number, number]): [number, number, number] {
-  const [h, s] = rgbToHsl(rgb)
-  return hslToRgb([h, Math.min(0.9, s * 1.8), 0.6])
-}
-
-// Tonos de las cinco ondas del reproductor, de delante a atrás (`CAPAS` en
-// `modulos/ajustes-rapidos/componentes/ondasProgreso.ts`). Salen del color de la BARRA con las
-// diferencias medidas en One UI: la del fondo es la barra más viva, las claras suben a 0,80 de
-// luminosidad y la segunda gira hacia el amarillo (una barra verde da lima; una roja, naranja).
-// La saturación se sube un poco más que la de la barra para que el giro de tono se note.
-export function tonosOndas(acento: RGB): RGB[] {
-  const [h, s, l] = rgbToHsl(acento)
-  const GIRO = 12 / 360
-  const haciaAmarillo = ((1 / 6 - h + 1.5) % 1) - 0.5
-  const hue = (h + Math.max(-GIRO, Math.min(GIRO, haciaAmarillo)) + 1) % 1
-  // Una carátula gris no tiene tono que avivar: se queda gris.
-  const vivo = Math.min(1, s * 1.5)
-  const clara = hslToRgb([h, vivo, 0.8])
-  return [
-    acento,
-    hslToRgb([hue, vivo, 0.53]),
-    clara,
-    clara,
-    hslToRgb([h, vivo, Math.min(0.75, l + 0.08)]),
-  ]
+function entradaPaleta(semilla: RGB): EntradaPaleta {
+  const [h, s] = rgbToHsl(semilla)
+  if (s === 0) return SIN_COLOR
+  const distancia = (e: EntradaPaleta) => {
+    const d = Math.abs(rgbToHsl(e.acento)[0] - h)
+    return Math.min(d, 1 - d)
+  }
+  return PALETA.reduce((mejor, e) => (distancia(e) < distancia(mejor) ? e : mejor))
 }
 
 export function cssRgbToTuple(rgb: string): [number, number, number] {
@@ -108,25 +102,24 @@ export function cssRgbToTuple(rgb: string): [number, number, number] {
   return [values[0], values[1], values[2]]
 }
 
-// Los tres tonos derivados de la semilla se calculan MEMORIZADOS por cadena de
-// acento. No es una micro-optimización gratuita: `progressArea` los pedía en cada
-// frame de las ondas, y cada llamada hace un `match` con regex, dos
-// conversiones RGB→HSL→RGB y varias asignaciones de array. El acento solo cambia
-// cuando cambia la carátula, así que todo eso era trabajo repetido y basura para el
-// GC en el único sitio del shell que dibuja continuamente.
-export type TonosAcento = { fondo: RGB; acento: RGB; ondas: RGB[] }
+/** `acentoLegible` es para texto e iconos sobre fondo oscuro: el azul marino de las carátulas sin
+ * color ahí no se ve y se cambia por su tono claro. */
+export type TonosAcento = { acento: RGB; acentoLegible: RGB; ondas: RGB[] }
 let tonosMemo: { clave: string; tonos: TonosAcento } | null = null
 
+/** Memorizado por semilla: la barra lo pide en cada frame de las ondas y solo cambia con la
+ * carátula. */
 export function tonosDeAcento(css: string): TonosAcento {
   if (tonosMemo === null || tonosMemo.clave !== css) {
-    const semilla = cssRgbToTuple(css)
-    const acento = oneUiFgTone(semilla)
+    const entrada = entradaPaleta(cssRgbToTuple(css))
+    const { acento, media, clara, trasera } = entrada
     tonosMemo = {
       clave: css,
       tonos: {
-        fondo: oneUiBgTone(semilla),
         acento,
-        ondas: tonosOndas(acento),
+        acentoLegible: entrada === SIN_COLOR ? clara : acento,
+        // La capa 3 no tiene tono propio: es un velo que aclara lo que pisa.
+        ondas: [acento, media, clara, [255, 255, 255], trasera],
       },
     }
   }
@@ -144,7 +137,7 @@ type CuboColor = { r: number; g: number; b: number; chroma: number; count: numbe
 /** Cubos de color de la imagen (muestreada), de mayor a menor puntuación Material:
  * proporción·0.7 + (croma-48)·peso. El croma manda, pero un color muy poblado y algo
  * menos saturado puede ganar (como en monet). A igualdad gana el primero encontrado. */
-function cubosPuntuados(pixbuf: GdkPixbuf.Pixbuf): { r: number; g: number; b: number }[] {
+function cubosPuntuados(pixbuf: GdkPixbuf.Pixbuf): { r: number; g: number; b: number; score: number }[] {
   const pixels = pixbuf.get_pixels()
   const width = pixbuf.get_width()
   const height = pixbuf.get_height()
@@ -202,9 +195,15 @@ function cubosPuntuados(pixbuf: GdkPixbuf.Pixbuf): { r: number; g: number; b: nu
   return puntuados.sort((x, y) => y.score - x.score)
 }
 
+/** Por debajo, el color es un detalle (la piel en una foto sobre blanco) y One UI da la carátula
+ * por gris. Con este mínimo se acierta su color exacto en 25 de 35 canciones, y 5 más caen en un
+ * tono vecino; sumar los cubos por tono en vez de coger el mejor acertaba menos (23 como mucho). */
+const PUNTOS_MIN_COLOR = 5
+
+/** El color dominante, o un gris puro si la carátula no tiene ninguno. */
 export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): [number, number, number] {
   const mejor = cubosPuntuados(pixbuf)[0]
-  return mejor ? [mejor.r, mejor.g, mejor.b] : hexToRgb(ACENTO_MEDIA_PREDETERMINADO)
+  return mejor && mejor.score >= PUNTOS_MIN_COLOR ? [mejor.r, mejor.g, mejor.b] : [128, 128, 128]
 }
 
 /** Hasta `n` colores representativos DISTINTOS de la imagen, el dominante primero.

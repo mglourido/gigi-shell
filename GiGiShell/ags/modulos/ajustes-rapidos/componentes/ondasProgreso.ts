@@ -97,7 +97,7 @@ export function pintarOndasProgreso(
   // carátula: ahí un dodge pintaría su gris tal cual, así que sobre la carátula va como un velo
   // claro y el dodge de verdad se aplica solo donde pisa la capa 4.
   trazar(3)
-  color(3, 0.3)
+  color(3, 0.2)
   cr.fill()
   trazar(4)
   color(4, 1)
@@ -106,8 +106,7 @@ export function pintarOndasProgreso(
   cr.clip()
   trazar(3)
   cr.setOperator(cairo.Operator.COLOR_DODGE)
-  // En One UI es 0,48; con los acentos apagados de aquí eso quemaba el cruce hasta el blanco.
-  cr.setSourceRGBA(0.3, 0.3, 0.3, 1)
+  cr.setSourceRGBA(0.48, 0.48, 0.48, 1)
   cr.fill()
   cr.restore()
 

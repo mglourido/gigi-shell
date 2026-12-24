@@ -931,7 +931,7 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
   const caja = new Gtk.Box({ cssClasses: ["fs-contenido"], spacing: 10, hexpand: true })
   tarjeta.append(caja)
 
-  // UN acento para toda la tarjeta: el de la carátula (`tonosDeAcento(...).acento`,
+  // UN acento para toda la tarjeta: el de la carátula (`tonosDeAcento(...).acentoLegible`,
   // la misma regla que el seekbar de Quick Settings). Antes la barra de progreso lo
   // llevaba y el play y el volumen iban con el acento del tema, y no casaban. Se
   // publica como la variable CSS `--fs-acento` en un proveedor de ESTA tarjeta (los
@@ -942,7 +942,7 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
   tarjeta.get_style_context().add_provider(proveedorAcento, Gtk.STYLE_PROVIDER_PRIORITY_USER)
   let acentoCss = ""
   function pintarAcento() {
-    const [r, g, b] = tonosDeAcento(prSemilla).acento
+    const [r, g, b] = tonosDeAcento(prSemilla).acentoLegible
     const css = `* { --fs-acento: rgb(${r}, ${g}, ${b}); }`
     if (css === acentoCss) return
     acentoCss = css
@@ -1067,7 +1067,7 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
     const finIzq = fraccion >= 1 ? ancho : Math.max(0, corte - HUECO / 2)
     const iniDer = fraccion <= 0 ? 0 : Math.min(ancho, corte + HUECO / 2)
 
-    const [r, g, b] = tonosDeAcento(prSemilla).acento
+    const [r, g, b] = tonosDeAcento(prSemilla).acentoLegible
     cr.setSourceRGBA(r / 255, g / 255, b / 255, 1)
     tramo(0, finIzq)
 
