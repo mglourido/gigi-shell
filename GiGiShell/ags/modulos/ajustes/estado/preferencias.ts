@@ -62,9 +62,9 @@ export type ColorBarrasSpotify = "rgb" | "blanco"
 const [colorBarrasSpotify, _setColorBarrasSpotify] = createState<ColorBarrasSpotify>("blanco")
 export { colorBarrasSpotify }
 
-// Borde independiente del color de las barras; solo aparece al reproducir.
-const [bordeRgbCaratulaSpotify, _setBordeRgbCaratulaSpotify] = createState(false)
-export { bordeRgbCaratulaSpotify }
+// Aura tras la portada, independiente del color de las barras; en pausa queda quieta.
+const [auraCaratulaSpotify, _setAuraCaratulaSpotify] = createState(false)
+export { auraCaratulaSpotify }
 
 // Batería de la barra. Si se desactiva, el widget no se monta y por tanto no
 // inicializa AstalBattery ni sus señales. Si se deja activa, Bateria.tsx oculta
@@ -219,7 +219,7 @@ const clampAvisoBateriaPct = (valor: number): number =>
 // Techo de fps de las animaciones del shell (Ajustes > Pantallas > Fluidez y juegos), uno
 // normal y otro con un juego EN FOCO. No limita GTK entero —no hay forma: ni API ni variable
 // de entorno, y Hyprland no limita capas—, sino las animaciones que el shell anima por su
-// cuenta (onda y borde de Spotify, ondas de Quick Settings, pulsos de la barra…), que leen
+// cuenta (onda y aura de Spotify, ondas de Quick Settings, pulsos de la barra…), que leen
 // el tope vigente con `topeFps()` (`servicios/pantalla/fps.ts`). Solo valores de la lista:
 // un número libre invita a 0 o a 1000, y ninguno de los dos tiene sentido aquí.
 export const OPCIONES_FPS_ANIMACIONES = [20, 30, 60, 120, 144, 240] as const
@@ -673,8 +673,9 @@ function load() {
     if (typeof saved.portadaSpotify === "boolean") _setPortadaSpotifyEnabled(saved.portadaSpotify)
     if (saved.colorBarrasSpotify === "rgb" || saved.colorBarrasSpotify === "blanco")
       _setColorBarrasSpotify(saved.colorBarrasSpotify)
-    if (typeof saved.bordeRgbCaratulaSpotify === "boolean")
-      _setBordeRgbCaratulaSpotify(saved.bordeRgbCaratulaSpotify)
+    // `bordeRgbCaratulaSpotify` es el nombre anterior de la clave: se lee para no perder lo ya elegido.
+    const auraGuardada = saved.auraCaratulaSpotify ?? saved.bordeRgbCaratulaSpotify
+    if (typeof auraGuardada === "boolean") _setAuraCaratulaSpotify(auraGuardada)
     if (typeof saved.batteryBar === "boolean") _setBatteryBarEnabled(saved.batteryBar)
     if (typeof saved.networkBar === "boolean") _setNetworkBarEnabled(saved.networkBar)
     if (typeof saved.micIndicator === "boolean") _setMicIndicatorEnabled(saved.micIndicator)
@@ -837,7 +838,7 @@ function save() {
       spotifyBar: spotifyBarEnabled.get(),
       portadaSpotify: portadaSpotifyEnabled.get(),
       colorBarrasSpotify: colorBarrasSpotify.get(),
-      bordeRgbCaratulaSpotify: bordeRgbCaratulaSpotify.get(),
+      auraCaratulaSpotify: auraCaratulaSpotify.get(),
       batteryBar: batteryBarEnabled.get(),
       networkBar: networkBarEnabled.get(),
       micIndicator: micIndicatorEnabled.get(),
@@ -938,9 +939,9 @@ export function setColorBarrasSpotify(color: ColorBarrasSpotify) {
   _setColorBarrasSpotify(color)
   save()
 }
-export function setBordeRgbCaratulaSpotify(activo: boolean) {
-  if (bordeRgbCaratulaSpotify.get() === activo) return
-  _setBordeRgbCaratulaSpotify(activo)
+export function setAuraCaratulaSpotify(activo: boolean) {
+  if (auraCaratulaSpotify.get() === activo) return
+  _setAuraCaratulaSpotify(activo)
   save()
 }
 export function setBatteryBarEnabled(on: boolean) {

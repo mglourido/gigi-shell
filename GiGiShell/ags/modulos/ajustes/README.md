@@ -72,9 +72,9 @@ recargar AGS mientras suena Spotify. Se mantiene CAVA separado porque AstalCava
 ejecuta la FFT desde un temporizador del bucle principal y su limpieza espera al
 hilo de captura; integrarlo introduciría trabajo y posibles bloqueos en el shell.
 
-La misma tarjeta incluye `bordeRgbCaratulaSpotify`, desactivado por defecto e
-independiente del color de las barras. Su nombre es el histórico (era un
-borde): se conserva porque es la clave guardada en `preferences.json`. Dibuja un
+La misma tarjeta incluye `auraCaratulaSpotify`, desactivado por defecto e
+independiente del color de las barras (la clave anterior de `preferences.json`,
+`bordeRgbCaratulaSpotify`, solo se lee para migrar). Dibuja un
 aura con los colores de la portada (hasta 4 tonos distintos de `paletaDeCaratula`, en `colorCaratula.ts`; sin portada legible, la paleta de `coloresOnda.ts`) que va por debajo de la portada (opaca): solo se ve
 el tramo que sobresale a su derecha, que se desvanece hacia el texto (40 px); el degradado gira una vuelta cada
 8 segundos. Se ve también en pausa, congelada. Comparte el reloj

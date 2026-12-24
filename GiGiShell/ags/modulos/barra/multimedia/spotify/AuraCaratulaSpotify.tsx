@@ -4,7 +4,7 @@ import cairo from "gi://cairo"
 import type { EstadoVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 import { estadoSpotify } from "../../../../servicios/multimedia/mpris"
 import { topeFps } from "../../../../servicios/pantalla/fps"
-import { bordeRgbCaratulaSpotify } from "../../../ajustes/preferences"
+import { auraCaratulaSpotify } from "../../../ajustes/preferences"
 import { ANCHO_CARATULA } from "./CaratulaCompacta"
 import { hslToRgb, rgbToHsl, paletaDeCaratula } from "../../../../servicios/multimedia/colorCaratula"
 import { COLORES_ONDA_RGB } from "./coloresOnda"
@@ -131,7 +131,7 @@ export function crearAuraCaratulaSpotify(
     // Visible también en pausa: solo se anima mientras suena (el reloj de la
     // onda se detiene en reposo), así que en pausa queda congelado y no cuesta nada.
     // Con la portada oculta no se dibuja ni se anima: cero coste.
-    const mostrar = bordeRgbCaratulaSpotify.get() && portada.get()
+    const mostrar = auraCaratulaSpotify.get() && portada.get()
       && estadoSpotify.get() != null && visibilidad.visible.get()
     if (widget.get_visible() === mostrar) return
     widget.set_visible(mostrar)
@@ -139,7 +139,7 @@ export function crearAuraCaratulaSpotify(
     if (mostrar) actualizarColores()
   }
 
-  const cancelarAjuste = bordeRgbCaratulaSpotify.subscribe(sincronizar)
+  const cancelarAjuste = auraCaratulaSpotify.subscribe(sincronizar)
   const cancelarSpotify = estadoSpotify.subscribe(sincronizar)
   const cancelarVisibilidad = visibilidad.visible.subscribe(sincronizar)
   const cancelarPortada = portada.subscribe(sincronizar)

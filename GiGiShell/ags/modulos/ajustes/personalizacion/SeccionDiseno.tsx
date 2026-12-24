@@ -14,7 +14,7 @@ import {
 import {
   acentoAdaptativoEnabled, setAcentoAdaptativoEnabled,
   acentoVideos, setAcentoVideos,
-  bordeRgbCaratulaSpotify, setBordeRgbCaratulaSpotify,
+  auraCaratulaSpotify, setAuraCaratulaSpotify,
   spotifyBarEnabled, setSpotifyBarEnabled,
   batteryBarEnabled, setBatteryBarEnabled,
   networkBarEnabled, setNetworkBarEnabled,
@@ -90,7 +90,7 @@ export default function SeccionDiseno() {
         <AjusteInterruptor titulo={textosPersonalizacion.apariencia.acentoVideos.titulo} informacion={textosPersonalizacion.apariencia.acentoVideos.descripcion} activo={acentoVideos} alAlternar={() => setAcentoVideos(!acentoVideos.get())} visible={acentoAdaptativoEnabled} />
         <AcentoAvanzado />
         <SelectorColorBarrasSpotify />
-        <AjusteInterruptor titulo={textosPersonalizacion.apariencia.bordeCaratulaSpotify.titulo} informacion={textosPersonalizacion.apariencia.bordeCaratulaSpotify.descripcion} activo={bordeRgbCaratulaSpotify} alAlternar={() => setBordeRgbCaratulaSpotify(!bordeRgbCaratulaSpotify.get())} />
+        <AjusteInterruptor titulo={textosPersonalizacion.apariencia.auraCaratulaSpotify.titulo} informacion={textosPersonalizacion.apariencia.auraCaratulaSpotify.descripcion} activo={auraCaratulaSpotify} alAlternar={() => setAuraCaratulaSpotify(!auraCaratulaSpotify.get())} />
       </TarjetaAjustes>
 
       <TarjetaAjustes titulo={textosPersonalizacion.seccionesNuevas.barraEscritorios.elementos} icono="󰕰">

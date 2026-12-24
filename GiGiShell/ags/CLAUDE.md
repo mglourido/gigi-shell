@@ -132,7 +132,7 @@ trabajar aquí» en el `CLAUDE.md` raíz). Lo que hay que saber para cumplirla:
   salida de paneles (Quick Settings, calendario, notificaciones, Orion, con sus `add_tick_callback`
   de preparación), popups, menús, hover, arrastres y transiciones CSS. Son ráfagas cortas y es
   donde el usuario quiere notar los Hz de su pantalla; no las pases por `topeFps()`. El tope es para
-  lo **ambiental y repetitivo** (latidos, ondas, bordes que giran). Tampoco habría cómo limitar las
+  lo **ambiental y repetitivo** (latidos, ondas, auras que giran). Tampoco habría cómo limitar las
   CSS: GTK 4 no tiene API ni variable de entorno para su reloj de frames y Hyprland no limita los
   frame callbacks de una capa.
 - **Un tope nunca cambia la duración**: toda animación avanza por tiempo transcurrido
@@ -153,7 +153,7 @@ trabajar aquí» en el `CLAUDE.md` raíz). Lo que hay que saber para cumplirla:
   un temporizador fija su intervalo con él y, si vive mucho, se reajusta con `suscribirTopeFps`.
   Ojo: con `add_tick_callback` GTK sigue **invocando** el callback a la tasa del monitor aunque
   salga temprano (se ahorra el dibujo, no la llamada; ver la medida de la onda de Spotify): para
-  algo que dure horas, mejor un temporizador. Usuarios hoy: onda y borde de Spotify, ondas de Quick
+  algo que dure horas, mejor un temporizador. Usuarios hoy: onda y aura de Spotify, ondas de Quick
   Settings y los pulsos de la barra.
 - **Una barra de progreso se actualiza una vez por píxel físico que avanza, ni más ni menos**
   (`utilidades/fpsRecorrido.ts`: `intervaloPorPixel(pxPorSegundo, hzDeWidget(w))`, acotado a los Hz
