@@ -270,8 +270,9 @@ function muestrasPixbuf(pixbuf: GdkPixbuf.Pixbuf): { muestras: Tono[]; tinte: nu
   return { muestras, tinte }
 }
 
-/** El color vivo de la carátula. Sin ninguno, un gris: puro (azul marino en la barra) o, si la
- * carátula tiene algo de tinte, rojizo (rojo en la barra), que es lo que hace One UI con ella. */
+/** El color vivo de la carátula. Sin ninguno, el tono que más ocupa, como One UI; si ese es un
+ * gris neutro, su tono es 0°, o sea rojo. Una carátula gris de verdad, sin tinte en ninguna
+ * parte, da gris puro (azul marino en la barra). */
 export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): RGB {
   const { muestras, tinte } = muestrasPixbuf(pixbuf)
   const masComun = Math.max(...muestras.map((t) => t.n))
@@ -288,7 +289,9 @@ export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): RGB {
       if (mejor) return mejor
     }
   }
-  return tinte >= TINTE_MIN ? [136, 128, 128] : [128, 128, 128]
+  if (muestras.length === 0 || tinte < TINTE_MIN) return [128, 128, 128]
+  const { rgb } = muestras.reduce((mayor, t) => (t.n > mayor.n ? t : mayor))
+  return rgbToHsl(rgb)[1] < 0.02 ? [136, 128, 128] : rgb
 }
 
 /** Hasta `n` colores representativos DISTINTOS de la imagen, el dominante primero.
