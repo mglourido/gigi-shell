@@ -378,7 +378,7 @@ window.qs-window > box,
     margin-bottom: 3px;
   }
 
-  // El DrawingArea del progreso pinta la barra (4 px, abajo) MÁS las dos ondas que
+  // El DrawingArea del progreso pinta la barra (4 px, abajo) MÁS las ondas que
   // salen de ella hacia arriba, así que pide 20 px de alto. El margen superior
   // negativo devuelve 16 de esos px al layout: la tarjeta mide 94 px justos y
   // crecer aquí la desbordaría. Las ondas quedan por encima del hueco que ya hay

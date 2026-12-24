@@ -1,6 +1,5 @@
 // Color de la carátula para los reproductores del shell: la semilla que se saca
-// de la imagen y los tonos derivados (fondo, acento de la barra, compañero de las
-// ondas). Lo comparten el reproductor de Quick Settings y la tarjeta "Sonando" de
+// de la imagen y los tonos derivados (fondo, acento de la barra y ondas). Lo comparten el reproductor de Quick Settings y la tarjeta "Sonando" de
 // Orion, para que la misma pista tenga el mismo color en los dos sitios.
 
 import GdkPixbuf from "gi://GdkPixbuf"
@@ -64,42 +63,43 @@ export function hslToRgb([h, s, l]: [number, number, number]): [number, number, 
   ]
 }
 
-// One UI 8 deriva de la semilla una paleta tonal APAGADA (muteada): tanto el
-// tinte del fondo como el seekbar tienen saturación baja. Medido sobre la misma
-// carátula, Samsung usa fondo≈HSL(_,0.36,0.18) y seekbar≈HSL(_,0.21,0.51). El
-// hue se preserva siempre; lo que corregimos aquí es la SATURACIÓN (antes íbamos
-// demasiado saturados) y clavamos el tono.
+// Tonos derivados de la semilla, VIVOS: en las capturas de One UI la barra de una carátula
+// verde o roja va a 0,84-0,99 de saturación y ~0,59 de luminosidad, y el tinte del fondo de la
+// roja a ~0,8. La saturación es proporcional a la de la semilla, así que una carátula gris
+// sigue dando grises en vez de un color inventado.
 
-// Tinte del fondo: oscuro y MUTEADO. Se pinta a alpha bajo para que la carátula
-// se siga viendo por debajo (como en el teléfono).
+// Tinte del fondo: oscuro, para que el texto blanco se lea encima.
 export function oneUiBgTone(rgb: [number, number, number]): [number, number, number] {
   const [h, s] = rgbToHsl(rgb)
-  const sat = Math.min(0.42, s * 0.6 + 0.06) // apagado, tope ~Samsung 0.36–0.42
-  const lum = 0.18 + Math.min(1, s) * 0.05   // ~0.18–0.23
-  return hslToRgb([h, sat, lum])
+  return hslToRgb([h, Math.min(0.75, s * 1.2), 0.17])
 }
 
-// Seekbar / acento activo: mismo hue, periwinkle MUTEADO y de tono medio,
-// legible sobre el fondo oscuro (Samsung ≈ HSL(_,0.21,0.51)).
+// Seekbar / acento activo.
 export function oneUiFgTone(rgb: [number, number, number]): [number, number, number] {
   const [h, s] = rgbToHsl(rgb)
-  const sat = Math.min(0.30, s * 0.4 + 0.08)
-  return hslToRgb([h, sat, 0.55])
+  return hslToRgb([h, Math.min(0.9, s * 1.8), 0.6])
 }
 
-// Tono COMPAÑERO de las ondas: sale de la misma semilla que el resto de la tarjeta,
-// pero con reglas propias, para que las dos ondas no sean el mismo color repetido a
-// distinto alfa. Tres diferencias respecto a `oneUiFgTone`, y las tres importan:
-// gira el hue ~27° (análogo — un giro mayor se pelea con la carátula, del que sale
-// el color), sube algo la saturación y sobre todo lo **aclara** (0.68 frente a 0.55).
-// La luminosidad es lo que de verdad separa las dos ondas cuando la carátula es
-// monocroma y el giro de hue no se aprecia: ahí la diferencia de color no existiría
-// y seguirían distinguiéndose por claridad.
-export function oneUiOndaTone(rgb: [number, number, number]): [number, number, number] {
-  const [h, s] = rgbToHsl(rgb)
-  const hue = (h + 0.075) % 1
-  const sat = Math.min(0.46, s * 0.55 + 0.16)
-  return hslToRgb([hue, sat, 0.68])
+// Tonos de las cinco ondas del reproductor, de delante a atrás (`CAPAS` en
+// `modulos/ajustes-rapidos/componentes/ondasProgreso.ts`). Salen del color de la BARRA con las
+// diferencias medidas en One UI: la del fondo es la barra más viva, las claras suben a 0,80 de
+// luminosidad y la segunda gira hacia el amarillo (una barra verde da lima; una roja, naranja).
+// La saturación se sube un poco más que la de la barra para que el giro de tono se note.
+export function tonosOndas(acento: RGB): RGB[] {
+  const [h, s, l] = rgbToHsl(acento)
+  const GIRO = 12 / 360
+  const haciaAmarillo = ((1 / 6 - h + 1.5) % 1) - 0.5
+  const hue = (h + Math.max(-GIRO, Math.min(GIRO, haciaAmarillo)) + 1) % 1
+  // Una carátula gris no tiene tono que avivar: se queda gris.
+  const vivo = Math.min(1, s * 1.5)
+  const clara = hslToRgb([h, vivo, 0.8])
+  return [
+    acento,
+    hslToRgb([hue, vivo, 0.53]),
+    clara,
+    clara,
+    hslToRgb([h, vivo, Math.min(0.75, l + 0.08)]),
+  ]
 }
 
 export function cssRgbToTuple(rgb: string): [number, number, number] {
@@ -110,22 +110,23 @@ export function cssRgbToTuple(rgb: string): [number, number, number] {
 
 // Los tres tonos derivados de la semilla se calculan MEMORIZADOS por cadena de
 // acento. No es una micro-optimización gratuita: `progressArea` los pedía en cada
-// frame de las ondas (30 fps), y cada llamada hace un `match` con regex, dos
+// frame de las ondas, y cada llamada hace un `match` con regex, dos
 // conversiones RGB→HSL→RGB y varias asignaciones de array. El acento solo cambia
 // cuando cambia la carátula, así que todo eso era trabajo repetido y basura para el
 // GC en el único sitio del shell que dibuja continuamente.
-export type TonosAcento = { fondo: RGB; acento: RGB; companero: RGB }
+export type TonosAcento = { fondo: RGB; acento: RGB; ondas: RGB[] }
 let tonosMemo: { clave: string; tonos: TonosAcento } | null = null
 
 export function tonosDeAcento(css: string): TonosAcento {
   if (tonosMemo === null || tonosMemo.clave !== css) {
     const semilla = cssRgbToTuple(css)
+    const acento = oneUiFgTone(semilla)
     tonosMemo = {
       clave: css,
       tonos: {
         fondo: oneUiBgTone(semilla),
-        acento: oneUiFgTone(semilla),
-        companero: oneUiOndaTone(semilla),
+        acento,
+        ondas: tonosOndas(acento),
       },
     }
   }

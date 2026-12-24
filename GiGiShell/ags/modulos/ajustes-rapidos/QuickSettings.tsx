@@ -161,6 +161,7 @@ import TextoAcotadoQs from "./componentes/TextoAcotadoQs"
 import ContenedorAnchoQs from "./componentes/ContenedorAnchoQs"
 import QsRowLabel from "./componentes/QsRowLabel"
 import conMarcaEnPista from "./componentes/conMarcaEnPista"
+import { pintarOndasProgreso } from "./componentes/ondasProgreso"
 import { DIM_FLOOR } from "../../servicios/pantalla/atenuacion"
 import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
@@ -1872,12 +1873,19 @@ function QsMedia() {
   colorFilter.set_content_width(1)
   colorFilter.set_content_height(CARD_H)
   colorFilter.add_css_class("qs-media-bleed")
-  colorFilter.set_draw_func((_area, cr, _width, _height) => {
+  colorFilter.set_draw_func((_area, cr, width, _height) => {
     if (!cover.get()) return
     const [r, g, b] = tonosDeAcento(coverAccent.get()).fondo
-    // Alpha medio: unifica el color pero DEJA VER la carátula por debajo, como
-    // hace One UI (no un bloque opaco).
-    cr.setSourceRGBA(r / 255, g / 255, b / 255, 0.45)
+    // Más denso a la izquierda, bajo los textos, y más abierto a la derecha para DEJAR VER la
+    // carátula, como hace One UI.
+    try {
+      const grad = new (cairo as any).LinearGradient(0, 0, width, 0)
+      grad.addColorStopRGBA(0, r / 255, g / 255, b / 255, 0.78)
+      grad.addColorStopRGBA(1, r / 255, g / 255, b / 255, 0.42)
+      cr.setSource(grad)
+    } catch (_) {
+      cr.setSourceRGBA(r / 255, g / 255, b / 255, 0.55)
+    }
     // paint() cubre todo el clip real del DrawingArea. Un rectángulo de `height`
     // unidades podía terminar entre píxeles con escalas fraccionales (p. ej. 1.25)
     // y dejar la última fila parcialmente sin filtrar.
@@ -1918,8 +1926,9 @@ function QsMedia() {
   const cancelarScrimCaratula = cover.subscribe(queueCoverScrim)
   const cancelarScrimAnuncio = isAdState.subscribe(queueCoverScrim)
 
-  // La barra de progreso ocupa los 4 px de abajo; el resto del área lo llenan dos
-  // ondas viajeras que salen de ella hacia arriba, dentro del tramo ya reproducido.
+  // La barra de progreso ocupa los 4 px de abajo; el resto del área lo llenan las
+  // ondas (`componentes/ondasProgreso.ts`), que salen de ella hacia arriba dentro del tramo
+  // ya reproducido. La más alta llega a ~13 px; a partir de ~13,5 pisaría la línea del artista.
   // El alto pedido (20) NO lo paga el layout: `.qs-media-progress-ondas` lo devuelve
   // con un margen superior negativo (ver `_ajustes-rapidos.scss`).
   const PROGRESO_ALTO = 20
@@ -1932,204 +1941,9 @@ function QsMedia() {
   const TIRADOR_R = 5.5
   const TIRADOR_R_ACTIVO = 6.5
   const PROGRESO_HOLGURA = Math.ceil(TIRADOR_R_ACTIVO - PROGRESO_BARRA / 2)
-  // Las ondas NACEN EN LA BARRA, no unos píxeles por encima: el medio píxel de
-  // solape con su borde superior evita que el antialiasing deje una línea de aire
-  // entre el relleno y la barra.
-  const ONDA_SOLAPE = 0.5
-  // `velocidad` es px/s **hacia la derecha**: las dos ondas viajan en el MISMO
-  // sentido, naciendo al principio de la barra y avanzando hasta la cabeza de
-  // reproducción (el envolvente de entrada y el de salida son lo que hace visible
-  // ese nacer y morir). Van en el orden en que se pintan: primero la de detrás
-  // —más rápida y de onda más corta— y encima la de delante, más lenta y algo más
-  // alta. La diferencia de velocidad es lo que hace que la trasera **alcance** a
-  // la delantera: unas veces asoma por encima de su cresta y otras queda dentro de
-  // su relleno, que es justo el efecto pedido. Con la misma velocidad no se
-  // adelantarían nunca y se leerían como una sola onda gruesa.
-  // La amplitud está topada por la línea del ARTISTA, que queda justo encima: la
-  // cresta llega a `amplitud` px sobre la barra y a partir de ~13,5 cruza el texto —
-  // medido con `grim` sobre la tarjeta.
-  //
-  // **Cada onda es un tren de PULSOS SUELTOS, no una senoidal continua.** Esto es una
-  // corrección, y la razón por la que no basta con alargar la onda: una senoidal
-  // llena la barra de crestas pegadas *por definición* — al estirarla salen menos
-  // lomos, pero siguen siendo uno tras otro sin un hueco donde descansar la vista, y
-  // eso es lo que satura. Aquí cada pulso es una campana de Gauss de anchura `ancho`,
-  // y entre el final de uno y el principio del siguiente se deja `hueco` px de barra
-  // **plana, onda a 0**: se ven dos o tres ondas con aire entre ellas, no un tren.
-  //
-  // Los dos parámetros son independientes y conviene no confundirlos, que ha costado
-  // un par de vueltas: `ancho` es lo que ocupa cada onda (su ancho visible son
-  // `ONDA_ANCHO_VISIBLE` sigmas) y `hueco` es el margen vacío entre una y la
-  // siguiente. Cada cuánto se crea una — el `espaciado` de antes — ya no se escribe a
-  // mano: **sale de sumar los dos**, así que tocar `ancho` no descuadra el margen.
-  //
-  // La vida ya no sale de batir dos senos (ver `alturaPulso`): **cada pulso nace con
-  // su propia altura** y la conserva mientras viaja, así que unos pasan altos y otros
-  // bajos. Es lo mismo que se buscaba con el batido, pero por pulso y sin que la
-  // altura cambie bajo los pies del que ya está en pantalla.
-  const ONDAS = [
-    {
-      // Va DETRÁS pero con el trazo MÁS marcado que la grande, no al revés: si la de
-      // delante es la opaca, la trasera se pierde bajo su relleno justo cuando la
-      // adelanta, que es el momento que da sentido a que sean dos. Los dos alfas son
-      // ALTOS (0,95 y 0,80): con 0,62 y 0,45 el trazo se diluía sobre la carátula y
-      // apenas se veía la onda — el orden entre ellos es lo que importa, no que sean
-      // discretos.
-      // Su altura es CASI la de la grande (11,5 frente a 13), no la mitad: con una
-      // claramente menor deja de leerse como otra onda y parece el eco de la otra.
-      // Lo que las distingue es el ritmo, la velocidad y el TONO — esta usa el
-      // compañero (`oneUiOndaTone`) y la de delante el mismo acento que la barra.
-      amplitud: 11.5, alfa: 0.95, grosor: 1.1, tono: "companero" as const,
-      ancho: 9, hueco: 30, velocidad: 20, semilla: 7,
-    },
-    {
-      // Los dos ritmos resultantes son PARECIDOS (78 y 66 px entre pulsos) y las dos
-      // `velocidad` casi iguales (20 y 16), y las dos cosas son deliberadas: así los
-      // pulsos de una y otra nacen más o menos a la par al principio de la barra y
-      // solo se van separando conforme avanzan. Con ritmos muy distintos (84/110 y
-      // 30/15, que es como estuvo) cada onda iba a su aire y se leían como dos cosas
-      // sin relación. La diferencia que queda es la que interesa: la pequeña emite
-      // antes, así que **cambia de altura más a menudo** que la grande, y la ligera
-      // diferencia de velocidad hace que se alcancen y se crucen despacio.
-      amplitud: 13.0, alfa: 0.80, grosor: 1.4, tono: "acento" as const,
-      ancho: 11, hueco: 34, velocidad: 16, semilla: 31,
-    },
-  ]
-  // Ancho visible de un pulso en sigmas: más allá de dos sigmas a cada lado la
-  // campana ya no se distingue de la barra, así que es lo que cuenta como "ocupado"
-  // al repartir el hueco.
-  const ONDA_ANCHO_VISIBLE = 4
-  // **Cada pulso varía en ALTURA Y EN ANCHO, no solo en altura.** Con el ancho fijo,
-  // dos pulsos de altura parecida salían calcados y el tramo se leía repetitivo — y
-  // eso se nota sobre todo cuando la barra dibujada es corta (al principio de la
-  // pista, o en una canción larga), porque ahí caben pocos y cada uno tiene que
-  // aguantar la mirada él solo. La variación ENTRE pulsos es POCA pero perceptible:
-  // la base va del 82 % al 100 % de `amplitud` y `ancho` del 92 % al 122 % del suyo.
-  // Lo que sí recorre todo el rango es el latido de cada uno en el tiempo, ver
-  // `alturaPulso`.
-  //
-  // Los dos SUELOS son altos, y ese es el ajuste que costó encontrar: con rangos
-  // amplios (0,42 de altura, 0,65 de ancho) el extremo bajo no aportaba variedad,
-  // solo estorbaba — salían agujas y pulsos aplastados que no se leen como una onda,
-  // y el conjunto parecía irregular en vez de vivo. Si hay que retocar esto, muévete
-  // en el suelo; el techo apenas cambia nada.
-  //
-  // El ancho máximo lo topa el `hueco`, que con 1,22× sigue dejando barra plana entre
-  // pulsos.
-  const ONDA_PULSO_BASE_MIN = 0.82
-  const ONDA_PULSO_ANCHO_MIN = 0.92
-  const ONDA_PULSO_ANCHO_MAX = 1.22
-  // Duración del ciclo de cada pulso, en segundos: un bajón más el descanso que le
-  // sigue. Sorteado por pulso, ver `alturaPulso`. **El rango es ANCHO a propósito.**
-  // Con 2,8-4,6 las fases ya salían descorrelacionadas (medido: correlación entre
-  // pulsos vecinos −0,10), pero todos se movían casi a la misma velocidad —entre el
-  // más rápido y el más lento había un factor 1,5— y eso el ojo lo lee como que suben
-  // y bajan a la vez. Aquí el factor real es 2,3.
-  //
-  // Y son ciclos LARGOS —de 6 a 14 s— porque esto es una onda, no un indicador: todo
-  // movimiento tiene que resultar lento y progresivo. Con 2,4-6,0 s el bajón más
-  // breve duraba 0,67 s de ida y vuelta, o sea que la altura cambiaba a **4,5 alturas
-  // por segundo** en su punto más rápido y se veía como un tirón. Con estos valores
-  // el bajón más breve dura 2,7 s y el pico baja a 0,99 alturas/s.
-  const ONDA_CICLO_MIN = 6.0
-  const ONDA_CICLO_MAX = 14.0
-  // Parte del ciclo ocupada por el bajón. El resto (25-55 %) es descanso arriba, y
-  // ese descanso es el "margen" entre un movimiento y el siguiente: al sortearse por
-  // pulso, los bajones no se encadenan a intervalos regulares.
-  const ONDA_BAJON_MIN = 0.45
-  const ONDA_BAJON_MAX = 0.75
-  // Profundidad del bajón: hasta dónde cae respecto de su altura de reposo. Se quedó
-  // en 0,85 y no más: la profundidad es la otra mitad de lo brusco que se ve el
-  // movimiento —cuanto más hondo, más recorrido en el mismo tiempo—, y bajar hasta un
-  // hilo de onda solo salía suave con ciclos aún más largos.
-  const ONDA_BAJON_FONDO_MIN = 0.55
-  const ONDA_BAJON_FONDO_MAX = 0.85
-  // Ruido determinista por índice de pulso (el mismo truco que `OndaSpotify`): sin
-  // estado y sin acumular nada entre frames. Lo que fija es la IDENTIDAD del pulso k
-  // —su ancho, su ritmo y su fase—, que no cambia mientras cruza la barra.
-  // Las constantes son las del hash clásico de GLSL y **no son intercambiables**: con
-  // las que había (127.1 / 311.7) el reparto para índices consecutivos sale sesgado
-  // —11 de 24 valores caían en el cuartil alto y solo 1 en el segundo—, así que los
-  // periodos se agolpaban todos en la parte lenta del rango. Con estas el reparto es
-  // 4/5/9/6 por cuartil. Si se tocan, hay que volver a medirlo.
-  const ruidoPulso = (indice: number): number => {
-    const seno = Math.sin(indice * 12.9898 + 78.233) * 43758.5453
-    return seno - Math.floor(seno)
-  }
-  // **El pulso NO respira sin parar: descansa arriba y de vez en cuando pega un
-  // bajón.** Antes era un seno continuo entre casi 0 y el 100 %, y tenía dos defectos
-  // medidos sobre 1.200 muestras: pasaba **más tiempo abajo que arriba** (38 % por
-  // encima del 70 % de su altura frente a un 35 % por debajo del 30 %), y como un
-  // seno no tiene descansos, los movimientos iban encadenados uno tras otro sin
-  // respiro. El modelo de bajones da 75 % arriba / 11 % abajo.
-  //
-  // Tres factores, cada uno sorteado del índice del pulso y fijo de por vida:
-  //
-  // 1. **Base** — su altura en reposo, donde pasa la mayor parte del tiempo. Varía
-  //    POCO entre pulsos (82 %–100 %): se parecen entre sí, que es lo que se buscaba.
-  // 2. **Ciclo y fase** — cada cuánto le toca bajar y en qué momento arranca.
-  // 3. **Bajón** — qué parte del ciclo dura el movimiento (`ONDA_BAJON_*`) y hasta
-  //    dónde cae (`ONDA_BAJON_FONDO_*`). Lo que queda del ciclo es descanso arriba, y
-  //    **ese descanso es el margen aleatorio entre un movimiento y el siguiente**.
-  //
-  // El movimiento en sí es un coseno completo (baja y vuelve, sin esquinas); lo
-  // aleatorio son solo los cuatro sorteos, nunca el valor de un frame.
-  const alturaPulso = (indice: number, tiempo: number): number => {
-    const base = ONDA_PULSO_BASE_MIN + (1 - ONDA_PULSO_BASE_MIN) * ruidoPulso(indice + 4091)
-    const ciclo = ONDA_CICLO_MIN + (ONDA_CICLO_MAX - ONDA_CICLO_MIN) * ruidoPulso(indice)
-    const duracion = ONDA_BAJON_MIN + (ONDA_BAJON_MAX - ONDA_BAJON_MIN) * ruidoPulso(indice + 3571)
-    const fondo = ONDA_BAJON_FONDO_MIN
-      + (ONDA_BAJON_FONDO_MAX - ONDA_BAJON_FONDO_MIN) * ruidoPulso(indice + 6151)
-    const avance = (tiempo / ciclo + ruidoPulso(indice + 2027)) % 1
-    if (avance >= duracion) return base
-    return base * (1 - fondo * (0.5 - 0.5 * Math.cos((2 * Math.PI * avance) / duracion)))
-  }
-  // El desplazamiento del índice descorrelaciona las dos tiradas: sin él, el pulso
-  // más alto sería siempre además el más ancho y la variación se notaría la mitad.
-  const anchoPulso = (indice: number): number =>
-    ONDA_PULSO_ANCHO_MIN + (ONDA_PULSO_ANCHO_MAX - ONDA_PULSO_ANCHO_MIN) * ruidoPulso(indice + 1013)
-  // El relleno bajo la curva lleva **el mismo alfa y la misma rampa** en las dos
-  // ondas (referida a la cresta de la MÁS ALTA, no a la de cada una); lo único que
-  // cambia entre ellas es el COLOR, ver `tono`. Con un alfa por onda, la pequeña se
-  // leía como "sin fondo" al lado de la grande; y con la rampa referida a la amplitud
-  // propia, dos puntos a la misma altura salían de distinta intensidad, que es la
-  // otra mitad de lo mismo. Al ser semitransparente, el relleno de la onda de detrás
-  // se ve a través del de delante y los dos se mezclan donde se cruzan — con dos
-  // tonos distintos ese cruce ya no es solo más opaco, es otro color.
-  const ONDA_RELLENO = 0.75
-  const ONDA_RELLENO_ALTO = Math.max(...ONDAS.map((onda) => onda.amplitud))
-  // Medio trazo del más grueso: es lo que sobresale de la ruta al dibujarla, y lo
-  // que hay que descontar del lienzo para que la cresta no toque el borde.
-  const ONDA_MARGEN_TRAZO = Math.max(...ONDAS.map((onda) => onda.grosor)) / 2
-  // Tramo en el que la onda entra y se apaga. Va MUY sobrado en la salida (38 px, no
-  // los 12 de antes) porque la onda tiene que **desaparecer** acercándose a la cabeza
-  // de reproducción, no acabarse: con un tramo corto la amplitud se desploma en un
-  // palmo y el ojo lo lee igual que un corte. Actúan sobre la amplitud y también
-  // sobre el alfa del trazo (ver el degradado longitudinal más abajo).
-  const ONDA_ENTRADA = 30
-  const ONDA_SALIDA = 38
-  // Paso de muestreo de la curva, en px. La ruta se traza con BÉZIERS (ver `trazar`), no
-  // con segmentos rectos, así que este número ya no decide lo redonda que se ve la onda:
-  // decide solo cuánto se parece al perfil real. Con 2 px la desviación máxima frente a
-  // la campana exacta es de 0,014 px (medida sobre 30 s de animación) — un tercio de lo
-  // que daban los segmentos rectos con paso 1, y con la mitad de puntos.
-  const ONDA_PASO = 2
-  const ONDA_FPS = 30
-  const ONDA_FPS_AHORRO = 20
-
-  // Más allá de 4,5 sigmas la campana de un pulso vale 4·10⁻⁵ de su altura: sobre la
-  // cresta más alta (13 px) es medio milésimo de píxel, o sea nada que el antialiasing
-  // pueda pintar. Se guarda al cuadrado porque así se compara, sin raíces. El límite es
-  // holgado a propósito —con 3,5 ya era invisible (7 píxeles distintos de 133.000 al
-  // rasterizar a 4 aumentos)— porque lo que ahorra es el `Math.exp` del vecino lejano y
-  // eso ya lo consigue de sobra; apurarlo solo acercaría el corte a la zona visible.
-  const ONDA_CORTE_SIGMAS2 = 4.5 * 4.5
-  // Buffers de la polilínea, REUTILIZADOS entre frames y entre las dos ondas. Antes
-  // cada onda construía un `Array<[number, number]>` nuevo por frame: a 30 fps son
-  // ~300 arrays pequeños por segundo creados solo para tirarlos, y esto es lo único
-  // del shell que dibuja de forma continua.
-  let puntosX = new Float64Array(0)
-  let puntosY = new Float64Array(0)
+  // La capa más rápida va a ~86 px/s: a 30 fps avanzaba casi 3 px por frame y se veía a saltos.
+  const ONDA_FPS = 60
+  const ONDA_FPS_AHORRO = 30
 
   let tiempoOndas = 0
   // 0 = ondas planas, 1 = amplitud completa. Se cruza en vez de conmutarse para que
@@ -2138,11 +1952,6 @@ function QsMedia() {
   let ultimoFrameOndas = 0
   let acumuladoOndas = 0
   let idTickOndas: number | null = null
-
-  const suave = (t: number) => {
-    const v = Math.min(1, Math.max(0, t))
-    return v * v * (3 - 2 * v)
-  }
 
   const progressArea = new Gtk.DrawingArea()
   progressArea.set_hexpand(true)
@@ -2170,14 +1979,11 @@ function QsMedia() {
     cr.setSourceRGBA(0, 0, 0, 0.42)
     cr.fill()
 
-    // Los dos tonos salen de la MISMA semilla (el acento de la carátula) por reglas
-    // distintas; ver `oneUiOndaTone`. La barra usa siempre el de acento.
     const tonos = tonosDeAcento(coverAccent.get())
     const [r, g, b] = tonos.acento
 
     // El tirador se pinta SIEMPRE al final, encima de las ondas, y por eso vive en
-    // una función: el cuerpo de abajo tiene varias salidas tempranas (sin relleno,
-    // sin energía de ondas) y en todas debe seguir viéndose la cabeza.
+    // una función: sin relleno se sale antes y debe seguir viéndose la cabeza.
     const pintarTirador = () => {
       if (!puedeBuscar) return
       const radio = arrastrando || hoverProgreso ? TIRADOR_R_ACTIVO : TIRADOR_R
@@ -2198,167 +2004,12 @@ function QsMedia() {
     const fraccion = arrastrando ? fraccionArrastre : prog.get()
     const fillW = Math.max(0, Math.min(width, width * fraccion))
     if (fillW <= 0) { pintarTirador(); return }
+    if (energiaOndas >= 0.004) {
+      pintarOndasProgreso(cr, fillW, y, barHeight, tiempoOndas, energiaOndas, tonos.ondas)
+    }
     drawRoundRect(0, y, fillW, barHeight)
     cr.setSourceRGBA(r / 255, g / 255, b / 255, 1)
     cr.fill()
-
-    if (energiaOndas < 0.004) { pintarTirador(); return }
-    const base = y + ONDA_SOLAPE
-    cr.setLineCap(cairo.LineCap.ROUND)
-    cr.setLineJoin(cairo.LineJoin.ROUND)
-    // Techo real del lienzo: por encima de `y = 0` está el borde del DrawingArea y
-    // ahí GTK recorta el dibujo. Subir `amplitud` más allá de esto NO hace la onda
-    // más alta — la deja **cortada en plano**, que es el síntoma con el que se
-    // descubrió. Se reduce la amplitud para que quepa en vez de dejar que la corte el
-    // borde; con los valores actuales (cresta 13 px de 16 disponibles) no actúa.
-    const amplitudMaxima = Math.max(0, base - ONDA_MARGEN_TRAZO)
-    for (const onda of ONDAS) {
-      const [or_, og, ob] = tonos[onda.tono]
-      const amplitud = Math.min(onda.amplitud, amplitudMaxima) * energiaOndas
-      // `sobre - desfase` y no `+`: restar desplaza el pulso hacia la derecha según
-      // avanza el tiempo, que es el sentido de marcha pedido.
-      const desfase = tiempoOndas * onda.velocidad
-      const espaciado = ONDA_ANCHO_VISIBLE * onda.ancho + onda.hueco
-
-      // **La identidad de cada pulso se tabula UNA vez por onda y frame.**
-      // `alturaPulso` y `anchoPulso` dependen SOLO del índice del pulso (y del tiempo,
-      // que es el mismo para todo el frame), pero el bucle de abajo las pedía en cada
-      // x y para los tres vecinos: cada pulso se recalculaba del orden de cien veces
-      // por frame, y cada `alturaPulso` son cinco `Math.sin` del hash. En la barra
-      // caben media docena de pulsos, así que se calculan esos y el bucle solo lee.
-      const primerPulso = Math.floor(-desfase / espaciado) - 1
-      const ultimoPulso = Math.floor((fillW - desfase) / espaciado) + 1
-      const alturas: number[] = []
-      const sigmas: number[] = []
-      for (let indice = primerPulso; indice <= ultimoPulso; indice++) {
-        alturas.push(alturaPulso(indice + onda.semilla, tiempoOndas))
-        sigmas.push(onda.ancho * anchoPulso(indice + onda.semilla))
-      }
-
-      // Los puntos se calculan UNA vez y se recorren dos: `fill` consume la ruta, así
-      // que el trazo tendría que rehacerla — y con dos bucles independientes el
-      // relleno y su contorno podrían separarse un píxel.
-      const total = Math.floor(fillW / ONDA_PASO) + 1
-      if (puntosX.length < total) {
-        puntosX = new Float64Array(total + 64)
-        puntosY = new Float64Array(total + 64)
-      }
-      for (let punto = 0; punto < total; punto++) {
-        const sobre = Math.min(punto * ONDA_PASO, fillW)
-        const envolvente = suave(sobre / ONDA_ENTRADA) * suave((fillW - sobre) / ONDA_SALIDA)
-        // Posición en ciclos: la parte entera identifica al pulso, que es lo que fija
-        // su ancho y el ritmo de su latido. Se miran también los vecinos porque en la frontera
-        // entre dos ciclos el de al lado todavía aporta cola; sin ellos ahí saldría un
-        // escalón. El sigma se toma del pulso VECINO, no del actual: es su campana la
-        // que se está evaluando.
-        const ciclo = (sobre - desfase) / espaciado
-        const actual = Math.floor(ciclo)
-        let forma = 0
-        for (let indice = actual - 1; indice <= actual + 1; indice++) {
-          const distancia = (ciclo - (indice + 0.5)) * espaciado
-          const sigma = sigmas[indice - primerPulso]
-          const distancia2 = distancia * distancia
-          // Fuera del alcance visible del vecino no se evalúa la campana: con el
-          // espaciado actual (66-78 px entre pulsos, sigma ~9-13) eso descarta uno o
-          // dos de los tres en casi todo el recorrido, y con ellos su `Math.exp`.
-          if (distancia2 > ONDA_CORTE_SIGMAS2 * sigma * sigma) continue
-          forma += alturas[indice - primerPulso] * Math.exp(-distancia2 / (2 * sigma * sigma))
-        }
-        puntosX[punto] = sobre
-        puntosY[punto] = base - amplitud * envolvente * Math.min(1, forma)
-      }
-      if (total < 2) continue
-
-      // **La ruta va con BÉZIERS y no con `lineTo`, y eso es lo que quita el borde de
-      // sierra.** Una polilínea deja un quiebro de pendiente en CADA muestra, y un
-      // quiebro del eje se convierte en una esquina visible en el borde exterior del
-      // trazo, amplificada por su medio grosor: las crestas —donde más curva hay— salían
-      // con un techo plano de dos o tres facetas. Bajar el paso lo disimula pero no lo
-      // quita, porque el defecto no es de resolución sino de continuidad: por fino que se
-      // muestree, la pendiente sigue saltando en cada punto.
-      //
-      // **Y es peor cuanto mayor sea la escala de la pantalla.** El paso está en píxeles
-      // LÓGICOS, así que en este equipo (2K a escala 1,25) cada faceta mide 1,25 píxeles
-      // de pantalla, no uno; a escala 2 medirían dos. Una Bézier no tiene ese problema:
-      // cairo la subdivide con su tolerancia de planitud medida en píxeles de DISPOSITIVO,
-      // o sea que se mantiene suave sea cual sea la escala, sin muestrear más aquí.
-      //
-      // La conversión es la Catmull-Rom uniforme a Bézier cúbica: la tangente en cada
-      // punto es la de sus vecinos, (p2 − p0) / 2, y los tiradores caen a un tercio del
-      // tramo. Pasa exactamente por todas las muestras (no las suaviza ni las redondea, que
-      // aplanaría los picos) y empalma con pendiente continua, que es justo lo que faltaba.
-      // En los extremos el vecino que falta se sustituye por el propio punto: media
-      // tangente en el primer y el último tramo, donde la envolvente ya tiene la onda plana.
-      const trazar = () => {
-        cr.newPath()
-        cr.moveTo(puntosX[0], puntosY[0])
-        for (let punto = 0; punto < total - 1; punto++) {
-          const anteriorY = puntosY[punto > 0 ? punto - 1 : 0]
-          const desdeY = puntosY[punto]
-          const hastaY = puntosY[punto + 1]
-          const siguienteY = puntosY[punto + 2 < total ? punto + 2 : total - 1]
-          const desdeX = puntosX[punto]
-          const hastaX = puntosX[punto + 1]
-          const tercio = (hastaX - desdeX) / 3
-          cr.curveTo(
-            desdeX + tercio, desdeY + (hastaY - anteriorY) / 6,
-            hastaX - tercio, hastaY - (siguienteY - desdeY) / 6,
-            hastaX, hastaY,
-          )
-        }
-      }
-
-      // **Relleno y trazo se pintan en un GRUPO y se enmascaran juntos.** Aplanar la
-      // onda contra la barra al llegar a la cabeza NO la hace desaparecer: el
-      // degradado del relleno es vertical y su borde inferior está siempre al alfa
-      // máximo, así que por muy fina que quede la lámina se sigue viendo una banda
-      // maciza hasta el final — ese era el "no llegan a cero". Un degradado
-      // longitudinal en cada uno tampoco vale: cairo pinta con UNA fuente por
-      // operación y el relleno ya gasta la suya en el degradado vertical. La máscara
-      // se aplica al resultado ya compuesto, que es lo único que apaga las dos cosas
-      // a la vez y de forma idéntica.
-      cr.pushGroup()
-
-      // Relleno: la misma curva cerrada contra la barra. El degradado se desvanece
-      // hacia arriba para que el área no tape la carátula.
-      trazar()
-      cr.lineTo(puntosX[total - 1], base)
-      cr.lineTo(puntosX[0], base)
-      cr.closePath()
-      const alfaRelleno = ONDA_RELLENO * energiaOndas
-      try {
-        // Mismo fallback que `coverScrim`: si el binding de GJS no expone
-        // LinearGradient, se rellena plano en vez de quedarse sin área.
-        const grad = new (cairo as any).LinearGradient(0, base - ONDA_RELLENO_ALTO, 0, base)
-        grad.addColorStopRGBA(0, or_ / 255, og / 255, ob / 255, 0)
-        grad.addColorStopRGBA(1, or_ / 255, og / 255, ob / 255, alfaRelleno)
-        cr.setSource(grad)
-      } catch (_) {
-        cr.setSourceRGBA(or_ / 255, og / 255, ob / 255, alfaRelleno * 0.6)
-      }
-      cr.fill()
-
-      trazar()
-      cr.setLineWidth(onda.grosor)
-      cr.setSourceRGBA(or_ / 255, og / 255, ob / 255, onda.alfa * energiaOndas)
-      cr.stroke()
-
-      cr.popGroupToSource()
-      try {
-        // Solo cuenta el alfa de la máscara; el color de sus paradas es irrelevante.
-        const mascara = new (cairo as any).LinearGradient(0, 0, fillW, 0)
-        const entrada = Math.min(0.45, ONDA_ENTRADA / fillW)
-        const salida = Math.min(0.45, ONDA_SALIDA / fillW)
-        mascara.addColorStopRGBA(0, 0, 0, 0, 0)
-        mascara.addColorStopRGBA(entrada, 0, 0, 0, 1)
-        mascara.addColorStopRGBA(1 - salida, 0, 0, 0, 1)
-        mascara.addColorStopRGBA(1, 0, 0, 0, 0)
-        cr.mask(mascara)
-      } catch (_) {
-        // Sin máscara la onda se ve entera (como antes), no se pierde.
-        cr.paint()
-      }
-    }
 
     pintarTirador()
   })
@@ -2416,7 +2067,9 @@ function QsMedia() {
     const transcurrido = ultimoFrameOndas ? (ahoraUs - ultimoFrameOndas) / 1e6 : 1 / 60
     ultimoFrameOndas = ahoraUs
     acumuladoOndas += Math.min(0.1, transcurrido)
-    if (acumuladoOndas < 1 / topeFps(powerSaveActive.get() ? ONDA_FPS_AHORRO : ONDA_FPS)) return true
+    // Con 2 ms de margen: los frames no caen clavados y, sin él, una pantalla de 60 Hz se
+    // quedaría justo por debajo del intervalo y pintaría a 30.
+    if (acumuladoOndas < 1 / topeFps(powerSaveActive.get() ? ONDA_FPS_AHORRO : ONDA_FPS) - 0.002) return true
     const delta = acumuladoOndas
     acumuladoOndas = 0
     tiempoOndas += delta
