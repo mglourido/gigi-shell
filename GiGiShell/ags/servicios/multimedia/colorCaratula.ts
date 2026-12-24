@@ -196,13 +196,16 @@ function cubosPuntuados(pixbuf: GdkPixbuf.Pixbuf): { r: number; g: number; b: nu
   return puntuados.sort((x, y) => y.score - x.score)
 }
 
-// Elección del color de la barra: es la de la librería `Palette` de Android (muestra «vibrante»),
-// que es la que reproduce lo que elige One UI. Su filtro descarta casi blanco, casi negro y los
+// Elección del color de la barra: la de la librería `Palette` de Android (muestra «vibrante») con
+// 32 muestras y la saturación pesando más que la luminosidad, que es la variante que más acierta
+// lo que elige One UI (29 de 37 canciones; con los valores de fábrica, 26). Su filtro descarta casi blanco, casi negro y los
 // **tonos de piel**: por eso una foto de una persona sobre blanco sale sin color.
-const MAX_MUESTRAS = 16
+const MAX_MUESTRAS = 32
 /** Saturación mínima, y luminosidad [mínima, ideal, máxima] de cada objetivo, por preferencia. */
 const SATURACION_MIN = 0.35
 const OBJETIVOS = [[0.3, 0.5, 0.7], [0.55, 0.74, 1], [0, 0.26, 0.45]]
+/** Parte de la carátula con algo de tinte a partir de la cual no es gris del todo. */
+const TINTE_MIN = 0.05
 
 type Tono = { rgb: RGB; n: number }
 
@@ -213,7 +216,7 @@ function esColorUtil(rgb: RGB): boolean {
 }
 
 /** Corte por mediana: parte siempre la caja de más volumen, hasta `MAX_MUESTRAS`. */
-function muestrasPixbuf(pixbuf: GdkPixbuf.Pixbuf): Tono[] {
+function muestrasPixbuf(pixbuf: GdkPixbuf.Pixbuf): { muestras: Tono[]; tinte: number } {
   const pixels = pixbuf.get_pixels()
   const canales = pixbuf.get_n_channels()
   const fila = pixbuf.get_rowstride()
@@ -231,7 +234,9 @@ function muestrasPixbuf(pixbuf: GdkPixbuf.Pixbuf): Tono[] {
     const rgb: RGB = [(clave >> 10) << 3, ((clave >> 5) & 31) << 3, (clave & 31) << 3]
     if (esColorUtil(rgb)) tonos.push({ rgb, n })
   }
-  if (tonos.length <= MAX_MUESTRAS) return tonos
+  const tenidos = tonos.reduce((suma, { rgb, n }) => (Math.max(...rgb) - Math.min(...rgb) >= 16 ? suma + n : suma), 0)
+  const tinte = tenidos / (pixbuf.get_width() * pixbuf.get_height())
+  if (tonos.length <= MAX_MUESTRAS) return { muestras: tonos, tinte }
 
   const crearCaja = (dentro: Tono[]) => {
     const lados = [0, 1, 2].map((c) => {
@@ -253,16 +258,18 @@ function muestrasPixbuf(pixbuf: GdkPixbuf.Pixbuf): Tono[] {
     for (let suma = 0; corte < dentro.length - 1 && suma < mitad; corte++) suma += dentro[corte].n
     cajas.splice(0, 1, crearCaja(dentro.slice(0, corte)), crearCaja(dentro.slice(corte)))
   }
-  return cajas.map(({ dentro }) => {
+  const muestras = cajas.map(({ dentro }) => {
     const n = dentro.reduce((suma, t) => suma + t.n, 0)
     const media = (c: number) => Math.round(dentro.reduce((suma, t) => suma + t.rgb[c] * t.n, 0) / n)
     return { rgb: [media(0), media(1), media(2)] as RGB, n }
   }).filter((t) => esColorUtil(t.rgb))
+  return { muestras, tinte }
 }
 
-/** El color vivo de la carátula, o un gris puro si no tiene ninguno. */
+/** El color vivo de la carátula. Sin ninguno, un gris: puro (azul marino en la barra) o, si la
+ * carátula tiene algo de tinte, rojizo (rojo en la barra), que es lo que hace One UI con ella. */
 export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): RGB {
-  const muestras = muestrasPixbuf(pixbuf)
+  const { muestras, tinte } = muestrasPixbuf(pixbuf)
   const masComun = Math.max(...muestras.map((t) => t.n))
   for (const [min, ideal, max] of OBJETIVOS) {
     let mejor: RGB | null = null
@@ -270,12 +277,12 @@ export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): RGB {
     for (const { rgb, n } of muestras) {
       const [, s, l] = rgbToHsl(rgb)
       if (s < SATURACION_MIN || l < min || l > max) continue
-      const p = 0.24 * s + 0.52 * (1 - Math.abs(l - ideal)) + 0.24 * (n / masComun)
+      const p = 0.52 * s + 0.24 * (1 - Math.abs(l - ideal)) + 0.24 * (n / masComun)
       if (p > puntos) { puntos = p; mejor = rgb }
     }
     if (mejor) return mejor
   }
-  return [128, 128, 128]
+  return tinte >= TINTE_MIN ? [136, 128, 128] : [128, 128, 128]
 }
 
 /** Hasta `n` colores representativos DISTINTOS de la imagen, el dominante primero.
