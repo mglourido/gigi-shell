@@ -198,12 +198,16 @@ function cubosPuntuados(pixbuf: GdkPixbuf.Pixbuf): { r: number; g: number; b: nu
 
 // Elección del color de la barra: la de la librería `Palette` de Android (muestra «vibrante») con
 // 32 muestras y la saturación pesando más que la luminosidad, que es la variante que más acierta
-// lo que elige One UI (29 de 37 canciones; con los valores de fábrica, 26). Su filtro descarta casi blanco, casi negro y los
+// lo que elige One UI (unas 30 de 38 canciones; con los valores de fábrica, menos). Su filtro descarta casi blanco, casi negro y los
 // **tonos de piel**: por eso una foto de una persona sobre blanco sale sin color.
 const MAX_MUESTRAS = 32
 /** Saturación mínima, y luminosidad [mínima, ideal, máxima] de cada objetivo, por preferencia. */
 const SATURACION_MIN = 0.35
 const OBJETIVOS = [[0.3, 0.5, 0.7], [0.55, 0.74, 1], [0, 0.26, 0.45]]
+/** Parte de la carátula desde la que un tono tiene preferencia. Los menores solo cuentan si no hay
+ * otro: unos píxeles dorados de un mechón (0,07 %) ganaban a todo un cielo rosa, pero en una portada
+ * negra un detalle así de pequeño sí es el color que elige One UI. Subirlo pierde aciertos. */
+const PRESENCIA_MIN = 0.001
 /** Parte de la carátula con algo de tinte a partir de la cual no es gris del todo. */
 const TINTE_MIN = 0.05
 
@@ -271,16 +275,18 @@ function muestrasPixbuf(pixbuf: GdkPixbuf.Pixbuf): { muestras: Tono[]; tinte: nu
 export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): RGB {
   const { muestras, tinte } = muestrasPixbuf(pixbuf)
   const masComun = Math.max(...muestras.map((t) => t.n))
-  for (const [min, ideal, max] of OBJETIVOS) {
-    let mejor: RGB | null = null
-    let puntos = -1
-    for (const { rgb, n } of muestras) {
-      const [, s, l] = rgbToHsl(rgb)
-      if (s < SATURACION_MIN || l < min || l > max) continue
-      const p = 0.52 * s + 0.24 * (1 - Math.abs(l - ideal)) + 0.24 * (n / masComun)
-      if (p > puntos) { puntos = p; mejor = rgb }
+  for (const minimo of [PRESENCIA_MIN * pixbuf.get_width() * pixbuf.get_height(), 0]) {
+    for (const [min, ideal, max] of OBJETIVOS) {
+      let mejor: RGB | null = null
+      let puntos = -1
+      for (const { rgb, n } of muestras) {
+        const [, s, l] = rgbToHsl(rgb)
+        if (n < minimo || s < SATURACION_MIN || l < min || l > max) continue
+        const p = 0.52 * s + 0.24 * (1 - Math.abs(l - ideal)) + 0.24 * (n / masComun)
+        if (p > puntos) { puntos = p; mejor = rgb }
+      }
+      if (mejor) return mejor
     }
-    if (mejor) return mejor
   }
   return tinte >= TINTE_MIN ? [136, 128, 128] : [128, 128, 128]
 }
