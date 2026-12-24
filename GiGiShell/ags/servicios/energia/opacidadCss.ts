@@ -30,7 +30,7 @@ const LAMINAS: readonly (readonly [string, string])[] = [
   ["--lamina-qs", "rgb(8, 8, 12)"],              // Quick Settings
   ["--lamina-np", "rgb(8, 8, 12)"],              // Panel de notificaciones
   ["--lamina-cal", "rgb(8, 8, 12)"],             // Panel de calendario
-  ["--lamina-osd", "rgb(8, 8, 12)"],             // OSD de volumen/brillo
+  ["--lamina-osd", "var(--bg-shell, rgb(8, 8, 12))"], // OSD: sigue el tema por --bg-shell
   ["--lamina-orion", "rgb(8, 8, 12)"],           // Orion
   ["--lamina-popup", "rgb(16, 16, 24)"],         // Popups de aviso
   ["--lamina-grafito", "rgb(24, 24, 32)"],       // Los tres paneles, tema grafito

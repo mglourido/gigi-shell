@@ -1,14 +1,15 @@
-@use 'sass:color';
 @use 'colores' as *;
 @use 'base' as *;
 
 // ── OSD (On Screen Display) ──────────────────────────────────────────────────
-$osd-bg-opaco: rgb(8, 8, 12);
+// Sigue "Color de fondo global" por `--bg-shell`. Es un `var()`: las mezclas van en
+// GTK (`color-mix`), no en Sass (`color.mix`).
+$osd-bg-opaco: var(--bg-shell, #{$bg-bar});
 // Las tarjetas OSD solo miden unos 40 px de alto. Con el 94 % usado por los
 // paneles grandes, el compositor sí aplicaba blur, pero el 6 % visible no daba
 // superficie suficiente para percibirlo. Los controles internos siguen usando
 // la base opaca de arriba para que la mayor transparencia no reste legibilidad.
-$osd-bg: lamina("--lamina-osd", rgba(8, 8, 12, 0.82));
+$osd-bg: lamina("--lamina-osd", color-mix(in srgb, #{$osd-bg-opaco} 82%, transparent));
 
 @keyframes osd-enter {
   from { opacity: 0; transform: translateY(-5px) scale(0.98); }
@@ -85,7 +86,7 @@ window.lagarto-window > box {
       color: $pink;
     }
 
-    .osd-percentage { color: color.mix($pink, $osd-bg-opaco, 86%); }
+    .osd-percentage { color: color-mix(in srgb, #{$pink} 86%, #{$osd-bg-opaco}); }
 
     progressbar.osd-progress progress {
       background: $red;
@@ -122,7 +123,7 @@ progressbar.osd-progress {
   trough {
     min-height: 5px;
     border-radius: $radius-pill;
-    background-color: color.mix(white, $osd-bg-opaco, 9%);
+    background-color: color-mix(in srgb, white 9%, #{$osd-bg-opaco});
   }
 
   progress {
