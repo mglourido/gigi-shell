@@ -68,6 +68,8 @@ export function hslToRgb([h, s, l]: [number, number, number]): [number, number, 
 // siempre exactos. Las ondas también son constantes de cada entrada (de delante a atrás: capas
 // 0, 1, 2 y 4 de `modulos/ajustes-rapidos/componentes/ondasProgreso.ts`; la 0 es la barra).
 type EntradaPaleta = { acento: RGB; media: RGB; clara: RGB; trasera: RGB }
+const ROSA: EntradaPaleta =
+  { acento: [253, 47, 177], media: [223, 43, 188], clara: [255, 173, 235], trasera: [253, 66, 189] }
 const PALETA: EntradaPaleta[] = [
   { acento: [234, 65, 71], media: [250, 48, 30], clara: [255, 148, 153], trasera: [255, 89, 90] },
   { acento: [229, 46, 0], media: [255, 73, 31], clara: [255, 164, 148], trasera: [255, 98, 37] },
@@ -80,7 +82,7 @@ const PALETA: EntradaPaleta[] = [
   { acento: [47, 167, 253], media: [47, 190, 243], clara: [183, 247, 255], trasera: [70, 183, 253] },
   { acento: [47, 74, 253], media: [40, 80, 253], clara: [189, 211, 255], trasera: [83, 105, 253] },
   { acento: [219, 47, 253], media: [193, 57, 238], clara: [255, 175, 255], trasera: [222, 74, 253] },
-  { acento: [253, 47, 177], media: [223, 43, 188], clara: [255, 173, 235], trasera: [253, 66, 189] },
+  ROSA,
 ]
 /** La de las carátulas sin color. */
 const SIN_COLOR: EntradaPaleta =
@@ -89,6 +91,8 @@ const SIN_COLOR: EntradaPaleta =
 function entradaPaleta(semilla: RGB): EntradaPaleta {
   const [h, s] = rgbToHsl(semilla)
   if (s === 0) return SIN_COLOR
+  // El corte entre rosa y rojo no está a medio camino: hasta ~346° One UI pone rosa.
+  if (h > 322 / 360 && h < 348 / 360) return ROSA
   const distancia = (e: EntradaPaleta) => {
     const d = Math.abs(rgbToHsl(e.acento)[0] - h)
     return Math.min(d, 1 - d)
@@ -127,17 +131,14 @@ export function tonosDeAcento(css: string): TonosAcento {
 }
 
 
-// Extrae el color "semilla" de la carátula igual que hace la máquina monet de
-// One UI 8 (Material Color Utilities → Score): puntúa por CROMA + población, sin
-// sesgo de luminancia. El código viejo penalizaba/premiaba por luminancia
-// ("darkFit") y calidez ("warmBias"), lo que a veces elegía un color distinto al
-// de Samsung → de ahí las inversiones "aquí oscuro / allí claro".
+// Colores de la carátula para la PALETA del aura (`paletaPixbuf`). El color de la barra no sale
+// de aquí, ver `dominantPixbufColor`.
 type CuboColor = { r: number; g: number; b: number; chroma: number; count: number }
 
 /** Cubos de color de la imagen (muestreada), de mayor a menor puntuación Material:
  * proporción·0.7 + (croma-48)·peso. El croma manda, pero un color muy poblado y algo
  * menos saturado puede ganar (como en monet). A igualdad gana el primero encontrado. */
-function cubosPuntuados(pixbuf: GdkPixbuf.Pixbuf): { r: number; g: number; b: number; score: number }[] {
+function cubosPuntuados(pixbuf: GdkPixbuf.Pixbuf): { r: number; g: number; b: number }[] {
   const pixels = pixbuf.get_pixels()
   const width = pixbuf.get_width()
   const height = pixbuf.get_height()
@@ -195,15 +196,86 @@ function cubosPuntuados(pixbuf: GdkPixbuf.Pixbuf): { r: number; g: number; b: nu
   return puntuados.sort((x, y) => y.score - x.score)
 }
 
-/** Por debajo, el color es un detalle (la piel en una foto sobre blanco) y One UI da la carátula
- * por gris. Con este mínimo se acierta su color exacto en 25 de 35 canciones, y 5 más caen en un
- * tono vecino; sumar los cubos por tono en vez de coger el mejor acertaba menos (23 como mucho). */
-const PUNTOS_MIN_COLOR = 5
+// Elección del color de la barra: es la de la librería `Palette` de Android (muestra «vibrante»),
+// que es la que reproduce lo que elige One UI. Su filtro descarta casi blanco, casi negro y los
+// **tonos de piel**: por eso una foto de una persona sobre blanco sale sin color.
+const MAX_MUESTRAS = 16
+/** Saturación mínima, y luminosidad [mínima, ideal, máxima] de cada objetivo, por preferencia. */
+const SATURACION_MIN = 0.35
+const OBJETIVOS = [[0.3, 0.5, 0.7], [0.55, 0.74, 1], [0, 0.26, 0.45]]
 
-/** El color dominante, o un gris puro si la carátula no tiene ninguno. */
-export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): [number, number, number] {
-  const mejor = cubosPuntuados(pixbuf)[0]
-  return mejor && mejor.score >= PUNTOS_MIN_COLOR ? [mejor.r, mejor.g, mejor.b] : [128, 128, 128]
+type Tono = { rgb: RGB; n: number }
+
+function esColorUtil(rgb: RGB): boolean {
+  const [h, s, l] = rgbToHsl(rgb)
+  const piel = h >= 10 / 360 && h <= 37 / 360 && s <= 0.82
+  return l > 0.05 && l < 0.95 && !piel
+}
+
+/** Corte por mediana: parte siempre la caja de más volumen, hasta `MAX_MUESTRAS`. */
+function muestrasPixbuf(pixbuf: GdkPixbuf.Pixbuf): Tono[] {
+  const pixels = pixbuf.get_pixels()
+  const canales = pixbuf.get_n_channels()
+  const fila = pixbuf.get_rowstride()
+  // 5 bits por canal, como `Palette`.
+  const cuenta = new Map<number, number>()
+  for (let y = 0; y < pixbuf.get_height(); y++) {
+    for (let x = 0; x < pixbuf.get_width(); x++) {
+      const i = y * fila + x * canales
+      const clave = ((pixels[i] >> 3) << 10) | ((pixels[i + 1] >> 3) << 5) | (pixels[i + 2] >> 3)
+      cuenta.set(clave, (cuenta.get(clave) ?? 0) + 1)
+    }
+  }
+  const tonos: Tono[] = []
+  for (const [clave, n] of cuenta) {
+    const rgb: RGB = [(clave >> 10) << 3, ((clave >> 5) & 31) << 3, (clave & 31) << 3]
+    if (esColorUtil(rgb)) tonos.push({ rgb, n })
+  }
+  if (tonos.length <= MAX_MUESTRAS) return tonos
+
+  const crearCaja = (dentro: Tono[]) => {
+    const lados = [0, 1, 2].map((c) => {
+      let min = 255, max = 0
+      for (const t of dentro) { min = Math.min(min, t.rgb[c]); max = Math.max(max, t.rgb[c]) }
+      return (max - min) / 8 + 1
+    })
+    return { dentro, lados, volumen: lados[0] * lados[1] * lados[2] }
+  }
+  const cajas = [crearCaja(tonos)]
+  while (cajas.length < MAX_MUESTRAS) {
+    cajas.sort((a, b) => b.volumen - a.volumen)
+    const { dentro, lados } = cajas[0]
+    if (dentro.length < 2) break
+    const eje = lados.indexOf(Math.max(...lados))
+    dentro.sort((a, b) => a.rgb[eje] - b.rgb[eje])
+    const mitad = dentro.reduce((suma, t) => suma + t.n, 0) / 2
+    let corte = 0
+    for (let suma = 0; corte < dentro.length - 1 && suma < mitad; corte++) suma += dentro[corte].n
+    cajas.splice(0, 1, crearCaja(dentro.slice(0, corte)), crearCaja(dentro.slice(corte)))
+  }
+  return cajas.map(({ dentro }) => {
+    const n = dentro.reduce((suma, t) => suma + t.n, 0)
+    const media = (c: number) => Math.round(dentro.reduce((suma, t) => suma + t.rgb[c] * t.n, 0) / n)
+    return { rgb: [media(0), media(1), media(2)] as RGB, n }
+  }).filter((t) => esColorUtil(t.rgb))
+}
+
+/** El color vivo de la carátula, o un gris puro si no tiene ninguno. */
+export function dominantPixbufColor(pixbuf: GdkPixbuf.Pixbuf): RGB {
+  const muestras = muestrasPixbuf(pixbuf)
+  const masComun = Math.max(...muestras.map((t) => t.n))
+  for (const [min, ideal, max] of OBJETIVOS) {
+    let mejor: RGB | null = null
+    let puntos = -1
+    for (const { rgb, n } of muestras) {
+      const [, s, l] = rgbToHsl(rgb)
+      if (s < SATURACION_MIN || l < min || l > max) continue
+      const p = 0.24 * s + 0.52 * (1 - Math.abs(l - ideal)) + 0.24 * (n / masComun)
+      if (p > puntos) { puntos = p; mejor = rgb }
+    }
+    if (mejor) return mejor
+  }
+  return [128, 128, 128]
 }
 
 /** Hasta `n` colores representativos DISTINTOS de la imagen, el dominante primero.
@@ -232,11 +304,9 @@ export function paletaPixbuf(pixbuf: GdkPixbuf.Pixbuf, n: number): RGB[] {
 const semillaPorRuta = new Map<string, string>()
 const MAX_SEMILLAS = 32
 
-// Lado de la lectura reducida para sacar color: el muestreo es una cuadrícula de ~28×28,
-// así que 160 px sobran. Medido con tres carátulas de Spotify (640×640): la semilla
-// cambia ΔE76 ≤ 0,7 frente a leer la imagen entera (imperceptible) y el pixbuf pasa de
-// 1,2 MB a 77 KB. No ahorra tiempo (gdk-pixbuf decodifica entera y luego escala, ~1 ms
-// más); lo que se ahorra es RAM, que en GJS no se libera hasta que pasa el GC.
+// Lado de la lectura reducida para sacar color: 160 px sobran (`Palette` trabaja con 112) y el
+// pixbuf pasa de 1,2 MB a 77 KB. No ahorra tiempo (gdk-pixbuf decodifica entera y luego escala);
+// lo que se ahorra es RAM, que en GJS no se libera hasta que pasa el GC.
 const LADO_MUESTREO = 160
 
 function leerParaMuestrear(ruta: string): GdkPixbuf.Pixbuf {
