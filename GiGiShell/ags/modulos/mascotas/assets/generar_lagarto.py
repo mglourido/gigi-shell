@@ -106,23 +106,25 @@ def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,baj
 
 def suave(t): return t*t*(3-2*t)
 def cola(v,ms,**k): return (frame(cola=v,**k),ms)
-def colgar(vaiven,brazos,**k): return frame(ang=90+vaiven,brazos=brazos,**k)
+# Colgado el cuerpo no se balancea: girarlo unos grados lo redondea entero de nuevo
+# en cada fotograma. El movimiento lo ponen los brazos y los ojos.
+def colgar(brazos,**k): return frame(ang=90,brazos=brazos,**k)
 
 A={}
 A['andar']=[(frame(fase=i/8,onda=i/8,ojo=(1,0)),150) for i in range(8)]
-A['quieto']=[(frame(ojo=(1,0)),1300),(frame(ojo=(0,1)),700),(frame(ojo=(-1,0)),900),(frame(parpado=1),130),(frame(),600),(frame(ojo=(1,-1),cabeza=-.8),700)]
+A['quieto']=[(frame(ojo=(1,0)),1300),(frame(ojo=(0,1)),700),(frame(ojo=(-1,0)),900),(frame(parpado=1),130),(frame(),600),(frame(ojo=(1,-1),cabeza=-1),700)]
 # Estiramiento completo, recogida y medio tirón rápido.
 A['cola']=[cola(0,500)]+[cola(suave(i/7),85) for i in range(1,8)]+[cola(1,140,onda=i/6) for i in range(1,6)]+[cola(1-suave(i/6),80) for i in range(1,7)]+[cola(0,350),cola(.3,50),cola(.6,180),cola(.35,60),cola(.1,60),cola(0,800)]
 # Apunta, dispara la lengua y mastica lo que no ha cazado.
-A['lengua']=[(frame(ojo=(1,0)),500),(frame(ojo=(1,1),cabeza=.6),450),(frame(ojo=(1,0),boca=.8),260)]+[(frame(lengua=v,ojo=(1,0),boca=1),ms) for v,ms in((.4,35),(1,110),(.7,45),(.3,45))]+[(frame(boca=b,parpado=p),ms) for b,p,ms in((1,0,120),(0,0,120),(1,0,120),(0,1,160),(0,0,700))]
-A['bajar']=[(frame(ang=a,brazos=b,ojo=(1,0)),ms) for a,b,ms in((18,(-50,-60),110),(48,(-10,-30),90),(80,(20,0),80),(100,(60,40),110),(86,(50,40),110))]
+A['lengua']=[(frame(ojo=(1,0)),500),(frame(ojo=(1,1),cabeza=1),450),(frame(ojo=(1,0),boca=.8),260)]+[(frame(lengua=v,ojo=(1,0),boca=1),ms) for v,ms in((.4,35),(1,110),(.7,45),(.3,45))]+[(frame(boca=b,parpado=p),ms) for b,p,ms in((1,0,120),(0,0,120),(1,0,120),(0,1,160),(0,0,700))]
+A['bajar']=[(frame(ang=a,brazos=b,ojo=(1,0)),ms) for a,b,ms in((18,(-50,-60),110),(48,(-10,-30),90),(80,(20,0),80),(100,(60,40),110),(90,(50,40),110))]
 A['subir']=[(im,ms) for im,ms in reversed(A['bajar'][:3])]
-A['manotea']=[(colgar(3*math.sin(i*math.pi/4),(25+50*math.sin(i*math.pi/2),25-50*math.sin(i*math.pi/2+.6)),ojo=((1,0) if i%4<2 else (-1,0)),boca=.8),85) for i in range(8)]
-A['colgado']=[(colgar(3*math.sin(i*math.pi/4),(66,52),parpado=int(i==5)),260) for i in range(8)]
+A['manotea']=[(colgar((25+50*math.sin(i*math.pi/2),25-50*math.sin(i*math.pi/2+.6)),ojo=((1,0) if i%4<2 else (-1,0)),boca=.8),85) for i in range(8)]
+A['colgado']=[(colgar((62+9*math.sin(i*math.pi/4),50+9*math.sin(i*math.pi/4-.8)),parpado=int(i==5)),260) for i in range(8)]
 # `bajo` separa el cuerpo dos celdas justas: con decimales cambia la silueta.
 A['arrastrado']=[(frame(aire=i/6,bajo=-2/5.2,cola=.22+.1*math.sin(i*math.pi/3),ojo=((1,0) if i%6<3 else (-1,0)),boca=.8),80) for i in range(6)]
 A['agacharse']=[(frame(bajo=.5),160)]
-A['duerme']=[(frame(bajo=1,parpado=1,cabeza=v),900) for v in(-1.2,-1.8)]
+A['duerme']=[(frame(bajo=1,parpado=1,cabeza=v),900) for v in(-1,-2)]
 
 if __name__=='__main__':
     destino=os.path.dirname(os.path.abspath(__file__))
