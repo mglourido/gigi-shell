@@ -197,7 +197,9 @@ function atender(tipo: TipoMezcla, stream: any) {
   vistos.add(stream.id)
 
   const clave = clavePreset(tipo, nombreDeProps(propsDeStream(stream)))
-  const preset = audioPresets.get()[clave]
+  // Siempre el preset VIGENTE: si el usuario lo mueve durante la gracia, se impone lo nuevo y no
+  // lo que había al aparecer el stream (podía subirle el volumen que acababa de bajar).
+  const actual = () => audioPresets.get()[clave]
 
   // NO se escribe aquí (issue #322): un stream recién aparecido aún no acepta escrituras
   // (ver `aplicarAlInicializar`). Con `volume = 0` la escritura es un no-op con aviso de
@@ -213,10 +215,10 @@ function atender(tipo: TipoMezcla, stream: any) {
   // Pasada la gracia el manejador NO se suelta: cambia de oficio. Deja de corregir —bajar el
   // volumen desde la propia app tiene que funcionar— y pasa a ANOTAR, que es lo que impide
   // que el preset se quede rancio y vuelva a imponer el valor viejo en el arranque siguiente.
-  let enGracia = preset !== undefined
+  let enGracia = actual() !== undefined
   const vigilado: Vigilado = { manejador: 0, cancelar: null }
   if (enGracia) {
-    vigilado.cancelar = aplicarAlInicializar(stream, () => preset, {
+    vigilado.cancelar = aplicarAlInicializar(stream, actual, {
       alTerminar: () => { vigilado.cancelar = null },
     })
   }
@@ -226,8 +228,9 @@ function atender(tipo: TipoMezcla, stream: any) {
     if (vigilado.cancelar !== null) return
     // Tolerancia de 1 punto: la curva cúbica de PipeWire no devuelve el valor exacto que
     // se escribió (medido: 0.20 → 0.2000000031). Sin ella esto se re-dispararía a sí mismo.
-    if (Math.abs(stream.volume - preset!) <= 0.01) return
-    fijarVolumenEndpoint(stream, preset!)
+    const preset = actual()
+    if (preset === undefined || Math.abs(stream.volume - preset) <= 0.01) return
+    fijarVolumenEndpoint(stream, preset)
   })
   vigilados[tipo].set(stream.id, vigilado)
   if (enGracia) {

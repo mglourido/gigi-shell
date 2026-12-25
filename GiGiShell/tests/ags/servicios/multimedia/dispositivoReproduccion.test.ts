@@ -57,3 +57,15 @@ test("parseo de /me/player", () => {
     { nombre: "Pixel", tipo: "Smartphone" },
   )
 })
+
+test("una respuesta de /me/player sin aparato o con campos raros no revienta", () => {
+  for (const cuerpo of ["{}", '{"device":null}', '{"device":{"name":3}}', "[]", "null"]) {
+    assert.equal(parsearDispositivoConnect(cuerpo), null, cuerpo)
+  }
+  assert.deepEqual(parsearDispositivoConnect('{"device":{"name":"Salón"}}'), { nombre: "Salón", tipo: "" })
+})
+
+test("un aparato externo sin nombre se describe por su tipo", () => {
+  const d = resolverDispositivo({ ...base, esSpotify: true, connect: { nombre: " ", tipo: "TV" } })
+  assert.equal(d?.nombre, "Televisión")
+})

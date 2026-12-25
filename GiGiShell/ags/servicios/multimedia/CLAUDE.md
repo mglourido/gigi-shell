@@ -55,3 +55,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   - `connectSpotify` solo se republica si cambia el nombre o el tipo: cada respuesta trae un objeto nuevo y rehacía la tarjeta de Orion para nada.
 
   **Los nombres de la lista.** `endpointLabel` se quedaba **solo** con `device.profile.description` para que el `ellipsize` no recortara la parte única de una `description` larga; el remedio salió peor que la enfermedad. Las filas pasaron a llamarse "Estéreo analógico", "Estéreo digital (HDMI)" y "Mono" —sin una palabra sobre **qué aparato** es— y dos filas distintas (los cascos USB y la entrada de la placa) se leían **exactamente igual**, mientras Discord y pavucontrol enseñaban "SIMGOT EW300 DSP Estéreo analógico". Hoy son **dos líneas**: arriba el aparato (`node.nick`, que en el HDMI trae además el modelo del monitor leído del EDID —"XG27AQDMES", bastante más útil que "GA106 High Definition Audio Controller"—; si falta, se le quita a la `description` el sufijo del perfil, que es literalmente cómo la construye WirePlumber) y abajo el perfil, en `.qs-audio-sub`. La segunda línea se omite si repetiría la primera.
+
+  **Toda captura consultada a `pactl` acaba con veredicto** (`completarOrigenes`; sin respuesta, `microfono`).
+  Si queda sin clasificar, `pactl` se relanza sin fin y el aviso de micrófono no llega a encenderse, sin
+  ningún error visible.

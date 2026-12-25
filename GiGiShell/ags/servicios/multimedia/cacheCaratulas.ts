@@ -88,13 +88,14 @@ export function resolverCaratulaRemota(url: string): Promise<string> {
   programarLimpiezaCacheCaratulas()
   const ruta = `${DIRECTORIO_CACHE_AGS}/${nombreCache(url)}`
 
+  // Antes que el disco: mientras `curl` escribe, el fichero ya existe pero está a medias.
+  const pendiente = descargasPendientes.get(url)
+  if (pendiente) return pendiente
+
   if (GLib.file_test(ruta, GLib.FileTest.IS_REGULAR)) {
     limitarCache(DIRECTORIO_CACHE_AGS, ruta)
     return Promise.resolve(ruta)
   }
-
-  const pendiente = descargasPendientes.get(url)
-  if (pendiente) return pendiente
 
   try { GLib.mkdir_with_parents(DIRECTORIO_CACHE_AGS, 0o700) } catch (_) {}
 

@@ -20,16 +20,17 @@
 // El rebote de 120 ms funde además la ráfaga de señales que WirePlumber emite
 // por una sola app que abre el micro.
 //
-// **Fail-open hacia "avisa de más".** Sin `pactl`, con un JSON que no parsea o
-// con la consulta fallando, el mapa se queda como esté: lo desconocido cuenta y
-// el indicador se comporta como antes de todo esto (más la lista manual). El
-// modo de fallo nunca puede ser un micrófono abierto sin aviso.
+// **Fail-open hacia "avisa de más".** Sin `pactl` todo lo desconocido cuenta. Si
+// la consulta falla, el JSON no parsea o una captura no aparece en la respuesta,
+// esas capturas quedan como micrófono (`completarOrigenes`): no se vuelven a
+// preguntar y el indicador se enciende. El modo de fallo nunca puede ser un
+// micrófono abierto sin aviso.
 
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import {
-  capturasSinClasificar, clasificarCapturas, mismosOrigenes,
+  capturasSinClasificar, clasificarCapturas, completarOrigenes, mismosOrigenes,
   type CapturaAudio, type OrigenCaptura,
 } from "./capturasMicrofono"
 
@@ -53,12 +54,17 @@ const REBOTE_MS = 120
 
 let reboteId: number | null = null
 let enVuelo = false
+/** Seriales vivos en la última petición: por ellos pregunta la siguiente consulta. */
+let vivas: number[] = []
 
-async function clasificar(): Promise<void> {
+async function clasificar(): Promise<Map<number, OrigenCaptura>> {
   // stderr trae "Invalid ASCII character" con descripciones acentuadas (medido
   // en este equipo) y no impide nada: el JSON sale entero por stdout.
   const json = await execAsync(["pactl", "-f", "json", "list", "source-outputs"])
-  const nuevos = clasificarCapturas(json)
+  return clasificarCapturas(json)
+}
+
+function publicar(nuevos: Map<number, OrigenCaptura>): void {
   // Publicar un Map nuevo idéntico despertaría a todos los suscriptores para
   // nada — y como despertarles los hace re-sincronizar, sería un bucle.
   if (!mismosOrigenes(nuevos, origenCapturas.get())) setOrigenCapturas(nuevos)
@@ -66,11 +72,14 @@ async function clasificar(): Promise<void> {
 
 function lanzar(): void {
   enVuelo = true
+  const pedidos = vivas
   clasificar()
     .catch((error) => {
       // Fail-open: se conserva lo último bueno y se avisa una vez.
       console.error("[origenCapturas] no se pudo clasificar con pactl:", error)
+      return origenCapturas.get()
     })
+    .then((origenes) => publicar(completarOrigenes(origenes, pedidos)))
     .finally(() => {
       enVuelo = false
       setClasificacionPendiente(false)
@@ -85,6 +94,7 @@ function lanzar(): void {
 export function sincronizarOrigenes(capturas: CapturaAudio[] | null): void {
   if (!clasificacionDisponible) return
   if (capturasSinClasificar(capturas, origenCapturas.get()).length === 0) return
+  vivas = (capturas ?? []).map((c) => c.serial)
   setClasificacionPendiente(true)
   if (enVuelo || reboteId !== null) return
   reboteId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, REBOTE_MS, () => {

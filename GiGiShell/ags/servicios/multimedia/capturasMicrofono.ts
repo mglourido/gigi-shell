@@ -168,6 +168,21 @@ export function capturasSinClasificar(
   return (recorders ?? []).filter((c) => !origenes.has(c.serial) && !ignoradaSiempre(c))
 }
 
+/**
+ * Veredictos tras haber preguntado por los seriales `pedidos`: lo que no venga en la respuesta (o
+ * todo, si la consulta falló) queda como micrófono. Si siguiera «sin clasificar», cada
+ * sincronización lanzaría otro `pactl` sin fin y, con una consulta siempre pendiente, el aviso de
+ * micrófono no llegaría a encenderse.
+ */
+export function completarOrigenes(
+  origenes: Map<number, OrigenCaptura>,
+  pedidos: number[],
+): Map<number, OrigenCaptura> {
+  const completos = new Map(origenes)
+  for (const serial of pedidos) if (!completos.has(serial)) completos.set(serial, "microfono")
+  return completos
+}
+
 /** ¿Dos clasificaciones dicen lo mismo? Evita publicar un mapa nuevo idéntico. */
 export function mismosOrigenes(
   a: Map<number, OrigenCaptura>,

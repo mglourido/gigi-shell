@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  anfitrionEnLinaje, candidatosApp, candidatosPresentacion, claveApp, motorEmbebido, nombreCrudoApp,
+  anfitrionEnLinaje, candidatosApp, candidatosPresentacion, claveApp, motorEmbebido, nombreCasaConJuego, nombreCrudoApp,
+  pidDeProps,
 } from "../../../../ags/servicios/multimedia/identidadApps.ts"
 
 // Props reales del stream de Steam (pw-dump, nodo Stream/Output/Audio de steamwebhelper).
@@ -57,4 +58,16 @@ test("el anfitrión es el primer antepasado con otro binario, y no se sube más"
   assert.equal(anfitrionEnLinaje("steamwebhelper", ["steamwebhelper", "steamwebhelper"]), null)
   // Un hueco (proceso ilegible) corta: no se salta a lo que haya detrás.
   assert.equal(anfitrionEnLinaje("steamwebhelper", ["steamwebhelper", null, "steam"]), null)
+})
+
+test("el PID del stream llega como número o como cadena; lo demás no vale", () => {
+  assert.equal(pidDeProps({ "application.process.id": "421" }), 421)
+  assert.equal(pidDeProps({ "application.process.id": 421 }), 421)
+  for (const id of ["", "x", 0, -1, undefined]) assert.equal(pidDeProps({ "application.process.id": id }), null)
+})
+
+test("un juego se reconoce por el principio de su nombre, con un mínimo de letras", () => {
+  assert.equal(nombreCasaConJuego("Hollow Knight", [null, "hollow_knight.x86_64"]), true)
+  assert.equal(nombreCasaConJuego("ark", ["ARK: Survival"]), false)
+  assert.equal(nombreCasaConJuego("Firefox", ["Hollow Knight", ""]), false)
 })
