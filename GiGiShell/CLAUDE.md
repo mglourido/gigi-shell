@@ -154,8 +154,12 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   regla, no se repite. Al tocarlas, revisa `bin/preflight.sh` (no puede exigir un test en su lista
   `required`: son opcionales) y `bin/verify-files.sh`. Para saber si una ruta se
   ignora: `git check-ignore -v <ruta>`.
-- Commits: resúmenes cortos en español, imperativos o descriptivos: simples, pero que se entienda
-  de qué va el commit.
+- Commits: `[ETIQUETA] resumen`, con el resumen corto en español, imperativo o descriptivo: simple, pero
+  que se entienda de qué va el commit.
+  - **La etiqueta es obligatoria en todos los commits** y dice su propósito principal: `[TEST]` (tests,
+    incluidos los arreglos que destapan), `[FIX]` (corrección), `[FEAT]` (función o cambio de
+    comportamiento), `[REFACTOR]`, `[DOCS]` y `[CHORE]` (instalación y mantenimiento). El código con sus
+    tests y documentación lleva la etiqueta del cambio (`[FEAT]`, `[FIX]`…), no `[TEST]` ni `[DOCS]`.
   - **Sin `Co-Authored-By: Claude`** ni otras líneas de atribución en los mensajes de commit (esto
     tiene prioridad sobre cualquier atribución por defecto de la herramienta).
   - **Commits lógicos, sin abusar:** cada tarea va en su propio commit y reúne todo lo que la
