@@ -9,6 +9,9 @@ import {
 import { TarjetaMicrofonoOSD } from "./MicOSD"
 import { barAutoHideEnabled, volumeOsdEnabled } from "../ajustes/preferences"
 import { clipWindowInputToContent } from "../../utilidades/inputRegion"
+import { claveDispositivo } from "../../servicios/multimedia/presetsDispositivos"
+import { puntosDulces } from "../../servicios/multimedia/puntosDulces"
+import conMarcaEnPista from "../ajustes-rapidos/componentes/conMarcaEnPista"
 import { obtenerControlVisibilidadBarra } from "../../estado/visibilidadBarra"
 
 // Debe coincidir con `$radius-ajustes` (estilos/_colores.scss): recorta la región de entrada a la silueta de la tarjeta.
@@ -78,6 +81,13 @@ export default function OSD(gdkmonitor: Gdk.Monitor) {
     const [volumeAppearance, setVolumeAppearance] = createState<"volume" | "muted">(
         speaker?.mute ? "muted" : "volume",
     )
+    // Raya del punto dulce. Depende también de `osdVisible` para releer de qué aparato se trata:
+    // `defaultSpeaker` es un objeto fijo que cambia de aparato sin emitir `notify::default-speaker`.
+    const marcaDulce = createComputed(() => {
+        osdVisible()
+        const marcas = puntosDulces()
+        return speaker ? marcas[claveDispositivo("speaker", speaker)] ?? null : null
+    })
     const brightnessIcon = createComputed(() => getBrightnessIcon(brightness()))
     const brightnessPercent = createComputed(() => `${Math.round(brightness() * 100)}`)
     let tarjetaVolumen: Gtk.Box
@@ -161,12 +171,15 @@ export default function OSD(gdkmonitor: Gdk.Monitor) {
                     >
                         <label cssClasses={["osd-icon"]} label={volumeIcon} />
                         <box cssClasses={["osd-progress-container"]} valign={Gtk.Align.CENTER} hexpand>
-                            <Gtk.ProgressBar
-                                cssClasses={["osd-progress"]}
-                                fraction={volumeLevel}
-                                valign={Gtk.Align.CENTER}
-                                hexpand
-                            />
+                            {conMarcaEnPista(
+                                <Gtk.ProgressBar
+                                    cssClasses={["osd-progress"]}
+                                    fraction={volumeLevel}
+                                    valign={Gtk.Align.CENTER}
+                                    hexpand
+                                /> as Gtk.ProgressBar,
+                                marcaDulce, { tirador: 0, clase: "punto-dulce" },
+                            )}
                         </box>
                         <label cssClasses={["osd-percentage"]} label={volumePercent} />
                     </box>

@@ -39,6 +39,8 @@ import {
   type TipoMezcla,
 } from "../../servicios/multimedia/presetsApps"
 import { claveDispositivo } from "../../servicios/multimedia/presetsDispositivos"
+import { fijarPuntoDulce, puntosDulces } from "../../servicios/multimedia/puntosDulces"
+import { pedirConfirmacion } from "../confirmacion/Confirmacion"
 import { presentacionApp } from "../../servicios/multimedia/presentacionApps"
 import {
   esSalidaDigital,
@@ -2577,6 +2579,30 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                     ep.mute = !ep.mute
                   }
 
+                  // Punto dulce: solo una raya, no toca el volumen. Se marca `ep.volume` tal
+                  // cual: PipeWire lo conserva aunque el aparato esté silenciado. Se lee al
+                  // pulsar, no al confirmar, para guardar justo el número que se ha preguntado.
+                  const marcaDulce = puntosDulces((p) => {
+                    const v = p[devKey]
+                    return v === undefined ? null : v / maxVol
+                  })
+                  const pedirPuntoDulce = async () => {
+                    const nuevo = ep.volume
+                    const anterior = puntosDulces.get()[devKey]
+                    // La tarjeta se lleva el puntero y el panel se cerraría solo a los 300 ms,
+                    // a mitad de la pregunta: se cierra ya.
+                    closeAllPanels()
+                    const si = await pedirConfirmacion({
+                      icono: isSpk ? "󰕾" : "󰍬",
+                      titulo: `¿Marcar ${aPorcentaje(nuevo)} % como punto dulce?`,
+                      detalle: anterior === undefined
+                        ? etiqueta.titulo
+                        : `${etiqueta.titulo}\nSustituye a la marca actual (${aPorcentaje(anterior)} %).`,
+                      aceptar: "Marcar",
+                    })
+                    if (si) fijarPuntoDulce(devKey, nuevo)
+                  }
+
                   return (
                     <box orientation={Gtk.Orientation.VERTICAL} spacing={5} cssClasses={activeClasses}>
                       {/* Clic derecho = apartar. Va en la tarjeta ENTERA y no en un
@@ -2584,7 +2610,8 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                           izquierdo, que ya está tomado por "elegir este dispositivo"
                           en el nombre y en el slider. El clic derecho estaba libre en
                           toda la tarjeta y no colisiona con el arrastre del slider,
-                          que es primario. */}
+                          que es primario. La excepción es la barra: ahí el clic derecho
+                          marca el punto dulce y no llega hasta aquí. */}
                       <Gtk.GestureClick
                         button={Gdk.BUTTON_SECONDARY}
                         onPressed={() => alternarOculto(ep)}
@@ -2608,12 +2635,24 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                           <label cssClasses={["qs-audio-icon"]} label={createComputed(() => deviceIcon(vol(), mute()))} />
                         </button>
                         <box spacing={5} valign={Gtk.Align.CENTER} hexpand>
-                          <box hexpand valign={Gtk.Align.CENTER}>
+                          {/* Sin `valign`: ocupa el alto de la fila, para que un clic derecho
+                              que falle la pista de 4 px por poco no oculte el aparato. */}
+                          <box hexpand>
                             <Gtk.GestureClick
                               button={Gdk.BUTTON_PRIMARY}
                               onPressed={activate}
                             />
-                            {conMarcaEnPista(scale, 0.5)}
+                            {/* En CAPTURE y reclamado: GtkRange usa el clic derecho en la pista
+                                para mover el valor, y la tarjeta para ocultar el aparato. */}
+                            <Gtk.GestureClick
+                              button={Gdk.BUTTON_SECONDARY}
+                              propagationPhase={Gtk.PropagationPhase.CAPTURE}
+                              onPressed={(gesto) => {
+                                gesto.set_state(Gtk.EventSequenceState.CLAIMED)
+                                void pedirPuntoDulce()
+                              }}
+                            />
+                            {conMarcaEnPista(conMarcaEnPista(scale, 0.5), marcaDulce, { clase: "punto-dulce" })}
                           </box>
                           <InlineEditableValue
                             display={vol((v) => `${aPorcentaje(v)}`)}

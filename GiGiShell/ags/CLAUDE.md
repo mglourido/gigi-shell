@@ -211,7 +211,7 @@ Tres piezas pequeñas se quedan aquí:
 
 ## User-editable config
 
-Runtime JSON lives **outside the repo** in `~/.config/gigishell/` (`notifications.json`, `display.json`, `audioPresets.json`, `system_state.json`, `preferences.json`, `security.json`, `runtime-state.json`, `notif-*.json`, `calendario.json`, `reloj.json`, …)
+Runtime JSON lives **outside the repo** in `~/.config/gigishell/` (`notifications.json`, `display.json`, `audioPresets.json`, `puntosDulces.json`, `system_state.json`, `preferences.json`, `security.json`, `runtime-state.json`, `notif-*.json`, `calendario.json`, `reloj.json`, …)
 
 Los tres `notif-*` no son intercambiables y conviene no confundirlos: **`notif-rules.json`** son las reglas que escribe el usuario para las apps (`userRules` + `builtinOverrides`); **`notif-sistema.json`** es la configuración por aviso del sistema (`{version, eventos: {id: efectos}}`, ver `modulos/notificaciones/CLAUDE.md`); **`notif-history.json`** es el índice de "Detectadas". Solo el segundo está pensado para editarse a mano con comodidad.
 

@@ -38,6 +38,7 @@ GiGiShell
 │   ├── Temporizador
 │   └── Cronómetro
 ├── OSD de volumen, brillo y micrófono
+├── Punto dulce por altavoz y micrófono: marca del volumen óptimo (clic derecho en su barra)
 ├── Menú de energía + cuenta atrás
 ├── Vista de escritorios (SUPER+Tab)
 ├── Fondos

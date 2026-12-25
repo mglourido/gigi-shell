@@ -1169,8 +1169,13 @@ scale.qs-slider {
   &.temperature highlight { background: transparent; }
 }
 
-// Raya de `conMarcaEnPista`: su color (blanco) lo toma de aquí; la dibuja el propio widget.
-.marca-pista { color: #fff; }
+// Raya de `conMarcaEnPista`: su color lo toma de aquí; la dibuja el propio widget. La verde es el
+// punto dulce del aparato (`servicios/multimedia/puntosDulces.ts`), también en el OSD.
+.marca-pista {
+  color: rgba(255, 255, 255, 0.6);
+
+  &.punto-dulce { color: $green; }
+}
 
 // ── Interruptor compartido ─────────────────────────────────────────────────────
 button.qs-toggle {

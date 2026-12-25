@@ -1,9 +1,12 @@
 import { Gtk } from "ags/gtk4"
-import { createState } from "ags"
+import { createComputed, createState } from "ags"
 import AstalWp from "gi://AstalWp"
 import { micOsdVisible, setMicOsdVisible } from "../../estado/shell"
 import { micOsdEnabled } from "../ajustes/preferences"
 import { fraccionMostradaMic, porcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
+import { claveDispositivo } from "../../servicios/multimedia/presetsDispositivos"
+import { puntosDulces } from "../../servicios/multimedia/puntosDulces"
+import conMarcaEnPista from "../ajustes-rapidos/componentes/conMarcaEnPista"
 
 let micOsdTimeout: number | null = null
 let micOsdReady = false
@@ -62,6 +65,14 @@ export function TarjetaMicrofonoOSD({
     const [percent, setPercent] = createState(microphone ? `${porcentajeMic(microphone.volume)}` : "—")
     const [muted, setMuted] = createState(microphone?.mute ?? true)
 
+    // Raya del punto dulce; `micOsdVisible` está por lo mismo que en `OSD.tsx`.
+    const marcaDulce = createComputed(() => {
+        micOsdVisible()
+        const marcas = puntosDulces()
+        const marca = microphone ? marcas[claveDispositivo("mic", microphone)] : undefined
+        return marca === undefined ? null : micFraction(marca)
+    })
+
     const updateVars = () => {
         if (!microphone) {
             setIcon("󰍭")
@@ -113,12 +124,15 @@ export function TarjetaMicrofonoOSD({
         >
             <label cssClasses={["osd-icon"]} label={icon} />
             <box cssClasses={["osd-progress-container"]} valign={Gtk.Align.CENTER} hexpand>
-                <Gtk.ProgressBar
-                    cssClasses={["osd-progress"]}
-                    fraction={vol}
-                    valign={Gtk.Align.CENTER}
-                    hexpand
-                />
+                {conMarcaEnPista(
+                    <Gtk.ProgressBar
+                        cssClasses={["osd-progress"]}
+                        fraction={vol}
+                        valign={Gtk.Align.CENTER}
+                        hexpand
+                    /> as Gtk.ProgressBar,
+                    marcaDulce, { tirador: 0, clase: "punto-dulce" },
+                )}
             </box>
             <label cssClasses={["osd-percentage"]} label={percent} />
         </box>
