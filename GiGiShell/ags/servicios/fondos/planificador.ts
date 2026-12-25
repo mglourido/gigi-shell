@@ -57,6 +57,8 @@ const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
 const MARGEN_S = 2
 
 let temporizador = 0
+/** Turno de `rearmar`: solo la última llamada puede armar. */
+let turno = 0
 let arrancado = false
 const monitores: Gio.FileMonitor[] = []
 const rebotes = new Map<string, number>()
@@ -88,8 +90,11 @@ async function segundosHastaElProximoLimite(): Promise<number | null> {
 
 async function rearmar() {
   cancelar()
+  const miTurno = ++turno
   const restante = await segundosHastaElProximoLimite()
-  if (restante === null) return
+  // Aplicar un grupo toca los dos ficheros a la vez: sin el turno, dos consultas en vuelo armaban
+  // dos temporizadores y el primero quedaba sin poder cancelarse.
+  if (restante === null || miTurno !== turno) return
   temporizador = GLib.timeout_add_seconds(
     GLib.PRIORITY_DEFAULT_IDLE, restante + MARGEN_S, () => {
       temporizador = 0
