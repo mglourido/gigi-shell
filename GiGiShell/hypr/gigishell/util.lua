@@ -45,11 +45,13 @@ function M.leer_fichero(ruta)
 end
 
 --- JSON de disco → tabla. nil si el fichero falta o está corrupto (sin lanzar).
+--- Un valor suelto (`5`, `true`) es JSON válido pero cuenta como corrupto: quien
+--- lo lee lo indexa, y el error dejaba sin cargar los módulos que leen ese fichero.
 function M.leer_json(ruta)
   local texto = M.leer_fichero(ruta)
   if not texto or texto == "" then return nil end
   local ok, v = pcall(json.decode, texto)
-  if not ok then return nil end
+  if not ok or type(v) ~= "table" then return nil end
   return v
 end
 

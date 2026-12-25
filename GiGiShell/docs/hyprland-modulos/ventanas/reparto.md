@@ -70,3 +70,7 @@ mínimo: pasarse crearía otro estrujón (medido: un drop de 2032x273 sale en 20
 En `preferences.json`, sin UI, leídos con `util.prefs()` (una vez por ejecución del config: cambiarlos pide
 `hyprctl reload`): `repartoVentanas` (ausente = activado, se comprueba `== false`), `segundaVentanaAlLado`
 (ídem), `anchoMinimoVentana` / `altoMinimoVentana` (ausentes = 480x320; los dos a 0 lo desactivan).
+
+**`hl.dsp.layout(...)` actúa sobre el escritorio activo del monitor con foco, no sobre el de la ventana que se abre,** y
+no da error: en un escritorio oculto (lanzamiento anclado a otro) o en un monitor sin foco la segunda ventana no sale
+al lado.

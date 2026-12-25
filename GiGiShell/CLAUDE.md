@@ -19,7 +19,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | `notif-respaldo/` | binario Rust que guarda las notificaciones que llegan con AGS caído (activación D-Bus) | `notif-respaldo/CLAUDE.md` |
 | `vista-escritorio/` | binario Rust de la miniatura en vivo de los escritorios | `vista-escritorio/CLAUDE.md` |
 | `transicion-fondo/` | binario Rust de las transiciones «contagio» y «perfil» entre fondos, encima de awww | `transicion-fondo/CLAUDE.md` |
-| `tests/` | tests de TypeScript, Python y Bash, con el mismo árbol que el código; opcionales al instalar | «Pruebas y desarrollo» de este archivo |
+| `tests/` | tests de TypeScript, Python, Bash y Lua, con el mismo árbol que el código; opcionales al instalar | «Pruebas y desarrollo» de este archivo |
 | `audio/` | sonidos de alarmas y notificaciones | `audio/README.md` |
 | `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | `bin/CLAUDE.md` (symlinks, instalador, compilación de los binarios Rust y el resto de scripts), «Perfiles de aplicación por equipo» de este archivo, `docs/SETUP.md` |
 

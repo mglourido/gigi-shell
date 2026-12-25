@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pasa los tests del shell y resume qué funciona. No instala ni cambia nada.
 #
-#   tests/ejecutar.sh             todos los de esta carpeta (TypeScript, Python y Bash)
+#   tests/ejecutar.sh             todos los de esta carpeta (TypeScript, Python, Bash y Lua)
 #   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta
 #   tests/ejecutar.sh --rust      además, `cargo test` de cada binario (compila: tarda)
 #
@@ -42,8 +42,9 @@ while IFS= read -r t; do
     *.ts) if (( ts )); then probar "$t" node --test "$t"; else omitir "$t" "hace falta node 22.18 o posterior"; fi ;;
     *.py) if command -v python3 >/dev/null; then probar "$t" python3 -B "$t"; else omitir "$t" "falta python3"; fi ;;
     *.sh) probar "$t" bash "$t" ;;
+    *.lua) if command -v lua >/dev/null; then probar "$t" lua "$t"; else omitir "$t" "falta lua"; fi ;;
   esac
-done < <(find tests -type f \( -name '*.test.ts' -o -name '*.test.py' -o -name '*.test.sh' \) | sort)
+done < <(find tests -type f \( -name '*.test.ts' -o -name '*.test.py' -o -name '*.test.sh' -o -name '*.test.lua' \) | sort)
 
 if (( rust )); then
   [[ -d "$HOME/.cargo/bin" ]] && PATH="$HOME/.cargo/bin:$PATH"
