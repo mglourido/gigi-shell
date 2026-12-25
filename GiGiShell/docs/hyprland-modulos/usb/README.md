@@ -96,7 +96,8 @@ enchufar, indexado por `DEVPATH` (el puerto): `$XDG_RUNTIME_DIR/gigishell-usb-ca
   (`xdg-open` de plan B) con `setsid`. La ruta se relee de `/proc/mounts` (desescapando el octal: `\040` en
   etiquetas con espacios) y no del «Mounted … at …», cuyo texto cambió entre versiones de udisks. Sin
   `sudo`/`pkexec`.
-- **Expulsar** → `usb-eject.sh <disco>`: desmonta todas las particiones y hace `power-off`. El unmount de
+- **Expulsar** → `usb-eject.sh <disco>`: desmonta todo lo montado de `lsblk -lnpo NAME` (incluidos el propio disco, si no
+  tiene particiones, y los volúmenes LUKS de `/dev/mapper/`) y hace `power-off`. El unmount de
   udisks hace flush y espera. Si `power-off` falla (hubs que no lo soportan) no es error: ya está volcado.
 - **Volumen sucio** → en cada partición USB nueva `Filesystem.Check` (solo lectura); si no está limpia, se
   **repara sola** (`usb-repair.sh` → `Filesystem.Repair`), sin botón ni pregunta, porque es conservadora: en
@@ -114,8 +115,8 @@ enchufar, indexado por `DEVPATH` (el puerto): `$XDG_RUNTIME_DIR/gigishell-usb-ca
     FUSE; `pacman -F` puede decir lo contrario por su base desfasada).
 - **«Reparar» en el menú solo sale si el volumen está sucio**, dato que udisks no publica (exige el fsck de
   `Check`). Lo apunta quien lo averigua en `$XDG_RUNTIME_DIR/gigishell-usb-sucios/<UUID>`
-  (`hypr/scripts/lib/usb-sucios.sh`): `check_volume` marca, `usb-repair.sh` desmarca si queda limpio y marca si
-  queda incompleta. Va por **UUID del sistema de ficheros**, no por `sdb1` (el nombre pasa al siguiente
+  (`hypr/scripts/lib/usb-sucios.sh`): `check_volume` marca (y quita la marca si sale limpio), `usb-repair.sh`
+  desmarca si queda limpio y marca si queda incompleta. Va por **UUID del sistema de ficheros**, no por `sdb1` (el nombre pasa al siguiente
   pendrive). Un volumen >64 GiB nunca se comprueba solo y nunca tendrá marca.
 
 ## `Check` es un fsck completo y secuestra el USB mientras corre

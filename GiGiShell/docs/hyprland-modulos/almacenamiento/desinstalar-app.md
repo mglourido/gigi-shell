@@ -35,6 +35,11 @@ repos**. Se detectan para etiquetar el paquete como AUR en la UI y **limpiar su 
 
 ## Cinco métodos, y el ORDEN de detección evita el peor fallo
 
+Lo que solo **usa** un programa no es ese programa. Una web instalada como app (`--app-id=`) de un Flatpak no se
+desinstala (se llevaría el navegador y sus datos), y tampoco un acceso directo que cumpla las tres: nadie posee el
+`.desktop`, el `Exec` lleva argumentos y el paquete no trae un `.desktop` con ese nombre (web de Chromium, juego de
+Lutris o Wine, `kitty -e htop`). En el borrado manual, un symlink a un fichero de un paquete solo quita el enlace.
+
 Steam y Flatpak van **antes** que pacman: sus `.desktop` viven en `~/.local/share/applications` y no los posee ningún
 paquete; al revés caerían en «manual» y se ofrecería borrar el **acceso directo**, dejando el juego de 80 GB y al
 usuario convencido de haberlo desinstalado.

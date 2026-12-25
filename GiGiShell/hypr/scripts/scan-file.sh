@@ -48,6 +48,9 @@ notify_sin_firmas() {   # $1 = título, $2 = cuerpo
 f="${1:-}"
 f="$(realpath -- "$f" 2>/dev/null || echo "$f")"
 name="$(basename -- "$f")"
+# Los avisos empiezan por el nombre: con un «-» delante, notify-send lo toma por
+# una opción y no sale nada, tampoco el de malware.
+[[ "$name" == -* ]] && name="«$name»"
 [[ -n "$f" && -e "$f" ]] || { notificar analisis.sin-archivo -u critical "$APP" "No existe: $f" -t 8000; exit 1; }
 
 # Lo normal es que lo analice gigishell-eventd: lo pone en su cola (uno a la vez, visible y

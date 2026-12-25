@@ -201,7 +201,8 @@ Los forzados no llevan la guarda de RAM: los pide el usuario.
 
 - **`hypr/scripts/run-untrusted.sh`**: lanza un fichero con *escanear y luego contener*: ClamAV primero
   (`clamscan`, y `clamdscan` solo si falta, porque toma los límites de `clamd.conf`; un positivo bloquea el
-  lanzamiento, un resultado no concluyente avisa pero sigue) y después Firejail (`--whitelist` solo del home, `--noroot --nodbus --net=none`).
+  lanzamiento, un resultado no concluyente avisa pero sigue) y después Firejail (`--whitelist` solo del home, `--noroot --nodbus --net=none`; `--whitelist` solo vacía el directorio raíz de la ruta
+  que se le da, así que con el archivo fuera de `$HOME` se añade `--private` o la jaula ve la carpeta personal entera).
   **No desinfecta**: limita el radio de daño. Requiere `firejail` (y `wine` para `.exe`/`.msi`); sin ellos avisa y
   se niega en vez de ejecutar sin sandbox. Lo invoca el botón de las notificaciones de ejecutable nuevo
   (`notify-send -A`).

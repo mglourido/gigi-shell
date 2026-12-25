@@ -95,13 +95,39 @@ _binario_de() {
     return 1
 }
 
-# Ruta absoluta del binario. `command -v` resuelve por PATH; si ya viene
-# absoluta se usa tal cual.
+# Ruta absoluta del binario. `type -P` resuelve por PATH y solo ve ficheros: con
+# `command -v`, un `bash -c 'cd … && …'` devolvía «cd» a secas, que acababa en la
+# lista de ficheros a borrar (como root). Si ya viene absoluta se usa tal cual.
 _ruta_binario() {
     local b=${1:-}
     [[ -z "$b" ]] && return 1
     if [[ "$b" == /* ]]; then [[ -e "$b" ]] && { echo "$b"; return 0; }; return 1; fi
-    command -v -- "$b" 2>/dev/null
+    local r
+    r=$(type -P -- "$b") && [[ "$r" == /* ]] && echo "$r"
+}
+
+# ¿El Exec le pasa al programa algo más que los códigos de campo (%u, %F…)?
+_lleva_argumentos() {  # $1 Exec, $2 binario (el de `_binario_de`)
+    local -a toks
+    read -r -a toks <<<"$1"
+    local t visto=false
+    for t in "${toks[@]}"; do
+        t=${t#[\"\']}; t=${t%[\"\']}
+        if $visto; then
+            [[ -z "$t" || "$t" == %[a-zA-Z] || "$t" == -- ]] || return 0
+        elif [[ "$t" == "$2" ]]; then
+            visto=true
+        fi
+    done
+    return 1
+}
+
+# ¿Trae el paquete un .desktop con ese nombre? Es lo que distingue una copia del
+# usuario (~/.local/share/applications/firefox.desktop) de un acceso directo propio.
+_paquete_trae_desktop() {  # $1 paquete, $2 ruta del .desktop
+    [[ -n "$2" ]] || return 1
+    LC_ALL=C pacman -Qlq -- "$1" 2>/dev/null |
+        grep -E '/applications/[^/]+\.desktop$' | sed 's|.*/||' | grep -qxF -- "${2##*/}"
 }
 
 _es_critico() {
@@ -172,7 +198,12 @@ _detectar() {
             ((i++))
         done
         det_objetivo=$id
-        if [[ -z "$id" ]]; then
+        # Una web instalada como app (`--app-id=`) comparte identificador con el
+        # navegador: desinstalarlo se llevaría el navegador y sus datos.
+        if [[ "$exec_raw" =~ [[:space:]]--app(-id)?= ]]; then
+            det_metodo="desconocido"; det_etiqueta="Aplicación web"
+            det_error="Es una aplicación web de «$id»: se quita desde el propio navegador. Desinstalarla aquí borraría el navegador y sus datos."
+        elif [[ -z "$id" ]]; then
             det_metodo="desconocido"; det_etiqueta="Flatpak"
             det_error="No se pudo leer el identificador de Flatpak en la línea Exec."
         elif ! command -v flatpak >/dev/null 2>&1; then
@@ -188,16 +219,25 @@ _detectar() {
     #    paquete aunque el Exec sea un envoltorio) y solo si no lo posee nadie,
     #    por el binario.
     if command -v pacman >/dev/null 2>&1; then
-        local pkg="" ruta=""
+        local pkg="" ruta="" bin="" por_binario=false
         [[ -n "$desktop" && -e "$desktop" ]] && pkg=$(LC_ALL=C pacman -Qoq -- "$desktop" 2>/dev/null)
         if [[ -z "$pkg" ]]; then
-            ruta=$(_ruta_binario "$(_binario_de "$exec_raw")")
-            [[ -n "$ruta" ]] && pkg=$(LC_ALL=C pacman -Qoq -- "$ruta" 2>/dev/null)
+            bin=$(_binario_de "$exec_raw")
+            ruta=$(_ruta_binario "$bin")
+            [[ -n "$ruta" ]] && pkg=$(LC_ALL=C pacman -Qoq -- "$ruta" 2>/dev/null) && por_binario=true
         fi
         pkg=${pkg%%$'\n'*}
 
         if [[ -n "$pkg" ]]; then
             det_objetivo=$pkg
+            # Un acceso directo que nadie posee y que USA un programa para abrir otra
+            # cosa (web de Chromium, juego de Lutris o Wine, `kitty -e htop`) no es
+            # ese programa: quitarlo desinstalaría el navegador o la terminal.
+            if $por_binario && _lleva_argumentos "$exec_raw" "$bin" && ! _paquete_trae_desktop "$pkg" "$desktop"; then
+                det_metodo="desconocido"; det_etiqueta="Acceso directo"
+                det_error="Este acceso directo no es «$pkg»: solo lo usa para abrir otra cosa (una web, un juego, una orden). No se desinstala, porque se quitaría «$pkg» entero."
+                return
+            fi
             det_metodo="pacman"; det_etiqueta="Paquete de los repositorios"
             # `pacman -Qm` lista lo que no está en ningún repo configurado: eso
             # es lo que vino del AUR (o se instaló a mano con -U).
@@ -251,7 +291,11 @@ _detectar() {
         fs+=("$ruta")
         if [[ -L "$ruta" ]]; then
             destino=$(readlink -f -- "$ruta" 2>/dev/null)
-            [[ -n "$destino" && -f "$destino" ]] && fs+=("$destino")
+            # Si el destino es de un paquete, el enlace era solo un alias: se
+            # quita el enlace, nunca un fichero que instaló pacman.
+            [[ -n "$destino" && -f "$destino" ]] &&
+                ! { command -v pacman >/dev/null 2>&1 && pacman -Qoq -- "$destino" >/dev/null 2>&1; } &&
+                fs+=("$destino")
         fi
     fi
     # El .desktop solo si es del usuario: uno de /usr/share pertenecería a un

@@ -41,18 +41,22 @@ fi
 label=$(lsblk -dno MODEL "/dev/$disk" 2>/dev/null | sed 's/[[:space:]]*$//')
 : "${label:=/dev/$disk}"
 
-# --- Desmontar cada partición montada -----------------------------------------
+# --- Desmontar cada volumen montado -------------------------------------------
 # Leemos los montajes reales de /proc/mounts en vez de fiarnos de lsblk, que
 # puede traer el MOUNTPOINT vacío en montajes hechos por otro namespace.
+# Entra TODO lo que lista lsblk, también el propio disco (un pendrive sin tabla de
+# particiones se monta como /dev/sdb), y con -p la ruta completa (un volumen
+# cifrado es /dev/mapper/…, no /dev/<nombre>). Lo que no se desmonte aquí sigue
+# montado, y el aviso de «desmontado» de más abajo mentiría.
 failed=""
 while read -r part; do
     [[ -z "$part" ]] && continue
-    grep -q "^/dev/$part " /proc/mounts || continue    # no montada: nada que hacer
-    if ! err=$(udisksctl unmount -b "/dev/$part" --no-user-interaction 2>&1); then
+    grep -q "^$part " /proc/mounts || continue    # no montado: nada que hacer
+    if ! err=$(udisksctl unmount -b "$part" --no-user-interaction 2>&1); then
         # Lo normal aquí es "target is busy": algo tiene un fichero abierto.
-        failed+="/dev/$part: ${err##*: }"$'\n'
+        failed+="$part: ${err##*: }"$'\n'
     fi
-done < <(lsblk -lno NAME "/dev/$disk" 2>/dev/null | tail -n +2)
+done < <(lsblk -lnpo NAME "/dev/$disk" 2>/dev/null)
 
 if [[ -n "$failed" ]]; then
     busy=$(lsof +D /run/media 2>/dev/null | awk 'NR>1{print $1}' | sort -u | paste -sd', ')

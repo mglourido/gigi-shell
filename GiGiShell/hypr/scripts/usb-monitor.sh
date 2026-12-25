@@ -555,7 +555,9 @@ check_volume() {
       # si vence, sea porque de verdad pasa algo raro y no por el reloj de DBus.
       out=$(busctl --system --timeout=900 call org.freedesktop.UDisks2 "$obj" \
               org.freedesktop.UDisks2.Filesystem Check 'a{sv}' 0 2>/dev/null) || exit 0
-      [[ "$out" == *"true"* ]] && exit 0             # limpio
+      # Limpio: fuera la marca que pudiera quedar de un enchufe anterior (reparado
+      # mientras tanto en otro equipo), o el menú USB seguiría ofreciendo «Reparar».
+      [[ "$out" == *"true"* ]] && { usb_desmarcar_sucio "/dev/$part"; exit 0; }
       usb_marcar_sucio "/dev/$part"
 
       # Sucio. Camino normal: repararlo ya. usb-repair.sh avisa de lo que hace y de

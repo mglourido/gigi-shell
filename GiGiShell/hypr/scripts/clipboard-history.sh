@@ -113,6 +113,10 @@ case "${1:-}" in
                 return uri
             }
 
+            function ruta_de(texto) {
+                return texto ~ /^file:\/\// ? decodificar_ruta(texto) : texto
+            }
+
             {
                 identificador = $1
                 sub(/^[^\t]*\t/, "", $0)
@@ -123,9 +127,10 @@ case "${1:-}" in
 
                 if (es_imagen_binaria) {
                     printf "%s\t%d%cicon%c%s\n", identificador, NR, 0, 31, "thumbnail://cliphist:" identificador
-                } else if (es_ruta_imagen) {
-                    ruta = texto
-                    if (ruta ~ /^file:\/\//) ruta = decodificar_ruta(ruta)
+                } else if (es_ruta_imagen && (ruta = ruta_de(texto)) !~ /["\\[:cntrl:]]/) {
+                    # rofi mete esta ruta en --preview-cmd SIN escapar y después la
+                    # parte en argumentos: con una comilla, un texto copiado elegiría
+                    # dónde escribe la miniatura; con un salto de línea, partiría la fila.
                     printf "%s\t%d %s%cicon%c%s\n", identificador, NR, texto, 0, 31, "thumbnail://" ruta
                 } else {
                     print identificador "\t" NR " " texto
@@ -139,7 +144,10 @@ case "${1:-}" in
             -matching fuzzy \
             -case-smart \
             -theme-str "$tema_busqueda")" || exit 0
-        [[ -z "$sel" ]] && exit 0
+        # Solo una entrada de la lista («id<tab>texto»): rofi también devuelve lo
+        # tecleado a mano cuando nada casa, y decodificarlo falla sin escribir nada,
+        # o sea que wl-copy vaciaría el portapapeles.
+        [[ "$sel" =~ ^[0-9]+$'\t' ]] || exit 0
         printf '%s\n' "$sel" | cliphist decode | wl-copy
         ;;
     *)

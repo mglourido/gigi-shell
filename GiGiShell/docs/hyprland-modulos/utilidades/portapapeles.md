@@ -22,6 +22,10 @@ teclado en exclusiva); se deja así. El AWK que arma la lista distingue imágene
 de `cliphist` en una columna oculta. Cancelar (Esc) sale con 0 sin tocar el portapapeles (un `wl-copy` vacío pisaría lo
 copiado).
 
+**rofi mete `{input}` en `--preview-cmd` sin escapar**: una ruta con comillas, `\` o caracteres de control no se ofrece
+como miniatura, o un texto copiado elegiría dónde escribe ImageMagick. Y solo se decodifica una selección que sea una
+entrada de la lista (`id<tab>…`): lo tecleado a mano vaciaría el portapapeles.
+
 ## Pegar tras cerrar la app que copió (`persistir`, `wl-clip-persist`)
 
 En Wayland el portapapeles no es un búfer del compositor: lo sirve **la app que copió**, y al cerrarse la selección queda

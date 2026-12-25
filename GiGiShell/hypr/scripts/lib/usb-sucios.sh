@@ -4,7 +4,7 @@
 #
 # udisks no publica si un volumen está sucio: saberlo exige un fsck (Filesystem.Check), y el único
 # que lo hace es usb-monitor.sh al enchufar. Así que el estado lo apunta quien lo averigua:
-#   · usb-monitor.sh marca cuando Check dice que está sucio;
+#   · usb-monitor.sh marca cuando Check dice que está sucio y desmarca cuando dice que está limpio;
 #   · usb-repair.sh desmarca si la reparación lo deja limpio y marca si queda incompleta.
 #
 # Un fichero vacío por volumen, con el UUID del sistema de ficheros como nombre y NO el nombre del
