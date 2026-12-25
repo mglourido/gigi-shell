@@ -13,6 +13,8 @@
 //!
 //! Uso:
 //!   gigishell-eventd              supervisor + trabajador, notificando
+//!   gigishell-eventd --pedir <orden> <ruta o id>   le da una orden al antivirus del monitor
+//!                                 en marcha (`cola.rs`)
 //!   gigishell-eventd --simular    solo el trabajador, imprimiendo los avisos en vez de
 //!                                 mandarlos y sin escribir estado en disco
 //!   gigishell-eventd --version    imprimir la versión y salir (lo usa bin/preflight.sh)
@@ -21,8 +23,10 @@
 
 mod archivos;
 mod clamav;
+mod cola;
 mod descargas;
 mod journal;
+mod motor;
 mod notif;
 mod reglas;
 mod sistema;
@@ -45,6 +49,15 @@ const CAIDAS_VENTANA: Duration = Duration::from_secs(600);
 const ESPERA_REINICIO: Duration = Duration::from_secs(5);
 
 fn main() {
+    // Antes que nada y con `args_os`: la ruta puede no ser UTF-8, y `args()` abortaría.
+    let mut crudos = std::env::args_os().skip(1);
+    if crudos.next().is_some_and(|a| a == "--pedir") {
+        let (Some(orden), Some(dato), None) = (crudos.next(), crudos.next(), crudos.next()) else {
+            log("uso: --pedir <orden> <ruta o identificador>");
+            std::process::exit(2);
+        };
+        std::process::exit(cola::pedir(&orden, &dato));
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version") {
         let _ = writeln!(std::io::stdout(), "gigishell-eventd {}", env!("CARGO_PKG_VERSION"));
@@ -136,6 +149,7 @@ fn trabajar(salida: Salida) -> ! {
     hilo("archivos", move || archivos::correr(salida));
     hilo("unidades", move || sondeos::unidades(salida));
     hilo("smart", move || sondeos::smart(salida));
+    cola::iniciar(salida);
     hilo("descargas", move || descargas::correr(salida));
 
     let mut m = Monitor::new(config(), Real::default(), salida);

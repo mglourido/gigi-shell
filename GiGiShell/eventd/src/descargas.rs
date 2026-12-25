@@ -26,9 +26,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime};
 
-use crate::clamav::{no_analizable, Motivo, OPCIONES};
+use crate::clamav::{Motivo, TOPE_FICHERO};
+use crate::cola::{self, ControlAuto};
+use crate::motor::{self, Incierto};
 use crate::notif::{aviso_con_boton, formatear, log, notificar, recortar, Grupo, Salida};
-use crate::sistema::{en_path, hay_juegos_abiertos, home, Config};
+use crate::sistema::{hay_juegos_abiertos, home, Config};
 
 const DELAY: Duration = Duration::from_secs(13);
 const SETTLE: u64 = 15;
@@ -54,7 +56,6 @@ const ENLACE_TOPE: Duration = Duration::from_secs(45);
 /// 1.5.4). Con menos DISPONIBLE se aplaza; con menos TOTAL el escáner no corre (Ajustes
 /// tampoco deja activarlo, `RAM_MINIMA_ANTIVIRUS` en preferencias.ts).
 const RAM_MINIMA: u64 = 1536 * 1024 * 1024;
-const CLAM_TOPE: u64 = 2_147_483_647;
 const GIB: f64 = 1_073_741_824.0;
 const CAP_LISTA: usize = 300;
 
@@ -188,7 +189,7 @@ fn indice_a_bytes(idx: &HashMap<u64, Firma>) -> Vec<u8> {
 /// que dejaba fragmentado cada barrido, a menos de 1 MB. Una colisión solo haría saltarse
 /// un fichero si además coincidieran su mtime y su tamaño; y el memo de contenido ya
 /// confía en este mismo hash.
-fn clave(ruta: &[u8]) -> u64 {
+pub fn clave(ruta: &[u8]) -> u64 {
     let mut h = crate::xxh64::Xxh64::default();
     h.update(ruta);
     h.digest()
@@ -235,69 +236,6 @@ fn es_lanzable(ruta: &Path) -> bool {
     fs::File::open(ruta).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut cab)).is_ok() && cab == *b"\x7fELF"
 }
 
-/// Línea de clamscan `"/ruta: Firma FOUND"` → `"/ruta: Firma"`. Lo que solo dice que no
-/// se pudo mirar entero no es una detección.
-pub fn deteccion(linea: &str) -> Option<String> {
-    if no_analizable(linea.as_bytes()).is_some() {
-        return None;
-    }
-    let l = linea.strip_suffix(" FOUND")?;
-    let (f, firma) = (l.split(": ").next()?, l.rsplit(": ").next()?);
-    Some(format!("{f}: {firma}"))
-}
-
-/// Ficheros del lote que el motor analizó DE VERDAD: los que tienen su línea de
-/// resultado completa (`ruta: OK` o `ruta: Firma FOUND`). Un `clamscan` con rc 2 por
-/// un fichero desaparecido o ilegible analiza el resto igual, y uno cortado por una
-/// pausa deja hechos los primeros: esos cuentan; lo demás se reintenta. Sobre BYTES,
-/// como las rutas. Una última línea sin `\n` (proceso muerto a mitad) no cuenta.
-pub fn analizados_en(salida: &[u8], lote: &[PathBuf]) -> HashSet<PathBuf> {
-    let rutas: HashSet<&[u8]> = lote.iter().map(|f| ruta_bytes(f)).collect();
-    let mut lineas: Vec<&[u8]> = salida.split(|&b| b == b'\n').collect();
-    lineas.pop(); // lo que sigue al último \n: vacío o una línea a medias
-    let mut hechos = HashSet::new();
-    for l in lineas {
-        if no_analizable(l).is_some() {
-            continue;
-        }
-        let (cuerpo, encontrado) = match l.strip_suffix(b" FOUND") {
-            Some(c) => (c, true),
-            None => (l, false),
-        };
-        // La ruta puede llevar ": "; la firma y el "OK", no: se corta por el ÚLTIMO.
-        let Some(i) = cuerpo.windows(2).rposition(|w| w == b": ") else { continue };
-        let (ruta, resto) = (&cuerpo[..i], &cuerpo[i + 2..]);
-        if (encontrado || resto == b"OK") && rutas.contains(ruta) {
-            hechos.insert(PathBuf::from(OsString::from_vec(ruta.to_vec())));
-        }
-    }
-    hechos
-}
-
-/// Ficheros del lote que ClamAV no pudo mirar enteros, y por qué.
-pub fn inciertos_en(salida: &[u8], lote: &[PathBuf]) -> HashMap<PathBuf, Motivo> {
-    let rutas: HashSet<&[u8]> = lote.iter().map(|f| ruta_bytes(f)).collect();
-    salida
-        .split(|&b| b == b'\n')
-        .filter_map(no_analizable)
-        .filter(|(ruta, _)| rutas.contains(ruta))
-        .map(|(ruta, motivo)| (PathBuf::from(OsString::from_vec(ruta.to_vec())), motivo))
-        .collect()
-}
-
-/// ¿El stderr de un rc 2 es la base de firmas (ausente, vacía o corrupta) y no un
-/// fichero suelto? `LibClamAV Error: cli_loaddbdir: No supported database files
-/// found`, `cl_load()`… Solo en líneas de la librería: los errores de fichero empiezan
-/// por la RUTA, y una descarga llamada `database.sql` no debe parecer la base.
-pub fn error_de_firmas(stderr: &[u8]) -> bool {
-    String::from_utf8_lossy(stderr).lines().any(|l| {
-        l.strip_prefix("LibClamAV Error:").is_some_and(|r| {
-            let r = r.to_lowercase();
-            r.contains("database") || r.contains("load")
-        })
-    })
-}
-
 /// Ajustes del escáner que se releen en cada barrido (aplican sin reiniciar).
 #[derive(Debug, PartialEq)]
 pub struct AjustesDl {
@@ -312,22 +250,38 @@ pub struct AjustesDl {
     pub avisar_sin_analizar: bool,
     /// Enlazar descargas simultáneas en un solo análisis (ver `ENLACE_TOPE`).
     pub enlazar: bool,
+    /// Partir los ZIP grandes en tandas (`motor.rs`).
+    pub tandas: bool,
+    /// Los análisis forzados respetan también las pausas de arriba.
+    pub ahorro_forzados: bool,
 }
+
+/// Los de `security.json` ahora mismo.
+pub fn ajustes_actuales() -> AjustesDl {
+    ajustes_de(&leer_json(&home().join(".config/gigishell/security.json")))
+}
+
+/// Peso máximo de lo automático. A la mejor velocidad medida (~26 MB/s), en los 5 minutos de
+/// tope por fichero caben ~7,5 GB.
+const MAX_GB: f64 = 8.0;
 
 pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
     let b = |k: &str, def: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(def);
     let gb = v
         .get("dlMaxScanGB")
         .and_then(|x| x.as_f64().or_else(|| x.as_str()?.parse().ok()))
-        .filter(|g| *g >= 0.0)
-        .unwrap_or(1.0);
+        .filter(|g| *g > 0.0)
+        // Antes el valor por defecto era 1 y Ajustes lo guardaba con cualquier otro cambio:
+        // sin la marca de que se eligió después, un 1 no es una elección.
+        .filter(|g| *g != 1.0 || v.get("dlMaxScanElegido").and_then(|x| x.as_bool()) == Some(true))
+        .unwrap_or(MAX_GB);
     let bytes = (gb * GIB) as u64;
     AjustesDl {
         pausa_ahorro: b("dlPauseInPowerSave", true),
         pausa_bateria: b("dlPauseOnBattery", false),
         // Activada por defecto: `false` explícito la apaga (el `// true` de jq no servía).
         pausa_juego: b("dlPauseWhileGaming", true),
-        max_bytes: if bytes < 1 { GIB as u64 } else { bytes },
+        max_bytes: bytes.max(1),
         reintentos: if b("dlRetryEnabled", true) {
             v.get("dlMaxRetries").and_then(|x| x.as_u64()).map_or(1, |n| n.min(u32::MAX as u64) as u32)
         } else {
@@ -335,6 +289,8 @@ pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
         },
         avisar_sin_analizar: b("dlNotifyUnscanned", true),
         enlazar: b("dlLinkDownloads", true),
+        tandas: b("avTandasZip", true),
+        ahorro_forzados: b("avAhorroForzados", true),
     }
 }
 
@@ -412,21 +368,21 @@ fn leer_json(p: &Path) -> serde_json::Value {
     fs::read_to_string(p).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(serde_json::Value::Null)
 }
 
-/// ¿Debe pausarse AHORA el escaneo automático? Fail-open. OJO: aquí «jugando» es el
+/// ¿Hay que pausar AHORA el análisis, y por qué? Fail-open. OJO: aquí «jugando» es el
 /// `gaming` a secas, sin la gracia de foco de la puerta de los sondeos — y tiene su
 /// propio interruptor en la UI.
-fn pausado(a: &AjustesDl) -> bool {
-    let h = home();
+pub fn motivo_pausa(a: &AjustesDl) -> Option<&'static str> {
     if a.pausa_juego && hay_juegos_abiertos() {
-        return true;
+        return Some("juego");
     }
     if (a.pausa_bateria || a.pausa_ahorro) && con_bateria() {
         if a.pausa_bateria {
-            return true;
+            return Some("bateria");
         }
-        return porcentaje_bateria() <= umbral_de(&leer_json(&h.join(".config/power-save/config.json")));
+        let umbral = umbral_de(&leer_json(&home().join(".config/power-save/config.json")));
+        return (porcentaje_bateria() <= umbral).then_some("ahorro");
     }
-    false
+    None
 }
 
 // ── Estado persistente ────────────────────────────────────────────────────────
@@ -436,8 +392,7 @@ struct Escaner {
     /// false con `--simular`: nada de estado en disco.
     persistir: bool,
     dir: PathBuf,
-    clam: Vec<String>,
-    prioridad_baja: Vec<String>,
+    hay_motor: bool,
     /// Firma de cada fichero ya cerrado, por la clave de su ruta (`clave`).
     idx: HashMap<u64, Firma>,
     analizados: HashSet<u64>,
@@ -460,11 +415,10 @@ struct Escaner {
     idx_file: PathBuf,
     hash_file: PathBuf,
     fallos_file: PathBuf,
-    lista_file: PathBuf,
     cfg: Config,
 }
 
-fn carpeta_descargas(home: &Path) -> Option<PathBuf> {
+pub fn carpeta_descargas(home: &Path) -> Option<PathBuf> {
     // Locale-aware (aquí es ~/Descargas). xdg-user-dir devuelve $HOME si no está
     // configurada, y eso cuenta como vacío.
     let xdg = Command::new("xdg-user-dir")
@@ -483,7 +437,7 @@ fn carpeta_descargas(home: &Path) -> Option<PathBuf> {
     xdg.or_else(|| ["Downloads", "Descargas"].iter().map(|c| home.join(c)).find(|d| d.is_dir()))
 }
 
-fn segundos_epoch() -> u64 {
+pub fn segundos_epoch() -> u64 {
     SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
@@ -579,12 +533,7 @@ fn recorrer(raiz: &Path, idx: &HashMap<u64, Firma>) -> Recorrido {
 /// hilo, así que no se sabe nada de ninguna.
 fn hashear_en_segundo_plano(rutas: Vec<PathBuf>) -> Option<Vec<Option<u64>>> {
     let trabajo = move || {
-        unsafe {
-            let tid = libc::gettid() as libc::id_t;
-            libc::setpriority(libc::PRIO_PROCESS, tid, 19);
-            // IOPRIO_WHO_PROCESS = 1, IOPRIO_CLASS_IDLE = 3 << 13
-            libc::syscall(libc::SYS_ioprio_set, 1, tid, 3 << 13);
-        }
+        motor::prioridad_minima();
         rutas.iter().map(|r| crate::xxh64::fichero(r)).collect()
     };
     // Sin hilo no hay hash: el lote se analiza entero, que es lo seguro.
@@ -593,26 +542,6 @@ fn hashear_en_segundo_plano(rutas: Vec<PathBuf>) -> Option<Vec<Option<u64>>> {
 
 fn ruta_bytes(p: &Path) -> &[u8] {
     p.as_os_str().as_bytes()
-}
-
-/// Lo que devolvió un `clamscan` sobre el lote.
-struct Analisis {
-    /// Ficheros que el motor analizó de verdad.
-    hechos: HashSet<PathBuf>,
-    detecciones: Vec<String>,
-    /// Lo que ClamAV miró pero no entero. Repetirlo daría lo mismo: no se reintenta.
-    inciertos: HashMap<PathBuf, Motivo>,
-    /// Lo no analizado cuenta contra el límite de reintentos de cada fichero. NO cuenta
-    /// si el análisis lo cortó una pausa o si falló el motor entero (sin firmas, sin
-    /// lanzarse): eso no es culpa del fichero, y agotarle los reintentos lo dejaría
-    /// marcado sin analizar por un problema ajeno.
-    culpa_del_fichero: bool,
-}
-
-impl Analisis {
-    fn sin_motor() -> Self {
-        Analisis { hechos: HashSet::new(), detecciones: vec![], inciertos: HashMap::new(), culpa_del_fichero: false }
-    }
 }
 
 impl Escaner {
@@ -624,28 +553,6 @@ impl Escaner {
             let _ = fs::create_dir_all(&cache);
             let _ = fs::remove_file(cache.join("download-seen")); // estado viejo (ruta|tamaño)
         }
-        // clamscan (standalone) antes que clamdscan (necesita clamd corriendo). Sus
-        // límites, en `clamav::OPCIONES`.
-        let clam: Vec<String> = if en_path("clamscan") {
-            OPCIONES.map(String::from).to_vec()
-        } else if en_path("clamdscan") {
-            ["clamdscan", "--fdpass", "--no-summary"].map(String::from).to_vec()
-        } else {
-            vec![]
-        };
-        // Solo si existen: sin `nice` o `ionice` el spawn fallaría y el
-        // lote no se analizaría nunca.
-        let mut prioridad_baja = vec![];
-        if en_path("nice") {
-            prioridad_baja.extend(["nice", "-n", "19"].map(String::from));
-        }
-        if en_path("ionice") {
-            prioridad_baja.extend(["ionice", "-c", "3"].map(String::from));
-        }
-        // La lista del lote NO va a /tmp con un nombre predecible: otro usuario podría
-        // crearla antes y, con `protected_regular`, no se podría escribir nunca — el
-        // escáner dejaría de analizar sin decir nada. $XDG_RUNTIME_DIR es 0700 y nuestro.
-        let privado = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_dir()).unwrap_or(cache.clone());
         let idx_file = cache.join("download-index");
         let hash_file = cache.join("download-hashes");
         if persistir {
@@ -668,8 +575,7 @@ impl Escaner {
             salida,
             persistir,
             dir,
-            clam,
-            prioridad_baja,
+            hay_motor: !motor::motor_disponible().is_empty(),
             idx,
             analizados,
             avisados: HashMap::new(),
@@ -684,7 +590,6 @@ impl Escaner {
             idx_file,
             hash_file,
             fallos_file,
-            lista_file: privado.join(format!("gigishell-eventd-lote.{}", std::process::id())),
             cfg: Config::new(h.join(".config/gigishell/security.json")),
         }
     }
@@ -708,10 +613,11 @@ impl Escaner {
             }
             return (dirs, Some(RED_LARGA));
         }
-        let ajustes = ajustes_de(&leer_json(&home().join(".config/gigishell/security.json")));
-        // Techo real = min(tope del usuario, lo máximo que clamscan escanea).
-        let clam_max = ajustes.max_bytes.min(CLAM_TOPE);
-        if pausado(&ajustes) {
+        let ajustes = ajustes_actuales();
+        // Un análisis forzado va antes: mientras trabaja, lo automático espera como en pausa.
+        let pausa = motivo_pausa(&ajustes);
+        cola::pausa_automaticos(pausa);
+        if pausa.is_some() || cola::forzado_trabajando() {
             // Difiere TODO sin recorrer: nada se marca y queda pendiente, así que se
             // recoge al levantarse la pausa sin esperar a un evento nuevo.
             self.tras_pausa = true;
@@ -756,6 +662,9 @@ impl Escaner {
             if bases_temp.contains(&k) {
                 continue; // su temporal sigue ahí: la descarga no ha terminado
             }
+            if cola::analisis_ignorado(&f) {
+                continue; // sin marcar: si se deja de ignorar, cuenta como nuevo
+            }
             let edad = sig.edad(ahora);
             if edad < 0 {
                 // mtime en el futuro (reloj desajustado, extraído con fechas raras): no
@@ -772,14 +681,17 @@ impl Escaner {
                 continue;
             }
             let sz = sig.tam;
-            if !self.clam.is_empty() && sz > 0 && sz < clam_max {
+            // Lo que ClamAV no admite de una pieza, solo si es un ZIP que se pueda partir.
+            let cabe = sz < ajustes.max_bytes && (sz <= TOPE_FICHERO || ajustes.tandas && motor::es_zip(&f, sz));
+            if self.hay_motor && sz > 0 && cabe {
                 a_hashear.push((f, k, sig));
                 continue;
             }
             self.idx.insert(k, sig);
             cambiado = true;
             let lanzable = self.sembrado && es_lanzable(&f);
-            if self.sembrado && !self.clam.is_empty() && sz >= clam_max {
+            if self.sembrado && self.hay_motor && !cabe {
+                cola::registrar_sin_analizar(&f, if sz < ajustes.max_bytes { Motivo::Limite } else { Motivo::Peso }.into(), 0);
                 grandes.push((f.clone(), sz));
             }
             if lanzable {
@@ -807,7 +719,7 @@ impl Escaner {
             hashear_en_segundo_plano(a_hashear.iter().map(|(f, _, _)| f.clone()).collect())
         };
         // (ruta, hash de contenido) de lo que va a clamscan.
-        let mut lote: Vec<(PathBuf, Option<u64>)> = vec![];
+        let mut lote: Vec<(PathBuf, u64, Option<u64>)> = vec![];
         let mut ilegibles = vec![];
         for (i, (f, k, sig)) in a_hashear.into_iter().enumerate() {
             // Sin hilo (`None`) no se sabe nada; `Some(None)`, no se pudo leer.
@@ -829,7 +741,7 @@ impl Escaner {
                 self.avisados.insert(f.clone(), sig);
                 ejecutables.push(f.clone());
             }
-            lote.push((f, hash.flatten()));
+            lote.push((f, sig.tam, hash.flatten()));
         }
 
         // Podar lo que ya no existe (o que vuelve a tener su temporal al lado).
@@ -842,48 +754,65 @@ impl Escaner {
         self.avisar_grandes(&grandes);
         self.avisar_ejecutables(&ejecutables);
 
-        let mut agotados: Vec<(PathBuf, Motivo)> = vec![];
+        let mut agotados: Vec<(PathBuf, Incierto)> = vec![];
         if !ilegibles.is_empty() {
             log(&format!("descargas: {} archivo(s) no se pueden leer; no se lanza el antivirus para ellos", ilegibles.len()));
             let (a, quedan) = self.contar_fallos(&ilegibles, ajustes.reintentos);
-            agotados.extend(a.into_iter().map(|f| (f, Motivo::Reintentos)));
+            agotados.extend(a.into_iter().map(|f| (f, Motivo::Error.into())));
             if quedan {
                 pendiente(RED_SEGURIDAD);
             }
         }
 
         // ── Fase B: UN clamscan por lote, interrumpible ─────────────────────────
-        lote.retain(|(f, _)| f.is_file());
+        lote.retain(|(f, _, _)| f.is_file());
+        if lote.is_empty() {
+            cola::fin_automaticos(false); // lo que quedó en cola en una pausa ya no está
+        }
         if !lote.is_empty() {
-            let (lote, contenidos): (Vec<PathBuf>, Vec<Option<u64>>) = lote.into_iter().unzip();
-            let Analisis { hechos, detecciones, inciertos, culpa_del_fichero } = self.analizar(&lote, &ajustes);
+            let contenidos: Vec<Option<u64>> = lote.iter().map(|(_, _, h)| *h).collect();
+            let lote: Vec<(PathBuf, u64)> = lote.into_iter().map(|(f, t, _)| (f, t)).collect();
+            let motor::Analisis { hechos, amenazas, inciertos, fallidos, .. } = self.analizar(&lote, &ajustes);
+            let lote: Vec<PathBuf> = lote.into_iter().map(|(f, _)| f).collect();
             for f in &hechos {
                 self.fallos_sucios |= self.fallos.remove(f).is_some();
             }
             // Como los agotados: al índice, nunca su hash.
-            for f in inciertos.keys() {
+            for (f, i) in &inciertos {
+                cola::registrar_sin_analizar(f, *i, 0);
                 self.fallos_sucios |= self.fallos.remove(f).is_some();
                 if let Some(sig) = firma(f) {
                     self.idx.insert(clave(ruta_bytes(f)), sig);
                 }
             }
             let mut agotados_lote = inciertos.len();
-            if culpa_del_fichero {
-                let fallidos: Vec<PathBuf> = lote.iter().filter(|f| !hechos.contains(*f) && !inciertos.contains_key(*f)).cloned().collect();
+            if !fallidos.is_empty() {
                 let (a, _) = self.contar_fallos(&fallidos, ajustes.reintentos);
                 agotados_lote += a.len();
-                agotados.extend(a.into_iter().map(|f| (f, Motivo::Reintentos)));
+                agotados.extend(a.into_iter().map(|f| (f, Motivo::Error.into())));
             }
             agotados.extend(inciertos);
             if hechos.len() + agotados_lote < lote.len() {
                 // Cortado por una pausa → se retoma tras la calma; motor roto → ritmo lento.
-                if pausado(&ajustes) {
+                if motivo_pausa(&ajustes).is_some() || cola::forzado_trabajando() {
                     self.tras_pausa = true;
                     pendiente(REVISION_PAUSA);
                 } else {
                     pendiente(RED_SEGURIDAD);
                 }
             }
+            let con_amenaza: HashSet<&PathBuf> = amenazas.iter().map(|a| &a.ruta).collect();
+            for f in hechos.iter().filter(|f| !con_amenaza.contains(f)) {
+                cola::registrar_limpio(f);
+            }
+            let detecciones: Vec<String> = amenazas
+                .iter()
+                .filter(|a| cola::registrar_amenaza(a, Some(&self.dir), false))
+                .map(|a| match &a.interno {
+                    Some(i) => format!("{} ({i}): {}", a.ruta.display(), a.firma),
+                    None => format!("{}: {}", a.ruta.display(), a.firma),
+                })
+                .collect();
             if !detecciones.is_empty() {
                 let g = Grupo {
                     evento: "descargas.malware",
@@ -920,6 +849,7 @@ impl Escaner {
             }
         }
 
+        cola::guardar();
         cambiado |= !agotados.is_empty();
         if ajustes.avisar_sin_analizar {
             self.avisar_sin_analizar(&agotados);
@@ -951,6 +881,7 @@ impl Escaner {
                 *e = (sig, 0); // ha cambiado: es otro fichero, cuenta de cero
             }
             e.1 += 1;
+            cola::registrar_sin_analizar(f, Motivo::Error.into(), e.1 - 1);
             // El primer intento no es un reintento: falla `reintentos + 1` veces.
             if e.1 > reintentos {
                 // Se marca SOLO en el índice (mtime|tamaño), nunca su hash: si el fichero
@@ -983,154 +914,40 @@ impl Escaner {
         }
     }
 
-    /// Analiza el lote. Ver `Analisis`.
-    fn analizar(&mut self, lote: &[PathBuf], ajustes: &AjustesDl) -> Analisis {
+    /// Analiza el lote, o nada si no es el momento: `barrer` lo ve sin analizar y vuelve.
+    fn analizar(&mut self, lote: &[(PathBuf, u64)], ajustes: &AjustesDl) -> motor::Analisis {
         // El hash de arriba puede haber tardado (ficheros grandes): si en ese rato se abrió
         // un juego, ni se lanza. Cargar la base son ~1 GB que el juego necesita.
-        if pausado(ajustes) {
-            return Analisis::sin_motor();
+        let pausado = || motivo_pausa(ajustes).is_some();
+        if pausado() || cola::forzado_trabajando() {
+            return Default::default();
         }
         // Sin ~1,5 GB libres, cargar la base empujaría a swap o al OOM-killer lo que esté
-        // abierto (también un juego que AGS aún no haya detectado). Se aplaza: `barrer` lo
-        // ve como lote sin analizar y vuelve en RED_SEGURIDAD; no gasta reintentos.
+        // abierto (también un juego que AGS aún no haya detectado). Se aplaza sin gastar
+        // reintentos.
         if let Some(libre) = ram("MemAvailable").filter(|l| *l < RAM_MINIMA) {
             if !self.avisado_ram {
                 self.avisado_ram = true;
                 log(&format!("descargas: solo {} MB de RAM disponible; el análisis se aplaza", libre / 1_048_576));
             }
-            return Analisis::sin_motor();
+            return Default::default();
         }
         self.avisado_ram = false;
-        let mut lista = Vec::new();
-        for f in lote {
-            lista.extend_from_slice(ruta_bytes(f));
-            lista.push(b'\n');
+        let ctrl = ControlAuto::nuevo(lote, &pausado);
+        let a = motor::analizar(lote, ajustes.tandas, &ctrl);
+        cola::pausa_automaticos(motivo_pausa(ajustes));
+        cola::fin_automaticos(a.cortado);
+        if a.sin_firmas && !self.avisado_motor {
+            self.avisado_motor = true;
+            avisar_sin_firmas(self.salida, "antivirus.sin-firmas", "critical", "Antivirus sin base de firmas",
+                "ClamAV no puede analizar las descargas. Hasta que se actualicen las firmas NO se dan por analizadas.");
         }
-        if let Err(e) = fs::write(&self.lista_file, &lista) {
-            log(&format!("descargas: no se pudo escribir la lista del lote: {e}"));
-            return Analisis::sin_motor();
-        }
-        let mut argv: Vec<&str> = self.prioridad_baja.iter().map(String::as_str).collect();
-        argv.extend(self.clam.iter().map(String::as_str));
-        let mut c = Command::new(argv[0]);
-        c.args(&argv[1..]);
-        let mut arg_lista = OsString::from("--file-list=");
-        arg_lista.push(self.lista_file.as_os_str());
-        c.arg(arg_lista);
-        let hijo = c.stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null()).spawn();
-        let Ok(mut hijo) = hijo else {
-            let _ = fs::remove_file(&self.lista_file);
-            log("descargas: no se pudo lanzar el antivirus; el lote queda sin marcar");
-            return Analisis::sin_motor();
-        };
-        // Las salidas se leen en otros hilos: un lote con muchas detecciones (o muchos
-        // ficheros desaparecidos, en stderr) llenaría la tubería y clamscan se quedaría
-        // bloqueado escribiendo.
-        fn lector<R: std::io::Read + Send + 'static>(mut r: R) -> std::io::Result<std::thread::JoinHandle<Vec<u8>>> {
-            std::thread::Builder::new().spawn(move || {
-                let mut s = Vec::new();
-                let _ = r.read_to_end(&mut s);
-                s
-            })
-        }
-        // Si falta RAM, que el OOM-killer se lleve a clamscan antes que al juego. Bajar la
-        // prioridad (subir el valor) está permitido sin privilegios; `nice`/`ionice` hacen
-        // `exec`, así que el pid es ya el de clamscan.
-        let _ = fs::write(format!("/proc/{}/oom_score_adj", hijo.id()), "1000");
-        let lector_out = lector(hijo.stdout.take().unwrap());
-        let lector_err = lector(hijo.stderr.take().unwrap());
-        let mut cortado = false;
-        let estado = loop {
-            match hijo.try_wait() {
-                Ok(Some(st)) => break Some(st),
-                Ok(None) => {
-                    if pausado(ajustes) {
-                        let _ = hijo.kill();
-                        cortado = true;
-                        break hijo.wait().ok();
-                    }
-                    // Cada segundo de más con un juego arrancando es un segundo con ~1 GB
-                    // retenido; mirar la pausa son dos lecturas de ficheros diminutos.
-                    std::thread::sleep(Duration::from_secs(1));
-                }
-                Err(_) => break None,
-            }
-        };
-        let leido = |l: std::io::Result<std::thread::JoinHandle<Vec<u8>>>| l.ok().and_then(|h| h.join().ok()).unwrap_or_default();
-        let (salida, errores) = (leido(lector_out), leido(lector_err));
-        let _ = fs::remove_file(&self.lista_file);
-        let rc = estado.and_then(|s| s.code());
-        // 0 (limpio) y 1 (encontrado) sin cortar: el motor analizó TODO el lote. Con
-        // cualquier otro final (rc 2, muerto por una señal —el OOM se lleva a clamscan:
-        // ClamAV 1.x ronda 1 GB—, 126/127, cortado por una pausa) solo cuenta lo que
-        // trae su línea de resultado: marcar el resto lo daría por limpio PARA SIEMPRE,
-        // porque el memo va por hash de contenido.
-        let inciertos = inciertos_en(&salida, lote);
-        let hechos: HashSet<PathBuf> = if !cortado && matches!(rc, Some(0) | Some(1)) {
-            lote.iter().filter(|f| !inciertos.contains_key(*f)).cloned().collect()
-        } else {
-            analizados_en(&salida, lote)
-        };
-        let mut culpa_del_fichero = false;
-        let resueltos = hechos.len() + inciertos.len();
-        if !cortado && resueltos < lote.len() {
-            // rc 2 NO es siempre «sin firmas»: un fichero borrado o movido durante el
-            // análisis (~13 s cargando firmas) o ilegible da el mismo código. Solo se
-            // avisa si no se analizó nada Y el error es de la base de firmas.
-            if rc == Some(2) && resueltos == 0 && error_de_firmas(&errores) {
-                if !self.avisado_motor {
-                    self.avisado_motor = true;
-                    self.avisar_sin_firmas();
-                }
-            } else {
-                // Muerto por una señal (el OOM-killer, ahora el primero en caer) o no
-                // lanzable (126/127): no es culpa del fichero y no gasta sus reintentos.
-                culpa_del_fichero = !matches!(rc, None | Some(126) | Some(127));
-                // El motivo puede venir por cualquiera de los dos: «No such file» va a
-                // stderr, pero «ruta: Access denied» a stdout, con los resultados.
-                let (err, out) = (String::from_utf8_lossy(&errores), String::from_utf8_lossy(&salida));
-                let motivo = err
-                    .lines()
-                    .find(|l| !l.trim().is_empty())
-                    .or_else(|| out.lines().find(|l| !l.ends_with(": OK") && !l.ends_with(" FOUND")))
-                    .unwrap_or("");
-                // Sin «se reintentarán»: si se reintenta o se agota lo decide `barrer`.
-                log(&format!(
-                    "descargas: el antivirus dejó {} de {} sin analizar (código {rc:?}: {})",
-                    lote.len() - resueltos,
-                    lote.len(),
-                    recortar(motivo)
-                ));
-            }
-        }
-        // Se avisa de lo detectado aunque se cortara: lo ya escaneado cuenta.
-        let detecciones = String::from_utf8_lossy(&salida).lines().filter_map(deteccion).collect();
-        Analisis { hechos, detecciones, inciertos, culpa_del_fichero }
+        a
     }
 
-    fn avisar_sin_firmas(&self) {
-        // El barrido NUNCA actualiza firmas por su cuenta: solo avisa, con botón.
-        let script = home().join(".config/hypr/scripts/actualizar-firmas.sh");
-        if es_ejecutable(&script) {
-            let salida = self.salida;
-            let _ = std::thread::Builder::new().spawn(move || {
-                if aviso_con_boton(salida, "antivirus.sin-firmas", "critical", "Antivirus sin base de firmas",
-                    "ClamAV no puede analizar las descargas. Hasta que se actualicen las firmas NO se dan por analizadas.",
-                    60000, "update", "Actualizar firmas", Some(Duration::from_secs(120)))
-                {
-                    let _ = Command::new(&script).status();
-                }
-            });
-        } else {
-            notificar(self.salida, "antivirus.sin-firmas", "critical", "Antivirus sin base de firmas",
-                "ClamAV no puede analizar las descargas. Ejecuta 'sudo freshclam'. Hasta entonces NO se dan por analizadas.", 0);
-        }
-    }
-
-    /// Ficheros que quedan sin analizar. Solo lo que agotó los reintentos lleva botón
-    /// (`scan-file.sh`, un análisis manual que notifica su propio resultado y NO toca el
-    /// estado del escáner): repetir un límite superado o una contraseña daría lo mismo.
-    fn avisar_sin_analizar(&self, agotados: &[(PathBuf, Motivo)]) {
+    /// Ficheros que quedan sin analizar. Lleva botón lo que un análisis forzado podría
+    /// resolver: el que falló y el que no cupo en el tiempo de los automáticos.
+    fn avisar_sin_analizar(&self, agotados: &[(PathBuf, Incierto)]) {
         const EVENTO: &str = "descargas.sin-analizar";
         if agotados.is_empty() {
             return;
@@ -1144,12 +961,13 @@ impl Escaner {
         let scan = home().join(".config/hypr/scripts/scan-file.sh");
         for (f, motivo) in agotados {
             let nombre = nombre_de(f);
-            let cuerpo = match motivo {
-                Motivo::Reintentos => format!("El antivirus no pudo analizar {nombre} y se agotaron los reintentos."),
-                Motivo::Limite => format!("{nombre} supera los límites del antivirus y no se ha revisado entero. No lo des por limpio."),
-                Motivo::Cifrado => format!("{nombre} tiene contraseña y el antivirus no puede abrirlo. Revisa su contenido al extraerlo."),
+            let cuerpo = match (motivo.motivo, motivo.parcial) {
+                (Motivo::Cancelado, _) => continue,
+                (Motivo::Error, _) => format!("El antivirus no pudo analizar {nombre} y se agotaron los reintentos."),
+                (_, Some(n)) => format!("{nombre}: {n} archivo(s) de dentro no se pudieron revisar."),
+                (m, _) => format!("{nombre}: {}", cola::explicar_motivo(m)),
             };
-            if *motivo == Motivo::Reintentos && es_ejecutable(&scan) {
+            if matches!(motivo.motivo, Motivo::Error | Motivo::Tiempo) && es_ejecutable(&scan) {
                 let (salida, f, scan) = (self.salida, f.clone(), scan.clone());
                 let _ = std::thread::Builder::new().spawn(move || {
                     if aviso_con_boton(salida, EVENTO, "normal", "Archivo sin analizar", &cuerpo, 45000,
@@ -1255,6 +1073,23 @@ fn nombre_de(f: &Path) -> String {
 
 fn es_ejecutable(p: &Path) -> bool {
     p.is_file() && unsafe { libc::access(c_ruta(p).as_ptr(), libc::X_OK) } == 0
+}
+
+/// El antivirus NUNCA actualiza firmas por su cuenta: solo avisa, con botón. No bloquea.
+pub fn avisar_sin_firmas(salida: Salida, evento: &'static str, urgencia: &'static str, titulo: &'static str, cuerpo: &str) {
+    let script = home().join(".config/hypr/scripts/actualizar-firmas.sh");
+    if !es_ejecutable(&script) {
+        notificar(salida, evento, urgencia, titulo, &format!("{cuerpo} Ejecuta 'sudo freshclam'."), 0);
+        return;
+    }
+    let cuerpo = cuerpo.to_string();
+    let _ = std::thread::Builder::new().spawn(move || {
+        if aviso_con_boton(salida, evento, urgencia, titulo, &cuerpo, 60000, "update", "Actualizar firmas",
+            Some(Duration::from_secs(120)))
+        {
+            let _ = Command::new(&script).status();
+        }
+    });
 }
 
 // ── Bucle: inotify como despertador ───────────────────────────────────────────
@@ -1449,38 +1284,6 @@ mod tests {
     }
 
     #[test]
-    fn lineas_de_clamscan() {
-        assert_eq!(
-            deteccion("/home/u/Descargas/eicar.com: Win.Test.EICAR_HDB-1 FOUND").as_deref(),
-            Some("/home/u/Descargas/eicar.com: Win.Test.EICAR_HDB-1")
-        );
-        assert_eq!(deteccion("/home/u/Descargas/a.txt: OK"), None);
-    }
-
-    #[test]
-    fn analizados_solo_con_linea_completa() {
-        let lote = vec![p("/d/a.txt"), p("/d/raro: b.exe"), p("/d/borrado"), p("/d/ilegible"), p("/d/cortado")];
-        let mut salida = b"/d/a.txt: OK\n/d/raro: b.exe: Win.Test.EICAR_HDB-1 FOUND\n".to_vec();
-        salida.extend_from_slice(b"/d/ilegible: Access denied\n/d/otro-fuera-del-lote: OK\n/d/cortado: O");
-        let hechos = analizados_en(&salida, &lote);
-        assert_eq!(hechos, HashSet::from([p("/d/a.txt"), p("/d/raro: b.exe")]));
-        // Ruta no UTF-8: se compara por bytes.
-        let raro = PathBuf::from(OsString::from_vec(b"/d/caf\xe9.zip".to_vec()));
-        assert!(analizados_en(b"/d/caf\xe9.zip: OK\n", std::slice::from_ref(&raro)).contains(&raro));
-    }
-
-    #[test]
-    fn sin_analizar_no_es_limpio_ni_malware() {
-        let lote = vec![p("/d/a.txt"), p("/d/c.zip"), p("/d/h.zip"), p("/d/v.zip")];
-        let salida = b"/d/a.txt: OK\n/d/c.zip: Heuristics.Encrypted.Zip FOUND\n\
-            /d/h.zip: Heuristics.Limits.Exceeded.MaxScanTime FOUND\n/d/v.zip: Eicar-Test-Signature FOUND\n\
-            /d/fuera.zip: Heuristics.Encrypted.Zip FOUND\n";
-        assert_eq!(inciertos_en(salida, &lote), HashMap::from([(p("/d/c.zip"), Motivo::Cifrado), (p("/d/h.zip"), Motivo::Limite)]));
-        assert_eq!(analizados_en(salida, &lote), HashSet::from([p("/d/a.txt"), p("/d/v.zip")]));
-        assert_eq!(deteccion("/d/c.zip: Heuristics.Encrypted.Zip FOUND"), None);
-    }
-
-    #[test]
     fn cache_de_antes_de_los_limites_se_descarta() {
         let dir = carpeta_de_prueba("sellado");
         let (idx, hashes) = (dir.join("download-index"), dir.join("download-hashes"));
@@ -1496,20 +1299,12 @@ mod tests {
     }
 
     #[test]
-    fn firmas_frente_a_fichero_suelto() {
-        assert!(error_de_firmas(b"LibClamAV Error: cli_loaddbdir: No supported database files found in /var/lib/clamav\nERROR: Can't open file or directory\n"));
-        assert!(!error_de_firmas(b"/d/x.txt: No such file or directory\nWARNING: /d/x.txt: Can't access file\n"));
-        assert!(!error_de_firmas(b"ERROR: Could not connect to clamd on LocalSocket /run/clamav/clamd.ctl\n"));
-        assert!(!error_de_firmas(b"/d/database.sql: No such file or directory\nWARNING: /d/database.sql: Can't access file\n"));
-    }
-
-    #[test]
     fn ajustes() {
         let v = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
         let a = ajustes_de(&v("{}"));
         assert_eq!(a, AjustesDl {
-            pausa_ahorro: true, pausa_bateria: false, pausa_juego: true, max_bytes: GIB as u64,
-            reintentos: 1, avisar_sin_analizar: true, enlazar: true,
+            pausa_ahorro: true, pausa_bateria: false, pausa_juego: true, max_bytes: (8.0 * GIB) as u64,
+            reintentos: 1, avisar_sin_analizar: true, enlazar: true, tandas: true, ahorro_forzados: true,
         });
         assert!(!ajustes_de(&v(r#"{"dlLinkDownloads": false}"#)).enlazar);
         assert_eq!(ajustes_de(&v(r#"{"dlMaxRetries": 3}"#)).reintentos, 3);
@@ -1523,7 +1318,12 @@ mod tests {
         assert_eq!(a.max_bytes, (2.5 * GIB) as u64);
         // Basura → valores por defecto (juego activada).
         assert!(ajustes_de(&v(r#"{"dlPauseWhileGaming": "no"}"#)).pausa_juego);
-        assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 0}"#)).max_bytes, GIB as u64);
+        assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 0}"#)).max_bytes, (8.0 * GIB) as u64);
+        // El 1 de fábrica de antes no es una elección; el de ahora, sí.
+        assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 1}"#)).max_bytes, (8.0 * GIB) as u64);
+        assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 1, "dlMaxScanElegido": true}"#)).max_bytes, GIB as u64);
+        assert!(!ajustes_de(&v(r#"{"avAhorroForzados": false}"#)).ahorro_forzados);
+        assert!(!ajustes_de(&v(r#"{"avTandasZip": false}"#)).tandas);
     }
 
     #[test]

@@ -1,6 +1,7 @@
 # eventd: escáner de Descargas
 
-Código: `eventd/src/descargas.rs`. Barre el directorio de descargas del usuario (`xdg-user-dir DOWNLOAD`, con
+Código: `eventd/src/descargas.rs` (qué se analiza), `motor.rs` (cómo: `clamscan`, tiempos y tandas), `clamav.rs`
+(opciones y lectura de su salida) y `cola.rs` (cola, forzados, historial y órdenes). Barre el directorio de descargas del usuario (`xdg-user-dir DOWNLOAD`, con
 `~/Downloads`/`~/Descargas` de respaldo) con dos trabajos: **avisar de ejecutables nuevos** (`+x`, magia ELF,
 `.appimage/.run/.exe/…`) con el botón «Lanzar aislado» (`hypr/scripts/run-untrusted.sh`, abajo), y **pasar
 ClamAV a todo lo nuevo** (un virus puede ser un `.com` o un documento). Prefiere `clamscan` (autónomo) a
@@ -55,8 +56,8 @@ del escáner**: la prioridad se hereda y «Lanzar aislado» lanza la app del usu
 Releídos de `security.json` en cada barrido. El hash y ClamAV corren con `nice -n19 ionice -c3`. Se aplaza el
 barrido **entero** si una pausa está activa ahora: `dlPauseOnBattery`, `dlPauseInPowerSave` (umbral en
 `~/.config/power-save/config.json`) o `dlPauseWhileGaming` (`runtime-state.json` `{gaming}`, [juegos](../juegos/README.md)).
-Lo aplazado no marca nada y se recupera al levantarse la pausa. El tope de tamaño es `dlMaxScanGB` (1 GB por
-defecto); lo que lo pasa avisa con el botón «Escanear» (`scan-file.sh`).
+Lo aplazado no marca nada y se recupera al levantarse la pausa. El tope de tamaño es `dlMaxScanGB` (8 GB por
+defecto; un 1 guardado sin `dlMaxScanElegido` es el valor de fábrica antiguo, no una elección); lo que lo pasa avisa con el botón «Escanear» (`scan-file.sh`).
 
 **`/sys/class/power_supply/` no lista solo la batería del equipo.** Un ratón inalámbrico aparece ahí (`hidpp_battery_0`)
 y reporta `Discharging` siempre: un sobremesa se creería «a batería» y `dlPauseOnBattery` pausaría el escáner
@@ -73,12 +74,9 @@ Si acaba, se marcan índice y hashes de todo; si se mata, no se marca nada (las 
 avisan). Se saltan las **descargas en curso** (temporales `.part`/`.crdownload`/`.aria2`/`.!qB`… *y su nombre
 base*, y lo modificado en los últimos 15 s) y lo movido fuera durante el escaneo.
 
-- **Un `clamscan` que FALLA no es uno limpio.** Con **0 (limpio) o 1 (virus, ya notificado)** se marca el lote.
-  Con **2 (error)**, muerto por señal (OOM), 126/127 (desinstalado a mitad de sesión) o cortado por una pausa,
-  **solo se marca lo que trae su línea de resultado completa** en stdout (`ruta: OK` / `ruta: Firma FOUND`) y el
-  resto se reintenta. Darlo todo por limpio fue un agujero real: con la base vacía (ClamAV recién instalado sin
-  `freshclam`) se sellaron 747 hashes con 0 firmas y, siendo el memo permanente y por contenido, no se
-  reanalizaron nunca.
+- **Solo cuenta lo que trae su línea de resultado** (`ruta: OK`, `ruta: Firma FOUND`), acabe como acabe el
+  proceso. Darlo todo por limpio con rc 0 fue un agujero real: con la base vacía se sellaron 747 hashes con 0
+  firmas y, siendo el memo permanente y por contenido, no se reanalizaron nunca.
 - **rc 2 no es «sin firmas»**: un fichero borrado o movido durante el análisis, o ilegible, da el mismo código
   y `clamscan` analiza el resto. El aviso crítico de firmas exige rc 2, **nada** analizado y una línea
   `LibClamAV Error:` de carga de base en stderr (`error_de_firmas`; solo esas, porque los errores de fichero empiezan
@@ -89,8 +87,8 @@ base*, y lo modificado en los últimos 15 s) y lo movido fuera durante el escane
   anidados escondía EICAR. `OPCIONES` (`eventd/src/clamav.rs`, repetidas en `hypr/scripts/lib/clamav.sh`) sube los
   límites de ficheros y niveles y hace que lo diga con `Heuristics.Limits.Exceeded.*` / `Heuristics.Encrypted.*`.
   Esas líneas `FOUND` **no son malware sino «sin analizar»**: van solo a `download-index`, nunca su hash, sin
-  reintentos (daría lo mismo) y con aviso sin botón. Si hay además una firma real, ClamAV informa de esa. Los 120 s
-  se mantienen: acotan los ZIP bomba. **El motivo se mira antes que el código**: más de 2 GB da `FOUND` y rc 2.
+  reintentos (daría lo mismo) y con aviso sin botón. Si hay además una firma real, ClamAV informa de esa. El tiempo
+  lo pone `limite()` (abajo). **El motivo se mira antes que el código**: más de 2 GB da `FOUND` y rc 2.
 - **No trocear un archivo por bytes**: el virus se pierde si el corte cae en él o en un ZIP interior.
 - **Lo sellado en falso no se reevalúa solo**: tras instalar las firmas hay que borrar **los dos** ficheros
   (`download-index` **y** `download-hashes`: con solo el segundo, el memo salta el fichero antes de hashearlo) y
@@ -115,6 +113,38 @@ base*, y lo modificado en los últimos 15 s) y lo movido fuera durante el escane
   terminar de leer la salida del `clamscan`. Los **archivos grandes sin analizar** siguen el mismo tope que los
   ejecutables nuevos (≤4 individuales con su botón, más → un resumen sin botón: el botón es por fichero).
 
+## Tiempo por fichero y tandas
+
+- **`limite()`: 30 s + 0,6 s por MB + 10 ms por fichero de dentro.** Cuenta lo de dentro: un ZIP de 1 MB con 10 500
+  ficheros tarda ~47 s. Lo automático no pasa de 5 min por fichero, con todas sus tandas; lo forzado no tiene tope
+  total. No se puede fijar en GB: la velocidad medida va de ~2 a ~26 MB/s según el contenido.
+- `--max-scantime` vale para **todo** el proceso, así que lleva el del fichero más lento y a los demás los vigila el
+  bucle de `pasada()`: `clamscan` escribe cada resultado al momento y en el orden de la lista. Pasarse, o
+  cancelarlo, mata el proceso y **relanza los demás**.
+- **ZIP por tandas** (`avTandasZip`): los de más de 1 GB abiertos se extraen de 1 GB en 1 GB en
+  `~/.cache/gigishell/antivirus-tandas` (en disco: `/tmp` suele ser RAM). De una pieza, la RAM de `clamscan` crece con
+  el ZIP (1,4 GB con uno de 0,5 GB) y no admite más de 2 GB. Los nombres son números, **nunca la ruta del ZIP**, y se
+  cuentan los bytes que salen, no los declarados. Una entrada de más de 2 GB, cifrada o dañada deja el ZIP
+  «sin analizar» con cuántas faltan (`parcial`). Tras una pausa se repite solo la tanda a medias (`AVANCES`, en memoria).
+- Un archivo suelto de más de 2 GB que no sea ZIP no se puede analizar.
+
+## Cola, forzados e historial (`cola.rs`)
+
+- **Un `clamscan` a la vez** (`TURNO`). Un forzado va antes: mientras trabaja, cuenta como una pausa para lo automático.
+- `scan-file.sh` y `scan-downloads.sh` **encolan** con `gigishell-eventd --pedir analizar <ruta>` y solo analizan ellos
+  si no hay monitor. Órdenes: `analizar`, `cancelar`, `ignorar-analisis`/`atender-analisis` (ruta),
+  `ignorar-amenaza`/`atender-amenaza` (id).
+- **`$XDG_RUNTIME_DIR/gigishell-antivirus.json`**: lo que hay en curso y en cola, como mucho una escritura por segundo.
+  **`~/.config/gigishell/antivirus.json`**: sin analizar, amenazas, ignorados y velocidades. Lo escribe **solo**
+  eventd (lo tiene en memoria: una edición a mano se pierde). Ilegible → se aparta como `.ilegible`, no se borra.
+- **Ignorar una amenaza vale para ese contenido** (XXH64): si el fichero cambia, avisa otra vez. Con solo amenazas
+  ignoradas el aviso dice «Sin amenazas nuevas», nunca «Sin amenazas».
+- **`carpeta`** de una amenaza: la analizada, para avisar al lanzar otra cosa de dentro. En Descargas o `$HOME`, su
+  subcarpeta de primer nivel, y ninguna si el fichero está suelto: si no, todo Descargas saldría marcado.
+- **`avAhorroForzados`** (activado): los forzados respetan las pausas de abajo. Se relee cada segundo: encenderlo con un
+  juego abierto los para en el acto, y apagarlo los retoma sin la histéresis.
+- `--simular` no abre el socket ni escribe nada de esto: se lo quitaría al monitor en marcha.
+
 ## Juegos y RAM
 
 Lo que retiene ~1 GB es `clamscan`, así que todo va a que no coincida con un juego: (1) la pausa se vuelve a mirar
@@ -125,7 +155,8 @@ reintentos**; (5) guarda de RAM: con menos de 1,5 GB de `MemAvailable` no se lan
 300 s sin gastar reintentos). Con menos de 1,5 GB de RAM **total** el escáner no corre aunque `security.json` lo
 active, y Ajustes > Seguridad > Descargas pinta el interruptor apagado y bloqueado con el motivo
 (`ramSuficienteAntivirus` en `preferencias.ts`, que lee `MemTotal` una vez). `/proc/meminfo` ilegible → se permite.
-El análisis manual (`scan-file.sh`, `scan-downloads.sh`) no lleva la guarda: lo pide el usuario.
+Los forzados no llevan la guarda de RAM: los pide el usuario.
+**Pausar es matar**: congelado (SIGSTOP) `clamscan` conservaría su GB. Muere también con eventd (`PDEATHSIG`).
 
 ## Scripts manuales
 

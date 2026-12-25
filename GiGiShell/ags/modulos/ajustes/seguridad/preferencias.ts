@@ -80,7 +80,6 @@ const DL_PAUSE_KEYS = DL_PAUSE_ITEMS.map((i) => i.key)
 // `dlPauseInPowerSave` también: el ahorro congela el mismo sondeo caro que el juego.
 // `dlPauseOnBattery` sigue en false: pausar siempre que se desenchufa sacrifica
 // seguridad por autonomía, y esa es una decisión que debe tomar el usuario.
-// Tope de tamaño en GB (default 1 GB).
 const DL_PAUSE_DEFAULTS: Record<DlPauseKey, boolean> = {
   dlPauseInPowerSave: true,
   dlPauseOnBattery: false,
@@ -108,7 +107,12 @@ const [clamavAutoUpdateState, _setClamavAutoUpdatePref] = createState(CLAMAV_AUT
 /** Estado reactivo de "actualizar las firmas de ClamAV al iniciar sesión" (para binds en JSX). */
 export const clamavAutoUpdatePref = clamavAutoUpdateState
 
-const DL_MAX_GB_DEFAULT = 1
+// Peso máximo de lo automático, además de los 5 minutos por archivo que pone el daemon. 8 GB es
+// lo que cabe en ellos a la mejor velocidad medida. El valor por defecto era 1 y `save()` lo
+// guardaba con cualquier otro cambio, así que un 1 solo es una elección con `dlMaxScanElegido`
+// (el daemon aplica la misma regla: `ajustes_de` en eventd/src/descargas.rs).
+const DL_MAX_GB_DEFAULT = 8
+let dlMaxScanElegido = false
 const [dlMaxScanGBState, _setDlMaxScanGB] = createState(DL_MAX_GB_DEFAULT)
 /** Estado reactivo del tope de tamaño en GB (para binds en JSX). */
 export const dlMaxScanGB = dlMaxScanGBState
@@ -157,6 +161,16 @@ export const ramSuficienteAntivirus = ramTotal === null || ramTotal >= RAM_MINIM
 const [dlLinkDownloadsState, _setDlLinkDownloads] = createState(true)
 export const dlLinkDownloads = dlLinkDownloadsState
 
+// ── Tandas y ahorro de los forzados ─────────────────────────────────────────
+// `avTandasZip`: los ZIP de más de 1 GB (ya abiertos) se descomprimen y analizan de 1 GB en 1 GB;
+// de una pieza la RAM de clamscan crece con el tamaño, y no admite más de 2 GB.
+// `avAhorroForzados`: los análisis pedidos a mano respetan también las pausas de los automáticos.
+// El daemon lo relee cada segundo mientras analiza, así que surte efecto en el acto.
+const [avTandasZipState, _setAvTandasZip] = createState(true)
+const [avAhorroForzadosState, _setAvAhorroForzados] = createState(true)
+export const avTandasZip = avTandasZipState
+export const avAhorroForzados = avAhorroForzadosState
+
 // ── Carga inicial ─────────────────────────────────────────────────────────────
 function load() {
   try {
@@ -169,7 +183,12 @@ function load() {
     for (const k of DL_PAUSE_KEYS) {
       if (typeof saved[k] === "boolean") dlPauseStates[k][1](saved[k])
     }
-    if (typeof saved.dlMaxScanGB === "number" && saved.dlMaxScanGB > 0) _setDlMaxScanGB(saved.dlMaxScanGB)
+    dlMaxScanElegido = saved.dlMaxScanElegido === true
+    if (typeof saved.dlMaxScanGB === "number" && saved.dlMaxScanGB > 0 && (saved.dlMaxScanGB !== 1 || dlMaxScanElegido)) {
+      _setDlMaxScanGB(saved.dlMaxScanGB)
+    }
+    if (typeof saved.avTandasZip === "boolean") _setAvTandasZip(saved.avTandasZip)
+    if (typeof saved.avAhorroForzados === "boolean") _setAvAhorroForzados(saved.avAhorroForzados)
     if (typeof saved.clamavAutoUpdate === "boolean") _setClamavAutoUpdatePref(saved.clamavAutoUpdate)
     if (typeof saved.dlRetryEnabled === "boolean") _setDlRetryEnabled(saved.dlRetryEnabled)
     if (Number.isInteger(saved.dlMaxRetries) && saved.dlMaxRetries >= 0) _setDlMaxRetries(saved.dlMaxRetries)
@@ -187,6 +206,9 @@ function save() {
     for (const k of KEYS) config[k] = states[k][0].get()
     for (const k of DL_PAUSE_KEYS) config[k] = dlPauseStates[k][0].get()
     config.dlMaxScanGB = dlMaxScanGBState.get()
+    config.dlMaxScanElegido = dlMaxScanElegido
+    config.avTandasZip = avTandasZipState.get()
+    config.avAhorroForzados = avAhorroForzadosState.get()
     config.clamavAutoUpdate = clamavAutoUpdateState.get()
     config.dlRetryEnabled = dlRetryEnabledState.get()
     config.dlMaxRetries = dlMaxRetriesState.get()
@@ -231,6 +253,7 @@ export function setClamavAutoUpdatePref(on: boolean) {
 /** Fija el tope de tamaño en GB (>0) y persiste; ignora valores inválidos. */
 export function setDlMaxScanGB(v: number) {
   const n = Number.isFinite(v) && v > 0 ? v : DL_MAX_GB_DEFAULT
+  dlMaxScanElegido = true
   _setDlMaxScanGB(n)
   save()
 }
@@ -251,6 +274,16 @@ export function setDlMaxRetries(v: number) {
 /** Activa o desactiva el aviso de archivos que se quedaron sin analizar y persiste. */
 export function setDlNotifyUnscanned(on: boolean) {
   _setDlNotifyUnscanned(on)
+  save()
+}
+/** Enciende o apaga el análisis por tandas de los ZIP grandes y persiste. */
+export function setAvTandasZip(on: boolean) {
+  _setAvTandasZip(on)
+  save()
+}
+/** Decide si los análisis forzados respetan las pausas de los automáticos y persiste. */
+export function setAvAhorroForzados(on: boolean) {
+  _setAvAhorroForzados(on)
   save()
 }
 /** Enciende o apaga el enlace de descargas simultáneas y persiste. */

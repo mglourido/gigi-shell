@@ -138,17 +138,21 @@
     },
     "limite": {
       "titulo": "No analizar archivos ≥ (GB)",
-      "descripcion": "Los archivos que alcancen este tamaño se omiten del análisis automático y generan un aviso para revisarlos manualmente.",
-      "placeholder": "1",
+      "descripcion": "Los archivos que alcancen este tamaño se omiten del análisis automático y generan un aviso para revisarlos manualmente. Los demás tienen como mucho 5 minutos cada uno.",
+      "placeholder": "8",
       "guardar": "Guardar"
     },
     "enlazar": {
       "titulo": "Analizar juntas las descargas simultáneas",
       "descripcion": "Si otra descarga sigue en curso, lo ya descargado la espera (hasta 45 s) para analizarse en una sola pasada. Cada análisis carga entera la base de firmas (~1 GB de RAM)."
     },
+    "tandas": {
+      "titulo": "Analizar por partes los ZIP grandes",
+      "descripcion": "Los ZIP de más de 1 GB se descomprimen en disco y se analizan de 1 GB en 1 GB, sin que crezca la RAM usada. Apagado, los de más de 2 GB se quedan sin analizar."
+    },
     "escaneoForzado": {
       "boton": "Escanear Descargas ahora",
-      "descripcion": "El escaneo manual ignora las pausas y el límite automático."
+      "descripcion": "Ignora el límite de tamaño y de tiempo. Las pausas, según «Aplicar los ahorros a los análisis forzados»."
     },
     "borrarCache": {
       "boton": "Borrar caché del escáner",
@@ -181,8 +185,12 @@
   },
   "analisisManual": {
     "titulo": "Analizar un archivo con ClamAV",
-    "descripcion": "Analiza un archivo o carpeta sin aplicar el límite del escáner automático.\nClamAV mantiene un límite técnico de unos 2 GB por archivo.",
+    "descripcion": "Analiza un archivo o carpeta sin aplicar el límite del escáner automático.\nClamAV no admite archivos de más de 2 GB; los ZIP sí, por partes.",
     "placeholder": "/home/…/Descargas/juego.rar",
-    "boton": "Escanear"
+    "boton": "Escanear",
+    "ahorro": {
+      "titulo": "Aplicar los ahorros a los análisis forzados",
+      "descripcion": "Los análisis que pidas tú también se detienen con las pausas del escáner de Descargas (juego, batería, ahorro) y siguen después. Se aplica al momento, también a uno en marcha."
+    }
   }
 }

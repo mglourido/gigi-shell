@@ -14,6 +14,7 @@ import {
   dlRetryEnabled, setDlRetryEnabled, dlMaxRetries, setDlMaxRetries,
   dlNotifyUnscanned, setDlNotifyUnscanned,
   dlLinkDownloads, setDlLinkDownloads,
+  avTandasZip, setAvTandasZip, avAhorroForzados, setAvAhorroForzados,
   ramSuficienteAntivirus,
   clamavAutoUpdatePref, setClamavAutoUpdatePref,
 } from "./preferencias"
@@ -92,6 +93,12 @@ function RecursosDescargas() {
         informacion={textos.recursosDescargas.enlazar.descripcion}
         activo={dlLinkDownloads}
         alAlternar={() => setDlLinkDownloads(!dlLinkDownloads.get())}
+      />
+      <AjusteInterruptor
+        titulo={textos.recursosDescargas.tandas.titulo}
+        informacion={textos.recursosDescargas.tandas.descripcion}
+        activo={avTandasZip}
+        alAlternar={() => setAvTandasZip(!avTandasZip.get())}
       />
       <ReintentosDescargas />
       <box orientation={Gtk.Orientation.VERTICAL} spacing={6} cssClasses={["dev-row"]}>
@@ -223,6 +230,12 @@ function Herramientas() {
         placeholder={textos.analisisManual.placeholder}
         etiquetaBoton={textos.analisisManual.boton}
         script="scan-file.sh"
+      />
+      <AjusteInterruptor
+        titulo={textos.analisisManual.ahorro.titulo}
+        informacion={textos.analisisManual.ahorro.descripcion}
+        activo={avAhorroForzados}
+        alAlternar={() => setAvAhorroForzados(!avAhorroForzados.get())}
       />
     </TarjetaAjustes>
   )
