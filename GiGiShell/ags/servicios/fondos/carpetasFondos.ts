@@ -54,6 +54,20 @@ export function listWallpapers(): string[] {
   ]
 }
 
+/** Ruta → tamaño y fecha exacta: lo que identifica a un fondo aunque cambie de sitio. */
+export function huellasDe(rutas: string[]): Record<string, string> {
+  const huellas: Record<string, string> = {}
+  for (const ruta of rutas) {
+    try {
+      const info = Gio.File.new_for_path(ruta).query_info(
+        "standard::size,time::modified,time::modified-usec", Gio.FileQueryInfoFlags.NONE, null)
+      huellas[ruta] = [info.get_size(), info.get_attribute_uint64("time::modified"),
+        info.get_attribute_uint32("time::modified-usec")].join("|")
+    } catch (_) { /* borrado entre el listado y esto */ }
+  }
+  return huellas
+}
+
 // ── Vigilancia ────────────────────────────────────────────────────────────────
 // inotify no es recursivo: cada subcarpeta lleva su monitor, y la lista se rehace al cambiar algo.
 // El mapa retiene además las referencias (sin ellas el GC se lleva los monitores).

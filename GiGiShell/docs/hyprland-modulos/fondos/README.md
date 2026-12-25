@@ -86,8 +86,10 @@ es un fondo más: lo único que cambia es **cómo se muestra** y **qué se anali
   `formatos_fondo.py` (selector y bloqueo), el respaldo de `wallpaper.sh` y `ags/servicios/fondos/carpetasFondos.ts`.
 - **⚠️ Todo se guarda por RUTA absoluta** (grupos, franjas, ajustes, fondo puesto, mapas de «perfil»): mover un fondo lo
   sacaría de su grupo sin ningún aviso. `seguirMovidos()` (`wallpaperConfig.ts`) lo detecta con los monitores de carpeta y
-  al arrancar AGS, casa por **nombre de fichero** y reescribe las rutas; los mapas los renombra `perfil.py mover`. Si el
-  nombre está repetido no empareja (heredaría ajustes ajenos), y renombrar el fichero sí pierde lo suyo.
+  al arrancar AGS y reescribe las rutas; los mapas y la exclusión de «perfil» los traslada `perfil.py mover`. **Casa por
+  huella (tamaño + fecha exacta), nunca por nombre**: el mismo nombre en dos carpetas no es el mismo fondo. Las huellas
+  viven en `~/.cache/gigishell/fondos-huellas.json`; sin ese fichero solo se pierde lo movido con AGS cerrado. Dos copias
+  idénticas no se emparejan.
 - **Una sola lista de formatos**, `hypr/scripts/lib/formatos-fondo.json`, que leen `formatos_fondo.py` (selector, preparación,
   «perfil»), `wallpaper.sh` (su respaldo sin python) y `ags/servicios/fondos/formatosFondo.ts` (Orion, acento, miniaturas).
   Con una copia por lenguaje, un vídeo salía en Orion y no en el sorteo, sin error.

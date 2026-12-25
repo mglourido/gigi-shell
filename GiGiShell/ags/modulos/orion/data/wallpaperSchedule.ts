@@ -408,23 +408,24 @@ export function conAjusteDe(
 }
 
 /**
- * Qué fondos han cambiado de carpeta: ruta vieja → ruta nueva, casando por nombre de fichero.
- * `conocidas` son las rutas de antes (config, fondo puesto y último listado). Ante la duda (dos
- * con el mismo nombre) no se empareja: heredar los ajustes de otro fondo sería peor que perderlos.
+ * Qué fondos han cambiado de sitio: ruta vieja → ruta nueva. Recibe ruta → huella (tamaño y fecha
+ * exacta, que mover un fichero conserva). El nombre no cuenta: en dos carpetas puede haber fondos
+ * distintos que se llamen igual. Con la huella repetida no se empareja: heredar los ajustes de otro
+ * fondo sería peor que perderlos.
  */
-export function rutasMovidas(conocidas: Iterable<string>, disponibles: string[]): Map<string, string> {
-  const nombre = (p: string) => p.slice(p.lastIndexOf("/") + 1)
-  const antes = new Set(conocidas)
-  const ahora = new Set(disponibles)
-  const porNombre = (rutas: string[]) => {
+export function rutasMovidas(antes: Record<string, string>, ahora: Record<string, string>): Map<string, string> {
+  const porHuella = (rutas: string[], de: Record<string, string>) => {
     const m = new Map<string, string[]>()
-    for (const r of rutas) m.set(nombre(r), [...(m.get(nombre(r)) ?? []), r])
+    for (const r of rutas) m.set(de[r], [...(m.get(de[r]) ?? []), r])
     return m
   }
-  const nuevas = porNombre(disponibles.filter(p => !antes.has(p)))
+  // Solo lo que ya no está donde estaba y lo que ha aparecido (también encima de otro fondo).
+  const cambiaron = (a: Record<string, string>, b: Record<string, string>) =>
+    Object.keys(a).filter(p => a[p] !== b[p])
+  const nuevas = porHuella(cambiaron(ahora, antes), ahora)
   const mapa = new Map<string, string>()
-  for (const [n, viejas] of porNombre([...antes].filter(p => p && !ahora.has(p)))) {
-    const destino = nuevas.get(n)
+  for (const [huella, viejas] of porHuella(cambiaron(antes, ahora), antes)) {
+    const destino = nuevas.get(huella)
     if (viejas.length === 1 && destino?.length === 1) mapa.set(viejas[0], destino[0])
   }
   return mapa
@@ -440,8 +441,11 @@ export function conRutasMovidas(cfg: WallpapersConfig, mapa: Map<string, string>
   const de = (p: string) => mapa.get(p) ?? p
   return {
     ...cfg,
-    grupos: cfg.grupos.map(g => ({ ...g, tramos: g.tramos.map(t => ({ ...t, paths: t.paths.map(de) })) })),
-    fondos: Object.fromEntries(Object.entries(cfg.fondos).map(([p, a]) => [de(p), a])),
+    grupos: cfg.grupos.map(g => ({ ...g, tramos: g.tramos.map(t => ({ ...t, paths: [...new Set(t.paths.map(de))] })) })),
+    // Los movidos al final: si uno ha caído encima de otro fondo, mandan sus ajustes.
+    fondos: Object.fromEntries(Object.entries(cfg.fondos)
+      .sort(([a], [b]) => Number(mapa.has(a)) - Number(mapa.has(b)))
+      .map(([p, a]) => [de(p), a])),
   }
 }
 

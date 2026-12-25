@@ -188,7 +188,7 @@ export async function olvidarFondo(ruta: string): Promise<void> {
 
 export async function usarPerfil(ruta: string, usar: boolean): Promise<void> {
   try {
-    await script("usar", GLib.path_get_basename(ruta), usar ? "si" : "no")
+    await script("usar", ruta, usar ? "si" : "no")
   } catch (e) {
     console.error(`perfil: usar: ${e}`)
   }

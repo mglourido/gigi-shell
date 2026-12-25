@@ -8,9 +8,9 @@ por dónde va cada punto del contorno (para dibujarlo como un trazo) y en qué o
 
     perfil.py estado IMG...       JSON para Ajustes > Wallpapers (solo biblioteca estándar)
     perfil.py preparar IMG...     prepara los mapas de esas imágenes si no los tienen
-    perfil.py usar NOMBRE si|no   saca o mete NOMBRE en la lista de exclusión
+    perfil.py usar IMG si|no      saca o mete esa imagen en la lista de exclusión
     perfil.py olvidar IMG         borra la caché de esa imagen (vuelve a «sin preparar»)
-    perfil.py mover VIEJA NUEVA…  traslada la caché de fondos que han cambiado de carpeta (por pares)
+    perfil.py mover VIEJA NUEVA…  traslada caché y exclusión de fondos que han cambiado de sitio (por pares)
     perfil.py vaciar              borra la caché de mapas
     perfil.py instalar            crea el venv y baja el modelo (~570 MB en total)
     perfil.py desinstalar         borra el venv y el modelo
@@ -67,7 +67,7 @@ def clave(ruta, st=None):
 
 
 def excluidos():
-    """Nombres de archivo (uno por línea) que van con contagio aunque el modelo vea algo: encuentra
+    """Rutas reales (una por línea) que van con contagio aunque el modelo vea algo: encuentra
     ALGO en casi cualquier imagen (un puente, un edificio) y perfilarlo parece un error."""
     try:
         with open(SIN_PERFIL, encoding="utf-8") as f:
@@ -334,7 +334,7 @@ def estado(imagenes):
             e = "perfil" if tiene else ("contagio" if not ok else "pendiente")
         except (OSError, ValueError, AttributeError):
             e = "pendiente"
-        fondos.append({"ruta": img, "estado": e, "usar": os.path.basename(img) not in sin})
+        fondos.append({"ruta": img, "estado": e, "usar": os.path.realpath(img) not in sin})
     try:
         cache = sum(os.path.getsize(os.path.join(CACHE, n)) for n in os.listdir(CACHE))
     except OSError:
@@ -348,19 +348,27 @@ def estado(imagenes):
     return 0
 
 
-def usar(nombre, si):
-    """Reescribe la lista conservando comentarios y el orden del resto."""
+def leer_exclusion():
     try:
         with open(SIN_PERFIL, encoding="utf-8") as f:
-            lineas = f.read().splitlines()
+            return f.read().splitlines()
     except OSError:
-        lineas = ["# Fondos que cambian con contagio aunque tengan personaje (Ajustes > Wallpapers)."]
-    lineas = [l for l in lineas if l.strip() != nombre]
-    if not si:
-        lineas.append(nombre)
+        return ["# Fondos que cambian con contagio aunque tengan personaje (Ajustes > Wallpapers)."]
+
+
+def escribir_exclusion(lineas):
     os.makedirs(os.path.dirname(SIN_PERFIL), exist_ok=True)
     texto = "\n".join(lineas) + "\n"
     escribir_atomico(SIN_PERFIL, lambda t: open(t, "w", encoding="utf-8").write(texto))
+
+
+def usar(img, si):
+    """Reescribe la lista conservando comentarios y el orden del resto."""
+    ruta = os.path.realpath(img)
+    lineas = [l for l in leer_exclusion() if l.strip() != ruta]
+    if not si:
+        lineas.append(ruta)
+    escribir_exclusion(lineas)
     return 0
 
 
@@ -388,6 +396,11 @@ def mover(rutas):
                 os.replace(origen + sufijo, destino + sufijo)
             except OSError:
                 pass
+    reales = {os.path.realpath(v): os.path.realpath(n) for v, n in zip(rutas[::2], rutas[1::2])}
+    lineas = leer_exclusion()
+    nuevas = [reales.get(l.strip(), l) for l in lineas]
+    if nuevas != lineas:
+        escribir_exclusion(nuevas)
     return 0
 
 

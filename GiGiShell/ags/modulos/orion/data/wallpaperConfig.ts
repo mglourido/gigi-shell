@@ -37,7 +37,7 @@ import {
 } from "./wallpaperSchedule"
 import { RAIZ_REPO } from "../../../utilidades/rutas"
 import {
-  listWallpapers, alCambiarFondos, sincronizarVigilancia,
+  listWallpapers, huellasDe, alCambiarFondos, sincronizarVigilancia,
 } from "../../../servicios/fondos/carpetasFondos"
 import { ACENTOS } from "../../../servicios/fondos/acentoCss"
 import { firmaImagen, type GrupoAjustes } from "../../../servicios/fondos/ajustesFondo"
@@ -470,18 +470,27 @@ cargarEstado()
 cargarConfig()
 
 // ── Fondos que cambian de carpeta ─────────────────────────────────────────────
-// Grupos, franjas, ajustes, fondo puesto y mapas de «perfil» se guardan por RUTA: sin esto, mover un
-// fondo a una subcarpeta lo sacaría de su grupo y borraría sus ajustes sin ningún aviso. Se compara
-// también con el último listado porque un fondo sin ajustes puede tener mapas de «perfil».
-let listadoPrevio: string[] = []
+// Grupos, franjas, ajustes, fondo puesto y lo de «perfil» se guardan por RUTA: sin esto, mover un
+// fondo a una subcarpeta lo sacaría de su grupo y borraría sus ajustes sin ningún aviso. Las huellas
+// se guardan en disco para reconocer también lo que se mueva con AGS cerrado.
+const HUELLAS_PATH = `${GLib.get_user_cache_dir()}/gigishell/fondos-huellas.json`
 
 function seguirMovidos() {
   sincronizarVigilancia()   // antes de listar: lo que llegue entre medias ya avisa
-  const listado = listWallpapers()
+  const antes: Record<string, string> = leerJson(HUELLAS_PATH) ?? {}
+  const ahora = huellasDe(listWallpapers())
   const actual = currentWallpaper.get()
-  const mapa = rutasMovidas(
-    [...listadoPrevio, ...rutasDeConfig(wallpapersConfig.get()), actual], listado)
-  listadoPrevio = listado
+  const mapa = rutasMovidas(antes, ahora)
+  // Un fondo con ajustes que falta conserva su huella: puede volver más tarde, en otra carpeta.
+  const enUso = new Set(rutasDeConfig(wallpapersConfig.get()))
+  const huellas = { ...ahora }
+  for (const p of Object.keys(antes)) {
+    if (!(p in ahora) && !mapa.has(p) && enUso.has(p)) huellas[p] = antes[p]
+  }
+  const claves = Object.keys(huellas)
+  if (claves.length !== Object.keys(antes).length || claves.some(p => huellas[p] !== antes[p])) {
+    escribirSincrono(HUELLAS_PATH, huellas)
+  }
   if (mapa.size === 0) return
 
   const cfg = wallpapersConfig.get()
@@ -495,7 +504,7 @@ function seguirMovidos() {
   }
   try {
     execAsync(["python3", `${RAIZ_REPO}/transicion-fondo/perfil.py`, "mover", ...[...mapa].flat()])
-      .catch(e => console.error("[fondos] No se pudieron trasladar los mapas de «perfil»:", e))
+      .catch(e => console.error("[fondos] No se pudo trasladar lo de «perfil»:", e))
   } catch (_) { /* sin python3 tampoco hay mapas */ }
 }
 

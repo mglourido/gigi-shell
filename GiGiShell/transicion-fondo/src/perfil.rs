@@ -37,16 +37,17 @@ fn dir_xdg(var: &str, defecto: &str) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_else(OsString::new)).join(defecto))
 }
 
-/// `~/.config/gigishell/fondos-sin-perfil.txt`: un nombre de archivo por línea, `#` comenta.
+/// `~/.config/gigishell/fondos-sin-perfil.txt`: una ruta real por línea, `#` comenta. La ruta
+/// entera, no el nombre: en dos carpetas puede haber fondos distintos que se llamen igual.
 pub fn excluido(lista: &str, ruta: &Path) -> bool {
-    let Some(nombre) = ruta.file_name().and_then(|n| n.to_str()) else { return false };
-    lista.lines().map(str::trim).any(|l| !l.is_empty() && !l.starts_with('#') && l == nombre)
+    let Some(ruta) = ruta.to_str() else { return false };
+    lista.lines().map(str::trim).any(|l| !l.is_empty() && !l.starts_with('#') && l == ruta)
 }
 
 pub fn buscar(ruta: &Path) -> Option<MapasPerfil> {
     let lista = std::fs::read_to_string(dir_xdg("XDG_CONFIG_HOME", ".config").join("gigishell/fondos-sin-perfil.txt"))
         .unwrap_or_default();
-    if excluido(&lista, ruta) {
+    if excluido(&lista, &std::fs::canonicalize(ruta).ok()?) {
         return None;
     }
     let base = dir_xdg("XDG_CACHE_HOME", ".cache").join("gigishell/transicion-perfil").join(clave(ruta)?);
@@ -97,11 +98,11 @@ mod tests {
 
     #[test]
     fn lista_de_exclusion() {
-        let l = "# comentario\n  gojo.png \n\nsekiro.jpg\n";
+        let l = "# comentario\n  /w/gojo.png \n\n/w/x/sekiro.jpg\n";
         assert!(excluido(l, Path::new("/w/gojo.png")));
-        assert!(excluido(l, Path::new("/w/sekiro.jpg")));
-        assert!(!excluido(l, Path::new("/w/otro.png")));
-        assert!(!excluido(l, Path::new("/w/# comentario")));
+        assert!(excluido(l, Path::new("/w/x/sekiro.jpg")));
+        assert!(!excluido(l, Path::new("/w/y/gojo.png")));
+        assert!(!excluido(l, Path::new("# comentario")));
     }
 
     #[test]

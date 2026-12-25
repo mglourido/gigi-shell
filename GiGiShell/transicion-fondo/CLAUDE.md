@@ -41,7 +41,7 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
   original: el recorte vale (misma geometría). Con **desenfoque** no casa, y `wallpaper.sh` pasa la copia como clave: sin
   mapas, anima con «contagio».
   Detalle del relevo con mpvpaper en [`docs/hyprland-modulos/fondos/README.md`](../docs/hyprland-modulos/fondos/README.md).
-- **Lista de exclusión** `~/.config/gigishell/fondos-sin-perfil.txt` (un nombre de archivo por
+- **Lista de exclusión** `~/.config/gigishell/fondos-sin-perfil.txt` (una ruta real por
   línea): el modelo encuentra ALGO en casi cualquier imagen (la aurora de `aurora_borealis.png`) y
   perfilarlo parece un error. La lee el binario en cada cambio; la escribe `perfil.py usar` desde el
   interruptor de cada fila. Solo decide el USO: `preparar` prepara igual.
