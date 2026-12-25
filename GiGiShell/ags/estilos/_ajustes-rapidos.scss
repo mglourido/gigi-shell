@@ -1668,6 +1668,14 @@ button.qs-user-settings-btn {
   }
 }
 
+// Modos de luz y brillo (Pantalla): tiles de una sola línea al ancho de su nombre (`CajaFluidaQs`),
+// con letra y relleno menores que los tiles de la vista principal.
+.qs-tile.qs-modo-tile {
+  padding: 5px 10px;
+
+  .qs-tile-label { font-size: 10px; }
+}
+
 .qs-tile-arrow {
   color: acento(0.5);
   font-family: $font-icon;
