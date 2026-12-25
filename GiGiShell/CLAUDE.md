@@ -173,6 +173,9 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   lógica pura, sin imports de GTK. **`tests/ejecutar.sh`** los pasa todos (`--rust` añade los de los binarios; un
   texto filtra por ruta): pásalo antes de dar por bueno un cambio que tengan cubierto.
   Uno suelto: `node --test tests/…/archivo.test.ts`, `python3 tests/…/archivo.test.py` o `cargo test` en el crate.
+- **`tests/contratos/` es la excepción:** no refleja un fichero de código ni es hermético. Comprueba en solo
+  lectura lo que el shell da por hecho del sistema real (Hyprland, comandos, `/sys`, D-Bus, `gi`) y valida el
+  config con tus ajustes reales copiados a un `HOME` temporal. Un rojo tras actualizar paquetes es la señal buscada.
 - Los cambios de interfaz se verifican a mano: `ags/scripts/compilar-css.sh`, `ags quit` y después `ags run ~/.config/ags/app.ts` (`ags run` no recompila el CSS: sin el primer paso ves los estilos viejos).
 - `hyprctl reload` aplica la config de Hyprland sin reiniciar los `exec-once`;
   `hyprctl reload full-reset` los reinicia y vuelve a ejecutar `hypr/gigishell/autostart.lua`.

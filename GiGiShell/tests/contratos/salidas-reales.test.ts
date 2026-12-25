@@ -1,0 +1,151 @@
+// La salida REAL de esta máquina pasada por los parsers REALES del shell. Los tests de `tests/ags/`
+// usan datos inventados: siguen en verde aunque el kernel o un paquete cambie de formato. Solo lectura.
+import { test, type TestContext } from "node:test"
+import assert from "node:assert/strict"
+import { execFileSync, spawnSync } from "node:child_process"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
+import { stripTypeScriptTypes } from "node:module"
+import { tmpdir } from "node:os"
+import { basename, join } from "node:path"
+import { interpretarMuestraCpu, interpretarRamUsadaGiB, elegirProcesosTop, calcularUsoCpu } from "../../ags/servicios/sistema/recursosDatos.ts"
+import { clasificarCapturas } from "../../ags/servicios/multimedia/capturasMicrofono.ts"
+import { parseAvailableModes, buildMonitorSpecLua, modoMasCercanoAHz } from "../../ags/servicios/pantalla/modes.ts"
+import { parseModetestCaps } from "../../ags/servicios/pantalla/caps.ts"
+
+const raiz = join(import.meta.dirname, "../..")
+const rompe = (...ficheros: string[]) => `Rompería: ${ficheros.join(", ")}`
+
+/** stdout con LC_ALL=C; `null` si el programa no está. */
+function salida(programa: string, args: string[], env: Record<string, string> = {}): string | null {
+  const r = spawnSync(programa, args, { encoding: "utf8", env: { ...process.env, LC_ALL: "C", ...env }, timeout: 20_000 })
+  if ((r.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return null
+  assert.equal(r.status, 0, `\`${programa} ${args.join(" ")}\`: ${r.stderr?.slice(0, 300)}`)
+  return r.stdout
+}
+
+function monitores(t: TestContext): any[] {
+  if (!process.env.HYPRLAND_INSTANCE_SIGNATURE) { t.skip("sin sesión de Hyprland"); return [] }
+  const texto = salida("hyprctl", ["monitors", "all", "-j"])
+  if (texto === null) { t.skip("sin hyprctl"); return [] }
+  return JSON.parse(texto)
+}
+
+/** Una función no exportada de un módulo con imports de GTK, sacada de su fuente tal como está. */
+function funcionDe(ruta: string, nombre: string): (...args: any[]) => any {
+  const fuente = readFileSync(join(raiz, ruta), "utf8")
+  const trozo = new RegExp(`^(?:export )?function ${nombre}\\b[\\s\\S]*?^}`, "m").exec(fuente)
+  assert.ok(trozo, `el test ya no encuentra ${nombre} en ${ruta}: actualízalo`)
+  return new Function(`${stripTypeScriptTypes(trozo[0].replace(/^export /, ""))}; return ${nombre}`)()
+}
+
+test("/proc/stat y /proc/meminfo se interpretan", () => {
+  const leer = (ruta: string) => readFileSync(ruta, "utf8")
+  const antes = interpretarMuestraCpu(leer("/proc/stat"))
+  const aviso = rompe("ags/servicios/sistema/recursosDatos.ts")
+  assert.ok(antes, aviso)
+  execFileSync("sleep", ["0.2"])
+  const uso = calcularUsoCpu(antes, interpretarMuestraCpu(leer("/proc/stat"))!)
+  assert.ok(uso === null || (uso >= 0 && uso <= 100), `uso de CPU ${uso}. ${aviso}`)
+  assert.ok(interpretarRamUsadaGiB(leer("/proc/meminfo"))! > 0, aviso)
+})
+
+test("la salida de ps se interpreta", (t) => {
+  const texto = salida("ps", ["axch", "-o", "pcpu,rss,comm"])
+  if (texto === null) return t.skip("sin ps")
+  const { cpu, ram } = elegirProcesosTop(texto)
+  const aviso = rompe("ags/servicios/sistema/recursos.ts")
+  assert.match(cpu ?? "", /^.+ \([\d.]+%\)$/, aviso)
+  assert.match(ram ?? "", /^.+ \([\d.]+G\)$/, aviso)
+})
+
+test("las capturas de audio de pactl se clasifican", (t) => {
+  if (spawnSync("pactl", ["info"], { timeout: 10_000 }).status !== 0) return t.skip("sin servidor de audio")
+  const texto = salida("pactl", ["-f", "json", "list", "source-outputs"])!
+  const aviso = rompe("ags/servicios/multimedia/capturasMicrofono.ts")
+  const lista = JSON.parse(texto)
+  assert.equal(clasificarCapturas(texto).size, lista.length, `pactl ya no da \`index\` numérico. ${aviso}`)
+  for (const captura of lista) {
+    assert.equal(typeof captura.source, "number", aviso)
+    assert.equal(typeof captura.properties?.["node.name"], "string", aviso)
+  }
+  // Sin capturas abiertas, la misma forma se comprueba sobre las fuentes.
+  for (const fuente of JSON.parse(salida("pactl", ["-f", "json", "list", "sources"])!)) {
+    assert.equal(typeof fuente.index, "number", aviso)
+    assert.equal(typeof fuente.properties, "object", aviso)
+  }
+})
+
+test("el fondo de awww se sigue localizando por salida", (t) => {
+  const r = spawnSync("awww", ["query"], { encoding: "utf8", timeout: 10_000 })
+  if (r.status !== 0 || !r.stdout.trim()) return t.skip("sin awww-daemon")
+  const ruta = funcionDe("ags/modulos/barra/escritorios/fondoMiniatura.ts", "rutaFondoDeSalida")
+  const aviso = `\`awww query\` cambió de formato. ${rompe("ags/modulos/barra/escritorios/fondoMiniatura.ts",
+    "transicion-fondo/src/awww.rs", "hypr/scripts/wallpaper.sh")}`
+  for (const linea of r.stdout.trim().split("\n")) {
+    const partes = /^: (\S+): \d+x\d+, scale: [\d.]+, currently displaying: (image|color): .+$/.exec(linea)
+    assert.ok(partes, aviso)
+    if (partes[2] === "image") assert.ok(existsSync(ruta(r.stdout, partes[1]) ?? ""), aviso)
+  }
+})
+
+test("los modos de cada monitor se interpretan y Hyprland acepta la regla que AGS escribe", (t) => {
+  const lista = monitores(t).filter((m) => !m.disabled)
+  if (!lista.length) return t.skip("sin monitores")
+  const aviso = rompe("ags/servicios/pantalla/modes.ts", "ags/servicios/pantalla/service.ts")
+  const reglas: string[] = []
+  for (const m of lista) {
+    assert.ok(Object.keys(parseAvailableModes(m.availableModes)).length, aviso)
+    const modo = modoMasCercanoAHz(m.availableModes, m.width, m.height, m.refreshRate)
+    assert.ok(modo, `el modo actual no está en availableModes. ${aviso}`)
+    reglas.push(`hl.monitor(${buildMonitorSpecLua({ name: m.name, position: "0x0",
+      pref: { mode: modo!, scale: m.scale, transform: m.transform, bitdepth: 10, cm: "srgb",
+        sdrBrightness: 1, sdrSaturation: 1, mirrorOf: "none" } })})`)
+  }
+  reglas.push(`hl.monitor(${buildMonitorSpecLua({ name: "DP-9", position: "auto", pref: { enabled: false } })})`)
+
+  const tmp = mkdtempSync(join(tmpdir(), "contrato-"))
+  try {
+    mkdirSync(join(tmp, "run"), { mode: 0o700 })
+    writeFileSync(join(tmp, "reglas.lua"), reglas.join("\n") + "\n")
+    const r = spawnSync("Hyprland", ["--verify-config", "-c", join(tmp, "reglas.lua")], {
+      encoding: "utf8", timeout: 60_000,
+      env: { PATH: "/usr/bin:/bin", HOME: tmp, XDG_RUNTIME_DIR: join(tmp, "run"), LC_ALL: "C.UTF-8" },
+    })
+    if (r.error) return t.skip("sin Hyprland")
+    assert.equal(r.status, 0, `${r.stdout.split("Config parsing result:")[1]}\n${aviso}`)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("modetest da las capacidades de los conectores que AGS busca por nombre", (t) => {
+  // Abrir una GPU dormida la despierta: solo si todas las del controlador están ya en marcha.
+  const tarjetas = existsSync("/sys/class/drm") ? readdirSync("/sys/class/drm").filter((n) => /^card\d$/.test(n)) : []
+  const porControlador = new Map<string, boolean>()
+  for (const tarjeta of tarjetas) {
+    const dispositivo = `/sys/class/drm/${tarjeta}/device`
+    if (!existsSync(`${dispositivo}/driver`)) continue
+    const controlador = basename(readlinkSync(`${dispositivo}/driver`))
+    const estado = existsSync(`${dispositivo}/power/runtime_status`)
+      ? readFileSync(`${dispositivo}/power/runtime_status`, "utf8").trim() : "unsupported"
+    const despierta = ["active", "unsupported"].includes(estado)
+    porControlador.set(controlador, despierta && porControlador.get(controlador) !== false)
+  }
+  const controladores = [...porControlador].filter(([c, despierta]) => despierta && c !== "nvidia").map(([c]) => c)
+  if (!controladores.length) return t.skip("sin GPU no NVIDIA despierta")
+  const conectados = monitores(t).map((m) => m.name)
+  if (!conectados.length) return
+
+  const caps: Record<string, unknown> = {}
+  for (const controlador of controladores) {
+    const texto = salida("modetest", ["-M", controlador, "-c"])
+    if (texto === null) return t.skip("sin modetest")
+    Object.assign(caps, parseModetestCaps(texto))
+  }
+  const vistos = conectados.filter((n) => n in caps)
+  // En un híbrido puede haber salidas de la GPU que no se ha consultado.
+  const todas = controladores.length === porControlador.size
+  assert.ok(todas ? vistos.length === conectados.length : Object.keys(caps).length > 0,
+    `modetest y Hyprland no nombran igual los conectores (${Object.keys(caps)} / ${conectados}). `
+    + rompe("ags/servicios/pantalla/caps.ts", "ags/servicios/pantalla/service.ts"))
+})
