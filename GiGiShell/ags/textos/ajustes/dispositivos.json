@@ -122,6 +122,11 @@
     "teclasFn": {
       "titulo": "F1–F12 como teclas de función",
       "descripcion": "Las funciones especiales (brillo, volumen, multimedia) pasan a Fn + F1–F12"
+    },
+    "tecladoVirtual": {
+      "titulo": "Teclado virtual",
+      "descripcion": "Aparece al enfocar un campo de texto. El botón de la barra lo muestra u oculta en las apps que no lo abren solas",
+      "descripcionNoInstalado": "Instala el paquete squeekboard para usarlo"
     }
   },
   "puntero": {

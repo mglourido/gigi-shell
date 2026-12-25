@@ -11,6 +11,7 @@ import {
 import {
   teclasFnEstandar, teclasFnDisponible, teclasFnOcupado, refrescarTeclasFn, alternarTeclasFn,
 } from "../../../servicios/dispositivos/teclasFn"
+import { tecladoVirtualInstalado } from "../../../servicios/dispositivos/tecladoVirtual"
 import {
   printerStatus, printerBusy, refresh as refreshPrinters,
   setCupsEnabled, openCupsWeb,
@@ -157,6 +158,21 @@ function TeclasFnRow() {
   )
 }
 
+// Sin squeekboard la fila se queda, insensible y diciendo qué falta (ver servicios/dispositivos/tecladoVirtual.ts).
+function TecladoVirtualRow() {
+  const instalado = tecladoVirtualInstalado()
+  const t = textos.teclado.tecladoVirtual
+  return (
+    <FilaAjuste titulo={t.titulo} informacion={instalado ? t.descripcion : t.descripcionNoInstalado} spacing={12} maxCaracteresInformacion={54}>
+      <Interruptor
+        activo={deviceSettings((s) => s.tecladoVirtual)}
+        sensible={instalado}
+        alAlternar={() => updateDeviceSettings({ tecladoVirtual: !deviceSettings.get().tecladoVirtual })}
+      />
+    </FilaAjuste>
+  )
+}
+
 type VistaDispositivos = "raton" | "touchpad" | "teclado" | "impresoras"
 
 export default function SeccionDispositivos({ vista }: { vista: VistaDispositivos }) {
@@ -199,6 +215,7 @@ export default function SeccionDispositivos({ vista }: { vista: VistaDispositivo
           <SliderRow setting="repeatDelay" label={textos.teclado.esperaRepeticion.titulo} min={100} max={1200} step={50} format={v => formatearTexto(textos.formatos.milisegundos, { valor: v })} />
           <ToggleRow setting="numlock" label={textos.teclado.bloqueoNumerico.titulo} hint={textos.teclado.bloqueoNumerico.descripcion} />
           <TeclasFnRow />
+          <TecladoVirtualRow />
         </TarjetaAjustes>}
 
         {vista === "raton" && <TarjetaAjustes titulo={textos.tarjetas.puntero} icono="󰆽">

@@ -1338,6 +1338,24 @@ popover.tray-overflow-popover.closing > contents {
   }
 }
 
+.bt-teclado-virtual {
+  padding: 0;
+  margin: 0;
+  min-width: 30px;
+  min-height: 30px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-radius: $radius-ajustes;
+  font-family: $font-icon;
+  font-size: 18px;
+  color: $text;
+
+  &:hover {
+    background-color: $fondo-boton-barra-hover;
+  }
+}
+
 // ── Power Menu (Design as per reference image) ───────────────────────────────
 .power-window {
   background: transparent;

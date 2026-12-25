@@ -22,6 +22,7 @@ import Camara from "./indicadores/sistema/Camara"
 import Gestos from "./indicadores/sistema/Gestos"
 import BotonNotificaciones from "./indicadores/notificaciones/BotonNotificaciones"
 import Actualizaciones from "./indicadores/sistema/Actualizaciones"
+import BotonTecladoVirtual from "./controles/BotonTecladoVirtual"
 import BotonMenuEnergia from "./controles/BotonMenuEnergia"
 import { registrarCierreCapsula } from "./componentes/indicadorCapsula"
 import ReproduccionSpotify from "./multimedia/spotify/ReproduccionSpotify"
@@ -37,12 +38,14 @@ import { camaraEnUso } from "../../servicios/camara/uso"
 import { gestosActivos } from "../../servicios/gestos/estado"
 import { anyPanelVisible, alternarQuickSettings, solicitudAlternarBar } from "../../estado/shell"
 import { suspensionFalsaActiva } from "../../servicios/energia/suspensionFalsa"
+import { deviceSettings } from "../../servicios/dispositivos/service"
 import { avisoBateriaBaja } from "../../servicios/energia/avisoBateriaBarra"
 
 export default function Barra(gdkmonitor: Gdk.Monitor) {
   const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
   const visibilidad = obtenerControlVisibilidadBarra(gdkmonitor)
   const mostrarSpotify = createComputed(() => spotifyBarEnabled() && !spotifyBarSuspended())
+  const tecladoVirtual = createComputed(() => deviceSettings().tecladoVirtual)
   const { visible, fijarVisible: setVisible, fijarRefrescar: setWidgetsRefresh } = visibilidad
   const [isHovered, setIsHovered] = createState(false)
   const [isWsDragging, setIsWsDragging] = createState(false)
@@ -548,6 +551,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
             estado={cpuRamHabilitado}
             construir={() => <Recursos visibilidad={visibilidad} />}
           />
+          <RanuraCondicionalBarra estado={tecladoVirtual} construir={() => <BotonTecladoVirtual />} />
           <BotonMenuEnergia />
         </box>
       </box>

@@ -42,6 +42,7 @@ import { initPlanificadorFondos } from "./servicios/fondos/planificador"
 import { initAcentoAdaptativo } from "./servicios/fondos/acento"
 import { initPresetsApps } from "./servicios/multimedia/presetsApps"
 import { initPresetsDispositivos } from "./servicios/multimedia/presetsDispositivos"
+import { initTecladoVirtual } from "./servicios/dispositivos/tecladoVirtual"
 import { initGuardian } from "./servicios/seguridad/guardian"
 import { showBrightnessOSD } from "./estado/shell"
 import { atenderRequest } from "./puentes"
@@ -226,6 +227,8 @@ app.start({
       // en estos cuatro segundos le llega después como resumen. Con el servicio
       // apagado —lo normal— no deja nada corriendo.
       initGuardian()
+      // Teclado en pantalla: siembra de la preferencia guardada; apagado no lanza nada.
+      initTecladoVirtual()
     }, 4000)
   },
 })
