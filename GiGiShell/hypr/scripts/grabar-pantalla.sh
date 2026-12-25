@@ -177,13 +177,18 @@ ruta_grabacion="$directorio_grabaciones/${prefijo_archivo}_$(date +%Y%m%d_%H%M%S
 # imagen y audio en el vídeo; eso es peor que el consumo extra de una grabación.
 
 # ¿Sin corriente? Solo si hay batería y ninguna fuente de red o USB-C entrega
-# energía: un sobremesa (sin batería) cuenta como enchufado.
+# energía: un sobremesa (sin batería) cuenta como enchufado. La pila de un ratón o
+# teclado inalámbrico también sale en power_supply (`scope=Device`) y no cuenta.
 en_bateria() {
-    local fuente tipo conectada hay_bateria=false
+    local fuente tipo alcance conectada hay_bateria=false
     for fuente in /sys/class/power_supply/*; do
         IFS= read -r tipo < "$fuente/type" 2>/dev/null || continue
         case "$tipo" in
-            Battery) hay_bateria=true ;;
+            Battery)
+                alcance=""
+                [[ -r "$fuente/scope" ]] && IFS= read -r alcance < "$fuente/scope"
+                [[ "$alcance" == Device ]] || hay_bateria=true
+                ;;
             Mains|USB*)
                 IFS= read -r conectada < "$fuente/online" 2>/dev/null || continue
                 [[ "$conectada" == 1 ]] && return 1

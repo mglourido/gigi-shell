@@ -29,3 +29,5 @@ Detecta que **algo captura la pantalla** y lo publica en `~/.config/gigishell/sc
   toggle mataría padre e hijo a la vez y podría dejar `pw-mon` huérfano.
 - **Config**: `screencastIndicator` en `preferences.json` (ausente = activado), leído al arrancar; el setter de
   AGS aplica el maestro en caliente (`pkill` + borrar el JSON al apagar, re-exec al encender).
+
+Sin PipeWire `pw-mon` muere nada más arrancar: la resuscripción espera a la siguiente pasada, o sería un bucle sin freno.

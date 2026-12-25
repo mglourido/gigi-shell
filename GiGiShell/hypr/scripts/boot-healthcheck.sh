@@ -191,7 +191,8 @@ audio=$HAS_AUDIO net=$HAS_NETWORK usb=$HAS_USB"
 # ── Phase 2: Checks ───────────────────────────────────────────────────────────
 
 # ── Always: failed systemd services ──────────────────────────────────────────
-failed=$(systemctl --failed --no-legend 2>/dev/null | grep -v "^$")
+# --plain: sin él systemctl antepone «●» a cada unidad caída y ese sería su «nombre».
+failed=$(systemctl --failed --no-legend --plain 2>/dev/null | grep -v "^$")
 if [[ -n "$failed" ]]; then
     count=$(wc -l <<< "$failed")
     names=$(awk '{print $1}' <<< "$failed" | paste -sd ', ')
@@ -202,10 +203,12 @@ fi
 # ── Always: errors at boot (deduped by source) ───────────────────────────────
 # Filtra ruido conocido (ACPI, bluetooth init, firmware quirks).
 # Deduplica por nombre de proceso/unidad para que N repeticiones = 1 problema.
+# Las líneas sangradas son la continuación de un mensaje (volcados de memoria): no
+# llevan proceso y su quinta palabra se contaría como otra fuente.
 kerr_sources=$(journalctl -b -p err --no-pager -q 2>/dev/null \
     | grep -Eiv \
         "acpi|bluetoothd|bluetooth.*hci|nvrm|nouveau|wmi|efi.*var|pstore|firmware" \
-    | grep -v "^[[:space:]]*$" \
+    | grep -Ev "^([[:space:]]|$)" \
     | awk '{
         # field 5 = "process[PID]:" — strip brackets, PID, colon, parens
         f=$5; gsub(/[\[\]():]/,"",f); gsub(/[0-9]+/,"",f)
@@ -213,7 +216,8 @@ kerr_sources=$(journalctl -b -p err --no-pager -q 2>/dev/null \
         if (f ~ /[a-zA-Z_-]/) print f
       }' \
     | sort -u)
-kerr_count=$(grep -c "." <<< "$kerr_sources" 2>/dev/null || echo 0)
+# `grep -c` ya imprime 0 (con rc 1) cuando no hay nada: un `|| echo 0` daba «0\n0».
+kerr_count=$(grep -c "." <<< "$kerr_sources")
 if (( kerr_count > 0 )); then
     kerr_names=$(tr '\n' ', ' <<< "$kerr_sources" | sed 's/, $//')
     notify_problem arranque.errores-journal warning "Errores en el arranque" \
@@ -276,14 +280,11 @@ done < <(df -h 2>/dev/null | tail -n +2)
 boot_line=$(systemd-analyze 2>/dev/null | grep "Startup finished")
 if [[ -n "$boot_line" ]]; then
     total_str=$(grep -oP '= \K[^$]+' <<< "$boot_line" | tr -d ' ')
-    # Handle "1min23.5s" or "23.786s"
-    if grep -q "min" <<< "$total_str"; then
-        mins=$(grep -oP '^\d+(?=min)' <<< "$total_str")
-        secs=$(grep -oP 'min\K[\d.]+(?=s)' <<< "$total_str")
-        total_secs=$(( mins * 60 + ${secs%.*} ))
-    else
-        total_secs=$(grep -oP '[\d.]+' <<< "$total_str" | awk '{printf "%d", $1}')
-    fi
+    # Formatos de systemd: «23.786s», «1min 23.5s», «2min», «1min 500ms», «1h 2min 3s».
+    total_secs=0
+    [[ "$total_str" =~ ([0-9]+)h ]] && (( total_secs += 10#${BASH_REMATCH[1]} * 3600 ))
+    [[ "$total_str" =~ ([0-9]+)min ]] && (( total_secs += 10#${BASH_REMATCH[1]} * 60 ))
+    [[ "$total_str" =~ ([0-9]+)(\.[0-9]+)?s ]] && (( total_secs += 10#${BASH_REMATCH[1]} ))
     if (( total_secs > 30 )); then
         notify_problem arranque.lento warning "Arranque lento" \
             "Tiempo total: ${total_str} (umbral: 30s) — revisa: systemd-analyze blame"

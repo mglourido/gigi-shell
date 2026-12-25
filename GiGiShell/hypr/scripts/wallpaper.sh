@@ -196,8 +196,12 @@ import json, socket, sys
 s = socket.socket(socket.AF_UNIX)
 s.settimeout(2)
 s.connect(sys.argv[1])
+f = s.makefile("rb")
 s.sendall((json.dumps({"command": ["screenshot-to-file", sys.argv[2], "video"]}) + "\n").encode())
-sys.exit(0 if b'"success"' in s.recv(4096) else 1)
+while b'"error"' not in (linea := f.readline()):   # saltar los eventos hasta la respuesta
+    if not linea:
+        sys.exit(1)
+sys.exit(0 if b'"success"' in linea else 1)
 PY
     then
         [[ -s "$MPV_CONGELADO" ]] && awww img "$MPV_CONGELADO" --transition-type none 2>/dev/null

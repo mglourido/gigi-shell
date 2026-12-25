@@ -311,6 +311,9 @@ while :; do
         # Si PipeWire se reinicia, no dejamos morir el indicador: sincronizamos
         # el estado, recogemos el coproceso anterior y volvemos a suscribirnos.
         wait "$pid_eventos_pipewire" 2>/dev/null
+        # Con PipeWire caído, pw-mon muere nada más arrancar: sin esta pausa la
+        # resuscripción es un bucle sin freno (cientos de procesos por segundo).
+        esperar_alineado "$INTERVALO"
         actualizar_portal
         iniciar_monitor_pipewire
     fi

@@ -46,3 +46,5 @@ que no la tiene.
 - Sobre `/sys/class/power_supply/` y la batería «del equipo» (un ratón inalámbrico aparece ahí): ver
   [eventd-descargas.md](../seguridad/eventd-descargas.md#pausas-tope-y-recursos); aquí el bucle posterior busca `BAT*`,
   así que el `grep -i bat` de `HAS_BATTERY` es inofensivo.
+
+`systemctl --failed` sin `--plain` antepone «●» a cada unidad y ese sería su nombre en el aviso.

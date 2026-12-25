@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# captura-pantalla.sh: aviso solo si el fichero existe (hyprshot miente con su código), y los popups
+# ocultos para la captura completa vuelven siempre.
+# shellcheck source=_aislado.sh
+source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+utilidades mkdir date sleep rm cat
+anotar notify-send
+mkdir -p "$CASA/.config/hypr/scripts"
+falso hyprshot "printf 'hyprshot %s\n' \"\$*\" >> '$REG'
+[[ -e '$T/cancelada' ]] && exit 1
+[[ -e '$T/muerte' ]] && kill -TERM \$PPID
+while [[ \$# -gt 0 ]]; do case \$1 in -o) o=\$2; shift;; -f) f=\$2; shift;; esac; shift; done
+echo png > \"\${o%/}/\$f\"; exit 1"
+# AGS falso: apunta la petición y contesta con el código pedido.
+pedir() {
+    cat > "$CASA/.config/hypr/scripts/pedir-ags.sh" <<FIN
+#!$BASH_REAL
+echo "pedir \$*" >> '$REG'
+exit $1
+FIN
+    chmod +x "$CASA/.config/hypr/scripts/pedir-ags.sh"
+}
+D="$T/Mis capturas"
+capturar() { limpiar_registro; rm -rf "${D:?}"; aislado "$BASH_REAL" "$GUIONES/captura-pantalla.sh" "$@" >/dev/null 2>"$T/err"; }
+pasos_dados() { local a b _; while read -r a b _; do [[ $a == pedir ]] && printf '%s ' "$b" || printf '%s ' "$a"; done < "$REG"; }
+
+pedir 0
+capturar monitor "$D/"; igual "monitor: rc" 0 "$?"
+igual "ocultar, capturar, devolver y avisar, en ese orden" \
+    "ocultar-popups-captura hyprshot mostrar-popups-captura notify-send " "$(pasos_dados)"
+contiene "monitor activo, sin el aviso de hyprshot" '^hyprshot -s -m output -m active -o ' "$(registro)"
+contiene "aviso con miniatura y ubicación (ruta con espacios)" \
+    "captura.guardada -u normal -i $D/[0-9-]+_hyprshot.png -h string:x-gigishell-archivo:$D/" "$(registro)"
+
+capturar region "$D"
+igual "región: no oculta nada" "hyprshot notify-send " "$(pasos_dados)"
+
+: > "$T/cancelada"
+capturar region "$D"; igual "cancelada con Escape: rc" 0 "$?"
+igual "cancelada: sin aviso" "hyprshot " "$(pasos_dados)"
+capturar monitor "$D"
+igual "captura fallida: los popups vuelven" "ocultar-popups-captura hyprshot mostrar-popups-captura " "$(pasos_dados)"
+rm "$T/cancelada"
+
+: > "$T/muerte"
+capturar monitor "$D"
+contiene "si el script muere a medias, devuelve los popups" 'pedir mostrar-popups-captura' "$(registro)"
+rm "$T/muerte"
+
+pedir 1
+capturar monitor "$D"
+igual "sin AGS se captura igual y no se pide nada más" "ocultar-popups-captura hyprshot notify-send " "$(pasos_dados)"
+
+capturar otro "$D"; igual "modo desconocido" 2 "$?"
+igual "no captura" "" "$(registro)"
+fin

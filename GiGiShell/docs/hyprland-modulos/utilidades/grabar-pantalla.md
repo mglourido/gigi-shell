@@ -28,3 +28,6 @@ pasa cada frame por PCIe desde la integrada. Si un códec no arranca, se prueba 
 de la sesión). El nodo VA-API es el `renderD*` de la GPU con `boot_vga=1` que no sea NVIDIA, nunca `renderD128` fijo (la
 numeración de `/dev/dri` cambia entre arranques). **Desenchufar a mitad no cambia el codificador**: parar, relanzar y unir
 trozos dejaría un hueco de imagen y audio.
+
+La pila de un ratón o teclado inalámbrico sale en `/sys/class/power_supply` como `Battery` con `scope=Device`: no
+cuenta, o un sobremesa se creería desenchufado.
