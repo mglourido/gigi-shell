@@ -67,7 +67,7 @@ cd ~ && g() { git --git-dir=$HOME/.gigishell --work-tree=$HOME "$@"; }
 g status --short -- GiGiShell
 ```
 
-`.config/dolphinrc` está en la raíz del repo (fuera de `GiGiShell/`) y marcado `skip-worktree` a propósito: no sale en `status`, `diff` ni `add -A`, y solo se sube añadiéndolo a mano. Motivo y comandos: `bin/CLAUDE.md` § `dolphinrc`.
+`.config/dolphinrc` está en la raíz del repo (fuera de `GiGiShell/`) y marcado `skip-worktree` a propósito: no sale en `status`, `diff` ni `add -A`, y solo se sube añadiéndolo a mano. Motivo y comandos: `bin/CLAUDE.md` § `dolphinrc`. Los fondos de `Wallpapers/` ya versionados llevan la misma marca (allí mismo).
 
 ## Symlinks
 

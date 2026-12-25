@@ -114,8 +114,8 @@ No hace falta reiniciar AGS ni desinstalar `dunst`.
 
 El instalador pregunta si quieres los fondos incluidos (unos 350 MB). Si dices que no, no se descargan:
 `Wallpapers/` queda vacía para los tuyos y se ve el fondo negro predeterminado
-(`hypr/fondo-predeterminado.jpg`). Para instalarlos después, repite el instalador y responde que sí;
-si ya están instalados, no vuelve a preguntar.
+(`hypr/fondo-predeterminado.jpg`). Para instalarlos después, repite el instalador y responde que sí.
+Los fondos que ya haya en la carpeta, tuyos o del repo, no se borran ni se reemplazan en ningún caso.
 
 Los fondos son las imágenes (`jpg`, `jpeg`, `png`, `webp`) de `~/GiGiShell/Wallpapers/` y los vídeos
 (`mp4`, `webm`, `mkv`, `mov`, `m4v`, `avi`, `gif`) de `~/Vídeos/Fondos/` (la carpeta de vídeos de

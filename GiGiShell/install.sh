@@ -206,16 +206,15 @@ if [[ "$MODO_INSTALACION" != solo-paquetes && "$INSTALL_HIBERNATION" == 0 ]]; th
 fi
 
 # Fondos de Wallpapers/ (cientos de MB). Sin ellos queda hypr/fondo-predeterminado.jpg, que
-# está fuera de esa carpeta. La elección vive en info/sparse-checkout del repo bare. Si los
-# fondos ya están instalados no se pregunta: un «no» los borraría del disco.
+# está fuera de esa carpeta. La elección vive en info/sparse-checkout del repo bare. Lo
+# que ya haya en la carpeta no se toca con ninguna respuesta (ver FONDOS_COPIA en el paso 2).
 SPARSE="$DOTGIT/info/sparse-checkout"
 FONDOS=1
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   fondos_previo=si
   grep -qs '^!/GiGiShell/Wallpapers/' "$SPARSE" && fondos_previo=no
-  if [[ ! -d "$DOTGIT" || "$fondos_previo" == no ]]; then
-    preguntar_si_no "¿Quieres instalar los fondos de pantalla? (unos 350 MB)" "$fondos_previo" || FONDOS=0
-  fi
+  preguntar_si_no "¿Quieres instalar los fondos de pantalla? (unos 350 MB; los que ya tengas se conservan)" \
+    "$fondos_previo" || FONDOS=0
 fi
 
 # Binarios Rust optimizados para ESTA CPU (-C target-cpu=native). El instalador compila
@@ -1068,6 +1067,29 @@ configure_default_shell() {
     printf '%s\n' "$modificados" | sed 's/^/    /' >&2
     fi
 
+    # Git borra o reemplaza los fondos ya presentes si se excluyen o si cambiaron en origin.
+    # Una copia con enlaces duros (no ocupa espacio) permite devolverlos tal cual tras el
+    # checkout. Si una ejecución anterior se interrumpió, su copia manda y se completa.
+    FONDOS_COPIA="$GIGISHELL/.wallpapers-previos"
+    if [[ -d "$GIGISHELL/Wallpapers" ]]; then
+      mkdir -p "$FONDOS_COPIA"
+      cp -al --update=none "$GIGISHELL/Wallpapers/." "$FONDOS_COPIA/" \
+        || die "No pude proteger los fondos de $GIGISHELL/Wallpapers; no los he tocado."
+    fi
+
+    # Los fondos llevan skip-worktree (se pone tras el checkout) para no salir en `status`. Se
+    # retira de los que existen en disco: con ella, el checkout fallaría si cambiaron en origin.
+    # Con la lista vacía no se llama a git: crearía un índice y el primer checkout no
+    # desplegaría nada. A los ausentes no se les quita: contarían como borrados a mano.
+    fondos_marcados=()
+    while IFS= read -r -d '' f; do
+      [[ -e "$HOME/$f" || -L "$HOME/$f" ]] && fondos_marcados+=("$f")
+    done < <(gigishell -C "$HOME" ls-files -z -- GiGiShell/Wallpapers 2>/dev/null)
+    if (( ${#fondos_marcados[@]} )); then
+      printf '%s\0' "${fondos_marcados[@]}" \
+        | gigishell -C "$HOME" update-index -z --no-skip-worktree --stdin
+    fi
+
     # Excluir Wallpapers/ del checkout, o volver a incluirla si antes se rechazó.
     if (( ! FONDOS )); then
       mkdir -p "$DOTGIT/info"
@@ -1152,6 +1174,16 @@ configure_default_shell() {
     fi
     gigishell branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null 2>&1 || true
     mkdir -p "$GIGISHELL/Wallpapers"
+    if [[ -d "$FONDOS_COPIA" ]]; then
+      cp -alf "$FONDOS_COPIA/." "$GIGISHELL/Wallpapers/" \
+        || die "No pude devolver todos los fondos a su sitio; están en $FONDOS_COPIA."
+      rm -rf -- "$FONDOS_COPIA"
+    fi
+    # Sin esta clave, con sparse-checkout git retira la marca a los fondos presentes en disco.
+    gigishell config sparse.expectFilesOutsideOfPatterns true
+    gigishell -C "$HOME" ls-files -z -- GiGiShell/Wallpapers \
+      | gigishell -C "$HOME" update-index -z --skip-worktree --stdin \
+      || warn "No pude ocultar los cambios de Wallpapers/ en 'gigishell status'."
     info "Dotfiles en su lugar (rama $BRANCH)."
 
   # --- 3. Symlinks de GiGiShell (respaldando lo que estorbe) ---

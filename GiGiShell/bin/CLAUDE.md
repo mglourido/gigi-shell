@@ -73,6 +73,19 @@ esté. `aplicar` es idempotente y lo ejecuta `install.sh` (paso 4); `--check` lo
 Para cambiar el perfil, edita el script (la lista de claves y su `--check`); la copia versionada de
 `dolphinrc` es solo una instantánea que subes cuando quieras.
 
+## `Wallpapers/`: también `skip-worktree`
+
+Los fondos se versionan, pero `install.sh` los marca tras cada checkout para que cambiarlos o
+borrarlos no salga en `status`, `diff` ni `add -A`. Uno **nuevo** se sube con `gigishell add`, como
+siempre. Para subir un cambio o un borrado de uno ya versionado hay que quitarle antes la marca:
+
+```sh
+cd ~
+g update-index --no-skip-worktree "GiGiShell/Wallpapers/<fondo>"
+g add "GiGiShell/Wallpapers/<fondo>"                             # (y commit)
+g update-index --skip-worktree "GiGiShell/Wallpapers/<fondo>"    # si no lo has borrado
+```
+
 ## Otros scripts
 
 | Script | Para qué |
