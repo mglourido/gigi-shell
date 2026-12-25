@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime};
 
+use crate::clamav::{no_analizable, Motivo, OPCIONES};
 use crate::notif::{aviso_con_boton, formatear, log, notificar, recortar, Grupo, Salida};
 use crate::sistema::{en_path, hay_juegos_abiertos, home, Config};
 
@@ -140,7 +141,18 @@ fn hashes_de(b: &[u8]) -> Option<HashSet<u64>> {
 /// `download-index`: la cabecera y, por fichero, 24 B en little-endian: clave de la ruta
 /// (`clave`), mtime y tamaño. Ni rutas ni texto: ~0,5 MB con 22 000 ficheros, donde el
 /// formato de texto con la ruta entera pesaba 4 MB y había que reescribirlo en cada cambio.
-const INDICE_CABECERA: &[u8; 8] = b"GGDIDX1\n";
+const INDICE_CABECERA: &[u8; 8] = b"GGDIDX2\n";
+
+/// Hasta `GGDIDX1` el escáner sellaba como limpio lo que ClamAV se saltaba por sus límites
+/// o por llevar contraseña, y ese sello es por contenido y permanente. Al encontrar un índice
+/// de entonces se tiran él y los hashes, y Descargas se analiza de nuevo. Los hashes primero:
+/// si se corta entre medias, el índice viejo sigue ahí y se repite.
+fn descartar_sellado_viejo(indice: &Path, hashes: &Path) {
+    if fs::read(indice).is_ok_and(|b| b.starts_with(b"GGDIDX1\n")) {
+        let _ = fs::remove_file(hashes);
+        let _ = fs::remove_file(indice);
+    }
+}
 const INDICE_REGISTRO: usize = 24;
 
 fn indice_de(b: &[u8]) -> Option<HashMap<u64, Firma>> {
@@ -223,8 +235,12 @@ fn es_lanzable(ruta: &Path) -> bool {
     fs::File::open(ruta).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut cab)).is_ok() && cab == *b"\x7fELF"
 }
 
-/// Línea de clamscan `"/ruta: Firma FOUND"` → `"/ruta: Firma"`.
+/// Línea de clamscan `"/ruta: Firma FOUND"` → `"/ruta: Firma"`. Lo que solo dice que no
+/// se pudo mirar entero no es una detección.
 pub fn deteccion(linea: &str) -> Option<String> {
+    if no_analizable(linea.as_bytes()).is_some() {
+        return None;
+    }
     let l = linea.strip_suffix(" FOUND")?;
     let (f, firma) = (l.split(": ").next()?, l.rsplit(": ").next()?);
     Some(format!("{f}: {firma}"))
@@ -241,6 +257,9 @@ pub fn analizados_en(salida: &[u8], lote: &[PathBuf]) -> HashSet<PathBuf> {
     lineas.pop(); // lo que sigue al último \n: vacío o una línea a medias
     let mut hechos = HashSet::new();
     for l in lineas {
+        if no_analizable(l).is_some() {
+            continue;
+        }
         let (cuerpo, encontrado) = match l.strip_suffix(b" FOUND") {
             Some(c) => (c, true),
             None => (l, false),
@@ -253,6 +272,17 @@ pub fn analizados_en(salida: &[u8], lote: &[PathBuf]) -> HashSet<PathBuf> {
         }
     }
     hechos
+}
+
+/// Ficheros del lote que ClamAV no pudo mirar enteros, y por qué.
+pub fn inciertos_en(salida: &[u8], lote: &[PathBuf]) -> HashMap<PathBuf, Motivo> {
+    let rutas: HashSet<&[u8]> = lote.iter().map(|f| ruta_bytes(f)).collect();
+    salida
+        .split(|&b| b == b'\n')
+        .filter_map(no_analizable)
+        .filter(|(ruta, _)| rutas.contains(ruta))
+        .map(|(ruta, motivo)| (PathBuf::from(OsString::from_vec(ruta.to_vec())), motivo))
+        .collect()
 }
 
 /// ¿El stderr de un rc 2 es la base de firmas (ausente, vacía o corrupta) y no un
@@ -570,6 +600,8 @@ struct Analisis {
     /// Ficheros que el motor analizó de verdad.
     hechos: HashSet<PathBuf>,
     detecciones: Vec<String>,
+    /// Lo que ClamAV miró pero no entero. Repetirlo daría lo mismo: no se reintenta.
+    inciertos: HashMap<PathBuf, Motivo>,
     /// Lo no analizado cuenta contra el límite de reintentos de cada fichero. NO cuenta
     /// si el análisis lo cortó una pausa o si falló el motor entero (sin firmas, sin
     /// lanzarse): eso no es culpa del fichero, y agotarle los reintentos lo dejaría
@@ -579,7 +611,7 @@ struct Analisis {
 
 impl Analisis {
     fn sin_motor() -> Self {
-        Analisis { hechos: HashSet::new(), detecciones: vec![], culpa_del_fichero: false }
+        Analisis { hechos: HashSet::new(), detecciones: vec![], inciertos: HashMap::new(), culpa_del_fichero: false }
     }
 }
 
@@ -592,12 +624,10 @@ impl Escaner {
             let _ = fs::create_dir_all(&cache);
             let _ = fs::remove_file(cache.join("download-seen")); // estado viejo (ruta|tamaño)
         }
-        // clamscan (standalone) antes que clamdscan (necesita clamd corriendo). Sin los
-        // --max-* clamscan SALTA y da por limpio lo > 100 MB.
+        // clamscan (standalone) antes que clamdscan (necesita clamd corriendo). Sus
+        // límites, en `clamav::OPCIONES`.
         let clam: Vec<String> = if en_path("clamscan") {
-            ["clamscan", "--no-summary", "--max-filesize=2147483647", "--max-scansize=2147483647"]
-                .map(String::from)
-                .to_vec()
+            OPCIONES.map(String::from).to_vec()
         } else if en_path("clamdscan") {
             ["clamdscan", "--fdpass", "--no-summary"].map(String::from).to_vec()
         } else {
@@ -618,6 +648,9 @@ impl Escaner {
         let privado = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_dir()).unwrap_or(cache.clone());
         let idx_file = cache.join("download-index");
         let hash_file = cache.join("download-hashes");
+        if persistir {
+            descartar_sellado_viejo(&idx_file, &hash_file);
+        }
         // Sin índice válido no hay siembra: el primer barrido lo reconstruye sin avisar de
         // ejecutables ni de grandes, que ya estaban ahí.
         let idx = cargar_cache(&idx_file, persistir, indice_de);
@@ -809,11 +842,11 @@ impl Escaner {
         self.avisar_grandes(&grandes);
         self.avisar_ejecutables(&ejecutables);
 
-        let mut agotados = vec![];
+        let mut agotados: Vec<(PathBuf, Motivo)> = vec![];
         if !ilegibles.is_empty() {
             log(&format!("descargas: {} archivo(s) no se pueden leer; no se lanza el antivirus para ellos", ilegibles.len()));
             let (a, quedan) = self.contar_fallos(&ilegibles, ajustes.reintentos);
-            agotados.extend(a);
+            agotados.extend(a.into_iter().map(|f| (f, Motivo::Reintentos)));
             if quedan {
                 pendiente(RED_SEGURIDAD);
             }
@@ -823,17 +856,25 @@ impl Escaner {
         lote.retain(|(f, _)| f.is_file());
         if !lote.is_empty() {
             let (lote, contenidos): (Vec<PathBuf>, Vec<Option<u64>>) = lote.into_iter().unzip();
-            let Analisis { hechos, detecciones, culpa_del_fichero } = self.analizar(&lote, &ajustes);
+            let Analisis { hechos, detecciones, inciertos, culpa_del_fichero } = self.analizar(&lote, &ajustes);
             for f in &hechos {
                 self.fallos_sucios |= self.fallos.remove(f).is_some();
             }
-            let mut agotados_lote = 0;
-            if culpa_del_fichero {
-                let fallidos: Vec<PathBuf> = lote.iter().filter(|f| !hechos.contains(*f)).cloned().collect();
-                let (a, _) = self.contar_fallos(&fallidos, ajustes.reintentos);
-                agotados_lote = a.len();
-                agotados.extend(a);
+            // Como los agotados: al índice, nunca su hash.
+            for f in inciertos.keys() {
+                self.fallos_sucios |= self.fallos.remove(f).is_some();
+                if let Some(sig) = firma(f) {
+                    self.idx.insert(clave(ruta_bytes(f)), sig);
+                }
             }
+            let mut agotados_lote = inciertos.len();
+            if culpa_del_fichero {
+                let fallidos: Vec<PathBuf> = lote.iter().filter(|f| !hechos.contains(*f) && !inciertos.contains_key(*f)).cloned().collect();
+                let (a, _) = self.contar_fallos(&fallidos, ajustes.reintentos);
+                agotados_lote += a.len();
+                agotados.extend(a.into_iter().map(|f| (f, Motivo::Reintentos)));
+            }
+            agotados.extend(inciertos);
             if hechos.len() + agotados_lote < lote.len() {
                 // Cortado por una pausa → se retoma tras la calma; motor roto → ritmo lento.
                 if pausado(&ajustes) {
@@ -1024,17 +1065,19 @@ impl Escaner {
         // ClamAV 1.x ronda 1 GB—, 126/127, cortado por una pausa) solo cuenta lo que
         // trae su línea de resultado: marcar el resto lo daría por limpio PARA SIEMPRE,
         // porque el memo va por hash de contenido.
+        let inciertos = inciertos_en(&salida, lote);
         let hechos: HashSet<PathBuf> = if !cortado && matches!(rc, Some(0) | Some(1)) {
-            lote.iter().cloned().collect()
+            lote.iter().filter(|f| !inciertos.contains_key(*f)).cloned().collect()
         } else {
             analizados_en(&salida, lote)
         };
         let mut culpa_del_fichero = false;
-        if !cortado && hechos.len() < lote.len() {
+        let resueltos = hechos.len() + inciertos.len();
+        if !cortado && resueltos < lote.len() {
             // rc 2 NO es siempre «sin firmas»: un fichero borrado o movido durante el
             // análisis (~13 s cargando firmas) o ilegible da el mismo código. Solo se
             // avisa si no se analizó nada Y el error es de la base de firmas.
-            if rc == Some(2) && hechos.is_empty() && error_de_firmas(&errores) {
+            if rc == Some(2) && resueltos == 0 && error_de_firmas(&errores) {
                 if !self.avisado_motor {
                     self.avisado_motor = true;
                     self.avisar_sin_firmas();
@@ -1054,7 +1097,7 @@ impl Escaner {
                 // Sin «se reintentarán»: si se reintenta o se agota lo decide `barrer`.
                 log(&format!(
                     "descargas: el antivirus dejó {} de {} sin analizar (código {rc:?}: {})",
-                    lote.len() - hechos.len(),
+                    lote.len() - resueltos,
                     lote.len(),
                     recortar(motivo)
                 ));
@@ -1062,7 +1105,7 @@ impl Escaner {
         }
         // Se avisa de lo detectado aunque se cortara: lo ya escaneado cuenta.
         let detecciones = String::from_utf8_lossy(&salida).lines().filter_map(deteccion).collect();
-        Analisis { hechos, detecciones, culpa_del_fichero }
+        Analisis { hechos, detecciones, inciertos, culpa_del_fichero }
     }
 
     fn avisar_sin_firmas(&self) {
@@ -1084,10 +1127,10 @@ impl Escaner {
         }
     }
 
-    /// Ficheros que agotaron los reintentos. Mismo patrón que `avisar_grandes`: el botón
-    /// lanza `scan-file.sh`, un análisis manual que notifica su propio resultado y NO
-    /// toca el estado del escáner (ni índice ni reintentos).
-    fn avisar_sin_analizar(&self, agotados: &[PathBuf]) {
+    /// Ficheros que quedan sin analizar. Solo lo que agotó los reintentos lleva botón
+    /// (`scan-file.sh`, un análisis manual que notifica su propio resultado y NO toca el
+    /// estado del escáner): repetir un límite superado o una contraseña daría lo mismo.
+    fn avisar_sin_analizar(&self, agotados: &[(PathBuf, Motivo)]) {
         const EVENTO: &str = "descargas.sin-analizar";
         if agotados.is_empty() {
             return;
@@ -1095,15 +1138,19 @@ impl Escaner {
         if agotados.len() > 4 {
             notificar(self.salida, EVENTO, "normal",
                 &format!("{} archivos de Descargas sin analizar", agotados.len()),
-                "El antivirus no pudo analizarlos y se agotaron los reintentos. Escanéalos desde Ajustes › Seguridad.", 15000);
+                "El antivirus no pudo revisarlos enteros: no los des por limpios.", 15000);
             return;
         }
         let scan = home().join(".config/hypr/scripts/scan-file.sh");
-        for f in agotados {
+        for (f, motivo) in agotados {
             let nombre = nombre_de(f);
-            if es_ejecutable(&scan) {
+            let cuerpo = match motivo {
+                Motivo::Reintentos => format!("El antivirus no pudo analizar {nombre} y se agotaron los reintentos."),
+                Motivo::Limite => format!("{nombre} supera los límites del antivirus y no se ha revisado entero. No lo des por limpio."),
+                Motivo::Cifrado => format!("{nombre} tiene contraseña y el antivirus no puede abrirlo. Revisa su contenido al extraerlo."),
+            };
+            if *motivo == Motivo::Reintentos && es_ejecutable(&scan) {
                 let (salida, f, scan) = (self.salida, f.clone(), scan.clone());
-                let cuerpo = format!("El antivirus no pudo analizar {nombre} y se agotaron los reintentos.");
                 let _ = std::thread::Builder::new().spawn(move || {
                     if aviso_con_boton(salida, EVENTO, "normal", "Archivo sin analizar", &cuerpo, 45000,
                         "scan", "Volver a analizar", None)
@@ -1112,8 +1159,7 @@ impl Escaner {
                     }
                 });
             } else {
-                notificar(self.salida, EVENTO, "normal", "Archivo sin analizar",
-                    &format!("El antivirus no pudo analizar {nombre} — escanéalo desde Ajustes › Seguridad."), 12000);
+                notificar(self.salida, EVENTO, "normal", "Archivo sin analizar", &cuerpo, 15000);
             }
         }
     }
@@ -1421,6 +1467,32 @@ mod tests {
         // Ruta no UTF-8: se compara por bytes.
         let raro = PathBuf::from(OsString::from_vec(b"/d/caf\xe9.zip".to_vec()));
         assert!(analizados_en(b"/d/caf\xe9.zip: OK\n", std::slice::from_ref(&raro)).contains(&raro));
+    }
+
+    #[test]
+    fn sin_analizar_no_es_limpio_ni_malware() {
+        let lote = vec![p("/d/a.txt"), p("/d/c.zip"), p("/d/h.zip"), p("/d/v.zip")];
+        let salida = b"/d/a.txt: OK\n/d/c.zip: Heuristics.Encrypted.Zip FOUND\n\
+            /d/h.zip: Heuristics.Limits.Exceeded.MaxScanTime FOUND\n/d/v.zip: Eicar-Test-Signature FOUND\n\
+            /d/fuera.zip: Heuristics.Encrypted.Zip FOUND\n";
+        assert_eq!(inciertos_en(salida, &lote), HashMap::from([(p("/d/c.zip"), Motivo::Cifrado), (p("/d/h.zip"), Motivo::Limite)]));
+        assert_eq!(analizados_en(salida, &lote), HashSet::from([p("/d/a.txt"), p("/d/v.zip")]));
+        assert_eq!(deteccion("/d/c.zip: Heuristics.Encrypted.Zip FOUND"), None);
+    }
+
+    #[test]
+    fn cache_de_antes_de_los_limites_se_descarta() {
+        let dir = carpeta_de_prueba("sellado");
+        let (idx, hashes) = (dir.join("download-index"), dir.join("download-hashes"));
+        fs::write(&idx, b"GGDIDX1\n").unwrap();
+        fs::write(&hashes, b"00000000000000ff\n").unwrap();
+        descartar_sellado_viejo(&idx, &hashes);
+        assert!(!idx.exists() && !hashes.exists());
+        fs::write(&idx, INDICE_CABECERA).unwrap();
+        fs::write(&hashes, b"00000000000000ff\n").unwrap();
+        descartar_sellado_viejo(&idx, &hashes);
+        assert!(idx.exists() && hashes.exists(), "solo una vez");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

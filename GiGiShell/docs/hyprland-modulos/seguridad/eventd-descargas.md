@@ -28,7 +28,7 @@ pausa no recorre nada y sin la raíz nadie despertaría el bucle.
 
 ## Estado en `~/.cache/gigishell/`
 
-- **`download-index`**: binario, cabecera `GGDIDX1\n` y 24 B por fichero (XXH64 de la ruta, mtime, tamaño;
+- **`download-index`**: binario, cabecera `GGDIDX2\n` y 24 B por fichero (XXH64 de la ruta, mtime, tamaño;
   `clave()`). Con la ruta entera el índice ocupaba ~5 MB, la arena del hilo se quedaba en ~15 MB y cada cambio
   reescribía 4 MB. El recorrido calcula la clave sobre un búfer reutilizado y **solo crea la ruta de lo que no
   coincide**. Una colisión solo saltaría un fichero si además coincidieran mtime y tamaño. Se **poda** a lo que
@@ -37,6 +37,8 @@ pausa no recorre nada y sin la raíz nadie despertaría el bucle.
 - **`download-hashes`**: un XXH64 por *contenido* ya analizado, persistente; pasados 10 MB se trunca a las
   últimas 100 entradas. XXH64 **en proceso** da byte a byte lo mismo que `xxh64sum` (un test lo compara).
 - **`download-reintentos.json`**: contadores de reintentos (abajo), escrito solo al cambiar y borrado al vaciarse.
+- **Un índice `GGDIDX1` tira también los hashes** (`descartar_sellado_viejo`): es de cuando se sellaba como limpio
+  lo que ClamAV se saltaba. Pasa una vez y Descargas se analiza de nuevo.
 - **Una caché que no se entiende se borra entera** (`cargar_cache`): otra cabecera, registros cortados, una línea
   de hashes que no sea hex o una entrada ilegible de reintentos. Se regenera, sin migrar formatos viejos. Sin
   índice válido el primer barrido **no siembra avisos** y vuelve a hashear lo que haya, con prioridad idle; lo ya
@@ -82,6 +84,14 @@ base*, y lo modificado en los últimos 15 s) y lo movido fuera durante el escane
   `LibClamAV Error:` de carga de base en stderr (`error_de_firmas`; solo esas, porque los errores de fichero empiezan
   por la ruta y una descarga `database.sql` no debe parecer la base). Sale una vez por proceso, y uno por fichero
   y sesión. Lo demás va al log con la primera línea de stderr.
+- **Un «OK» de ClamAV no siempre es limpio.** De fábrica responde `OK` con código 0 a lo que supera sus límites
+  (120 s, 10 000 ficheros, 17 niveles, 2 GB) y a los comprimidos con contraseña: un ZIP con 10 500 ficheros o 20
+  anidados escondía EICAR. `OPCIONES` (`eventd/src/clamav.rs`, repetidas en `hypr/scripts/lib/clamav.sh`) sube los
+  límites de ficheros y niveles y hace que lo diga con `Heuristics.Limits.Exceeded.*` / `Heuristics.Encrypted.*`.
+  Esas líneas `FOUND` **no son malware sino «sin analizar»**: van solo a `download-index`, nunca su hash, sin
+  reintentos (daría lo mismo) y con aviso sin botón. Si hay además una firma real, ClamAV informa de esa. Los 120 s
+  se mantienen: acotan los ZIP bomba. **El motivo se mira antes que el código**: más de 2 GB da `FOUND` y rc 2.
+- **No trocear un archivo por bytes**: el virus se pierde si el corte cae en él o en un ZIP interior.
 - **Lo sellado en falso no se reevalúa solo**: tras instalar las firmas hay que borrar **los dos** ficheros
   (`download-index` **y** `download-hashes`: con solo el segundo, el memo salta el fichero antes de hashearlo) y
   relanzar `gigishell-eventd`. Alternativa: el escaneo forzado de Ajustes (`scan-downloads.sh`), que ignora el memo
@@ -120,13 +130,13 @@ El análisis manual (`scan-file.sh`, `scan-downloads.sh`) no lleva la guarda: lo
 ## Scripts manuales
 
 - **`hypr/scripts/run-untrusted.sh`**: lanza un fichero con *escanear y luego contener*: ClamAV primero
-  (`clamdscan` si el daemon corre, si no `clamscan`; un positivo bloquea el lanzamiento, un resultado no
-  concluyente avisa pero sigue) y después Firejail (`--whitelist` solo del home, `--noroot --nodbus --net=none`).
+  (`clamscan`, y `clamdscan` solo si falta, porque toma los límites de `clamd.conf`; un positivo bloquea el
+  lanzamiento, un resultado no concluyente avisa pero sigue) y después Firejail (`--whitelist` solo del home, `--noroot --nodbus --net=none`).
   **No desinfecta**: limita el radio de daño. Requiere `firejail` (y `wine` para `.exe`/`.msi`); sin ellos avisa y
   se niega en vez de ejecutar sin sandbox. Lo invoca el botón de las notificaciones de ejecutable nuevo
   (`notify-send -A`).
 - **`hypr/scripts/scan-file.sh`**: análisis a demanda de una ruta (sin tope de tamaño; `clamscan -r` desciende a
-  archivos comprimidos) que notifica limpio/infectado/no analizable. Lo llaman el botón «Escanear» y el campo
+  archivos comprimidos) que notifica limpio/infectado/sin analizar del todo/no analizable (veredicto en `lib/clamav.sh`). Lo llaman el botón «Escanear» y el campo
   «Analizar un archivo con ClamAV» de Ajustes > Seguridad. Ambos scripts prefieren `clamscan` y caen entre motores, y
   sugieren `sudo freshclam` si falta la base.
 - **`hypr/scripts/scan-downloads.sh`**: escaneo **forzado** (botón de Ajustes): ignora el interruptor maestro, las pausas y el

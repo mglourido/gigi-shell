@@ -46,27 +46,29 @@ name="$(basename -- "$f")"
 [[ -n "$f" && -f "$f" ]] || { notificar aislado.sin-archivo -u critical "$APP" "No existe el archivo: $f" -t 8000; exit 1; }
 
 # ── 1) Análisis previo (ClamAV) ───────────────────────────────────────────────
-# clamscan lleva --max-filesize/--max-scansize al tope (2 GiB-1); si no, saltaría
-# (asumiéndolos limpios) los ejecutables > 100 MB, justo los juegos/instaladores.
-CLAMSCAN_MAX=(--max-filesize=2147483647 --max-scansize=2147483647)
+# clamscan antes que clamdscan: este último toma los límites de la configuración de clamd y daría
+# por limpio lo que los supere. Sin la librería no hay veredicto fiable: se avisa como sin antivirus.
 clam=()
-if command -v clamdscan >/dev/null 2>&1; then
-    clam=(clamdscan --fdpass --no-summary)
-elif command -v clamscan >/dev/null 2>&1; then
-    clam=(clamscan --no-summary "${CLAMSCAN_MAX[@]}")
+# shellcheck source=lib/clamav.sh
+if source "$HOME/.config/hypr/scripts/lib/clamav.sh" 2>/dev/null; then
+    if command -v clamscan >/dev/null 2>&1; then
+        clam=("${CLAMSCAN[@]}")
+    elif command -v clamdscan >/dev/null 2>&1; then
+        clam=(clamdscan --fdpass --no-summary)
+    fi
 fi
 
 if (( ${#clam[@]} )); then
     out=$("${clam[@]}" "$f" 2>/dev/null); rc=$?
-    # clamdscan sin daemon devuelve error (rc≥2): reintenta con clamscan standalone.
-    if (( rc >= 2 )) && [[ "${clam[0]}" == clamdscan ]] && command -v clamscan >/dev/null 2>&1; then
-        out=$(clamscan --no-summary "${CLAMSCAN_MAX[@]}" "$f" 2>/dev/null); rc=$?
-    fi
-    if grep -q "FOUND" <<< "$out"; then
+    veredicto=$(clamav_veredicto "$out" "$rc")
+    if [[ "$veredicto" == amenaza ]]; then
         notificar aislado.malware -u critical "Malware detectado — NO se lanza" \
-            "$name: $(grep FOUND <<< "$out" | head -1)" -t 0
+            "$name: $(clamav_amenazas "$out" | head -1)" -t 0
         exit 2
-    elif (( rc != 0 )); then
+    elif [[ "$veredicto" == incierto ]]; then
+        notificar aislado.sin-analizar -u normal "Sin analizar del todo" \
+            "$name tiene contraseña o supera los límites de ClamAV. Se lanzará contenido, pero no lo des por limpio." -t 10000
+    elif [[ "$veredicto" == error ]]; then
         # rc=0 limpio · rc=1 virus (ya cazado arriba) · rc≥2 no se pudo analizar
         # (daemon parado o sin base de firmas). Contenemos igual, pero avisando — con botón para
         # arreglar las firmas de un gesto. **No se actualiza nada solo**: lo automático ocurre una

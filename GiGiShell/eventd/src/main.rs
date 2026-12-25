@@ -20,6 +20,7 @@
 //!                                 en vez del journal; implica --simular
 
 mod archivos;
+mod clamav;
 mod descargas;
 mod journal;
 mod notif;

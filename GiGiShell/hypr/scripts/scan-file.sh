@@ -50,14 +50,20 @@ f="$(realpath -- "$f" 2>/dev/null || echo "$f")"
 name="$(basename -- "$f")"
 [[ -n "$f" && -e "$f" ]] || { notificar analisis.sin-archivo -u critical "$APP" "No existe: $f" -t 8000; exit 1; }
 
+# Opciones de clamscan y lectura de su salida. Sin la librería no se analiza: un veredicto a
+# medias podría decir «limpio» de algo que ClamAV se saltó.
+# shellcheck source=lib/clamav.sh
+if ! source "$HOME/.config/hypr/scripts/lib/clamav.sh" 2>/dev/null; then
+    notificar analisis.sin-analizar -u critical "$APP" "Falta lib/clamav.sh: no se ha analizado $name." -t 0
+    exit 3
+fi
+
 # Motor: preferimos clamscan (standalone, funciona con solo tener las firmas).
-# clamdscan necesita el daemon clamd; si el binario está pero el daemon no corre,
-# devolvería error, así que va como último recurso.
-# --max-filesize/--max-scansize al máximo que clamscan admite (2 GiB-1): sin esto
-# saltaría (asumiéndolos limpios) los ficheros > 100 MB (MaxFileSize por defecto).
+# clamdscan necesita el daemon clamd y toma los límites de su propia configuración,
+# así que va como último recurso.
 clam=()
 if command -v clamscan >/dev/null 2>&1; then
-    clam=(clamscan --no-summary -r --max-filesize=2147483647 --max-scansize=2147483647)
+    clam=("${CLAMSCAN[@]}" -r)
 elif command -v clamdscan >/dev/null 2>&1; then
     clam=(clamdscan --fdpass --no-summary --multiscan)
 else
@@ -75,14 +81,25 @@ notificar analisis.analizando -u low "Analizando…" "$name — puede tardar en 
 
 out=$("${lowprio[@]}" "${clam[@]}" "$f" 2>/dev/null); rc=$?
 
-if grep -q "FOUND" <<< "$out"; then
-    hits=$(grep -c "FOUND" <<< "$out")
-    first=$(grep "FOUND" <<< "$out" | head -1)
-    notificar analisis.malware -u critical "Malware detectado ($hits)" \
-        "$name → ${first##*: } — NO lo ejecutes." -t 0
-elif (( rc >= 2 )); then
-    # rc=0 limpio · rc=1 virus (ya cazado) · rc≥2 no se pudo analizar
-    notify_sin_firmas "$APP" "No se pudo analizar $name (¿sin base de firmas?)."
-else
-    notificar analisis.limpio -u normal "Sin amenazas" "$name: ClamAV no detectó amenazas." -t 8000
-fi
+inciertos=$(clamav_sin_analizar "$out")
+case "$(clamav_veredicto "$out" "$rc")" in
+    amenaza)
+        hits=$(clamav_amenazas "$out" | wc -l)
+        first=$(clamav_amenazas "$out" | head -1)
+        first=${first##*: }
+        notificar analisis.malware -u critical "Malware detectado ($hits)" \
+            "$name → ${first% FOUND} — NO lo ejecutes." -t 0 ;;
+    incierto)
+        if [[ -d "$f" ]]; then
+            motivo="$(wc -l <<< "$inciertos") archivo(s) con contraseña o que superan los límites de ClamAV. En el resto no se detectaron amenazas."
+        elif [[ "$inciertos" == *": Heuristics.Encrypted."* ]]; then
+            motivo="Tiene contraseña y ClamAV no puede abrirlo. Revisa su contenido al extraerlo."
+        else
+            motivo="Supera los límites de ClamAV y no se ha revisado entero. No lo des por limpio."
+        fi
+        notificar analisis.sin-analizar -u normal "Sin analizar del todo" "$name: $motivo" -t 0 ;;
+    error)
+        notify_sin_firmas "$APP" "No se pudo analizar $name (¿sin base de firmas?)." ;;
+    *)
+        notificar analisis.limpio -u normal "Sin amenazas" "$name: ClamAV no detectó amenazas." -t 8000 ;;
+esac
