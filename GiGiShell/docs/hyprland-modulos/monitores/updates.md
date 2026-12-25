@@ -64,6 +64,6 @@ conservaba avisos indefinidamente. No se desactiva el monitor ni se tocan prefer
 arrancar**, pero el maestro lo aplica en caliente su setter de AGS (`pkill` + borrar el JSON al apagar,
 re-exec al encender): solo periodic/interval piden reiniciar el script.
 
-Pruebas sin red ni instalaciones: `python3 hypr/scripts/updates-monitor.test.py -v` (eventos durante
+Pruebas sin red ni instalaciones: `python3 tests/hypr/scripts/updates-monitor.test.py -v` (eventos durante
 consultas, transacciones largas y seguidas, SIGTERM, respaldo sin vigilancia, refresco local, generación del
 JSON, aplazamiento por juego con archivos ausentes y pids muertos).

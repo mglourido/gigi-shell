@@ -209,7 +209,7 @@ temporizadores.
 ### Comprobaciones
 
 ```bash
-python3 hypr/scripts/updates-monitor.test.py
+python3 tests/hypr/scripts/updates-monitor.test.py
 cd eventd && cargo test --offline
 ```
 

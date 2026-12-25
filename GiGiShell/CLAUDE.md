@@ -19,6 +19,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | `notif-respaldo/` | binario Rust que guarda las notificaciones que llegan con AGS caído (activación D-Bus) | `notif-respaldo/CLAUDE.md` |
 | `vista-escritorio/` | binario Rust de la miniatura en vivo de los escritorios | `vista-escritorio/CLAUDE.md` |
 | `transicion-fondo/` | binario Rust de las transiciones «contagio» y «perfil» entre fondos, encima de awww | `transicion-fondo/CLAUDE.md` |
+| `tests/` | tests de TypeScript, Python y Bash, con el mismo árbol que el código; opcionales al instalar | «Pruebas y desarrollo» de este archivo |
 | `audio/` | sonidos de alarmas y notificaciones | `audio/README.md` |
 | `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | `bin/CLAUDE.md` (symlinks y el resto de scripts), «Perfiles de aplicación por equipo» de este archivo, `docs/SETUP.md` |
 
@@ -144,15 +145,14 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 **Control de versiones.**
 - Los archivos nuevos hay que prepararlos con `gigishell add` (ver «Git»): uno sin rastrear no se
   sube. Eso no incluye temporales, cachés ni artefactos generados.
-- Los tests (`*.test.*`, `*.spec.*` y los demás patrones de `.gitignore`) son desarrollo momentáneo:
-  se quedan en local aunque formen parte de la validación, y no se fuerzan con `git add -f` (el
-  pre-push rechaza los que acaben rastreados). **Excepciones, que sí se versionan:** los tests de Rust
-  (dentro de su crate), los scripts `.sh` y `hypr/scripts/*.test.py`. `.gitignore` y
-  `verify-files.sh` ya los admiten, y sirven además para pruebas de rendimiento.
+- **Los tests se versionan, y solo en `tests/`** (el pre-push rechaza los que estén fuera). Van aparte porque
+  son opcionales: `install.sh` pregunta si se instalan y, si no, los excluye con sparse-checkout. Por eso
+  nada del shell puede depender de esa carpeta. Los de Rust siguen dentro de su crate. El repo es
+  público: datos de ejemplo inventados, nunca rutas, redes o dispositivos reales.
 - Cada subárbol declara sus exclusiones en su propio `.gitignore`; si `GiGiShell/gitignore-home`
   (las reglas de `$HOME`, cargadas con `core.excludesFile`; ya no hay `~/.gitignore`) cubre una
   regla, no se repite. Al tocarlas, revisa `bin/preflight.sh` (no puede exigir un test en su lista
-  `required`: un checkout limpio no lo tiene) y `bin/verify-files.sh`. Para saber si una ruta se
+  `required`: son opcionales) y `bin/verify-files.sh`. Para saber si una ruta se
   ignora: `git check-ignore -v <ruta>`.
 - Commits: resúmenes cortos en español, imperativos o descriptivos: simples, pero que se entienda
   de qué va el commit.
@@ -169,9 +169,10 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
     verificación manual en AGS/Hyprland e incluye capturas o grabaciones si cambia la interfaz.
 
 **Pruebas y desarrollo.**
-- Los tests van junto a la implementación y sobre lógica pura, sin imports de GTK. TypeScript, con el
-  ejecutor nativo de Node: `node --test ruta/al/archivo.test.ts`. Python (`hypr/scripts/*.test.py`, versionados):
-  `python3 ruta/al/archivo.test.py`. Rust: `cargo test` en el crate.
+- **Los tests van en `tests/`**, en la misma ruta que su código (`ags/x/y.ts` → `tests/ags/x/y.test.ts`), y sobre
+  lógica pura, sin imports de GTK. **`tests/ejecutar.sh`** los pasa todos (`--rust` añade los de los binarios; un
+  texto filtra por ruta): pásalo antes de dar por bueno un cambio que tengan cubierto.
+  Uno suelto: `node --test tests/…/archivo.test.ts`, `python3 tests/…/archivo.test.py` o `cargo test` en el crate.
 - Los cambios de interfaz se verifican a mano: `ags/scripts/compilar-css.sh`, `ags quit` y después `ags run ~/.config/ags/app.ts` (`ags run` no recompila el CSS: sin el primer paso ves los estilos viejos).
 - `hyprctl reload` aplica la config de Hyprland sin reiniciar los `exec-once`;
   `hyprctl reload full-reset` los reinicia y vuelve a ejecutar `hypr/gigishell/autostart.lua`.

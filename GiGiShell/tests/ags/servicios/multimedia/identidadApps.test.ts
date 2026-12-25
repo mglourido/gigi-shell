@@ -1,0 +1,60 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import {
+  anfitrionEnLinaje, candidatosApp, candidatosPresentacion, claveApp, motorEmbebido, nombreCrudoApp,
+} from "../../../../ags/servicios/multimedia/identidadApps.ts"
+
+// Props reales del stream de Steam (pw-dump, nodo Stream/Output/Audio de steamwebhelper).
+const steam = {
+  "application.name": "Chromium",
+  "application.process.binary": "steamwebhelper",
+  "application.process.id": 187020,
+  "node.name": "Chromium",
+  "media.name": "Playback",
+}
+
+test("Steam (CEF) se reconoce como motor empotrado y no deja «chromium» entre los candidatos visibles", () => {
+  assert.equal(motorEmbebido(steam), "chromium")
+  assert.deepEqual(candidatosPresentacion(steam), ["steamwebhelper"])
+  assert.equal(nombreCrudoApp(steam), "Steamwebhelper")
+})
+
+test("la identidad no cambia: claveApp y candidatosApp siguen como estaban", () => {
+  assert.equal(claveApp(steam), "steamwebhelper")
+  assert.deepEqual(candidatosApp(steam), ["steamwebhelper", "chromium"])
+})
+
+test("el navegador Chromium de verdad no es motor empotrado", () => {
+  const chromium = { "application.name": "Chromium", "application.process.binary": "chromium", "node.name": "Chromium" }
+  assert.equal(motorEmbebido(chromium), null)
+  assert.deepEqual(candidatosPresentacion(chromium), candidatosApp(chromium))
+  assert.equal(nombreCrudoApp(chromium), "Chromium")
+})
+
+test("con sufijo de rol también cuenta (`Chromium input` de la captura)", () => {
+  const p = { "application.name": "Chromium input", "application.process.binary": "steamwebhelper" }
+  assert.equal(motorEmbebido(p), "chromium")
+  assert.deepEqual(candidatosPresentacion(p), ["steamwebhelper"])
+})
+
+test("sin binario no se puede afirmar nada: se deja como estaba", () => {
+  const p = { "application.name": "Chromium", "node.name": "Chromium" }
+  assert.equal(motorEmbebido(p), null)
+  assert.equal(nombreCrudoApp(p), "Chromium")
+})
+
+test("una app con nombre propio no se toca", () => {
+  const spotify = { "application.name": "Spotify", "application.process.binary": "spotify", "node.name": "spotify" }
+  assert.equal(motorEmbebido(spotify), null)
+  assert.equal(nombreCrudoApp(spotify), "Spotify")
+})
+
+test("el anfitrión es el primer antepasado con otro binario, y no se sube más", () => {
+  assert.equal(
+    anfitrionEnLinaje("steamwebhelper", ["steamwebhelper", "steamwebhelper", "steam", "pv-adverb", "bash"]),
+    "steam",
+  )
+  assert.equal(anfitrionEnLinaje("steamwebhelper", ["steamwebhelper", "steamwebhelper"]), null)
+  // Un hueco (proceso ilegible) corta: no se salta a lo que haya detrás.
+  assert.equal(anfitrionEnLinaje("steamwebhelper", ["steamwebhelper", null, "steam"]), null)
+})

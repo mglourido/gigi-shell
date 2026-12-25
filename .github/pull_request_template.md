@@ -8,13 +8,12 @@ Check what applies and note anything you could not test.
 
 - [ ] `GiGiShell/bin/preflight.sh` (run it before opening the PR)
 - [ ] `GiGiShell/bin/preflight.sh --installed` if the installation, symlinks or dependencies change
-- [ ] `node --test <path>/<file>.test.ts` if pure TypeScript logic changes
-- [ ] `python3 hypr/scripts/<file>.test.py` if a Hyprland script that has a test changes
+- [ ] `GiGiShell/tests/ejecutar.sh` passes, with tests added or updated in `GiGiShell/tests/` if pure logic changes
 - [ ] `cargo test` in the crate (or its `instalar.sh`) if a Rust binary changes
 - [ ] `ags bundle app.ts /tmp/gigishell.js` from `GiGiShell/ags/` if TS, TSX or the `textos/` JSON files change
 - [ ] Tested with `ags quit` and then `ags run ~/.config/ags/app.ts` if the interface changes
 - [ ] Tested with `hyprctl reload` if Hyprland changes (`hyprctl reload full-reset` if it touches `autostart.lua`)
-- [ ] The push passes the pre-push hook (`GiGiShell/bin/verify-files.sh`): no tracked tests or binaries
+- [ ] The push passes the pre-push hook (`GiGiShell/bin/verify-files.sh`): no tests outside `tests/`, no binaries
 
 ## Review
 

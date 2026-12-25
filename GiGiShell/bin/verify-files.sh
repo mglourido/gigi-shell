@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Comprueba tests y ejecutables disfrazados entre los archivos versionados.
+# Comprueba que no haya tests fuera de su carpeta ni ejecutables disfrazados entre lo versionado.
 # También optimiza sin pérdida los PNG de Wallpapers y los .oga de audio antes
 # de permitir un push.
 set -euo pipefail
@@ -12,19 +12,17 @@ if ((${#files[@]} == 0)); then
   mapfile -d '' -t files < <(git ls-files -z)
 fi
 
-# Ningún test de desarrollo debe acabar rastreado, aunque alguien haya usado
-# `git add -f` para saltarse las reglas de .gitignore. Excepción deliberada: los
-# hypr/scripts/*.test.py (pruebas de rendimiento) se versionan y esta expresión no los cubre.
-test_regex='(\.test|\.spec)\.(ts|tsx|js|jsx|mts)$|_test\.(py|js)$|^(.*/)?test_[^/]+\.py$'
-tests_versionados=()
+# Los tests van en GiGiShell/tests/, que el instalador deja fuera si no se piden: junto al
+# código se instalarían siempre y tests/ejecutar.sh no los vería. Los de Rust van en su crate.
+test_regex='[._](test|spec)\.(ts|tsx|js|jsx|mts|py|sh)$|(^|/)test_[^/]+\.py$'
+tests_fuera=()
 for archivo in "${files[@]}"; do
-  [[ "$archivo" =~ $test_regex ]] && tests_versionados+=("$archivo")
+  [[ "$archivo" =~ $test_regex && ! "/$archivo" =~ /tests/ ]] && tests_fuera+=("$archivo")
 done
-if ((${#tests_versionados[@]})); then
-  echo "verify-files: hay tests rastreados; los tests no se versionan:" >&2
-  printf '  %s\n' "${tests_versionados[@]}" >&2
-  echo "Quitalos del índice sin borrarlos del disco:" >&2
-  printf '  gigishell rm --cached -- %q\n' "${tests_versionados[@]}" >&2
+if ((${#tests_fuera[@]})); then
+  echo "verify-files: hay tests fuera de GiGiShell/tests/:" >&2
+  printf '  %s\n' "${tests_fuera[@]}" >&2
+  echo "Muévelos allí con 'gigishell mv', a la misma ruta que su código, y corrige sus imports." >&2
   exit 1
 fi
 

@@ -23,7 +23,8 @@ aborts if it finds something that shouldn't be tracked.
   `freshclam` hasn't been run) just warns and lets it through — a half-configured
   install isn't a security finding. If `clamscan` isn't on PATH at all, same
   treatment: warn and continue, don't block on its absence.
-- It also **rejects tracked test files** (tests stay local, apart from the documented exceptions)
+- It also **rejects test files outside `GiGiShell/tests/`** (the folder is optional at install time; Rust tests
+  live in their crate; run them all with `tests/ejecutar.sh --rust`)
   and **losslessly optimizes changed wallpaper PNGs** with `oxipng` and the `.oga` sounds in `audio/` with
   `flac --ogg --best`: if it changed any, the push
   stops so the result can go into a commit.

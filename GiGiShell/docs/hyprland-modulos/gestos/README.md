@@ -21,13 +21,13 @@ este documento.**
   compositor; recibe tuplas `(x, y, z)` normalizadas y un instante monótono.
 - `gestos/hypr.py` — puente con Hyprland. `gestos/gestos.py` — cámara, modelo, bucle, estado y apagado limpio.
 - `gestos/manos_sinteticas.py` — manos de prueba y `gestos/barrido.py` — barrido de parámetros sobre el motor
-  puro (sin cámara ni venv). Viven fuera de `*_test.py` porque esos ficheros son locales (`.gitignore` +
-  pre-push) y `barrido.py` no arrancaría en un checkout limpio.
+  puro (sin cámara ni venv). Viven aquí y no en `tests/` porque esa carpeta es opcional al
+  instalar y `barrido.py` no arrancaría sin ella.
 - `gestos.sh` — el conmutador; es lo único que tocan el atajo y AGS.
 
 La separación existe porque el motor es lo que hay que **calibrar**, y calibrarlo contra una webcam es
 insufrible. Siendo puro se prueba con recorridos sintéticos en milisegundos y con el intérprete del sistema, sin
-el venv: `python3 -m unittest discover -s hypr/scripts/gestos -p '*_test.py'` (tests locales).
+el venv (sus tests, cuando los haya, en `tests/hypr/scripts/gestos/`).
 
 ## Herramientas
 

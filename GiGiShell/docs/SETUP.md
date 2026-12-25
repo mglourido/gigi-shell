@@ -110,6 +110,20 @@ busctl --user list | grep org.freedesktop.Notifications   # debe apuntar al PID 
 
 No hace falta reiniciar AGS ni desinstalar `dunst`.
 
+## Tests
+
+El instalador pregunta si quieres los tests (`~/GiGiShell/tests/`; de fábrica, no). El shell no los usa: sirven para
+comprobar, por ejemplo tras una actualización, que la lógica sigue funcionando.
+
+```sh
+~/GiGiShell/tests/ejecutar.sh             # todos (medio minuto); no cambia nada del equipo
+~/GiGiShell/tests/ejecutar.sh antivirus   # solo los que lleven ese texto en la ruta
+~/GiGiShell/tests/ejecutar.sh --rust      # también los de los binarios Rust, que compila
+```
+
+No cubren la interfaz ni la instalación: para esta, `~/GiGiShell/bin/preflight.sh --installed`. Para ponerlos o
+quitarlos después, repite el instalador y cambia la respuesta.
+
 ## Fondos de pantalla
 
 El instalador pregunta si quieres los fondos incluidos (unos 350 MB). Si dices que no, no se descargan:

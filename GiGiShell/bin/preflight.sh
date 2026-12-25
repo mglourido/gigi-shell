@@ -23,13 +23,8 @@ ok() { printf 'OK      %s\n' "$*"; }
 fail() { printf 'ERROR   %s\n' "$*" >&2; errors=$((errors + 1)); }
 warn() { printf 'AVISO   %s\n' "$*"; warnings=$((warnings + 1)); }
 
-# SOLO FICHEROS VERSIONADOS. Aquí llegó a haber nueve `*.test.ts` y eso hacía que
-# el instalador FALLASE SIEMPRE en una máquina nueva: `.gitignore` lleva
-# `ags/**/*.test.ts` desde que los tests de AGS dejaron de versionarse, así que un
-# checkout limpio no puede contenerlos por definición — el preflight final salía con
-# nueve "falta ..." y el instalador terminaba con "la instalación NO está completa"
-# aunque todo estuviera bien. En la máquina de desarrollo pasaba porque allí los
-# ficheros existen sin estar rastreados, que es justo el caso que oculta el fallo.
+# SOLO FICHEROS VERSIONADOS QUE SE INSTALAN SIEMPRE. Ninguno de `tests/`: es opcional
+# (install.sh lo pregunta) y exigirlo haría fallar el instalador a quien respondió que no.
 # La comprobación de coherencia de más abajo impide que vuelva a colarse una ruta
 # ignorada en esta lista.
 required=(
@@ -163,20 +158,6 @@ if command -v python3 >/dev/null 2>&1; then
     python3 -c 'import sys, tokenize; path = sys.argv[1]; compile(tokenize.open(path).read(), path, "exec")' \
       "$script" 2>/dev/null || fail "sintaxis Python: ${script#"$GIGISHELL"/}"
   done < <(find "$GIGISHELL/hypr/scripts" -type f -name '*.py' -print)
-
-  # El motor de selección de fondos decide qué fondo toca a cada hora, y sus casos
-  # límite (la vuelta de medianoche, el tramo vacío) fallan de forma muda: el
-  # escritorio sale con "un" fondo, solo que el equivocado. Si el test está, se corre.
-  #
-  # AUSENTE NO DICE NADA, y es deliberado: ese test no se versiona (ver .gitignore),
-  # así que un checkout limpio NUNCA lo tiene. Avisar aquí sería un aviso fijo en cada
-  # instalación por una decisión tomada a propósito — el mismo ruido que ya rompió el
-  # instalador cuando `required` exigía los `*.test.ts`. Los tests son de la máquina de
-  # desarrollo; ahí es donde este bloque tiene algo que ejecutar.
-  if [[ -f "$GIGISHELL/hypr/scripts/lib/seleccion_fondos_test.py" ]]; then
-    (cd "$GIGISHELL/hypr/scripts/lib" && python3 -m unittest discover -p '*_test.py' -q >/dev/null 2>&1) \
-      || fail "las pruebas del motor de fondos (hypr/scripts/lib) no pasan"
-  fi
 fi
 
 [[ -s "${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/out.css" ]] || warn "~/.cache/gigishell/out.css aún no está compilado (lo genera ags/scripts/compilar-css.sh al arrancar AGS)"

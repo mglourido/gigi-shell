@@ -217,6 +217,17 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
     "$fondos_previo" || FONDOS=0
 fi
 
+# Tests de GiGiShell/tests/: solo sirven para comprobar que todo funciona, el shell no los usa.
+# La elección vive en el mismo sparse-checkout. De fábrica no; si ya están, sí.
+TESTS=0
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  tests_previo=no
+  [[ -d "$GIGISHELL/tests" ]] && tests_previo=si
+  if preguntar_si_no "¿Quieres instalar los tests? (ocupan muy poco; permiten comprobar más adelante que todo funciona)" "$tests_previo"; then
+    TESTS=1
+  fi
+fi
+
 # Binarios Rust optimizados para ESTA CPU (-C target-cpu=native). El instalador compila
 # en el equipo donde se usa, así que no hace falta que los binarios corran en otro. La
 # elección se guarda en compilacion-rust.conf (único escritor: este paso) porque la leen
@@ -1090,12 +1101,16 @@ configure_default_shell() {
         | gigishell -C "$HOME" update-index -z --no-skip-worktree --stdin
     fi
 
-    # Excluir Wallpapers/ del checkout, o volver a incluirla si antes se rechazó.
-    if (( ! FONDOS )); then
+    # Excluir Wallpapers/ y tests/ del checkout, o volver a incluirlas si antes se rechazaron.
+    if (( ! FONDOS || ! TESTS )); then
       mkdir -p "$DOTGIT/info"
-      printf '%s\n' '/*' '!/GiGiShell/Wallpapers/' > "$SPARSE"
+      {
+        echo '/*'
+        (( FONDOS )) || echo '!/GiGiShell/Wallpapers/'
+        (( TESTS )) || echo '!/GiGiShell/tests/'
+      } > "$SPARSE"
       gigishell config core.sparseCheckout true
-    elif [[ "$fondos_previo" == no ]]; then
+    elif grep -qs '^!' "$SPARSE"; then
       printf '%s\n' '/*' > "$SPARSE"
     fi
 
@@ -2131,6 +2146,9 @@ EOF
 EOF
   ;;
 esac
+if (( TESTS )); then
+  echo "  • Tests: instalados. Para comprobar que todo funciona: ~/GiGiShell/tests/ejecutar.sh"
+fi
 case "$CLAMAV_ESTADO" in
   descargada|al_dia)
     if [[ "$CLAMAV_ESTADO" == descargada ]]; then

@@ -90,8 +90,8 @@ g update-index --skip-worktree "GiGiShell/Wallpapers/<fondo>"    # si no lo has 
 
 | Script | Para qué |
 |---|---|
-| `preflight.sh` | comprueba que el checkout está completo (`--installed`: también las herramientas). No puede exigir un test en su lista `required` |
-| `verify-files.sh` | hook de pre-push: rechaza tests o ejecutables disfrazados rastreados y optimiza sin pérdida los PNG de `Wallpapers/` y todas sus subcarpetas (`oxipng`) y los `.oga` de `audio/` (`flac --ogg --best`, con `--serial-number=1`: sin él el número de serie Ogg es aleatorio y cada pasada cambiaría los bytes, deteniendo el push en bucle) |
+| `preflight.sh` | comprueba que el checkout está completo (`--installed`: también las herramientas). No puede exigir un test en su lista `required`: son opcionales |
+| `verify-files.sh` | hook de pre-push: rechaza tests fuera de `tests/` y ejecutables disfrazados y optimiza sin pérdida los PNG de `Wallpapers/` y todas sus subcarpetas (`oxipng`) y los `.oga` de `audio/` (`flac --ogg --best`, con `--serial-number=1`: sin él el número de serie Ogg es aleatorio y cada pasada cambiaría los bytes, deteniendo el push en bucle) |
 | `kitty-profile.sh`, `firefox-profile.sh` | selector de perfil por equipo; ver `docs/anadir-perfiles-por-equipo.md` |
 | `configurar-dolphin.sh` | fija con `kwriteconfig6` las claves del perfil de Dolphin; sustituye a versionar `dolphinrc` |
 | `configurar-vscode.sh` | fija el almacén de secretos de VS Code fuera del repo |

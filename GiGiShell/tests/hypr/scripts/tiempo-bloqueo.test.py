@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 
-RUTA = Path(__file__).with_name("tiempo-bloqueo.py")
+RUTA = Path(__file__).resolve().parents[3].joinpath("hypr/scripts", "tiempo-bloqueo.py")
 ESPECIFICACION = importlib.util.spec_from_file_location("tiempo_bloqueo", RUTA)
 modulo = importlib.util.module_from_spec(ESPECIFICACION)
 ESPECIFICACION.loader.exec_module(modulo)

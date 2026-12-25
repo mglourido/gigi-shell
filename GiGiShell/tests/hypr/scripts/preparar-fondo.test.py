@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).with_name("lib")))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3].joinpath("hypr/scripts", "lib")))
 
 import ajustes_fondo as af         # noqa: E402
 import formatos_fondo as ff        # noqa: E402

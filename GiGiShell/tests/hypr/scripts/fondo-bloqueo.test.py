@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-RUTA = Path(__file__).with_name("fondo-bloqueo.py")
+RUTA = Path(__file__).resolve().parents[3].joinpath("hypr/scripts", "fondo-bloqueo.py")
 ESPECIFICACION = importlib.util.spec_from_file_location("fondo_bloqueo", RUTA)
 modulo = importlib.util.module_from_spec(ESPECIFICACION)
 ESPECIFICACION.loader.exec_module(modulo)

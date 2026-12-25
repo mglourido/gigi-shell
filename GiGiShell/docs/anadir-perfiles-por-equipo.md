@@ -100,7 +100,7 @@ reutilices `KITTY_PROFILE`):
 ## 6. Ampliar `bin/preflight.sh`
 
 - Selector presente, ejecutable y con sintaxis válida (`bash -n`); añadirlo a
-  su lista `required`, pero nunca un test, que un checkout limpio no tiene.
+  su lista `required`, pero nunca un test, que son opcionales al instalar.
 - Base y ambos perfiles presentes, con valores representativos de cada uno.
   Valida siempre los dos: un error en `laptop` debe verse aunque la máquina use
   `desktop`.

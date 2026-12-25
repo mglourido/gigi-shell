@@ -29,8 +29,7 @@ sin segunda marca de aptitud. Un grupo cuyas imágenes desaparecieron del disco 
 
 Dos disparadores para la misma elección: el arranque (`wallpaper.sh` desde el autostart, t=0, sin AGS) y el cruce de franja
 (AGS, con el escritorio vivo). Con dos implementaciones acabarían discrepando en silencio, así que la lógica vive entera en
-`hypr/scripts/lib/seleccion_fondos.py` (**puro**: no lee ficheros ni mira el reloj; todo entra por parámetros; sus pruebas
-están en `lib/seleccion_fondos_test.py`, local según las reglas del repo). `wallpaper-select.py` es su única cara: hace la E/S
+`hypr/scripts/lib/seleccion_fondos.py` (**puro**: no lee ficheros ni mira el reloj; todo entra por parámetros). `wallpaper-select.py` es su única cara: hace la E/S
 y emite `<grupo o vacío>\t<ruta>`. **Python y no jq**: el `//` ya mordió tres veces y es demasiada lógica para bash.
 
 - **Al cambiar de franja, un GRUPO conserva su identidad y solo muda de variante; un fondo SUELTO que deja de ser apto se

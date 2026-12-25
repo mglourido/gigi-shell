@@ -76,7 +76,7 @@ Details: the header of [`bin/shell-local.sh`](../GiGiShell/bin/shell-local.sh) (
 
 A pre-push hook (`GiGiShell/.githooks/pre-push`, enabled by the installer) checks every tracked file by
 its real type and, if ClamAV is installed, scans it, so a stray binary or macro document can't slip
-into the repo. There is no CI: before sending a pull request, run `GiGiShell/bin/preflight.sh`.
+into the repo. There is no CI: before sending a pull request, run `GiGiShell/bin/preflight.sh` and `GiGiShell/tests/ejecutar.sh`.
 Details in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
 ## 📄 License

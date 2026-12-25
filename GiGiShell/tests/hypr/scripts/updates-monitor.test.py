@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 
-RUTA = Path(__file__).with_name("updates-monitor.sh")
+RUTA = Path(__file__).resolve().parents[3].joinpath("hypr/scripts", "updates-monitor.sh")
 LIBRERIA_JUEGO = RUTA.parent / "lib" / "gaming-gate.sh"
 CODIGO = RUTA.read_text().split("# ¿El nombre de paquete", 1)[1]
 CODIGO = "# ¿El nombre de paquete" + CODIGO.split("# ── Bucle principal", 1)[0]
