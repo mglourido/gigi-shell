@@ -206,8 +206,9 @@ export function haciaGoogle(evento: EventoCalendario): Record<string, unknown> {
     summary: evento.titulo,
     colorId: COLOR_HACIA_GOOGLE[evento.color] ?? COLOR_HACIA_GOOGLE[COLOR_POR_DEFECTO],
   }
-  if (evento.descripcion) cuerpo.description = evento.descripcion
-  if (evento.ubicacion) cuerpo.location = evento.ubicacion
+  // Vacías también: es un PATCH, y omitirlas dejaría allí el texto que el usuario acaba de borrar.
+  cuerpo.description = evento.descripcion ?? ""
+  cuerpo.location = evento.ubicacion ?? ""
   // Se manda SIEMPRE, también sin aviso: la subida es un PATCH, y omitir el campo dejaría allí el
   // recordatorio que el usuario acaba de quitar. Precio aceptado: si el evento tenía varios
   // recordatorios en Google, al editarlo aquí se quedan en el único que sabe guardar el dominio.
@@ -216,13 +217,15 @@ export function haciaGoogle(evento: EventoCalendario): Record<string, unknown> {
     overrides: evento.aviso === undefined ? [] : [{ method: "popup", minutes: evento.aviso }],
   }
 
+  // El PATCH fusiona `start` y `end` con lo que hay: al cambiar entre día completo y con hora, el
+  // campo del otro formato se anula o Google rechaza la mezcla (400) y la subida no sale nunca.
   if (evento.todoElDia) {
-    cuerpo.start = { date: evento.inicio.fecha }
+    cuerpo.start = { date: evento.inicio.fecha, dateTime: null }
     // Inclusivo → exclusivo: se suma un día, que es la mitad que falta de la conversión de arriba.
-    cuerpo.end = { date: sumarDias(evento.fin.fecha, 1) }
+    cuerpo.end = { date: sumarDias(evento.fin.fecha, 1), dateTime: null }
   } else {
-    cuerpo.start = { dateTime: aRFC3339(evento.inicio.fecha, evento.inicio.hora ?? "00:00") }
-    cuerpo.end = { dateTime: aRFC3339(evento.fin.fecha, evento.fin.hora ?? "23:59") }
+    cuerpo.start = { dateTime: aRFC3339(evento.inicio.fecha, evento.inicio.hora ?? "00:00"), date: null }
+    cuerpo.end = { dateTime: aRFC3339(evento.fin.fecha, evento.fin.hora ?? "23:59"), date: null }
   }
   return cuerpo
 }

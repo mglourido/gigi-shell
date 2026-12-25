@@ -144,11 +144,17 @@ export function mutacionesPendientes(eventos: EventoCalendario[]): Mutacion[] {
   return cola
 }
 
-/** Marca una mutación como subida: se limpia el pendiente y se anota la versión remota nueva. */
+/**
+ * Marca una mutación como subida: se limpia el pendiente y se anota la versión remota nueva.
+ *
+ * `enviado` es el evento tal como salió hacia Google. Si el de la lista ya es otro, el usuario lo
+ * editó o borró con la petición en vuelo: eso sigue en cola, o la bajada siguiente lo pisaría.
+ */
 export function trasSubir(
   eventos: EventoCalendario[],
   id: string,
   remoto: { remotoId?: string; etag?: string; actualizadoEn?: string } | null,
+  enviado?: EventoCalendario,
 ): EventoCalendario[] {
   const salida: EventoCalendario[] = []
   for (const ev of eventos) {
@@ -158,11 +164,14 @@ export function trasSubir(
     }
     // `null` = era un borrado y ya se fue de Google: ahora sí se puede quitar de aquí.
     if (remoto === null) continue
-    salida.push({
-      ...ev,
-      remotoId: remoto.remotoId ?? ev.remotoId,
-      sincronizacion: { etag: remoto.etag, actualizadoEn: remoto.actualizadoEn },
-    })
+    const sincronizacion: EventoCalendario["sincronizacion"] = {
+      etag: remoto.etag,
+      actualizadoEn: remoto.actualizadoEn,
+    }
+    if (enviado !== undefined && ev !== enviado) {
+      sincronizacion.pendiente = ev.sincronizacion?.pendiente === "eliminar" ? "eliminar" : "editar"
+    }
+    salida.push({ ...ev, remotoId: remoto.remotoId ?? ev.remotoId, sincronizacion })
   }
   return salida
 }

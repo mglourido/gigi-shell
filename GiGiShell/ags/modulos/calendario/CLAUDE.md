@@ -34,3 +34,9 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     `alReanudar(armarTemporizador)`.
   - **El formulario borra la clave de `descripcion`/`ubicacion` al vaciarlas**, así que `actualizarEvento` las
     anula antes de mezclar con `{...e, ...borrador}` (con `aviso` es al revés: la clave no se borra).
+  - **El PATCH de Google conserva lo que se omite**: un texto vaciado se manda como `""` y, al cambiar entre
+    día completo y con hora, el formato contrario de `start`/`end` como `null` (si no, 400 y la subida no sale
+    nunca de la cola).
+  - **Un `calendario.json` ilegible o con eventos descartados se copia a `calendario.json.ilegible-<ms>`** antes
+    de que el siguiente guardado lo sobrescriba, y se borran los tokens incrementales: con ellos Google solo
+    manda cambios y lo perdido no volvería.

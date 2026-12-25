@@ -18,6 +18,8 @@ import { migrarArchivoAntiguo } from "./migracion.ts"
 
 export const RUTA_CALENDARIO = rutaConfig("calendario.json")
 export const RUTA_ANTIGUA = `${GLib.get_home_dir()}/.config/ags/calendar-events.json`
+/** Tokens incrementales de Google. Vive aquí porque solo valen mientras los eventos sigan enteros. */
+export const RUTA_SYNC = rutaConfig("google-calendar-sync.json")
 
 const ETIQUETA = "calendario"
 const DEMORA_GUARDADO_MS = 800
@@ -40,13 +42,34 @@ export function cargarCalendario(): ArchivoCalendario {
     const { archivo, problemas } = leerArchivo(crudo)
     if (problemas.length > 0) {
       console.warn(`[${ETIQUETA}] ${RUTA_CALENDARIO}: ${problemas.join("; ")}`)
+      apartarOriginal()
     }
     return archivo
   }
 
+  if (GLib.file_test(RUTA_CALENDARIO, GLib.FileTest.EXISTS)) apartarOriginal()
+  else GLib.unlink(RUTA_SYNC)
+
   const migrado = migrarDesdeRutaAntigua()
   if (migrado !== null) return migrado
   return archivoVacio()
+}
+
+/**
+ * Lo que no se ha podido leer desaparece con el siguiente guardado (basta abrir el panel con Google
+ * conectado), así que antes se copia el original. Y se olvidan los tokens incrementales: con ellos
+ * Google solo manda cambios y los eventos perdidos no volverían.
+ */
+function apartarOriginal(): void {
+  const copia = `${RUTA_CALENDARIO}.ilegible-${Date.now()}`
+  try {
+    const [, contenido] = GLib.file_get_contents(RUTA_CALENDARIO)
+    GLib.file_set_contents(copia, contenido)
+    console.warn(`[${ETIQUETA}] original guardado en ${copia}`)
+  } catch (e) {
+    console.error(`[${ETIQUETA}] no se pudo copiar ${RUTA_CALENDARIO}:`, e)
+  }
+  GLib.unlink(RUTA_SYNC)
 }
 
 /**

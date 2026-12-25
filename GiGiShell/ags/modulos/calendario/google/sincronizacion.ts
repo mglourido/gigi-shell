@@ -15,10 +15,11 @@
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { calendarVisible } from "../../../estado/shell"
-import { cargarJsonCrudo, rutaConfig, saveJsonAsync } from "../../../servicios/almacenamiento/json.ts"
+import { cargarJsonCrudo, saveJsonAsync } from "../../../servicios/almacenamiento/json.ts"
 import { hoyISO, sumarDias } from "../dominio/fechas.ts"
 import type { EventoCalendario } from "../dominio/tipos.ts"
 import { eventos, reemplazarEventos } from "../estado.ts"
+import { RUTA_SYNC } from "../persistencia/repositorio.ts"
 import { hayCuentaConfigurada } from "./autenticacion.ts"
 import {
   actualizarEventoRemoto,
@@ -43,15 +44,14 @@ export const [estadoSync, establecerEstadoSync] = createState<EstadoSincronizaci
 )
 export const [calendariosRemotos, establecerCalendariosRemotos] = createState<CalendarioGoogle[]>([])
 
-/**
- * Tokens incrementales, en su propio fichero.
+/*
+ * Tokens incrementales, en su propio fichero (`RUTA_SYNC`, en `persistencia/repositorio.ts`).
  *
  * Aparte de los eventos porque son estado de la conversación con Google, no datos del usuario:
  * borrar este fichero solo cuesta una sincronización completa, mientras que mezclarlo con
  * `calendario.json` haría que un token corrupto arrastrase a los eventos. Y aparte de las
  * credenciales porque este no es un secreto y no necesita 0600.
  */
-const RUTA_SYNC = rutaConfig("google-calendar-sync.json")
 
 function leerSyncTokens(): Record<string, string> {
   const crudo = cargarJsonCrudo(RUTA_SYNC, "google-calendar sync")
@@ -263,7 +263,7 @@ async function subirPendientes(): Promise<void> {
   // eran diez reconstrucciones de la cuadrícula y de la agenda por monitor mientras subía. Y como
   // `trasSubir` es puro, plegarlas al final sobre `eventos.get()` respeta lo que el usuario haya
   // tocado durante la subida.
-  const confirmadas: Array<{ id: string; remoto: Parameters<typeof trasSubir>[2] }> = []
+  const confirmadas: Array<{ enviado: EventoCalendario; remoto: Parameters<typeof trasSubir>[2] }> = []
 
   for (const mutacion of mutacionesPendientes(eventos.get())) {
     const { evento, tipo } = mutacion
@@ -272,12 +272,12 @@ async function subirPendientes(): Promise<void> {
     try {
       if (tipo === "eliminar") {
         if (!evento.remotoId) {
-          confirmadas.push({ id: evento.id, remoto: null })
+          confirmadas.push({ enviado: evento, remoto: null })
           continue
         }
         const r = await eliminarEventoRemoto(evento.calendarioId, evento.remotoId)
         // Un 404 es éxito para un borrado: ya no está, que es justo lo que se pedía.
-        if (r.ok || r.estado === 404) confirmadas.push({ id: evento.id, remoto: null })
+        if (r.ok || r.estado === 404) confirmadas.push({ enviado: evento, remoto: null })
         continue
       }
 
@@ -289,7 +289,7 @@ async function subirPendientes(): Promise<void> {
 
       const datos = r.datos as Record<string, unknown>
       confirmadas.push({
-        id: evento.id,
+        enviado: evento,
         remoto: {
           remotoId: typeof datos.id === "string" ? datos.id : evento.remotoId,
           etag: typeof datos.etag === "string" ? datos.etag : undefined,
@@ -303,7 +303,7 @@ async function subirPendientes(): Promise<void> {
 
   if (confirmadas.length === 0) return
   let lista = eventos.get()
-  for (const { id, remoto } of confirmadas) lista = trasSubir(lista, id, remoto)
+  for (const { enviado, remoto } of confirmadas) lista = trasSubir(lista, enviado.id, remoto, enviado)
   reemplazarEventos(lista)
 }
 
