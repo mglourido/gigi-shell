@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Bluetooth connection-loss monitor — notifies only on an UNEXPECTED loss:
 # not when you disconnect the device yourself (bluetoothctl, GNOME/KDE
-# settings, blueman — anything that calls the standard BlueZ D-Bus API), and
-# not when you turn Bluetooth off. Grace period: if the device reconnects
+# settings, blueman), and not when you turn Bluetooth off.
+#
+# "You did it" is read from BlueZ's Device1.Disconnected signal (reason
+# org.bluez.Reason.Local). Watching the Disconnect() method call is not enough:
+# dbus-broker does not show other clients' method calls to an unprivileged
+# dbus-monitor, so on its own every manual disconnect was reported as a loss. Grace period: if the device reconnects
 # within GRACE seconds, nothing is sent (covers brief dropouts/auto-reconnect).
 #
 # Single always-on dbus-monitor subscription — cheap while blocked, so there's
@@ -115,6 +119,7 @@ adapter_powered() {
 dbus-monitor --system \
     "type='signal',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',arg0='org.bluez.Device1'" \
     "type='method_call',interface='org.bluez.Device1',member='Disconnect'" \
+    "type='signal',interface='org.bluez.Device1',member='Disconnected'" \
     2>/dev/null | while :; do
 
     # El bucle es también el reloj de los pendientes: sin ninguno bloquea sin
@@ -141,6 +146,18 @@ dbus-monitor --system \
     # dispositivo por D-Bus — lo que sigue no es una pérdida inesperada.
     if [[ "$line" == "method call "* && "$line" == *"member=Disconnect"* ]] && [[ -n "$current_mac" ]]; then
         manual_disconnect_time["$current_mac"]=$EPOCHSECONDS
+        continue
+    fi
+
+    # Motivo de la desconexión (la línea siguiente). «Local» = pedida desde este equipo.
+    # La señal puede llegar antes o después del `Connected: false`, así que se cubren las
+    # dos: marca para lo que venga y anula la pérdida que ya estuviera en gracia.
+    if [[ "$line" == "signal "* && "$line" == *"member=Disconnected"* ]] && [[ -n "$current_mac" ]]; then
+        IFS= read -r reason_line
+        if [[ "$reason_line" == *"org.bluez.Reason.Local"* ]]; then
+            manual_disconnect_time["$current_mac"]=$EPOCHSECONDS
+            unset 'pend_at[perdido:$current_mac]' 'pend_name[perdido:$current_mac]'
+        fi
         continue
     fi
 

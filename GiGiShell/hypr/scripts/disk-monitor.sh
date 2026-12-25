@@ -113,7 +113,10 @@ fi
 # seis horas; un montaje que ya no existe (un USB retirado) no deja basura creciendo.
 nuevas=""
 
-while read -r dev mnt size avail; do
+while IFS= read -r linea; do
+    # El punto de montaje puede llevar espacios («Disco de fotos»): las cifras se toman por el final.
+    [[ "$linea" =~ ^([^[:space:]]+)[[:space:]]+(.*[^[:space:]])[[:space:]]+([0-9]+)[[:space:]]+([0-9]+)[[:space:]]*$ ]] || continue
+    dev=${BASH_REMATCH[1]} mnt=${BASH_REMATCH[2]} size=${BASH_REMATCH[3]} avail=${BASH_REMATCH[4]}
     # skip already-seen devices (keep the first/shortest mount path)
     [[ -n "${seen[$dev]:-}" ]] && continue
     (( size >= MIN_BYTES )) || continue

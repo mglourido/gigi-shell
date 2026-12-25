@@ -94,13 +94,13 @@ puede_hibernar() {
 # nada, a que se quite el bloqueo o se enchufe el cargador. Va antes de `puede_hibernar`: inhibido, CanHibernate no responde "yes".
 # shellcheck source=lib/inhibidor.sh
 source "$HOME/.config/hypr/scripts/lib/inhibidor.sh"
-tipo_bloqueo=shutdown
-[[ "$accion" == hibernar ]] && tipo_bloqueo=sleep
-if energia_bloqueada "$tipo_bloqueo"; then
+# Lo que se comprueba es lo que se vaya a pedir: si hibernar no sale, pasa a ser `shutdown`.
+esperar_desbloqueo() {
+    tipo_bloqueo=$1
+    energia_bloqueada "$tipo_bloqueo" || return 0
     "$HOME/.config/hypr/scripts/pedir-ags.sh" desbloquear-apagado >/dev/null
     sleep 0.5   # logind suelta el bloqueo al ver cerrarse el descriptor, no al instante
-fi
-if energia_bloqueada "$tipo_bloqueo"; then
+    energia_bloqueada "$tipo_bloqueo" || return 0
     notificar bateria.apagado-preventivo --urgency=critical --icon=battery-empty \
         "Batería al ${pct} %: apagado bloqueado" \
         "El equipo no se apagará solo y se cortará al agotarse la batería. Conecta el cargador o cierra el programa que lo impide (systemd-inhibit --list)."
@@ -109,11 +109,14 @@ if energia_bloqueada "$tipo_bloqueo"; then
         cargando && exit 0
     done
     read -r pct < "$BATTERY/capacity" 2>/dev/null
-fi
+}
+
+if [[ "$accion" == hibernar ]]; then esperar_desbloqueo sleep; else esperar_desbloqueo shutdown; fi
 
 if [[ "$accion" == hibernar ]] && ! puede_hibernar; then
     accion=apagar
     aviso_extra=" (la hibernación no está disponible en este equipo)"
+    esperar_desbloqueo shutdown
 fi
 if [[ "$accion" == hibernar ]]; then
     verbo="hibernando"
@@ -206,6 +209,7 @@ if [[ "$accion" == hibernar ]]; then
     notificar bateria.apagado-preventivo --urgency=critical --icon=battery-empty \
         --expire-time=10000 \
         "No se pudo hibernar" "Se cierran las ventanas y se apaga el equipo."
+    esperar_desbloqueo shutdown
 fi
 
 # ── 2. Cierre ordenado de las ventanas ───────────────────────────────────────

@@ -119,9 +119,16 @@ apagado_accion=apagar       # apagar | hibernar; lo fija leer_apagado
 # [A] Read every sysfs value once per tick with bash built-in redirects —
 #     no subprocess forks; get_capacity and get_time_label use these globals.
 read_battery() {
-    read -r energy_now  < "$BATTERY/energy_now"  2>/dev/null || energy_now=0
-    read -r energy_full < "$BATTERY/energy_full" 2>/dev/null || energy_full=1
-    read -r power_now   < "$BATTERY/power_now"   2>/dev/null || power_now=0
+    # energy_* (µWh, µW) o, en las baterías que solo publican carga, charge_* (µAh, µA): los
+    # cocientes de abajo salen igual con cualquiera de las dos familias.
+    local unidad=energy flujo=power_now
+    [[ -e "$BATTERY/energy_now" ]] || { unidad=charge; flujo=current_now; }
+    read -r energy_now  < "$BATTERY/${unidad}_now"  2>/dev/null || energy_now=""
+    read -r energy_full < "$BATTERY/${unidad}_full" 2>/dev/null || energy_full=""
+    # Sin las dos cifras no hay cociente: decide `capacity` (get_capacity).
+    [[ -n "$energy_now" && -n "$energy_full" ]] || { energy_now=0; energy_full=0; }
+    read -r power_now   < "$BATTERY/$flujo"      2>/dev/null || power_now=0
+    power_now=${power_now#-}   # hay drivers que la dan negativa al descargar
     read -r status      < "$BATTERY/status"      2>/dev/null || status=Unknown
 }
 
@@ -131,9 +138,10 @@ read_battery() {
 # punto antes de que saliera el aviso, y el apagado preventivo saltaba medio punto después
 # de lo que mostraba el icono.
 # Sets global $capacity — no echo/command-substitution, no subshell fork.
+# -1 = ilegible. No es un 0 %: con un 0 inventado saltaría el apagado preventivo.
 get_capacity() {
     if (( energy_full <= 0 )); then
-        read -r capacity < "$BATTERY/capacity" 2>/dev/null || capacity=0
+        read -r capacity < "$BATTERY/capacity" 2>/dev/null || capacity=-1
         return
     fi
     capacity=$(( (energy_now * 100 + energy_full / 2) / energy_full ))
@@ -266,6 +274,8 @@ check_battery() {
     read_battery
     get_capacity
     ahorro_pendiente=false
+    # Sin porcentaje no se avisa ni se apaga; se vuelve a mirar en la siguiente pasada.
+    if (( capacity < 0 )); then near_threshold=false; return; fi
 
     # ── Status transitions ────────────────────────────────────────────────────
     # [E] Treating prev_status="" as a valid prior state lets the first-boot

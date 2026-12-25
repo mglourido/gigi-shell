@@ -48,7 +48,9 @@ dir=/var/run/faillock
 if [[ -r "$CONF" ]]; then
     while IFS='=' read -r clave valor; do
         clave="${clave//[[:space:]]/}"
+        valor="${valor%%#*}"   # pam_faillock admite comentarios a final de línea
         valor="${valor//[[:space:]]/}"
+        [[ "$clave" == unlock_time && "$valor" == never ]] && valor=0
         case "$clave" in
             deny|unlock_time|fail_interval) [[ "$valor" =~ ^[0-9]+$ ]] && printf -v "$clave" '%s' "$valor" ;;
             dir) [[ -n "$valor" ]] && dir="$valor" ;;

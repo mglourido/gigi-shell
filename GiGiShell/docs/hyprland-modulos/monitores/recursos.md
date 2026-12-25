@@ -15,7 +15,8 @@ descargando con margen, `SAFETY_CHARGING` 900 s cargando). Sin `udevadm`, o si s
 periféricos (pila de un ratón Logitech) no emiten uevents y no despiertan el bucle. Nunca avisa de ahorro ni de batería baja
 mientras carga (los flags se resetean al pasar a `Charging`). El primer estado tras arrancar (`prev_status=""`) es válido, para no
 disparar un falso «cargador desconectado» en el login. «Carga completa» cubre `status=Full` y `Charging` al 100 % (hay baterías
-que nunca reportan `Full`).
+que nunca reportan `Full`). Hay equipos que solo publican `charge_*`/`current_now` y no `energy_*`, y un porcentaje ilegible no es
+un 0 %: con él no se avisa ni se apaga.
 
 - **Espeja la config de AGS solo cuando el fichero cambió** (`config_cambiada`): umbral de ahorro de `power-save/config.json` y
   apagado preventivo de `preferences.json`. `[[ config -nt marca ]]` compara mtimes en bash y `: > marca` re-marca sin procesos,
@@ -112,8 +113,9 @@ dos discos en «2 discos casi llenos»).
 ## `bt-monitor.sh`
 
 Distingue una pérdida de Bluetooth **inesperada** de una intencionada. Suscripción única a D-Bus del sistema a `PropertiesChanged` de
-`Connected` y a las llamadas a `Disconnect()` de BlueZ: una desconexión manual (`bluetoothctl`, ajustes de GNOME/KDE, blueman: todo lo
-que pasa por la API estándar) se reconoce por esa llamada y se calla si el `Connected: false` llega en 5 s; con el adaptador apagado
+`Connected`, a las llamadas a `Disconnect()` y a la señal `Device1.Disconnected` de BlueZ: una desconexión manual (`bluetoothctl`,
+ajustes de GNOME/KDE, blueman) se reconoce por el motivo `org.bluez.Reason.Local` de esa señal. Vigilar solo la llamada no sirve: con
+dbus-broker un `dbus-monitor` sin privilegios no ve las llamadas de otros, y falla sin ningún error. Con el adaptador apagado
 tampoco avisa. Una pérdida genuina espera `GRACE` = 10 s (cubre reconexiones breves) y se comprueba de nuevo al vencer. El nombre se
 captura **en el momento de la caída**, mientras sigue en la caché de `bluetoothd`.
 
