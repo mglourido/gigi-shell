@@ -62,12 +62,17 @@ export const efectorTlp: EfectorSuspensionFalsa = {
     const objetivo = sfPerfilTlp.get()
     if (objetivo !== "ahorro" && objetivo !== "normal") return   // "no-tocar"
 
+    await esperarTlpLibre()
+    // Si sigue ocupado, `setTlpMode` ignoraría la orden: no se apunta lo que no se va a hacer.
+    if (tlpBusy.get()) return
+
+    // Se lee DESPUÉS de esperar: con el helper a medias, `tlpMode` aún dice el modo viejo, y
+    // apuntarlo como «previo» desharía al salir el cambio que estaba haciendo otro.
     const actual = tlpMode.get()
     // Ya está puesto: no se impone NADA, y por eso tampoco se apunta. Restaurar después
     // volvería a lanzar el helper para dejarlo justo donde ya estaba.
     if (actual === objetivo) return
 
-    await esperarTlpLibre()
     previo = actual
     impuesto = objetivo
     // Optimista a propósito: `setTlpMode` solo mueve `tlpMode` si el helper sale bien, así

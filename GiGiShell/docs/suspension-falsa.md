@@ -147,7 +147,8 @@ suspensión falsa necesita su propio ciclo de vida y aplicar sus medidas aunque 
 estén apagados. Lo correcto es un estado **en RAM** que se OR-ea con `powerSaveActive` en los
 computeds existentes: un crash devuelve el escritorio a su sitio. El residuo físico es la excepción:
 el perfil TLP sobrevive al proceso (escribe `/etc/tlp.conf`), así que su efector apunta lo que impuso
-y solo restaura eso.
+y solo restaura eso. Ese apunte también vive en RAM: si AGS muere durante la suspensión falsa, al
+arrancar solo se descongelan las apps y el resto (TLP incluido) se queda como se impuso.
 
 ## El veto de la suspensión real
 
@@ -215,6 +216,9 @@ se queda congelada sin forma de volver, y con las ventanas de AGS ocultas no hay
 La salida robusta es **hyprlock como puerta**: el ratón o una tecla enciende la pantalla
 (`mouse_move_enables_dpms` y `key_press_enables_dpms` en `gigishell/ventanas.lua`; encender no
 desbloquea ni sustituye el desbloqueo), aparece hyprlock y el desbloqueo dispara la salida.
+
+El desbloqueo puede llegar con la entrada aún a medias (TLP puede hacerla esperar) y no se repite,
+porque hyprlock ya no está: se apunta como pendiente y lo ejecuta la propia entrada al terminar.
 
 **El atajo de escape tiene que ser `locked = true`:** con hyprlock delante, un bind normal no llega a
 dispararse y la red de seguridad se caería justo en el escenario para el que existe. Va por el

@@ -127,8 +127,13 @@ function reconciliar(): void {
     const objetivo = objetivoActual(base)
     // Sin margen para bajar (ya se está en el suelo, o el objetivo fijo subiría y la
     // reducción relativa tampoco llega): no se escribe nada. El apunte se queda puesto y
-    // la salida del ahorro repone el mismo valor, que es inofensivo.
-    if (objetivo === null) return
+    // la salida del ahorro repone el mismo valor, que es inofensivo — siempre que se vigile
+    // también el cambio manual: sin `ultimoAplicado`, el vigilante no veía que el usuario
+    // había subido el brillo y la salida se lo volvía a bajar.
+    if (objetivo === null) {
+      ultimoAplicado ??= brightness.get()
+      return
+    }
     if (ultimoAplicado !== null && Math.abs(ultimoAplicado - objetivo) < 0.001) return
     aplicar(objetivo)
     return

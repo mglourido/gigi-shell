@@ -90,6 +90,9 @@ let temporizador: number | null = null
  *  procesos) y sus disparadores son un atajo de teclado y un botón: doblar la pulsación
  *  es lo normal, no lo raro. */
 let enTransicion = false
+// Desbloqueo llegado con la entrada aún a medias: la salida no puede correr entonces, y nadie la
+// vuelve a pedir (hyprlock ya no está), así que la cobra la propia entrada al terminar.
+let desbloqueoPendiente = false
 
 function obtenerPidPropio(): number {
   try {
@@ -252,6 +255,7 @@ async function suspenderDeVerdad() {
 export async function entrarSuspensionFalsa(): Promise<void> {
   if (suspensionFalsaActiva.get() || enTransicion) return
   enTransicion = true
+  desbloqueoPendiente = false
   try {
     // 1. Marcar el estado. PRIMERO, para que nadie corra un tick de mantenimiento —ni
     //    hypridle decida suspender— durante los pasos siguientes.
@@ -287,6 +291,7 @@ export async function entrarSuspensionFalsa(): Promise<void> {
   } finally {
     enTransicion = false
   }
+  if (desbloqueoPendiente) await salirSuspensionFalsa()
 }
 
 export async function salirSuspensionFalsa(): Promise<void> {
@@ -378,7 +383,7 @@ function bloquearYEsperarDesbloqueo() {
       }
       // El desbloqueo es la orden de volver. Si la salida ya ocurrió por otra vía (el atajo,
       // el plazo), `salirSuspensionFalsa()` sale sola por su guarda.
-      salirSuspensionFalsa().catch((e) => console.error("[suspension-falsa] salida tras desbloqueo:", e))
+      salirTrasDesbloqueo()
     })
   } catch (error) {
     // Sin bloqueo no se cancela la entrada: la suspensión falsa sigue siendo útil y el atajo
@@ -436,6 +441,14 @@ function hayHyprlock(): boolean {
   return false
 }
 
+function salirTrasDesbloqueo() {
+  if (enTransicion) {
+    desbloqueoPendiente = true
+    return
+  }
+  salirSuspensionFalsa().catch((e) => console.error("[suspension-falsa] salida tras desbloqueo:", e))
+}
+
 /** Plan B del de arriba: mirar si hyprlock sigue vivo cada 5 s mientras dure. Se para solo
  *  en cuanto la suspensión falsa termina, venga la salida de donde venga.
  *
@@ -447,7 +460,7 @@ function vigilarDesbloqueoPorSondeo() {
   GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 5, () => {
     if (!suspensionFalsaActiva.get()) return GLib.SOURCE_REMOVE
     if (hayHyprlock()) return GLib.SOURCE_CONTINUE
-    salirSuspensionFalsa().catch((e) => console.error("[suspension-falsa] salida tras desbloqueo:", e))
+    salirTrasDesbloqueo()
     return GLib.SOURCE_REMOVE
   })
 }
