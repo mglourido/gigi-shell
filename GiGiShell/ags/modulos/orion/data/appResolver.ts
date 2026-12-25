@@ -17,12 +17,14 @@ export function extractBin(exec: string): string {
 // Session-level cache — avoids repeated PATH scans per rebuild
 const _exists = new Map<string, boolean>()
 
+// Lanzadores genéricos: el programa real va en sus argumentos.
+const ENVOLTORIOS = new Set(["flatpak", "env", "bash", "sh", "zsh"])
+
 export function checkExecExists(exec: string): boolean {
   const bin = extractBin(exec)
   if (_exists.has(bin)) return _exists.get(bin)!
   // flatpak/env/bash wrappers are always "available" — the real binary is inside
-  const wrappers = new Set(["flatpak", "env", "bash", "sh", "zsh"])
-  const result = wrappers.has(bin) || !!GLib.find_program_in_path(bin)
+  const result = ENVOLTORIOS.has(bin) || !!GLib.find_program_in_path(bin)
   _exists.set(bin, result)
   return result
 }
@@ -58,6 +60,10 @@ function scoreGioApp(app: Gio.AppInfo, origBin: string): number {
   const exec = extractBin(app.get_commandline() ?? "").toLowerCase()
   const name = (app.get_name() ?? "").toLowerCase()
   const orig = origBin.toLowerCase()
+
+  // Ni un envoltorio ni un `.desktop` sin `Exec` sustituyen a un programa: «flameshot»
+  // contiene «sh», y el favorito quedaba reescrito a `sh` en favorites.json.
+  if (!exec || ENVOLTORIOS.has(exec)) return 0
 
   if (exec === orig)              return 100
   if (exec.startsWith(orig))     return  80

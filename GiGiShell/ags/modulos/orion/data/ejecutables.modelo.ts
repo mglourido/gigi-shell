@@ -158,10 +158,10 @@ export function comandoPersonalizado(regla: ComandoArchivo, ruta: string, termin
   const nombre = punto > 0 ? fichero.slice(0, punto) : fichero
   let cmd = regla.comando
   if (!cmd.includes("{archivo}")) cmd += " {archivo}"
-  cmd = cmd
-    .split("{archivo}").join(citar(ruta))
-    .split("{nombre}").join(citar(nombre))
-    .split("{carpeta}").join(citar(dir))
+  // En UNA pasada: sustituyendo por turnos, un fichero llamado «{nombre}…» metía el
+  // siguiente marcador dentro de las comillas de la ruta y su nombre se ejecutaba.
+  const valores: Record<string, string> = { archivo: ruta, nombre, carpeta: dir }
+  cmd = cmd.replace(/\{(archivo|nombre|carpeta)\}/g, (_, m: string) => citar(valores[m]))
   const linea = `cd ${citar(dir)} && ${cmd}`
   return regla.terminal ? `${terminal} sh -c ${citar(linea)}` : linea
 }

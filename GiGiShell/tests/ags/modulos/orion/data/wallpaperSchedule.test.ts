@@ -1,6 +1,11 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { normalizar, sinRuta, sinFranjasDe, conAjusteDe, rutasMovidas, conRutasMovidas } from "../../../../../ags/modulos/orion/data/wallpaperSchedule.ts"
+import { spawnSync } from "node:child_process"
+import { fileURLToPath } from "node:url"
+import {
+  normalizar, sinRuta, sinFranjasDe, conAjusteDe, rutasMovidas, conRutasMovidas,
+  normalizarHora, horaParaTramoNuevo, franjaActual, esApto, tramoVigente, entidades, limites,
+} from "../../../../../ags/modulos/orion/data/wallpaperSchedule.ts"
 
 const franjas = [{ id: "dia", nombre: "Día", start: "07:00" }, { id: "noche", nombre: "Noche", start: "21:00" }]
 
@@ -65,4 +70,61 @@ test("copias idénticas no se emparejan, y uno movido encima de otro manda", () 
   const cfg = normalizar({ franjas, fondos: { "/w/x/a.jpg": { sinEnfasis: true }, "/w/a.jpg": { franjas: ["dia"] } } })
   const mapa = rutasMovidas({ "/w/x/a.jpg": "1", "/w/a.jpg": "2" }, { "/w/a.jpg": "1" })
   assert.deepEqual(conRutasMovidas(cfg, mapa).fondos, { "/w/a.jpg": { sinEnfasis: true } })
+})
+
+test("hora tecleada de cualquier manera; lo que no es una hora, null", () => {
+  for (const [texto, hora] of [["7", "07:00"], ["730", "07:30"], ["7.30", "07:30"], ["23h59", "23:59"]]) {
+    assert.equal(normalizarHora(texto), hora, texto)
+  }
+  for (const no of ["24:00", "7:60", "", "siete", "12345"]) assert.equal(normalizarHora(no), null, no)
+})
+
+test("un tramo nuevo cae en el hueco mayor, cruzando medianoche, sin repetir inicio", () => {
+  assert.equal(horaParaTramoNuevo([]), 0)
+  assert.equal(horaParaTramoNuevo([480, 1000]), 20)
+  assert.equal(horaParaTramoNuevo([600]), 1320)
+  const juntos = Array.from({ length: 288 }, (_, i) => i * 5).filter(m => m !== 30)
+  assert.equal(horaParaTramoNuevo(juntos), 30)
+})
+
+const cfg = normalizar({
+  franjas,
+  grupos: [{ id: "g", tramos: [{ start: "20:00", paths: ["/n"] }, { start: "06:00", paths: [] }] }],
+  fondos: { "/sol": { franjas: ["dia"] } },
+})
+const PATHS = ["/n", "/sol", "/libre"]
+
+test("la rejilla: un grupo es una tarjeta, antes del primer inicio rige lo de ayer", () => {
+  const vista = (ahora: number) => entidades(cfg, PATHS, ahora)
+    .map(e => [e.tipo === "grupo" ? e.grupo.id : e.path, e.activo])
+  assert.deepEqual(vista(30), [["g", true], ["/sol", false], ["/libre", true]])
+  assert.deepEqual(vista(12 * 60), [["g", false], ["/sol", true], ["/libre", true]])
+  assert.deepEqual(sinRuta(cfg, "/n").grupos, [], "un grupo sin imágenes desaparece")
+})
+
+// La vigencia está escrita dos veces (aquí para pintar, en Python para decidir): que no diverjan.
+const PYTHON = `
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import seleccion_fondos as s
+cfg, rutas = json.load(sys.stdin)
+print(json.dumps({"limites": s.limites(cfg), "horas": [
+  [s.franja_actual(cfg, m), [s.es_apto(cfg, r, m) for r in rutas],
+   [s.tramo_actual(g, m, rutas) for g in cfg["grupos"]]] for m in range(0, 1440, 5)]}))
+`
+
+const sinPython = spawnSync("python3", ["--version"]).status !== 0
+
+test("Orion y seleccion_fondos.py ven la misma vigencia a cualquier hora", { skip: sinPython && "sin python3" }, () => {
+  const lib = fileURLToPath(new URL("../../../../../hypr/scripts/lib", import.meta.url))
+  const r = spawnSync("python3", ["-B", "-c", PYTHON, lib], { input: JSON.stringify([cfg, PATHS]), encoding: "utf8" })
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.stdout), {
+    limites: limites(cfg),
+    horas: Array.from({ length: 288 }, (_, i) => i * 5).map(m => [
+      franjaActual(cfg, m)?.id ?? null,
+      PATHS.map(p => esApto(cfg, p, m)),
+      cfg.grupos.map(g => tramoVigente(g, m)),
+    ]),
+  })
 })
