@@ -5,7 +5,7 @@
 // ningún widget de Barra.tsx.
 //
 // Qué hace lo decide estado/comportamiento.ts y cómo se dibuja, LienzoLagarto.ts.
-// Un clic lo cuelga (otro lo recoge) y se puede arrastrar. La entrada de la
+// Un clic lo cuelga (otro lo recoge), dos lo agachan y se puede arrastrar. La entrada de la
 // ventana se recorta al cuerpo para que el resto de la franja deje pasar los clics.
 //
 // Notificaciones y Calendario lo empujan fuera de su hueco mientras estén
@@ -25,7 +25,7 @@ import { mascotaSuspended } from "../../servicios/energia/powerState"
 import { topeFps } from "../../servicios/pantalla/fps"
 import { suscribirActividadMascota } from "./estado/monitorActividad"
 import {
-  agarrar, avanzar, CELDAS_CUERPO, estadoInicial, estaColgado, pulsar, seDesplaza, soltar, type Duraciones, type Gesto,
+  agarrar, avanzar, CELDAS_CUERPO, estadoInicial, estaColgado, pulsar, pulsarDoble, seDesplaza, soltar, type Duraciones, type Gesto,
 } from "./estado/comportamiento"
 import { ladoCelda, LienzoLagarto } from "./LienzoLagarto"
 import medidas from "./assets/lagarto.json" with { type: "json" }
@@ -42,6 +42,8 @@ const UMBRAL_ARRASTRE_PX = 8
 // Desfase (px) que se le permite a la región de entrada mientras camina.
 const HOLGURA_RECORTE_PX = 8
 const FPS_MAX = 30
+// Margen para un segundo clic: colgarlo espera este rato por si era doble.
+const ESPERA_CLIC_MS = 300
 // Centro del cuerpo dentro del fotograma, en celdas: sobre él se voltea.
 const EJE = 36.5
 const CELDAS_ALTO_DE_PIE = 21
@@ -101,6 +103,8 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
   let m = estadoInicial(entorno())
   let timerId: number | null = null
   // Pulsación en curso: `null` si no hay, y si ya pasó de clic a arrastre.
+  let clicPendienteId: number | null = null
+  let ultimoClicUs = 0
   let pulsacion: { x: number, arrastra: boolean } | null = null
 
   // La barra de esta salida se mide en vez de suponerla: con una altura fija la
@@ -281,6 +285,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     else {
       detenerTimer()
       detenerMargen()
+      cancelarClicPendiente()
     }
   })
 
@@ -345,6 +350,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
   onCleanup(() => {
     detenerTimer()
     detenerMargen()
+    cancelarClicPendiente()
     for (const id of idsPantalla) gdkmonitor.disconnect(id)
     bajaVisibilidad()
     bajaPreferencia()
@@ -356,15 +362,41 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     bajaMovimientoQs()
   })
 
+  function cancelarClicPendiente() {
+    if (clicPendienteId === null) return
+    GLib.source_remove(clicPendienteId)
+    clicPendienteId = null
+  }
+
+  function alPulsar() {
+    const ahora = GLib.get_monotonic_time()
+    const doble = ahora - ultimoClicUs < ESPERA_CLIC_MS * 1000
+    cancelarClicPendiente()
+    // Tras un doble, el siguiente clic empieza de cero.
+    ultimoClicUs = doble ? 0 : ahora
+    if (doble) pulsarDoble(m)
+    else if (estaColgado(m.gesto)) pulsar(m, entorno())
+    else {
+      clicPendienteId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ESPERA_CLIC_MS, () => {
+        clicPendienteId = null
+        pulsar(m, entorno())
+        mostrarGesto()
+        return GLib.SOURCE_REMOVE
+      })
+      return
+    }
+    mostrarGesto()
+  }
+
   function terminarPulsacion(cancelada: boolean) {
     if (!pulsacion) return
     const arrastraba = pulsacion.arrastra
     pulsacion = null
-    if (arrastraba) soltar(m)
-    else if (cancelada) return
-    else pulsar(m)
-    mostrarGesto()
-    if (arrastraba) recortar()
+    if (arrastraba) {
+      soltar(m)
+      mostrarGesto()
+      recortar()
+    } else if (!cancelada) alPulsar()
   }
 
   // Un solo gesto decide clic o arrastre al soltar. Mide sobre el lienzo, que no
@@ -376,6 +408,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     if (!pulsacion.arrastra) {
       if (Math.abs(dx) < UMBRAL_ARRASTRE_PX && Math.abs(dy) < UMBRAL_ARRASTRE_PX) return
       pulsacion.arrastra = true
+      cancelarClicPendiente()
       // La franja entera recibe entrada mientras dure: recortada al cuerpo, el
       // puntero se salía de la región al adelantarse y el arrastre se cortaba.
       reclip?.(true)

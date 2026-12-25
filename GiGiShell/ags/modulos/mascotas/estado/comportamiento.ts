@@ -5,6 +5,7 @@
 // `azar` se inyecta para poder probar las ramas aleatorias.
 export type Gesto = "andar" | "arranca" | "correr" | "frena" | "quieto" | "cola" | "lengua" | "bajar" | "subir" | "resbala"
   | "manotea" | "medioManoteo" | "colgado" | "arrastrado" | "agacharse" | "duerme"
+  | "agachado" | "tiembla"
 export type Duraciones = Record<Gesto, readonly number[]>
 
 export interface EstadoMascota {
@@ -19,6 +20,10 @@ export interface EstadoMascota {
   ritmo: number
   /** Lo están arrastrando con el ratón. */
   sujeto: boolean
+  /** Cuelgues seguidos a los que lo han obligado; se le pasa con el tiempo. */
+  agobio: number
+  /** Dura hasta que vuelve a estar quieto; mientras, no atiende a los clics. */
+  asustado: boolean
 }
 
 export interface Entorno {
@@ -46,6 +51,9 @@ export function estaColgado(gesto: Gesto): boolean {
   return gesto === "subir" || COLGANDO.includes(gesto)
 }
 
+const AGACHADO: readonly Gesto[] = ["agacharse", "duerme", "agachado", "tiembla"]
+const MS_OLVIDAR_CUELGUE = 12000
+
 export function seDesplaza(gesto: Gesto): boolean {
   return CELDAS_POR_PASO[gesto] !== undefined
 }
@@ -65,7 +73,10 @@ function ritmoQuieto(anterior: Gesto, azar: () => number): number {
 }
 
 function empezar(estado: EstadoMascota, gestos: Gesto[], azar: () => number = Math.random): void {
-  if (gestos[0] === "quieto") estado.ritmo = ritmoQuieto(estado.gesto, azar)
+  if (gestos[0] === "quieto") {
+    estado.ritmo = ritmoQuieto(estado.gesto, azar)
+    estado.asustado = false
+  }
   estado.gesto = gestos[0]
   estado.fotograma = 0
   estado.pendientes = gestos.slice(1)
@@ -107,6 +118,8 @@ export function estadoInicial({ minX, maxX }: Entorno, azar: () => number = Math
     pendientes: [],
     ritmo: ritmoQuieto("quieto", azar),
     sujeto: false,
+    agobio: 0,
+    asustado: false,
   }
 }
 
@@ -167,9 +180,11 @@ export function avanzar(
     if (estado.sujeto) seguirSujeto(estado, azar)
     else empezar(estado, estado.pendientes.length > 0 ? estado.pendientes : decidir(estado, entorno, azar), azar)
   }
-  const ms = duraciones[estado.gesto][estado.fotograma]
+  let ms = duraciones[estado.gesto][estado.fotograma]
   // Un parpadeo a intervalos exactos delata el bucle.
-  return estado.gesto === "quieto" && ms > 200 ? Math.round(ms * estado.ritmo * (0.6 + azar() * 0.9)) : ms
+  if (estado.gesto === "quieto" && ms > 200) ms = Math.round(ms * estado.ritmo * (0.6 + azar() * 0.9))
+  estado.agobio = Math.max(0, estado.agobio - ms / MS_OLVIDAR_CUELGUE)
+  return ms
 }
 
 /** Siguiente gesto mientras lo arrastran. Colgado sigue colgado, manoteando solo
@@ -187,20 +202,66 @@ export function agarrar(estado: EstadoMascota, azar: () => number = Math.random)
   if (estado.gesto !== "bajar" && estado.gesto !== "resbala") seguirSujeto(estado, azar)
 }
 
+function temblar(azar: () => number): Gesto[] {
+  return repetir("tiembla", entero(azar, 1, 4))
+}
+
+function agazaparse(azar: () => number): Gesto[] {
+  return ["agacharse", ...temblar(azar), ...repetir("agachado", entero(azar, 1, 3)), "agacharse", "quieto"]
+}
+
 /** Colgado aguanta otro rato corto y se recoge. No retoma lo que le quedaba: como
  * arrastrándolo esa cuenta no avanza, varios arrastres seguidos no acababan nunca. */
 export function soltar(estado: EstadoMascota, azar: () => number = Math.random): void {
   estado.sujeto = false
-  if (!COLGANDO.includes(estado.gesto)) empezar(estado, ["quieto"])
+  // Asustado, que lo muevan no suele calmarlo.
+  if (estado.asustado && azar() < 0.7) empezar(estado, agazaparse(azar))
+  else if (!COLGANDO.includes(estado.gesto)) empezar(estado, ["quieto"])
   else empezar(estado, [...ratoColgado(azar), ...recogerse(azar), "quieto"])
 }
 
-/** Un clic: lo cuelga; si ya cuelga, se recoge, descansa y sigue; si duerme, despierta. */
-export function pulsar(estado: EstadoMascota, azar: () => number = Math.random): void {
-  // Ya está volviendo, o intentándolo.
-  if (estado.gesto === "subir" || estado.gesto === "resbala") return
-  if (COLGANDO.includes(estado.gesto)) empezar(estado, [...recogerse(azar), "quieto"])
-  else if (estado.gesto === "duerme" || estado.gesto === "agacharse") empezar(estado, ["agacharse", "quieto"])
+/** Harto de que lo cuelguen: se agazapa temblando, huye hacia donde hay más sitio
+ * o las dos cosas. Sin sitio para huir, se agazapa. */
+function asustarse(estado: EstadoMascota, { minX, maxX, celda }: Entorno, azar: () => number): Gesto[] {
+  const suerte = azar()
+  const haciaDerecha = maxX - estado.x > estado.x - minX
+  const libre = (haciaDerecha ? maxX - estado.x : estado.x - minX) / celda
+  const caben = Math.floor((libre - CELDAS_CICLO_ANDAR) / CELDAS_CICLO_CORRER)
+  if (suerte < 0.42 || caben < 2) return agazaparse(azar)
+
+  estado.direccion = haciaDerecha ? 1 : -1
+  // Sin arrancada: sale disparado.
+  const huida: Gesto[] = [...repetir("correr", Math.min(caben, entero(azar, 4, 26))), "frena"]
+  if (suerte < 0.72) return [...huida, "quieto"]
+  if (suerte < 0.86) return ["agacharse", ...temblar(azar), "agacharse", ...huida, "quieto"]
+  return [...huida, "agacharse", ...temblar(azar), "agachado", "agacharse", "quieto"]
+}
+
+/** Un clic: lo cuelga; si ya cuelga, se recoge, descansa y sigue; si está
+ * agachado o dormido, se levanta. Colgarlo muchas veces seguidas lo asusta: nunca
+ * las dos primeras y, desde ahí, cada vez más probable. */
+export function pulsar(estado: EstadoMascota, entorno: Entorno, azar: () => number = Math.random): void {
+  // Asustado no hace caso; y si ya está volviendo, o intentándolo, tampoco.
+  if (estado.asustado || estado.gesto === "subir" || estado.gesto === "resbala") return
+  if (COLGANDO.includes(estado.gesto)) return empezar(estado, [...recogerse(azar), "quieto"])
+  if (AGACHADO.includes(estado.gesto)) return empezar(estado, ["agacharse", "quieto"])
+
+  estado.agobio += 1
+  if (estado.agobio > 2 && azar() < (estado.agobio - 1.3) * 0.45) {
+    // Se queda más o menos nervioso: el siguiente susto no llega siempre igual.
+    estado.agobio = azar() * 1.5
+    estado.asustado = true
+    return empezar(estado, asustarse(estado, entorno, azar))
+  }
   // Termina solo y pronto: con 18 s, o sin límite, parecía averiado.
-  else empezar(estado, ["bajar", ...ratoColgado(azar), ...recogerse(azar), "quieto"])
+  empezar(estado, ["bajar", ...ratoColgado(azar), ...recogerse(azar), "quieto"])
+}
+
+/** Doble clic: se agacha un rato; si cuelga, primero vuelve a la barra. */
+export function pulsarDoble(estado: EstadoMascota, azar: () => number = Math.random): void {
+  if (estado.asustado) return
+  if (AGACHADO.includes(estado.gesto)) return empezar(estado, ["agacharse", "quieto"])
+  const agacharse: Gesto[] = ["agacharse", ...repetir("agachado", entero(azar, 2, 4)), "agacharse", "quieto"]
+  if (estado.gesto === "subir") estado.pendientes = agacharse
+  else empezar(estado, COLGANDO.includes(estado.gesto) ? ["subir", ...agacharse] : agacharse)
 }

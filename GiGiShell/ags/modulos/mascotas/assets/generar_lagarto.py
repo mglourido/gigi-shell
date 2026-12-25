@@ -140,6 +140,10 @@ A['colgado']=[(colgar(CAIDOS,mece=m,parpado=p),ms) for m,p,ms in((0,0,520),(1,0,
 A['arrastrado']=[(frame(aire=i/6,bajo=-2/5.2,cola=.22+.1*math.sin(i*math.pi/3),ojo=((1,0) if i%6<3 else (-1,0)),boca=.8),80) for i in range(6)]
 A['agacharse']=[(frame(bajo=.5),160)]
 A['duerme']=[(frame(bajo=1,parpado=1,cabeza=v),900) for v in(-1,-2)]
+A['agachado']=[(frame(bajo=1,cabeza=-1,ojo=o,parpado=p),ms) for o,p,ms in(((1,0),0,800),((-1,0),0,600),((0,1),0,470),((0,0),1,130))]
+# Temblor: el mismo dibujo una celda a cada lado, sin deformarlo.
+def mover(im,celdas): return Image.fromarray(np.roll(np.array(im),celdas,axis=1))
+A['tiembla']=[(mover(frame(bajo=1,cabeza=-1,ojo=(1,0) if i<4 else (-1,0)),i%2),65) for i in range(8)]
 
 if __name__=='__main__':
     destino=os.path.dirname(os.path.abspath(__file__))
