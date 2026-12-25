@@ -205,6 +205,19 @@ if [[ "$MODO_INSTALACION" != solo-paquetes && "$INSTALL_HIBERNATION" == 0 ]]; th
   fi
 fi
 
+# Fondos de Wallpapers/ (cientos de MB). Sin ellos queda hypr/fondo-predeterminado.jpg, que
+# está fuera de esa carpeta. La elección vive en info/sparse-checkout del repo bare. Si los
+# fondos ya están instalados no se pregunta: un «no» los borraría del disco.
+SPARSE="$DOTGIT/info/sparse-checkout"
+FONDOS=1
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  fondos_previo=si
+  grep -qs '^!/GiGiShell/Wallpapers/' "$SPARSE" && fondos_previo=no
+  if [[ ! -d "$DOTGIT" || "$fondos_previo" == no ]]; then
+    preguntar_si_no "¿Quieres instalar los fondos de pantalla? (unos 350 MB)" "$fondos_previo" || FONDOS=0
+  fi
+fi
+
 # Binarios Rust optimizados para ESTA CPU (-C target-cpu=native). El instalador compila
 # en el equipo donde se usa, así que no hace falta que los binarios corran en otro. La
 # elección se guarda en compilacion-rust.conf (único escritor: este paso) porque la leen
@@ -1002,7 +1015,10 @@ configure_default_shell() {
     info "Clonando $REPO_URL en $DOTGIT ..."
     # Sin esto, un clon fallido deja el directorio a medias y la siguiente ejecución
     # tropieza con él en vez de reintentar limpio.
-    git clone --bare "$REPO_URL" "$DOTGIT" || {
+    # blob:none: sin fondos, el checkout descarga solo los archivos que despliega.
+    filtro_clon=()
+    (( FONDOS )) || filtro_clon=(--filter=blob:none)
+    git clone --bare "${filtro_clon[@]}" "$REPO_URL" "$DOTGIT" || {
       rm -rf "$DOTGIT"
       die "No se pudo clonar $REPO_URL. Comprueba la conexión y la URL y vuelve a ejecutar el instalador."
     }
@@ -1050,6 +1066,15 @@ configure_default_shell() {
     if [[ -n "$modificados" ]]; then
     warn "Estos archivos difieren de origin/$BRANCH y podrían bloquear la actualización:"
     printf '%s\n' "$modificados" | sed 's/^/    /' >&2
+    fi
+
+    # Excluir Wallpapers/ del checkout, o volver a incluirla si antes se rechazó.
+    if (( ! FONDOS )); then
+      mkdir -p "$DOTGIT/info"
+      printf '%s\n' '/*' '!/GiGiShell/Wallpapers/' > "$SPARSE"
+      gigishell config core.sparseCheckout true
+    elif [[ "$fondos_previo" == no ]]; then
+      printf '%s\n' '/*' > "$SPARSE"
     fi
 
     info "Actualizando los archivos desde origin/$BRANCH ..."
@@ -1126,6 +1151,7 @@ configure_default_shell() {
       || die "Git sigue sin poder actualizar los archivos; revisa $BACKUP."
     fi
     gigishell branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null 2>&1 || true
+    mkdir -p "$GIGISHELL/Wallpapers"
     info "Dotfiles en su lugar (rama $BRANCH)."
 
   # --- 3. Symlinks de GiGiShell (respaldando lo que estorbe) ---
