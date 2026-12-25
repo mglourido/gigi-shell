@@ -8,6 +8,8 @@ import tipos from "../../config/tipos-amenaza.json" with { type: "json" }
 
 export type Pausa = "juego" | "bateria" | "ahorro"
 export type Motivo = "error" | "limite" | "cifrado" | "tiempo" | "peso" | "disco" | "cancelado"
+/** Por qué el monitor no consulta a VirusTotal ahora mismo. */
+export type ProblemaVirustotal = "clave" | "cupo" | "red"
 export type EstadoArbol = "hecho" | "actual" | "pendiente"
 
 /** Una ruta. `rutaHex` son sus bytes, solo cuando no es UTF-8 y `ruta` no sirve para abrirla. */
@@ -35,6 +37,7 @@ export interface Vivo {
   totalAutomaticos: number
   forzados: EnCurso[]
   automaticos: EnCurso[]
+  virustotal: ProblemaVirustotal | null
 }
 
 export interface SinAnalizar extends Ruta {
@@ -57,6 +60,11 @@ export interface Amenaza extends Ruta {
   ignorada: boolean
   resuelta: boolean
   carpeta: string | null
+  /** Quién la detectó. Con VirusTotal, cuántos de sus motores y el SHA-256 para abrir el informe. */
+  antivirus: "clamav" | "virustotal"
+  detectan: number
+  motores: number
+  sha256: string | null
 }
 
 export interface Historial { sinAnalizar: SinAnalizar[]; amenazas: Amenaza[]; ignorados: Ruta[] }
@@ -64,6 +72,7 @@ export interface Historial { sinAnalizar: SinAnalizar[]; amenazas: Amenaza[]; ig
 export const HISTORIAL_VACIO: Historial = { sinAnalizar: [], amenazas: [], ignorados: [] }
 
 const PAUSAS: readonly string[] = ["juego", "bateria", "ahorro"]
+const PROBLEMAS: readonly string[] = ["clave", "cupo", "red"]
 const MOTIVOS: readonly string[] = ["error", "limite", "cifrado", "tiempo", "peso", "disco", "cancelado"]
 
 type Crudo = Record<string, any>
@@ -117,6 +126,7 @@ export function leerVivo(contenido: string): Vivo | null {
     totalAutomaticos: numero(v.totalAutomaticos),
     forzados: lista(v.forzados, enCurso),
     automaticos: lista(v.automaticos, enCurso),
+    virustotal: PROBLEMAS.includes(v.virustotal) ? v.virustotal : null,
   }
 }
 
@@ -136,6 +146,10 @@ export function leerHistorial(contenido: string): Historial {
       return r && texto(x.id) !== null ? {
         ...r, id: x.id, interno: texto(x.interno), firma: texto(x.firma) ?? "?", tam: numero(x.tam), fecha: numero(x.fecha),
         ignorada: x.ignorada === true, resuelta: x.resuelta === true, carpeta: texto(x.carpeta?.ruta),
+        // Lo anterior a VirusTotal no lo dice: fue ClamAV.
+        antivirus: x.antivirus === "virustotal" ? "virustotal" as const : "clamav" as const,
+        detectan: numero(x.detectan), motores: numero(x.motores),
+        sha256: /^[0-9a-f]{64}$/.test(x.sha256) ? x.sha256 : null,
       } : null
     }),
     ignorados: lista(v.ignorados, ruta),

@@ -42,6 +42,28 @@
     },
     "servicioPeriodico": "El servicio periódico clamav-freshclam está corriendo y actualiza por su cuenta cada pocas horas. Al activar el interruptor de arriba se apaga: las firmas se comprueban al iniciar sesión y nada queda corriendo durante ella."
   },
+  "virustotal": {
+    "titulo": "VirusTotal",
+    "activo": "Activado",
+    "inactivo": "Sin clave",
+    "descripcion": "Antes de usar ClamAV se consulta cada archivo en VirusTotal, empezando por los más grandes. Si no lo conoce, no hay conexión o se agota el cupo gratuito (4 consultas por minuto y 500 al día), lo analiza ClamAV. También analiza siempre los de más de 650 MB, que VirusTotal no admite; si son ZIP, se consultan antes hasta 4 de sus ejecutables.\nNunca se envía el archivo, solo su huella (SHA-256): VirusTotal sabrá qué huellas consultas. La clave gratuita está en tu perfil de virustotal.com, en «API key».",
+    "clave": "Clave de la API",
+    "placeholder": "Pega aquí tu clave",
+    "guardar": "Comprobar y guardar",
+    "comprobando": "Comprobando…",
+    "quitar": "Quitar clave",
+    "errores": {
+      "formato": "La clave solo lleva letras y números.",
+      "rechazada": "VirusTotal no acepta esa clave.",
+      "red": "No se pudo comprobar la clave: VirusTotal no responde.",
+      "guardar": "No se pudo guardar la clave."
+    },
+    "problemas": {
+      "clave": "VirusTotal rechaza la clave guardada: solo analiza ClamAV. Quítala y pon otra.",
+      "cupo": "Cupo de VirusTotal agotado: por ahora analiza ClamAV.",
+      "red": "VirusTotal no respondió la última vez: por ahora analiza ClamAV."
+    }
+  },
   "grupos": {
     "kernelMemoria": "Kernel y memoria",
     "hardwareAlmacenamiento": "Hardware y almacenamiento",
@@ -187,7 +209,7 @@
     "boton": "Lanzar aislado"
   },
   "analisisManual": {
-    "titulo": "Analizar un archivo con ClamAV",
+    "titulo": "Analizar un archivo",
     "descripcion": "Analiza un archivo o carpeta sin aplicar el límite del escáner automático.\nClamAV no admite archivos de más de 2 GB; los ZIP sí, por partes.",
     "placeholder": "/home/…/Descargas/juego.rar",
     "boton": "Escanear"
@@ -243,6 +265,9 @@
   "amenazas": {
     "vacia": "No se ha detectado ninguna amenaza.",
     "ignorar": "Ignorar",
+    "porClamav": "Detectada por ClamAV",
+    "porVirustotal": "Detectada por VirusTotal ({{detectan}} de {{motores}} motores)",
+    "informe": "Ver informe",
     "dentro": "Dentro: {{ruta}}",
     "carpeta": "Carpeta marcada: {{ruta}}",
     "resuelta": "Resuelta: el archivo cambió y ya no se detecta"

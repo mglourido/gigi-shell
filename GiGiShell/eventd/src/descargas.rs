@@ -24,6 +24,7 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::clamav::{Motivo, TOPE_FICHERO};
@@ -809,8 +810,8 @@ impl Escaner {
                 .iter()
                 .filter(|a| cola::registrar_amenaza(a, Some(&self.dir), false))
                 .map(|a| match &a.interno {
-                    Some(i) => format!("{} ({i}): {}", a.ruta.display(), a.firma),
-                    None => format!("{}: {}", a.ruta.display(), a.firma),
+                    Some(i) => format!("{} ({i}): {} [{}]", a.ruta.display(), a.firma, a.origen),
+                    None => format!("{}: {} [{}]", a.ruta.display(), a.firma, a.origen),
                 })
                 .collect();
             if !detecciones.is_empty() {
@@ -924,17 +925,20 @@ impl Escaner {
         }
         // Sin ~1,5 GB libres, cargar la base empujaría a swap o al OOM-killer lo que esté
         // abierto (también un juego que AGS aún no haya detectado). Se aplaza sin gastar
-        // reintentos.
-        if let Some(libre) = ram("MemAvailable").filter(|l| *l < RAM_MINIMA) {
-            if !self.avisado_ram {
-                self.avisado_ram = true;
-                log(&format!("descargas: solo {} MB de RAM disponible; el análisis se aplaza", libre / 1_048_576));
-            }
-            return Default::default();
-        }
-        self.avisado_ram = false;
-        let ctrl = ControlAuto::nuevo(lote, &pausado);
+        // reintentos. Lo que resuelva VirusTotal no la necesita: se mira después.
+        let falta_ram = AtomicBool::new(false);
+        let hay_ram = || {
+            let falta = ram("MemAvailable").is_some_and(|l| l < RAM_MINIMA);
+            falta_ram.store(falta, Ordering::Relaxed);
+            !falta
+        };
+        let ctrl = ControlAuto::nuevo(lote, &pausado, &hay_ram);
         let a = motor::analizar(lote, ajustes.tandas, &ctrl);
+        let falta_ram = falta_ram.into_inner();
+        if falta_ram && !self.avisado_ram {
+            log("descargas: menos de 1,5 GB de RAM disponible; el análisis de ClamAV se aplaza");
+        }
+        self.avisado_ram = falta_ram;
         cola::pausa_automaticos(motivo_pausa(ajustes));
         cola::fin_automaticos(a.cortado);
         if a.sin_firmas && !self.avisado_motor {

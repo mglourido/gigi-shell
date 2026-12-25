@@ -116,6 +116,8 @@ const pedir = (orden: string, r: Ruta) => ejecutar(conRuta([EVENTD, "--pedir", o
 
 /** Con el script y no con `--pedir`: sin monitor, analiza él mismo. */
 export const analizar = (r: Ruta) => ejecutar(conRuta([ANALIZAR], r))
+/** El informe público de VirusTotal, en el navegador. */
+export const verInforme = (sha256: string) => execAsync(["xdg-open", `https://www.virustotal.com/gui/file/${sha256}`]).catch(() => {})
 export const cancelarAnalisis = (id: string) => pedir("cancelar", { ruta: id })
 export const ignorarAnalisis = (r: Ruta) => pedir("ignorar-analisis", r)
 export const atenderAnalisis = (r: Ruta) => pedir("atender-analisis", r)

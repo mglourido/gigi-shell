@@ -1,6 +1,6 @@
 # eventd: escáner de Descargas
 
-Código: `eventd/src/descargas.rs` (qué se analiza), `motor.rs` (cómo: `clamscan`, tiempos y tandas), `clamav.rs`
+Código: `eventd/src/descargas.rs` (qué se analiza), `motor.rs` (cómo: `clamscan`, tiempos y tandas), `virustotal.rs` (la consulta previa), `clamav.rs`
 (opciones y lectura de su salida) y `cola.rs` (cola, forzados, historial y órdenes). Barre el directorio de descargas del usuario (`xdg-user-dir DOWNLOAD`, con
 `~/Downloads`/`~/Descargas` de respaldo) con dos trabajos: **avisar de ejecutables nuevos** (`+x`, magia ELF,
 `.appimage/.run/.exe/…`) con el botón «Lanzar aislado» (`hypr/scripts/run-untrusted.sh`, abajo), y **pasar
@@ -64,6 +64,31 @@ y reporta `Discharging` siempre: un sobremesa se creería «a batería» y `dlPa
 para siempre y sin pista en la UI. La batería del equipo es `scope=System` o **no trae `scope`**; fuera
 `scope=Device` y fuera `type != Battery`. `boot-healthcheck.sh` tiene un patrón parecido en `HAS_BATTERY`
 (inofensivo ahí porque el bucle que sigue busca `BAT*`).
+
+## VirusTotal antes que ClamAV (`virustotal.rs`)
+
+Con clave en `~/.config/gigishell/virustotal-creds.json` (`{"api_key"}`, chmod 600; se pone en Ajustes > Seguridad >
+Antivirus), `motor::analizar` consulta primero el **SHA-256** de cada fichero, tanto en lo automático como en los
+forzados. Nunca se sube el fichero. Lo que no resuelva sigue a ClamAV. Sin clave, nada de esto corre.
+
+- **Solo cuenta un veredicto claro.** Amenaza: 3 motores o más. Limpio: ninguno, con 20 motores o más opinando. Con 1 o
+  2 (suele ser un falso positivo), desconocido (404) o comprimido con contraseña (los motores no lo abren y todos dicen
+  «nada») decide ClamAV.
+- **De mayor a menor, y nada de más de 650 MB**: VirusTotal no los admite, así que no puede conocerlos. El cupo gratuito
+  es de 4 por minuto y 500 al día. Los de 100 MB o más esperan un hueco; los demás solo usan los libres, porque para
+  ellos ClamAV tarda menos que la espera.
+- **ZIP de más de 650 MB: se consultan hasta 4 de sus ejecutables** (primero lo que se lanza, luego las `.dll`; de mayor
+  a menor), leyéndolos del ZIP sin extraerlos a disco. **Solo pueden condenarlo**: con uno detectado, el ZIP entero es
+  una amenaza y ClamAV se ahorra; si salen limpios no se sabe nada del resto y ClamAV lo analiza igual. Van después de
+  los ficheros enteros, que sí ahorran un análisis.
+- **Un fallo no se ve en el resultado, solo en que analiza ClamAV**: por eso `aviso()` publica el motivo (`clave`, `cupo`,
+  `red`) en el JSON en vivo y Ajustes lo enseña. Tras un fallo no se insiste durante 1 h, 5 min o 1 min; otra clave lo
+  levanta. Lo que no tuvo veredicto se recuerda 1 h en memoria, o cada reintento gastaría cupo.
+- Se consulta **antes** del turno de `clamscan` y de la guarda de RAM, que no necesita. Las pausas sí lo paran: calcular
+  el hash lee el fichero entero.
+- Cada amenaza guarda `antivirus` (`clamav`/`virustotal`) y, si es de VirusTotal, `detectan`, `motores` y `sha256` (para
+  abrir el informe). Una entrada sin `antivirus` es anterior y fue de ClamAV.
+- `run-untrusted.sh`, y `scan-file.sh` sin monitor en marcha, usan solo ClamAV.
 
 ## `clamscan`: un solo proceso por lote, interrumpible
 
@@ -182,7 +207,7 @@ Los forzados no llevan la guarda de RAM: los pide el usuario.
   (`notify-send -A`).
 - **`hypr/scripts/scan-file.sh`**: análisis a demanda de una ruta (sin tope de tamaño; `clamscan -r` desciende a
   archivos comprimidos) que notifica limpio/infectado/sin analizar del todo/no analizable (veredicto en `lib/clamav.sh`). Lo llaman el botón «Escanear» y el campo
-  «Analizar un archivo con ClamAV» de Ajustes > Seguridad. Ambos scripts prefieren `clamscan` y caen entre motores, y
+  «Analizar un archivo» de Ajustes > Seguridad. Ambos scripts prefieren `clamscan` y caen entre motores, y
   sugieren `sudo freshclam` si falta la base.
 - **`hypr/scripts/scan-downloads.sh`**: escaneo **forzado** (botón de Ajustes): ignora el interruptor maestro, las pausas y el
   tope, resuelve la carpeta y delega en `scan-file.sh` con `nice`/`ionice`.

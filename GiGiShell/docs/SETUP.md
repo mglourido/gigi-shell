@@ -154,7 +154,7 @@ copia estas rutas:
 | `~/.config/power-save/config.json` | umbral y opciones de ahorro de energía |
 | `~/.local/share/gigishell/face.png` | foto de perfil |
 
-Las credenciales (`spotify-creds.json`, `google-calendar-creds.json`) están en texto plano en
+Las credenciales (`spotify-creds.json`, `google-calendar-creds.json`, `virustotal-creds.json`) están en texto plano en
 `~/.config/gigishell/` con `chmod 600`. No hay llavero a propósito: bajo Hyprland pedía la contraseña
 en cada arranque. Es más limpio regenerarlas con sus scripts de autorización que copiarlas. Por la misma
 razón, el instalador fija `"password-store": "basic"` en `~/.vscode/argv.json` para que VS Code no

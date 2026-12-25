@@ -26,6 +26,7 @@ import { borrarCacheAntivirus, cacheAntivirusOcupado } from "../../../servicios/
 import { observarAntivirus } from "../../../servicios/seguridad/antivirus"
 import EnCurso from "./EnCurso"
 import HistorialAntivirus from "./HistorialAntivirus"
+import TarjetaVirusTotal from "./TarjetaVirusTotal"
 import textos from "../../../textos/ajustes/seguridad.json" with { type: "json" }
 
 type VistaProteccion = "vigilancia" | "escaneos"
@@ -308,6 +309,7 @@ function Escaneos() {
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={12}>
       <Firmas />
+      {protegido("antivirus-virustotal", () => <TarjetaVirusTotal />)}
       {protegido("antivirus-en-curso", () => <EnCurso />)}
       {protegido("antivirus-historial", () => <HistorialAntivirus />)}
       <Descargas />

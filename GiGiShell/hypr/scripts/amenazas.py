@@ -146,6 +146,7 @@ def amenazas_vigentes():
                 "firma": str(a.get("firma") or "?"),
                 "interno": a.get("interno"),
                 "fecha": a.get("fecha"),
+                "antivirus": "VirusTotal" if a.get("antivirus") == "virustotal" else "ClamAV",
             })
         except (AttributeError, KeyError, TypeError, ValueError):
             continue  # una entrada ilegible no tapa a las demás
@@ -202,6 +203,7 @@ def mensaje(archivo, amenaza, es_el):
             lineas.append("Ese archivo ya no está ahí.")
     if amenaza["interno"]:
         lineas.append("Dentro: " + e(amenaza["interno"]))
+    lineas.append("Detectado por " + amenaza["antivirus"])
     return "\n".join(lineas)
 
 

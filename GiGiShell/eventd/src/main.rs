@@ -31,6 +31,7 @@ mod notif;
 mod reglas;
 mod sistema;
 mod sondeos;
+mod virustotal;
 mod xxh64;
 
 use std::io::{BufRead, Write};

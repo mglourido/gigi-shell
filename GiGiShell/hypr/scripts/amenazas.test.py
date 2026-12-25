@@ -93,6 +93,9 @@ class Pruebas(unittest.TestCase):
         self.assertIn("Archivo de prueba (Eicar-&lt;b&gt;&amp;)", texto)
         self.assertIn("&lt;u&gt;&amp;", texto)
         self.assertIn("a&lt;i&gt;.exe", texto)
+        self.assertIn("Detectado por ClamAV", texto)  # las de antes de VirusTotal no lo dicen
+        self.marcar(antivirus="virustotal")
+        self.assertIn("Detectado por VirusTotal", amenazas.mensaje(self.exe, amenazas.amenazas_vigentes()[0], True))
 
     def test_ruta_que_no_es_utf8(self):
         raro = os.fsencode(self.casa) + b"/r\xff.exe"

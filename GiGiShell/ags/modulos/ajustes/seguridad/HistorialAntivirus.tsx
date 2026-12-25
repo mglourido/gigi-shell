@@ -5,7 +5,7 @@ import { Gtk } from "ags/gtk4"
 import { BotonAjustes, PaginacionAjustes, TarjetaAjustes, TextoInformativo, TituloAjuste, usarPaginacion } from "../componentes"
 import FilaArchivo from "./FilaArchivo"
 import {
-  analizar, atenderAmenaza, atenderAnalisis, historial, ignorarAmenaza, ignorarAnalisis, vivo,
+  analizar, atenderAmenaza, atenderAnalisis, historial, ignorarAmenaza, ignorarAnalisis, verInforme, vivo,
 } from "../../../servicios/seguridad/antivirus"
 import { duracionAproximada, nombreAmenaza, type Amenaza, type Ruta, type SinAnalizar } from "../../../servicios/seguridad/antivirusDatos"
 import { formatearBytes, formatearFecha } from "../../../servicios/disco/formato"
@@ -51,12 +51,15 @@ function FilaSinAnalizar({ x }: { x: SinAnalizar }) {
 function FilaAmenaza({ x }: { x: Amenaza }) {
   const t = textos.amenazas
   const datos = [`${formatearBytes(x.tam)} · ${formatearFecha(x.fecha)}`]
+  datos.push(x.antivirus === "virustotal"
+    ? formatearTexto(t.porVirustotal, { detectan: x.detectan, motores: x.motores }) : t.porClamav)
   if (x.interno) datos.push(formatearTexto(t.dentro, { ruta: x.interno }))
   if (x.carpeta) datos.push(formatearTexto(t.carpeta, { ruta: carpetaCorta(x.carpeta + "/") }))
   if (x.resuelta) datos.push(t.resuelta)
   return (
     <FilaArchivo ruta={x.ruta} datos={datos.join("\n")} destacado={nombreAmenaza(x.firma)}
       claseDestacado={x.resuelta ? "resuelta" : "amenaza"}>
+      <BotonAjustes visible={x.sha256 !== null} onClicked={() => x.sha256 && verInforme(x.sha256)}><label label={t.informe} /></BotonAjustes>
       <BotonAjustes visible={!x.resuelta} onClicked={() => ignorarAmenaza(x.id)}><label label={t.ignorar} /></BotonAjustes>
     </FilaArchivo>
   )

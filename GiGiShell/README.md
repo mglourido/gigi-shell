@@ -54,6 +54,8 @@ root file-protection daemon (BPF LSM).
   sudo/SSH events, tampering with `/etc` and failing drives.
 - A **Downloads scanner** that is event-driven (no polling), ClamAV-scans every new file and offers
   to launch new executables **sandboxed** with Firejail.
+- **Optional VirusTotal lookup** (free API key): files are checked by hash first, largest first, and
+  ClamAV scans whatever VirusTotal has no verdict on. Files are never uploaded.
 - **ClamAV with no timers**: signatures are checked once at login and updated only if missing or old.
 - **USB safety** against copies that "finished" but didn't, plus a **boot health check** that stays
   silent when everything is fine.

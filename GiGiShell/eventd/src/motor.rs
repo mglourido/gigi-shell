@@ -1,4 +1,4 @@
-//! El motor de análisis: lanza `clamscan`, vigila cada fichero mientras corre y parte los ZIP
+//! El motor de análisis: pregunta antes a VirusTotal (`virustotal.rs`) y, con lo que no resuelva, lanza `clamscan`, vigila cada fichero mientras corre y parte los ZIP
 //! grandes en tandas. Lo usan el escáner de Descargas y los análisis forzados.
 //!
 //! - **Uno a la vez** (`TURNO`): cada `clamscan` retiene ~1 GB de RAM.
@@ -45,8 +45,28 @@ pub trait Control: Sync {
     fn empieza(&self, ruta: &Path);
     fn termina(&self, ruta: &Path, tam: u64);
     fn tanda(&self, ruta: &Path, n: usize, total: usize, hechos: u64);
+    /// ¿Se puede cargar la base de firmas? Se mira tras VirusTotal, que no la necesita.
+    fn hay_ram(&self) -> bool {
+        true
+    }
     /// Un fichero analizado de verdad: para aprender la velocidad del equipo.
     fn medida(&self, ruta: &Path, tam: u64, tiempo: Duration, primero: bool);
+}
+
+/// Qué antivirus la encontró.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Origen {
+    ClamAV,
+    VirusTotal { detectan: u64, motores: u64, sha256: String },
+}
+
+impl std::fmt::Display for Origen {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Origen::ClamAV => f.write_str("ClamAV"),
+            Origen::VirusTotal { detectan, motores, .. } => write!(f, "VirusTotal, {detectan} de {motores} motores"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -55,6 +75,7 @@ pub struct Amenaza {
     /// Fichero dentro del ZIP, si se analizó por tandas.
     pub interno: Option<String>,
     pub firma: String,
+    pub origen: Origen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -77,6 +98,8 @@ pub struct Analisis {
     /// Analizados de verdad, con amenaza o sin ella.
     pub hechos: HashSet<PathBuf>,
     pub amenazas: Vec<Amenaza>,
+    /// Cuántos de `hechos` resolvió VirusTotal; el resto, ClamAV.
+    pub por_virustotal: usize,
     pub inciertos: HashMap<PathBuf, Incierto>,
     /// `corte()` lo detuvo: el resto se retoma después.
     pub cortado: bool,
@@ -135,8 +158,14 @@ pub fn limpiar_restos() {
 pub fn analizar(lote: &[(PathBuf, u64)], tandas: bool, ctrl: &dyn Control) -> Analisis {
     let trabajo = || {
         prioridad_minima();
+        let mut a = crate::virustotal::consultar(lote, ctrl);
+        let resto: Vec<_> = lote.iter().filter(|(f, _)| !a.hechos.contains(f)).cloned().collect();
+        if resto.is_empty() || a.cortado || !ctrl.hay_ram() {
+            return a;
+        }
         let _turno = TURNO.lock();
-        analizar_con_turno(lote, tandas, ctrl)
+        analizar_con_turno(&resto, tandas, ctrl, &mut a);
+        a
     };
     std::thread::scope(|s| {
         match std::thread::Builder::new().name("clamav".into()).spawn_scoped(s, trabajo) {
@@ -146,8 +175,7 @@ pub fn analizar(lote: &[(PathBuf, u64)], tandas: bool, ctrl: &dyn Control) -> An
     })
 }
 
-fn analizar_con_turno(lote: &[(PathBuf, u64)], tandas: bool, ctrl: &dyn Control) -> Analisis {
-    let mut a = Analisis::default();
+fn analizar_con_turno(lote: &[(PathBuf, u64)], tandas: bool, ctrl: &dyn Control, a: &mut Analisis) {
     let (por_tandas, mut resto): (Vec<_>, Vec<_>) = lote
         .iter()
         .cloned()
@@ -158,7 +186,7 @@ fn analizar_con_turno(lote: &[(PathBuf, u64)], tandas: bool, ctrl: &dyn Control)
         for (ruta, v) in p.resultados {
             match v {
                 Veredicto::Limpio => {}
-                Veredicto::Amenaza(firma) => a.amenazas.push(Amenaza { ruta: ruta.clone(), interno: None, firma }),
+                Veredicto::Amenaza(firma) => a.amenazas.push(Amenaza { ruta: ruta.clone(), interno: None, firma, origen: Origen::ClamAV }),
                 Veredicto::SinAnalizar(m) => {
                     a.inciertos.insert(ruta, m.into());
                     continue;
@@ -186,9 +214,8 @@ fn analizar_con_turno(lote: &[(PathBuf, u64)], tandas: bool, ctrl: &dyn Control)
         if a.cortado || a.sin_firmas {
             break;
         }
-        analizar_por_tandas(&ruta, tam, ctrl, &mut a);
+        analizar_por_tandas(&ruta, tam, ctrl, a);
     }
-    a
 }
 
 // ── Una pasada de clamscan ────────────────────────────────────────────────────
@@ -356,7 +383,7 @@ fn pasada(lote: &[(PathBuf, u64)], contenedor: Option<&Path>, ctrl: &dyn Control
 
 // ── ZIP por tandas ────────────────────────────────────────────────────────────
 
-type Zip = zip::ZipArchive<fs::File>;
+pub type Zip = zip::ZipArchive<fs::File>;
 
 /// Por dónde va un ZIP a medias. En memoria: si eventd se reinicia, se empieza de nuevo.
 #[derive(Default)]
@@ -373,7 +400,7 @@ struct Avance {
 
 /// Por contenido, no por extensión. Los de menos de 64 KB no se abren: ni son grandes ni
 /// caben en ellos ficheros suficientes para alargar el límite de tiempo.
-fn abrir_zip(ruta: &Path, tam: u64) -> Option<Zip> {
+pub fn abrir_zip(ruta: &Path, tam: u64) -> Option<Zip> {
     if tam < 64 * 1024 {
         return None;
     }
@@ -388,6 +415,11 @@ fn abrir_zip(ruta: &Path, tam: u64) -> Option<Zip> {
 
 pub fn es_zip(ruta: &Path, tam: u64) -> bool {
     abrir_zip(ruta, tam).is_some()
+}
+
+/// ¿Lleva algo con contraseña?
+pub fn zip_cifrado(ruta: &Path, tam: u64) -> bool {
+    abrir_zip(ruta, tam).is_some_and(|mut z| (0..z.len()).any(|i| z.by_index_raw(i).is_ok_and(|e| e.encrypted())))
 }
 
 fn peso_abierto(z: &mut Zip) -> u64 {
@@ -539,6 +571,7 @@ fn analizar_por_tandas(ruta: &Path, tam: u64, ctrl: &dyn Control, a: &mut Analis
                         ruta: ruta.to_path_buf(),
                         interno: x.ficheros.iter().find(|(t, _, _)| t == f).map(|(_, n, _)| n.clone()),
                         firma: firma.clone(),
+                        origen: Origen::ClamAV,
                     }),
                 }
             }

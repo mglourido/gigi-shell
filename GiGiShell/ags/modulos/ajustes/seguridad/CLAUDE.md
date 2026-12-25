@@ -12,3 +12,4 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
   - El árbol lee cada nivel al abrirlo y enseña 60 filas cada vez: una carpeta de juego tiene decenas de miles de archivos.
   - Una ruta que no es UTF-8 trae `rutaHex`; `ruta` es solo para enseñarla. Las órdenes la recomponen con bash (`conRuta`).
   - El botón «Cancelar» de una carpeta va fuera del botón que la despliega: anidados, los clics no llegan bien.
+- **VirusTotal** (`TarjetaVirusTotal.tsx`, `servicios/seguridad/virustotal.ts`): solo guarda, comprueba y borra la clave; quien consulta es eventd, que relee el fichero en cada análisis. La clave se comprueba al guardarla porque una mala no da error: analizaría siempre ClamAV. Si falla después, el motivo llega en `vivo.virustotal`.

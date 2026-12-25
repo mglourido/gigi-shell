@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 
 use crate::clamav::Motivo;
 use crate::descargas::{ajustes_actuales, avisar_sin_firmas, carpeta_descargas, clave, motivo_pausa, segundos_epoch};
-use crate::motor::{self, Amenaza, Control, Incierto};
+use crate::motor::{self, Amenaza, Control, Incierto, Origen};
 use crate::notif::{hilo, log, notificar, Salida};
 use crate::sistema::home;
 
@@ -233,6 +233,7 @@ impl Estado {
                 "tanda": tanda(a.tanda), "estimado": self.datos.estimar(&a.ruta, a.tam),
             }), &a.ruta)).collect::<Vec<_>>(),
             "totalAutomaticos": self.automaticos.len(),
+            "virustotal": crate::virustotal::aviso(),
         })
     }
 
@@ -313,6 +314,10 @@ pub fn registrar_amenaza(a: &Amenaza, analizada: Option<&Path>, forzado: bool) -
     b.push(0);
     b.extend_from_slice(a.interno.as_deref().unwrap_or("").as_bytes());
     let id = format!("{:016x}", clave(&b));
+    let (antivirus, detectan, motores, sha256) = match &a.origen {
+        Origen::ClamAV => ("clamav", None, None, None),
+        Origen::VirusTotal { detectan, motores, sha256 } => ("virustotal", Some(detectan), Some(motores), Some(sha256)),
+    };
     let mut e = estado();
     e.quitar_sin_analizar(&a.ruta);
     let previa = e.datos.amenazas.iter().position(|v| v["id"] == json!(id)).and_then(|i| e.datos.amenazas.remove(i));
@@ -322,6 +327,7 @@ pub fn registrar_amenaza(a: &Amenaza, analizada: Option<&Path>, forzado: bool) -
         "id": id, "interno": a.interno, "firma": a.firma, "tam": m.as_ref().map(|m| m.size()), "mtime": m.map(|m| m.mtime()),
         "fecha": segundos_epoch(), "contenido": contenido, "forzado": forzado, "ignorada": ignorada, "resuelta": false,
         "carpeta": carpeta.map(|c| con_ruta(json!({}), &c)),
+        "antivirus": antivirus, "detectan": detectan, "motores": motores, "sha256": sha256,
     }), &a.ruta);
     e.datos.amenazas.push_front(v);
     e.datos.amenazas.truncate(MAX_HISTORIAL);
@@ -366,10 +372,15 @@ pub fn pausa_automaticos(motivo: Option<&'static str>) {
 /// `Control` del escáner de Descargas: publica el lote y lo para por pausa o por un forzado.
 pub struct ControlAuto<'a> {
     pub pausado: &'a (dyn Fn() -> bool + Sync),
+    pub hay_ram: &'a (dyn Fn() -> bool + Sync),
 }
 
 impl<'a> ControlAuto<'a> {
-    pub fn nuevo(lote: &[(PathBuf, u64)], pausado: &'a (dyn Fn() -> bool + Sync)) -> Self {
+    pub fn nuevo(
+        lote: &[(PathBuf, u64)],
+        pausado: &'a (dyn Fn() -> bool + Sync),
+        hay_ram: &'a (dyn Fn() -> bool + Sync),
+    ) -> Self {
         let mut e = estado();
         // Lo cancelado mientras estaba en pausa sigue cancelado.
         let cancelados: HashSet<PathBuf> = e.automaticos.iter().filter(|a| a.cancelado).map(|a| a.ruta.clone()).collect();
@@ -380,7 +391,7 @@ impl<'a> ControlAuto<'a> {
             .collect();
         e.sucio = true;
         e.publicar(true);
-        ControlAuto { pausado }
+        ControlAuto { pausado, hay_ram }
     }
 }
 
@@ -408,6 +419,9 @@ impl Control for ControlAuto<'_> {
     }
     fn tope(&self) -> Option<Duration> {
         Some(Duration::from_secs(300))
+    }
+    fn hay_ram(&self) -> bool {
+        (self.hay_ram)()
     }
     fn empieza(&self, ruta: &Path) {
         let mut e = estado();
@@ -552,12 +566,15 @@ fn forzar(salida: Salida, id: u64, ruta: &Path) {
     notificar(salida, "analisis.analizando", "low", "Analizando…", &format!("{nombre} — puede tardar en archivos grandes."), 6000);
 
     let (mut amenazas, mut ignoradas, mut inciertos, mut fallidos) = (vec![], 0, vec![], vec![]);
+    let (mut por_vt, mut por_clamav) = (0, 0);
     let mut en_pausa = false;
     while !resto.is_empty() && !ctrl.cancelado(ruta) {
         if !esperar_pausa(&ctrl, &mut en_pausa) {
             continue;
         }
         let a = motor::analizar(&resto, ajustes_actuales().tandas, &ctrl);
+        por_vt += a.por_virustotal;
+        por_clamav += a.hechos.len() - a.por_virustotal;
         for x in a.amenazas {
             if registrar_amenaza(&x, es_carpeta.then_some(ruta), true) { amenazas.push(x) } else { ignoradas += 1 }
         }
@@ -597,7 +614,7 @@ fn forzar(salida: Salida, id: u64, ruta: &Path) {
             .or_else(|| primera.ruta.strip_prefix(ruta).ok().filter(|p| !p.as_os_str().is_empty()).map(|p| p.to_string_lossy().into_owned()))
             .map(|d| format!(" ({d})")).unwrap_or_default();
         notificar(salida, "analisis.malware", "critical", &format!("Malware detectado ({})", amenazas.len()),
-            &format!("{nombre} → {}{donde} — NO lo ejecutes.", primera.firma), 0);
+            &format!("{nombre} → {}{donde} — NO lo ejecutes. Detectado por {}.", primera.firma, primera.origen), 0);
     } else if ctrl.cancelado(ruta) {
         // Lo ha parado el usuario: ya lo sabe.
     } else if !inciertos.is_empty() || !fallidos.is_empty() {
@@ -607,7 +624,11 @@ fn forzar(salida: Salida, id: u64, ruta: &Path) {
         notificar(salida, "analisis.limpio", "normal", "Sin amenazas nuevas",
             &format!("{nombre}: solo se detectó lo que ya habías ignorado ({ignoradas})."), 8000);
     } else {
-        notificar(salida, "analisis.limpio", "normal", "Sin amenazas", &format!("{nombre}: ClamAV no detectó amenazas."), 8000);
+        notificar(salida, "analisis.limpio", "normal", "Sin amenazas", &format!("{nombre}: {} amenazas.", match (por_vt, por_clamav) {
+            (0, _) => "ClamAV no detectó",
+            (_, 0) => "VirusTotal no detectó",
+            _ => "VirusTotal y ClamAV no detectaron",
+        }), 8000);
     }
 }
 

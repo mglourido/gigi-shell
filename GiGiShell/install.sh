@@ -2038,6 +2038,7 @@ cat <<'EOF'
   • Secretos: ~/.config/gigishell/spotify-creds.json y ~/.config/gigishell/google-calendar-creds.json
               NO están en el repositorio (excluidos de Git). Restaura tus copias o ejecuta
               ~/GiGiShell/ags/scripts/spotify-auth.sh y ~/GiGiShell/ags/scripts/google-calendar-auth.sh
+              La clave de VirusTotal (opcional) se pone en Ajustes > Seguridad > Antivirus.
 EOF
 if command -v zsh >/dev/null 2>&1 \
   && shell_de_login_es "$(id -un)" "$(command -v zsh)"; then

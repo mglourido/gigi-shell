@@ -78,6 +78,7 @@ GiGiShell
 │   ├── Monitor de eventos (binario Rust)
 │   ├── Antivirus ClamAV (análisis en curso con cancelación, archivos sin analizar, historial de amenazas, actualizar o borrar firmas, borrar la caché del escáner)
 │   ├── Escáner de Descargas
+│   ├── Consulta a VirusTotal por huella antes que ClamAV (opcional, con clave gratuita; nunca sube archivos)
 │   ├── Aviso al lanzar desde Orion o rofi algo marcado como amenaza
 │   ├── Lanzador aislado (Firejail)
 │   ├── Protección de archivos (BPF LSM, opcional)
