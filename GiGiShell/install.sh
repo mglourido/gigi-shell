@@ -38,10 +38,10 @@ set -euo pipefail
 
 REPO_URL="${GIGISHELL_REPO:-https://github.com/mglourido/gigi-shell.git}"
 BRANCH="${GIGISHELL_BRANCH:-main}"
-# El repo bare se llama ~/.gigishell y se maneja con `gigishell <orden git>`, no con el
+# El repo bare vive fuera de la raíz de $HOME y se maneja con `gigishell <orden git>`, no con el
 # `~/.dotfiles` + `dotfiles` de siempre: ese nombre es el que usa casi cualquiera para SU
 # propio bare. GiGiShell es un repo git más en la cuenta del usuario, no «los dotfiles».
-DOTGIT="$HOME/.gigishell"
+DOTGIT="$HOME/.local/share/gigishell/repo.git"
 # GiGiShell vive en $HOME dentro del repositorio bare desplegado allí.
 GIGISHELL="$HOME/GiGiShell"
 BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
@@ -217,14 +217,16 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
     "$fondos_previo" || FONDOS=0
 fi
 
-# Tests de GiGiShell/tests/: solo sirven para comprobar que todo funciona, el shell no los usa.
-# La elección vive en el mismo sparse-checkout. De fábrica no; si ya están, sí.
-TESTS=0
+# Lo que solo necesita quien desarrolla: ~/.github/, GiGiShell/tests/ y el alias `gigishell`. El
+# shell no lo usa. La elección vive en el mismo sparse-checkout; bash, zsh y fish definen el
+# alias solo si existe tests/ejecutar.sh. De fábrica no; si los tests ya están, sí. Se mira el
+# fichero y no la carpeta: un __pycache__ olvidado la mantendría viva.
+DESARROLLO=0
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
-  tests_previo=no
-  [[ -d "$GIGISHELL/tests" ]] && tests_previo=si
-  if preguntar_si_no "¿Quieres instalar los tests? (ocupan muy poco; permiten comprobar más adelante que todo funciona)" "$tests_previo"; then
-    TESTS=1
+  desarrollo_previo=no
+  [[ -f "$GIGISHELL/tests/ejecutar.sh" ]] && desarrollo_previo=si
+  if preguntar_si_no "¿Vas a desarrollar GiGiShell? (añade los tests, ~/.github y la orden 'gigishell'; para usarlo no hace falta)" "$desarrollo_previo"; then
+    DESARROLLO=1
   fi
 fi
 
@@ -1033,10 +1035,8 @@ configure_default_shell() {
     info "Clonando $REPO_URL en $DOTGIT ..."
     # Sin esto, un clon fallido deja el directorio a medias y la siguiente ejecución
     # tropieza con él en vez de reintentar limpio.
-    # blob:none: sin fondos, el checkout descarga solo los archivos que despliega.
-    filtro_clon=()
-    (( FONDOS )) || filtro_clon=(--filter=blob:none)
-    git clone --bare "${filtro_clon[@]}" "$REPO_URL" "$DOTGIT" || {
+    # blob:none: el checkout descarga solo los archivos que despliega, sin versiones antiguas.
+    git clone --bare --filter=blob:none "$REPO_URL" "$DOTGIT" || {
       rm -rf "$DOTGIT"
       die "No se pudo clonar $REPO_URL. Comprueba la conexión y la URL y vuelve a ejecutar el instalador."
     }
@@ -1054,7 +1054,7 @@ configure_default_shell() {
     || die "La rama '$BRANCH' no existe en origin. Prueba con GIGISHELL_BRANCH=<rama>."
 
     # --- 2. Checkout/actualización con backup de conflictos ---
-    # -B es importante al reutilizar ~/.gigishell: un checkout normal de una rama
+    # -B es importante al reutilizar el repo: un checkout normal de una rama
     # local existente no la avanza después del fetch y dejaría instalada una versión
     # antigua. La copia desplegada debe seguir exactamente origin/$BRANCH.
     #
@@ -1109,13 +1109,13 @@ configure_default_shell() {
         | gigishell -C "$HOME" update-index -z --no-skip-worktree --stdin
     fi
 
-    # Excluir Wallpapers/, tests/ y docs/ del checkout, o volver a incluirlas si antes se rechazaron.
-    if (( ! FONDOS || ! TESTS || ! DOCS )); then
+    # Excluir Wallpapers/, docs/ y lo de desarrollo del checkout, o volver a incluirlas si antes se rechazaron.
+    if (( ! FONDOS || ! DESARROLLO || ! DOCS )); then
       mkdir -p "$DOTGIT/info"
       {
         echo '/*'
         (( FONDOS )) || echo '!/GiGiShell/Wallpapers/'
-        (( TESTS )) || echo '!/GiGiShell/tests/'
+        (( DESARROLLO )) || printf '%s\n' '!/GiGiShell/tests/' '!/.github/'
         (( DOCS )) || echo '!/GiGiShell/docs/'
       } > "$SPARSE"
       gigishell config core.sparseCheckout true
@@ -2095,12 +2095,15 @@ if [ -L /etc/systemd/system/display-manager.service ]; then
               sudo systemctl enable sddm.service
 EOF
 fi
-cat <<'EOF'
-  • Repo:     GiGiShell se versiona en el repo bare ~/.gigishell; úsalo con el alias
-              'gigishell' (p. ej. 'gigishell status'), definido en bash, zsh y fish.
+if (( DESARROLLO )); then
+  cat <<'EOF'
+  • Repo:     GiGiShell se versiona en el repo bare ~/.local/share/gigishell/repo.git; úsalo con
+              el alias 'gigishell' (p. ej. 'gigishell status'), definido en bash, zsh y fish.
   • Cambios:  el remoto está configurado con HTTPS; para subir cambios, cámbialo a SSH:
               gigishell remote set-url origin git@github.com:mglourido/gigi-shell.git
+  • Tests:    instalados. Para comprobar que todo funciona: ~/GiGiShell/tests/ejecutar.sh
 EOF
+fi
 GPU_PERFIL="${GPU_PERFIL:-$HOME/.config/gigishell/gpu-perfil}"
 if [[ -s "$GPU_PERFIL" ]]; then
   printf '  • GPU:      perfil «%s» en %s (consulta docs/SETUP.md, «Perfil de GPU», para cambiarlo).\n' \
@@ -2155,9 +2158,6 @@ EOF
 EOF
   ;;
 esac
-if (( TESTS )); then
-  echo "  • Tests: instalados. Para comprobar que todo funciona: ~/GiGiShell/tests/ejecutar.sh"
-fi
 case "$CLAMAV_ESTADO" in
   descargada|al_dia)
     if [[ "$CLAMAV_ESTADO" == descargada ]]; then

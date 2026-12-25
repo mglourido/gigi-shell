@@ -76,13 +76,13 @@ done
 # puede exigirse, porque en la máquina de desarrollo existe (y pasa) y en un checkout
 # limpio no existe nunca (y falla). El fallo no se ve donde se edita la lista, sólo en
 # la máquina nueva, que es el peor sitio posible para descubrirlo. Se comprueba contra
-# el mismo git que versiona GiGiShell: el repo bare ~/.gigishell (lo normal) o un clon
+# el mismo git que versiona GiGiShell: el repo bare ~/.local/share/gigishell/repo.git (lo normal) o un clon
 # corriente. Sin git no se comprueba nada — es una guardia de desarrollo, no un
 # requisito de instalación.
 PREFLIGHT_GIT=()
 if command -v git >/dev/null 2>&1; then
-  if git --git-dir="$HOME/.gigishell" --work-tree="$HOME" rev-parse --git-dir >/dev/null 2>&1; then
-    PREFLIGHT_GIT=(git --git-dir="$HOME/.gigishell" --work-tree="$HOME")
+  if git --git-dir="$HOME/.local/share/gigishell/repo.git" --work-tree="$HOME" rev-parse --git-dir >/dev/null 2>&1; then
+    PREFLIGHT_GIT=(git --git-dir="$HOME/.local/share/gigishell/repo.git" --work-tree="$HOME")
   elif git -C "$GIGISHELL" rev-parse --show-toplevel >/dev/null 2>&1; then
     PREFLIGHT_GIT=(git -C "$GIGISHELL")
   fi

@@ -279,7 +279,9 @@ fn vetadas(ent: &Entorno) -> Vec<PathBuf> {
         h.join(".local/state"),
         h.join(".ssh"),
         h.join(".gnupg"),
-        h.join(".gigishell"),
+        // Datos del shell y su repo bare: vaciarlos rompe las actualizaciones.
+        h.join(".local/share/gigishell"),
+        h.join(".local/share/gigishell/repo.git"),
         h.join(".dotfiles"),
         h.join(".mozilla"),
         ent.cache.clone(),

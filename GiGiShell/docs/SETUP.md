@@ -15,7 +15,7 @@ El instalador:
   `-Syu --needed`. La lista está en `install_packages()`, dentro de `install.sh`;
 - exige Rust: si `cargo` no responde, instala `rustup` y compila los binarios `gigishell-*`
   en `~/.local/bin`;
-- clona el repo bare `~/.gigishell` y hace checkout en `$HOME`; lo que estorbe se mueve a
+- clona el repo bare `~/.local/share/gigishell/repo.git` y hace checkout en `$HOME`; lo que estorbe se mueve a
   `~/.gigishell-backup-<fecha>/`;
 - crea los enlaces de `~/.config/ags`, `~/.config/hypr` y demás rutas XDG (`bin/link.sh`);
 - genera los ficheros locales de bash, zsh y fish (`bin/shell-local.sh`; su
@@ -110,10 +110,11 @@ busctl --user list | grep org.freedesktop.Notifications   # debe apuntar al PID 
 
 No hace falta reiniciar AGS ni desinstalar `dunst`.
 
-## Tests
+## Desarrollo y tests
 
-El instalador pregunta si quieres los tests (`~/GiGiShell/tests/`; de fábrica, no). El shell no los usa: sirven para
-comprobar, por ejemplo tras una actualización, que la lógica sigue funcionando.
+El instalador pregunta si vas a desarrollar GiGiShell (de fábrica, no). Si dices que sí, añade `~/.github/`, los tests
+(`~/GiGiShell/tests/`) y el alias `gigishell`. El shell no usa nada de eso. Los tests sirven para comprobar, por
+ejemplo tras una actualización, que la lógica sigue funcionando.
 
 ```sh
 ~/GiGiShell/tests/ejecutar.sh             # todos (medio minuto); no cambia nada del equipo
@@ -121,8 +122,8 @@ comprobar, por ejemplo tras una actualización, que la lógica sigue funcionando
 ~/GiGiShell/tests/ejecutar.sh --rust      # también los de los binarios Rust, que compila
 ```
 
-No cubren la interfaz ni la instalación: para esta, `~/GiGiShell/bin/preflight.sh --installed`. Para ponerlos o
-quitarlos después, repite el instalador y cambia la respuesta.
+No cubren la interfaz ni la instalación: para esta, `~/GiGiShell/bin/preflight.sh --installed`. Para poner o
+quitar todo esto después, repite el instalador y cambia la respuesta.
 
 ## Documentación
 
@@ -199,7 +200,9 @@ Lo que se regenera solo y no hace falta copiar: `~/.cache/gigishell/` (CSS compi
 
 ## Contribuir
 
-El repo es el bare `~/.gigishell`, con el alias `gigishell` (ver el `CLAUDE.md` de la raíz). El remoto
+Responde que sí a «¿Vas a desarrollar GiGiShell?» en el instalador. El repo es el bare
+`~/.local/share/gigishell/repo.git`, con el alias `gigishell` (ver el `CLAUDE.md` de la raíz). Se clona sin las
+versiones antiguas de los archivos: git las descarga cuando hacen falta, así que ver diffs viejos pide conexión. El remoto
 se configura por HTTPS; para hacer push, cámbialo a SSH con
 `gigishell remote set-url origin git@github.com:mglourido/gigi-shell.git`. No hay CI: antes de un
 pull request ejecuta `~/GiGiShell/bin/preflight.sh`. El hook `pre-push` (ver

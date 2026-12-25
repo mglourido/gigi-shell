@@ -111,7 +111,10 @@ done
 unset _config_file
 
 # Repo bare de GiGiShell (install.sh). No se llama `dotfiles` para no pisar el del usuario.
-alias gigishell='git --git-dir=$HOME/.gigishell/ --work-tree=$HOME'
+# Solo si se instaló lo de desarrollo: para usar el shell no hace falta.
+if [[ -f "$HOME/GiGiShell/tests/ejecutar.sh" ]]; then
+    alias gigishell='git --git-dir=$HOME/.local/share/gigishell/repo.git --work-tree=$HOME'
+fi
 alias c='clear'
 alias vc='code'
 alias mkdir='mkdir -p'

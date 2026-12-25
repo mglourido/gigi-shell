@@ -3,7 +3,7 @@
 **→ Full feature list: [`GiGiShell/docs/caracteristicas.md`](../GiGiShell/docs/caracteristicas.md)**
 
 Personal dotfiles for a full Arch Linux desktop, managed as a **bare git repo**
-(`~/.gigishell`, alias `gigishell`) whose work-tree is `$HOME`: every versioned file lives at its
+(`~/.local/share/gigishell/repo.git`, alias `gigishell`) whose work-tree is `$HOME`: every versioned file lives at its
 real, final path in the home directory. No stow, no copying. It is deliberately **not** called
 `~/.dotfiles`, so it can live next to your own dotfiles bare repo without touching it.
 
@@ -41,7 +41,7 @@ Everything is kept out of the root of `$HOME` except what a tool requires to be 
 | Path | What it is |
 |---|---|
 | `~/GiGiShell/` | All the code and docs of the desktop. |
-| `~/.gigishell/` | The bare repo (the `.git` directory). |
+| `~/.local/share/gigishell/repo.git/` | The bare repo (the `.git` directory). |
 | `~/.github/` | This page, the license, the contributor notes and the issue templates. GitHub only reads it from the repo root, which here is `$HOME`. |
 | `~/.zshenv` | Generated locally, never versioned. Only sets `ZDOTDIR` and hands over to `~/.config/zsh/.zshenv`. |
 | `~/.bashrc` | Generated locally, never versioned. Loads the shared config in `~/.config/bash/bashrc`. |

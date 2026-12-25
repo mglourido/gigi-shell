@@ -15,7 +15,10 @@ end
 #    # smth smth
 #end
 # Repo bare de GiGiShell (install.sh). No se llama `dotfiles` para no pisar el del usuario.
-alias gigishell='git --git-dir=$HOME/.gigishell/ --work-tree=$HOME'
+# Solo si se instaló lo de desarrollo: para usar el shell no hace falta.
+if test -f "$HOME/GiGiShell/tests/ejecutar.sh"
+    alias gigishell='git --git-dir=$HOME/.local/share/gigishell/repo.git --work-tree=$HOME'
+end
 
 # Fish 4 no siempre vuelve a ejecutar esta función después de que el perfil de
 # CachyOS instala sus bindings; aplicarla aquí hace efectivos Alt+1..Alt+9.

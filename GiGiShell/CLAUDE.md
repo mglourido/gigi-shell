@@ -59,12 +59,12 @@ El porqué de ambas, en `bin/CLAUDE.md` § `link.sh`.
 
 ## Git
 
-`~/GiGiShell` **no tiene `.git`**: los comandos git fallan desde ahí. Es una subcarpeta de `$HOME` rastreada por un *bare repo* en **`~/.gigishell`**, cuyo work-tree es `$HOME` (el mismo repo rastrea también `.config/`, `.github/`, etc.). Se opera con el alias `gigishell`, es decir `git --git-dir=$HOME/.gigishell --work-tree=$HOME`. Está definido en la config compartida de bash/zsh/fish (ver `install.sh`).
+`~/GiGiShell` **no tiene `.git`**: los comandos git fallan desde ahí. Es una subcarpeta de `$HOME` rastreada por un *bare repo* en **`~/.local/share/gigishell/repo.git`**, cuyo work-tree es `$HOME` (el mismo repo rastrea también `.config/`, `.github/`, etc.). Se opera con el alias `gigishell`, es decir `git --git-dir=$HOME/.local/share/gigishell/repo.git --work-tree=$HOME`. Está definido en la config compartida de bash/zsh/fish (ver `install.sh`).
 
 En shells no interactivos el alias puede no existir: define esta función en la misma llamada. **No uses una variable** (`G="git …"; $G …`): zsh no la separa en palabras y el comando falla. Las rutas son relativas al directorio actual, así que trabaja desde `$HOME`:
 
 ```sh
-cd ~ && g() { git --git-dir=$HOME/.gigishell --work-tree=$HOME "$@"; }
+cd ~ && g() { git --git-dir=$HOME/.local/share/gigishell/repo.git --work-tree=$HOME "$@"; }
 g status --short -- GiGiShell
 ```
 
@@ -72,7 +72,7 @@ g status --short -- GiGiShell
 
 ## Symlinks
 
-Los archivos reales viven aquí y las rutas XDG apuntan a ellos: una edición solo surte efecto cuando el enlace existe. `bin/link.sh` los crea o repara (`--check` solo informa; `--force` respalda lo que estorbe y enlaza; nunca pisa un archivo real sin avisar). `install.sh` es el camino de una máquina nueva: clona el repo bare en `~/.gigishell`, hace checkout en `$HOME` y ejecuta `link.sh --force`. Detalle, migraciones y fallos silenciosos en **`bin/CLAUDE.md`** (léelo antes de tocar `link.sh` o `install.sh`).
+Los archivos reales viven aquí y las rutas XDG apuntan a ellos: una edición solo surte efecto cuando el enlace existe. `bin/link.sh` los crea o repara (`--check` solo informa; `--force` respalda lo que estorbe y enlaza; nunca pisa un archivo real sin avisar). `install.sh` es el camino de una máquina nueva: clona el repo bare en `~/.local/share/gigishell/repo.git`, hace checkout en `$HOME` y ejecuta `link.sh --force`. Detalle, migraciones y fallos silenciosos en **`bin/CLAUDE.md`** (léelo antes de tocar `link.sh` o `install.sh`).
 
 ## Perfiles de aplicación por equipo
 
@@ -146,7 +146,7 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 - Los archivos nuevos hay que prepararlos con `gigishell add` (ver «Git»): uno sin rastrear no se
   sube. Eso no incluye temporales, cachés ni artefactos generados.
 - **Los tests se versionan, y solo en `tests/`** (el pre-push rechaza los que estén fuera). Van aparte porque
-  son opcionales: `install.sh` pregunta si se instalan y, si no, los excluye con sparse-checkout. Por eso
+  son opcionales: `install.sh` pregunta si vas a desarrollar y, si no, los excluye con sparse-checkout (junto a `~/.github/`; el alias `gigishell` depende de que exista `tests/ejecutar.sh`). Por eso
   nada del shell puede depender de esa carpeta. Los de Rust siguen dentro de su crate. El repo es
   público: datos de ejemplo inventados, nunca rutas, redes o dispositivos reales.
 - Cada subárbol declara sus exclusiones en su propio `.gitignore`; si `GiGiShell/gitignore-home`

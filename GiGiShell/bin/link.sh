@@ -83,11 +83,11 @@ backup() {  # respalda $1 preservando su ruta relativa a $HOME
 gigishell_phys="$(readlink -f "$GIGISHELL")"
 GIGISHELL="$gigishell_phys"
 
-# git que versiona GiGiShell: el repo bare ~/.gigishell (lo normal, ver install.sh)
+# git que versiona GiGiShell: el repo bare ~/.local/share/gigishell/repo.git (lo normal, ver install.sh)
 # o, si el árbol fuera un clon corriente, el repo del propio directorio.
 GIT=()
-if git --git-dir="$HOME/.gigishell" --work-tree="$HOME" rev-parse --git-dir >/dev/null 2>&1; then
-  GIT=(git --git-dir="$HOME/.gigishell" --work-tree="$HOME")
+if git --git-dir="$HOME/.local/share/gigishell/repo.git" --work-tree="$HOME" rev-parse --git-dir >/dev/null 2>&1; then
+  GIT=(git --git-dir="$HOME/.local/share/gigishell/repo.git" --work-tree="$HOME")
 elif git -C "$GIGISHELL" rev-parse --show-toplevel >/dev/null 2>&1; then
   GIT=(git -C "$GIGISHELL")
 fi
@@ -442,7 +442,7 @@ fi
 
 # ── Git hooks: verificaciones antes de cada push ────────────────────────────
 # core.hooksPath es configuración local y no viaja en el repo. GIT ya detectó
-# arriba tanto el bare ~/.gigishell (worktree $HOME) como un clon convencional;
+# arriba tanto el bare ~/.local/share/gigishell/repo.git (worktree $HOME) como un clon convencional;
 # reutilizarlo es esencial porque `git -C GiGiShell` no reconoce el bare repo.
 if ((${#GIT[@]} > 0)) && [[ -d "$GIGISHELL/.githooks" ]]; then
   hooks_path="$GIGISHELL/.githooks"

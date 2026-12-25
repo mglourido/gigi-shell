@@ -83,7 +83,10 @@ alias cleanup='sudo pacman -Rns $(pacman -Qtdq)'
 alias jctl="journalctl -p 3 -xb"
 alias rip="expac --timefmt='%Y-%m-%d %T' '%l\t%n %v' | sort | tail -200 | nl"
 # Repo bare de GiGiShell (install.sh). No se llama `dotfiles` para no pisar el del usuario.
-alias gigishell='git --git-dir=$HOME/.gigishell/ --work-tree=$HOME'
+# Solo si se instaló lo de desarrollo: para usar el shell no hace falta.
+if [[ -f "$HOME/GiGiShell/tests/ejecutar.sh" ]]; then
+    alias gigishell='git --git-dir=$HOME/.local/share/gigishell/repo.git --work-tree=$HOME'
+fi
 
 backup() {
     [[ $# -eq 1 ]] || { printf 'usage: backup FILE\n' >&2; return 2; }
