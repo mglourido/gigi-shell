@@ -4,7 +4,7 @@
 // donde está.
 //
 // Los anchos están DUPLICADOS a propósito desde sus paneles reales (mismo
-// patrón que BAR_HEIGHT en Lagarto.tsx) en vez de importarlos: son
+// patrón que ALTO_BARRA_MINIMO en Lagarto.tsx) en vez de importarlos: son
 // `const` locales dentro de cada componente, no exports, y desenterrarlos
 // añadiría acoplamiento a cambio de nada — si alguno cambia de ancho, este
 // fichero debe actualizarse a mano:
@@ -54,18 +54,20 @@ const curvaSalidaQs = curvaBezier(0.4, 0, 1, 1)
  * Margen superior del lagarto en el instante `ahoraUs` para ir pegado al borde
  * inferior de Quick Settings. Depende solo del tiempo, no de pasos anteriores:
  * da igual si el lagarto aparece antes, durante o después del deslizamiento.
- * `desde` es el margen que tenía al empezar; `reposo`, el de debajo de la barra.
+ * `desde` es el margen que tenía al empezar; `reposo`, el de debajo de la barra;
+ * `inicioPanel`, dónde empieza el panel, que no coincide con el borde de la barra.
  */
 export function margenConQuickSettings(
   movimiento: MovimientoQuickSettings | null,
   desde: number,
   reposo: number,
+  inicioPanel: number,
   ahoraUs: number,
 ): { margen: number, terminado: boolean } {
   if (movimiento === null) return { margen: reposo, terminado: true }
   const ms = Math.max(0, (ahoraUs - movimiento.inicioUs) / 1000)
   if (movimiento.tipo === "entrada") {
-    const destino = reposo + movimiento.alto - 1
+    const destino = inicioPanel + movimiento.alto - 1
     const avance = curvaEntradaQs(ms / ENTRADA_QS_MS)
     return { margen: Math.round(desde + (destino - desde) * avance), terminado: ms >= ENTRADA_QS_MS }
   }

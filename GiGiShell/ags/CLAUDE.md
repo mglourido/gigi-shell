@@ -186,6 +186,7 @@ trabajar aquí» en el `CLAUDE.md` raíz). Lo que hay que saber para cumplirla:
 | Sonido de notificaciones | reproducción, alarmas, ruta de audio | `modulos/notificaciones/sonido/CLAUDE.md` |
 | Vista de escritorios | menú de SUPER+Tab: miniaturas en vivo, vista grande, filtro, blur suave y lo que falta medir | `modulos/vista-escritorios/CLAUDE.md` |
 | Orion (el lanzador) | secciones, búsqueda, lanzamiento anclado, desinstalar, Temas, búsqueda de ficheros | `modulos/orion/CLAUDE.md` |
+| Mascota de la barra | sprites generados, gestos, arrastre, altura de la barra | `modulos/mascotas/CLAUDE.md` |
 | Calendario y reloj | agenda, alarmas, temporizador, Google Calendar | `modulos/calendario/CLAUDE.md` |
 | Ajustes (general) | `SettingsPanel`, `preferences.ts`, atajos de teclado, Sistema | `modulos/ajustes/CLAUDE.md` |
 | Ajustes > Apps al inicio | qué se abre al entrar al escritorio | `modulos/ajustes/inicio/CLAUDE.md` |

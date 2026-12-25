@@ -553,7 +553,7 @@ export const [spectrumSuspended, _setSpectrumSuspended] = createState(false)
 // `Lagarto.tsx` lo suma a su `visible`, que ahí NO es solo cosmético: la ventana se
 // desmapea y su suscripción a `visible` para el temporizador de la marcha, así que oculto
 // no cuesta ni un timeout ni un frame (el propio fichero ya lo documenta). Y eso es lo que
-// se busca: el lagarto anima a ~11 fotogramas/s y cada uno es un commit de una capa
+// se busca: el lagarto anima varias veces por segundo y cada uno es un commit de una capa
 // layer-shell que Hyprland tiene que recomponer. Por diseño solo pasea cuando el escritorio
 // está vacío o sin foco — o sea, justo en los ratos en que el equipo estaría en reposo y la
 // batería no debería estar pagando una animación decorativa.

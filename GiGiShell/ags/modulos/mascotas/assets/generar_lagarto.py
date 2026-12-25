@@ -1,140 +1,129 @@
 #!/usr/bin/env python3
-# Genera los sprites pixel-art del lagarto (caminando, colgado, tumbado; cada
-# uno con variante izquierda/derecha) a partir de rejillas ASCII. Regenerar
-# tras cualquier retoque:
+# Dibuja la mascota de la barra (un camaleón) y deja `lagarto.png` (una fila por
+# gesto, un fotograma por columna) y `lagarto.json` (medidas y duración en ms de
+# cada fotograma, que lee estado/comportamiento.ts). Tras cualquier retoque:
 #   python3 generar_lagarto.py
+#
+# No son rejillas a mano sino un modelo articulado: así la cola se desenrolla y
+# el cuerpo gira sin redibujar nada. Coordenadas "patas abajo": `y` crece desde
+# la barra (y=0) hacia fuera; en la hoja, la fila 0 toca la barra.
+import json, math, os
+import numpy as np
 from PIL import Image
-import os
 
-TEAL = (148, 227, 213, 255)      # $teal de estilos/_colores.scss
-TEAL_DARK = (94, 168, 156, 255)  # contorno/sombra, mismo tono más oscuro
-EYE = (8, 8, 12, 255)            # $bg-bar, para que el ojo se lea sobre el teal
+# Celdas por fotograma y columna del origen del cuerpo.
+W,H,OX=84,33,40
+P={'o':(28,70,74),'s':(79,158,150),'b':(148,227,213),'l':(214,250,238),'r':(98,186,176),
+   'e':(249,226,175),'p':(8,8,12),'t':(243,139,168),'T':(250,179,200)}
+class C:
+    def __init__(s): s.g=np.full((H,W),'',dtype='<U1'); s.Y,s.X=np.mgrid[0:H,0:W].astype(float); s.X=s.X-OX+.5; s.Y=s.Y+.5
+    def put(s,m,c): s.g[m]=c
+    def circ(s,x,y,r): return (s.X-x)**2+(s.Y-y)**2<=r*r
+    def cap(s,a,b,r1,r2):
+        dx,dy=b[0]-a[0],b[1]-a[1]; L=dx*dx+dy*dy or 1e-9
+        t=np.clip(((s.X-a[0])*dx+(s.Y-a[1])*dy)/L,0,1)
+        return (s.X-a[0]-t*dx)**2+(s.Y-a[1]-t*dy)**2<=(r1+(r2-r1)*t)**2
+    def poly(s,pts):
+        m=np.zeros((H,W),bool); n=len(pts); j=n-1
+        for i in range(n):
+            (x1,y1),(x2,y2)=pts[i],pts[j]
+            if y1!=y2: m^=((y1>s.Y)!=(y2>s.Y))&(s.X<(x2-x1)*(s.Y-y1)/(y2-y1)+x1)
+            j=i
+        return m
+def knee(a,b,l,sg):
+    dx,dy=b[0]-a[0],b[1]-a[1]; d=max(.01,math.hypot(dx,dy)); h=math.sqrt(max(0,l*l-d*d/4))
+    return ((a[0]+b[0])/2-dy/d*h*sg,(a[1]+b[1])/2+dx/d*h*sg)
+def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,bajo=0.,onda=0.,boca=0,cabeza=0.):
+    """ang: 0 andando, 90 colgado. cola 0 enrollada..1 estirada. bajo: 1 tumbado."""
+    c=C(); th=math.radians(ang); piv=(-7,8.4-5.2*bajo+(1.2*ang/90))
+    bob=0 if fase is None else .45*math.sin(4*math.pi*fase)
+    def R(x,y):
+        y=y+bob; return (piv[0]+x*math.cos(th)-y*math.sin(th),piv[1]+x*math.sin(th)+y*math.cos(th))
+    hipR,hipF=R(0,0),R(11,-.2)
+    def pie(cad,base,ph):
+        if ang>45: return (base,.6)
+        if fase is None: return (cad[0]+(base),.6)
+        q=(fase+ph)%1
+        if q<.6: return (cad[0]+base+3*(1-2*q/.6),.6)
+        k=(q-.6)/.4; return (cad[0]+base-3+6*k,.6+2*math.sin(math.pi*k))
+    def pata(h,f,col,sg,l=5.0):
+        k=knee(h,f,l,sg)
+        if col=='b': c.put((c.cap(h,k,2.4,2.)|c.cap(k,f,1.9,1.6))&(c.g!=''),'s')
+        c.put(c.cap(h,k,1.5,1.1)|c.cap(k,f,1.05,.8),col)
+        c.put(c.cap((f[0]-1.2,f[1]),(f[0]+1.4,f[1]),.62,.62),col)
+    def brazo(h,i,col):
+        a=math.radians(brazos[i]); e=(h[0]+4.6*math.cos(a),h[1]+4.6*math.sin(a)); a2=a+math.radians(30)
+        m=(e[0]+4*math.cos(a2),e[1]+4*math.sin(a2)); c.put(c.cap(h,e,1.4,1.)|c.cap(e,m,1.,.8),col)
+        for d in(-.6,.6): c.put(c.cap(m,(m[0]+1.5*math.cos(a2+d),m[1]+1.5*math.sin(a2+d)),.55,.5),col)
+    sp=2.2*bajo
+    # lejanas
+    pata(hipR,pie(hipR,-4.2 if ang>45 else 2.5-sp,.5),'s',1)
+    if brazos: brazo(hipF,1,'s')
+    else: pata(hipF,pie(hipF,-1+sp,0),'s',-1)
+    # cola: curvatura que crece hacia la punta; estirada cae casi recta con una onda
+    x,y=R(-1.5,1.8); a=math.pi-th*.1+(.25-.3*cola if ang<45 else 0); n=60; L=30; pts=[(x,y)]
+    for i in range(n):
+        t=i/n; k=(1-cola)*(.03+.47*t**.8)+cola*.035*math.sin(t*5+onda*6.28)
+        a-=k*L/n
+        x+=math.cos(a)*L/n; y+=math.sin(a)*L/n; pts.append((x,max(.7,y)))
+    for i in range(n):
+        t=i/n; c.put(c.cap(pts[i],pts[i+1],1.9*(1-t)**.9+.6,1.9*(1-t)**.9+.6),'r' if int(t*9)%2 else 'b')
+    # cuerpo arqueado
+    lomo=[(-2,1.6,2.8),(1,2.7,3.6),(4.5,3.3,4.1),(8,2.9,3.8),(11,2.2,3.0),(13.5,2.6,2.6)]
+    for p,q in zip(lomo,lomo[1:]): c.put(c.cap(R(p[0],p[1]),R(q[0],q[1]),p[2],q[2]),'b')
+    cuerpo=np.isin(c.g,['b'])
+    ux,uy=c.X-piv[0],c.Y-piv[1]; lx=ux*math.cos(th)+uy*math.sin(th); ly=-ux*math.sin(th)+uy*math.cos(th)-bob
+    dentro=(lx>-2)&(lx<13)
+    c.put(cuerpo&dentro&(ly<.4),'l')
+    for sx in(1,4.6,8.2): c.put(cuerpo&(abs(lx-sx-(ly-3)*.25)<.65)&(ly>2.6),'r')
+    # cabeza
+    hx,hy=14.6,3.6+cabeza
+    if lengua>0:
+        a0=R(hx+5,hy-1.1); a1=R(hx+5+lengua*19,hy-1.1+lengua*.6); c.put(c.cap(a0,a1,.62,.62),'t'); c.put(c.circ(*a1,1.45),'T')
+    c.put(c.poly([R(hx-4.2,hy),R(hx-4.6,hy+5.4),R(hx-2.6,hy+5.4),R(hx+3,hy+2)]),'b')
+    c.put(c.cap(R(hx,hy),R(hx+3.8,hy-.9),3.2,1.8),'b')
+    c.put(c.cap(R(hx-4,hy+4.9),R(hx-.4,hy+3.2),.6,.5),'r')
+    c.put(c.cap(R(hx+1.8,hy-1.7-boca),R(hx+5.2,hy-1.5-boca),.45,.45),'s')
+    # cresta
+    for sx in(-1,2,5,8): c.put(c.circ(*R(sx,[4.6,6.4,7.5,7][(sx+1)//3]),.7),'r')
+    pata(hipR,pie(hipR,-9 if ang>45 else -1.5-sp,0),'b',1)
+    if brazos: brazo(hipF,0,'b')
+    else: pata(hipF,pie(hipF,.8+sp,.5),'b',-1)
+    ex,ey=R(hx+.6,hy+.7)
+    ex,ey=math.floor(ex)+.5,math.floor(ey)+.5
+    c.put(c.circ(ex,ey,1.5),'r' if parpado else 'e')
+    if parpado: c.put((abs(c.X-ex)<1.6)&(abs(c.Y-ey)<.5),'o')
+    else: c.put((c.X==ex+ojo[0])&(c.Y==ey+ojo[1]),'p')
+    # contorno exterior (la lengua no lleva)
+    s=~np.isin(c.g,['','t','T']); q=np.pad(s,1); n4=q[:-2,1:-1]|q[2:,1:-1]|q[1:-1,:-2]|q[1:-1,2:]
+    c.put((c.g=='')&n4,'o')
+    im=np.zeros((H,W,4),np.uint8)
+    for k,v in P.items(): im[c.g==k]=(*v,255)
+    return Image.fromarray(im)
 
-# Rejillas de caminata, en orientación "de pie" (patas abajo): se voltean al
-# final para que las patas queden arriba, pegadas al borde de la barra. '.'
-# vacío, '#' cuerpo, 'o' contorno/sombra, '@' ojo.
-FRAME_A = [
-    "..........................",
-    "..........................",
-    "...........#####..........",
-    "........#####o###o........",
-    "......#############@......",
-    ".oo#################......",
-    "o#####################....",
-    "..o#####o###o#o####o......",
-    "....o...o...o.o..o........",
-    "....#...#.......#.........",
-    "....#...#.......#.........",
-    "..........................",
-]
+def suave(t): return t*t*(3-2*t)
+def cola(v,ms,**k): return (frame(cola=v,**k),ms)
+def colgar(vaiven,brazos,**k): return frame(ang=90+vaiven,brazos=brazos,**k)
 
-FRAME_B = [
-    "..........................",
-    "..........................",
-    "...........#####..........",
-    "........#####o###o........",
-    "......#############@......",
-    ".oo#################......",
-    "o#####################....",
-    "..o#####o###o#o####o......",
-    "......o...o...o.o..o......",
-    "......#.......#...#.......",
-    "......#.......#...#.......",
-    "..........................",
-]
+A={}
+A['andar']=[(frame(fase=i/8,onda=i/8,ojo=(1,0)),150) for i in range(8)]
+A['quieto']=[(frame(ojo=(1,0)),1300),(frame(ojo=(0,1)),700),(frame(ojo=(-1,0)),900),(frame(parpado=1),130),(frame(),600),(frame(ojo=(1,-1),cabeza=-.8),700)]
+# Estiramiento completo, recogida y medio tirón rápido.
+A['cola']=[cola(0,500)]+[cola(suave(i/7),85) for i in range(1,8)]+[cola(1,140,onda=i/6) for i in range(1,6)]+[cola(1-suave(i/6),80) for i in range(1,7)]+[cola(0,350),cola(.3,50),cola(.6,180),cola(.35,60),cola(.1,60),cola(0,800)]
+# Apunta, dispara la lengua y mastica lo que no ha cazado.
+A['lengua']=[(frame(ojo=(1,0)),500),(frame(ojo=(1,1),cabeza=.6),450),(frame(ojo=(1,0),boca=.8),260)]+[(frame(lengua=v,ojo=(1,0),boca=1),ms) for v,ms in((.4,35),(1,110),(.7,45),(.3,45))]+[(frame(boca=b,parpado=p),ms) for b,p,ms in((1,0,120),(0,0,120),(1,0,120),(0,1,160),(0,0,700))]
+A['bajar']=[(frame(ang=a,brazos=b,ojo=(1,0)),ms) for a,b,ms in((18,(-50,-60),110),(48,(-10,-30),90),(80,(20,0),80),(100,(60,40),110),(86,(50,40),110))]
+A['subir']=[(im,ms) for im,ms in reversed(A['bajar'][:3])]
+A['manotea']=[(colgar(3*math.sin(i*math.pi/4),(25+50*math.sin(i*math.pi/2),25-50*math.sin(i*math.pi/2+.6)),ojo=((1,0) if i%4<2 else (-1,0)),boca=.8),85) for i in range(8)]
+A['colgado']=[(colgar(3*math.sin(i*math.pi/4),(66,52),parpado=int(i==5)),260) for i in range(8)]
+A['agacharse']=[(frame(bajo=.5),160)]
+A['duerme']=[(frame(bajo=1,parpado=1,cabeza=v),900) for v in(-1.2,-1.8)]
 
-# El resto de poses se autoran YA en orientación final (patas arriba), porque
-# no comparten el ciclo de marcha y así resulta más directo razonar sobre
-# ellas ("¿qué toca la barra?" = fila 0).
-CUERPO_FINAL = [
-    "..o#####o###o#o####o......",
-    "o#####################....",
-    ".oo#################......",
-    "......#############@......",
-    "........#####o###o........",
-    "...........#####..........",
-]
-# Tumbado: el cuerpo pegado directamente a la barra, sin ninguna pata a la
-# vista — "ocultar las patas".
-TUMBADO = list(CUERPO_FINAL)
-
-
-def render(grid):
-    h = len(grid)
-    w = len(grid[0])
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    px = img.load()
-    for y, row in enumerate(grid):
-        for x, ch in enumerate(row):
-            if ch == "#":
-                px[x, y] = TEAL
-            elif ch == "o":
-                px[x, y] = TEAL_DARK
-            elif ch == "@":
-                px[x, y] = EYE
-    # Recorta el margen transparente de la rejilla: sin esto el sprite lleva
-    # aire de sobra por los cuatro lados y nunca queda pegado al borde real.
-    bbox = img.getbbox()
-    return img.crop(bbox) if bbox else img
-
-
-# Colgado: 90° respecto a la caminata, colgando en vertical de las patas
-# TRASERAS (las delanteras se soltaron del todo). Se construye girando el
-# cuerpo entero -no una rejilla ASCII propia-, porque a mano es muy fácil
-# dibujar un cuerpo en horizontal que "parece" girado pero no lo está de
-# verdad (proporciones, curvatura del lomo...). Girar la silueta ya validada
-# garantiza que es la MISMA silueta, solo rotada.
-LARGO_PATA_COLGADO = 4
-
-
-def construir_colgado() -> Image.Image:
-    # ROTATE_270 (90° horario): la cola —extremo izquierdo del cuerpo en
-    # horizontal, que es el que llevaba las patas traseras— queda arriba, y
-    # la cabeza (el ojo) cuelga abajo. Comprobado a ojo con una rotación de
-    # prueba: ROTATE_90 dejaba el ojo arriba, que es justo lo contrario de
-    # "colgado boca abajo".
-    cuerpo = render(CUERPO_FINAL).transpose(Image.ROTATE_270)
-
-    ancho = cuerpo.width
-    lienzo = Image.new("RGBA", (ancho, LARGO_PATA_COLGADO + cuerpo.height), (0, 0, 0, 0))
-    lienzo.paste(cuerpo, (0, LARGO_PATA_COLGADO), cuerpo)
-
-    px = lienzo.load()
-    # Dos patas traseras EN VERTICAL agarrando el borde de la barra, una
-    # pegada a cada lado del cuerpo (no una sola en el centro: así se lee
-    # como "agarrado con las dos", no como un hilo).
-    columnas_pata = (0, ancho - 1) if ancho > 1 else (0,)
-    for x in columnas_pata:
-        for y in range(LARGO_PATA_COLGADO):
-            px[x, y] = TEAL_DARK if y == 0 else TEAL
-
-    bbox = lienzo.getbbox()
-    return lienzo.crop(bbox) if bbox else lienzo
-
-
-# Escalado NEAREST (no bilineal, para no difuminar el pixel art) sobre cada
-# rejilla/imagen ya recortada. 1.75 deja la caminata en ~38x16.
-ESCALA = 1.75
-
-out_dir = os.path.dirname(os.path.abspath(__file__))
-
-# (nombre, imagen ya renderizada sin voltear, ¿hay que voltearla verticalmente
-# para poner las patas arriba?)
-POSES = (
-    ("lagarto-a", render(FRAME_A), True),
-    ("lagarto-b", render(FRAME_B), True),
-    ("lagarto-tumbado", render(TUMBADO), False),
-    ("lagarto-colgado", construir_colgado(), False),
-)
-
-for name, imagen, volteable in POSES:
-    if volteable:
-        imagen = imagen.transpose(Image.FLIP_TOP_BOTTOM)
-    if ESCALA != 1:
-        imagen = imagen.resize(
-            (round(imagen.width * ESCALA), round(imagen.height * ESCALA)), Image.NEAREST,
-        )
-    imagen.save(os.path.join(out_dir, f"{name}-derecha.png"))
-    imagen.transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(out_dir, f"{name}-izquierda.png"))
-
-print("listo:", sorted(os.listdir(out_dir)))
+if __name__=='__main__':
+    destino=os.path.dirname(os.path.abspath(__file__))
+    hoja=Image.new('RGBA',(W*max(map(len,A.values())),H*len(A)))
+    for fila,fotogramas in enumerate(A.values()):
+        for i,(im,_) in enumerate(fotogramas): hoja.paste(im,(i*W,fila*H))
+    hoja.save(os.path.join(destino,'lagarto.png'),optimize=True)
+    with open(os.path.join(destino,'lagarto.json'),'w') as f:
+        json.dump({'ancho':W,'alto':H,'gestos':{k:[ms for _,ms in v] for k,v in A.items()}},f,indent=2); f.write('\n')
