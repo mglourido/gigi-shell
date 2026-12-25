@@ -140,3 +140,26 @@ impl Servidor {
     #[zbus(signal)]
     async fn action_invoked(emisor: &SignalEmitter<'_>, id: u32, action_key: String) -> zbus::Result<()>;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn solo_se_guardan_los_hints_escalares() {
+        let anidado = Value::Value(Box::new(Value::from("usb.conectado")));
+        assert_eq!(hint_texto(&anidado).as_deref(), Some("usb.conectado"));
+        assert_eq!(hint_texto(&Value::from(7i32)).as_deref(), Some("7"));
+        // Lo que lleva los píxeles de una imagen no llega a disco.
+        assert_eq!(hint_texto(&Value::from(vec![0u8; 64])), None);
+    }
+
+    #[test]
+    fn urgencia_ausente_o_rara_es_normal_y_no_pasa_de_critica() {
+        let con = |v: Value<'static>| HashMap::from([("urgency".to_string(), OwnedValue::try_from(v).unwrap())]);
+        assert_eq!(urgencia(&HashMap::new()), 1);
+        assert_eq!(urgencia(&con(Value::from("critical"))), 1);
+        assert_eq!(urgencia(&con(Value::from(0u8))), 0);
+        assert_eq!(urgencia(&con(Value::from(200u8))), 2);
+    }
+}

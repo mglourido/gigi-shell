@@ -226,6 +226,14 @@ pub fn protegido_cubre(ruta: &Path, protegidas: &[PathBuf]) -> bool {
     protegidas.iter().any(|p| dentro_de(ruta, p))
 }
 
+/// Las dos rutas bajo las que puede estar protegido un objetivo: donde está él (resueltos los
+/// enlaces de su carpeta) y adónde lleva. Las protegidas se guardan canónicas y los objetivos
+/// no lo son: con `~/.cache` o Descargas enlazados a otro disco, comparar el texto no casaba.
+fn resueltas(ruta: &Path) -> Vec<PathBuf> {
+    let aqui = ruta.parent().zip(ruta.file_name()).and_then(|(d, n)| Some(canonica(d)?.join(n)));
+    [aqui, canonica(ruta)].into_iter().flatten().collect()
+}
+
 /// Las tres reglas: el objetivo ES o está DENTRO de una protegida → fuera; no tiene nada que ver
 /// → se queda; CONTIENE una protegida → se desciende un nivel y se vuelve a filtrar, para borrar
 /// todo lo de alrededor menos lo protegido.
@@ -241,18 +249,18 @@ pub fn filtrar_protegidos(objetivos: Vec<PathBuf>, protegidas: &[PathBuf]) -> Ve
         }
         let mut siguiente = Vec::new();
         for ruta in pendientes {
-            if protegido_cubre(&ruta, protegidas) {
+            let formas = resueltas(&ruta);
+            if formas.iter().any(|f| protegido_cubre(f, protegidas)) {
                 continue;
             }
-            let contiene = protegidas.iter().any(|p| p.starts_with(&ruta));
-            let es_dir = fs::symlink_metadata(&ruta).map(|m| m.is_dir()).unwrap_or(false);
-            if contiene && es_dir {
+            if !formas.iter().any(|f| protegidas.iter().any(|p| p.starts_with(f))) {
+                salida.push(ruta);
+            } else if fs::symlink_metadata(&ruta).is_ok_and(|m| m.is_dir()) {
                 if let Ok(d) = fs::read_dir(&ruta) {
                     siguiente.extend(d.flatten().map(|e| e.path()));
                 }
-            } else {
-                salida.push(ruta);
             }
+            // Si no es una carpeta es un enlace que lleva hasta lo protegido: se queda.
         }
         pendientes = siguiente;
     }
@@ -287,6 +295,10 @@ fn vetadas(ent: &Entorno) -> Vec<PathBuf> {
         ent.cache.clone(),
         ent.datos.clone(),
     ]);
+    // Lo que se compara llega canónico: con `$HOME` o `~/.cache` enlazados, también las
+    // vetadas tienen que ir resueltas.
+    let reales: Vec<PathBuf> = v.iter().filter_map(|r| canonica(r)).collect();
+    v.extend(reales);
     v
 }
 
@@ -307,7 +319,7 @@ pub fn personalizada_valida(cruda: &str, ent: &Entorno, protegidas: &[PathBuf]) 
     if protegido_cubre(&real, protegidas) {
         return Err(format!("está en tus rutas protegidas: {mostrar}"));
     }
-    if ent.home.starts_with(&real) {
+    if ent.home.starts_with(&real) || canonica(&ent.home).is_some_and(|h| h.starts_with(&real)) {
         return Err(format!("contiene tu carpeta personal: {mostrar}"));
     }
     const SISTEMA: [&str; 12] =
@@ -485,6 +497,54 @@ mod tests {
         let mut r = filtrar_protegidos(entradas(&base), &prot);
         r.sort();
         assert_eq!(r, vec![base.join("bar"), base.join("foo/otro")]);
+    }
+
+    /// `~/.cache` en otro disco por un enlace: las protegidas se guardan canónicas y los
+    /// objetivos salen con la ruta del enlace. Comparadas como texto no casaban y se borraba
+    /// lo protegido.
+    #[test]
+    fn protegidas_con_la_carpeta_base_enlazada() {
+        let t = Temp::new();
+        t.fichero("disco/cache/app/perfil/x", 10);
+        t.fichero("disco/cache/app/otro", 10);
+        t.fichero("disco/cache/suelta/y", 10);
+        t.dir("casa");
+        std::os::unix::fs::symlink(t.p("disco/cache"), t.p("casa/.cache")).unwrap();
+        let cache = t.p("casa/.cache");
+        let prot = vec![protegida_valida(&cache.join("app/perfil").to_string_lossy()).unwrap()];
+        let mut r = filtrar_protegidos(entradas(&cache), &prot);
+        r.sort();
+        assert_eq!(r, vec![cache.join("app/otro"), cache.join("suelta")]);
+    }
+
+    /// Un enlace que lleva a lo protegido (o a algo que lo contiene) se deja.
+    #[test]
+    fn un_enlace_hacia_lo_protegido_no_se_toca() {
+        let t = Temp::new();
+        t.fichero("datos/perfil/x", 10);
+        t.dir("c");
+        std::os::unix::fs::symlink(t.p("datos"), t.p("c/a-todo")).unwrap();
+        std::os::unix::fs::symlink(t.p("datos/perfil/x"), t.p("c/a-dentro")).unwrap();
+        std::os::unix::fs::symlink("/nonexistent", t.p("c/roto")).unwrap();
+        let prot = vec![canonica(&t.p("datos/perfil")).unwrap()];
+        assert_eq!(filtrar_protegidos(entradas(&t.p("c")), &prot), vec![t.p("c/roto")]);
+    }
+
+    /// Las vetadas también se comparan resueltas: con `$HOME` o `~/.cache` enlazados, añadir
+    /// esas carpetas (o un antecesor de la personal) pasaba el filtro.
+    #[test]
+    fn vetadas_con_hogar_enlazado() {
+        let t = Temp::new();
+        t.dir("disco/usuarios/u/.ssh");
+        t.dir("disco/usuarios/u/basura");
+        t.dir("disco/cache");
+        std::os::unix::fs::symlink(t.p("disco/usuarios/u"), t.p("casa")).unwrap();
+        std::os::unix::fs::symlink(t.p("disco/cache"), t.p("disco/usuarios/u/.cache")).unwrap();
+        let ent = Entorno::de_prueba(&t.p("casa"));
+        for r in ["casa", "casa/.ssh", "casa/.cache", "disco/usuarios/u/.ssh", "disco/usuarios", "disco/cache"] {
+            assert!(personalizada_valida(&t.p(r).to_string_lossy(), &ent, &[]).is_err(), "{r}");
+        }
+        assert!(personalizada_valida(&t.p("casa/basura").to_string_lossy(), &ent, &[]).is_ok());
     }
 
     #[test]

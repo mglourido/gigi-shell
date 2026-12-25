@@ -31,3 +31,6 @@ Cómo se compila, y qué necesita un crate nuevo, en [`bin/CLAUDE.md`](../bin/CL
 - Las reglas de kernel de eventd se probaron con líneas sintéticas (`--stdin` y `cargo test`) y las de
   sistema, además, en vivo con `logger -t sudo …`. Un evento real de kernel (OOM, E/S) solo se verá
   cuando ocurra.
+
+Todo `notify-send` con nombres de archivo lleva `--` antes del título (`textos()` en `notif.rs`): un nombre que empiece
+por `-` se leía como opción y no salía el aviso.

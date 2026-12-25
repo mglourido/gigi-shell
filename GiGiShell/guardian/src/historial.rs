@@ -72,8 +72,10 @@ impl Historial {
             Err(e) => return Err(e),
         };
         let mut v = Vec::new();
-        for linea in BufReader::new(f).lines() {
-            if let Ok(e) = serde_json::from_str::<Entrada>(&linea?) {
+        // Por bytes y no `lines()`: una línea cortada a mitad de un carácter no
+        // es UTF-8, y con `lines()` era un error que se llevaba todo el fichero.
+        for linea in BufReader::new(f).split(b'\n') {
+            if let Ok(e) = serde_json::from_slice::<Entrada>(&linea?) {
                 v.push(e);
             }
         }
@@ -193,6 +195,24 @@ mod tests {
         assert_eq!(h.leer("/a", 10).unwrap().len(), 1);
         assert_eq!(h.leer("/a", 10).unwrap()[0].fecha, 30);
         assert_eq!(h.leer("/b", 10).unwrap()[0].fecha, 50);
+    }
+
+    /// Disco lleno o apagón a media escritura: la línea puede quedar cortada a
+    /// mitad de un carácter, y lo que se añada después se pega a ella.
+    #[test]
+    fn una_linea_cortada_a_mitad_de_caracter_no_tumba_el_historial() {
+        let dir = tempfile::tempdir().unwrap();
+        let ruta = dir.path().join("historial.jsonl");
+        let h = Historial::new(ruta.clone());
+        h.anadir(&entrada(10, "/a", Resultado::Denegado)).unwrap();
+        let mut f = fs::OpenOptions::new().append(true).open(&ruta).unwrap();
+        f.write_all(b"{\"fecha\":20,\"ruta\":\"/contrase\xc3").unwrap();
+        h.anadir(&entrada(30, "/a", Resultado::Denegado)).unwrap(); // se pega a la rota
+        h.anadir(&entrada(40, "/a", Resultado::Denegado)).unwrap();
+
+        let fechas: Vec<u64> = h.leer("/a", 10).unwrap().iter().map(|e| e.fecha).collect();
+        assert_eq!(fechas, vec![40, 10]);
+        assert_eq!(h.contar_denegados_desde(0).unwrap(), 2);
     }
 
     #[test]

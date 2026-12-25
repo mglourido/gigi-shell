@@ -7,3 +7,6 @@ Almacenamiento. Lo llaman desde `~/.local/bin` AGS (`ags/servicios/disco/analisi
 y `modulos/ajustes/disco/RutasPersonalizadas.tsx`) y `hypr/scripts/limpieza-arranque.sh`.
 Análisis y limpieza salen del MISMO planificador
 —ver `docs/hyprland-modulos/almacenamiento/README.md` antes de tocarlo—).
+
+Protegidas y vetadas se comparan con la ruta **resuelta** (`~/.cache` o Descargas pueden ser enlaces). La limpieza de
+AUR no borra nada si la base de paquetes sale vacía: todo parecería desinstalado.

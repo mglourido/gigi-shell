@@ -128,8 +128,8 @@ pub fn notificar_ext(
     if id.is_some() {
         cmd.arg("-p");
     }
-    cmd.args(["-u", urgencia, titulo, cuerpo, "-t", &tmo_ms.to_string()])
-        .stdin(Stdio::null())
+    textos(&mut cmd, urgencia, tmo_ms, titulo, cuerpo);
+    cmd.stdin(Stdio::null())
         .stdout(if id.is_some() { Stdio::piped() } else { Stdio::null() });
     // Se recoge en un hilo aparte para no dejar zombis y no bloquear el bucle del
     // journal si el demonio de notificaciones tarda en contestar.
@@ -144,6 +144,13 @@ pub fn notificar_ext(
         }),
         Err(e) => log(&format!("notify-send: {e}")),
     }
+}
+
+/// Final de la línea de `notify-send`. El «--» no es adorno: los cuerpos empiezan por
+/// nombres de archivo y, con un «-» delante, notify-send los toma por una opción y no sale
+/// nada, tampoco el aviso de malware.
+fn textos(cmd: &mut Command, urgencia: &str, tmo_ms: i64, titulo: &str, cuerpo: &str) {
+    cmd.args(["-u", urgencia, "-t", &tmo_ms.to_string(), "--", titulo, cuerpo]);
 }
 
 /// Aviso con UN botón (`notify-send --wait -A`), como los de las descargas y el de
@@ -171,11 +178,11 @@ pub fn aviso_con_boton(
     if id_valido(evento) {
         cmd.arg("-h").arg(format!("string:x-gigishell-event:{evento}"));
     }
-    cmd.args(["-a", seudonimo(evento), "--wait", "-t", &tmo_ms.to_string()])
+    cmd.args(["-a", seudonimo(evento), "--wait"])
         .arg("-A")
-        .arg(format!("{accion}={etiqueta}"))
-        .args(["-u", urgencia, titulo, cuerpo])
-        .stdin(Stdio::null())
+        .arg(format!("{accion}={etiqueta}"));
+    textos(&mut cmd, urgencia, tmo_ms, titulo, cuerpo);
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::piped());
     let Ok(mut hijo) = cmd.spawn() else { return false };
     let inicio = Instant::now();
@@ -399,6 +406,18 @@ mod tests {
             prefijo: "Intento fallido de sudo",
             sufijo: "",
         }
+    }
+
+    #[test]
+    fn textos_que_empiezan_por_guion_no_son_opciones() {
+        // Los cuerpos empiezan por el nombre del archivo: sin «--», un «-x.exe» infectado
+        // hacía fallar a notify-send y el aviso de malware no salía.
+        let mut cmd = Command::new("notify-send");
+        textos(&mut cmd, "critical", 0, "-titulo", "--help → Eicar");
+        let args: Vec<&str> = cmd.get_args().filter_map(|a| a.to_str()).collect();
+        let corte = args.iter().position(|a| *a == "--").expect("falta --");
+        assert_eq!(&args[corte + 1..], ["-titulo", "--help → Eicar"]);
+        assert_eq!(&args[..corte], ["-u", "critical", "-t", "0"]);
     }
 
     #[test]

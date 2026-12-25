@@ -96,10 +96,24 @@ fn leer_vcp(bus: u32) -> Option<(f64, f64)> {
     parsear_vcp(&salida("timeout", &[TECHO_DDC, "ddcutil", "--bus", &b, "getvcp", VCP, "--terse"])?)
 }
 
+/// Bus del primer monitor útil de `ddcutil detect --terse`. Cada bloque empieza en una línea
+/// sin sangría; los «Invalid display» y «Phantom display» también traen bus y no sirven
+/// (espejo de `detectDdc()` en `brightness.ts`).
+fn parsear_detect(s: &str) -> Option<u32> {
+    let mut vale = true;
+    for linea in s.lines() {
+        if linea.starts_with(|c: char| !c.is_whitespace()) {
+            vale = !(linea.starts_with("Invalid ") || linea.starts_with("Phantom "));
+        }
+        if let Some((_, resto)) = linea.split_once("/dev/i2c-").filter(|_| vale) {
+            return resto.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok();
+        }
+    }
+    None
+}
+
 fn detectar_bus() -> Option<u32> {
-    let s = salida("timeout", &[TECHO_DDC, "ddcutil", "detect", "--terse"])?;
-    let i = s.find("/dev/i2c-")? + "/dev/i2c-".len();
-    s[i..].chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok()
+    parsear_detect(&salida("timeout", &[TECHO_DDC, "ddcutil", "detect", "--terse"])?)
 }
 
 fn estado_ddc() -> Option<Ddc> {
@@ -188,6 +202,17 @@ mod tests {
     fn entradas_fuera_de_rango_se_recortan() {
         assert_eq!(paso(7.0, 0.0), 1.0);
         assert_eq!(paso(-3.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn detect_salta_los_bloques_que_no_sirven() {
+        let mudo = "Invalid display\n   I2C bus:          /dev/i2c-3\n   Monitor:          BBB:Otro:0\n";
+        let fantasma = "Phantom display\n   I2C bus:          /dev/i2c-5\n";
+        let bueno = "Display 1\n   I2C bus:          /dev/i2c-7\n   Monitor:          AAA:Panel:0\n";
+        assert_eq!(parsear_detect(&format!("{mudo}\n{fantasma}\n{bueno}")), Some(7));
+        assert_eq!(parsear_detect(&format!("{bueno}\n{mudo}")), Some(7));
+        assert_eq!(parsear_detect(&format!("{mudo}\n{fantasma}")), None);
+        assert_eq!(parsear_detect("No monitor detected\n"), None);
     }
 
     #[test]

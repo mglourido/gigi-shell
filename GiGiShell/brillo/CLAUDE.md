@@ -31,3 +31,6 @@ un AGS congelado, `unknown request` o `error:` salen con código 0 y el `||` no 
   al descongelarse, AGS atiende la petición que ya estaba en su socket (mismo límite que
   documenta `pedir-ags.sh`).
 - Instalar: `brillo/instalar.sh` (pasa los tests). Sin binario y sin AGS, la tecla no hace nada (`bin/preflight.sh --installed` lo marca como fallo).
+
+`parsear_detect` es espejo del filtro de `detectDdc()` en `brightness.ts`: los bloques «Invalid» y «Phantom display»
+también traen bus y no sirven.

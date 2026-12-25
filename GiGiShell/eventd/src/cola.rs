@@ -509,20 +509,29 @@ impl Control for ControlForzado {
 }
 
 /// Ficheros de una ruta, en orden: así Ajustes sabe que los anteriores al actual ya están.
-/// No sigue enlaces, como `clamscan -r`.
-fn ficheros_de(raiz: &Path) -> Vec<(PathBuf, u64)> {
-    let mut v = vec![];
+/// No sigue enlaces, como `clamscan -r`. El segundo vector es lo que no se pudo abrir (una
+/// carpeta sin permiso): no está revisado, y callarlo daría «sin amenazas» sin haber mirado.
+fn ficheros_de(raiz: &Path) -> (Vec<(PathBuf, u64)>, Vec<PathBuf>) {
+    let (mut v, mut ilegibles) = (vec![], vec![]);
     let mut pila = vec![raiz.to_path_buf()];
     while let Some(p) = pila.pop() {
-        let Ok(m) = fs::symlink_metadata(&p) else { continue };
-        if m.is_dir() {
-            pila.extend(fs::read_dir(&p).into_iter().flatten().flatten().map(|e| e.path()));
-        } else if m.is_file() {
-            v.push((p, m.size()));
+        let visto = fs::symlink_metadata(&p).and_then(|m| {
+            if m.is_dir() {
+                for e in fs::read_dir(&p)? {
+                    pila.push(e?.path());
+                }
+            } else if m.is_file() {
+                v.push((p.clone(), m.size()));
+            }
+            Ok(())
+        });
+        // Lo borrado o movido entre medias ya no hay que revisarlo.
+        if visto.is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound) {
+            ilegibles.push(p);
         }
     }
     v.sort();
-    v
+    (v, ilegibles)
 }
 
 fn correr_forzados(salida: Salida) {
@@ -549,7 +558,7 @@ fn forzar(salida: Salida, id: u64, ruta: &Path) {
     let nombre = ruta.file_name().unwrap_or(ruta.as_os_str()).to_string_lossy().into_owned();
     let ctrl = ControlForzado { id, terminados: Default::default() };
     let es_carpeta = ruta.is_dir();
-    let mut resto = ficheros_de(ruta);
+    let (mut resto, ilegibles) = ficheros_de(ruta);
     {
         let mut e = estado();
         let suma = |d: &Datos| resto.iter().map(|(f, t)| d.estimar(f, *t)).sum::<Option<f64>>();
@@ -565,7 +574,7 @@ fn forzar(salida: Salida, id: u64, ruta: &Path) {
     }
     notificar(salida, "analisis.analizando", "low", "Analizando…", &format!("{nombre} — puede tardar en archivos grandes."), 6000);
 
-    let (mut amenazas, mut ignoradas, mut inciertos, mut fallidos) = (vec![], 0, vec![], vec![]);
+    let (mut amenazas, mut ignoradas, mut inciertos, mut fallidos) = (vec![], 0, vec![], ilegibles);
     let (mut por_vt, mut por_clamav) = (0, 0);
     let mut en_pausa = false;
     while !resto.is_empty() && !ctrl.cancelado(ruta) {
@@ -828,6 +837,29 @@ mod tests {
         assert_eq!(m("/home/u/Descargas/juego/bin/a.exe", Some("/home/u/Descargas")), Some(p("/home/u/Descargas/juego")));
         assert_eq!(m("/home/u/Descargas/a.exe", Some("/home/u/Descargas")), None);
         assert_eq!(m("/x/a.exe", None), None);
+    }
+
+    #[test]
+    fn lo_que_no_se_puede_abrir_no_pasa_por_limpio() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("eventd-cola-ficheros-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(d.join("cerrada")).unwrap();
+        fs::write(d.join("b.txt"), "bb").unwrap();
+        fs::write(d.join("cerrada/virus.exe"), "x").unwrap();
+        std::os::unix::fs::symlink("/", d.join("enlace")).unwrap();
+        let modo = |m| fs::set_permissions(d.join("cerrada"), fs::Permissions::from_mode(m)).unwrap();
+        modo(0o000);
+        let como_root = fs::read_dir(d.join("cerrada")).is_ok();
+        let (ficheros, ilegibles) = ficheros_de(&d);
+        modo(0o700);
+        if !como_root {
+            assert_eq!(ficheros, vec![(d.join("b.txt"), 2)], "el enlace no se sigue");
+            assert_eq!(ilegibles, vec![d.join("cerrada")]);
+        }
+        // Algo que desaparece a mitad no es un fallo.
+        assert!(ficheros_de(&d.join("no-existe")).1.is_empty());
+        fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

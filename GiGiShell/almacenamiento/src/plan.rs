@@ -326,6 +326,12 @@ fn plan_aur(ctx: &Contexto, p: &mut Plan, ocupa: bool) -> Option<()> {
         return None;
     }
     let paquetes = ctx.paquetes();
+    if paquetes.is_empty() {
+        // Todos los clones parecerían de algo ya desinstalado (misma guarda que la de pacman).
+        p.omitida = Some("No se pudo leer la base de datos de paquetes.".into());
+        p.ocupa = medir_ocupa(ctx, &dirs, ocupa);
+        return Some(());
+    }
     let mut por_base: HashMap<&str, Vec<&Paquete>> = HashMap::new();
     for pk in paquetes {
         por_base.entry(pk.base.as_str()).or_default().push(pk);
@@ -556,6 +562,62 @@ mod tests {
         let p = planificar("descargas", &c, false).unwrap();
         assert!(p.objetivos.is_empty());
         assert!(p.omitida.is_some());
+    }
+
+    /// El criterio de la caché del AUR, que es un borrado sin vuelta atrás.
+    #[test]
+    fn aur_conserva_la_receta_y_la_version_instalada() {
+        let t = Temp::new();
+        for f in ["PKGBUILD", "parche/a.patch", "app-1.0-1-x86_64.pkg.tar.zst", "app-2.0-1-x86_64.pkg.tar.zst", "app-2.0.tar.gz", "src/x", "pkg/y"] {
+            t.fichero(&format!(".cache/yay/app/{f}"), 10);
+        }
+        t.fichero(".cache/yay/borrada/PKGBUILD", 10);
+        t.fichero(".cache/paru/clone/singit/singit-2.0-1-x86_64.pkg.tar.zst", 10);
+        t.fichero(".cache/paru/clone/singit/singit-1.0-1-x86_64.pkg.tar.zst", 10);
+        t.fichero(".cache/paru/clone/singit/PKGBUILD", 10);
+        t.fichero(".cache/yay/vcs.json", 10);
+        let git = |args: &[&str]| {
+            assert!(Command::new("git")
+                .arg("-C")
+                .arg(t.p(".cache/yay/app"))
+                .args(args)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_SYSTEM", "/dev/null")
+                .status()
+                .unwrap()
+                .success());
+        };
+        git(&["init", "-q"]);
+        git(&["add", "PKGBUILD", "parche/a.patch"]);
+
+        let c = ctx(&t, serde_json::json!({}));
+        let pk = |nombre: &str| Paquete { nombre: nombre.into(), base: nombre.into(), version: "2.0-1".into(), arch: "x86_64".into(), ..Default::default() };
+        c.paquetes.set(vec![pk("app"), pk("singit")]).unwrap();
+        let p = planificar("cacheAur", &c, false).unwrap();
+        let base = t.p(".cache");
+        let mut obj: Vec<String> = p.objetivos.iter().map(|o| o.ruta.strip_prefix(&base).unwrap().to_string_lossy().into_owned()).collect();
+        obj.sort();
+        assert_eq!(obj, [
+            // Sin git no se sabe qué es receta: solo paquetes viejos.
+            "paru/clone/singit/singit-1.0-1-x86_64.pkg.tar.zst",
+            "yay/app/app-1.0-1-x86_64.pkg.tar.zst",
+            "yay/app/app-2.0.tar.gz",
+            "yay/app/pkg",
+            "yay/app/src",
+            "yay/borrada",
+        ]);
+    }
+
+    #[test]
+    fn aur_sin_base_de_paquetes_no_borra_nada() {
+        let t = Temp::new();
+        t.fichero(".cache/yay/app/app-2.0-1-x86_64.pkg.tar.zst", 10);
+        let c = ctx(&t, serde_json::json!({}));
+        c.paquetes.set(vec![]).unwrap();
+        let p = planificar("cacheAur", &c, false).unwrap();
+        assert!(p.objetivos.is_empty(), "todo parecería desinstalado: {:?}", p.objetivos);
+        assert!(p.omitida.is_some());
+        assert_eq!(p.liberable, None);
     }
 
     #[test]

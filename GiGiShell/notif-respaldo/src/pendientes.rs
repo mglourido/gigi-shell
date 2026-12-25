@@ -225,6 +225,21 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// El contrato con `pendientes.ts`: un campo que cambie de nombre aquí no da
+    /// ningún error, las notificaciones llegan al panel vacías o no llegan.
+    #[test]
+    fn el_fichero_tiene_los_campos_que_lee_ags() {
+        let dir = dir_prueba("contrato");
+        let ruta = dir.join("notif-pendientes.json");
+        escribir(&ruta, &[entrada(1, "hola").a_json()]).unwrap();
+        let raiz: Value = serde_json::from_slice(&fs::read(&ruta).unwrap()).unwrap();
+        assert_eq!(raiz["version"], 1);
+        let mut campos: Vec<&str> = raiz["notificaciones"][0].as_object().unwrap().keys().map(String::as_str).collect();
+        campos.sort_unstable();
+        assert_eq!(campos, ["app", "cuerpo", "expira", "hints", "hora", "icono", "id", "titulo", "urgencia"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn un_fichero_corrupto_se_aparta() {
         let dir = dir_prueba("corrupto");

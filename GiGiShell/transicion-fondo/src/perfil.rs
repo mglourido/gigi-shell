@@ -96,6 +96,31 @@ mod tests {
         assert_eq!(fnv1a(b"a"), 0xaf63dc4c8601ec8c);
     }
 
+    /// El contrato con `perfil.py`: si las dos claves dejan de casar no hay ningún error, los
+    /// fondos preparados salen con «contagio» para siempre.
+    #[test]
+    fn la_clave_es_la_misma_que_la_de_perfil_py() {
+        let dir = std::env::temp_dir().join(format!("transicion-clave-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let real = dir.join("añil y mar.png");
+        std::fs::write(&real, b"datos").unwrap();
+        let enlace = dir.join("enlace.png");
+        let _ = std::fs::remove_file(&enlace);
+        std::os::unix::fs::symlink(&real, &enlace).unwrap();
+
+        let py = std::process::Command::new("python3")
+            .args(["-I", "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import perfil; print(perfil.clave(sys.argv[2]))"])
+            .arg(env!("CARGO_MANIFEST_DIR"))
+            .arg(&enlace)
+            .output()
+            .expect("python3 hace falta: es quien prepara los mapas");
+        let rust = clave(&enlace);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert!(py.status.success(), "{}", String::from_utf8_lossy(&py.stderr));
+        assert_eq!(rust.as_deref(), Some(String::from_utf8_lossy(&py.stdout).trim()));
+    }
+
     #[test]
     fn lista_de_exclusion() {
         let l = "# comentario\n  /w/gojo.png \n\n/w/x/sekiro.jpg\n";

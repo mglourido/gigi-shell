@@ -58,6 +58,19 @@ mod tests {
         }
     }
 
+    /// Contra el sistema real: el daemon traduce cada ruta a un inodo sin seguir
+    /// el enlace final (`O_NOFOLLOW`), y el inodo de un enlace nunca se ejecuta.
+    /// Si un paquete convierte una de estas rutas en enlace, la categoría deja
+    /// de aplicarse sin ningún error; lo que no esté instalado no cuenta.
+    #[test]
+    fn las_rutas_instaladas_no_son_enlaces() {
+        for r in Categorias::desde_json(DEL_REPO).unwrap().mapa().values().flatten() {
+            if let Ok(m) = fs::symlink_metadata(r) {
+                assert!(!m.file_type().is_symlink(), "{r} es un enlace: poner su destino");
+            }
+        }
+    }
+
     #[test]
     fn json_corrupto_es_error() {
         assert!(Categorias::desde_json("[1,2]").is_err());
