@@ -115,7 +115,9 @@ export function normalizeRules(raw: unknown): NightRule[] {
   if (!Array.isArray(raw)) return []
   const hm = (v: unknown): string | null => {
     const s = String(v ?? "")
-    return /^\d{1,2}:\d{2}$/.test(s) ? s.padStart(5, "0") : null
+    if (!/^\d{1,2}:\d{2}$/.test(s)) return null
+    // Pasada «24:00», el `hace` de `ultimoDisparo` salía negativo y la regla se reaplicaba cada minuto.
+    return parseHM(s) <= 1440 && Number(s.slice(-2)) < 60 ? s.padStart(5, "0") : null
   }
   // En el formato VIEJO un 0 no era "apagar durante la franja" sino un terminador de la
   // cadena de puntos de cambio, y ahí sigue significando "no programes nada aquí" (la

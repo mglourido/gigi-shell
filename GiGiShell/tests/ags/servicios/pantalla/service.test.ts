@@ -1,0 +1,316 @@
+// El planificador de luz nocturna y brillo (service.ts). Lo que deja el equipo mal: reimponer el
+// horario sobre lo que el usuario cambió, no devolver lo de antes al acabar una franja (también tras
+// apagar el PC), o dejar `hyprsunset` en un estado distinto del que enseña el shell.
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import {
+  consolaAislada, createComputed, createState, ejecutados, execAsync, ficheros, GLib, simular, sistema, turno, vencer,
+} from "../energia/_falsos.ts"
+
+// Estado externo al módulo: se puede vaciar de oyentes para que una instancia anterior no reaccione.
+function estado<T>(inicial: T) {
+  let valor = inicial
+  const oyentes = new Set<() => void>()
+  const leer: any = () => valor
+  leer.get = () => valor
+  leer.subscribe = (fn: () => void) => { oyentes.add(fn); return () => oyentes.delete(fn) }
+  return {
+    leer,
+    poner: (v: T) => { if (Object.is(v, valor)) return; valor = v; for (const fn of [...oyentes]) fn() },
+    reiniciar: (v: T) => { oyentes.clear(); valor = v },
+  }
+}
+
+const brillo = estado(0.5), soportado = estado(true), atenuacion = estado(1)
+const luz = estado(false), temp = estado(4500)
+const juegos = estado(false), ventanas = estado(0), tic = estado(0)
+const appsQuePausan = estado<string[]>([]), pausaJuegos = estado(true)
+const escrituras: number[] = []
+
+// Reloj falso: hora de pared + desfase UTC en minutos (para el cambio de hora).
+let reloj = { dia: 20000, h: 12, m: 0, desfase: 60 }
+const fecha = () => {
+  const { dia, h, m, desfase } = reloj
+  return {
+    get_hour: () => h, get_minute: () => m,
+    to_unix: () => (dia * 1440 + h * 60 + m - desfase) * 60,
+    get_utc_offset: () => desfase * 60 * 1e6,
+  }
+}
+let uuid = 0
+
+simular({
+  "ags": { createState, createComputed },
+  "ags/process": { execAsync },
+  "gi://GLib": { default: {
+    ...GLib,
+    PRIORITY_DEFAULT_IDLE: 200,
+    DateTime: { new_now_local: fecha },
+    idle_add: (p: number, fn: () => unknown) => GLib.timeout_add(p, 0, fn),
+    uuid_string_random: () => `id-${uuid++}`,
+  } },
+  "gi://AstalHyprland": { default: { get_default: () => ({ get_clients: () => clientes }) } },
+  "./brightness": {
+    applyBrightness: (v: number) => { escrituras.push(v); brillo.poner(v) },
+    brightnessSupported: soportado.leer,
+    softwareDim: atenuacion.leer,
+  },
+  "../../estado/shell": {
+    brightness: brillo.leer,
+    nightLightActive: luz.leer, setNightLightActive: luz.poner,
+    nightLightTemp: temp.leer, setNightLightTemp: temp.poner,
+  },
+  "../juegos/registro": { hayJuegosAbiertos: juegos.leer, revisionVentanas: ventanas.leer },
+  "../sistema/reloj": { ticReloj: tic.leer },
+  "../../modulos/ajustes/preferences": {
+    pausaLuzNocturnaApps: appsQuePausan.leer, pausaLuzNocturnaJuegos: pausaJuegos.leer,
+  },
+})
+
+let clientes: { class: string }[] = []
+const DISPLAY = "/falso/config/gigishell/display.json"
+const disco = () => JSON.parse(ficheros.get(DISPLAY)!)
+let instancia = 0
+
+type Opciones = {
+  disco?: Record<string, unknown> | string
+  hora?: [number, number]
+  brilloHardware?: number
+  soportado?: boolean
+}
+
+/** Arranque de AGS: instancia nueva del servicio sobre lo que haya en disco. */
+async function arrancar(o: Opciones = {}) {
+  vencer()
+  if (typeof o.disco === "string") ficheros.set(DISPLAY, o.disco)
+  else if (o.disco) ficheros.set(DISPLAY, JSON.stringify(o.disco))
+  for (const e of [luz, juegos, ventanas, tic]) e.reiniciar(e === ventanas || e === tic ? 0 : false)
+  temp.reiniciar(4500); appsQuePausan.reiniciar([]); pausaJuegos.reiniciar(true)
+  brillo.reiniciar(o.brilloHardware ?? 0.5); soportado.reiniciar(o.soportado ?? true); atenuacion.reiniciar(1)
+  clientes = []
+  const [h, m] = o.hora ?? [12, 0]
+  reloj = { dia: reloj.dia + 1, h, m, desfase: 60 }
+  escrituras.length = 0
+  ejecutados.length = 0
+  sistema.responder = () => ""
+  const s = await import(`../../../../ags/servicios/pantalla/service.ts?${instancia++}`)
+  s.initDisplayService()
+  return s
+}
+
+/** Pasa al minuto indicado (del día siguiente si ya quedó atrás) y da el tic. */
+function ir(h: number, m = 0) {
+  const siguiente = h * 60 + m <= reloj.h * 60 + reloj.m ? 1 : 0
+  reloj = { ...reloj, dia: reloj.dia + siguiente, h, m }
+  tic.poner(tic.leer.get() + 1)
+}
+
+const hyprsunset = () => ejecutados.map((a) => a.join(" ")).filter((o) => o.includes("hyprsunset"))
+const global = (nightRules: unknown[], extra: Record<string, unknown> = {}) =>
+  ({ global: { nightRulesEnabled: true, nightRules, ...extra } })
+const noche = { start: "22:00", end: "07:00", temp: 3000, brightness: 30 }
+
+test("sin display.json o con él corrupto arranca con valores seguros y sin escribir al hardware", async () => {
+  for (const contenido of [undefined, "{roto", "null"]) {
+    ficheros.clear()
+    const s = await arrancar({ disco: contenido })
+    assert.equal(s.nightRulesEnabled.get(), false)
+    assert.deepEqual(s.nightRules.get(), [])
+    assert.equal(luz.leer.get(), false)
+    assert.deepEqual(escrituras, [])
+  }
+})
+
+test("al arrancar mata un hyprsunset heredado si la luz está apagada", async () => {
+  await arrancar({ disco: {} })
+  assert.deepEqual(hyprsunset(), ["pkill -HUP -x hyprsunset"])
+})
+
+test("una franja aplica al empezar y al acabar devuelve lo de antes", async () => {
+  await arrancar({ disco: { ...global([noche]), brightness: 0.8 }, hora: [21, 0], brilloHardware: 0.8 })
+  assert.equal(luz.leer.get(), false)
+  ir(22, 0)
+  assert.deepEqual([luz.leer.get(), temp.leer.get(), brillo.leer.get()], [true, 3000, 0.3])
+  assert.match(hyprsunset().at(-1)!, /hyprsunset -t 3000 -g 100/)
+  ir(7, 0)
+  assert.deepEqual([luz.leer.get(), temp.leer.get(), brillo.leer.get()], [false, 4500, 0.8])
+})
+
+test("lo que el usuario cambia dentro de la franja no se reimpone ni se deshace al acabar", async () => {
+  const s = await arrancar({ disco: { ...global([noche]), brightness: 0.8 }, hora: [22, 30], brilloHardware: 0.8 })
+  s.setNightLightManual(false)
+  brillo.poner(0.6)
+  ir(22, 31)
+  assert.deepEqual([luz.leer.get(), brillo.leer.get()], [false, 0.6])
+  ir(7, 0)
+  assert.deepEqual([luz.leer.get(), brillo.leer.get()], [false, 0.6])
+})
+
+test("el fin de una franja cruza un apagado: se restaura desde el apunte, no desde el hardware", async () => {
+  await arrancar({ disco: { ...global([noche]), brightness: 0.8 }, hora: [23, 0], brilloHardware: 0.8 })
+  vencer()
+  const guardado = disco()
+  assert.equal(guardado.franjasPendientes["22:00-07:00"].brightness.antes, 0.8)
+  // El PC se apaga dentro de la franja: el monitor conserva el 30 %.
+  await arrancar({ disco: guardado, hora: [9, 0], brilloHardware: 0.3 })
+  assert.equal(brillo.leer.get(), 0.8)
+  assert.equal(luz.leer.get(), false)
+  vencer()
+  assert.deepEqual(disco().franjasPendientes, {})
+})
+
+test("reiniciar dentro de una franja conserva el «antes» original", async () => {
+  await arrancar({ disco: { ...global([noche]), brightness: 0.8 }, hora: [23, 0], brilloHardware: 0.8 })
+  vencer()
+  await arrancar({ disco: disco(), hora: [23, 30], brilloHardware: 0.3 })
+  ir(7, 0)
+  assert.equal(brillo.leer.get(), 0.8)
+})
+
+test("sin backend de brillo se espera: ni se pierde el disparo ni el apunte", async () => {
+  await arrancar({ disco: { ...global([noche]), brightness: 0.8 }, hora: [23, 0], soportado: false })
+  assert.deepEqual(escrituras, [])
+  soportado.poner(true)
+  assert.equal(brillo.leer.get(), 0.3)
+})
+
+test("el brillo atenuado por software se restaura al arrancar", async () => {
+  await arrancar({ disco: { brightness: 0.2 }, brilloHardware: 0.35 })
+  assert.deepEqual(escrituras, [0.2])
+})
+
+test("apagar el horario o borrar la franja en curso la salda", async () => {
+  const s = await arrancar({ disco: { ...global([noche]), brightness: 0.8 }, hora: [23, 0], brilloHardware: 0.8 })
+  s.setNightRulesEnabled(false)
+  assert.deepEqual([luz.leer.get(), brillo.leer.get()], [false, 0.8])
+  s.setNightRulesEnabled(true)
+  assert.deepEqual([luz.leer.get(), brillo.leer.get()], [true, 0.3])
+  s.setNightRulesAndSave([])
+  assert.deepEqual([luz.leer.get(), brillo.leer.get()], [false, 0.8])
+})
+
+test("una regla de la hora que salta el cambio de hora se aplica igual", async () => {
+  await arrancar({ disco: global([{ start: "02:30", end: null, temp: 2500 }]), hora: [1, 59] })
+  luz.poner(false)
+  // 01:59 (UTC+1) → 03:00 (UTC+2): ha pasado un solo minuto.
+  reloj = { ...reloj, h: 3, m: 0, desfase: 120 }
+  tic.poner(tic.leer.get() + 1)
+  assert.deepEqual([luz.leer.get(), temp.leer.get()], [true, 2500])
+})
+
+test("un modo suspende el horario y al quitarlo vuelve lo de antes más lo que marque la hora", async () => {
+  const modos = [{ id: "cine", nombre: "Cine", temp: 2000, brightness: 20 }]
+  const s = await arrancar({ disco: { ...global([noche], { modos }), brightness: 0.8 }, hora: [12, 0], brilloHardware: 0.8 })
+  s.alternarModo("cine")
+  assert.deepEqual([luz.leer.get(), temp.leer.get(), brillo.leer.get()], [true, 2000, 0.2])
+  ir(22, 0)
+  assert.deepEqual([temp.leer.get(), brillo.leer.get()], [2000, 0.2])
+  escrituras.length = 0
+  s.alternarModo("cine")
+  assert.deepEqual([luz.leer.get(), temp.leer.get()], [true, 3000])
+  assert.deepEqual(escrituras, [0.3], "desactivar escribe el brillo una sola vez")
+  ir(7, 0)
+  assert.deepEqual([luz.leer.get(), brillo.leer.get()], [false, 0.8])
+})
+
+test("el modo activo sobrevive al reinicio y uno borrado del JSON se olvida", async () => {
+  const modos = [{ id: "cine", nombre: "Cine", temp: 2000, brightness: null }]
+  const s = await arrancar({ disco: { global: { modos } } })
+  s.alternarModo("cine")
+  vencer()
+  const otro = await arrancar({ disco: disco() })
+  otro.alternarModo("cine")
+  assert.equal(luz.leer.get(), false)
+  const sin = await arrancar({ disco: { modoActivo: { id: "no-existe" }, global: { modos } } })
+  sin.alternarModo("cine")
+  assert.equal(temp.leer.get(), 2000)
+})
+
+test("un juego abierto retiene la luz y al cerrarlo vuelve sola", async () => {
+  const s = await arrancar({ disco: { nightLightActive: true, nightLightTemp: 3500 } })
+  assert.equal(s.nightOn.get(), true)
+  juegos.poner(true)
+  assert.deepEqual([s.nightOn.get(), s.luzPausadaPorJuego.get()], [false, true])
+  assert.equal(luz.leer.get(), true, "la pausa es un veto, no apaga el ajuste")
+  juegos.poner(false)
+  assert.equal(s.nightOn.get(), true)
+})
+
+test("tocar la luz a mano durante la partida levanta la pausa hasta cerrar el juego", async () => {
+  for (const tocar of [
+    (s: any) => s.toggleNightNow(),
+    (s: any) => { s.setManualTemp(2800); vencer() },
+  ]) {
+    const s = await arrancar({ disco: { nightLightActive: true, nightLightTemp: 3500 } })
+    juegos.poner(true)
+    tocar(s)
+    assert.equal(s.nightOn.get(), true)
+    juegos.poner(false); juegos.poner(true)
+    assert.equal(s.nightOn.get(), false, "la siguiente partida vuelve a pausar")
+  }
+})
+
+test("confirmar la misma temperatura no levanta la pausa", async () => {
+  const s = await arrancar({ disco: { nightLightActive: true, nightLightTemp: 3500 } })
+  juegos.poner(true)
+  s.setManualTemp(3500); vencer()
+  assert.equal(s.nightOn.get(), false)
+})
+
+test("una app de la lista manual también pausa, sin detector de juegos", async () => {
+  const s = await arrancar({ disco: { nightLightActive: true } })
+  clientes = [{ class: "emulador-ejemplo" }]
+  appsQuePausan.poner(["emulador"])
+  assert.equal(s.nightOn.get(), false)
+  clientes = []
+  ventanas.poner(1)
+  assert.equal(s.nightOn.get(), true)
+})
+
+test("al arrancar solo se reconfigura el monitor que difiere de su preferencia", async () => {
+  const pref = { mode: "2560x1440@144.00Hz", scale: 1, position: "0x0" }
+  const monitor = (name: string, refreshRate: number) => ({
+    name, description: `Marca ${name}`, width: 2560, height: 1440, refreshRate, scale: 1, x: 0, y: 0,
+    disabled: false, mirrorOf: "none", transform: 0,
+  })
+  await arrancar({ disco: { monitors: { "Marca DP-1": pref, "Marca DP-2": pref } } })
+  sistema.responder = (argv) => argv[1] === "monitors" ? JSON.stringify([monitor("DP-1", 144), monitor("DP-2", 60)]) : ""
+  vencer(); await turno()
+  const evals = ejecutados.filter((a) => a[1] === "eval").map((a) => a[2])
+  assert.equal(evals.length, 1)
+  assert.match(evals[0], /output = "DP-2".*mode = "2560x1440@144\.00"/)
+})
+
+test("cambiar la escala no olvida la profundidad de color guardada", async () => {
+  const s = await arrancar({ disco: { monitors: { "Marca X": { bitdepth: 10, cm: "wide" } } } })
+  s.applyPatch({ name: "DP-1", description: "Marca X", width: 1920, height: 1080, refreshRate: 60, scale: 1, x: 0, y: 0 }, { scale: 1.25 })
+  const orden = ejecutados.find((a) => a[1] === "eval")![2]
+  assert.match(orden, /scale = "1\.25", .*bitdepth = 10, cm = "wide"/)
+  assert.equal(disco().monitors["Marca X"].mode, "1920x1080@60.00Hz")
+})
+
+test("si modetest falla para una GPU no se pierden las capacidades de las demás", async (t) => {
+  const consola = consolaAislada([])
+  t.after(consola.borrar)
+  consola.falso("modetest", [
+    '[ "$2" = gpu-buena ] || exit 255',
+    'printf \'90\\t89\\tconnected\\tDP-1\\t600x340\\t1\\t89\\n\\t95 vrr_capable:\\n\\t\\tvalue: 1\\n\'',
+  ].join("\n"))
+  const s = await arrancar({ disco: {} })
+  const responder = (argv: string[]) => {
+    const orden = argv[2] ?? ""
+    if (orden.includes("device/driver")) return "gpu-buena\ngpu-muda\n"
+    if (orden.includes("modetest")) {
+      return execFileSync("/bin/bash", ["-c", orden], { env: { PATH: `${consola.casa}/bin` }, encoding: "utf8" })
+    }
+    return ""
+  }
+  sistema.responder = responder
+  // detectCaps corre dentro de initDisplayService: se repite sobre una instancia nueva.
+  soportado.reiniciar(true)
+  const otra = await import(`../../../../ags/servicios/pantalla/service.ts?caps`)
+  otra.initDisplayService()
+  for (let i = 0; i < 6; i++) await turno()
+  assert.deepEqual(otra.monitorCaps.get(), { "DP-1": { vrr: true, bitdepth10: false, hdr: false } })
+})

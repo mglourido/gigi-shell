@@ -62,16 +62,20 @@ function detectBacklight(): string | null {
 
 const BACKLIGHT_PATH = detectBacklight()
 
+/** Valor crudo por debajo del cual `brightnessctl` no baja (`-n`), ni pidiéndole 0 %. */
+const MINIMO_BACKLIGHT = 2
+
 /** Adopta una lectura del HARDWARE como valor del slider, o `null` si adoptarla mentiría.
- *  El hardware solo conoce su propio tramo: en la zona software está clavado en 0 porque
- *  lo pusimos nosotros, así que componer ese 0 devolvería el slider al suelo y desharía la
- *  atenuación en cada evento de udev. Un 0 con atenuación activa no es información nueva. */
-function adoptarLecturaHardware(hw: number): number | null {
-  if (hw <= 0 && softwareDim.get() < 1) return null
+ *  El hardware solo conoce su propio tramo: en la zona software está clavado en su mínimo porque
+ *  lo pusimos nosotros, así que componerlo devolvería el slider al suelo y desharía la
+ *  atenuación en cada evento de udev. El mínimo con atenuación activa no es información nueva.
+ *  `minimo` es ese mínimo en la misma escala que `hw`: en backlight no es 0, sino el de `-n`. */
+function adoptarLecturaHardware(hw: number, minimo: number): number | null {
+  if (hw <= minimo && softwareDim.get() < 1) return null
   return componerBrillo(hw)
 }
 
-function readBacklightRatio(): number | null {
+function readBacklight(): { ratio: number; minimo: number } | null {
   if (!BACKLIGHT_PATH) return null
   try {
     const [brightnessOk, brightnessBytes] = GLib.file_get_contents(`${BACKLIGHT_PATH}/brightness`)
@@ -80,7 +84,7 @@ function readBacklightRatio(): number | null {
     const current = Number(new TextDecoder().decode(brightnessBytes).trim())
     const maximum = Number(new TextDecoder().decode(maxBytes).trim())
     if (!Number.isFinite(current) || !Number.isFinite(maximum) || maximum <= 0) return null
-    return Math.max(0, Math.min(1, current / maximum))
+    return { ratio: Math.max(0, Math.min(1, current / maximum)), minimo: MINIMO_BACKLIGHT / maximum }
   } catch {
     return null
   }
@@ -101,9 +105,10 @@ function watchBacklight() {
       return Math.max(0, Math.min(1, raw / max))
     }
 
+    const minimo = MINIMO_BACKLIGHT / max
     const initial = read(dev)
     if (initial !== null) {
-      const v = adoptarLecturaHardware(initial)
+      const v = adoptarLecturaHardware(initial, minimo)
       if (v !== null) setBrightness(v)
     }
 
@@ -111,7 +116,7 @@ function watchBacklight() {
       if (action !== "change") return
       const raw = read(device)
       if (raw === null) return
-      const value = adoptarLecturaHardware(raw)
+      const value = adoptarLecturaHardware(raw, minimo)
       if (value !== null) setBrightness(value)
     })
   } catch (e) {
@@ -146,7 +151,9 @@ async function detectDdc(): Promise<void> {
     const detected = await ejecutar(["timeout", `${DDC_TIMEOUT_S}`, "ddcutil", "detect", "--terse"])
     // Primer display detectado. Limitación conocida: con varios monitores DDC solo se
     // controla este (el slider es uno solo, como en el camino backlight).
-    const bus = detected.match(/\/dev\/i2c-(\d+)/)
+    // Los bloques «Invalid/Phantom display» también traen su bus y no sirven: fuera.
+    const bus = detected.split(/^(?=\S)/m).filter((b) => !/^(Invalid|Phantom) /.test(b))
+      .join("").match(/\/dev\/i2c-(\d+)/)
     if (!bus) return
 
     // No basta con que el monitor conteste: hay que confirmar que soporta el VCP 10.
@@ -215,7 +222,7 @@ export function applyBrightness(ratio: number) {
   if (_backend === "backlight") {
     // `-c backlight` no es decorativo: sin dispositivos de esa clase, brightnessctl no
     // falla — cae al primer dispositivo `leds` y enciende el LED de scroll-lock.
-    ejecutar(["brightnessctl", "-c", "backlight", "-n2", "s", `${pct}%`]).catch(() => {})
+    ejecutar(["brightnessctl", "-c", "backlight", `-n${MINIMO_BACKLIGHT}`, "s", `${pct}%`]).catch(() => {})
   } else if (_backend === "ddc") {
     ddcWrite(pct)
   }
@@ -270,9 +277,9 @@ export function showBrightnessOSD(startup = false, releerHardware = true) {
   }
   if (releerHardware && _backend === "backlight") {
     // Cambio hecho fuera del shell: sysfs manda y udev puede tardar en avisar.
-    const current = readBacklightRatio()
+    const current = readBacklight()
     if (current !== null) {
-      const v = adoptarLecturaHardware(current)   // sysfs solo conoce el tramo hardware
+      const v = adoptarLecturaHardware(current.ratio, current.minimo)   // sysfs solo conoce el tramo hardware
       if (v !== null) setBrightness(v)
     }
   }

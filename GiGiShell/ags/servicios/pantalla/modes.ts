@@ -189,7 +189,7 @@ interface MonitorState {
   transform?: number
   bitdepth?: number
   currentFormat?: string   // 'XRGB2101010' = 10 bits; es lo único que informa Hyprland
-  cm?: string
+  colorManagementPreset?: string
 }
 
 // ¿El estado real difiere de la preferencia guardada? Se usa al arranque para
@@ -212,7 +212,9 @@ export function monitorNeedsUpdate(monitor: MonitorState, pref: MonitorPref): bo
   // preferencia de 10 bits parecía siempre sin cumplir y cada arranque de AGS repetía el modeset.
   const bitsReales = monitor.bitdepth ?? (/2101010/.test(monitor.currentFormat ?? "") ? 10 : 8)
   if (pref.bitdepth != null && bitsReales !== pref.bitdepth) return true
-  if (pref.cm != null && (monitor.cm ?? "auto") !== pref.cm) return true
+  // «auto» no se puede comparar: el compositor informa el modo en el que lo resolvió (srgb/wide).
+  const cmReal = monitor.colorManagementPreset
+  if (pref.cm && pref.cm !== "auto" && cmReal !== undefined && cmReal !== pref.cm) return true
   return false
 }
 

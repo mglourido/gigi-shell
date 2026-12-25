@@ -263,7 +263,8 @@ function detectCaps() {
     const drivers = drvOut.split("\n").map(s => s.trim()).filter(Boolean)
     if (drivers.length === 0) return
     // 2) modetest por driver (concatenado) → vrr + max bpc
-    const mtCmd = drivers.map(d => `modetest -M ${d} -c 2>/dev/null`).join("; ")
+    // `; true`: si falla el último driver, execAsync rechazaría y se perderían las GPU anteriores.
+    const mtCmd = drivers.map(d => `modetest -M ${d} -c 2>/dev/null`).join("; ") + "; true"
     execAsync(["bash", "-c", mtCmd]).then(mtOut => {
       const mt = parseModetestCaps(mtOut)
       // 3) EDID por conector → HDR
@@ -473,7 +474,7 @@ function baseTemp(): number | null {
 // usuario haga después se respeta hasta el siguiente disparo: el horario ya no se reimpone
 // cada minuto. Tres piezas:
 //
-// (1) `revisado`: minuto (epoch) hasta el que cada canal está repasado. El tick de 60 s
+// (1) `revisado`: minuto de PARED hasta el que cada canal está repasado. El tick de 60 s
 //     dispara el último disparo de cada canal solo si cayó DESPUÉS de esa marca, así que
 //     cada disparo actúa una vez, y una suspensión que se salte varios aplica solo el
 //     último. `null` = sin repasar: al iniciar sesión (y al editar el horario) se reaplica
@@ -497,7 +498,10 @@ const MARGEN_BRILLO = 0.015
 
 function ahora() {
   const d = GLib.DateTime.new_now_local()
-  return { hm: { h: d.get_hour(), m: d.get_minute() }, minuto: Math.floor(d.to_unix() / 60) }
+  // Minuto de pared, no epoch: al adelantar la hora, las reglas de la hora saltada quedaban
+  // por detrás de `revisado` y no disparaban ese día.
+  const pared = d.to_unix() + d.get_utc_offset() / 1e6
+  return { hm: { h: d.get_hour(), m: d.get_minute() }, minuto: Math.floor(pared / 60) }
 }
 function estadoLuz(): EstadoLuz { return { active: nightLightActive.get(), temp: nightLightTemp.get() } }
 function mismaLuz(a: EstadoLuz, b: EstadoLuz): boolean {
@@ -689,7 +693,9 @@ export function setNightLightManual(on: boolean) {
 // Temperatura manual (slider). Aplica en vivo con debounce si el manual manda.
 let tempDebounce: number | null = null
 export function setManualTemp(t: number) {
-  // Con la luz apagada solo se edita el valor para más tarde: no se enciende nada.
+  // Con la luz apagada solo se edita el valor para más tarde: no se enciende nada. Encendida,
+  // cambiarla a mano también levanta la pausa por juego (confirmar la misma cifra, no).
+  if (nightLightActive.get() && t !== nightLightTemp.get()) tocarLuzAMano()
   setNightLightTemp(t); saveDisplayConfig()
   if (tempDebounce !== null) GLib.source_remove(tempDebounce)
   tempDebounce = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => { applyNight(); tempDebounce = null; return GLib.SOURCE_REMOVE })

@@ -232,3 +232,9 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   escrito el brillo (`ags request brightness-osd`, el resumen del arranque). Del cambio real ya avisa
   el watcher de udev cuando ocurre de verdad. El slider de Quick Settings no pasaba por aquí (llama a
   `applyBrightness` a secas), que es por qué el panel funcionaba bien y solo fallaba el atajo.
+
+- **Lo que no es como parece** (cada uno fue un bug sin error visible, con test en `tests/ags/servicios/pantalla/`):
+  `brightnessctl -n2` deja el panel en 2 crudo, no en 0, así que con atenuación activa toda lectura menor o
+  igual es propia y no un cambio externo; `hyprctl monitors -j` no da `cm` sino `colorManagementPreset`, y en
+  `mirrorOf` da el ID del monitor, no su nombre; el planificador compara minutos de pared, no epoch, para no
+  saltarse las reglas de la hora que desaparece en el cambio de horario.

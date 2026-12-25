@@ -15,7 +15,7 @@ export function parseModetestCaps(text: string): Record<string, ConnCaps> {
   let prop: "vrr" | "bpc" | null = null
   for (const raw of text.split("\n")) {
     // Cabecera de conector: "508\t507\tconnected\teDP-1\t..."
-    const head = raw.match(/^\d+\s+\d+\s+(?:connected|disconnected)\s+(\S+)/)
+    const head = raw.match(/^\d+\s+\d+\s+(?:connected|disconnected|unknown)\s+(\S+)/)
     if (head) { cur = head[1]; prop = null; if (!out[cur]) out[cur] = { vrr: false, bitdepth10: false }; continue }
     if (!cur) continue
     // Línea de propiedad: "\t515 vrr_capable:" / "\t513 max bpc:"
