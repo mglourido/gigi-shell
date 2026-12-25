@@ -65,8 +65,13 @@ Sin preguntar, además de lo de la lista de arriba: activa SDDM si no tienes otr
 automático sin contraseña** (`SDDM_AUTOLOGIN=0` para que la pida); en portátiles sin otro gestor de energía instala y
 activa TLP; y cede el botón de encendido a Hyprland en vez de apagar el equipo.
 
-Al terminar, si no vas a desarrollar, borra lo que solo servía para compilar: `~/.cache/gigishell/cargo` y lo que la
-instalación haya añadido a las cachés de `yay`, `paru` y Go (lo que ya tuvieras no se toca). Conserva las copias de
+Al terminar, si no vas a desarrollar, borra lo que solo servía para compilar:
+
+- `~/.cache/gigishell/cargo`, la compilación de los binarios Rust (puede ocupar varios GB). Se borra aunque conserves
+  Rust, pero se guarda si algún binario falló, para aprovecharla al reintentarlo;
+- lo que la instalación haya añadido a las cachés de `yay`, `paru` y Go (lo que ya tuvieras no se toca).
+
+Conserva las copias de
 seguridad y los paquetes descargados en `/var/cache/pacman/pkg`, que se limpian desde Ajustes > Almacenamiento.
 
 ### Opciones

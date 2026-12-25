@@ -13,7 +13,7 @@
 # fichero, ese reintento volvería en silencio a un binario genérico.
 # GIGISHELL_RUST_NATIVO=0|1 en el entorno pisa el fichero para una compilación suelta.
 #
-# Qué se aplica y qué no (porqué completo en docs/rust-migracion.md, «Binarios optimizados»):
+# Qué se aplica y qué no (porqué completo en bin/CLAUDE.md, «Binarios optimizados»):
 #   - `-C target-cpu=native`: el planificador y TODAS las extensiones de esta CPU (AVX2,
 #     AVX-512, BMI2, FMA…). Es un superconjunto de x86-64-v3/v4: pedir además un nivel
 #     solo podría quitar extensiones, nunca añadirlas.

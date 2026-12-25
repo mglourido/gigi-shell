@@ -46,5 +46,5 @@ Medidas y límites en [`ags/modulos/barra/CLAUDE.md`](../ags/modulos/barra/CLAUD
   75 % a 480 y 44 % a 280 (calculado, no medido); kitty no la pinta sin foco.
 - **El XML va en `protocolos/`** porque `hyprland-protocols` no se instala aquí. Copiado de Hyprland
   v0.57.0. Hay que actualizarlo a mano si el protocolo sube de versión.
-- Compila en `~/.cache/gigishell/cargo/vista-escritorio`, no en `target/` (ver `docs/rust-migracion.md`).
+- Compila en `~/.cache/gigishell/cargo/vista-escritorio`, no en `target/` (ver `bin/CLAUDE.md`).
   `opt-level = 3`, al contrario que los otros crates: reducir la imagen es su ruta caliente.

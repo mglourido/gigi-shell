@@ -167,7 +167,7 @@ hl.on("hyprland.start", function()
   -- journal se sigue sin backlog, así que arrancar tarde = ventana ciega en
   -- OOM/panic/sudo/SSH. Sus partes caras (SMART, unidades, descargas) se apartan
   -- solas por dentro. La instancia nueva retira a la anterior, así que un
-  -- `hyprctl reload full-reset` no lo duplica — ver docs/rust-migracion.md.
+  -- `hyprctl reload full-reset` no lo duplica — ver eventd/CLAUDE.md.
   hl.exec_cmd("~/.local/bin/gigishell-eventd")
   -- (el escáner de apps de inicio vive en gigishell/escaner-apps.lua, que escucha
   -- `window.open` nativo desde su propio hl.on("hyprland.start") — misma ventana

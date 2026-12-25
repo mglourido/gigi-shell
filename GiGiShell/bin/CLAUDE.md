@@ -113,6 +113,99 @@ g add "GiGiShell/Wallpapers/<fondo>"                             # (y commit)
 g update-index --skip-worktree "GiGiShell/Wallpapers/<fondo>"    # si no lo has borrado
 ```
 
+## Binarios Rust
+
+Los siete (`eventd`, `guardian`, `almacenamiento`, `brillo`, `notif-respaldo`, `vista-escritorio` y
+`transicion-fondo`) **son obligatorios**: no hay respaldo en shell ni en TypeScript. Los compila
+`<crate>/instalar.sh`, que también llama `install.sh`, y van a `~/.local/bin` salvo `guardian`
+(`/usr/local/bin`). Qué hace cada uno, en el `CLAUDE.md` de su carpeta.
+
+### Qué va en Rust y qué en shell
+
+- **Rust:** lo que debe sobrevivir a un fallo de AGS (seguridad, brillo, notificaciones), lo que
+  reduce procesos o concurre (eventd), y las rutas calientes (miniaturas, transiciones).
+- **Shell:** los one-shot, los botones y los wrappers de CLIs (`udisksctl`, `pacman`, `clamscan`,
+  `rofi`). Un `.sh` que cuesta ~0 y funciona se queda. Migrar no baja la CPU en reposo (los monitores
+  ya cuestan ~0 %): lo que mejora es el número de procesos y el mantenimiento.
+- **Excepción deliberada:** `almacenamiento` envuelve CLIs, pero análisis y limpieza salen del mismo
+  planificador para que lo que promete la cifra sea lo que se libera. Motivo en
+  «Un planificador, no dos programas», de `docs/hyprland-modulos/almacenamiento/README.md`.
+- **Se quedan en shell sin Rust:** `usb-monitor`, `camara-monitor`, `bt-monitor`, `wifi-monitor`,
+  `screencast-monitor.sh` y `updates-monitor.sh`. Los dos últimos podrían pasar a servicios Astal
+  dentro de AGS, que ya corre y pinta esos datos. `battery-monitor.sh` no: un aviso de batería baja
+  tiene que sobrevivir a AGS. ClamAV no se toca (el coste son los ~200 MB de firmas que carga
+  libclamav, igual desde Rust) ni `gestos` (MediaPipe no tiene ecosistema Rust razonable).
+
+### Instalación y comprobación
+
+**Rust es obligatorio** para instalar el shell: sin `cargo`, `asegurar_rust` (en `install.sh`) lanza
+el instalador oficial de `rustup` y, si sigue sin haberlo, cancela. Un binario que no compile no
+detiene el instalador: lo anota en el resumen final diciendo qué deja de funcionar. Al actualizar solo se
+compilan los pendientes (`bin/rust-al-dia.sh`).
+
+**Los tests se pueden saltar** (lo pregunta `install.sh`; de fábrica, se pasan): `tests=0` en
+`compilacion-rust.conf`, que lee `probar_crate` (`bin/rust-optimizacion.sh`). Solo se escribe el «no»:
+añadir una línea en todos los equipos cambiaría la fecha del fichero y recompilaría los siete binarios.
+
+**Se puede borrar tras compilar** (lo pregunta `install.sh` a quien no desarrolla). No se guarda la
+elección: si no hay Rust, se propone borrarlo; si ya estaba, conservarlo. Así una actualización
+nunca borra un Rust que el usuario instaló después por su cuenta. En un equipo que lo borró, al
+actualizar `asegurar_rust` se retrasa hasta el primer binario pendiente (`compilar_rust`): llamarlo al
+principio, como en la instalación, descargaría Rust en cada actualización aunque no hubiera nada que
+compilar.
+
+`bin/preflight.sh --installed` falla si un binario falta y avisa si es **más viejo que su código**:
+uno sin recompilar tras cambiar una regla seguiría aplicando la vieja sin ningún síntoma.
+
+### Dónde se compila: `~/.cache/gigishell/cargo/<crate>`, nunca dentro del repo
+
+`target/` puede pasar de 1 GB por crate (debug, release con LTO, doc) y es espacio muerto en la
+carpeta que se respalda. Todo lo que contiene se regenera, así que su sitio es la caché.
+
+- **`<crate>/.cargo/config.toml`** fija `[build] target-dir = "../../.cache/gigishell/cargo/<crate>"`.
+  Es relativo a la carpeta del crate, no admite `~` ni variables, y da la ruta buena solo con el repo
+  en `~/GiGiShell`, la misma suposición que el resto del sistema. Con él, un `cargo build`, `test` o
+  `doc` a mano cae también en la caché.
+- **`instalar.sh`** no se fía del config: exporta `CARGO_TARGET_DIR="$HOME/.cache/gigishell/cargo/<crate>"`
+  (la variable gana al config) y copia el binario desde `$CARGO_TARGET_DIR/release/`.
+- **`guardian/pruebas/*.sh` corren con `sudo`**: ahí `$HOME` es el de root, así que buscan el binario
+  en la caché del usuario que lanzó sudo (`getent passwd "$SUDO_USER"`).
+- **Un crate nuevo necesita su propio `.cargo/config.toml`.** Si falta, `cargo` vuelve a crear
+  `target/` dentro del repo sin avisar (git no lo ve porque `.gitignore` ignora `*/target/`, y por eso
+  no se nota). La ruta está escrita a mano en el config y en el `instalar.sh` de cada crate, y también
+  en las pruebas de guardian: si cambia, hay que cambiarla en todos
+  (`grep -rn 'gigishell/cargo' ~/GiGiShell`).
+- **Perfil `release`** común: `lto`, `codegen-units = 1` y `panic = "abort"`. El `opt-level` es `3`
+  donde hay ruta caliente (`vista-escritorio`, `transicion-fondo`: el mapa de contagio es un Dijkstra
+  sobre ~150 000 celdas) y `"s"` en los daemons que pasan el día dormidos, donde pesa más la RAM.
+- **`[profile.dev] debug = "line-tables-only"`**: los backtraces conservan fichero y línea, pero sin
+  la información de variables y tipos de cada dependencia, que era casi todo `target/debug`. Para
+  depurar con gdb o lldb viendo variables, quítalo en local, no en el repo.
+- Borrar `~/.cache/gigishell/cargo` es seguro: los binarios instalados son copias. El precio es
+  compilar desde cero en el siguiente `instalar.sh`. `install.sh` lo borra al terminar si no se
+  desarrolla (`limpiar_temporales`), aunque se conserve Rust, salvo que algún binario
+  no se haya compilado (el reintento la aprovecha).
+
+### Binarios optimizados para la CPU del equipo
+
+`install.sh` pregunta «¿Crear binarios optimizados para la CPU de este equipo?» (o lo toma de
+`RUST_NATIVO=0|1`). Con «sí», todos los `instalar.sh` compilan con `-C target-cpu=native`: se compila
+en el equipo donde se usa, así que el binario no tiene que correr en otro.
+
+- **La elección se guarda** en `~/.config/gigishell/compilacion-rust.conf` (`nativo=`, `cpu=`), con
+  `install.sh` como único escritor. La lee `bin/rust-optimizacion.sh`, que cargan con `source` los
+  siete `instalar.sh`. No pasa por una variable de `install.sh` porque los avisos de reintento y de
+  preflight mandan recompilar con `bash <crate>/instalar.sh` a mano, y ese reintento volvería sin
+  aviso a un binario genérico. `GIGISHELL_RUST_NATIVO=0|1` pisa el fichero en una compilación suelta.
+- **`native` y no `x86-64-v3`/`v4`:** activa todas las extensiones de la CPU (AVX2, AVX-512, BMI2,
+  FMA…) y su modelo de planificación. Es un superconjunto de cualquier nivel.
+- **Sin PGO ni BOLT:** piden una carga representativa y `llvm-profdata`/`llvm-bolt`, y ninguno de
+  estos binarios tiene una ruta caliente que lo amortice. `-Z build-std` exige nightly.
+- **El BPF de guardian no cambia:** lo compila clang para el target `bpf`; `RUSTFLAGS` no le llega.
+- **Riesgo aceptado:** en otra CPU un binario nativo puede morir con SIGILL, y no necesariamente al
+  arrancar. `bin/preflight.sh` compara `cpu=` con el modelo actual y pide volver a ejecutar
+  `install.sh` si cambió. Cargo guarda las flags en su huella: cambiar de elección recompila solo.
+
 ## Otros scripts
 
 | Script | Para qué |

@@ -1,7 +1,7 @@
 # Security monitor: `gigishell-eventd` (`eventd/`)
 
 Daemon Rust que vigila eventos de seguridad: **seis monitores** en un solo proceso (kernel, sistema,
-archivos, unidades, SMART y Descargas). Diseño y migración: [`../../rust-migracion.md`](../../rust-migracion.md);
+archivos, unidades, SMART y Descargas). Diseño: [`eventd/CLAUDE.md`](../../../eventd/CLAUDE.md);
 guía de código: [`../../../eventd/CLAUDE.md`](../../../eventd/CLAUDE.md). Las reglas, por monitor:
 
 - [Kernel y sistema](eventd-reglas.md) (journal) y el [silencio durante una actualización de paquetes](eventd-paquetes.md).

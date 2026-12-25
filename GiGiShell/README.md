@@ -47,7 +47,7 @@ Heavy or concurrent work, and anything that has to survive a shell crash, is a c
 working with AGS down**, live desktop thumbnails, animated wallpaper transitions, and an optional
 root file-protection daemon (BPF LSM).
 
-→ [`docs/rust-migracion.md`](docs/rust-migracion.md)
+→ [`bin/CLAUDE.md`](bin/CLAUDE.md)
 
 ### Security that stays out of the way
 - Kernel, journal and file watchers for OOM kills, panics, disk errors, privilege escalations,

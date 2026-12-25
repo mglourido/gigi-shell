@@ -12,7 +12,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara, sudoers, polkit…) | `system/CLAUDE.md` |
 | `system/sddm/` | pantalla de login (greeter de SDDM): plantilla y tema | `system/sddm/CLAUDE.md`, `system/sddm/tema/README.md` |
 | `system/hibernacion/` | hibernación (suspend-to-disk): helper que la lanza y preparación de lo que necesita (swap, `resume=` en el kernel, initramfs…). Un solo tiempo en la UI pero dos mecanismos debajo: léelo también antes de tocar `ags/servicios/energia/hibernacion.ts` o el listener `hibernate` de `hypridle.conf` | `system/hibernacion/CLAUDE.md`, `docs/hyprland-modulos/energia/hibernacion.md` |
-| `eventd/` | daemon Rust del monitor de eventos de seguridad (journal, archivos críticos, unidades, SMART, Descargas) | `eventd/CLAUDE.md`, `docs/rust-migracion.md` |
+| `eventd/` | daemon Rust del monitor de eventos de seguridad (journal, archivos críticos, unidades, SMART, Descargas) | `eventd/CLAUDE.md` |
 | `almacenamiento/` | binario Rust de análisis y limpieza de disco | `almacenamiento/CLAUDE.md` |
 | `guardian/` | daemon Rust root de protección de archivos | `guardian/CLAUDE.md` |
 | `brillo/` | binario Rust de respaldo de las teclas de brillo cuando AGS no corre | `brillo/CLAUDE.md` |
@@ -21,14 +21,14 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | `transicion-fondo/` | binario Rust de las transiciones «contagio» y «perfil» entre fondos, encima de awww | `transicion-fondo/CLAUDE.md` |
 | `tests/` | tests de TypeScript, Python y Bash, con el mismo árbol que el código; opcionales al instalar | «Pruebas y desarrollo» de este archivo |
 | `audio/` | sonidos de alarmas y notificaciones | `audio/README.md` |
-| `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | `bin/CLAUDE.md` (symlinks y el resto de scripts), «Perfiles de aplicación por equipo» de este archivo, `docs/SETUP.md` |
+| `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | `bin/CLAUDE.md` (symlinks, instalador, compilación de los binarios Rust y el resto de scripts), «Perfiles de aplicación por equipo» de este archivo, `docs/SETUP.md` |
 
 **Buscar código y contexto sin leer de más.** El repo es pequeño (~1000 archivos) pero tiene archivos enormes: `ags/modulos/ajustes-rapidos/QuickSettings.tsx`, `ags/modulos/ajustes/estado/preferencias.ts`, `install.sh`. No los leas enteros: ubica con `rg -n` y lee solo el tramo (`Read` con `offset`/`limit`). `rg` es herramienta de desarrollo, no dependencia del shell (`install.sh` no lo instala); si falta, `grep -rn` hace lo mismo.
 - **Código:** `rg -n -M 200 '<símbolo>' -g '!*.md' -g '!Wallpapers'`. Excluir `*.md` evita que la prosa de `docs/` ahogue los resultados; la lógica está en `ags/servicios/<área>/`, la interfaz en `ags/modulos/<área>/` y los textos visibles de Ajustes en `ags/textos/ajustes/*.json` (para llegar al componente desde un texto de pantalla, busca la cadena literal).
 - **El porqué:** `rg -n -i '<término>' -g '*.md'` (docs, `CLAUDE.md` y READMEs a la vez). `rg --files -g CLAUDE.md` lista todas las guías por zona. Si no aparece, prueba variantes (sinónimos, español/inglés, con y sin tilde) y no asumas que algo no está documentado solo porque una búsqueda no lo encontró.
 - **Un documento de `docs/`:** lista sus encabezados con `rg -n '^#{2,3} ' docs/<archivo>.md`, no con `^#`: así no salen los comentarios de los bloques de shell (en `SETUP.md`). Lee la sección con `Read` desde su línea hasta el siguiente encabezado; si es larga, baja un nivel (`'^#{4,} '`) o busca la palabra clave dentro. El archivo entero solo si es corto.
 - Hyprland: `hyprland-modulos/` (una carpeta por área, un documento por módulo; empieza por su `README.md`), `hypr-estructura.md` (directorio de `hypr/`, orden de carga, qué script se dispara desde dónde), `suspension-falsa.md` (el porqué de la suspensión falsa, que evita los fallos de la S3 real)
-- Rust: `rust-migracion.md` (los siete binarios Rust, qué va en Rust y qué en shell, compilación en caché y CPU nativa)
+- Rust: `bin/CLAUDE.md` § «Binarios Rust» (qué va en Rust y qué en shell, compilación en caché, tests y CPU nativa)
 - AGS: `deteccion-juegos.md` (detector de juegos en `ags/servicios/juegos/` y consultas del estado)
 - Shells: la cabecera de `bin/shell-local.sh` (config de bash/zsh/fish, compartida y local)
 - Perfiles por equipo: `anadir-perfiles-por-equipo.md`, `kitty-profiles.md`, `firefox-profiles.md`

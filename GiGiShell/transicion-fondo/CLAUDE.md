@@ -123,4 +123,4 @@ Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-cont
   máximo 204–233 MB, transitorio (~2,5 s): ~107 MB son solo la iniciación de Mesa/EGL
   (`--comprobar`) y ~93 MB las dos decodificaciones completas vivas a la vez (la peor, sekiro.jpg,
   68 MB).
-- Compila en `~/.cache/gigishell/cargo/transicion-fondo`, no en `target/` (ver `docs/rust-migracion.md`).
+- Compila en `~/.cache/gigishell/cargo/transicion-fondo`, no en `target/` (ver `bin/CLAUDE.md`).
