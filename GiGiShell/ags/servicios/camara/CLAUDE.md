@@ -31,3 +31,5 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     error. Bloquear impide ABRIR la cámara, no corta una captura en marcha, y las dos vistas lo
     dicen. Ojo al efecto lateral: bloqueada, `v4l2-ctl` falla por permisos y la lista de controles
     sale vacía — hay que distinguir eso de «no expone controles» y releer al desbloquear.
+
+**`v4l2-ctl --set-ctrl` es todo o nada ante un nombre desconocido:** un solo control que el aparato ya no publique (otro kernel o firmware) deja sin escribir todos los demás. Antes de restaurar se filtra por lo que publica.
