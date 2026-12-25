@@ -2519,18 +2519,20 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                   // lista: unos cascos enchufados a mitad de sesión no recuperaban su
                   // volumen hasta que abrías esto.
 
+                  // Lo comparten la barra, la casilla del número y el botón del punto dulce.
+                  const cambiarVolumen = (v: number) => {
+                    // `fijarVolumenEndpoint`, NO `ep.volume = v`: el setter de
+                    // AstalWp recorta a 1.5 en silencio (ver el módulo).
+                    fijarVolumenEndpoint(ep, v)
+                    const p = { ...presets.get(), [devKey]: v }
+                    setPresets(p)
+                    saveAudioPresets(p)
+                  }
+
                   const scale = makeScale(
                     ["qs-slider", isSpk ? "speaker" : "mic"],
                     () => ep.volume,
-                    (v) => {
-                      // `fijarVolumenEndpoint`, NO `ep.volume = v`: el setter de
-                      // AstalWp recorta a 1.5 en silencio (ver el módulo).
-                      fijarVolumenEndpoint(ep, v)
-                      const p = { ...presets.get() }
-                      p[devKey] = v
-                      setPresets(p)
-                      saveAudioPresets(p)
-                    },
+                    cambiarVolumen,
                     // Se DESCONECTA al morir la fila. Sin esto cada reconstrucción
                     // dejaba un manejador vivo sobre el endpoint, escribiendo en el
                     // ajuste de un deslizador ya desechado: no da error, solo va
@@ -2602,6 +2604,11 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                     })
                     if (si) fijarPuntoDulce(devKey, nuevo)
                   }
+                  // Lleva el volumen a la marca. No toca el silencio.
+                  const irAlPuntoDulce = () => {
+                    const marca = puntosDulces.get()[devKey]
+                    if (marca !== undefined) cambiarVolumen(clamp(marca, 0, maxVol))
+                  }
 
                   return (
                     <box orientation={Gtk.Orientation.VERTICAL} spacing={5} cssClasses={activeClasses}>
@@ -2616,19 +2623,31 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                         button={Gdk.BUTTON_SECONDARY}
                         onPressed={() => alternarOculto(ep)}
                       />
-                      <box hexpand>
-                        <Gtk.GestureClick
-                          button={Gdk.BUTTON_PRIMARY}
-                          onPressed={activate}
-                        />
-                        <box orientation={Gtk.Orientation.VERTICAL} hexpand>
-                          <TextoAcotadoQs cssClasses={["qs-audio-name"]} label={etiqueta.titulo} />
-                          <TextoAcotadoQs
-                            cssClasses={["qs-audio-sub"]}
-                            label={etiqueta.subtitulo}
-                            visible={etiqueta.subtitulo !== ""}
+                      <box spacing={5}>
+                        <box hexpand>
+                          <Gtk.GestureClick
+                            button={Gdk.BUTTON_PRIMARY}
+                            onPressed={activate}
                           />
+                          <box orientation={Gtk.Orientation.VERTICAL} hexpand>
+                            <TextoAcotadoQs cssClasses={["qs-audio-name"]} label={etiqueta.titulo} />
+                            <TextoAcotadoQs
+                              cssClasses={["qs-audio-sub"]}
+                              label={etiqueta.subtitulo}
+                              visible={etiqueta.subtitulo !== ""}
+                            />
+                          </box>
                         </box>
+                        {/* Fuera de la caja del nombre: dentro, su gesto elegiría además este
+                            aparato (un `Gtk.Button` no reclama el clic hasta soltarlo). */}
+                        <button
+                          cssClasses={["qs-audio-dulce-btn"]}
+                          valign={Gtk.Align.CENTER}
+                          visible={marcaDulce((m) => m !== null)}
+                          onClicked={irAlPuntoDulce}
+                        >
+                          <label label="󰓾" />
+                        </button>
                       </box>
                       <box spacing={5} valign={Gtk.Align.CENTER}>
                         <button cssClasses={["qs-audio-card-btn"]} onClicked={toggleMute}>
@@ -2657,13 +2676,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                           <InlineEditableValue
                             display={vol((v) => `${aPorcentaje(v)}`)}
                             getValue={() => aPorcentaje(ep.volume)}
-                            onCommit={(value) => {
-                              const v = desdePorcentaje(value)
-                              fijarVolumenEndpoint(ep, v)
-                              const p = { ...presets.get(), [devKey]: v }
-                              setPresets(p)
-                              saveAudioPresets(p)
-                            }}
+                            onCommit={(value) => cambiarVolumen(desdePorcentaje(value))}
                             min={0} max={VOLUMEN_MAX * 100}
                             labelClass="qs-audio-vol-pct"
                             tooltip=""

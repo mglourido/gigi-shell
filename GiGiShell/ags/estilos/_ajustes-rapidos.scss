@@ -1897,6 +1897,21 @@ button.qs-bt-otros {
   }
 }
 
+// Botón que lleva el volumen al punto dulce: verde como su raya y con el ancho de la casilla del
+// porcentaje que tiene debajo (28 px y 6 de relleno), para que queden centrados uno con otro.
+.qs-audio-item button.qs-audio-dulce-btn {
+  @extend %chrome-reset;
+  background: transparent;
+  min-width: 28px;
+  min-height: 0;
+  padding: 2px 6px;
+  border-radius: $radius-ajustes;
+  color: $green;
+
+  label { font-family: $font-icon; font-size: 14px; }
+  &:hover { background: rgba(255, 255, 255, 0.08); }
+}
+
 // Casilla del porcentaje de las filas de audio (aparatos y apps): rectángulo de esquinas casi
 // rectas y con aire a los lados del número, para que «100» y «200» no queden apretados. El ancho
 // mínimo lo da el `widthRequest` de `InlineEditableValue`; el relleno solo añade holgura. El

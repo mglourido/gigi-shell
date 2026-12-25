@@ -1,7 +1,7 @@
 // Punto dulce de cada aparato de audio: el volumen que el usuario marcó como óptimo.
 //
 // Es SOLO una marca visual en las barras de volumen (Quick Settings y OSD): nada de aquí escribe
-// en el hardware. Por eso no vive en `audioPresets.json`, cuyas claves se aplican al aparecer el
+// en el hardware (el botón que lleva el volumen a la marca vive en la tarjeta de Quick Settings). Por eso no vive en `audioPresets.json`, cuyas claves se aplican al aparecer el
 // aparato y además siguen al volumen real: una marca guardada allí se movería sola.
 //
 // Los valores van en la escala CRUDA de PipeWire, como los presets; quien pinta los convierte.
