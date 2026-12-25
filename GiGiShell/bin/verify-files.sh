@@ -31,14 +31,15 @@ fi
 # Optimización sin pérdida de los binarios versionados que la admiten. Si cambia
 # alguno, se detiene el push para que el cambio pueda entrar en un commit; los
 # hooks no pueden alterar el commit que Git ya está enviando. Una caché de hashes
-# por carpeta evita repetir la optimización sobre archivos ya procesados.
+# por carpeta evita repetir la optimización sobre archivos ya procesados; se busca
+# por contenido y no por nombre, así mover un archivo de subcarpeta no la repite.
 # Uso: optimizar_sin_perdida <carpeta> <extensión> <paquete> <comando...>
 # (los archivos cambiados se añaden al final del comando).
-shopt -s nullglob
+shopt -s nullglob globstar
 optimizar_sin_perdida() {
   local carpeta="$1" extension="$2" paquete="$3"
   shift 3
-  local archivos=("$GIGISHELL/$carpeta"/*."$extension")
+  local archivos=("$GIGISHELL/$carpeta"/**/*."$extension")
   ((${#archivos[@]})) || return 0
 
   local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell"
@@ -46,25 +47,24 @@ optimizar_sin_perdida() {
   ruta_hash="$(printf '%s' "$GIGISHELL/$carpeta" | sha256sum)"
   cache_archivo="$cache_dir/${carpeta,,}-${ruta_hash%% *}.sha256"
   local -A hashes_cache=()
-  local hash nombre archivo resultado_hash
+  local hash archivo resultado_hash
   if [[ -r "$cache_archivo" ]]; then
-    while IFS=$'\t' read -r hash nombre; do
-      [[ -n "$hash" && -n "$nombre" ]] && hashes_cache["$nombre"]="$hash"
+    while IFS=$'\t' read -r hash _; do
+      [[ -n "$hash" ]] && hashes_cache["$hash"]=1
     done < "$cache_archivo"
   fi
 
   local cambiados=()
-  local -A nombres_actuales=()
+  local -A hashes_actuales=()
   for archivo in "${archivos[@]}"; do
-    nombre="${archivo##*/}"
-    nombres_actuales["$nombre"]=1
     resultado_hash="$(sha256sum -- "$archivo")"
     hash="${resultado_hash%% *}"
-    [[ "${hashes_cache[$nombre]:-}" != "$hash" ]] && cambiados+=("$archivo")
+    hashes_actuales["$hash"]=1
+    [[ -z "${hashes_cache[$hash]:-}" ]] && cambiados+=("$archivo")
   done
 
   local cache_desactualizada=0
-  ((${#nombres_actuales[@]} != ${#hashes_cache[@]})) && cache_desactualizada=1
+  ((${#hashes_actuales[@]} != ${#hashes_cache[@]})) && cache_desactualizada=1
 
   if ((${#cambiados[@]})); then
     if ! command -v "$1" >/dev/null 2>&1; then
@@ -83,7 +83,7 @@ optimizar_sin_perdida() {
     cache_temporal="$(mktemp "$cache_archivo.XXXXXX")"
     for archivo in "${archivos[@]}"; do
       resultado_hash="$(sha256sum -- "$archivo")"
-      printf '%s\t%s\n' "${resultado_hash%% *}" "${archivo##*/}" >> "$cache_temporal"
+      printf '%s\t%s\n' "${resultado_hash%% *}" "${archivo#"$GIGISHELL/$carpeta/"}" >> "$cache_temporal"
     done
     mv -f -- "$cache_temporal" "$cache_archivo"
   fi
