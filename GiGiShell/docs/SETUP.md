@@ -52,7 +52,7 @@ binarios nativos y tests propone lo que elegiste antes.
 | ¿Instalar los fondos? | sí | Sin ellos se ve un fondo negro ([detalle](#fondos-de-pantalla)). |
 | ¿Instalar las imágenes de fastfetch? | sí | Sin ellas sale el logo ASCII de la distribución ([detalle](#imágenes-de-fastfetch)). |
 | ¿Vas a desarrollar GiGiShell? | no | Añade `~/.github/`, los tests y la orden `gigishell` ([detalle](#desarrollo-y-tests)). |
-| ¿Borrar Rust y cargo tras compilar? | sí; no si ya los tenías | Quita `rustup`, `~/.cargo`, `~/.rustup` y la caché de compilación. No se pregunta si vas a desarrollar (se conservan) ni si Rust viene de un paquete del sistema. Si algún binario no se compila, se conservan. Al actualizar se descargan de nuevo solo si hay algo que compilar, y se vuelven a borrar. |
+| ¿Borrar Rust y cargo tras compilar? | sí; no si ya los tenías | Quita `rustup`, `~/.cargo`, `~/.rustup`. No se pregunta si vas a desarrollar (se conservan) ni si Rust viene de un paquete del sistema. Si algún binario no se compila, se conservan. Al actualizar se descargan de nuevo solo si hay algo que compilar, y se vuelven a borrar. |
 | ¿Instalar la documentación? | sí | Carpeta `docs/` ([detalle](#documentación)). |
 | ¿Binarios optimizados para esta CPU? | no | No funcionarán en otro PC. |
 | ¿Ejecutar los tests? | sí | Los de cada binario Rust antes de instalarlo (si fallan, no se instala) y, si vas a desarrollar, los de `tests/` al final. |
@@ -64,6 +64,10 @@ binarios nativos y tests propone lo que elegiste antes.
 Sin preguntar, además de lo de la lista de arriba: activa SDDM si no tienes otro gestor de sesión, con **inicio
 automático sin contraseña** (`SDDM_AUTOLOGIN=0` para que la pida); en portátiles sin otro gestor de energía instala y
 activa TLP; y cede el botón de encendido a Hyprland en vez de apagar el equipo.
+
+Al terminar, si no vas a desarrollar, borra lo que solo servía para compilar: `~/.cache/gigishell/cargo` y lo que la
+instalación haya añadido a las cachés de `yay`, `paru` y Go (lo que ya tuvieras no se toca). Conserva las copias de
+seguridad y los paquetes descargados en `/var/cache/pacman/pkg`, que se limpian desde Ajustes > Almacenamiento.
 
 ### Opciones
 

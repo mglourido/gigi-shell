@@ -51,6 +51,10 @@ symlinks viejos.
 instalación parada sin que nadie lo vea. Ojo con las órdenes que piden contraseña por su cuenta: `chsh`
 va con `sudo` por eso.
 
+**Los temporales se borran al final si no se desarrolla** (`limpiar_temporales`). Las cachés de yay, paru y
+Go son del usuario: solo se quita lo que no estaba antes de instalar paquetes. Por eso, tras una
+instalación interrumpida, lo que dejó cuenta como previo y se conserva.
+
 **Actualizar** (`--actualizar`, o la opción 1 del menú que sale si ya está instalado) recorre los mismos
 pasos que la instalación, no es un script aparte:
 

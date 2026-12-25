@@ -549,6 +549,45 @@ esperar_descargas_de_fondo() {
   fi
 }
 
+# Restos de compilar: solo ocupan espacio, así que al terminar se borran a quien no desarrolla.
+# Las cachés de yay/paru y Go son del usuario, no nuestras: se apunta lo que había ANTES de instalar
+# paquetes y solo se quita lo que ha aparecido después. Lo demás no se toca: las copias de
+# seguridad, y /var/cache/pacman/pkg, que sirve para volver a una versión anterior.
+declare -A CACHES_PREVIAS=()
+CACHES_ANOTADAS=0
+caches_paquetes() {
+  local cache="${XDG_CACHE_HOME:-$HOME/.cache}" ruta
+  for ruta in "$cache"/yay/*/ "$cache"/paru/clone/*/ "$cache/go-build/" "$HOME/go/pkg/"; do
+    [[ -d "$ruta" ]] && printf '%s\0' "${ruta%/}"
+  done
+  return 0
+}
+anotar_caches() {
+  local ruta
+  while IFS= read -r -d '' ruta; do CACHES_PREVIAS["$ruta"]=1; done < <(caches_paquetes)
+  CACHES_ANOTADAS=1
+}
+limpiar_temporales() {
+  local ruta
+  local -a sobran=()
+  if (( CACHES_ANOTADAS )); then
+    while IFS= read -r -d '' ruta; do
+      [[ -n "${CACHES_PREVIAS["$ruta"]:-}" ]] || sobran+=("$ruta")
+    done < <(caches_paquetes)
+  fi
+  # Con un binario sin compilar se conserva: el reintento la aprovecha.
+  if (( ! RUST_FALLO )) && [[ -d "$HOME/.cache/gigishell/cargo" ]]; then
+    sobran+=("$HOME/.cache/gigishell/cargo")
+  fi
+  ((${#sobran[@]})) || return 0
+  info "Borrando los archivos temporales de la instalación ..."
+  # Go deja sus módulos en solo lectura, y así `rm` no puede con ellos.
+  chmod -R u+w -- "${sobran[@]}" 2>/dev/null || true
+  rm -rf -- "${sobran[@]}" \
+    || warn "No se pudieron borrar todos los archivos temporales: ${sobran[*]}"
+  rmdir -- "$HOME/go" 2>/dev/null || true
+}
+
 # Resumen de todo lo que quedó a medias. Sin esto, los avisos se pierden entre el scroll
 # de pacman y una instalación degradada es indistinguible de una correcta: termina igual,
 # con "Instalación base completa". Aquí se repiten juntos y al final del todo, que es lo
@@ -1129,6 +1168,7 @@ configure_default_shell() {
   fi
 
   if [[ "$MODO_INSTALACION" != sin-paquetes ]]; then
+  anotar_caches
   install_packages
   else
   info "Paquetes omitidos; no se comprobará su disponibilidad."
@@ -1882,10 +1922,10 @@ configure_default_shell() {
       # `--upgrade` en pip primero: las ruedas de MediaPipe usan etiquetas de plataforma
       # que un pip viejo no sabe leer y rechaza con "no matching distribution", que suena
       # a "no existe para tu sistema" cuando el problema es el propio pip.
-      if ! "$GESTOS_VENV/bin/pip" install --quiet --upgrade pip >/dev/null 2>&1; then
+      if ! "$GESTOS_VENV/bin/pip" install --quiet --no-cache-dir --upgrade pip >/dev/null 2>&1; then
         warn "No se pudo actualizar pip; el modo gestos no se instalará en esta ejecución."
         rm -rf "$GESTOS_VENV"
-      elif ! "$GESTOS_VENV/bin/pip" install --quiet mediapipe; then
+      elif ! "$GESTOS_VENV/bin/pip" install --quiet --no-cache-dir mediapipe; then
         warn "No se pudo instalar MediaPipe. El modo gestos (SUPER+SHIFT+G) no funcionará; vuelve a intentarlo con: bash ~/GiGiShell/install.sh"
         rm -rf "$GESTOS_VENV"
       fi
@@ -1997,16 +2037,13 @@ configure_default_shell() {
 
   # --- Borrar Rust, si se eligió ---
     # Con algún binario sin compilar se conserva: los reintentos que se avisan necesitan cargo.
-    # La caché de compilación se va con él: sin cargo no sirve y puede ocupar varios GB.
     if (( BORRAR_RUST )) && [[ -x "$HOME/.cargo/bin/rustup" ]]; then
     if (( RUST_FALLO )); then
       warn "Rust se conserva porque algún binario no se compiló. Cuando se arregle, bórralo con: ~/.cargo/bin/rustup self uninstall"
     else
-      info "Borrando Rust, cargo y la caché de compilación ..."
+      info "Borrando Rust y cargo ..."
       "$HOME/.cargo/bin/rustup" self uninstall -y </dev/null \
         || warn "No se pudo borrar Rust. Hazlo a mano con: ~/.cargo/bin/rustup self uninstall"
-      rm -rf -- "$HOME/.cache/gigishell/cargo" \
-        || warn "No se pudo borrar la caché de compilación: ~/.cache/gigishell/cargo"
     fi
     fi
 
@@ -2213,6 +2250,7 @@ configure_default_shell() {
 # todavía se puede avisar de que algo no bajó, y para entonces ya se han solapado con
 # todo lo demás. Va delante de la validación porque el preflight comprueba `pkgfile`.
 esperar_descargas_de_fondo
+if (( ! DESARROLLO )); then limpiar_temporales; fi
 
 preflight_fallo=0
 if [ -x "$GIGISHELL/bin/preflight.sh" ]; then

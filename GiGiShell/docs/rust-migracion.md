@@ -95,7 +95,8 @@ carpeta que se respalda. Todo lo que contiene se regenera, así que su sitio es 
   la información de variables y tipos de cada dependencia, que era casi todo `target/debug`. Para
   depurar con gdb o lldb viendo variables, quítalo en local, no en el repo.
 - Borrar `~/.cache/gigishell/cargo` es seguro: los binarios instalados son copias. El precio es
-  compilar desde cero en el siguiente `instalar.sh`.
+  compilar desde cero en el siguiente `instalar.sh`. `install.sh` lo borra al terminar si no se
+  desarrolla (`limpiar_temporales`), salvo que algún binario no se haya compilado.
 
 ### Binarios optimizados para la CPU del equipo
 
