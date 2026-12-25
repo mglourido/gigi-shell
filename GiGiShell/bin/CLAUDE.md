@@ -46,6 +46,20 @@ el paso 4 (hace falta `sudo`), y sin la variable una base ausente haría fallar 
 posible reejecutando. Tras instalarlas, el paso 4 vuelve a pasar `link.sh` para retirar los
 symlinks viejos.
 
+**Actualizar** (`--actualizar`, o la opción 1 del menú que sale si ya está instalado) recorre los mismos
+pasos que la instalación, no es un script aparte:
+
+- Las preguntas de configuración pasan por `preguntar_eleccion`, que al actualizar devuelve el valor
+  predeterminado. **Una pregunta nueva debe usarla y proponer lo elegido antes**: con `preguntar_si_no`
+  volvería a preguntar en cada actualización, y con un valor fijo desharía la elección sin avisar.
+- **No se guarda qué versión se instaló.** `rust-al-dia.sh` compara la fecha del binario con la de su
+  código; un fallo de compilación se reintenta solo. Comparar commits olvidaría lo que falló. Si un crate
+  pasa a depender de algo fuera de su carpeta, añádelo a `fuentes`, o no se recompilará al cambiar.
+- `compilacion-rust.conf` cuenta como fuente, así que solo se reescribe si cambia.
+- Ejecutado desde el disco, el script es el de la versión vieja: descarga y se relanza con el de origin,
+  salvo que la copia local tenga cambios sin subir (`relanzar_instalador_nuevo`).
+- El `-Syu` y la copia a `/etc` se hacen siempre.
+
 ## `dolphinrc`: `skip-worktree`
 
 `.config/dolphinrc` está en la raíz del repo (fuera de `GiGiShell/`), así que `status -- GiGiShell`
@@ -100,4 +114,5 @@ g update-index --skip-worktree "GiGiShell/Wallpapers/<fondo>"    # si no lo has 
 | `configurar-dolphin.sh` | fija con `kwriteconfig6` las claves del perfil de Dolphin; sustituye a versionar `dolphinrc` |
 | `configurar-vscode.sh` | fija el almacén de secretos de VS Code fuera del repo |
 | `generar-hyprcursor.sh` | genera la mitad hyprcursor de un tema de puntero XCursor |
+| `rust-al-dia.sh` | dice si el binario de un crate es posterior a su código; `install.sh` lo usa al actualizar |
 | `rust-optimizacion.sh` | se carga con `source` desde los `instalar.sh` de los crates Rust; no es ejecutable |

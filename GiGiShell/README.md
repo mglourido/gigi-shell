@@ -99,8 +99,8 @@ curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell
 
 It installs the packages, checks the repo out into `$HOME` (backing up anything in the way), links
 every config, sets up the few `/etc` pieces that need root, builds the Rust binaries (installing
-`rustup` if needed), and picks the right Kitty, Firefox and GPU profile. Running it again updates an
-installed machine.
+`rustup` if needed), and picks the right Kitty, Firefox and GPU profile. Run it again on an
+installed machine and it offers a quick update: it keeps your choices and only rebuilds what changed.
 
 It asks before the optional parts (wallpapers, fastfetch images, docs, developer files, hibernation and more). It also upgrades the
 system and, by default, sets SDDM to sign you in without a password:

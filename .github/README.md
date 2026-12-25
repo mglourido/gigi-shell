@@ -22,7 +22,8 @@ symlink GiGiShell needs, and the `/etc` fragments that require root:
 curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell/install.sh | bash
 ```
 
-Running it again **updates** an installed machine (fetches, fast-forwards, re-verifies symlinks).
+Run it again on an installed machine and it offers a quick **update** (keeps your choices, only rebuilds the
+Rust binaries that changed) or a full reinstall.
 Options and variables are listed at the top of
 **[`GiGiShell/install.sh`](../GiGiShell/install.sh)**; what gets installed is in
 **[GiGiShell/README.md](../GiGiShell/README.md)**, and the step-by-step guide and troubleshooting are in

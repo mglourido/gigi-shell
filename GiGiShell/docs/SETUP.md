@@ -25,12 +25,21 @@ El instalador:
   las firmas de ClamAV;
 - valida el resultado con `bin/preflight.sh` y resume al final lo que no pudo hacer.
 
-Repetir el comando **actualiza** un equipo ya instalado: hace `fetch`, avanza hasta `origin/main`
-y vuelve a comprobar los enlaces. Un `git pull` en otro clon no actualiza lo desplegado en `$HOME`.
+### Actualizar
+
+Si GiGiShell ya está instalado, el mismo comando pregunta qué hacer (`--actualizar` elige la primera opción sin
+preguntar):
+
+- **Actualizar** (Intro): conserva todas tus elecciones sin volver a preguntarlas, avanza hasta `origin/main`,
+  actualiza el sistema (`-Syu`) y solo compila y prueba los binarios Rust que han cambiado, faltan o fallaron.
+  No toca la hibernación ni el shell de inicio.
+- **Reinstalación completa:** repite todos los pasos y preguntas. No borra tus ajustes.
+
+Sin terminal y sin `--actualizar` se hace la instalación completa. Un `git pull` en otro clon no actualiza lo desplegado en `$HOME`.
 
 ### Qué pregunta
 
-Intro acepta el valor de fábrica. Al repetirlo, en perfiles, fondos, imágenes de fastfetch, desarrollo, documentación y
+Intro acepta el valor de fábrica. Al reinstalar, en perfiles, fondos, imágenes de fastfetch, desarrollo, documentación y
 binarios nativos propone lo que elegiste antes.
 
 | Pregunta | De fábrica | Si dices que sí (o la eliges) |
@@ -52,11 +61,12 @@ activa TLP; y cede el botón de encendido a Hyprland en vez de apagar el equipo.
 
 ### Opciones
 
-Sin opciones se hace la instalación completa. Las opciones y variables están al principio de
+Sin opciones se hace la instalación completa (o se pregunta, si ya está instalado). Las opciones y variables están al principio de
 `install.sh`, que es la referencia. Las más usadas:
 
 | Opción o variable | Efecto |
 |---|---|
+| `--actualizar` | Pone al día un equipo ya instalado, sin preguntas de configuración. Se puede juntar con `--sin-paquetes`. |
 | `--sin-paquetes` | Todo salvo instalar paquetes (otra distro, o dependencias ya puestas). |
 | `--solo-paquetes` | Solo instala las dependencias. |
 | `GIGISHELL_BRANCH=<rama>` | Instala otra rama en vez de `main`. |

@@ -30,6 +30,7 @@ warn() { printf 'AVISO   %s\n' "$*"; warnings=$((warnings + 1)); }
 required=(
   install.sh bin/link.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh
   bin/configurar-dolphin.sh bin/configurar-vscode.sh bin/generar-hyprcursor.sh
+  bin/rust-al-dia.sh
   ags/app.ts ags/estilos/style.scss
   mimeapps.list menus/applications.menu kdeglobals qt6ct/qt6ct.conf
   mime/packages/text-x-xresources.xml mime/packages/text-x-codigo.xml
@@ -142,6 +143,7 @@ for script in \
   "$GIGISHELL/bin/shell-local.sh" \
   "$GIGISHELL/bin/kitty-profile.sh" "$GIGISHELL/bin/firefox-profile.sh" \
   "$GIGISHELL/bin/generar-hyprcursor.sh" \
+  "$GIGISHELL/bin/rust-al-dia.sh" \
   "$GIGISHELL/bin/configurar-dolphin.sh" \
   "$GIGISHELL/bin/configurar-vscode.sh" \
   "$GIGISHELL/inicializador/init.sh"; do

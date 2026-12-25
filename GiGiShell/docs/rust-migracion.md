@@ -38,7 +38,8 @@ llama `install.sh`.
 
 **Rust es obligatorio** para instalar el shell: sin `cargo`, `asegurar_rust` (en `install.sh`) lanza
 el instalador oficial de `rustup` y, si sigue sin haberlo, cancela. Un binario que no compile no
-detiene el instalador: lo anota en el resumen final diciendo qué deja de funcionar.
+detiene el instalador: lo anota en el resumen final diciendo qué deja de funcionar. Al actualizar solo se
+compilan los pendientes (`bin/rust-al-dia.sh`).
 
 `bin/preflight.sh --installed` falla si un binario falta y avisa si es **más viejo que su código**:
 uno sin recompilar tras cambiar una regla seguiría aplicando la vieja sin ningún síntoma.

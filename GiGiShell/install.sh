@@ -5,6 +5,7 @@
 #
 # Uso:
 #   curl -sSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell/install.sh | bash
+#   bash install.sh --actualizar                      # pone al día un equipo ya instalado, sin preguntas
 #   bash install.sh --solo-paquetes                   # solo dependencias
 #   bash install.sh --sin-paquetes                    # instalación completa sin gestionar paquetes
 #   curl -sSL <url> | bash -s -- --sin-paquetes
@@ -13,7 +14,12 @@
 #   curl -sSL <url> | FIREFOX_PROFILE=desktop bash    # forzar perfil de Firefox
 #   curl -sSL <url> | SDDM_AUTOLOGIN=0 bash           # SDDM pide contraseña en vez de entrar solo
 #
-# Opciones: --solo-paquetes y --sin-paquetes. Sin opciones se ejecuta la instalación completa.
+# Opciones: --actualizar, --solo-paquetes y --sin-paquetes (--actualizar y --sin-paquetes se pueden
+# juntar). Sin opciones se ejecuta la instalación completa; si GiGiShell ya está instalado y hay
+# terminal, antes pregunta si actualizar o reinstalar.
+#
+# ACTUALIZAR: conserva todas las elecciones anteriores sin preguntar por ellas, no toca la
+#          hibernación y solo compila y prueba los binarios Rust pendientes (bin/rust-al-dia.sh).
 #
 # Variables:
 #   GIGISHELL_REPO   URL del repositorio (por defecto, HTTPS público)
@@ -48,6 +54,7 @@ BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_BASE"
 BACKUP_RESERVADO=0
 MODO_INSTALACION=completa
+ACTUALIZAR=0
 KITTY_PROFILE_EXPLICITO=0; [[ -n "${KITTY_PROFILE:-}" ]] && KITTY_PROFILE_EXPLICITO=1
 FIREFOX_PROFILE_EXPLICITO=0; [[ -n "${FIREFOX_PROFILE:-}" ]] && FIREFOX_PROFILE_EXPLICITO=1
 KITTY_PROFILE="${KITTY_PROFILE:-auto}"
@@ -99,17 +106,18 @@ warn() {
   DEGRADED+=("$*")
 }
 
-case "$#" in
-  0) ;;
-  1)
-    case "$1" in
-      --solo-paquetes) MODO_INSTALACION=solo-paquetes ;;
-      --sin-paquetes)  MODO_INSTALACION=sin-paquetes ;;
-      *) die "Opción desconocida: '$1'. Usa --solo-paquetes o --sin-paquetes." ;;
-    esac
-    ;;
-  *) die "Usa como máximo una opción: --solo-paquetes o --sin-paquetes." ;;
-esac
+for opcion in "$@"; do
+  case "$opcion" in
+    --actualizar) ACTUALIZAR=1 ;;
+    --solo-paquetes|--sin-paquetes)
+      [[ "$MODO_INSTALACION" == completa ]] || die "Elige solo una: --solo-paquetes o --sin-paquetes."
+      MODO_INSTALACION="${opcion#--}" ;;
+    *) die "Opción desconocida: '$opcion'. Usa --actualizar, --solo-paquetes o --sin-paquetes." ;;
+  esac
+done
+if (( ACTUALIZAR )) && [[ "$MODO_INSTALACION" == solo-paquetes ]]; then
+  die "--actualizar no se puede juntar con --solo-paquetes."
+fi
 
 # `curl | bash` no tiene stdin utilizable, así que cualquier orden interactiva (pacman
 # preguntando por un proveedor, chsh pidiendo la contraseña) lee del pipe y se come el
@@ -142,6 +150,13 @@ preguntar_si_no() {
   fi
 }
 
+# Elecciones de configuración. Al actualizar no se preguntan: vale el valor predeterminado, que en
+# cada una es lo que se eligió la vez anterior (o no tocar nada).
+preguntar_eleccion() {
+  if (( ACTUALIZAR )); then [[ "$2" == si ]]; return; fi
+  preguntar_si_no "$@"
+}
+
 perfil_actual() {
   local selector="$1" destino
   [[ -L "$selector" ]] || return 1
@@ -155,7 +170,7 @@ perfil_actual() {
 
 elegir_perfil() {
   local aplicacion="$1" actual="$2" respuesta
-  if (( ! INTERACTIVE )); then
+  if (( ACTUALIZAR || ! INTERACTIVE )); then
     [[ -n "$actual" ]] && printf 'conservar\n' || printf 'auto\n'
     return
   fi
@@ -183,6 +198,51 @@ elegir_perfil() {
   fi
 }
 
+# Instalado = hay repo y los enlaces llegaron a crearse. Lo que una instalación a medias dejara
+# pendiente después de eso también lo completa una actualización.
+ya_instalado() {
+  [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] \
+    && [[ "$(readlink -e "$HOME/.config/ags")" == "$(readlink -e "$GIGISHELL/ags")" ]]
+}
+
+# Ejecutado desde el disco, este script es el de la versión INSTALADA y no conoce los pasos que
+# añada la nueva. Si en origin hay otro, se sigue con ese. No se cambia si la copia local tiene
+# ediciones o commits sin subir: quien desarrolla el instalador quiere probar el suyo.
+relanzar_instalador_nuevo() {
+  local propio="${BASH_SOURCE[0]:-}" ruta=GiGiShell/install.sh hash nuevo
+  local -a opciones=(--actualizar)
+  [[ -f "$propio" ]] && command -v git >/dev/null 2>&1 || return 0
+  info "Buscando actualizaciones ..."
+  gigishell fetch --prune origin "+refs/heads/*:refs/remotes/origin/*" \
+    || die "Falló la actualización desde origin. Comprueba la conexión y vuelve a ejecutar el instalador."
+  hash="$(git hash-object --no-filters "$propio")" || return 0
+  [[ "$hash" == "$(gigishell rev-parse --verify --quiet "HEAD:$ruta")" ]] || return 0
+  gigishell merge-base --is-ancestor HEAD "origin/$BRANCH" 2>/dev/null || return 0
+  [[ "$hash" != "$(gigishell rev-parse --verify --quiet "origin/$BRANCH:$ruta")" ]] || return 0
+  nuevo="$(gigishell show "origin/$BRANCH:$ruta")" && [[ -n "$nuevo" ]] || return 0
+  [[ "$MODO_INSTALACION" == sin-paquetes ]] && opciones+=(--sin-paquetes)
+  info "El instalador ha cambiado; sigo con la versión nueva."
+  exec bash <(printf '%s\n' "$nuevo") "${opciones[@]}"
+}
+
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  if ! ya_instalado; then
+    (( ! ACTUALIZAR )) || info "GiGiShell no está instalado; hago la instalación normal."
+    ACTUALIZAR=0
+  elif (( ! ACTUALIZAR && INTERACTIVE )); then
+    printf '%s\n' "GiGiShell ya está instalado. ¿Qué quieres hacer?" \
+      "  [1] Actualizar: solo lo que ha cambiado, conservando tus elecciones" \
+      "  [2] Reinstalación completa: repite todos los pasos y preguntas (no borra tus ajustes)" >/dev/tty
+    read -r -p "Elige 1 o 2 (Intro actualiza): " respuesta </dev/tty || respuesta=
+    case "$respuesta" in
+      ''|1) ACTUALIZAR=1 ;;
+      2) ;;
+      *) die "Respuesta no válida: '$respuesta'. Vuelve a ejecutar el instalador y elige 1 o 2." ;;
+    esac
+  fi
+  if (( ACTUALIZAR )); then relanzar_instalador_nuevo; fi
+fi
+
 # En una reinstalación, conservar por defecto la elección local que ya está activa.
 # Una instalación nueva sigue usando `auto`; KITTY_PROFILE/FIREFOX_PROFILE permiten forzarla.
 if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! KITTY_PROFILE_EXPLICITO )); then
@@ -198,7 +258,7 @@ fi
 # con consentimiento explícito. Si se rechaza en una instalación existente, se conserva
 # cualquier preparación previa sin tocarla.
 if [[ "$MODO_INSTALACION" != solo-paquetes && "$INSTALL_HIBERNATION" == 0 ]]; then
-  if preguntar_si_no "¿Quieres preparar la hibernación? (crea swapfile y modifica GRUB)" no; then
+  if preguntar_eleccion "¿Quieres preparar la hibernación? (crea swapfile y modifica GRUB)" no; then
     INSTALL_HIBERNATION=1
   else
     info "Hibernación omitida; no se modifica la configuración que ya pudiera existir."
@@ -213,7 +273,7 @@ FONDOS=1
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   fondos_previo=si
   grep -qs '^!/GiGiShell/Wallpapers/' "$SPARSE" && fondos_previo=no
-  preguntar_si_no "¿Quieres instalar los fondos de pantalla? (los que ya tengas se conservan)" \
+  preguntar_eleccion "¿Quieres instalar los fondos de pantalla? (los que ya tengas se conservan)" \
     "$fondos_previo" || FONDOS=0
 fi
 
@@ -223,7 +283,7 @@ FASTFETCH_IMAGENES=1
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   fastfetch_previo=si
   grep -qs '^!/\.config/fastfetch/images/' "$SPARSE" && fastfetch_previo=no
-  preguntar_si_no "¿Quieres instalar las imágenes de fastfetch? (las que ya tengas se conservan)" \
+  preguntar_eleccion "¿Quieres instalar las imágenes de fastfetch? (las que ya tengas se conservan)" \
     "$fastfetch_previo" || FASTFETCH_IMAGENES=0
 fi
 
@@ -235,7 +295,7 @@ DESARROLLO=0
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   desarrollo_previo=no
   [[ -f "$GIGISHELL/tests/ejecutar.sh" ]] && desarrollo_previo=si
-  if preguntar_si_no "¿Vas a desarrollar GiGiShell? (añade los tests, ~/.github y la orden 'gigishell'; para usarlo no hace falta)" "$desarrollo_previo"; then
+  if preguntar_eleccion "¿Vas a desarrollar GiGiShell? (añade los tests, ~/.github y la orden 'gigishell'; para usarlo no hace falta)" "$desarrollo_previo"; then
     DESARROLLO=1
   fi
 fi
@@ -245,7 +305,7 @@ DOCS=1
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   docs_previo=si
   grep -qs '^!/GiGiShell/docs/' "$SPARSE" && docs_previo=no
-  preguntar_si_no "¿Quieres instalar la documentación? (carpeta docs/)" "$docs_previo" || DOCS=0
+  preguntar_eleccion "¿Quieres instalar la documentación? (carpeta docs/)" "$docs_previo" || DOCS=0
 fi
 
 # Binarios Rust optimizados para ESTA CPU (-C target-cpu=native). El instalador compila
@@ -258,7 +318,7 @@ RUST_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/compilacion-rust.conf"
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   rust_nativo_previo="$(sed -n 's/^nativo=//p' "$RUST_CONF" 2>/dev/null | tail -n1 || true)"
   if [[ -z "$RUST_NATIVO" ]]; then
-    if preguntar_si_no "¿Crear binarios optimizados para la CPU de este equipo? (no funcionarán en otro PC)" \
+    if preguntar_eleccion "¿Crear binarios optimizados para la CPU de este equipo? (no funcionarán en otro PC)" \
         "$([[ "$rust_nativo_previo" == 1 ]] && echo si || echo no)"; then
       RUST_NATIVO=1
     else
@@ -270,8 +330,11 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   # (un binario nativo puede morir con SIGILL en otra). Sin "model name" (ARM) queda uname -m.
   rust_cpu="$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)"
   mkdir -p "$(dirname "$RUST_CONF")"
-  printf '# Escrito por install.sh. nativo=1: binarios Rust para esta CPU (target-cpu=native).\nnativo=%s\ncpu=%s\n' \
-    "$RUST_NATIVO" "${rust_cpu:-$(uname -m)}" > "$RUST_CONF"
+  rust_conf_nuevo="$(printf '# Escrito por install.sh. nativo=1: binarios Rust para esta CPU (target-cpu=native).\nnativo=%s\ncpu=%s' \
+    "$RUST_NATIVO" "${rust_cpu:-$(uname -m)}")"
+  # Solo si cambia: bin/rust-al-dia.sh usa su fecha para saber si hay que recompilar.
+  [[ "$(cat "$RUST_CONF" 2>/dev/null)" == "$rust_conf_nuevo" ]] \
+    || printf '%s\n' "$rust_conf_nuevo" > "$RUST_CONF"
   if [[ "$RUST_NATIVO" == 1 ]]; then
     info "Los binarios Rust se compilarán para la CPU de este equipo."
   fi
@@ -325,7 +388,9 @@ if tiene_bateria; then
       si) TLP_HABILITADO=1 ;;
       no) TLP_HABILITADO=0 ;;
       auto)
-        if (( gestor_energia_activo )); then
+        if (( ACTUALIZAR )); then
+          if systemctl is-enabled --quiet tlp.service 2>/dev/null; then TLP_HABILITADO=1; fi
+        elif (( gestor_energia_activo )); then
           if preguntar_si_no "Hay otro gestor de energía activo. ¿Quieres sustituirlo por TLP?" no; then TLP_HABILITADO=1; fi
         elif [[ "$MODO_INSTALACION" != sin-paquetes ]] || systemctl is-enabled --quiet tlp.service 2>/dev/null; then
           TLP_HABILITADO=1
@@ -1005,8 +1070,8 @@ configure_default_shell() {
 
   case "$MODO_INSTALACION" in
   solo-paquetes) info "Modo: solo instalar paquetes." ;;
-  sin-paquetes) info "Modo: instalación completa sin gestionar paquetes." ;;
-  *) info "Modo: instalación completa." ;;
+  sin-paquetes) info "Modo: $( (( ACTUALIZAR )) && echo actualización || echo 'instalación completa') sin gestionar paquetes." ;;
+  *) if (( ACTUALIZAR )); then info "Modo: actualización."; else info "Modo: instalación completa."; fi ;;
   esac
   echo
 
@@ -1410,6 +1475,9 @@ configure_default_shell() {
     [[ -n "$(find /var/lib/clamav -maxdepth 1 -name 'daily.c?d' -mtime -1 -print -quit 2>/dev/null)" ]]; then
     CLAMAV_ESTADO="al_dia"
     info "Las firmas de ClamAV ya están al día; no es necesario descargarlas."
+    elif (( ACTUALIZAR )) && compgen -G '/var/lib/clamav/daily.c?d' >/dev/null; then
+    CLAMAV_ESTADO="al_dia"
+    info "Las firmas de ClamAV se actualizan aparte (Ajustes > Seguridad > Antivirus); no las descargo ahora."
     else
     # Se lanzan en segundo plano porque ningún paso intermedio depende de ellas.
     # Se recogen en `esperar_descargas_de_fondo`, antes de la validación final.
@@ -1810,10 +1878,19 @@ configure_default_shell() {
     # Rust y el enlazador ya están garantizados (asegurar_rust). Cada `instalar.sh` corre
     # `cargo test` y solo instala si pasan. Ninguno tiene ya respaldo en bash ni en
     # TypeScript: uno que no compile deja su función sin hacer, y sale en el resumen final.
+    # Al actualizar se saltan los que ya están al día (bin/rust-al-dia.sh).
+    rust_al_dia() { (( ACTUALIZAR )) && bash "$GIGISHELL/bin/rust-al-dia.sh" "$1"; }
+    RUST_INSTALADOS=()
     EVENTD_ESTADO="fallido"
     for binario in eventd almacenamiento brillo notif-respaldo vista-escritorio transicion-fondo; do
+      if rust_al_dia "$binario"; then
+        info "gigishell-$binario está al día."
+        [[ "$binario" == eventd ]] && EVENTD_ESTADO="listo"
+        continue
+      fi
       info "Compilando gigishell-$binario (pasa los tests antes de instalar) ..."
       if bash "$GIGISHELL/$binario/instalar.sh"; then
+        RUST_INSTALADOS+=("$binario")
         [[ "$binario" == eventd ]] && EVENTD_ESTADO="listo"
         continue
       fi
@@ -1842,11 +1919,15 @@ configure_default_shell() {
     elif ! command -v clang >/dev/null 2>&1 || ! command -v bpftool >/dev/null 2>&1; then
     GUARDIAN_ESTADO="sin-herramientas"
     warn "Faltan clang o bpftool: no se compila la protección de archivos (${AYUDANTE_AUR:-yay} -S --needed clang bpf y vuelve a ejecutar bash ~/GiGiShell/install.sh)."
+    elif rust_al_dia guardian; then
+    GUARDIAN_ESTADO="listo"
+    info "gigishell-guardian está al día."
     else
     info "Compilando gigishell-guardian (pasa los tests antes de instalar) ..."
     sudo_prime
     if bash "$GIGISHELL/guardian/instalar.sh"; then
       GUARDIAN_ESTADO="listo"
+      RUST_INSTALADOS+=(guardian)
     else
       warn "No se pudo instalar gigishell-guardian. Reintento: bash ~/GiGiShell/guardian/instalar.sh"
     fi
@@ -1920,7 +2001,10 @@ configure_default_shell() {
     # out.css es una caché fuera del repo (~/.cache/gigishell/): la genera
     # ags/scripts/compilar-css.sh (el mismo que corre antes de cada `ags run`). Sin sass solo es fatal si no hay ninguno previo.
     info "Compilando el CSS de AGS ..."
-    if ! "$GIGISHELL/ags/scripts/compilar-css.sh" --forzar; then
+    css_opciones=(--forzar)
+    # Sin --forzar, el script solo compila si algún .scss es más nuevo que out.css.
+    if (( ACTUALIZAR )); then css_opciones=(); fi
+    if ! "$GIGISHELL/ags/scripts/compilar-css.sh" "${css_opciones[@]}"; then
     [[ -s "$CSS" ]] || die "No se pudo generar $CSS (¿falta dart-sass o hay un error de Sass?)."
     warn "No se pudo recompilar el CSS; conservo el out.css anterior."
     fi
@@ -2042,7 +2126,7 @@ configure_default_shell() {
     fi
 
   # --- 11. Verificación y notas finales ---
-  configure_default_shell
+  if (( ! ACTUALIZAR )); then configure_default_shell; fi
 
 # La validación ya no aborta con `die`. Morir aquí imprimía "la instalación no está
 # completa" y CORTABA antes de las notas finales, que es justo donde se explica qué hacer
@@ -2069,6 +2153,8 @@ fi
 # El resumen final informa del resultado de validación y del modo de instalación.
 if ((preflight_fallo)); then
   info "Instalación finalizada con errores de validación."
+elif (( ACTUALIZAR )); then
+  info "Actualización completa."
 elif [[ "$MODO_INSTALACION" == sin-paquetes ]]; then
   info "Instalación completa sin gestionar paquetes."
 else
@@ -2078,6 +2164,15 @@ echo "  • Rama:     $BRANCH"
 if [[ -d "$BACKUP" ]] && [[ -n "$(find "$BACKUP" -mindepth 1 -print -quit 2>/dev/null)" ]]; then
   echo "  • Copias de seguridad: $BACKUP"
 fi
+# Al actualizar basta con lo que ha cambiado: el resto de notas son para una instalación nueva.
+if (( ACTUALIZAR )); then
+  if (( ${#RUST_INSTALADOS[@]} )); then
+    echo "  • Binarios recompilados: ${RUST_INSTALADOS[*]}"
+  else
+    echo "  • Binarios: ya estaban al día."
+  fi
+  echo "  • Sesión:   cierra la sesión y vuelve a entrar para aplicar los cambios."
+else
 cat <<'EOF'
   • Secretos: ~/.config/gigishell/spotify-creds.json y ~/.config/gigishell/google-calendar-creds.json
               NO están en el repositorio (excluidos de Git). Restaura tus copias o ejecuta
@@ -2224,6 +2319,7 @@ cat <<'EOF'
   • Sesión:   cierra la sesión y vuelve a entrar para aplicar los cambios y actualizar $SHELL;
               después comprueba con 'ags run ~/.config/ags/app.ts'.
 EOF
+fi
 
 resumen_degradado
 
