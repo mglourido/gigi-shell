@@ -32,15 +32,17 @@ import { createState } from "ags"
 import { execAsync } from "ags/process"
 import {
   normalizar, entidades, sinRuta, sinFranjasDe, conAjusteDe, normalizarAcentosFondo,
-  nuevoId, aMinutos, minutosDe, CONFIG_VACIA, FRANJAS_POR_DEFECTO,
+  rutasMovidas, rutasDeConfig, conRutasMovidas, nuevoId, aMinutos, minutosDe, CONFIG_VACIA, FRANJAS_POR_DEFECTO,
   type WallpapersConfig, type Grupo, type Entidad, type Franja,
 } from "./wallpaperSchedule"
 import { RAIZ_REPO } from "../../../utilidades/rutas"
-import { EXT_IMAGEN, EXT_VIDEO, DIR_FONDOS_VIDEO } from "../../../servicios/fondos/formatosFondo"
+import {
+  listWallpapers, alCambiarFondos, sincronizarVigilancia,
+} from "../../../servicios/fondos/carpetasFondos"
 import { ACENTOS } from "../../../servicios/fondos/acentoCss"
 import { firmaImagen, type GrupoAjustes } from "../../../servicios/fondos/ajustesFondo"
 
-export const WALLPAPER_DIR = `${RAIZ_REPO}/Wallpapers`
+export { listWallpapers }
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
 const CONFIG_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpapers.json`
 const WALLPAPER_SH = `${GLib.get_user_config_dir()}/hypr/scripts/wallpaper.sh`
@@ -52,30 +54,6 @@ const [currentWallpaper, _setCurrentWallpaper] = createState("")
 const [currentGroup,     _setCurrentGroup]     = createState("")
 const [wallpapersConfig, _setWallpapersConfig] = createState<WallpapersConfig>(CONFIG_VACIA)
 export { randomOnStart, currentWallpaper, currentGroup, wallpapersConfig }
-
-// ── Listado de wallpapers ─────────────────────────────────────────────────────
-// Imágenes (y algún vídeo suelto) de Wallpapers/, y los vídeos de su carpeta (formatosFondo.ts).
-// Primer nivel nada más, como el selector: una carpeta de Wallpaper Engine traería su preview.gif.
-function listarCarpeta(dir: string, exts: readonly string[], out: string[]) {
-  try {
-    const enumr = Gio.File.new_for_path(dir).enumerate_children("standard::name,standard::type", Gio.FileQueryInfoFlags.NONE, null)
-    let info: Gio.FileInfo | null
-    while ((info = enumr.next_file(null)) !== null) {
-      if (info.get_file_type() !== Gio.FileType.REGULAR) continue
-      const name = info.get_name()
-      const lower = name.toLowerCase()
-      if (exts.some(e => lower.endsWith(e))) out.push(`${dir}/${name}`)
-    }
-  } catch (_) { /* carpeta ausente => nada de ella */ }
-}
-
-export function listWallpapers(): string[] {
-  const out: string[] = []
-  listarCarpeta(WALLPAPER_DIR, [...EXT_IMAGEN, ...EXT_VIDEO], out)
-  listarCarpeta(DIR_FONDOS_VIDEO, EXT_VIDEO, out)
-  out.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
-  return out
-}
 
 // ── E/S ───────────────────────────────────────────────────────────────────────
 function leerJson(path: string): any {
@@ -490,3 +468,46 @@ vigilar(ESTADO_PATH, cargarEstado)
 vigilar(CONFIG_PATH, cargarConfig)
 cargarEstado()
 cargarConfig()
+
+// ── Fondos que cambian de carpeta ─────────────────────────────────────────────
+// Grupos, franjas, ajustes, fondo puesto y mapas de «perfil» se guardan por RUTA: sin esto, mover un
+// fondo a una subcarpeta lo sacaría de su grupo y borraría sus ajustes sin ningún aviso. Se compara
+// también con el último listado porque un fondo sin ajustes puede tener mapas de «perfil».
+let listadoPrevio: string[] = []
+
+function seguirMovidos() {
+  sincronizarVigilancia()   // antes de listar: lo que llegue entre medias ya avisa
+  const listado = listWallpapers()
+  const actual = currentWallpaper.get()
+  const mapa = rutasMovidas(
+    [...listadoPrevio, ...rutasDeConfig(wallpapersConfig.get()), actual], listado)
+  listadoPrevio = listado
+  if (mapa.size === 0) return
+
+  const cfg = wallpapersConfig.get()
+  if (rutasDeConfig(cfg).some(p => mapa.has(p))) guardarConfig(conRutasMovidas(cfg, mapa))
+  // Con `wallpaper.sh` en marcha el estado es suyo: escribirá él el fondo que esté poniendo.
+  const nueva = mapa.get(actual)
+  const estado = leerJson(ESTADO_PATH)
+  if (nueva && aplicacionEnCurso === null && estado?.current === actual) {
+    escribirSincrono(ESTADO_PATH, { ...estado, current: nueva })
+    cargarEstado()
+  }
+  try {
+    execAsync(["python3", `${RAIZ_REPO}/transicion-fondo/perfil.py`, "mover", ...[...mapa].flat()])
+      .catch(e => console.error("[fondos] No se pudieron trasladar los mapas de «perfil»:", e))
+  } catch (_) { /* sin python3 tampoco hay mapas */ }
+}
+
+let reboteMovidos = 0
+function programarMovidos() {
+  if (reboteMovidos) GLib.source_remove(reboteMovidos)
+  // Menos que los 800 ms de la rejilla (RiceSection): cuando se rehace, la config ya está al día.
+  reboteMovidos = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 500, () => {
+    reboteMovidos = 0
+    try { seguirMovidos() } catch (e) { console.error("[fondos] seguirMovidos:", e) }
+    return GLib.SOURCE_REMOVE
+  })
+}
+alCambiarFondos(programarMovidos)
+programarMovidos()   // lo que se moviera con AGS cerrado

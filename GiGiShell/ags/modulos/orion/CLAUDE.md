@@ -241,9 +241,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   Puntos que no se deducen del código:
   - **La rejilla lista ENTIDADES, no ficheros**: un grupo ocupa **una** tarjeta y sus imágenes no
     aparecen además sueltas, igual que en el sorteo — lo que ves es lo que puede tocarte.
-  - **Dos carpetas, una lista de formatos.** `listWallpapers()` junta `Wallpapers/` y la carpeta de
-    vídeos (`servicios/fondos/formatosFondo.ts`, que lee `hypr/scripts/lib/formatos-fondo.json`: no
-    copies las extensiones aquí) y vigila las dos. Un vídeo lleva la marca ▶ en la esquina (no se
+  - **Dos carpetas, una lista de formatos.** `listWallpapers()` (`servicios/fondos/carpetasFondos.ts`)
+    junta `Wallpapers/` y la carpeta de vídeos, con un nivel de subcarpetas, y las vigila (las
+    extensiones salen de `formatosFondo.ts`, que lee `hypr/scripts/lib/formatos-fondo.json`: no las
+    copies aquí). La carpeta solo se enseña en la ficha del fondo. Un vídeo lleva la marca ▶ en la esquina (no se
     oculta al apuntar, a diferencia de la de apagado) y su miniatura sale del fotograma de muestra de
     `preparar-fondo.py` (`generarDeVideo` en `services/wallpaperThumbs.ts`); la clave de la miniatura
     sigue siendo la del vídeo. Ver `docs/hyprland-modulos/fondos/README.md`.

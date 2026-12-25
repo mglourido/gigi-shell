@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import ajustes_fondo  # noqa: E402
+import formatos_fondo  # noqa: E402
 import preparacion_fondo  # noqa: E402
 
 
@@ -32,7 +33,7 @@ DIRECTORIO = Path(__file__).resolve().parents[2] / "Wallpapers"
 CACHE = Path.home() / ".cache" / "gigishell"
 ESTADO = CACHE / "hyprlock-fondos.json"
 ENLACE = CACHE / "hyprlock-fondo"
-EXTENSIONES = {".jpg", ".jpeg", ".png", ".webp"}
+EXTENSIONES = (".jpg", ".jpeg", ".png", ".webp")
 TINTES = CACHE / "hyprlock-tintes.json"
 TINTE_CONF = CACHE / "hyprlock-tinte.conf"
 # Gris azulado neutro para fondos aún sin analizar o si magick falla.
@@ -40,11 +41,7 @@ TINTE_DEFECTO = (0.62, 0.15)
 
 
 def archivos_disponibles(directorio: Path) -> list[str]:
-    try:
-        return sorted(str(archivo) for archivo in directorio.iterdir()
-                      if archivo.is_file() and archivo.suffix.lower() in EXTENSIONES)
-    except OSError:
-        return []
+    return sorted(formatos_fondo.listar(str(directorio), EXTENSIONES))
 
 
 def elegir_fondo(archivos: list[str], estado: dict) -> tuple[str, dict]:

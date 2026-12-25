@@ -26,14 +26,21 @@ class PruebasFormatos(unittest.TestCase):
         self.assertTrue(ff.es_fondo("/a/b.JPG"))
         self.assertFalse(ff.es_fondo("/a/project.json"))
 
-    def test_listar_solo_primer_nivel_y_ficheros(self):
+    def test_listar_baja_un_nivel_y_salta_proyectos_y_ocultas(self):
         with tempfile.TemporaryDirectory() as d:
             for nombre in ("a.mp4", "b.txt", "c.webm"):
                 Path(d, nombre).touch()
             os.makedirs(Path(d, "proyecto"))
             Path(d, "proyecto", "preview.gif").touch()
-            os.makedirs(Path(d, "carpeta.mp4"))
-            self.assertEqual(ff.listar(d, ff.EXT_VIDEO), {f"{d}/a.mp4", f"{d}/c.webm"})
+            Path(d, "proyecto", "project.json").touch()
+            os.makedirs(Path(d, "carpeta.mp4", "honda"))
+            Path(d, "carpeta.mp4", "d.mp4").touch()
+            Path(d, "carpeta.mp4", "honda", "e.mp4").touch()
+            os.makedirs(Path(d, ".oculta"))
+            Path(d, ".oculta", "f.mp4").touch()
+            os.symlink(Path(d, "carpeta.mp4"), Path(d, "enlace"))
+            self.assertEqual(ff.listar(d, ff.EXT_VIDEO),
+                             {f"{d}/a.mp4", f"{d}/c.webm", f"{d}/carpeta.mp4/d.mp4"})
 
     def test_listar_carpeta_ausente_es_vacio(self):
         self.assertEqual(ff.listar("/no/existe", ff.EXT_VIDEO), set())

@@ -69,11 +69,27 @@ def dir_fondos_video() -> str:
         dir_videos_xdg(), _FORMATOS["subcarpetaVideos"])
 
 
+def _subcarpetas(directorio: str) -> list[str]:
+    """Un nivel, para organizar los fondos. Fuera las ocultas, los enlaces y los proyectos de Wallpaper
+    Engine (traen `project.json` y un preview.gif que saldría como un fondo más)."""
+    with os.scandir(directorio) as entradas:
+        return [e.path for e in entradas
+                if e.is_dir(follow_symlinks=False) and not e.name.startswith(".")
+                and not os.path.exists(os.path.join(e.path, "project.json"))]
+
+
 def listar(directorio: str, extensiones: tuple[str, ...]) -> set[str]:
-    """Primer nivel nada más: no se baja a subcarpetas (una carpeta de proyecto de Wallpaper
-    Engine traería su preview.gif como un fondo más)."""
+    """Los fondos de la carpeta y de sus subcarpetas directas. Mismas reglas que
+    `ags/servicios/fondos/carpetasFondos.ts` y que el respaldo de `wallpaper.sh`."""
     try:
-        return {os.path.join(directorio, n) for n in os.listdir(directorio)
-                if n.lower().endswith(extensiones) and os.path.isfile(os.path.join(directorio, n))}
+        carpetas = [directorio, *_subcarpetas(directorio)]
     except OSError:
         return set()
+    rutas = set()
+    for carpeta in carpetas:
+        try:
+            rutas |= {os.path.join(carpeta, n) for n in os.listdir(carpeta)
+                      if n.lower().endswith(extensiones) and os.path.isfile(os.path.join(carpeta, n))}
+        except OSError:
+            continue    # una subcarpeta ilegible no se lleva por delante las demás
+    return rutas

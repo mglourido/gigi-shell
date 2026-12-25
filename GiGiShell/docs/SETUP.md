@@ -120,8 +120,9 @@ Los fondos que ya haya en la carpeta, tuyos o del repo, no se borran ni se reemp
 Los fondos son las imágenes (`jpg`, `jpeg`, `png`, `webp`) de `~/GiGiShell/Wallpapers/` y los vídeos
 (`mp4`, `webm`, `mkv`, `mov`, `m4v`, `avi`, `gif`) de `~/Vídeos/Fondos/` (la carpeta de vídeos de
 `xdg-user-dir VIDEOS` + `Fondos`; créala tú). La lista de formatos está en
-`hypr/scripts/lib/formatos-fondo.json`. Solo se mira el primer nivel: de un fondo de Wallpaper Engine
-copia el vídeo suelto, no su carpeta. Los vídeos se versionan como el resto si los añades con
+`hypr/scripts/lib/formatos-fondo.json`. Puedes organizarlos en subcarpetas, de un solo nivel: al
+mover un fondo conserva su grupo, sus franjas y sus ajustes mientras no le cambies el nombre. De un fondo de Wallpaper
+Engine copia el vídeo suelto: las carpetas con `project.json` se ignoran. Los vídeos se versionan como el resto si los añades con
 `gigishell add` (GitHub rechaza ficheros de más de 100 MB). Al iniciar sesión `wallpaper.sh` elige uno
 al azar. Para cambiarlo en caliente:
 

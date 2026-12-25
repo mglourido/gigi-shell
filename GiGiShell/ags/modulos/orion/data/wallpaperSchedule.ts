@@ -407,6 +407,44 @@ export function conAjusteDe(
   return salida
 }
 
+/**
+ * Qué fondos han cambiado de carpeta: ruta vieja → ruta nueva, casando por nombre de fichero.
+ * `conocidas` son las rutas de antes (config, fondo puesto y último listado). Ante la duda (dos
+ * con el mismo nombre) no se empareja: heredar los ajustes de otro fondo sería peor que perderlos.
+ */
+export function rutasMovidas(conocidas: Iterable<string>, disponibles: string[]): Map<string, string> {
+  const nombre = (p: string) => p.slice(p.lastIndexOf("/") + 1)
+  const antes = new Set(conocidas)
+  const ahora = new Set(disponibles)
+  const porNombre = (rutas: string[]) => {
+    const m = new Map<string, string[]>()
+    for (const r of rutas) m.set(nombre(r), [...(m.get(nombre(r)) ?? []), r])
+    return m
+  }
+  const nuevas = porNombre(disponibles.filter(p => !antes.has(p)))
+  const mapa = new Map<string, string>()
+  for (const [n, viejas] of porNombre([...antes].filter(p => p && !ahora.has(p)))) {
+    const destino = nuevas.get(n)
+    if (viejas.length === 1 && destino?.length === 1) mapa.set(viejas[0], destino[0])
+  }
+  return mapa
+}
+
+/** Todas las rutas que nombra la config. */
+export function rutasDeConfig(cfg: WallpapersConfig): string[] {
+  return [...Object.keys(cfg.fondos), ...rutasAgrupadas(cfg)]
+}
+
+/** La config con las rutas cambiadas según `mapa`: grupo, franjas y ajustes siguen al fichero. */
+export function conRutasMovidas(cfg: WallpapersConfig, mapa: Map<string, string>): WallpapersConfig {
+  const de = (p: string) => mapa.get(p) ?? p
+  return {
+    ...cfg,
+    grupos: cfg.grupos.map(g => ({ ...g, tramos: g.tramos.map(t => ({ ...t, paths: t.paths.map(de) })) })),
+    fondos: Object.fromEntries(Object.entries(cfg.fondos).map(([p, a]) => [de(p), a])),
+  }
+}
+
 /** Ids cortos y estables; no se enseñan, solo enlazan grupos y franjas. */
 export function nuevoId(prefijo: string, existentes: string[]): string {
   let n = 1

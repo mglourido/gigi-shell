@@ -131,6 +131,10 @@ export function nombreDe(path: string): string {
   return GLib.path_get_basename(path).replace(/\.[^.]+$/, "")
 }
 
+export function carpetaDe(path: string): string {
+  return GLib.path_get_basename(GLib.path_get_dirname(path))
+}
+
 /** Cabecera de una subvista, con su vuelta atrás. */
 export function cabeceraVuelta(titulo: string, alVolver: () => void): Gtk.Box {
   const caja = fila(8, ["rice-subheader"])

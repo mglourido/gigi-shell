@@ -78,8 +78,16 @@ es un fondo más: lo único que cambia es **cómo se muestra** y **qué se anali
 
 - **Dónde viven.** En `<carpeta de vídeos de XDG>/Fondos` (`~/Vídeos/Fondos`), fuera de `GiGiShell/`: pesan cientos de MB.
   Se versionan igual con el repo bare si se añaden con `gigishell add` (el work-tree es `$HOME`); GitHub rechaza ficheros de
-  más de 100 MB y eso queda en manos del usuario. Un vídeo suelto en `Wallpapers/` también vale. Solo el primer nivel: de un
-  fondo de Wallpaper Engine se copia el vídeo, no su carpeta (su `preview.gif` saldría como un fondo más).
+  más de 100 MB y eso queda en manos del usuario. Un vídeo suelto en `Wallpapers/` también vale. De un
+  fondo de Wallpaper Engine se copia el vídeo, no su carpeta (ver abajo).
+- **Subcarpetas: un nivel, en las dos carpetas.** Solo organizan: la rejilla, el sorteo y el bloqueo ven una lista plana,
+  ordenada por nombre de fichero. Se saltan las ocultas, los enlaces a carpetas y las que llevan `project.json` (Wallpaper
+  Engine: su `preview.gif` saldría como un fondo más). La regla está en tres sitios que deben coincidir: `listar()` de
+  `formatos_fondo.py` (selector y bloqueo), el respaldo de `wallpaper.sh` y `ags/servicios/fondos/carpetasFondos.ts`.
+- **⚠️ Todo se guarda por RUTA absoluta** (grupos, franjas, ajustes, fondo puesto, mapas de «perfil»): mover un fondo lo
+  sacaría de su grupo sin ningún aviso. `seguirMovidos()` (`wallpaperConfig.ts`) lo detecta con los monitores de carpeta y
+  al arrancar AGS, casa por **nombre de fichero** y reescribe las rutas; los mapas los renombra `perfil.py mover`. Si el
+  nombre está repetido no empareja (heredaría ajustes ajenos), y renombrar el fichero sí pierde lo suyo.
 - **Una sola lista de formatos**, `hypr/scripts/lib/formatos-fondo.json`, que leen `formatos_fondo.py` (selector, preparación,
   «perfil»), `wallpaper.sh` (su respaldo sin python) y `ags/servicios/fondos/formatosFondo.ts` (Orion, acento, miniaturas).
   Con una copia por lenguaje, un vídeo salía en Orion y no en el sorteo, sin error.

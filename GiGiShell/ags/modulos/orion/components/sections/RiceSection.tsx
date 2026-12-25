@@ -25,15 +25,15 @@
 
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
-import Gio from "gi://Gio"
 import Pango from "gi://Pango"
 import {
   listWallpapers, applyEntidad, applyRandom, entidadesAhora,
   randomOnStart, setRandomOnStart, currentWallpaper, currentGroup,
-  wallpapersConfig, ahoraFranjas, adquirirRelojFranjas, WALLPAPER_DIR,
+  wallpapersConfig, ahoraFranjas, adquirirRelojFranjas,
 } from "../../data/wallpaperConfig"
 import { franjaActual, variantesDe, type Entidad } from "../../data/wallpaperSchedule"
-import { DIR_FONDOS_VIDEO, esVideo } from "../../../../servicios/fondos/formatosFondo"
+import { esVideo } from "../../../../servicios/fondos/formatosFondo"
+import { alCambiarFondos } from "../../../../servicios/fondos/carpetasFondos"
 import { loadThumbnails, THUMB_W, THUMB_H } from "../../services/wallpaperThumbs"
 import { EditorFranjas } from "./rice/EditorFranjas"
 import { EditorGrupo } from "./rice/EditorGrupo"
@@ -361,8 +361,6 @@ export function RiceSection() {
   // 800 ms sin novedades. La caché es por fichero, así que rehacer la rejilla
   // solo genera las miniaturas nuevas; las demás se releen del disco (~30 ms).
   let debounce = 0
-  // Dos carpetas: Wallpapers/ y la de vídeos (formatosFondo.ts). La de vídeos puede no existir;
-  // GIO la vigila igual y avisa cuando se crea.
   const alCambiarCarpeta = () => {
     // Sin la sección a la vista no se rebota ni se reconstruye: se apunta y el
     // `map` rehace la rejilla (y genera las miniaturas nuevas) al volver a ella.
@@ -377,14 +375,8 @@ export function RiceSection() {
       return GLib.SOURCE_REMOVE
     })
   }
-  // Sin esta referencia los monitores serían recolectados por el GC y dejarían de avisar.
-  ;(root as any)._wallpaperDirMonitors = [WALLPAPER_DIR, DIR_FONDOS_VIDEO].flatMap((ruta) => {
-    try {
-      const m = Gio.File.new_for_path(ruta).monitor_directory(Gio.FileMonitorFlags.NONE, null)
-      m.connect("changed", alCambiarCarpeta)
-      return [m]
-    } catch (_) { return [] }
-  })
+  const dejarDeVigilar = alCambiarFondos(alCambiarCarpeta)
+  root.connect("destroy", dejarDeVigilar)
 
   return root
 }

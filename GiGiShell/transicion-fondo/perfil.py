@@ -10,6 +10,7 @@ por dónde va cada punto del contorno (para dibujarlo como un trazo) y en qué o
     perfil.py preparar IMG...     prepara los mapas de esas imágenes si no los tienen
     perfil.py usar NOMBRE si|no   saca o mete NOMBRE en la lista de exclusión
     perfil.py olvidar IMG         borra la caché de esa imagen (vuelve a «sin preparar»)
+    perfil.py mover VIEJA NUEVA…  traslada la caché de fondos que han cambiado de carpeta (por pares)
     perfil.py vaciar              borra la caché de mapas
     perfil.py instalar            crea el venv y baja el modelo (~570 MB en total)
     perfil.py desinstalar         borra el venv y el modelo
@@ -54,8 +55,9 @@ SD_RANGO = 16.0     # distancia con signo guardada en ±16 px de mapa alrededor 
 ANCHO = 48.0        # distancia exterior ancha, en px de mapa
 
 
-def clave(ruta):
-    st = os.stat(ruta)
+def clave(ruta, st=None):
+    """`st` solo para una ruta que ya no existe (ver `mover`)."""
+    st = st or os.stat(ruta)
     # Bytes de la ruta tal cual (fsencode), como `as_bytes()` en Rust: un nombre no UTF-8 casa igual.
     texto = os.fsencode(os.path.realpath(ruta)) + f"|{st.st_size}|{int(st.st_mtime)}".encode()
     h = 0xcbf29ce484222325
@@ -372,6 +374,23 @@ def olvidar(img):
     return 0
 
 
+def mover(rutas):
+    """La clave lleva la ruta, y mover un fichero conserva tamaño y fecha: se recalcula la vieja y se
+    renombra, en vez de volver a recortar (~7,5 GB de RAM por fondo)."""
+    for vieja, nueva in zip(rutas[::2], rutas[1::2]):
+        try:
+            st = os.stat(nueva)
+            origen, destino = (os.path.join(CACHE, clave(r, st)) for r in (vieja, nueva))
+        except OSError:
+            continue
+        for sufijo in ("-campo.png", "-linea.png", ".json"):    # la marca, la última
+            try:
+                os.replace(origen + sufijo, destino + sufijo)
+            except OSError:
+                pass
+    return 0
+
+
 def vaciar():
     import shutil
     shutil.rmtree(CACHE, ignore_errors=True)
@@ -419,6 +438,8 @@ def main(argv):
         return desinstalar()
     if orden == "olvidar" and len(resto) == 1:
         return olvidar(resto[0])
+    if orden == "mover" and resto and len(resto) % 2 == 0:
+        return mover(resto)
     if orden == "vaciar":
         return vaciar()
     if orden == "estado":

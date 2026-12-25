@@ -52,14 +52,20 @@ ff_es_video() {
 # Respaldo cuando el selector no funciona: así que nada de python. Si tampoco hay jq, solo imágenes.
 pick_random_plano() {
     local -a exts=() candidatos=()
-    local sub dir f
+    local sub dir f raiz
     mapfile -t exts < <(jq -r '(.imagen + .video)[]' "$FORMATOS" 2>/dev/null)
     (( ${#exts[@]} )) || exts=(.jpg .jpeg .png .webp)
     sub="$(jq -r '.subcarpetaVideos // "Fondos"' "$FORMATOS" 2>/dev/null)"
     shopt -s nullglob nocasematch
-    for dir in "$WALLPAPER_DIR" "$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")/${sub:-Fondos}"; do
-        for f in "$dir"/*; do
-            for e in "${exts[@]}"; do [[ "$f" == *"$e" ]] && { candidatos+=("$f"); break; }; done
+    # Cada carpeta y un nivel de subcarpetas, con las reglas de lib/formatos_fondo.py.
+    for raiz in "$WALLPAPER_DIR" "$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")/${sub:-Fondos}"; do
+        for dir in "$raiz" "$raiz"/*/; do
+            dir="${dir%/}"
+            [[ "$dir" != "$raiz" && ( -L "$dir" || -e "$dir/project.json" ) ]] && continue
+            for f in "$dir"/*; do
+                [[ -f "$f" ]] || continue
+                for e in "${exts[@]}"; do [[ "$f" == *"$e" ]] && { candidatos+=("$f"); break; }; done
+            done
         done
     done
     shopt -u nullglob nocasematch

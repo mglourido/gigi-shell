@@ -27,7 +27,7 @@ import { FichaEnfasis } from "./FichaEnfasis"
 import { FichaAjustes } from "./FichaAjustes"
 import { esVideo } from "../../../../../servicios/fondos/formatosFondo"
 import {
-  boton, cabeceraVuelta, chip, columna, etiqueta, fila, miniatura, nombreDe,
+  boton, cabeceraVuelta, chip, columna, etiqueta, fila, miniatura, nombreDe, carpetaDe,
 } from "./comunes"
 
 // Miniatura 16:9. Con `halign START` mide lo que pide: sin eso el `Gtk.Overlay` se
@@ -79,6 +79,7 @@ export function EditorFondo(
     const datos = columna(8)
     datos.set_valign(Gtk.Align.CENTER)
     datos.set_hexpand(true)
+    datos.append(etiqueta(`Carpeta: ${carpetaDe(path)}`, ["rice-help", "dim"]))
     if (grupo !== null) {
       const nombreGrupo = cfg.grupos.find(g => g.id === grupo)?.nombre ?? ""
       datos.append(etiqueta(`Imagen del grupo «${nombreGrupo}»`, ["rice-estado", "ok"]))
