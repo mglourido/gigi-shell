@@ -4,7 +4,7 @@ import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import {
-  AjusteInterruptor, BotonConfirmar, TarjetaAjustes, TextoInformativo,
+  AjusteInterruptor, BotonConfirmar, TarjetaAjustes, protegido, TextoInformativo,
   TituloAjuste, TituloSubseccion,
 } from "../componentes"
 import {
@@ -14,7 +14,7 @@ import {
   dlRetryEnabled, setDlRetryEnabled, dlMaxRetries, setDlMaxRetries,
   dlNotifyUnscanned, setDlNotifyUnscanned,
   dlLinkDownloads, setDlLinkDownloads,
-  avTandasZip, setAvTandasZip, avAhorroForzados, setAvAhorroForzados,
+  avTandasZip, setAvTandasZip,
   ramSuficienteAntivirus,
   clamavAutoUpdatePref, setClamavAutoUpdatePref,
 } from "./preferencias"
@@ -23,6 +23,9 @@ import {
   clamavBusy, refreshClamavState, updateClamavDb, borrarFirmasClamav,
 } from "../../../servicios/seguridad/clamav"
 import { borrarCacheAntivirus, cacheAntivirusOcupado } from "../../../servicios/seguridad/cacheAntivirus"
+import { observarAntivirus } from "../../../servicios/seguridad/antivirus"
+import EnCurso from "./EnCurso"
+import HistorialAntivirus from "./HistorialAntivirus"
 import textos from "../../../textos/ajustes/seguridad.json" with { type: "json" }
 
 type VistaProteccion = "vigilancia" | "escaneos"
@@ -231,12 +234,6 @@ function Herramientas() {
         etiquetaBoton={textos.analisisManual.boton}
         script="scan-file.sh"
       />
-      <AjusteInterruptor
-        titulo={textos.analisisManual.ahorro.titulo}
-        informacion={textos.analisisManual.ahorro.descripcion}
-        activo={avAhorroForzados}
-        alAlternar={() => setAvAhorroForzados(!avAhorroForzados.get())}
-      />
     </TarjetaAjustes>
   )
 }
@@ -307,9 +304,12 @@ function Firmas() {
 }
 
 function Escaneos() {
+  observarAntivirus()
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={12}>
       <Firmas />
+      {protegido("antivirus-en-curso", () => <EnCurso />)}
+      {protegido("antivirus-historial", () => <HistorialAntivirus />)}
       <Descargas />
       <Herramientas />
     </box>

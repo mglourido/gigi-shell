@@ -16,7 +16,7 @@
 // su intérprete o directamente; el resto se abre con la app predeterminada.
 
 import GLib from "gi://GLib"
-import Gio from "gi://Gio"
+import { iconoFichero } from "../../../../utilidades/iconoFichero"
 import type { HandlerMatch, SearchHandler, SearchResult } from "../types"
 import { fuzzyNormalizado } from "../fuzzy"
 import { ejecutablesIndexados, comandoDe, lanzarEjecutable } from "../../data/ejecutables"
@@ -41,21 +41,6 @@ const MAX_PARECIDOS = 10
 
 const CASA = GLib.get_home_dir()
 
-/**
- * Icono del TIPO de fichero, el mismo que pinta Dolphin: se adivina el tipo
- * MIME por el nombre (sin leer el fichero, que podría estar en un disco lento)
- * y se pide su icono al sistema. Un `.AppImage` sale como `application/
- * vnd.appimage` y su icono genérico de ejecutable.
- */
-function iconoDe(nombre: string): Gio.Icon | null {
-  try {
-    const [tipo] = Gio.content_type_guess(nombre, null)
-    return tipo ? Gio.content_type_get_icon(tipo) : null
-  } catch (_) {
-    return null
-  }
-}
-
 function nombreDe(ruta: string): string {
   return ruta.slice(ruta.lastIndexOf("/") + 1)
 }
@@ -71,7 +56,7 @@ export function crearResultado(f: FicheroEjecutable): SearchResult {
     id: `exe:${f.ruta}`,
     title: nombre,
     subtitle: carpetaCorta(f.ruta, CASA),
-    icon: binario ? null : iconoDe(nombre),
+    icon: binario ? null : iconoFichero(nombre),
     iconName: binario ? "application-x-executable" : "text-x-generic",
     meta: {
       // `exec` no vacío es lo que hace que la fila se trate como app (clic =

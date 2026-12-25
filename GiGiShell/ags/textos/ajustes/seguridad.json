@@ -10,12 +10,15 @@
   },
   "descripciones": {
     "vigilancia": "Elige qué problemas del sistema deben generar un aviso. Los cambios se aplican en la próxima sesión.",
-    "escaneos": "Configura el análisis automático de Descargas, analiza archivos concretos o ábrelos dentro de un entorno aislado."
+    "escaneos": "Consulta qué se analiza y qué se ha encontrado, configura el análisis de Descargas y abre archivos dentro de un entorno aislado."
   },
   "tarjetas": {
     "firmas": "Base de firmas",
     "descargas": "Escáner automático",
-    "herramientas": "Análisis y aislamiento"
+    "herramientas": "Análisis y aislamiento",
+    "enCurso": "En curso",
+    "sinAnalizar": "Sin analizar",
+    "amenazas": "Amenazas"
   },
   "firmas": {
     "titulo": "Firmas de ClamAV",
@@ -187,10 +190,84 @@
     "titulo": "Analizar un archivo con ClamAV",
     "descripcion": "Analiza un archivo o carpeta sin aplicar el límite del escáner automático.\nClamAV no admite archivos de más de 2 GB; los ZIP sí, por partes.",
     "placeholder": "/home/…/Descargas/juego.rar",
-    "boton": "Escanear",
+    "boton": "Escanear"
+  },
+  "cola": {
     "ahorro": {
       "titulo": "Aplicar los ahorros a los análisis forzados",
       "descripcion": "Los análisis que pidas tú también se detienen con las pausas del escáner de Descargas (juego, batería, ahorro) y siguen después. Se aplica al momento, también a uno en marcha."
+    },
+    "sinMonitor": "El monitor de seguridad no está en marcha (o es de una versión anterior), así que no se puede ver ni cancelar lo que se analiza.",
+    "rechazado": "No se pudo aplicar: el monitor de seguridad no respondió o el análisis ya había terminado.",
+    "vacia": "No se está analizando nada.",
+    "forzados": "Forzados por ti",
+    "automaticos": "Automáticos",
+    "masAutomaticos": "Y {{n}} más en cola.",
+    "cancelar": "Cancelar",
+    "cola": "En cola",
+    "quedan": "quedan ~{{tiempo}}",
+    "tanda": "parte {{n}} de {{de}}",
+    "archivos": "{{hechos}} de {{total}} archivos",
+    "pausas": {
+      "juego": "En pausa: estás jugando",
+      "bateria": "En pausa: estás con batería",
+      "ahorro": "En pausa: modo ahorro"
+    },
+    "arbol": {
+      "hecho": "Hecho",
+      "actual": "Analizando",
+      "pendiente": "Pendiente",
+      "vacia": "Carpeta vacía o sin permiso de lectura.",
+      "mas": "Mostrar más ({{n}})"
     }
+  },
+  "sinAnalizar": {
+    "descripcion": "Lo que el antivirus no ha podido revisar entero. No lo des por limpio.",
+    "vacia": "No hay archivos pendientes de analizar.",
+    "analizar": "Analizar",
+    "ignorar": "Ignorar",
+    "unReintento": "1 reintento",
+    "reintentos": "{{n}} reintentos",
+    "tardaria": "tardaría ~{{tiempo}}",
+    "parcial": "Analizado en parte: {{n}} archivo(s) de dentro sin revisar",
+    "motivos": {
+      "error": "El antivirus no pudo leerlo",
+      "limite": "Supera los límites de ClamAV",
+      "cifrado": "Tiene contraseña",
+      "tiempo": "Tardaba demasiado",
+      "peso": "Supera el peso máximo del análisis automático",
+      "disco": "No había espacio libre para descomprimirlo",
+      "cancelado": "Lo cancelaste"
+    }
+  },
+  "amenazas": {
+    "vacia": "No se ha detectado ninguna amenaza.",
+    "ignorar": "Ignorar",
+    "dentro": "Dentro: {{ruta}}",
+    "carpeta": "Carpeta marcada: {{ruta}}",
+    "resuelta": "Resuelta: el archivo cambió y ya no se detecta",
+    "tipos": {
+      "prueba": "Archivo de prueba",
+      "noDeseado": "Programa no deseado",
+      "ransomware": "Ransomware",
+      "troyano": "Troyano",
+      "puerta": "Puerta trasera",
+      "ladron": "Ladrón de datos",
+      "gusano": "Gusano",
+      "rootkit": "Rootkit",
+      "exploit": "Exploit",
+      "descargador": "Descargador",
+      "minero": "Minero",
+      "adware": "Publicidad",
+      "suplantacion": "Suplantación",
+      "virus": "Virus",
+      "malware": "Malware"
+    }
+  },
+  "ignorados": {
+    "titulo": "Ignorados ({{n}})",
+    "analisis": "No se analiza en automático",
+    "amenaza": "Amenaza ignorada: {{tipo}}",
+    "deshacer": "Dejar de ignorar"
   }
 }
