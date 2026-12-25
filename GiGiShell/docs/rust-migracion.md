@@ -41,6 +41,17 @@ el instalador oficial de `rustup` y, si sigue sin haberlo, cancela. Un binario q
 detiene el instalador: lo anota en el resumen final diciendo qué deja de funcionar. Al actualizar solo se
 compilan los pendientes (`bin/rust-al-dia.sh`).
 
+**Los tests se pueden saltar** (lo pregunta `install.sh`; de fábrica, se pasan): `tests=0` en
+`compilacion-rust.conf`, que lee `probar_crate` (`bin/rust-optimizacion.sh`). Solo se escribe el «no»:
+añadir una línea en todos los equipos cambiaría la fecha del fichero y recompilaría los siete binarios.
+
+**Se puede borrar tras compilar** (lo pregunta `install.sh` a quien no desarrolla). No se guarda la
+elección: si no hay Rust, se propone borrarlo; si ya estaba, conservarlo. Así una actualización
+nunca borra un Rust que el usuario instaló después por su cuenta. En un equipo que lo borró, al
+actualizar `asegurar_rust` se retrasa hasta el primer binario pendiente (`compilar_rust`): llamarlo al
+principio, como en la instalación, descargaría Rust en cada actualización aunque no hubiera nada que
+compilar.
+
 `bin/preflight.sh --installed` falla si un binario falta y avisa si es **más viejo que su código**:
 uno sin recompilar tras cambiar una regla seguiría aplicando la vieja sin ningún síntoma.
 

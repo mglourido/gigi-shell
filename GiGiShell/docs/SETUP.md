@@ -39,8 +39,11 @@ Sin terminal y sin `--actualizar` se hace la instalación completa. Un `git pull
 
 ### Qué pregunta
 
-Intro acepta el valor de fábrica. Al reinstalar, en perfiles, fondos, imágenes de fastfetch, desarrollo, documentación y
-binarios nativos propone lo que elegiste antes.
+Todas las preguntas y la contraseña de `sudo` salen al principio, antes de cambiar nada; después puedes dejarlo
+trabajando. Solo se para a mitad si pides confirmar tú los paquetes.
+
+Intro acepta el valor de fábrica. Al reinstalar, en perfiles, fondos, imágenes de fastfetch, desarrollo, documentación,
+binarios nativos y tests propone lo que elegiste antes.
 
 | Pregunta | De fábrica | Si dices que sí (o la eliges) |
 |---|---|---|
@@ -49,11 +52,14 @@ binarios nativos propone lo que elegiste antes.
 | ¿Instalar los fondos? | sí | Sin ellos se ve un fondo negro ([detalle](#fondos-de-pantalla)). |
 | ¿Instalar las imágenes de fastfetch? | sí | Sin ellas sale el logo ASCII de la distribución ([detalle](#imágenes-de-fastfetch)). |
 | ¿Vas a desarrollar GiGiShell? | no | Añade `~/.github/`, los tests y la orden `gigishell` ([detalle](#desarrollo-y-tests)). |
+| ¿Borrar Rust y cargo tras compilar? | sí; no si ya los tenías | Quita `rustup`, `~/.cargo`, `~/.rustup` y la caché de compilación. No se pregunta si vas a desarrollar (se conservan) ni si Rust viene de un paquete del sistema. Si algún binario no se compila, se conservan. Al actualizar se descargan de nuevo solo si hay algo que compilar, y se vuelven a borrar. |
 | ¿Instalar la documentación? | sí | Carpeta `docs/` ([detalle](#documentación)). |
 | ¿Binarios optimizados para esta CPU? | no | No funcionarán en otro PC. |
+| ¿Ejecutar los tests? | sí | Los de cada binario Rust antes de instalarlo (si fallan, no se instala) y, si vas a desarrollar, los de `tests/` al final. |
 | ¿Sustituir tu gestor de energía por TLP? | no | Solo en portátiles que ya tengan otro activo. |
 | ¿`yay` o `paru`? | `yay` | Solo si no tienes ninguno. |
 | ¿Cambiar el shell a Zsh? | sí | Solo si tu shell de inicio es otro. |
+| ¿Instalar los paquetes sin pedir confirmación? | sí | Con «no», pacman se para a que confirmes y puedes revisar los PKGBUILD de AUR. También sale al actualizar. |
 
 Sin preguntar, además de lo de la lista de arriba: activa SDDM si no tienes otro gestor de sesión, con **inicio
 automático sin contraseña** (`SDDM_AUTOLOGIN=0` para que la pida); en portátiles sin otro gestor de energía instala y
@@ -74,7 +80,7 @@ Sin opciones se hace la instalación completa (o se pregunta, si ya está instal
 | `RUST_NATIVO=1\|0` | Compila los binarios para la CPU de este equipo o genéricos; sin valor, pregunta. |
 | `INSTALL_HIBERNATION=1` | Prepara la hibernación (swapfile y `resume=`); requiere reiniciar. |
 | `SDDM_AUTOLOGIN=0` | SDDM pide contraseña en vez de entrar solo. |
-| `ASSUME_YES=1` | Confirma pacman y omite la revisión de PKGBUILD. Necesario si no hay terminal (entonces se toman los valores de fábrica); con terminal, las preguntas de la tabla siguen saliendo. |
+| `ASSUME_YES=1` | Confirma pacman y omite la revisión de PKGBUILD, sin preguntarlo. Necesario si no hay terminal (entonces se toman los valores de fábrica); con terminal, las preguntas de la tabla siguen saliendo. |
 
 Se combinan con el pipe: `curl -fsSL <url> | KITTY_PROFILE=desktop bash -s -- --sin-paquetes`.
 

@@ -17,7 +17,7 @@ command -v cargo >/dev/null || { echo "Falta cargo: instala Rust con curl --prot
 export CARGO_TARGET_DIR="$HOME/.cache/gigishell/cargo/almacenamiento"
 # Binarios para la CPU de este equipo si install.sh lo eligió (ver el propio fichero).
 source ../bin/rust-optimizacion.sh
-cargo test --release --quiet
+probar_crate
 cargo build --release --quiet
 install -Dm755 "$CARGO_TARGET_DIR/release/gigishell-almacenamiento" "$DEST"
 echo "Instalado $DEST"

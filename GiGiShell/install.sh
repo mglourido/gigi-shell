@@ -34,8 +34,10 @@
 #   SDDM_AUTOLOGIN   1 inicia sesión automáticamente en Hyprland (valor predeterminado);
 #                    0 muestra la pantalla de inicio. En instalaciones nuevas vale 1;
 #                    si ya existe nuestra configuración, conserva Ajustes > Cuenta > Inicio de sesión.
-#   ASSUME_YES       1 confirma pacman y omite la revisión de PKGBUILD de paru/yay
+#   ASSUME_YES       1 confirma pacman y omite la revisión de PKGBUILD de paru/yay; sin ella se pregunta
 #
+# PREGUNTAS: todas, y la contraseña de sudo, van al principio, antes de cambiar nada. Una pregunta
+#          nueva va en ese bloque, nunca en mitad de un paso.
 # PAQUETES: exige yay o paru (si falta, pregunta cuál y lo instala). Sincroniza, actualiza e
 #          instala las dependencias en UNA transacción `-Syu --needed`.
 # DESCARGAS: pkgfile y las firmas de ClamAV se descargan en segundo plano.
@@ -122,8 +124,9 @@ fi
 # `curl | bash` no tiene stdin utilizable, así que cualquier orden interactiva (pacman
 # preguntando por un proveedor, chsh pidiendo la contraseña) lee del pipe y se come el
 # resto del script. Con ASSUME_YES=1 no hace falta terminal: nada pregunta.
+# Se abre de verdad: sin terminal, /dev/tty sigue existiendo y siendo legible por permisos.
 INTERACTIVE=0
-[[ -r /dev/tty ]] && INTERACTIVE=1
+if { : </dev/tty; } 2>/dev/null; then INTERACTIVE=1; fi
 
 run_interactive() {
   if ((INTERACTIVE)); then
@@ -300,6 +303,21 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   fi
 fi
 
+# Rust solo hace falta para compilar. Quien desarrolla lo conserva y no se le pregunta; tampoco si
+# viene de un paquete del sistema, que no lo puso este instalador. No se guarda la elección: si
+# ahora no hay Rust se propone borrarlo (así, tras haberlo borrado, actualizar lo baja solo si hay
+# algo que compilar y lo vuelve a quitar), y uno que ya estuviera nunca se borra sin un «sí».
+BORRAR_RUST=0
+if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! DESARROLLO )); then
+  if [[ -x "$HOME/.cargo/bin/rustup" ]]; then
+    preguntar_eleccion "¿Borrar Rust y cargo tras compilar los binarios? (ya los tenías: se borran también tus toolchains y los programas instalados con cargo)" no \
+      && BORRAR_RUST=1
+  elif ! command -v cargo >/dev/null 2>&1 && ! command -v rustup >/dev/null 2>&1; then
+    preguntar_eleccion "¿Borrar Rust y cargo tras compilar los binarios? (libera espacio; se vuelven a descargar cuando una actualización los necesite)" si \
+      && BORRAR_RUST=1
+  fi
+fi
+
 # Documentación de GiGiShell/docs/: el shell no la usa. Misma elección en el sparse-checkout.
 DOCS=1
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
@@ -326,18 +344,17 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
     fi
   fi
   case "$RUST_NATIVO" in 0|1) ;; *) die "RUST_NATIVO debe valer 0 o 1; recibido: '$RUST_NATIVO'." ;; esac
-  # El modelo de CPU queda anotado para que preflight avise si el equipo cambia de CPU
-  # (un binario nativo puede morir con SIGILL en otra). Sin "model name" (ARM) queda uname -m.
-  rust_cpu="$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)"
-  mkdir -p "$(dirname "$RUST_CONF")"
-  rust_conf_nuevo="$(printf '# Escrito por install.sh. nativo=1: binarios Rust para esta CPU (target-cpu=native).\nnativo=%s\ncpu=%s' \
-    "$RUST_NATIVO" "${rust_cpu:-$(uname -m)}")"
-  # Solo si cambia: bin/rust-al-dia.sh usa su fecha para saber si hay que recompilar.
-  [[ "$(cat "$RUST_CONF" 2>/dev/null)" == "$rust_conf_nuevo" ]] \
-    || printf '%s\n' "$rust_conf_nuevo" > "$RUST_CONF"
-  if [[ "$RUST_NATIVO" == 1 ]]; then
-    info "Los binarios Rust se compilarán para la CPU de este equipo."
-  fi
+fi
+
+# Tests: los de cada binario Rust antes de instalarlo y, si se desarrolla, también los de tests/ al
+# final. Se guarda en el mismo fichero, y solo el «no»: una línea nueva en los equipos que ya lo
+# tienen cambiaría su fecha y recompilaría todo.
+EJECUTAR_TESTS=1
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  tests_previo=si
+  grep -qsx 'tests=0' "$RUST_CONF" && tests_previo=no
+  preguntar_eleccion "¿Ejecutar los tests? (comprueban los binarios antes de instalarlos; sin ellos tarda menos)" \
+    "$tests_previo" || EJECUTAR_TESTS=0
 fi
 
 case "$ASSUME_YES" in 0|1) ;; *) die "ASSUME_YES debe valer 0 o 1; recibido: '$ASSUME_YES'." ;; esac
@@ -397,6 +414,53 @@ if tiene_bateria; then
         fi
         ;;
     esac
+fi
+
+# Solo se pregunta si no hay ninguno; lo instala `asegurar_ayudante_aur`.
+AYUDANTE_ELEGIDO=yay
+if [[ "$MODO_INSTALACION" != sin-paquetes ]] && ((INTERACTIVE)) \
+  && ! command -v yay >/dev/null 2>&1 && ! command -v paru >/dev/null 2>&1; then
+  read -r -p "GiGiShell necesita un ayudante de AUR. ¿Cuál instalo? [1] yay (predeterminado)  [2] paru: " respuesta </dev/tty || respuesta=
+  case "${respuesta,,}" in
+    2|paru) AYUDANTE_ELEGIDO=paru ;;
+    ""|1|yay) ;;
+    *) die "Respuesta no válida: '$respuesta'. Vuelve a ejecutar el instalador y elige 1 o 2." ;;
+  esac
+fi
+
+# El shell de inicio se cambia al final (configure_default_shell). Al actualizar no se toca.
+CAMBIAR_SHELL=0
+if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! ACTUALIZAR )); then
+  shell_inicio="$(getent passwd "$(id -un)" | cut -d: -f7)"
+  if [[ "${shell_inicio##*/}" == zsh ]] \
+    || preguntar_si_no "El shell actual es $shell_inicio. ¿Quieres cambiarlo a Zsh?" si; then
+    CAMBIAR_SHELL=1
+  fi
+fi
+
+# Sin este «sí», pacman y el ayudante de AUR se paran a pedir confirmación a mitad. También se
+# pregunta al actualizar, por lo mismo. Sin terminal no se da por aceptado: hace falta ASSUME_YES=1.
+if [[ "$MODO_INSTALACION" != sin-paquetes ]] && (( INTERACTIVE && ! ASSUME_YES )); then
+  if preguntar_si_no "¿Instalar los paquetes sin pedir confirmación? (no tendrás que estar pendiente; con «no» podrás revisar la lista y los PKGBUILD de AUR)" si; then
+    ASSUME_YES=1
+  fi
+fi
+# --- Fin de las preguntas: a partir de aquí solo queda la contraseña de sudo ---
+
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  # El modelo de CPU queda anotado para que preflight avise si el equipo cambia de CPU
+  # (un binario nativo puede morir con SIGILL en otra). Sin "model name" (ARM) queda uname -m.
+  rust_cpu="$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)"
+  mkdir -p "$(dirname "$RUST_CONF")"
+  rust_conf_nuevo="$(printf '# Escrito por install.sh. nativo=1: binarios Rust para esta CPU (target-cpu=native).\nnativo=%s\ncpu=%s' \
+    "$RUST_NATIVO" "${rust_cpu:-$(uname -m)}")"
+  (( EJECUTAR_TESTS )) || rust_conf_nuevo+=$'\ntests=0'
+  # Solo si cambia: bin/rust-al-dia.sh usa su fecha para saber si hay que recompilar.
+  [[ "$(cat "$RUST_CONF" 2>/dev/null)" == "$rust_conf_nuevo" ]] \
+    || printf '%s\n' "$rust_conf_nuevo" > "$RUST_CONF"
+  if [[ "$RUST_NATIVO" == 1 ]]; then
+    info "Los binarios Rust se compilarán para la CPU de este equipo."
+  fi
 fi
 
 # Perfil de GPU de esta máquina, deducido del hardware. Vive aquí arriba y no dentro
@@ -544,7 +608,7 @@ instalar_sudoers() {
 # escritorio sin shell. Si hay los dos se usa yay. Lo fija `asegurar_ayudante_aur`.
 AYUDANTE_AUR=""
 
-# Detecta yay/paru y, si no hay ninguno, pregunta cuál instalar y lo instala.
+# Detecta yay/paru y, si no hay ninguno, instala el elegido al principio (AYUDANTE_ELEGIDO).
 #
 # Se instala desde AUR el `-bin` (makepkg solo reempaqueta el binario publicado, no compila
 # Go/Rust). base-devel y git se piden con `-Syu`, no `-Sy`: instalar contra bases recién
@@ -553,17 +617,7 @@ asegurar_ayudante_aur() {
   if command -v yay >/dev/null 2>&1; then AYUDANTE_AUR=yay; return 0; fi
   if command -v paru >/dev/null 2>&1; then AYUDANTE_AUR=paru; return 0; fi
 
-  local eleccion=yay respuesta dir
-  warn "GiGiShell necesita un ayudante de AUR (yay o paru) y no hay ninguno instalado."
-  if ((INTERACTIVE)); then
-    read -r -p "¿Cuál instalo? [1] yay (predeterminado)  [2] paru: " respuesta </dev/tty || respuesta=
-    case "${respuesta,,}" in
-      2|paru) eleccion=paru ;;
-      ""|1|yay) ;;
-      *) die "Respuesta no válida: '$respuesta'. Vuelve a ejecutar el instalador y elige 1 o 2." ;;
-    esac
-  fi
-
+  local eleccion="$AYUDANTE_ELEGIDO" dir
   local -a confirmar=()
   ((ASSUME_YES)) && confirmar=(--noconfirm)
   info "Instalando $eleccion desde AUR ($eleccion-bin) ..."
@@ -600,13 +654,8 @@ asegurar_rust() {
       info "rustup está instalado pero sin toolchain; instalando la estable (rustup default stable) ..."
       rustup default stable || true
     else
-      warn "Rust no está instalado y GiGiShell lo necesita para compilar sus procesos."
-      ((INTERACTIVE || ASSUME_YES)) \
-        || die "Necesito una terminal interactiva para instalar Rust. Instálalo con: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
-      local -a opciones=()
-      ((ASSUME_YES)) && opciones=(-s -- -y)
-      info "Instalando Rust con rustup (curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh) ..."
-      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh "${opciones[@]}" || true
+      info "GiGiShell necesita Rust para compilar sus procesos. Instalándolo con rustup (https://sh.rustup.rs) ..."
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y || true
     fi
   fi
   rust_listo \
@@ -1010,8 +1059,8 @@ shell_de_login_es() {
 
 # Cambiar el shell es el ÚLTIMO paso y no puede ser fatal: llegados aquí todo lo demás
 # ya está instalado, y morir por el shell dejaba un escritorio completo reportado como
-# instalación fallida. Además `chsh` pide contraseña, así que sin terminal (curl | bash)
-# no hay forma de hacerlo: se avisa con la orden exacta y se sigue.
+# instalación fallida. Va con sudo porque `chsh` a secas pide contraseña otra vez, y a esas
+# alturas puede no haber nadie delante. La pregunta se hace al principio (CAMBIAR_SHELL).
 #
 # El shell de login es ZSH, y Fish NO es una alternativa a medio camino: son dos shells
 # paralelos, corre uno u otro, y todo el trabajo está en Zsh. `fish-parity.zsh` reproduce
@@ -1052,18 +1101,16 @@ configure_default_shell() {
     return
   fi
 
-  if ! preguntar_si_no "El shell actual es $current_shell. ¿Quieres cambiarlo a Zsh?" si; then
+  if (( ! CAMBIAR_SHELL )); then
     info "Se conserva el shell de inicio actual ($current_shell)."
     return
   fi
 
-  if ((INTERACTIVE)); then
-    info "Estableciendo Zsh como shell predeterminado de $current_user (shell actual: $current_shell) ..."
-    run_interactive chsh -s "$zsh_path" || true
-    if shell_de_login_es "$current_user" "$zsh_path"; then
-      info "Zsh quedó como shell predeterminado de $current_user; surte efecto al volver a iniciar sesión."
-      return
-    fi
+  info "Estableciendo Zsh como shell predeterminado de $current_user (shell actual: $current_shell) ..."
+  sudo chsh -s "$zsh_path" "$current_user" || true
+  if shell_de_login_es "$current_user" "$zsh_path"; then
+    info "Zsh quedó como shell predeterminado de $current_user; surte efecto al volver a iniciar sesión."
+    return
   fi
   warn "No se pudo cambiar el shell a Zsh (sigue siendo $current_shell). Ejecuta: chsh -s '$zsh_path'"
   }
@@ -1074,6 +1121,12 @@ configure_default_shell() {
   *) if (( ACTUALIZAR )); then info "Modo: actualización."; else info "Modo: instalación completa."; fi ;;
   esac
   echo
+
+  # La contraseña, ahora y no a mitad: sudo_prime la mantiene viva hasta el final.
+  sudo_prime
+  if (( ASSUME_YES )) || [[ "$MODO_INSTALACION" == sin-paquetes ]]; then
+    info "No hay más preguntas: puedes dejarlo trabajando."
+  fi
 
   if [[ "$MODO_INSTALACION" != sin-paquetes ]]; then
   install_packages
@@ -1090,8 +1143,9 @@ configure_default_shell() {
   fi
 
   command -v git >/dev/null || die "git no está instalado."
-  # Antes de tocar nada del shell (repo, symlinks, /etc): sin Rust no se instala.
-  asegurar_rust
+  # Antes de tocar nada del shell (repo, symlinks, /etc): sin Rust no se instala. Al actualizar un
+  # equipo que lo borró se espera a saber si hay algo que compilar (compilar_rust).
+  (( ACTUALIZAR && BORRAR_RUST )) || asegurar_rust
 
   # --- 1. Clonar el repo bare (o reutilizar) ---
     if [ -d "$DOTGIT" ]; then
@@ -1875,12 +1929,22 @@ configure_default_shell() {
 
   # --- Procesos en Rust ---
     #
-    # Rust y el enlazador ya están garantizados (asegurar_rust). Cada `instalar.sh` corre
-    # `cargo test` y solo instala si pasan. Ninguno tiene ya respaldo en bash ni en
+    # Rust y el enlazador ya están garantizados (asegurar_rust), salvo al actualizar un equipo que
+    # borró Rust: ahí los repone compilar_rust, en un subshell para que su `die` no corte aquí. Cada `instalar.sh` corre
+    # `cargo test` y solo instala si pasan (o se los salta: EJECUTAR_TESTS). Ninguno tiene ya respaldo en bash ni en
     # TypeScript: uno que no compile deja su función sin hacer, y sale en el resumen final.
     # Al actualizar se saltan los que ya están al día (bin/rust-al-dia.sh).
     rust_al_dia() { (( ACTUALIZAR )) && bash "$GIGISHELL/bin/rust-al-dia.sh" "$1"; }
     RUST_INSTALADOS=()
+    RUST_FALLO=0
+    compilar_rust() {
+      if (asegurar_rust) && bash "$GIGISHELL/$1/instalar.sh"; then
+        RUST_INSTALADOS+=("$1")
+      else
+        RUST_FALLO=1
+        return 1
+      fi
+    }
     EVENTD_ESTADO="fallido"
     for binario in eventd almacenamiento brillo notif-respaldo vista-escritorio transicion-fondo; do
       if rust_al_dia "$binario"; then
@@ -1888,9 +1952,8 @@ configure_default_shell() {
         [[ "$binario" == eventd ]] && EVENTD_ESTADO="listo"
         continue
       fi
-      info "Compilando gigishell-$binario (pasa los tests antes de instalar) ..."
-      if bash "$GIGISHELL/$binario/instalar.sh"; then
-        RUST_INSTALADOS+=("$binario")
+      info "Compilando gigishell-$binario ..."
+      if compilar_rust "$binario"; then
         [[ "$binario" == eventd ]] && EVENTD_ESTADO="listo"
         continue
       fi
@@ -1923,13 +1986,27 @@ configure_default_shell() {
     GUARDIAN_ESTADO="listo"
     info "gigishell-guardian está al día."
     else
-    info "Compilando gigishell-guardian (pasa los tests antes de instalar) ..."
+    info "Compilando gigishell-guardian ..."
     sudo_prime
-    if bash "$GIGISHELL/guardian/instalar.sh"; then
+    if compilar_rust guardian; then
       GUARDIAN_ESTADO="listo"
-      RUST_INSTALADOS+=(guardian)
     else
       warn "No se pudo instalar gigishell-guardian. Reintento: bash ~/GiGiShell/guardian/instalar.sh"
+    fi
+    fi
+
+  # --- Borrar Rust, si se eligió ---
+    # Con algún binario sin compilar se conserva: los reintentos que se avisan necesitan cargo.
+    # La caché de compilación se va con él: sin cargo no sirve y puede ocupar varios GB.
+    if (( BORRAR_RUST )) && [[ -x "$HOME/.cargo/bin/rustup" ]]; then
+    if (( RUST_FALLO )); then
+      warn "Rust se conserva porque algún binario no se compiló. Cuando se arregle, bórralo con: ~/.cargo/bin/rustup self uninstall"
+    else
+      info "Borrando Rust, cargo y la caché de compilación ..."
+      "$HOME/.cargo/bin/rustup" self uninstall -y </dev/null \
+        || warn "No se pudo borrar Rust. Hazlo a mano con: ~/.cargo/bin/rustup self uninstall"
+      rm -rf -- "$HOME/.cache/gigishell/cargo" \
+        || warn "No se pudo borrar la caché de compilación: ~/.cache/gigishell/cargo"
     fi
     fi
 
@@ -2146,6 +2223,12 @@ else
   warn "No se encontró bin/preflight.sh; no puedo validar la instalación."
   preflight_fallo=1
 fi
+# Los de los binarios Rust ya se han pasado al compilarlos.
+if (( DESARROLLO && EJECUTAR_TESTS )) && [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]; then
+  info "Ejecutando los tests ..."
+  bash "$GIGISHELL/tests/ejecutar.sh" \
+    || warn "Algún test falló; el detalle está más arriba. Repítelos con: ~/GiGiShell/tests/ejecutar.sh"
+fi
 echo
 if ((preflight_fallo)); then
   warn "La validación encontró errores; consulta el detalle anterior."
@@ -2324,7 +2407,7 @@ fi
 resumen_degradado
 
 # Código de salida: 1 solo si la validación falló. Los avisos por sí solos no son un
-# fallo (falta un paquete opcional, no hay terminal para chsh), y devolver error por
+# fallo (falta un paquete opcional, no se pudo cambiar el shell), y devolver error por
 # ellos haría que un `install.sh && algo` encadenado dejara de funcionar sin motivo.
 if ((preflight_fallo)); then
   echo

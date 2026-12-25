@@ -46,6 +46,11 @@ el paso 4 (hace falta `sudo`), y sin la variable una base ausente haría fallar 
 posible reejecutando. Tras instalarlas, el paso 4 vuelve a pasar `link.sh` para retirar los
 symlinks viejos.
 
+**Todas las preguntas van al principio**, antes de cambiar nada, y también la contraseña de sudo
+(`sudo_prime`, que la mantiene viva): el usuario contesta y se va. Un paso que pregunte a mitad deja la
+instalación parada sin que nadie lo vea. Ojo con las órdenes que piden contraseña por su cuenta: `chsh`
+va con `sudo` por eso.
+
 **Actualizar** (`--actualizar`, o la opción 1 del menú que sale si ya está instalado) recorre los mismos
 pasos que la instalación, no es un script aparte:
 

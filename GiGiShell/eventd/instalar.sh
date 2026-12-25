@@ -20,7 +20,7 @@ command -v cargo >/dev/null || { echo "Falta cargo: instala Rust con curl --prot
 export CARGO_TARGET_DIR="$HOME/.cache/gigishell/cargo/eventd"
 # Binarios para la CPU de este equipo si install.sh lo eligió (ver el propio fichero).
 source ../bin/rust-optimizacion.sh
-cargo test --release --quiet
+probar_crate
 cargo build --release --quiet
 # `install` escribe a un temporal y renombra: sustituye el binario aunque esté corriendo.
 install -Dm755 "$CARGO_TARGET_DIR/release/gigishell-eventd" "$DEST"

@@ -29,7 +29,7 @@ Options and variables are listed at the top of
 **[GiGiShell/README.md](../GiGiShell/README.md)**, and the step-by-step guide and troubleshooting are in
 **[GiGiShell/docs/SETUP.md](../GiGiShell/docs/SETUP.md)**.
 
-**Rust is required.** The installer sets up `rustup` if `cargo` is missing and compiles every Rust
+**Rust is required to build** (unless you are a developer, the installer offers to remove it afterwards). It sets up `rustup` if `cargo` is missing and compiles every Rust
 component into `~/.local/bin` (`gigishell-eventd`, `-almacenamiento`, `-brillo`, `-notif-respaldo`,
 `-vista-escritorio`, `-transicion-fondo`, plus the optional file-protection daemon).**TODAY**, there is no
 shell or TypeScript fallback (they were removed to facilitate maintenance): a binary that fails to build is reported in the final summary with what

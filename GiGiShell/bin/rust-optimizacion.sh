@@ -7,6 +7,7 @@
 # La elección vive en ~/.config/gigishell/compilacion-rust.conf, que solo escribe install.sh:
 #   nativo=1        compilar con -C target-cpu=native
 #   cpu=<modelo>    la CPU para la que se eligió (la compara bin/preflight.sh)
+#   tests=0         no pasar `cargo test` antes de instalar (sin la línea, se pasan)
 # Se lee del fichero y no de una variable que pase install.sh porque los mensajes de
 # reintento y preflight mandan a recompilar con `bash <crate>/instalar.sh` a mano: sin el
 # fichero, ese reintento volvería en silencio a un binario genérico.
@@ -34,4 +35,15 @@ if [[ "$gigishell_rust_nativo" == 1 ]]; then
     export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=native"
     echo "Compilando para la CPU de este equipo (target-cpu=native)."
 fi
-unset gigishell_rust_conf gigishell_rust_nativo
+
+# Los tests del crate, salvo que install.sh eligiera saltarlos. GIGISHELL_RUST_TESTS=0|1 lo pisa.
+gigishell_rust_tests="${GIGISHELL_RUST_TESTS:-}"
+if [[ -z "$gigishell_rust_tests" ]] && grep -qsx 'tests=0' "$gigishell_rust_conf"; then
+    gigishell_rust_tests=0
+fi
+if [[ "$gigishell_rust_tests" == 0 ]]; then
+    probar_crate() { echo "Tests omitidos (elección de install.sh; GIGISHELL_RUST_TESTS=1 los pasa)."; }
+else
+    probar_crate() { cargo test --release --quiet; }
+fi
+unset gigishell_rust_conf gigishell_rust_nativo gigishell_rust_tests
