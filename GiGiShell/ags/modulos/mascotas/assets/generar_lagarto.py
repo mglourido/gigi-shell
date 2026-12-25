@@ -33,7 +33,7 @@ class C:
 def knee(a,b,l,sg):
     dx,dy=b[0]-a[0],b[1]-a[1]; d=max(.01,math.hypot(dx,dy)); h=math.sqrt(max(0,l*l-d*d/4))
     return ((a[0]+b[0])/2-dy/d*h*sg,(a[1]+b[1])/2+dx/d*h*sg)
-def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,bajo=0.,onda=0.,boca=0,cabeza=0.,aire=None):
+def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,bajo=0.,onda=0.,boca=0,cabeza=0.,aire=None,mece=0):
     """aire: fase del pataleo sin tocar la barra. ang: 0 andando, 90 colgado. cola 0 enrollada..1 estirada. bajo: 1 tumbado."""
     c=C(); th=math.radians(ang); piv=(-7,8.4-5.2*bajo+(1.2*ang/90))
     # Al andar solo se mueven las patas: un vaivén del cuerpo menor que una celda
@@ -55,6 +55,7 @@ def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,baj
         c.put(c.cap(h,k,1.5,1.1)|c.cap(k,f,1.05,.8),col)
         c.put(c.cap((f[0]-1.2,f[1]),(f[0]+1.4,f[1]),.62,.62),col)
     def brazo(h,i,col):
+        h=(h[0]+mece,h[1])
         a=math.radians(brazos[i]); e=(h[0]+4.6*math.cos(a),h[1]+4.6*math.sin(a)); a2=a+math.radians(30)
         m=(e[0]+4*math.cos(a2),e[1]+4*math.sin(a2)); c.put(c.cap(h,e,1.4,1.)|c.cap(e,m,1.,.8),col)
         for d in(-.6,.6): c.put(c.cap(m,(m[0]+1.5*math.cos(a2+d),m[1]+1.5*math.sin(a2+d)),.55,.5),col)
@@ -120,7 +121,10 @@ A['lengua']=[(frame(ojo=(1,0)),500),(frame(ojo=(1,1),cabeza=1),450),(frame(ojo=(
 A['bajar']=[(frame(ang=a,brazos=b,ojo=(1,0)),ms) for a,b,ms in((18,(-50,-60),110),(48,(-10,-30),90),(80,(20,0),80),(100,(60,40),110),(90,(50,40),110))]
 A['subir']=[(im,ms) for im,ms in reversed(A['bajar'][:3])]
 A['manotea']=[(colgar((25+50*math.sin(i*math.pi/2),25-50*math.sin(i*math.pi/2+.6)),ojo=((1,0) if i%4<2 else (-1,0)),boca=.8),85) for i in range(8)]
-A['colgado']=[(colgar((62+9*math.sin(i*math.pi/4),50+9*math.sin(i*math.pi/4-.8)),parpado=int(i==5)),260) for i in range(8)]
+# Una sola forma de brazos que se mece en bloque: girarlos poco a poco redibuja
+# las manos distintas en cada fotograma.
+CAIDOS=(62,50)
+A['colgado']=[(colgar(CAIDOS,mece=m,parpado=p),ms) for m,p,ms in((0,0,520),(1,0,520),(0,0,390),(0,1,130),(0,0,520))]
 # `bajo` separa el cuerpo dos celdas justas: con decimales cambia la silueta.
 A['arrastrado']=[(frame(aire=i/6,bajo=-2/5.2,cola=.22+.1*math.sin(i*math.pi/3),ojo=((1,0) if i%6<3 else (-1,0)),boca=.8),80) for i in range(6)]
 A['agacharse']=[(frame(bajo=.5),160)]
