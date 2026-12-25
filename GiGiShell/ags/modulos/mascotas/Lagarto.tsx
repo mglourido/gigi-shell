@@ -25,7 +25,7 @@ import { mascotaSuspended } from "../../servicios/energia/powerState"
 import { topeFps } from "../../servicios/pantalla/fps"
 import { suscribirActividadMascota } from "./estado/monitorActividad"
 import {
-  agarrar, avanzar, CELDAS_CUERPO, estadoInicial, estaColgado, pulsar, soltar, type Duraciones, type Gesto,
+  agarrar, avanzar, CELDAS_CUERPO, estadoInicial, estaColgado, pulsar, seDesplaza, soltar, type Duraciones, type Gesto,
 } from "./estado/comportamiento"
 import { ladoCelda, LienzoLagarto } from "./LienzoLagarto"
 import medidas from "./assets/lagarto.json" with { type: "json" }
@@ -222,7 +222,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     if (pulsacion?.arrastra) return
     const colgado = estaColgado(m.gesto)
     const desvio = Math.abs(m.x - xRecortada)
-    if (colgado === colgadoRecortado && (m.gesto === "andar" ? desvio < HOLGURA_RECORTE_PX : desvio === 0)) return
+    if (colgado === colgadoRecortado && (seDesplaza(m.gesto) ? desvio < HOLGURA_RECORTE_PX : desvio === 0)) return
     recortar()
   }
 

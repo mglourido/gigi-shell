@@ -33,7 +33,7 @@ class C:
 def knee(a,b,l,sg):
     dx,dy=b[0]-a[0],b[1]-a[1]; d=max(.01,math.hypot(dx,dy)); h=math.sqrt(max(0,l*l-d*d/4))
     return ((a[0]+b[0])/2-dy/d*h*sg,(a[1]+b[1])/2+dx/d*h*sg)
-def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,bajo=0.,onda=0.,boca=0,cabeza=0.,aire=None,mece=0):
+def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,bajo=0.,onda=0.,boca=0,cabeza=0.,aire=None,mece=0,corre=False):
     """aire: fase del pataleo sin tocar la barra. ang: 0 andando, 90 colgado. cola 0 enrollada..1 estirada. bajo: 1 tumbado."""
     c=C(); th=math.radians(ang); piv=(-7,8.4-5.2*bajo+(1.2*ang/90))
     # Al andar solo se mueven las patas: un vaivén del cuerpo menor que una celda
@@ -47,8 +47,11 @@ def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,baj
             a=2*math.pi*(aire+ph); return (cad[0]+base+4.5*math.sin(a),4.2+1.3*math.cos(a))
         if fase is None: return (cad[0]+(base),.6)
         q=(fase+ph)%1
-        if q<.6: return (cad[0]+base+3*(1-2*q/.6),.6)
-        k=(q-.6)/.4; return (cad[0]+base-3+6*k,.6+2*math.sin(math.pi*k))
+        # Pie apoyado una parte `ap` del ciclo, de +z a -z: el cuerpo avanza 2z/ap
+        # celdas por ciclo, lo mismo que dice CELDAS_POR_PASO en comportamiento.ts.
+        z,ap=(4,.5) if corre else (3,.6)
+        if q<ap: return (cad[0]+base+z*(1-2*q/ap),.6)
+        k=(q-ap)/(1-ap); return (cad[0]+base-z+2*z*k,.6+2*math.sin(math.pi*k))
     def pata(h,f,col,sg,l=5.0):
         k=knee(h,f,l,sg)
         if col=='b': c.put((c.cap(h,k,2.4,2.)|c.cap(k,f,1.9,1.6))&(c.g!=''),'s')
@@ -113,6 +116,10 @@ def colgar(brazos,**k): return frame(ang=90,brazos=brazos,**k)
 
 A={}
 A['andar']=[(frame(fase=i/8,onda=i/8,ojo=(1,0)),150) for i in range(8)]
+COLA_CORRIENDO=.45
+A['arranca']=[(frame(fase=i/8,cola=COLA_CORRIENDO*suave(i/7),ojo=(1,0)),130-10*i) for i in range(8)]
+A['correr']=[(frame(fase=i/8,cola=COLA_CORRIENDO,ojo=(1,0),corre=True),45) for i in range(8)]
+A['frena']=[(frame(fase=i/8,cola=COLA_CORRIENDO*suave(1-i/7),ojo=(1,0)),60+12*i) for i in range(8)]
 A['quieto']=[(frame(ojo=(1,0)),1300),(frame(ojo=(0,1)),700),(frame(ojo=(-1,0)),900),(frame(parpado=1),130),(frame(),600),(frame(ojo=(1,-1),cabeza=-1),700)]
 # Estiramiento completo, recogida y medio tirón rápido.
 A['cola']=[cola(0,500)]+[cola(suave(i/7),85) for i in range(1,8)]+[cola(1,140,onda=i/6) for i in range(1,6)]+[cola(1-suave(i/6),80) for i in range(1,7)]+[cola(0,350),cola(.3,50),cola(.6,180),cola(.35,60),cola(.1,60),cola(0,800)]
@@ -120,6 +127,8 @@ A['cola']=[cola(0,500)]+[cola(suave(i/7),85) for i in range(1,8)]+[cola(1,140,on
 A['lengua']=[(frame(ojo=(1,0)),500),(frame(ojo=(1,1),cabeza=1),450),(frame(ojo=(1,0),boca=.8),260)]+[(frame(lengua=v,ojo=(1,0),boca=1),ms) for v,ms in((.4,35),(1,110),(.7,45),(.3,45))]+[(frame(boca=b,parpado=p),ms) for b,p,ms in((1,0,120),(0,0,120),(1,0,120),(0,1,160),(0,0,700))]
 A['bajar']=[(frame(ang=a,brazos=b,ojo=(1,0)),ms) for a,b,ms in((18,(-50,-60),110),(48,(-10,-30),90),(80,(20,0),80),(100,(60,40),110),(90,(50,40),110))]
 A['subir']=[(im,ms) for im,ms in reversed(A['bajar'][:3])]
+# Intenta subir, casi llega con las manos, se escurre y cae de nuevo colgado.
+A['resbala']=[(frame(ang=a,brazos=b,ojo=o,boca=c),ms) for a,b,o,c,ms in((80,(20,0),(1,0),0,90),(48,(-10,-30),(1,0),0,130),(26,(-48,-58),(1,1),0,260),(26,(-40,-66),(1,1),.8,170),(26,(-48,-58),(-1,0),.8,170),(55,(-30,-50),(-1,0),.8,60),(84,(-5,-25),(1,0),.8,60),(104,(60,40),(1,0),.8,110),(90,(50,40),(1,0),0,110))]
 # Una vuelta de brazos; la media sirve para cuelgues de «una y media».
 A['manotea']=[(colgar((25+50*math.sin(i*math.pi/2),25-50*math.sin(i*math.pi/2+.6)),ojo=((1,0) if i%4<2 else (-1,0)),boca=.8),110) for i in range(4)]
 A['medioManoteo']=A['manotea'][:2]

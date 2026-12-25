@@ -3,7 +3,7 @@
 // `avanzar` pasa al fotograma siguiente y dice cuánto dura: quien la llama puede
 // dormir justo ese rato, así que un lagarto quieto apenas despierta al shell.
 // `azar` se inyecta para poder probar las ramas aleatorias.
-export type Gesto = "andar" | "quieto" | "cola" | "lengua" | "bajar" | "subir"
+export type Gesto = "andar" | "arranca" | "correr" | "frena" | "quieto" | "cola" | "lengua" | "bajar" | "subir" | "resbala"
   | "manotea" | "medioManoteo" | "colgado" | "arrastrado" | "agacharse" | "duerme"
 export type Duraciones = Record<Gesto, readonly number[]>
 
@@ -30,15 +30,24 @@ export interface Entorno {
 
 /** Ancho del cuerpo en celdas, con la cola enrollada. */
 export const CELDAS_CUERPO = 35
-// Las patas apoyadas retroceden 10 celdas por ciclo de 8 fotogramas: avanzar otra
-// cosa por fotograma haría que patinaran sobre la barra.
-const CELDAS_POR_PASO = 10 / 8
+// Celdas que avanza en cada fotograma: lo que retroceden las patas apoyadas en el
+// dibujo (generar_lagarto.py). Con otro valor patinarían sobre la barra.
+const PASO_ANDANDO = 10 / 8
+const CELDAS_POR_PASO: Partial<Record<Gesto, number>> = {
+  andar: PASO_ANDANDO, arranca: PASO_ANDANDO, correr: 16 / 8, frena: PASO_ANDANDO,
+}
+const CELDAS_CICLO_ANDAR = 10
+const CELDAS_CICLO_CORRER = 16
 const CELDAS_LENGUA = 20
 
-const COLGANDO: readonly Gesto[] = ["bajar", "manotea", "medioManoteo", "colgado"]
+const COLGANDO: readonly Gesto[] = ["bajar", "manotea", "medioManoteo", "colgado", "resbala"]
 
 export function estaColgado(gesto: Gesto): boolean {
   return gesto === "subir" || COLGANDO.includes(gesto)
+}
+
+export function seDesplaza(gesto: Gesto): boolean {
+  return CELDAS_POR_PASO[gesto] !== undefined
 }
 
 function repetir(gesto: Gesto, veces: number): Gesto[] {
@@ -77,6 +86,18 @@ function ratoColgado(azar: () => number): Gesto[] {
   return gestos
 }
 
+/** Vuelve a la barra, aunque alguna vez se escurre y sigue colgado otro poco
+ * antes de reintentarlo. Dos fallos como mucho, para que siempre acabe. */
+function recogerse(azar: () => number): Gesto[] {
+  const gestos: Gesto[] = []
+  for (let fallos = 0; fallos < 2 && azar() < 0.22; fallos++) {
+    gestos.push("resbala")
+    if (azar() < 0.5) gestos.push("manotea")
+    gestos.push("colgado")
+  }
+  return [...gestos, "subir"]
+}
+
 export function estadoInicial({ minX, maxX }: Entorno, azar: () => number = Math.random): EstadoMascota {
   return {
     x: minX + azar() * Math.max(0, maxX - minX),
@@ -89,17 +110,33 @@ export function estadoInicial({ minX, maxX }: Entorno, azar: () => number = Math
   }
 }
 
+/** Una carrera, corta o larga, a veces a mitad de un paseo. Se ajusta al sitio que
+ * tiene delante para frenar antes del borde; si no cabe ni una corta, `null`. */
+function carrera(celdasLibres: number, azar: () => number): Gesto[] | null {
+  const antes = azar() < 0.5 ? entero(azar, 1, 4) : 0
+  const despues = azar() < 0.4 ? entero(azar, 1, 3) : 0
+  const libres = celdasLibres - CELDAS_CICLO_ANDAR * (antes + despues + 2)
+  const caben = Math.floor(libres / CELDAS_CICLO_CORRER)
+  if (caben < 2) return null
+  const zancadas = Math.min(caben, azar() < 0.5 ? entero(azar, 2, 7) : entero(azar, 8, 32))
+  return [
+    ...repetir("andar", antes), "arranca", ...repetir("correr", zancadas), "frena", ...repetir("andar", despues),
+  ]
+}
+
 function decidir(estado: EstadoMascota, { minX, maxX, celda }: Entorno, azar: () => number): Gesto[] {
   // Entre dos cosas siempre hay una pausa: encadenarlas se ve mecánico.
   if (estado.gesto !== "quieto") return ["quieto"]
 
   const suerte = azar()
-  if (suerte < 0.58 && maxX - minX > celda * CELDAS_POR_PASO) {
+  if (suerte < 0.58 && maxX - minX > celda * PASO_ANDANDO) {
     // En un extremo solo puede volver; en medio, a veces cambia de idea.
     if (estado.x <= minX) estado.direccion = 1
     else if (estado.x >= maxX) estado.direccion = -1
     else if (azar() < 0.25) estado.direccion = estado.direccion === 1 ? -1 : 1
-    return repetir("andar", entero(azar, 3, 16))
+    const libre = estado.direccion === 1 ? maxX - estado.x : estado.x - minX
+    const corriendo = azar() < 0.16 ? carrera(libre / celda, azar) : null
+    return corriendo ?? repetir("andar", entero(azar, 3, 16))
   }
   if (suerte < 0.72) return ["quieto"]
   if (suerte < 0.82) return ["cola"]
@@ -107,7 +144,7 @@ function decidir(estado: EstadoMascota, { minX, maxX, celda }: Entorno, azar: ()
     const hueco = estado.direccion === 1 ? maxX - estado.x : estado.x - minX
     return [hueco >= CELDAS_LENGUA * celda ? "lengua" : "cola"]
   }
-  if (suerte < 0.96) return ["bajar", ...ratoColgado(azar), "subir"]
+  if (suerte < 0.96) return ["bajar", ...ratoColgado(azar), ...recogerse(azar)]
   return ["agacharse", ...repetir("duerme", entero(azar, 5, 14)), "agacharse"]
 }
 
@@ -119,8 +156,9 @@ export function avanzar(
   azar: () => number = Math.random,
 ): number {
   let enExtremo = false
-  if (estado.gesto === "andar") {
-    const x = estado.x + estado.direccion * CELDAS_POR_PASO * entorno.celda
+  const paso = CELDAS_POR_PASO[estado.gesto]
+  if (paso !== undefined) {
+    const x = estado.x + estado.direccion * paso * entorno.celda
     estado.x = Math.min(entorno.maxX, Math.max(entorno.minX, x))
     enExtremo = estado.x !== x
   }
@@ -145,8 +183,8 @@ function seguirSujeto(estado: EstadoMascota, azar: () => number): void {
 /** Lo cogen con el ratón: colgado se deja llevar; si no, patalea en el aire. */
 export function agarrar(estado: EstadoMascota, azar: () => number = Math.random): void {
   estado.sujeto = true
-  // A medio descolgarse termina de bajar: cortarlo se vería como un salto.
-  if (estado.gesto !== "bajar") seguirSujeto(estado, azar)
+  // A media caída termina de bajar: cortarlo se vería como un salto.
+  if (estado.gesto !== "bajar" && estado.gesto !== "resbala") seguirSujeto(estado, azar)
 }
 
 /** Colgado aguanta otro rato corto y se recoge. No retoma lo que le quedaba: como
@@ -154,14 +192,15 @@ export function agarrar(estado: EstadoMascota, azar: () => number = Math.random)
 export function soltar(estado: EstadoMascota, azar: () => number = Math.random): void {
   estado.sujeto = false
   if (!COLGANDO.includes(estado.gesto)) empezar(estado, ["quieto"])
-  else empezar(estado, [...ratoColgado(azar), "subir", "quieto"])
+  else empezar(estado, [...ratoColgado(azar), ...recogerse(azar), "quieto"])
 }
 
 /** Un clic: lo cuelga; si ya cuelga, se recoge, descansa y sigue; si duerme, despierta. */
 export function pulsar(estado: EstadoMascota, azar: () => number = Math.random): void {
-  if (estado.gesto === "subir") return
-  if (COLGANDO.includes(estado.gesto)) empezar(estado, ["subir", "quieto"])
+  // Ya está volviendo, o intentándolo.
+  if (estado.gesto === "subir" || estado.gesto === "resbala") return
+  if (COLGANDO.includes(estado.gesto)) empezar(estado, [...recogerse(azar), "quieto"])
   else if (estado.gesto === "duerme" || estado.gesto === "agacharse") empezar(estado, ["agacharse", "quieto"])
   // Termina solo y pronto: con 18 s, o sin límite, parecía averiado.
-  else empezar(estado, ["bajar", ...ratoColgado(azar), "subir", "quieto"])
+  else empezar(estado, ["bajar", ...ratoColgado(azar), ...recogerse(azar), "quieto"])
 }
