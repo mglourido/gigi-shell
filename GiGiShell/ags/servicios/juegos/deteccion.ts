@@ -99,7 +99,9 @@ export function esJuego(
   const clase = (cliente.class ?? "").toLowerCase()
   const claseInicial = (cliente.initialClass ?? cliente.initial_class ?? "").toLowerCase()
 
-  if (estaEnLista(clase, CLASES_LANZADOR) || estaEnLista(claseInicial, CLASES_LANZADOR)) return false
+  // Bajo Wine la clase es el nombre del ejecutable (`winecfg.exe`, `steam.exe`): sin quitar la
+  // extensión, la señal fuerte de `.exe` de más abajo hacía juego a un lanzador.
+  if ([clase, claseInicial].some((c) => estaEnLista(c.replace(/\.exe$/, ""), CLASES_LANZADOR))) return false
   if (estaEnLista(clase, CLASES_NO_JUEGO) || estaEnLista(claseInicial, CLASES_NO_JUEGO)) return false
   if (TITULO_INSTALADOR.test(cliente.title ?? "")) return false
 
