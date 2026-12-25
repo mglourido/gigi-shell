@@ -25,7 +25,7 @@ import { mascotaSuspended } from "../../servicios/energia/powerState"
 import { topeFps } from "../../servicios/pantalla/fps"
 import { suscribirActividadMascota } from "./estado/monitorActividad"
 import {
-  avanzar, CELDAS_CUERPO, estadoInicial, estaColgado, pulsar, type Duraciones, type Gesto,
+  agarrar, avanzar, CELDAS_CUERPO, estadoInicial, estaColgado, pulsar, soltar, type Duraciones, type Gesto,
 } from "./estado/comportamiento"
 import { ladoCelda, LienzoLagarto } from "./LienzoLagarto"
 import medidas from "./assets/lagarto.json" with { type: "json" }
@@ -244,7 +244,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     if (!esVisible) return
     timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.max(ms, Math.ceil(1000 / topeFps(FPS_MAX))), () => {
       timerId = null
-      const duracion = avanzar(m, DURACIONES, entorno(), Math.random, pulsacion?.arrastra ?? false)
+      const duracion = avanzar(m, DURACIONES, entorno())
       pintar()
       // La barra puede cambiar de alto con la mascota ya fuera (al arrancar aún
       // no está medida); si no ha cambiado, esto no toca la ventana.
@@ -358,11 +358,11 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     if (!pulsacion) return
     const arrastraba = pulsacion.arrastra
     pulsacion = null
+    if (arrastraba) soltar(m)
+    else if (cancelada) return
+    else pulsar(m)
+    mostrarGesto()
     if (arrastraba) recortar()
-    else if (!cancelada) {
-      pulsar(m)
-      mostrarGesto()
-    }
   }
 
   // Un solo gesto decide clic o arrastre al soltar. Mide sobre el lienzo, que no
@@ -377,6 +377,8 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
       // La franja entera recibe entrada mientras dure: recortada al cuerpo, el
       // puntero se salía de la región al adelantarse y el arrastre se cortaba.
       reclip?.(true)
+      agarrar(m)
+      programar(DURACIONES.arrastrado[0])
     }
     m.x = clamp(pulsacion.x + dx, limiteMin, limiteMax)
     pintar()

@@ -4,7 +4,7 @@
 // dormir justo ese rato, así que un lagarto quieto apenas despierta al shell.
 // `azar` se inyecta para poder probar las ramas aleatorias.
 export type Gesto = "andar" | "quieto" | "cola" | "lengua" | "bajar" | "subir"
-  | "manotea" | "colgado" | "agacharse" | "duerme"
+  | "manotea" | "colgado" | "arrastrado" | "agacharse" | "duerme"
 export type Duraciones = Record<Gesto, readonly number[]>
 
 export interface EstadoMascota {
@@ -15,6 +15,8 @@ export interface EstadoMascota {
   fotograma: number
   /** Gestos ya decididos que siguen al actual. */
   pendientes: Gesto[]
+  /** Cuánto se alarga cada mirada del rato quieto en curso (1 = rápido). */
+  ritmo: number
 }
 
 export interface Entorno {
@@ -45,7 +47,14 @@ function entero(azar: () => number, min: number, max: number): number {
   return Math.floor(min + azar() * (max - min + 1))
 }
 
-function empezar(estado: EstadoMascota, gestos: Gesto[]): void {
+/** Tranquilo mira despacio, y solo a veces deprisa. Recién descolgado o
+ * soltado sigue alterado: mira deprisa siempre. */
+function ritmoQuieto(anterior: Gesto, azar: () => number): number {
+  return anterior === "subir" || anterior === "arrastrado" || azar() < 0.2 ? 1 : 2.2 + azar() * 1.6
+}
+
+function empezar(estado: EstadoMascota, gestos: Gesto[], azar: () => number = Math.random): void {
+  if (gestos[0] === "quieto") estado.ritmo = ritmoQuieto(estado.gesto, azar)
   estado.gesto = gestos[0]
   estado.fotograma = 0
   estado.pendientes = gestos.slice(1)
@@ -58,10 +67,13 @@ export function estadoInicial({ minX, maxX }: Entorno, azar: () => number = Math
     gesto: "quieto",
     fotograma: 0,
     pendientes: [],
+    ritmo: ritmoQuieto("quieto", azar),
   }
 }
 
 function decidir(estado: EstadoMascota, { minX, maxX, celda }: Entorno, azar: () => number): Gesto[] {
+  // Hasta que lo suelten (ver `soltar`).
+  if (estado.gesto === "arrastrado") return ["arrastrado"]
   // Entre dos cosas siempre hay una pausa: encadenarlas se ve mecánico.
   if (estado.gesto !== "quieto") return ["quieto"]
 
@@ -86,28 +98,35 @@ function decidir(estado: EstadoMascota, { minX, maxX, celda }: Entorno, azar: ()
   return ["agacharse", ...repetir("duerme", entero(azar, 5, 14)), "agacharse"]
 }
 
-/** Pasa al fotograma siguiente, MUTANDO el estado, y devuelve cuántos ms dura.
- * `sujeto` (arrastrándolo con el ratón) anima sin desplazarlo. */
+/** Pasa al fotograma siguiente, MUTANDO el estado, y devuelve cuántos ms dura. */
 export function avanzar(
   estado: EstadoMascota,
   duraciones: Duraciones,
   entorno: Entorno,
   azar: () => number = Math.random,
-  sujeto = false,
 ): number {
   let enExtremo = false
-  if (estado.gesto === "andar" && !sujeto) {
+  if (estado.gesto === "andar") {
     const x = estado.x + estado.direccion * CELDAS_POR_PASO * entorno.celda
     estado.x = Math.min(entorno.maxX, Math.max(entorno.minX, x))
     enExtremo = estado.x !== x
   }
-  if (enExtremo) empezar(estado, ["quieto"])
+  if (enExtremo) empezar(estado, ["quieto"], azar)
   else if (++estado.fotograma >= duraciones[estado.gesto].length) {
-    empezar(estado, estado.pendientes.length > 0 ? estado.pendientes : decidir(estado, entorno, azar))
+    empezar(estado, estado.pendientes.length > 0 ? estado.pendientes : decidir(estado, entorno, azar), azar)
   }
   const ms = duraciones[estado.gesto][estado.fotograma]
   // Un parpadeo a intervalos exactos delata el bucle.
-  return estado.gesto === "quieto" && ms > 200 ? Math.round(ms * (0.6 + azar() * 0.9)) : ms
+  return estado.gesto === "quieto" && ms > 200 ? Math.round(ms * estado.ritmo * (0.6 + azar() * 0.9)) : ms
+}
+
+/** Lo levantan con el ratón: patalea en el aire, estuviera haciendo lo que estuviera. */
+export function agarrar(estado: EstadoMascota): void {
+  empezar(estado, ["arrastrado"])
+}
+
+export function soltar(estado: EstadoMascota): void {
+  empezar(estado, ["quieto"])
 }
 
 /** Un clic: lo cuelga; si ya cuelga, se recoge, descansa y sigue; si duerme, despierta. */

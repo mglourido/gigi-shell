@@ -33,15 +33,18 @@ class C:
 def knee(a,b,l,sg):
     dx,dy=b[0]-a[0],b[1]-a[1]; d=max(.01,math.hypot(dx,dy)); h=math.sqrt(max(0,l*l-d*d/4))
     return ((a[0]+b[0])/2-dy/d*h*sg,(a[1]+b[1])/2+dx/d*h*sg)
-def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,bajo=0.,onda=0.,boca=0,cabeza=0.):
-    """ang: 0 andando, 90 colgado. cola 0 enrollada..1 estirada. bajo: 1 tumbado."""
+def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,bajo=0.,onda=0.,boca=0,cabeza=0.,aire=None):
+    """aire: fase del pataleo sin tocar la barra. ang: 0 andando, 90 colgado. cola 0 enrollada..1 estirada. bajo: 1 tumbado."""
     c=C(); th=math.radians(ang); piv=(-7,8.4-5.2*bajo+(1.2*ang/90))
-    bob=0 if fase is None else .45*math.sin(4*math.pi*fase)
+    # Al andar solo se mueven las patas: un vaivén del cuerpo menor que una celda
+    # se redondea distinto en cada fotograma y hace bailar píxeles de la boca.
     def R(x,y):
-        y=y+bob; return (piv[0]+x*math.cos(th)-y*math.sin(th),piv[1]+x*math.sin(th)+y*math.cos(th))
+        return (piv[0]+x*math.cos(th)-y*math.sin(th),piv[1]+x*math.sin(th)+y*math.cos(th))
     hipR,hipF=R(0,0),R(11,-.2)
     def pie(cad,base,ph):
         if ang>45: return (base,.6)
+        if aire is not None:
+            a=2*math.pi*(aire+ph); return (cad[0]+base+4.5*math.sin(a),4.2+1.3*math.cos(a))
         if fase is None: return (cad[0]+(base),.6)
         q=(fase+ph)%1
         if q<.6: return (cad[0]+base+3*(1-2*q/.6),.6)
@@ -72,7 +75,7 @@ def frame(fase=None,cola=0.,lengua=0.,ojo=(0,0),parpado=0,ang=0.,brazos=None,baj
     lomo=[(-2,1.6,2.8),(1,2.7,3.6),(4.5,3.3,4.1),(8,2.9,3.8),(11,2.2,3.0),(13.5,2.6,2.6)]
     for p,q in zip(lomo,lomo[1:]): c.put(c.cap(R(p[0],p[1]),R(q[0],q[1]),p[2],q[2]),'b')
     cuerpo=np.isin(c.g,['b'])
-    ux,uy=c.X-piv[0],c.Y-piv[1]; lx=ux*math.cos(th)+uy*math.sin(th); ly=-ux*math.sin(th)+uy*math.cos(th)-bob
+    ux,uy=c.X-piv[0],c.Y-piv[1]; lx=ux*math.cos(th)+uy*math.sin(th); ly=-ux*math.sin(th)+uy*math.cos(th)
     dentro=(lx>-2)&(lx<13)
     c.put(cuerpo&dentro&(ly<.4),'l')
     for sx in(1,4.6,8.2): c.put(cuerpo&(abs(lx-sx-(ly-3)*.25)<.65)&(ly>2.6),'r')
@@ -116,6 +119,8 @@ A['bajar']=[(frame(ang=a,brazos=b,ojo=(1,0)),ms) for a,b,ms in((18,(-50,-60),110
 A['subir']=[(im,ms) for im,ms in reversed(A['bajar'][:3])]
 A['manotea']=[(colgar(3*math.sin(i*math.pi/4),(25+50*math.sin(i*math.pi/2),25-50*math.sin(i*math.pi/2+.6)),ojo=((1,0) if i%4<2 else (-1,0)),boca=.8),85) for i in range(8)]
 A['colgado']=[(colgar(3*math.sin(i*math.pi/4),(66,52),parpado=int(i==5)),260) for i in range(8)]
+# `bajo` separa el cuerpo dos celdas justas: con decimales cambia la silueta.
+A['arrastrado']=[(frame(aire=i/6,bajo=-2/5.2,cola=.22+.1*math.sin(i*math.pi/3),ojo=((1,0) if i%6<3 else (-1,0)),boca=.8),80) for i in range(6)]
 A['agacharse']=[(frame(bajo=.5),160)]
 A['duerme']=[(frame(bajo=1,parpado=1,cabeza=v),900) for v in(-1.2,-1.8)]
 
