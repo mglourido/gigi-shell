@@ -78,3 +78,10 @@ test("solo owner y writer escriben; una entrada sin id se descarta", () => {
   assert.equal(calendarioDesdeGoogle({ accessRole: "owner" }), null)
   assert.equal(calendarioDesdeGoogle(null), null)
 })
+
+test("al CREAR (sin id remoto) no se manda ningún null: no hay formato anterior que anular", () => {
+  for (const e of [dia("2026-03-10", "2026-03-11"), { start: { dateTime: "2026-03-10T09:00:00+01:00" }, end: { dateTime: "2026-03-10T10:00:00+01:00" } }]) {
+    const cuerpo: any = haciaGoogle({ ...evento(e), remotoId: undefined })
+    assert.equal(Object.values(cuerpo.start).includes(null) || Object.values(cuerpo.end).includes(null), false)
+  }
+})

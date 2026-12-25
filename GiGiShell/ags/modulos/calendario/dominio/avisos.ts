@@ -92,7 +92,9 @@ export function sanearAviso(valor: unknown): number | undefined {
 
 function instanteLocal(fecha: string, minutosDelDia: number): number {
   const [anio, mes, dia] = fecha.split("-").map(Number)
-  return new Date(anio, mes - 1, dia, Math.floor(minutosDelDia / 60), minutosDelDia % 60, 0, 0).getTime()
+  // Los minutos van enteros: `Date` normaliza negativos y excesos. Partidos en horas y resto, un
+  // aviso de −30 min salía a las 22:30 en vez de a las 23:30.
+  return new Date(anio, mes - 1, dia, 0, minutosDelDia, 0, 0).getTime()
 }
 
 /** Inicio del evento en ms de época, hora local. */

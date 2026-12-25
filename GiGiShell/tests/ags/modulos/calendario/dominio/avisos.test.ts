@@ -82,3 +82,9 @@ test("texto de la notificación según cuánto falta", () => {
   // Domingo de 23 horas: sigue siendo «mañana».
   assert.equal(textoAviso(evento("y", "2026-03-30"), local("2026-03-29 09:00")), "Mañana, todo el día")
 })
+
+test("día completo con los minutos sueltos de Google (10, 30, 90): no se adelanta una hora", () => {
+  for (const [aviso, esperado] of [[10, "2026-03-09 23:50"], [30, "2026-03-09 23:30"], [90, "2026-03-09 22:30"]] as const) {
+    assert.equal(hora(instanteAviso(evento("x", "2026-03-10", "2026-03-10", { aviso }))), esperado, String(aviso))
+  }
+})

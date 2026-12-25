@@ -128,15 +128,19 @@ export function scopesVivos(salida: string): ScopeVivo[] {
  *  un id con puntos (`org.chromium.Chromium` ↔ `chromium`), que es la única flexibilidad que
  *  se permite: un allowlist editado a mano puede llevar el nombre corto. Dos ids largos no se
  *  comparan por el tramo (`org.telegram.desktop` y `com.bitwarden.desktop` son apps distintas),
- *  y el `flatpak-` del scope de Flatpak no forma parte del id. Nunca por
+ *  y el lanzador que antepone su nombre al scope no forma parte del id. Nunca por
  *  subcadena — con `includes()`, `st` (el terminal) casaría dentro de `counter-strike`. */
 export function nombreCasaConScope(guardado: string, nombreScope: string): boolean {
-  const limpiar = (n: string) => n.trim().toLowerCase().replace(/^flatpak-/, "")
-  const a = limpiar(guardado)
-  const b = limpiar(nombreScope)
+  const a = guardado.trim().toLowerCase()
+  const b = nombreScope.trim().toLowerCase()
   if (!a || !b) return false
   if (a === b) return true
-  return (!a.includes(".") && b.split(".").pop() === a) || (!b.includes(".") && a.split(".").pop() === b)
+  const designa = (corto: string, largo: string) => {
+    if (!corto.includes(".")) return largo.split(".").pop() === corto
+    // El mismo id largo con el lanzador delante (`gnome-…`, `flatpak-…`), que nunca lleva puntos.
+    return largo.endsWith(`-${corto}`) && !largo.slice(0, -corto.length - 1).includes(".")
+  }
+  return designa(a, b) || designa(b, a)
 }
 
 /**

@@ -83,7 +83,7 @@ test("un monitor que ya cumple la preferencia no se vuelve a configurar al arran
 
 test("cualquier diferencia real sí se reaplica", () => {
   for (const cambio of [
-    { width: 1920 }, { refreshRate: 60 }, { scale: 1 }, { disabled: true }, { mirrorOf: "DP-2" },
+    { width: 1920 }, { refreshRate: 60 }, { scale: 1 }, { disabled: true }, { mirrorOf: "1" },
     { transform: 1 }, { currentFormat: "XRGB8888" }, { colorManagementPreset: "srgb" },
   ]) assert.equal(monitorNeedsUpdate({ ...vivo, ...cambio }, pref), true, JSON.stringify(cambio))
   assert.equal(monitorNeedsUpdate(vivo, { enabled: false }), true)

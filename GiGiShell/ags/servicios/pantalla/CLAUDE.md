@@ -235,6 +235,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 
 - **Lo que no es como parece** (cada uno fue un bug sin error visible, con test en `tests/ags/servicios/pantalla/`):
   `brightnessctl -n2` deja el panel en 2 crudo, no en 0, así que con atenuación activa toda lectura menor o
-  igual es propia y no un cambio externo; `hyprctl monitors -j` no da `cm` sino `colorManagementPreset`, y en
-  `mirrorOf` da el ID del monitor, no su nombre; el planificador compara minutos de pared, no epoch, para no
-  saltarse las reglas de la hora que desaparece en el cambio de horario.
+  igual es propia y no un cambio externo; `hyprctl monitors -j` no da `cm` sino `colorManagementPreset`; el
+  planificador compara minutos de pared, no epoch, para no saltarse las reglas de la hora que desaparece en el
+  cambio de horario.
+- **Sin arreglar:** en `hyprctl monitors -j`, `mirrorOf` es el ID del monitor y el shell lo compara y guarda
+  como nombre: un monitor en espejo se reaplica en cada arranque y `display.json` se queda con el ID.

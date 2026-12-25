@@ -42,3 +42,8 @@ test("un evento borrado aquí y aún sin borrar en Google no se enseña", () => 
   assert.deepEqual(agendaDelDia([borrado, editado], "2027-01-05").map((i) => i.evento.id), ["Otra"])
   assert.deepEqual(indicePorFecha([borrado, editado], "2027-01-01", "2027-01-31").get("2027-01-05")?.map((e) => e.id), ["Otra"])
 })
+
+test("uno borrado pero en conflicto sigue a la vista: nunca llegará a borrarse en Google", () => {
+  const ev = evento("x", "2026-03-10", "2026-03-10", { sincronizacion: { pendiente: "eliminar", conflicto: true } })
+  assert.equal(agendaDelDia([ev], "2026-03-10").length, 1)
+})

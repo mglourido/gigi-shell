@@ -65,9 +65,10 @@ export function ordenarAgenda(items: EventoEnDia[]): EventoEnDia[] {
   })
 }
 
-/** Borrado aquí pero aún sin borrar en Google: sigue en la lista para la cola, pero no se enseña. */
+/** Borrado aquí pero aún sin borrar en Google: sigue en la lista para la cola, pero no se enseña.
+ *  En conflicto la cola lo salta y no se borrará nunca allí: ocultarlo mentiría. */
 function borrado(evento: EventoCalendario): boolean {
-  return evento.sincronizacion?.pendiente === "eliminar"
+  return evento.sincronizacion?.pendiente === "eliminar" && !evento.sincronizacion.conflicto
 }
 
 /** Agenda de un día, ya ordenada. */

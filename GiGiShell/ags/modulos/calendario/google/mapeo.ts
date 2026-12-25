@@ -219,13 +219,15 @@ export function haciaGoogle(evento: EventoCalendario): Record<string, unknown> {
 
   // El PATCH fusiona `start` y `end` con lo que hay: al cambiar entre día completo y con hora, el
   // campo del otro formato se anula o Google rechaza la mezcla (400) y la subida no sale nunca.
+  // Solo en el PATCH: al crear no hay formato anterior, y la API solo documenta `null` para borrar.
+  const sin = (campo: "date" | "dateTime") => (evento.remotoId ? { [campo]: null } : {})
   if (evento.todoElDia) {
-    cuerpo.start = { date: evento.inicio.fecha, dateTime: null }
+    cuerpo.start = { date: evento.inicio.fecha, ...sin("dateTime") }
     // Inclusivo → exclusivo: se suma un día, que es la mitad que falta de la conversión de arriba.
-    cuerpo.end = { date: sumarDias(evento.fin.fecha, 1), dateTime: null }
+    cuerpo.end = { date: sumarDias(evento.fin.fecha, 1), ...sin("dateTime") }
   } else {
-    cuerpo.start = { dateTime: aRFC3339(evento.inicio.fecha, evento.inicio.hora ?? "00:00"), date: null }
-    cuerpo.end = { dateTime: aRFC3339(evento.fin.fecha, evento.fin.hora ?? "23:59"), date: null }
+    cuerpo.start = { dateTime: aRFC3339(evento.inicio.fecha, evento.inicio.hora ?? "00:00"), ...sin("date") }
+    cuerpo.end = { dateTime: aRFC3339(evento.fin.fecha, evento.fin.hora ?? "23:59"), ...sin("date") }
   }
   return cuerpo
 }

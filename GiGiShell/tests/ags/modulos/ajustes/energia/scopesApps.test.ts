@@ -37,6 +37,8 @@ test("el nombre corto casa con el id largo, pero nunca por subcadena", () => {
   assert.equal(nombreCasaConScope("chromium", "org.chromium.Chromium"), true)
   assert.equal(nombreCasaConScope("org.chromium.Chromium", "chromium"), true)
   assert.equal(nombreCasaConScope("st", "counter-strike"), false)
+  // El lanzador antepone su nombre al scope (`app-gnome-<id>-<pid>.scope`).
+  assert.equal(nombreCasaConScope("org.telegram.desktop", "gnome-org.telegram.desktop"), true)
   assert.equal(nombreCasaConScope("", "discord"), false)
 })
 

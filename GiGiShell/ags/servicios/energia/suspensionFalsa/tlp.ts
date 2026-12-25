@@ -33,8 +33,7 @@ import { tlpAvailable, tlpBusy, tlpMode, setTlpMode, type TlpMode } from "../tlp
 import { sfPerfilTlp } from "../powerState"
 
 /** Techo de la espera al helper. `tlp start` tarda ~1 s aquí; 6 s es holgura, no un plazo
- *  realista. Pasado el techo se intenta igualmente en vez de rendirse en silencio: en el
- *  peor caso `setTlpMode` no hace nada y la comparación de `restaurar()` lo detecta. */
+ *  realista. Pasado el techo no se apunta ni se impone nada. */
 const ESPERA_MAXIMA_MS = 6000
 const PASO_MS = 100
 
