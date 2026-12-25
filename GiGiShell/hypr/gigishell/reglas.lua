@@ -277,6 +277,28 @@ hl.layer_rule({
     no_anim = true,
 })
 
+-- Al aparecer u ocultarse el teclado virtual, Orion se desplaza y Ajustes cambia de alto. Hyprland
+-- animaba ese cambio (`layers`, ~380 ms) y los paneles iban a remolque, con el contenido estirado.
+-- La entrada de los dos la anima GTK. El propio teclado va igual, para que no llegue más tarde
+-- que el hueco que se le abre.
+hl.layer_rule({
+    name  = "orion-sin-anim",
+    match = { namespace = "orion" },
+    no_anim = true,
+})
+
+hl.layer_rule({
+    name  = "ajustes-sin-anim",
+    match = { namespace = "settings-panel" },
+    no_anim = true,
+})
+
+hl.layer_rule({
+    name  = "teclado-virtual-sin-anim",
+    match = { namespace = "osk" },
+    no_anim = true,
+})
+
 -- La capa de la transición de fondo cubre a awww y awww cambia por debajo a los
 -- ~130 ms; con el fundido de entrada por defecto (layersIn, ~180 ms) aún no es
 -- opaca y se vería un destello del fondo nuevo. Su fundido lo lleva ella misma.

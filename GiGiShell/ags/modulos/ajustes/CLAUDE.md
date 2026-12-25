@@ -43,6 +43,12 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     ajuste activado.
   - Es la unidad transitoria `gigishell-teclado-virtual.service` y no un hijo de AGS, para sobrevivir
     a un reinicio del shell sin duplicarse. Log: `journalctl --user -u gigishell-teclado-virtual`.
+  - **Vive en la capa TOP: toda ventana OVERLAY con `exclusivity` IGNORE lo tapa y le quita los
+    clics.** Orion lo evita con NORMAL; Ajustes, con `marginBottom` = `altoTeclado()` (NORMAL
+    destaparía la barra), y `espacioDisponible()` le recorta el alto. El dato sale de
+    `tecladoEnPantalla`, que se relee con `openlayer`/`closelayer` de la capa `osk`.
+  - Orion, Ajustes y el teclado llevan `no_anim` en `hypr/gigishell/reglas.lua`: Hyprland animaba el
+    cambio de sitio (~380 ms). Por eso la entrada de Ajustes la hace `sp-entrada` (GTK).
 
 - `modulos/ajustes/sistema/informacion.ts` + `modulos/ajustes/sistema/SeccionSistema.tsx` — Ajustes > Sistema («Información del sistema»). La sección **se pinta llena en el primer frame**; el spinner de «Detectando componentes…» ya no se ve nunca en la práctica. Tres piezas encajadas:
   - **La recolección está partida en dos, y esa partición es todo el invento.** `leerSincrono()` no lanza **ni un proceso**: OS, kernel, CPU (modelo, núcleos/hilos, frecuencia máx, caché, gobernador), RAM/swap, DMI (placa, BIOS, modelo) y UEFI/BIOS salen de `/proc`, `/sys` y el entorno en **~1,5 ms** (medido), así que caben dentro del propio render. `sondear()` es lo único que obliga a forkear (lspci, glxinfo, vulkaninfo, hyprctl, lsblk, nvidia-smi, recuento de paquetes) y va **en paralelo**: 323 ms, dominado por `vulkaninfo` (~250 ms).

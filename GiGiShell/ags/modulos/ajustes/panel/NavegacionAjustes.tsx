@@ -119,8 +119,11 @@ export default function NavegacionAjustes({
       // En modo lateral su altura estable sigue determinando el alto del panel.
       const techoPantalla = Math.max(1, disponible.alto - MARCO_NAV)
       const alto = Math.min(techoPantalla, altoExpandido)
-      lista?.set_min_content_height(alto)
+      // El mínimo se suelta antes: GTK rechaza un mínimo mayor que el máximo vigente (al crecer) y
+      // un máximo menor que el mínimo (al encoger).
+      lista?.set_min_content_height(-1)
       lista?.set_max_content_height(alto)
+      lista?.set_min_content_height(alto)
     }
   }
 

@@ -16,7 +16,8 @@ import NavegacionAjustes from "./panel/NavegacionAjustes.tsx"
 import { crearContenidoSeccion, SECCIONES_POR_ID, type IdSeccion } from "./panel/secciones.tsx"
 import TituloSeccion from "./componentes/TituloSeccion"
 import { clasesFondoShell } from "./preferences"
-import { medidasLamina, seguirGeometriaMonitor, seguirTamanoLamina } from "../../utilidades/tamanoLamina"
+import { tecladoEnPantalla } from "../../servicios/dispositivos/tecladoVirtual"
+import { altoTeclado, medidasLamina, seguirGeometriaMonitor, seguirTamanoLamina } from "../../utilidades/tamanoLamina"
 
 // Tamaño de diseño del panel. `medidasLamina` lo recorta a la pantalla y el alto se estira
 // hasta donde permita la navegación. Bajo el ancho lateral mínimo, la nav pasa arriba para
@@ -162,6 +163,7 @@ export default function SettingsPanel(gdkmonitor: Gdk.Monitor) {
   return (
     <window
       name="settings-panel"
+      namespace="settings-panel"
       visible={settingsPanelVisible}
       gdkmonitor={gdkmonitor}
       // Mientras polkit pide la contraseña, esta ventana se aparta: una capa
@@ -170,6 +172,9 @@ export default function SettingsPanel(gdkmonitor: Gdk.Monitor) {
       layer={privilegedPromptActive(a => a ? Astal.Layer.BOTTOM : Astal.Layer.OVERLAY)}
       anchor={TOP | BOTTOM | LEFT | RIGHT}
       exclusivity={Astal.Exclusivity.IGNORE}
+      // Deja libre el teclado virtual, que vive en la capa TOP y quedaría debajo de esta. Con un
+      // margen y no con exclusivity NORMAL, que además destaparía la barra.
+      marginBottom={tecladoEnPantalla((teclado) => altoTeclado(gdkmonitor, teclado))}
       // Y suelta el teclado: con ON_DEMAND la capa puede retener el foco y el
       // diálogo se quedaría sin recibir lo que teclees.
       keymode={privilegedPromptActive(a => a ? Astal.Keymode.NONE : Astal.Keymode.ON_DEMAND)}

@@ -1,5 +1,6 @@
 import type { Gdk, Gtk } from "ags/gtk4"
 import { onCleanup } from "ags"
+import { tecladoEnPantalla } from "../servicios/dispositivos/tecladoVirtual"
 
 /**
  * Acota una lámina centrada (las dos ventanas de ajustes) al tamaño de SU pantalla.
@@ -25,14 +26,20 @@ export interface TamanoLamina {
   alto: number
 }
 
+/** Lo que el teclado virtual ocupa por abajo en este monitor; 0 si está oculto o en otro. */
+export function altoTeclado(gdkmonitor: Gdk.Monitor, teclado = tecladoEnPantalla.get()): number {
+  return teclado?.conector === gdkmonitor.get_connector() ? teclado.alto : 0
+}
+
 /** Lo más grande que puede llegar a ser una lámina en este monitor. */
 export function espacioDisponible(gdkmonitor: Gdk.Monitor): TamanoLamina {
   const geo = gdkmonitor.get_geometry()
+  const altoUtil = geo.height - altoTeclado(gdkmonitor)
   return {
     // No se impone un suelo fijo: en una pantalla menor que el margen, la propia
     // pantalla es el límite. `medidasLamina` nunca debe pedir más de lo que existe.
     ancho: Math.max(0, Math.min(geo.width, geo.width - MARGEN_PANTALLA)),
-    alto: Math.max(0, Math.min(geo.height, geo.height - MARGEN_PANTALLA)),
+    alto: Math.max(0, altoUtil - MARGEN_PANTALLA),
   }
 }
 
@@ -46,11 +53,12 @@ export function medidasLamina(gdkmonitor: Gdk.Monitor, diseno: TamanoLamina): Ta
 }
 
 /** Reacciona a un cambio de resolución (Ajustes > Pantalla lo hace en caliente, sin
- *  reconstruir la ventana). Devuelve un `$`, así que se cuelga del widget que toque. */
+ *  reconstruir la ventana) y a que aparezca o se oculte el teclado virtual. Devuelve un `$`, así que se cuelga del widget que toque. */
 export function seguirGeometriaMonitor(gdkmonitor: Gdk.Monitor, alCambiar: () => void) {
   return (_self: Gtk.Widget) => {
     const id = gdkmonitor.connect("notify::geometry", alCambiar)
     onCleanup(() => gdkmonitor.disconnect(id))
+    onCleanup(tecladoEnPantalla.subscribe(alCambiar))
   }
 }
 

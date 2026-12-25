@@ -12,7 +12,9 @@
 //  - `screen-keyboard-enabled` es obligatorio: sin él arranca pero no aparece nunca por sí solo.
 //  - No sigue la distribución de Hyprland, sino `input-sources` de GNOME: hay que copiársela.
 //  - `GTK_THEME` lo pone oscuro; no atiende al `color-scheme` de gsettings.
+import { createState } from "ags"
 import { execAsync } from "ags/process"
+import AstalHyprland from "gi://AstalHyprland"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import { deviceSettings, type DeviceSettings } from "./service"
@@ -20,6 +22,10 @@ import { deviceSettings, type DeviceSettings } from "./service"
 const UNIDAD = "gigishell-teclado-virtual.service"
 const BUS = "sm.puri.OSK0"
 const RUTA = "/sm/puri/OSK0"
+const CAPA = "osk"
+
+/** Dónde está el teclado a la vista y cuánto ocupa por abajo (px lógicos), o null si está oculto. */
+export const [tecladoEnPantalla, setTecladoEnPantalla] = createState<{ conector: string, alto: number } | null>(null)
 
 // Únicas variantes de las que ofrece Ajustes con plantilla en squeekboard; las demás usan la
 // distribución base.
@@ -71,7 +77,26 @@ async function sincronizar() {
   aplicando = false
 }
 
+async function leerTecladoEnPantalla() {
+  try {
+    const salidas = JSON.parse(await execAsync(["hyprctl", "layers", "-j"])) as
+      Record<string, { levels: Record<string, { namespace: string, h: number }[]> }>
+    for (const [conector, { levels }] of Object.entries(salidas)) {
+      const capa = Object.values(levels).flat().find((c) => c.namespace === CAPA)
+      if (capa) { setTecladoEnPantalla({ conector, alto: capa.h }); return }
+    }
+    setTecladoEnPantalla(null)
+  } catch (e) {
+    console.error("[teclado-virtual] capa:", e)
+  }
+}
+
 export function initTecladoVirtual() {
+  // Se releen las capas también al cerrarse: con aperturas y cierres seguidos manda lo que hay.
+  AstalHyprland.get_default().connect("event", (_hypr, nombre: string, datos: string) => {
+    if ((nombre === "openlayer" || nombre === "closelayer") && datos === CAPA) void leerTecladoEnPantalla()
+  })
+  void leerTecladoEnPantalla()
   let anterior = deviceSettings.get()
   if (anterior.tecladoVirtual) void sincronizar()
   deviceSettings.subscribe(() => {
