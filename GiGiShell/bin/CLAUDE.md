@@ -218,3 +218,6 @@ en el equipo donde se usa, así que el binario no tiene que correr en otro.
 | `generar-hyprcursor.sh` | genera la mitad hyprcursor de un tema de puntero XCursor |
 | `rust-al-dia.sh` | dice si el binario de un crate es posterior a su código; `install.sh` lo usa al actualizar |
 | `rust-optimizacion.sh` | se carga con `source` desde los `instalar.sh` de los crates Rust; no es ejecutable |
+
+Firefox: el `Default=1` de `[ProfileN]` no es el perfil que usa; manda la sección de la instalación (`installs.ini`,
+con nombre `[<hash>]`, o `[Install<hash>]` en `profiles.ini`). Equivocarse deja `status` en OK sobre un perfil muerto.

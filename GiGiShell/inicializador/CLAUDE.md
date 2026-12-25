@@ -35,3 +35,6 @@ y puede ganarle la carrera al arranque de PipeWire/WirePlumber en la sesión de 
 WirePlumber no publica un sink por defecto, `@DEFAULT_AUDIO_SINK@` no resuelve y los `wpctl`
 fallan **en silencio** — el volumen/mute guardado simplemente no se aplicaba en los arranques que
 perdían la carrera.
+
+El `brightness` de `display.json` es la posición del slider (suelo `DIM_FLOOR`), no el porcentaje del panel: aplicarlo
+tal cual subía el brillo en cada arranque.

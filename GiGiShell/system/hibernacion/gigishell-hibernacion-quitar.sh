@@ -82,13 +82,16 @@ fi
 # ── 4. Línea de comandos del kernel ─────────────────────────────────────────────────────
 if [[ -f $GRUB_DEFAULT_FILE ]] && command -v grub-mkconfig >/dev/null 2>&1; then
   actual=$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT=["'"'"']\(.*\)["'"'"']$/\1/p' "$GRUB_DEFAULT_FILE" | tail -1)
-  if [[ "$actual" == *resume* ]]; then
+  # Misma precaución que al preparar: lo que no se ha sabido leer entero no se reescribe.
+  if [[ "$actual" == *resume* && "$actual" != *[\"\\\$\`\|\&]* ]]; then
     cp -a "$GRUB_DEFAULT_FILE" "$GRUB_DEFAULT_FILE.gigishell.bak.$(date +%Y%m%d-%H%M%S)"
     limpio=$(printf '%s' "$actual" | sed -E 's/(^| )resume(_offset)?=[^ ]*//g; s/  +/ /g; s/^ //; s/ $//')
     info "Quitando resume=/resume_offset= de GRUB_CMDLINE_LINUX_DEFAULT ..."
     sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"$limpio\"|" "$GRUB_DEFAULT_FILE"
     info "Regenerando grub.cfg ..."
     grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || warn "grub-mkconfig falló; regenera grub.cfg a mano."
+  elif grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=.*resume' "$GRUB_DEFAULT_FILE"; then
+    warn "No sé editar GRUB_CMDLINE_LINUX_DEFAULT: quita a mano resume=/resume_offset= y regenera grub.cfg."
   else
     info "La línea de comandos del kernel ya no tenía resume=."
   fi

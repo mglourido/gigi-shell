@@ -339,7 +339,9 @@ KEEP_IN_REPO=(app_icons.json avisos-sistema.json acento-parametros.json ajustes-
 if [[ "$mode" != check ]]; then
   mkdir -p "$new_cfg"
 fi
-if [[ -d "$old_cfg" ]]; then
+# Solo si ~/.config/ags es el del repo: sin --force un AGS propio del usuario sigue siendo un
+# directorio real, y su config/ no es nuestra.
+if [[ -d "$old_cfg" && "$(readlink -f "$HOME/.config/ags")" == "$gigishell_phys/ags" ]]; then
   shopt -s nullglob
   for f in "$old_cfg"/*; do
     name="$(basename "$f")"

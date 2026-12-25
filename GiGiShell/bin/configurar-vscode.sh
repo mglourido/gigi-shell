@@ -88,6 +88,18 @@ else
   # la última línea con contenido (que puede no ser la anterior: VS Code deja comentarios
   # y líneas en blanco entre medias).
   awk -v almacen="$almacen" '
+    # Dónde acaba el código de una línea: el primer // que no esté dentro de una cadena.
+    function fin_codigo(t,   i, c, cadena) {
+      for (i = 1; i <= length(t); i++) {
+        c = substr(t, i, 1)
+        if (cadena) {
+          if (c == "\\") i++
+          else if (c == "\"") cadena = 0
+        } else if (c == "\"") cadena = 1
+        else if (substr(t, i, 2) == "//") return i - 1
+      }
+      return length(t)
+    }
     { lineas[NR] = $0 }
     END {
       cierre = 0
@@ -95,13 +107,15 @@ else
       if (cierre == 0) { print "SIN_CIERRE" > "/dev/stderr"; exit 1 }
       ultima = 0
       for (i = cierre - 1; i >= 1; i--) {
-        linea = lineas[i]
-        sub(/\/\/.*$/, "", linea)
+        linea = substr(lineas[i], 1, fin_codigo(lineas[i]))
         if (linea ~ /[^[:space:]]/) { ultima = i; break }
       }
       for (i = 1; i < cierre; i++) {
-        if (i == ultima && lineas[i] !~ /,[[:space:]]*$/ && lineas[i] !~ /{[[:space:]]*$/)
-          print lineas[i] ","
+        codigo = substr(lineas[i], 1, fin_codigo(lineas[i]))
+        sub(/[[:space:]]+$/, "", codigo)
+        # La coma va al final del código, no de la línea: detrás de un comentario no cuenta.
+        if (i == ultima && codigo !~ /[,{]$/)
+          print codigo "," substr(lineas[i], length(codigo) + 1)
         else
           print lineas[i]
       }

@@ -14,7 +14,7 @@ fi
 
 # Los tests van en GiGiShell/tests/, que el instalador deja fuera si no se piden: junto al
 # código se instalarían siempre y tests/ejecutar.sh no los vería. Los de Rust van en su crate.
-test_regex='[._](test|spec)\.(ts|tsx|js|jsx|mts|py|sh)$|(^|/)test_[^/]+\.py$'
+test_regex='[._](test|spec)\.(ts|tsx|js|jsx|mts|py|sh|lua)$|(^|/)test_[^/]+\.py$'
 tests_fuera=()
 for archivo in "${files[@]}"; do
   [[ "$archivo" =~ $test_regex && ! "/$archivo" =~ /tests/ ]] && tests_fuera+=("$archivo")

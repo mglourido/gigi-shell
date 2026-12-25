@@ -132,7 +132,11 @@ case "${1:-}" in
     # que un instalador esté usando ahora mismo.
     tmp)
         antes=$(_tam /var/tmp)
-        find /var/tmp -xdev -mindepth 1 -mtime +1 -delete 2>/dev/null || { echo "find /var/tmp falló" >&2; exit 1; }
+        # Fuera los `systemd-private-*`: son el /var/tmp de servicios en marcha (systemd-tmpfiles
+        # también los excluye). Y las carpetas solo si ya están vacías: una vieja con algo
+        # reciente dentro hacía fallar el `find` y con él todo el verbo.
+        find /var/tmp -xdev -mindepth 1 -mtime +1 ! -path '/var/tmp/systemd-private-*' \
+            \( ! -type d -o -empty \) -delete 2>/dev/null || { echo "find /var/tmp falló" >&2; exit 1; }
         despues=$(_tam /var/tmp)
         echo $((antes - despues))
         ;;

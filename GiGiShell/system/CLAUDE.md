@@ -21,3 +21,6 @@ cambiado). Persiste con **dos** ficheros, y los dos hacen falta: `modprobe.d` pa
 desde el initramfs, que lleva el `modprobe.d` viejo hasta regenerarlo. La presencia del de
 `modprobe.d` es el interruptor. Lo usa `ags/servicios/dispositivos/teclasFn.ts`; sin helper o sin
 `hid_apple` cargado la fila no se pinta.
+
+Limpieza de `/var/tmp`: fuera `systemd-private-*` (es de servicios vivos). Hibernación: solo se reescribe una línea de
+GRUB que se sabe leer entera; si no, se avisa, porque sustituirla borraría parámetros del kernel.

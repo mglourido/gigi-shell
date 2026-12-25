@@ -162,11 +162,13 @@ profile_record_from_ini() {
   ' "$ini"
 }
 
+# Perfil que USA cada instalación de Firefox. installs.ini lo guarda en secciones [<hash>] y
+# profiles.ini en [Install<hash>]: el prefijo distingue cuáles se miran.
 install_default_records_from_ini() {
-  local ini="$1"
-  awk -F= '
+  local ini="$1" prefijo="$2"
+  awk -F= -v prefijo="$prefijo" '
     /^\[/ {
-      in_install = ($0 ~ /^\[Install[^]]+\]$/)
+      in_install = (index($0, prefijo) == 1)
       next
     }
     in_install && $1 == "Default" {
@@ -177,27 +179,24 @@ install_default_records_from_ini() {
 }
 
 default_profile_dir() {
-  local store="$1" path record relative
+  local store="$1" path record relative fuente
   local -a install_defaults=()
   if [[ -n "${FIREFOX_PROFILE_DIR:-}" ]]; then
     printf '%s\n' "$FIREFOX_PROFILE_DIR"
     return
   fi
 
-  path=
-  if [[ -f "$store/installs.ini" ]]; then
-    mapfile -t install_defaults < <(install_default_records_from_ini "$store/installs.ini")
-    if (( ${#install_defaults[@]} > 1 )); then
-      local first
-      first="${install_defaults[0]}"
-      for path in "${install_defaults[@]:1}"; do
-        if [[ "$path" != "$first" ]]; then
-          return 2
-        fi
-      done
-    fi
-    path="${install_defaults[0]:-}"
-  fi
+  # El Default=1 de [ProfileN] es el mecanismo antiguo: en un Firefox actual suele señalar un
+  # perfil sin usar, así que solo vale cuando ninguna instalación ha apuntado el suyo.
+  for fuente in 'installs.ini|[' 'profiles.ini|[Install'; do
+    [[ -f "$store/${fuente%|*}" ]] || continue
+    mapfile -t install_defaults < <(install_default_records_from_ini "$store/${fuente%|*}" "${fuente#*|}")
+    (( ${#install_defaults[@]} == 0 )) || break
+  done
+  for path in "${install_defaults[@]}"; do
+    [[ "$path" == "${install_defaults[0]}" ]] || return 2
+  done
+  path="${install_defaults[0]:-}"
   if [[ -n "$path" ]]; then
     if [[ "$path" == /* ]]; then
       printf '%s\n' "$path"

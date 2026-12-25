@@ -7,8 +7,11 @@ DISPLAY_CONFIG="$CONFIG_DIR/display.json"
 STATE_CONFIG="$CONFIG_DIR/system_state.json"
 PREFS_CONFIG="$CONFIG_DIR/preferences.json"
 
+# Espejo de DIM_FLOOR (ags/servicios/pantalla/atenuacion.ts); lo compara su test.
+DIM_FLOOR=0.35
+
 # --- Valores por Defecto ---
-DEFAULT_BRIGHTNESS=50        # 0-100%
+DEFAULT_BRIGHTNESS=50        # 0-100% de hardware
 DEFAULT_WIFI=true            # true/false
 DEFAULT_BLUETOOTH=true       # true/false
 DEFAULT_VOLUME=50            # 0-100%
@@ -29,10 +32,15 @@ apply_brightness() {
     if [ -f "$DISPLAY_CONFIG" ]; then
         local raw=$(jq -r '.brightness // empty' "$DISPLAY_CONFIG")
         if [ -n "$raw" ]; then
-            val=$(awk -v r="$raw" 'BEGIN{print int(r*100+0.5)}')
+            # `brightness` es la posición del slider, no el porcentaje del panel: por encima
+            # de DIM_FLOOR es hardware reescalado y por debajo el hardware va al mínimo (el
+            # gamma lo repone AGS). Aplicarlo tal cual subía el brillo en cada arranque.
+            val=$(awk -v r="$raw" -v s="$DIM_FLOOR" \
+                'BEGIN{h=(r-s)/(1-s); if (h<0) h=0; if (h>1) h=1; print int(h*100+0.5)}')
         fi
     fi
-    brightnessctl -c backlight s "${val}%"
+    # -n2: el mismo mínimo que AGS; sin él un 0% apaga algunos paneles.
+    brightnessctl -c backlight -n2 s "${val}%"
 }
 
 # La luz nocturna NO se restaura aquí: el único dueño de `hyprsunset` es AGS
@@ -43,7 +51,8 @@ apply_brightness() {
 apply_wifi() {
     local active=$DEFAULT_WIFI
     if [ -f "$STATE_CONFIG" ]; then
-        local raw=$(jq -r '.wifi // empty' "$STATE_CONFIG")
+        # No `// empty`: jq trata `false` como ausente y un wifi apagado volvía a encenderse.
+        local raw=$(jq -r 'if .wifi == null then empty else .wifi end' "$STATE_CONFIG")
         [ -n "$raw" ] && active=$raw
     fi
     
@@ -57,7 +66,7 @@ apply_wifi() {
 apply_bluetooth() {
     local active=$DEFAULT_BLUETOOTH
     if [ -f "$STATE_CONFIG" ]; then
-        local raw=$(jq -r '.bluetooth // empty' "$STATE_CONFIG")
+        local raw=$(jq -r 'if .bluetooth == null then empty else .bluetooth end' "$STATE_CONFIG")
         [ -n "$raw" ] && active=$raw
     fi
 

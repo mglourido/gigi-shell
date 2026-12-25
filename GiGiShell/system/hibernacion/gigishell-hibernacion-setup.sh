@@ -157,7 +157,16 @@ swapon --show=NAME --noheadings | grep -qx "$SWAPFILE" || swapon "$SWAPFILE" \
   || die "No pude activar $SWAPFILE; no se completó la preparación de la hibernación."
 
 # ── 2. Línea de comandos del kernel ─────────────────────────────────────────────────────────
-if [[ -f $GRUB_DEFAULT_FILE ]] && command -v grub-mkconfig >/dev/null 2>&1; then
+# Solo se reescribe una línea que se sabe leer entera: el valor entre comillas, sin escapes ni
+# nada detrás. Con cualquier otra forma, sustituirla se llevaría por delante sus parámetros.
+grub_editable() {
+  local linea valor
+  linea=$(grep '^GRUB_CMDLINE_LINUX_DEFAULT=' "$GRUB_DEFAULT_FILE" | tail -1) || return 1
+  valor=${linea#*=}
+  [[ $valor =~ ^\"[^\"\\\$\`\|\&]*\"$ || $valor =~ ^\'[^\'\"\\\$\`\|\&]*\'$ ]]
+}
+
+if [[ -f $GRUB_DEFAULT_FILE ]] && command -v grub-mkconfig >/dev/null 2>&1 && grub_editable; then
   grub_changed=0
   actual=$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT=["'"'"']\(.*\)["'"'"']$/\1/p' "$GRUB_DEFAULT_FILE" | tail -1)
 
@@ -196,7 +205,7 @@ if [[ -f $GRUB_DEFAULT_FILE ]] && command -v grub-mkconfig >/dev/null 2>&1; then
     info "grub.cfg ya está actualizado; no lo regenero."
   fi
 else
-  warn "No veo GRUB (/etc/default/grub + grub-mkconfig). Añade a mano a la línea del kernel:"
+  warn "No veo GRUB o no sé editar su GRUB_CMDLINE_LINUX_DEFAULT. Añade a mano a la línea del kernel:"
   warn "    resume=UUID=$uuid_raiz resume_offset=$offset"
 fi
 
