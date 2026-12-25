@@ -34,25 +34,10 @@ component into `~/.local/bin` (`gigishell-eventd`, `-almacenamiento`, `-brillo`,
 shell or TypeScript fallback (they were removed to facilitate maintenance): a binary that fails to build is reported in the final summary with what
 stops working, and `GiGiShell/bin/preflight.sh --installed` flags a missing or outdated one.
 
-## ❓ What the installer asks
+## 👀 Before you run it
 
-Press Enter to take the default. Running it again offers your previous choice for the profiles, wallpapers, fastfetch
-images, developer files, docs and native binaries.
-
-| Question | Default | If you say yes (or pick it) |
-|---|---|---|
-| Kitty and Firefox profile | `auto` | `laptop` or `desktop` can be forced instead of detecting it. |
-| Prepare hibernation? | no | Creates a swapfile of several GiB and edits the boot setup (GRUB). |
-| Install the wallpapers? | yes | Without them you get a plain default background. |
-| Install the fastfetch images? | yes | One shown at random in each terminal. Without them you get your distro's ASCII logo. |
-| Will you develop GiGiShell? | no | Adds `~/.github/`, `GiGiShell/tests/` and the `gigishell` command. Not needed to use the desktop. |
-| Install the documentation? | yes | Keeps `GiGiShell/docs/` on your machine. |
-| Build binaries optimized for this CPU? | no | Tunes the Rust tools for this CPU; those binaries will not run on another PC. |
-| Replace your power manager with TLP? | no | Only on laptops that already run another one. |
-| Which AUR helper? (`yay` / `paru`) | `yay` | Only if you have neither. |
-| Change your shell to Zsh? | yes | Only if your login shell is something else. |
-
-**It also does these without asking**, so read them first:
+The installer asks before the optional parts; the questions are in
+[`GiGiShell/install.sh`](../GiGiShell/install.sh). **It does these without asking**, so read them first:
 
 - Upgrades the whole system (`pacman -Syu`) while installing the dependencies.
 - Moves your files that are in the way to `~/.gigishell-backup-<date>/`.

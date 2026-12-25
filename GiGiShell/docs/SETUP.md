@@ -30,8 +30,8 @@ y vuelve a comprobar los enlaces. Un `git pull` en otro clon no actualiza lo des
 
 ### Qué pregunta
 
-Intro acepta el valor de fábrica. Al repetirlo, en perfiles, fondos, desarrollo, documentación y binarios nativos
-propone lo que elegiste antes.
+Intro acepta el valor de fábrica. Al repetirlo, en perfiles, fondos, imágenes de fastfetch, desarrollo, documentación y
+binarios nativos propone lo que elegiste antes.
 
 | Pregunta | De fábrica | Si dices que sí (o la eliges) |
 |---|---|---|

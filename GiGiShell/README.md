@@ -104,7 +104,7 @@ installed machine.
 
 It asks before the optional parts (wallpapers, fastfetch images, docs, developer files, hibernation and more). It also upgrades the
 system and, by default, sets SDDM to sign you in without a password:
-[read what it asks and does](../.github/README.md#-what-the-installer-asks) before running it.
+[read what it asks and does](../.github/README.md#-before-you-run-it) before running it.
 
 Options and variables are listed at the top of [`install.sh`](install.sh). The step-by-step guide
 and troubleshooting are in [`docs/SETUP.md`](docs/SETUP.md).
