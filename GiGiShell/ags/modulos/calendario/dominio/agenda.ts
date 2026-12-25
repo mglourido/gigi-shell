@@ -65,11 +65,16 @@ export function ordenarAgenda(items: EventoEnDia[]): EventoEnDia[] {
   })
 }
 
+/** Borrado aquí pero aún sin borrar en Google: sigue en la lista para la cola, pero no se enseña. */
+function borrado(evento: EventoCalendario): boolean {
+  return evento.sincronizacion?.pendiente === "eliminar"
+}
+
 /** Agenda de un día, ya ordenada. */
 export function agendaDelDia(eventos: EventoCalendario[], fecha: string): EventoEnDia[] {
   const items: EventoEnDia[] = []
   for (const ev of eventos) {
-    if (eventoOcupaFecha(ev, fecha)) items.push(proyectar(ev, fecha))
+    if (!borrado(ev) && eventoOcupaFecha(ev, fecha)) items.push(proyectar(ev, fecha))
   }
   return ordenarAgenda(items)
 }
@@ -87,6 +92,7 @@ export function indicePorFecha(
 ): Map<string, EventoCalendario[]> {
   const indice = new Map<string, EventoCalendario[]>()
   for (const ev of eventos) {
+    if (borrado(ev)) continue
     for (const fecha of fechasDelEvento(ev)) {
       if (!estaEnRango(fecha, desde, hasta)) continue
       const lista = indice.get(fecha)

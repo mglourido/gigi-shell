@@ -110,6 +110,9 @@ export function instanteFin(evento: EventoCalendario): number {
 export function instanteAviso(evento: EventoCalendario): number | null {
   if (evento.aviso === undefined) return null
   if (evento.sincronizacion?.pendiente === "eliminar") return null
+  // En día completo el aviso es una hora de pared («el día antes a las 9:00»): restando
+  // milisegundos, un cambio de hora por medio lo movía a las 8:00 o a las 10:00.
+  if (evento.todoElDia) return instanteLocal(evento.inicio.fecha, -evento.aviso)
   return instanteInicio(evento) - evento.aviso * 60_000
 }
 
@@ -123,7 +126,9 @@ export function instanteAviso(evento: EventoCalendario): number | null {
 export function avisosQueVencen(eventos: EventoCalendario[], desdeMs: number, hastaMs: number): EventoCalendario[] {
   return eventos.filter((ev) => {
     const cuando = instanteAviso(ev)
-    return cuando !== null && cuando > desdeMs && cuando <= hastaMs && instanteFin(ev) > hastaMs
+    if (cuando === null || cuando <= desdeMs || cuando > hastaMs) return false
+    // Un evento sin duración sigue vivo durante su minuto: si no, «Al empezar» no sonaba nunca.
+    return Math.max(instanteFin(ev), instanteInicio(ev) + 60_000) > hastaMs
   })
 }
 

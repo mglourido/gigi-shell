@@ -9,7 +9,7 @@
 // `dominio/fechas.ts`. Es lo correcto: una alarma es hora de pared. «Las 7:00» tienen que ser las
 // 7:00 también el domingo que cambia la hora, aunque esa noche dure 23 o 25 horas.
 
-import { desdeFechaISO, esHoraValida, horaAMinutos } from "../dominio/fechas.ts"
+import { desdeFechaISO, diferenciaEnDias, esHoraValida, horaAMinutos, hoyISO } from "../dominio/fechas.ts"
 import type { Alarma, DiaSemana } from "./tipos.ts"
 
 /** Lunes = 0 … domingo = 6, a partir del `getDay()` de JS (domingo = 0). */
@@ -104,7 +104,10 @@ export function revisarAlarmas(
   for (const alarma of alarmas) {
     const cuando = proximaActivacion(alarma, desdeMs)
     if (cuando === null || cuando > hastaMs) continue
-    ;(hastaMs - cuando <= toleranciaMs ? suenan : perdidas).push(alarma)
+    // Se mira aparte si hay una activación dentro de la tolerancia: tras varios días suspendido, la
+    // primera desde `desde` es antigua y taparía la de una semanal que toca ahora mismo.
+    const reciente = proximaActivacion(alarma, Math.max(desdeMs, hastaMs - toleranciaMs - 1))
+    ;(reciente !== null && reciente <= hastaMs ? suenan : perdidas).push(alarma)
   }
   return { suenan, perdidas }
 }
@@ -167,8 +170,9 @@ export function textoProximaActivacion(alarma: Alarma, ahoraMs: number): string 
   if (minutos < 60) return `En ${minutos} min`
   const horas = Math.floor(minutos / 60)
   const resto = minutos % 60
-  if (horas < 24) return resto === 0 ? `En ${horas} h` : `En ${horas} h ${resto} min`
-  const dias = Math.floor(horas / 24)
+  // Los días son de calendario: de lunes por la mañana a miércoles hay 47 h y no es «Mañana».
+  const dias = diferenciaEnDias(hoyISO(new Date(ahoraMs)), hoyISO(new Date(cuando)))
+  if (horas < 24 || dias === 0) return resto === 0 ? `En ${horas} h` : `En ${horas} h ${resto} min`
   return dias === 1 ? "Mañana" : `En ${dias} días`
 }
 

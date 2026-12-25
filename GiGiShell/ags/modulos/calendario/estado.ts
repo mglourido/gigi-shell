@@ -214,6 +214,9 @@ export function actualizarEvento(id: string, borrador: BorradorEvento) {
       e.id === id
         ? {
             ...e,
+            // El formulario borra la clave de un texto vaciado: sin esto sobreviviría el viejo.
+            descripcion: undefined,
+            ubicacion: undefined,
             ...borrador,
             titulo: borrador.titulo.trim(),
             // Una edición local sobre un evento remoto queda pendiente de subir. Si nunca se conecta

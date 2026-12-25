@@ -11,6 +11,7 @@ import {
 } from "../../../servicios/almacenamiento/json.ts"
 import { esHoraValida } from "../dominio/fechas.ts"
 import { ticReloj } from "../../../servicios/sistema/reloj.ts"
+import { alReanudar } from "../../../servicios/sistema/reanudacion.ts"
 import {
   VERSION_RELOJ,
   cronometroInicial,
@@ -289,4 +290,7 @@ export function inicializarReloj() {
   ultimaRevisionAlarmas = Date.now()
   recalcularProximaAlarma()
   ticReloj.subscribe(revisarAlarmasAhora)
+  // El temporizador sí tiene el suyo, congelado durante la suspensión: sin rearmarlo, una cuenta
+  // vencida dormida avisaba hasta `MAX_ESPERA_MS` después de despertar.
+  alReanudar(armarTemporizador)
 }
