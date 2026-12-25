@@ -216,7 +216,9 @@ def main() -> None:
                 except (OSError, subprocess.SubprocessError):
                     pass  # hyprlock.conf ya trae valores por defecto.
             if elegido:
-                print(elegido)
+                # hyprlock carga lo que imprime `reload_cmd`: el destino del enlace (la copia
+                # corregida si la ficha del fondo tiene ajustes), no el original.
+                print(os.readlink(ENLACE) if ENLACE.is_symlink() else elegido)
     except (OSError, TypeError, ValueError):
         # La imagen es accesoria: un error aquí nunca debe impedir bloquear.
         if ENLACE.is_file():

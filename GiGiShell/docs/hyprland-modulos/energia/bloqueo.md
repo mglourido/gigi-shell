@@ -58,3 +58,6 @@ Con la pantalla apagada, Hyprland puede usar la primera tecla para activar DPMS 
 bloqueo, y tras suspender hay [un fallo abierto en hyprlock](https://github.com/hyprwm/hyprlock/issues/499)
 por el que la primera pulsación puede perderse con la pantalla ya visible. No simules teclas ni toques
 PAM para compensarlo.
+
+**hyprlock carga lo que imprime `reload_cmd`, no lo que apunta el enlace:** `fondo-bloqueo.py` tiene que imprimir el
+destino (la copia corregida), o al rotar se pierde la corrección de imagen del fondo.

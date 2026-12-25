@@ -3,6 +3,10 @@
 import importlib.util
 import io
 import json
+import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -50,9 +54,13 @@ class PruebasColaFondos(unittest.TestCase):
             fondos.mkdir()
             for nombre in ("a.jpg", "b.png", "c.webp"):
                 (fondos / nombre).touch()
-            with patch.multiple(modulo, DIRECTORIO=fondos, CACHE=cache,
+            # Sin Popen falso, `iniciar` lanzaría un análisis real sobre los fondos y la caché del usuario.
+            with patch.object(modulo.subprocess, "Popen"), \
+                 patch.multiple(modulo, DIRECTORIO=fondos, CACHE=cache,
                                 ESTADO=cache / "hyprlock-fondos.json",
-                                ENLACE=cache / "hyprlock-fondo"):
+                                ENLACE=cache / "hyprlock-fondo",
+                                TINTES=cache / "hyprlock-tintes.json",
+                                TINTE_CONF=cache / "hyprlock-tinte.conf"):
                 with patch.object(sys, "argv", [str(RUTA), "iniciar"]), redirect_stdout(io.StringIO()):
                     modulo.main()
                 inicial = json.loads(modulo.ESTADO.read_text())["actual"]
@@ -87,6 +95,85 @@ class PruebasColaFondos(unittest.TestCase):
                 with patch.object(sys, "argv", [str(RUTA), "iniciar"]), redirect_stdout(salida):
                     modulo.main()
                 self.assertNotEqual(salida.getvalue().strip(), ultimo)
+
+
+class PruebasBloqueo(unittest.TestCase):
+    def setUp(self):
+        temporal = tempfile.TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        base = Path(temporal.name)
+        self.fondos, cache = base / "Wallpapers", base / "cache"
+        self.fondos.mkdir()
+        cache.mkdir()
+        self.parche = patch.multiple(modulo, DIRECTORIO=self.fondos, CACHE=cache,
+                                     ESTADO=cache / "hyprlock-fondos.json", ENLACE=cache / "hyprlock-fondo",
+                                     TINTES=cache / "hyprlock-tintes.json", TINTE_CONF=cache / "hyprlock-tinte.conf")
+        self.parche.start()
+        self.addCleanup(self.parche.stop)
+
+    def correr(self, orden):
+        salida = io.StringIO()
+        with patch.object(sys, "argv", [str(RUTA), orden]), redirect_stdout(salida):
+            modulo.main()
+        return salida.getvalue().strip()
+
+    def test_hyprlock_recibe_la_copia_corregida_tambien_al_rotar(self):
+        """hyprlock carga lo que imprime `reload_cmd`, no lo que apunta el enlace."""
+        (self.fondos / "a.png").write_bytes(b"x")
+        copia = str(self.fondos.parent / "a-ajustada.png")
+        Path(copia).write_bytes(b"y")
+        with patch.object(modulo, "con_correccion", return_value=copia):
+            modulo.ENLACE.symlink_to(self.fondos / "a.png")
+            self.assertEqual(self.correr("siguiente"), copia)   # elige y enlaza
+            self.assertEqual(os.readlink(modulo.ENLACE), copia)
+            self.assertEqual(self.correr("siguiente"), copia)   # el segundo monitor, mismo fondo
+
+    def test_un_estado_roto_o_una_carpeta_vacia_no_fallan(self):
+        self.assertEqual(self.correr("siguiente"), "")
+        modulo.ESTADO.write_text("{a medias")
+        (self.fondos / "a.png").write_bytes(b"x")
+        self.assertEqual(self.correr("siguiente"), str(self.fondos / "a.png"))
+        modulo.ESTADO.write_text('{"pendientes": 7}')
+        modulo.ENLACE.unlink()
+        modulo.ENLACE.symlink_to(self.fondos / "a.png")
+        self.assertIn(self.correr("siguiente"), (str(modulo.ENLACE), str(self.fondos / "a.png")))
+
+    @unittest.skipIf(shutil.which("magick") is None, "falta ImageMagick")
+    def test_el_tinte_sale_del_tono_del_fondo_y_caduca_con_el_fichero(self):
+        """Con `magick` de verdad: salta si cambia la forma de pedirle los píxeles."""
+        rojo, gris = str(self.fondos / "rojo [1].png"), str(self.fondos / "gris.png")
+        for ruta, color in ((rojo, "#e01010"), (gris, "#808080")):
+            subprocess.run(["magick", "-size", "64x36", f"xc:{color}", ruta], check=True, timeout=60)
+        with patch.object(modulo.os, "nice"):
+            modulo.calcular_tintes()
+        tintes = modulo.leer_tintes()
+        tono, sat = modulo.tinte_guardado(rojo, tintes)
+        self.assertTrue(tono < 0.02 or tono > 0.98, tono)
+        self.assertEqual(sat, 0.35)
+        self.assertEqual(modulo.tinte_guardado(gris, tintes)[1], 0)
+        os.utime(rojo, (1, 1))
+        self.assertIsNone(modulo.tinte_guardado(rojo, tintes))
+        self.assertIsNone(modulo.tinte_guardado(gris, {gris: "roto"}))
+
+
+class PruebasContratoHyprlock(unittest.TestCase):
+    """hyprlang no avisa: una variable o una ruta que no casen dejan el respaldo en silencio."""
+
+    def test_variables_y_rutas_casan_con_hyprlock_conf(self):
+        conf = (RUTA.parents[1] / "hyprlock.conf").read_text()
+        with tempfile.TemporaryDirectory() as temporal:
+            tinte = Path(temporal, "t.conf")
+            with patch.object(modulo, "TINTE_CONF", tinte):
+                modulo.escribir_tinte_conf(modulo.TINTE_DEFECTO)
+            generado = tinte.read_text()
+        variables = re.findall(r"^(\$\w+) = rgba\(\d+, \d+, \d+, [\d.]+\)$", generado, re.M)
+        self.assertEqual(len(variables), 3, generado)
+        for variable in variables:
+            self.assertIn(f"\n{variable} = ", conf)
+        en_casa = lambda p: "~/" + str(p.relative_to(Path.home()))
+        self.assertIn(f"source = {en_casa(modulo.TINTE_CONF)}\n", conf)
+        self.assertIn(f"path = {en_casa(modulo.ENLACE)}\n", conf)
+        self.assertIn(f"reload_cmd = ~/.config/hypr/scripts/{RUTA.name} siguiente\n", conf)
 
 
 if __name__ == "__main__":

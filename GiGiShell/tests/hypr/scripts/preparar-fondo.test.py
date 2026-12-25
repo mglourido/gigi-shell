@@ -1,5 +1,6 @@
 """Pruebas de los fondos de vídeo: formatos, carpeta de vídeos y fotogramas preparados."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -14,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3].joinpath("hypr/script
 import ajustes_fondo as af         # noqa: E402
 import formatos_fondo as ff        # noqa: E402
 import preparacion_fondo as pf     # noqa: E402
+
+SCRIPT = Path(__file__).resolve().parents[3] / "hypr/scripts/preparar-fondo.py"
 
 HAY_FFMPEG = shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
 
@@ -106,6 +109,21 @@ class PruebasPreparacion(unittest.TestCase):
         with patch.object(pf.subprocess, "run", side_effect=AssertionError("debía salir de caché")):
             self.assertEqual(pf.preparar(v), r)
 
+    def test_sin_fotograma_al_diez_por_ciento_la_muestra_es_el_primero(self):
+        """Un gif fijo o un clip de un solo fotograma van por la rama de vídeo y no tienen nada que
+        sacar al 10 % de su duración: deben aplicarse igual."""
+        if not HAY_FFMPEG:
+            self.skipTest("sin ffmpeg")
+        clips = {"fijo.gif": ["color=c=red:size=64x36:rate=1", "-frames:v", "1"],
+                 "lento.mp4": ["testsrc2=size=64x36:rate=1/10:duration=10", "-pix_fmt", "yuv420p"]}
+        for nombre, args in clips.items():
+            with self.subTest(nombre):
+                v = os.path.join(self.tmp.name, nombre)
+                subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", *args, v], check=True)
+                r = pf.preparar(v)
+                self.assertEqual(r["tipo"], "video")
+                self.assertGreater(os.path.getsize(r["muestra"]), 0)
+
     def test_la_clave_cambia_con_el_fichero(self):
         v = Path(self.tmp.name, "v.mp4")
         v.write_bytes(b"a")
@@ -161,6 +179,26 @@ class PruebasPreparacion(unittest.TestCase):
         self.assertEqual((con["mpv"]["speed"], con["mpv"]["volume"], con["mpv"]["aid"]), ("1.5", "40", "auto"))
 
 
+class PruebasOrden(unittest.TestCase):
+    """La orden tal como la llaman wallpaper.sh y AGS."""
+
+    def test_salida_y_codigos(self):
+        with tempfile.TemporaryDirectory() as d:
+            img = os.path.join(d, "con espacios y ñ.png")
+            Path(img).write_bytes(b"x")
+            entorno = {**os.environ, "HOME": d, "XDG_CONFIG_HOME": f"{d}/cfg", "XDG_CACHE_HOME": f"{d}/cache"}
+            correr = lambda *a: subprocess.run([sys.executable, "-B", str(SCRIPT), *a], env=entorno,
+                                               capture_output=True, text=True, timeout=60)
+            r = correr(img)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(r.stdout), {"tipo": "imagen", "mostrar": img, "primer": img,
+                                                    "muestra": img, "perfil": True})
+            r = correr(f"{d}/no-existe.png")
+            self.assertEqual((r.returncode, r.stdout), (1, ""))
+            self.assertIn("no existe", r.stderr)
+            self.assertEqual(correr().returncode, 2)
+
+
 class PruebasAjustes(unittest.TestCase):
     def test_normalizar_acota_redondea_y_quita_lo_neutro(self):
         self.assertEqual(af.normalizar("imagen", {"brillo": 250, "gamma": 1.0, "tono": "x", "raro": 3,
@@ -168,6 +206,27 @@ class PruebasAjustes(unittest.TestCase):
                          {"brillo": 100.0, "contraste": 12.0})
         self.assertEqual(af.normalizar("video", {"velocidad": 1.27}), {"velocidad": 1.25})
         self.assertEqual(af.normalizar("imagen", None), {})
+
+    def test_la_tabla_de_fabrica_es_coherente(self):
+        """Un neutro fuera de la rejilla de pasos se quedaría como «ajuste» sin haber tocado nada."""
+        for grupo, controles in af.FABRICA.items():
+            for clave, d in controles.items():
+                with self.subTest(f"{grupo}.{clave}"):
+                    self.assertEqual(af.normalizar(grupo, {clave: d["valor"]}), {})
+                    for extremo, fuera in (("min", -1e9), ("max", 1e9)):
+                        esperado = {} if d[extremo] == d["valor"] else {clave: d[extremo]}
+                        self.assertEqual(af.normalizar(grupo, {clave: fuera}), esperado)
+
+    def test_ffmpeg_acepta_cada_filtro_en_sus_extremos(self):
+        """Salta si una actualización de ffmpeg quita un filtro o estrecha un rango."""
+        if not HAY_FFMPEG:
+            self.skipTest("sin ffmpeg")
+        for extremo in ("min", "max"):
+            filtro = af.filtro_imagen({c: d[extremo] for c, d in af.FABRICA["imagen"].items()})
+            r = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=64x36",
+                                "-frames:v", "1", "-vf", filtro, "-f", "null", "-"],
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual((r.returncode, r.stderr), (0, ""), filtro)
 
     def test_filtro_sin_espacios_y_en_orden(self):
         f = af.filtro_imagen({"brillo": 50, "gamma": 1.2, "tono": 90, "temperatura": 100, "desenfoque": 4})

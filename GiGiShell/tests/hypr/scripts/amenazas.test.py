@@ -87,6 +87,24 @@ class Pruebas(unittest.TestCase):
             self.assertFalse(amenazas.permite_lanzar(orden))
             notificar.assert_called_once()
 
+    def test_respuesta_de_rofi(self):
+        """Rofi sale con 1 tanto si cancelas como si no llega a salir: lo separa lo que ha tardado."""
+        def rofi(cuerpo):
+            Path(self.casa, "bin/rofi").write_text(f"#!/bin/sh\ncat >/dev/null\n{cuerpo}\n")
+            Path(self.casa, "bin/rofi").chmod(0o755)
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": self.casa}), mock.patch("sys.stderr"):
+            for cuerpo, esperado in (("echo 1", True), ("echo 0", False), ("/usr/bin/sleep 0.4; exit 1", False),
+                                     ("exit 1", None)):
+                rofi(cuerpo)
+                self.assertIs(amenazas.preguntar("texto"), esperado, cuerpo)
+            with mock.patch.dict(os.environ, {"PATH": f"{self.casa}/limpio"}):
+                self.assertIsNone(amenazas.preguntar("texto"))
+
+    def test_un_fallo_al_mirar_el_comando_no_impide_lanzar(self):
+        self.marcar()
+        with mock.patch.object(amenazas, "archivos_de", side_effect=RuntimeError), mock.patch("sys.stderr"):
+            self.assertTrue(amenazas.permite_lanzar([self.exe]))
+
     def test_mensaje_escapa_el_marcado(self):
         self.marcar(firma="Eicar-<b>&", interno="a<i>.exe")
         texto = amenazas.mensaje(self.exe + "<u>&", amenazas.amenazas_vigentes()[0], True)

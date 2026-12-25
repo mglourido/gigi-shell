@@ -191,7 +191,14 @@ def preparar(ruta: str, imagen: dict | None = None, video: dict | None = None) -
             extraer_fotograma(ruta, destinos["primer"], filtro=filtro)
         if not os.path.exists(destinos["muestra"]):
             seg = duracion(ruta) * POSICION_MUESTRA
-            extraer_fotograma(ruta, destinos["muestra"], seg, LADO_MUESTRA, filtro=filtro)
+            try:
+                extraer_fotograma(ruta, destinos["muestra"], seg, LADO_MUESTRA, filtro=filtro)
+            except FalloPreparacion:
+                if seg <= 0:
+                    raise
+                # Puede no haber ningún fotograma a partir de `seg` (gif fijo, clip de un solo
+                # fotograma): sin este repliegue el fondo entero no se aplicaba.
+                extraer_fotograma(ruta, destinos["muestra"], 0.0, LADO_MUESTRA, filtro=filtro)
 
     _con_cerrojo(k, trabajo)
     for p in destinos.values():

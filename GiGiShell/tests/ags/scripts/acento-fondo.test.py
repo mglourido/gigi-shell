@@ -66,6 +66,24 @@ class PruebasAcento(unittest.TestCase):
             for color in self.paleta(ruta, f"--fondo-barra={tema}"):
                 self.assertGreaterEqual(contraste(color, tema), 4.4, f"{color} sobre {tema}")
 
+    def test_cada_formato_y_modo_de_imagen_da_el_mismo_color(self):
+        """JPEG entra por `draft`, paleta y alfa se convierten: salta si Pillow cambia alguno."""
+        base = Image.new("RGB", (400, 300), "#1060d0")
+        casos = {"a.jpg": base, "a.webp": base, "a.gif": base, "p.png": base.convert("P"),
+                 "rgba.png": base.convert("RGBA"), "cmyk.jpg": base.convert("CMYK")}
+        for nombre, imagen in casos.items():
+            with self.subTest(nombre):
+                imagen.save(self.d / nombre)
+                color = self.paleta(self.d / nombre)[0]
+                tono = colorsys.rgb_to_hsv(*(int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)))[0]
+                self.assertTrue(0.5 < tono < 0.7, f"{nombre}: {color} no es azul")
+
+    def test_un_parametro_fuera_de_rango_se_acota(self):
+        ruta = self.imagen("#b01030", "#1060d0")
+        for clave, fuera, extremo in (("contrasteMin", 1e9, "max"), ("satMin", -5, "min")):
+            self.assertEqual(self.paleta(ruta, f'--parametros={{"{clave}":{fuera}}}'),
+                             self.paleta(ruta, f'--parametros={{"{clave}":{PARAMETROS[clave][extremo]}}}'))
+
     def test_un_solo_tono_da_tres_acentos_distintos(self):
         acentos = self.paleta(self.imagen("#b01030"))
         self.assertEqual(len(set(acentos)), 3)

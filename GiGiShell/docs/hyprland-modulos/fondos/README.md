@@ -152,3 +152,6 @@ va a 1×, a sus propios fps y en silencio.
   imagen ajustada se pone con un fundido corto de awww; un vídeo cambia sus propiedades por IPC (`set_property`, sin
   reiniciarse ni volver al principio) y awww recibe debajo su nuevo `primer`. Si mpv no contesta, se relanza.
 - **Bloqueo**: `fondo-bloqueo.py` enlaza la copia ajustada si el fondo tiene corrección (casi siempre ya en caché).
+
+La muestra de un vídeo o animación se toma al 10 % de la duración; si ahí no hay fotograma (GIF fijo, clip de uno
+solo, audio más largo que la imagen) se usa el primero, o el fondo entero no se aplicaría.
