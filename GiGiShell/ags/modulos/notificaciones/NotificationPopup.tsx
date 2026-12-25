@@ -194,12 +194,12 @@ export default function NotificationPopup(monitor: Gdk.Monitor) {
     alSerNuestroElNombre(purgarCopiasHuerfanas)
     // Barrera de todo el camino de entrada: lo que llegue por D-Bus lo manda cualquier proceso
     // de la sesión, y un fallo con UNA notificación no puede dejar el handler a medias.
-    daemonNotificaciones.connect("notified", (_daemon, id) => {
+    daemonNotificaciones.connect("notified", (_daemon, id, reemplaza) => {
       try {
         const notificacionActiva = daemonNotificaciones.get_notification(id)
         if (!notificacionActiva) return
 
-        const notificacion = ingest(desdeAstal(notificacionActiva))
+        const notificacion = ingest(desdeAstal(notificacionActiva, reemplaza))
         if (!notificacion || daemonNotificaciones.dontDisturb) return
         if (!notificacionPermitida(notificacion)) return
         gestionarPopupEntrante(notificacion)

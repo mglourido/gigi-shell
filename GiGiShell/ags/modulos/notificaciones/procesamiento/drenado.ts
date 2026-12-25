@@ -32,7 +32,8 @@ function procesandoEnDisco(): string[] {
     let info: Gio.FileInfo | null
     while ((info = hijos.next_file(null)) !== null) {
       const nombre = info.get_name()
-      if (nombre.startsWith(PREFIJO_PROCESANDO)) rutas.push(`${DIR}/${nombre}`)
+      // Los apartados conservan el prefijo: releerlos les iría añadiendo `.corrupto` en cada vaciado.
+      if (nombre.startsWith(PREFIJO_PROCESANDO) && !nombre.endsWith(".corrupto")) rutas.push(`${DIR}/${nombre}`)
     }
     hijos.close(null)
   } catch (_) {

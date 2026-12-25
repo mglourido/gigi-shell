@@ -41,7 +41,8 @@ function readBoolHint(hints: any, key: string): boolean {
   } catch (_) { return false }
 }
 
-export function desdeAstal(n: AstalNotifd.Notification): NotifEntrante {
+/** `reemplaza` es el segundo argumento de la señal `notified`. */
+export function desdeAstal(n: AstalNotifd.Notification, reemplaza: boolean): NotifEntrante {
   // La propiedad `hints` se lee UNA vez: la ingesta pide hasta cinco hints sueltos por
   // notificación (origen, evento y los tres de sonido), y cada acceso a la propiedad cruzaba a
   // GObject para devolver otra vez el mismo `a{sv}`. Es una referencia, no una copia.
@@ -56,6 +57,7 @@ export function desdeAstal(n: AstalNotifd.Notification): NotifEntrante {
   }
   return {
     id: n.id,
+    idNuevo: reemplaza === false,
     appName: n.app_name || "",
     appIcon: n.app_icon || "",
     summary: n.summary || "",

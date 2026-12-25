@@ -312,14 +312,19 @@ export function agregarPopup(notificacion: StoredNotification): void {
   const coincide = (otra: StoredNotification) =>
     otra.id === notificacion.id || (clave !== null && claveDe(otra) === clave)
 
-  const visible = Array.from(visibles.values()).find(coincide)
+  // El id manda sobre la clave: sustituir OTRA tarjeta dejaría dos con el mismo id en los mapas,
+  // y la primera sin temporizador ni forma de cerrarla.
+  const visible = visibles.get(notificacion.id) ?? Array.from(visibles.values()).find(coincide)
   if (visible) {
+    const enCola = pendientes.findIndex((pendiente) => pendiente.id === notificacion.id)
+    if (enCola >= 0) pendientes.splice(enCola, 1)
     reemplazarVisible(visible, notificacion, (contadores.get(visible.id) ?? 1) + (visible.id === notificacion.id ? 0 : 1))
     return
   }
 
   let contador = 1
-  const indicePendiente = pendientes.findIndex(coincide)
+  let indicePendiente = pendientes.findIndex((pendiente) => pendiente.id === notificacion.id)
+  if (indicePendiente < 0) indicePendiente = pendientes.findIndex(coincide)
   if (indicePendiente >= 0) {
     const pendiente = pendientes[indicePendiente]
     contador = (contadoresPendientes.get(pendiente.id) ?? 1) + (pendiente.id === notificacion.id ? 0 : 1)
@@ -345,9 +350,15 @@ export function expirarPopupsNoPermitidos(permitida: (n: StoredNotification) => 
   }
 }
 
+/** La ráfaga se resume, pero las críticas ni se quitan de la pantalla ni de la cola. */
 export function reiniciarPilaPorRafaga(): void {
-  pendientes.splice(0)
-  descartarTodosLosPopups()
+  for (let i = pendientes.length - 1; i >= 0; i--) {
+    if (prioridadPopup(pendientes[i]) < PRIORIDAD_CRITICA) pendientes.splice(i, 1)
+  }
+  for (const visible of Array.from(visibles.values())) {
+    if (prioridadPopup(visible) < PRIORIDAD_CRITICA) eliminarInmediatamente(visible.id, false)
+  }
+  drenarCola()
 }
 
 export const ANCHO_VENTANA_POPUP = ANCHO_POPUP

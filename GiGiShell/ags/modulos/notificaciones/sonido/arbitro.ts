@@ -29,7 +29,10 @@ export class ArbitroSonido {
       return
     }
     this.pendiente = sonido
-    this.programar(Math.max(VENTANA_MS, this.ultimo + SEPARACION_MS - ahora), () => {
+    // Acotada: si el reloj salta hacia atrás (NTP), `ultimo` queda en el futuro y la espera sería de
+    // horas, con todo lo que llegue (alarmas incluidas) aparcado detrás.
+    const espera = Math.min(SEPARACION_MS, Math.max(VENTANA_MS, this.ultimo + SEPARACION_MS - ahora))
+    this.programar(espera, () => {
       const elegido = this.pendiente
       this.pendiente = null
       this.ultimo = this.reloj()

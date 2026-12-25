@@ -17,6 +17,7 @@ import { reproducirSonidoNotificacion } from "../sonido/reproductor.ts"
 import { notificacionPermitida } from "../autoDnd/watcher.ts"
 import { esPopupDuplicado } from "../popup/pila.ts"
 import { cerrarCopiaAstalAlTerminar } from "../daemon/copiaAstal.ts"
+import { liberarId } from "./pendientes.ts"
 import { HINT_ARCHIVO, accionesConUbicacion, rutaArchivoDeHint } from "./ubicacionArchivo.ts"
 // El estado de la suspensión falsa entra por la puerta más estrecha posible: una función del
 // EFECTOR (`servicios/energia/suspensionFalsa/dnd.ts`), no el orquestador. Importar
@@ -90,7 +91,7 @@ export function ingest(n: NotifEntrante): StoredNotification | null {
   // Bridge: honor existing per-app mute (appSettings) until Phase 3 migrates it to rules.
   // Lo que no llega al almacén (app silenciada, regla `suppress`) no tiene tarjeta desde la que
   // usar su copia de Astal: se cierra ya, o se quedaría en dconf para siempre.
-  if (appSettings.get()[n.appName]?.muted) { cerrarCopiaAstalAlTerminar(n.id); return null }
+  if (appSettings.get()[n.appName || "Sistema"]?.muted) { cerrarCopiaAstalAlTerminar(n.id); return null }
 
   // Origen e identidad se leen ANTES de evaluar: las reglas casan por ambos (`match.source`,
   // `match.event`). Del primero depende la builtin que da el skin dunst a lo que sale de
@@ -151,7 +152,7 @@ export function ingest(n: NotifEntrante): StoredNotification | null {
     meta,
   }
 
-  const current = notifications.get()
+  const current = n.idNuevo ? liberarId(notifications.get(), n.id) : notifications.get()
   // Dedup in the active list: drop any existing notif with the same dedupKey (supersede).
   const deduped = current.filter(x => {
     if (x.meta.dedupKey === stored.meta.dedupKey && x.id !== stored.id) { disposeConditions(x.id); return false }

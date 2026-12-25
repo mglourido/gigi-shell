@@ -9,6 +9,8 @@
 
 export interface NotifEntrante {
   id: number
+  /** El daemon acaba de estrenar este id: no sustituye a ninguna (ver `liberarId`). */
+  idNuevo?: boolean
   /** `app_name` tal cual; la ingesta pone «Sistema» si viene vacío. */
   appName: string
   appIcon: string

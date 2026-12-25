@@ -22,6 +22,16 @@ export function primerIdDiferido(idsActivos: Iterable<number>): number {
   return max + 1 >= ID_DIFERIDA_MAX ? ID_DIFERIDA_MIN : max + 1
 }
 
+/** Deja libre `id` para una notificación recién numerada. AstalNotifd sigue la cuenta desde las
+ *  copias que le quedan, así que tras reiniciarse repite ids de notificaciones que aquí siguen
+ *  guardadas; la vieja pasa al rango diferido (su copia en el daemon ya no existe) en vez de
+ *  quedar sustituida por la nueva. */
+export function liberarId<T extends { id: number }>(lista: T[], id: number): T[] {
+  if (!lista.some((n) => n.id === id)) return lista
+  const libre = primerIdDiferido(lista.map((n) => n.id))
+  return lista.map((n) => n.id === id ? { ...n, id: libre } : n)
+}
+
 /** Una entrada del fichero, o `null` si no tiene ni título ni cuerpo ni app (nada que enseñar). */
 export function desdePendiente(valor: unknown, id: number, ahora: number): NotifEntrante | null {
   if (!valor || typeof valor !== "object" || Array.isArray(valor)) return null

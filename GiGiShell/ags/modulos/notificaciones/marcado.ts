@@ -16,7 +16,14 @@ const ETIQUETAS_PERMITIDAS = new Set(["b", "i", "u", "s", "tt", "big", "small"])
  */
 const ETIQUETAS_TRADUCIDAS: Record<string, string> = { a: "u" }
 
-const ENTIDAD_VALIDA = /&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/y
+const ENTIDAD_VALIDA = /&(?:amp|lt|gt|quot|apos|#(\d+)|#x([0-9a-fA-F]+));/y
+
+/** ¿Admite GMarkup esa referencia numérica? Con `&#0;` o un sustituto suelto rechaza el marcado
+ *  entero y la tarjeta sale sin texto. */
+function referenciaValida(punto: number): boolean {
+  return (punto > 0 && punto <= 0xd7ff) || (punto >= 0xe000 && punto <= 0xfffd)
+    || (punto >= 0x10000 && punto <= 0x10ffff)
+}
 
 /** Escapa texto plano para usarlo como marcado, respetando las entidades ya válidas. */
 export function escaparPango(texto: string): string {
@@ -25,7 +32,9 @@ export function escaparPango(texto: string): string {
     const caracter = texto[i]
     if (caracter === "&") {
       ENTIDAD_VALIDA.lastIndex = i
-      if (ENTIDAD_VALIDA.test(texto)) {
+      const entidad = ENTIDAD_VALIDA.exec(texto)
+      const numerica = entidad?.[1] ?? entidad?.[2]
+      if (entidad && (numerica === undefined || referenciaValida(parseInt(numerica, entidad[1] ? 10 : 16)))) {
         salida += texto.slice(i, ENTIDAD_VALIDA.lastIndex)
         i = ENTIDAD_VALIDA.lastIndex - 1
         continue
@@ -38,7 +47,10 @@ export function escaparPango(texto: string): string {
   return salida
 }
 
-const ETIQUETA = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^>])*)>/g
+// Cada carácter tiene UNA sola lectura posible (una comilla suelta solo cuenta como carácter si no
+// tiene pareja): con alternativas solapadas, `<a ` seguido de unas decenas de comillas y sin `>`
+// retrocedía de forma exponencial y congelaba el shell.
+const ETIQUETA = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)(?![a-zA-Z0-9])((?:"[^"]*"|'[^']*'|"(?![^"]*")|'(?![^']*')|[^>"'])*)>/g
 
 /**
  * Devuelve el cuerpo como marcado de Pango válido y balanceado. Las etiquetas
@@ -99,12 +111,16 @@ export function aplanarParrafos(texto: string): string {
  * no cabe estilo (tooltips, medida de líneas para decidir si la tarjeta expande).
  */
 export function limpiarMarcado(texto: string): string {
+  // Solo se quita lo que tiene forma de etiqueta: «CPU <10 % y >90 %» no es marcado. Las entidades,
+  // en una sola pasada para no resolver dos veces `&amp;lt;`.
   return texto
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&")
+    .replace(ETIQUETA, "")
+    .replace(/&(?:(amp|lt|gt|quot|apos)|#(\d+)|#x([0-9a-fA-F]+));/g, (entidad, nombre, dec, hex) => {
+      if (nombre) return ENTIDADES[nombre]
+      const punto = dec ? parseInt(dec, 10) : parseInt(hex, 16)
+      return referenciaValida(punto) ? String.fromCodePoint(punto) : entidad
+    })
 }
+
+const ENTIDADES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }

@@ -1,0 +1,32 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import {
+  mismaForma, sanearHistorial, sanearMapaObjetos, sanearNotificaciones,
+} from "../../../../../ags/modulos/notificaciones/estado/saneado.ts"
+
+test("un JSON válido con otra forma cuenta como ilegible", () => {
+  for (const leido of [null, [], "x", 3]) assert.equal(mismaForma(leido, {}), false)
+  assert.equal(mismaForma({}, {}), true)
+})
+
+test("un historial roto pierde solo las entradas irrecuperables y sale completo", () => {
+  const [a, b, ...resto] = sanearNotificaciones([
+    null, 3, "x", [], {}, { id: "7" }, { id: Number.NaN },
+    { id: 1, summary: 5, body: null, timestamp: "ayer", urgency: "alta", meta: 3, actions: "no" },
+    { id: 2, appName: "Editor", summary: "Hola", actions: [null, { id: 4 }, { id: "abrir" }], meta: { lifetime: "eterna", expiresAt: "mañana", matchedRules: [1, "r"] } },
+  ], 500) as any[]
+  assert.equal(resto.length, 0)
+  assert.deepEqual([a.id, a.summary, a.body, a.timestamp, a.urgency, a.actions], [1, "", "", 500, 1, []])
+  assert.equal(a.meta.lifetime, "persistent")
+  assert.deepEqual(b.actions, [{ id: "abrir", label: "abrir" }])
+  assert.deepEqual([b.meta.lifetime, b.meta.expiresAt, b.meta.matchedRules, b.meta.dedupKey], ["persistent", undefined, ["r"], "editor hola"])
+  assert.deepEqual(sanearNotificaciones({ no: "lista" }, 500), [])
+})
+
+test("los ajustes por app y «Detectadas» descartan lo que no tiene forma", () => {
+  assert.deepEqual(sanearMapaObjetos({ A: { muted: true }, B: null, C: 4 }), { A: { muted: true } })
+  assert.deepEqual(sanearMapaObjetos(null), {})
+  const [e, ...resto] = sanearHistorial([{ app: "x" }, null, { dedupKey: "k", count: -3, lastSeen: "?" }], 900) as any[]
+  assert.equal(resto.length, 0)
+  assert.deepEqual([e.count, e.firstSeen, e.lastSeen, e.summary], [1, 900, 900, ""])
+})
