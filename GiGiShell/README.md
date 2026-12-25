@@ -49,6 +49,13 @@ root file-protection daemon (BPF LSM).
 
 → [`bin/CLAUDE.md`](bin/CLAUDE.md)
 
+## 📏 Size of the repository
+
+- Total lines (excluding images): **178,725**
+- Documentation lines (.md): **9,430**
+- Test lines (.test*): **21,134**
+- Real code lines (excluding docs, tests, lock files, log files...): **136,053**
+
 ### Security that stays out of the way
 - Kernel, journal and file watchers for OOM kills, panics, disk errors, privilege escalations,
   sudo/SSH events, tampering with `/etc` and failing drives.
