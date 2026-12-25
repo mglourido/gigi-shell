@@ -277,10 +277,10 @@ hl.layer_rule({
     no_anim = true,
 })
 
--- Al aparecer u ocultarse el teclado virtual, Orion se desplaza y Ajustes cambia de alto. Hyprland
--- animaba ese cambio (`layers`, ~380 ms) y los paneles iban a remolque, con el contenido estirado.
--- La entrada de los dos la anima GTK. El propio teclado va igual, para que no llegue más tarde
--- que el hueco que se le abre.
+-- Al aparecer u ocultarse el teclado virtual, Orion se desplaza y Ajustes, Notificaciones y
+-- Calendario cambian de alto. Hyprland animaba ese cambio (`layers`, ~380 ms) y los paneles iban a
+-- remolque, con el contenido estirado. La entrada de todos la anima GTK. El propio teclado va
+-- igual, para que no llegue más tarde que el hueco que se le abre.
 hl.layer_rule({
     name  = "orion-sin-anim",
     match = { namespace = "orion" },
@@ -290,6 +290,18 @@ hl.layer_rule({
 hl.layer_rule({
     name  = "ajustes-sin-anim",
     match = { namespace = "settings-panel" },
+    no_anim = true,
+})
+
+hl.layer_rule({
+    name  = "notificaciones-panel-sin-anim",
+    match = { namespace = "notification-panel" },
+    no_anim = true,
+})
+
+hl.layer_rule({
+    name  = "calendario-sin-anim",
+    match = { namespace = "calendar-panel" },
     no_anim = true,
 })
 

@@ -47,7 +47,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     clics.** Orion lo evita con NORMAL; Ajustes, con `marginBottom` = `altoTeclado()` (NORMAL
     destaparía la barra), y `espacioDisponible()` le recorta el alto. El dato sale de
     `tecladoEnPantalla`, que se relee con `openlayer`/`closelayer` de la capa `osk`.
-  - Orion, Ajustes y el teclado llevan `no_anim` en `hypr/gigishell/reglas.lua`: Hyprland animaba el
+  - Orion, Ajustes, Notificaciones, Calendario y el teclado llevan `no_anim` en `hypr/gigishell/reglas.lua`: Hyprland animaba el
     cambio de sitio (~380 ms). Por eso la entrada de Ajustes la hace `sp-entrada` (GTK).
 
 - `modulos/ajustes/sistema/informacion.ts` + `modulos/ajustes/sistema/SeccionSistema.tsx` — Ajustes > Sistema («Información del sistema»). La sección **se pinta llena en el primer frame**; el spinner de «Detectando componentes…» ya no se ve nunca en la práctica. Tres piezas encajadas:
