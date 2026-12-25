@@ -1,5 +1,12 @@
 # GiGi-shell
 
+## 📏 Size of the repository
+
+- Total lines (excluding images): **178,725**
+- Documentation lines (.md): **9,430**
+- Test lines (.test*): **21,134**
+- Real code lines (excluding docs, tests, lock files, log files...): **136,053**
+
 **→ Full feature list: [`GiGiShell/docs/caracteristicas.md`](../GiGiShell/docs/caracteristicas.md)**
 
 Personal dotfiles for a full Arch Linux desktop, managed as a **bare git repo**
@@ -7,9 +14,8 @@ Personal dotfiles for a full Arch Linux desktop, managed as a **bare git repo**
 real, final path in the home directory. No stow, no copying. It is deliberately **not** called
 `~/.dotfiles`, so it can live next to your own dotfiles bare repo without touching it.
 
-The centerpiece is **[GiGiShell](../GiGiShell/)**: a complete Hyprland/Wayland desktop (custom AGS
-shell, a Lua Hyprland config, a set of small **Rust** binaries and background daemons for security,
-power and USB safety). Everything else in this repo is the shell/terminal layer it runs on top of.
+GiGiShell is a ready‑to‑run Arch Linux desktop powered by Hyprland and AGS. It bundles a modern shell,
+a Lua‑based Hyprland configuration, and lightweight Rust binaries for power management, security and USB safety. All components live in a single repository, making upgrades effortless and maintenance straightforward.
 
 ---
 
@@ -19,7 +25,7 @@ One command bootstraps the whole machine: packages, this repo checked out into `
 symlink GiGiShell needs, and the `/etc` fragments that require root:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell/install.sh | SDDM_AUTOLOGIN=0 bash
 ```
 
 Run it again on an installed machine and it offers a quick **update** (keeps your choices, only rebuilds the
