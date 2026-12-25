@@ -124,6 +124,11 @@ comprobar, por ejemplo tras una actualización, que la lógica sigue funcionando
 No cubren la interfaz ni la instalación: para esta, `~/GiGiShell/bin/preflight.sh --installed`. Para ponerlos o
 quitarlos después, repite el instalador y cambia la respuesta.
 
+## Documentación
+
+El instalador pregunta si quieres la carpeta `~/GiGiShell/docs/` (de fábrica, sí). El shell no la usa. Para ponerla o
+quitarla después, repite el instalador y cambia la respuesta.
+
 ## Fondos de pantalla
 
 El instalador pregunta si quieres los fondos incluidos (unos 350 MB). Si dices que no, no se descargan:

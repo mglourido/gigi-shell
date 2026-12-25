@@ -228,6 +228,14 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   fi
 fi
 
+# Documentación de GiGiShell/docs/: el shell no la usa. Misma elección en el sparse-checkout.
+DOCS=1
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  docs_previo=si
+  grep -qs '^!/GiGiShell/docs/' "$SPARSE" && docs_previo=no
+  preguntar_si_no "¿Quieres instalar la documentación? (carpeta docs/)" "$docs_previo" || DOCS=0
+fi
+
 # Binarios Rust optimizados para ESTA CPU (-C target-cpu=native). El instalador compila
 # en el equipo donde se usa, así que no hace falta que los binarios corran en otro. La
 # elección se guarda en compilacion-rust.conf (único escritor: este paso) porque la leen
@@ -1101,13 +1109,14 @@ configure_default_shell() {
         | gigishell -C "$HOME" update-index -z --no-skip-worktree --stdin
     fi
 
-    # Excluir Wallpapers/ y tests/ del checkout, o volver a incluirlas si antes se rechazaron.
-    if (( ! FONDOS || ! TESTS )); then
+    # Excluir Wallpapers/, tests/ y docs/ del checkout, o volver a incluirlas si antes se rechazaron.
+    if (( ! FONDOS || ! TESTS || ! DOCS )); then
       mkdir -p "$DOTGIT/info"
       {
         echo '/*'
         (( FONDOS )) || echo '!/GiGiShell/Wallpapers/'
         (( TESTS )) || echo '!/GiGiShell/tests/'
+        (( DOCS )) || echo '!/GiGiShell/docs/'
       } > "$SPARSE"
       gigishell config core.sparseCheckout true
     elif grep -qs '^!' "$SPARSE"; then
