@@ -268,7 +268,9 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
       // limita su superficie al ancho real de Orion. Así el blur y la entrada
       // no abarcan todo el monitor.
       anchor={BOTTOM}
-      exclusivity={Astal.Exclusivity.IGNORE}
+      // NORMAL y no IGNORE: respeta la zona que reserva el teclado virtual y se apoya encima de
+      // él; con IGNORE bajaba hasta el borde de la pantalla y lo tapaba.
+      exclusivity={Astal.Exclusivity.NORMAL}
       keymode={orionVisible((visible) =>
         visible ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE)}
       application={app}

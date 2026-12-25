@@ -445,6 +445,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   lecturas del mismo ajuste podrían discrepar. Si el script falta, `launchApp` cae al `sh -c` de
   siempre: degradar a "se abre sin anclar" es preferible a "no se abre".
 
+- **La ventana va con `exclusivity` NORMAL, no IGNORE**: así Hyprland la apoya encima del teclado
+  virtual (que reserva 240 px abajo) en vez de taparlo. Sin teclado queda pegada al borde, igual que antes.
 - **Esquinas de Orion = las de Ajustes y Quick Settings (diciembre de 2026).** Todo lo no redondo
   de dentro del panel (índice de secciones, buscador, tarjetas, chips, botones, miniaturas, menú
   contextual…) usa `c.$radius-ajustes` (4 px, `estilos/_colores.scss`), no un número suelto: un
