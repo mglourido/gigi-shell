@@ -8,8 +8,9 @@ import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import { buildMonitorSpecLua, monitorNeedsUpdate } from "./modes"
 import type { MonitorPref } from "./modes"
-import { normalizeRules, ruleKey, ultimoDisparo, type Channel } from "./schedule"
+import { dentroDeFranja, normalizeRules, ruleKey, ultimoDisparo, type Channel } from "./schedule"
 import type { NightRule } from "./schedule"
+import { normalizarModos, type ModoPantalla } from "./modos"
 import { parseModetestCaps, parseEdidHdr } from "./caps"
 import { applyBrightness, brightnessSupported, softwareDim } from "./brightness"
 import { DIM_FLOOR } from "./atenuacion"
@@ -31,6 +32,7 @@ export interface GlobalDisplay {
   allowTearing: boolean
   nightRulesEnabled: boolean  // ¿programación por horas activada?
   nightRules: NightRule[]     // reglas hora→{luz nocturna, brillo}
+  modos: ModoPantalla[]       // modos que se activan a mano
 }
 
 /** Estado de la luz nocturna tal como lo escribe un disparo (el mismo que el interruptor). */
@@ -45,18 +47,35 @@ type FranjaPendiente = {
   brightness?: { antes: number; aplicado: number }   // 0..1
 }
 
+/** Modo activo y el estado de antes de activarlo, solo de los canales que toca. En disco: el
+ *  modo sigue activo al reiniciar la sesión y al desactivarlo hay que devolver lo de antes. */
+type ModoActivo = { id: string; antes: { temp?: EstadoLuz; brightness?: number } }
+
 interface DisplayConfig {
   brightness: number
   nightLightActive: boolean
   nightLightTemp: number
   franjasPendientes: Record<string, FranjaPendiente>
+  modoActivo: ModoActivo | null
   monitors: Record<string, MonitorPref>
   global: GlobalDisplay
 }
 
 const DEFAULT_GLOBAL: GlobalDisplay = {
   vrrMode: 0, allowTearing: false,
-  nightRulesEnabled: false, nightRules: [],
+  nightRulesEnabled: false, nightRules: [], modos: [],
+}
+
+const esLuz = (v: any): v is EstadoLuz =>
+  !!v && typeof v.active === "boolean" && typeof v.temp === "number"
+const esNum = (v: any): v is number => typeof v === "number" && Number.isFinite(v)
+
+function leerModoActivo(raw: any, modos: ModoPantalla[]): ModoActivo | null {
+  if (!modos.some(m => m.id === raw?.id)) return null
+  const antes: ModoActivo["antes"] = {}
+  if (esLuz(raw.antes?.temp)) antes.temp = raw.antes.temp
+  if (esNum(raw.antes?.brightness)) antes.brightness = raw.antes.brightness
+  return { id: raw.id, antes }
 }
 
 // Apuntes de franjas en curso. Migra el formato anterior (`brightnessWindow`: un único
@@ -64,9 +83,6 @@ const DEFAULT_GLOBAL: GlobalDisplay = {
 // si la actualización llega con una franja nocturna a medias.
 function leerFranjasPendientes(c: any): Record<string, FranjaPendiente> {
   const out: Record<string, FranjaPendiente> = {}
-  const esLuz = (v: any): v is EstadoLuz =>
-    !!v && typeof v.active === "boolean" && typeof v.temp === "number"
-  const esNum = (v: any): v is number => typeof v === "number" && Number.isFinite(v)
   const raw = c?.franjasPendientes
   if (raw && typeof raw === "object") {
     for (const [clave, f] of Object.entries<any>(raw)) {
@@ -93,23 +109,26 @@ export function loadDisplayConfig(): DisplayConfig {
     if (ok) {
       const c = JSON.parse(new TextDecoder().decode(content))
       const g = c.global ?? {}
+      const modos = normalizarModos(g.modos)
       return {
         brightness: c.brightness ?? 0.5,
         nightLightActive: c.nightLightActive ?? false,
         nightLightTemp: c.nightLightTemp ?? 4500,
         franjasPendientes: leerFranjasPendientes(c),
+        modoActivo: leerModoActivo(c.modoActivo, modos),
         monitors: c.monitors ?? {},
         global: {
           ...DEFAULT_GLOBAL, ...g,
           nightRulesEnabled: !!g.nightRulesEnabled,
           nightRules: normalizeRules(g.nightRules),
+          modos,
         },
       }
     }
   } catch (e) { /* fichero ausente o corrupto → defaults */ }
   return {
     brightness: 0.5, nightLightActive: false, nightLightTemp: 4500,
-    franjasPendientes: {}, monitors: {}, global: { ...DEFAULT_GLOBAL },
+    franjasPendientes: {}, modoActivo: null, monitors: {}, global: { ...DEFAULT_GLOBAL },
   }
 }
 
@@ -129,6 +148,10 @@ export const [globalVrrMode, setGlobalVrrMode] = createState(config.global.vrrMo
 export const [allowTearing, setAllowTearing] = createState(config.global.allowTearing)
 export const [nightRules, setNightRules] = createState<NightRule[]>(config.global.nightRules)
 export const [nightRulesEnabled, setNightRulesEnabledState] = createState(config.global.nightRulesEnabled)
+export const [modosPantalla, setModosPantalla] = createState<ModoPantalla[]>(config.global.modos)
+const [modoActivo, setModoActivo] = createState<ModoActivo | null>(config.modoActivo)
+/** Id del modo activo, o null si manda el horario/el usuario. */
+export const idModoActivo = modoActivo((m) => m?.id ?? null)
 
 // Guardado debounced (2 s): brightness.subscribe dispara a menudo, no queremos
 // escribir el archivo en cada tick.
@@ -143,12 +166,14 @@ function writeDisplayConfig() {
       nightLightActive: nightLightActive.get(),
       nightLightTemp: nightLightTemp.get(),
       franjasPendientes,
+      modoActivo: modoActivo.get(),
       monitors: monitorPrefs,
       global: {
         vrrMode: globalVrrMode.get(),
         allowTearing: allowTearing.get(),
         nightRulesEnabled: nightRulesEnabled.get(),
         nightRules: nightRules.get(),
+        modos: modosPantalla.get(),
       },
     }
     GLib.file_set_contents(DISPLAY_CONFIG_PATH, JSON.stringify(out))
@@ -483,7 +508,24 @@ function mismaLuz(a: EstadoLuz, b: EstadoLuz): boolean {
 // publica `detectDdc()` puede ser el residuo de una franja en el monitor (ver (3)) o el
 // suelo del tramo hardware si se apagó atenuado por software.
 let brilloInicialHecho = false
-function brilloActual(): number { return brilloInicialHecho ? brightness.get() : config.brightness }
+function brilloActual(): number {
+  return loteBrillo?.valor ?? (brilloInicialHecho ? brightness.get() : config.brightness)
+}
+
+// Desactivar un modo puede cambiar el brillo varias veces seguidas (devolver lo de antes y
+// luego lo que marque el horario). En el portátil cada escritura es un `brightnessctl`
+// asíncrono y dos a la vez pueden acabar en cualquier orden, así que solo sale la última.
+let loteBrillo: { valor: number | null } | null = null
+function fijarBrillo(valor: number) {
+  if (loteBrillo) loteBrillo.valor = valor
+  else applyBrightness(valor)
+}
+function agruparBrillo(cambios: () => void) {
+  loteBrillo = { valor: null }
+  let valor: number | null = null
+  try { cambios() } finally { valor = loteBrillo.valor; loteBrillo = null }
+  if (valor !== null) applyBrightness(valor)
+}
 
 function dispararInicio(canal: Channel, regla: NightRule) {
   const clave = ruleKey(regla)
@@ -501,7 +543,7 @@ function dispararInicio(canal: Channel, regla: NightRule) {
     if (regla.end != null) {
       franjasPendientes[clave] = { ...previa, brightness: { antes: previa?.brightness?.antes ?? brilloActual(), aplicado } }
     }
-    applyBrightness(aplicado)
+    fijarBrillo(aplicado)
   }
 }
 
@@ -520,7 +562,7 @@ function saldarFranja(canal: Channel, clave: string): boolean {
     // único que recuerda el brillo real: se espera a tenerlo.
     if (!brightnessSupported.get()) return false
     if (Math.abs(brilloActual() - f.brightness.aplicado) < MARGEN_BRILLO) {
-      applyBrightness(f.brightness.antes)
+      fijarBrillo(f.brightness.antes)
       cambioBrillo = true
     }
     delete f.brightness
@@ -534,7 +576,7 @@ function repasarCanal(canal: Channel): boolean {
   const { hm, minuto } = ahora()
   const desde = revisado[canal]
   revisado[canal] = minuto
-  if (!rulesOn()) return false
+  if (modoActivo.get() || !rulesOn()) return false   // un modo activo suspende el horario
   const d = ultimoDisparo(hm, nightRules.get(), canal)
   if (!d || (desde !== null && minuto - d.hace <= desde)) return false
   if (d.tipo === "inicio") { dispararInicio(canal, d.regla); return true }
@@ -573,8 +615,10 @@ function applyRules() {
 
 // Cierra los apuntes que ya no tienen un fin que los vaya a saldar: los de reglas borradas o
 // que han dejado de programar ese canal (`seguir` dice cuáles siguen), o todos al apagar el
-// horario. Cuentan como el fin de su franja.
+// horario. Cuentan como el fin de su franja. Con un modo activo se aplaza: la pantalla enseña
+// el modo, no lo que dejó la franja, y compararlos perdería el apunte. Lo hace `desactivarModo`.
 function saldarHuerfanas(seguir: (clave: string, canal: Channel) => boolean) {
+  if (modoActivo.get()) return
   let tocado = false
   for (const clave of Object.keys(franjasPendientes)) {
     for (const canal of ["temp", "brightness"] as Channel[]) {
@@ -677,6 +721,79 @@ export function setNightRulesAndSave(rules: NightRule[]) {
 function reaplicarHorario() {
   revisado.temp = null; revisado.brightness = null
   saveDisplayConfig(); applyRules()
+}
+
+// ── Modos: reglas sin hora que activa el usuario ─────────────────────────────
+// Activar un modo escribe el estado, como un disparo, y suspende el horario entero (también el
+// canal que el modo no toca). Lo que el usuario cambie a mano mientras tanto vale, pero ni
+// desactiva el modo ni lo modifica. La pausa por juego sigue vetando la luz.
+function aplicarModo(modo: ModoPantalla) {
+  // Al cambiar de un modo a otro, "antes" sigue siendo lo de antes del primero; el canal que
+  // el nuevo ya no toca vuelve a ello.
+  const previo = modoActivo.get()?.antes ?? {}
+  const antes: ModoActivo["antes"] = {}
+  if (modo.temp != null) {
+    antes.temp = previo.temp ?? estadoLuz()
+    setNightLightActive(modo.temp > 0)
+    if (modo.temp > 0) setNightLightTemp(modo.temp)
+  } else if (previo.temp) {
+    setNightLightActive(previo.temp.active); setNightLightTemp(previo.temp.temp)
+  }
+  if (modo.brightness != null && brightnessSupported.get()) {
+    antes.brightness = previo.brightness ?? brilloActual()
+    fijarBrillo(modo.brightness / 100)
+  } else if (previo.brightness != null) {
+    fijarBrillo(previo.brightness)
+  }
+  setModoActivo({ id: modo.id, antes })
+  saveDisplayConfig(); applyNight()
+}
+
+// Devuelve lo de antes del modo y, encima, lo que el horario establezca para esta hora.
+function desactivarModo() {
+  const activo = modoActivo.get()
+  if (!activo) return
+  agruparBrillo(() => {
+    const { temp, brightness: brillo } = activo.antes
+    if (temp) { setNightLightActive(temp.active); setNightLightTemp(temp.temp) }
+    if (brillo != null) fijarBrillo(brillo)
+    setModoActivo(null)
+    // Las franjas que acabaron (o se borraron) con el modo puesto se cierran ahora: si no, la
+    // siguiente tomaría como "antes" lo que dejó una franja ya terminada.
+    const { hm } = ahora()
+    saldarHuerfanas((clave, canal) => rulesOn() && nightRules.get().some(r =>
+      ruleKey(r) === clave && r[canal] != null && dentroDeFranja(hm, r)))
+    reaplicarHorario()
+  })
+}
+
+/** Activa un modo, o lo desactiva si ya era el activo. */
+export function alternarModo(id: string) {
+  if (modoActivo.get()?.id === id) { desactivarModo(); return }
+  const modo = modosPantalla.get().find(m => m.id === id)
+  if (modo) aplicarModo(modo)
+}
+
+export function anadirModo(datos: Omit<ModoPantalla, "id">) {
+  setModosPantalla([...modosPantalla.get(), { ...datos, id: GLib.uuid_string_random() }])
+  saveDisplayConfig()
+}
+
+/** Editar los valores del modo activo se ve al momento; cambiarle el nombre no reaplica nada. */
+export function editarModo(id: string, cambios: Partial<Omit<ModoPantalla, "id">>) {
+  const anterior = modosPantalla.get().find(m => m.id === id)
+  if (!anterior) return
+  const modo = { ...anterior, ...cambios }
+  setModosPantalla(modosPantalla.get().map(m => m.id === id ? modo : m))
+  const mismosValores = modo.temp === anterior.temp && modo.brightness === anterior.brightness
+  if (modoActivo.get()?.id === id && !mismosValores) aplicarModo(modo)
+  else saveDisplayConfig()
+}
+
+export function borrarModo(id: string) {
+  if (modoActivo.get()?.id === id) desactivarModo()
+  setModosPantalla(modosPantalla.get().filter(m => m.id !== id))
+  saveDisplayConfig()
 }
 
 // ── Re-aplicación al arranque + arranque del scheduler ───────────────────────

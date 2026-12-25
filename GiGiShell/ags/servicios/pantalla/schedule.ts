@@ -81,6 +81,30 @@ export function activeSetpoint(now: { h: number; m: number }, rules: NightRule[]
   return r ? (r[channel] as number) : null
 }
 
+/** ¿Cae `now` dentro de la franja [start, end)? Una regla «en adelante» no tiene dentro. */
+export function dentroDeFranja(now: { h: number; m: number }, r: NightRule): boolean {
+  if (r.end == null) return false
+  const desde = (hm: number) => (hm - parseHM(r.start) + 1440) % 1440
+  return desde(now.h * 60 + now.m) < desde(parseHM(r.end))
+}
+
+function numeroAcotado(v: unknown, lo: number, hi: number): number | null {
+  const n = typeof v === "number" ? v : Number(v)
+  if (v == null || v === "" || !Number.isFinite(n)) return null
+  return Math.max(lo, Math.min(hi, Math.round(n)))
+}
+
+/** 0 se conserva: es "apagar la luz nocturna", distinto de null ("no cambiar"). Cualquier otro
+ *  valor se acota al rango de hyprsunset. */
+export function sanearTemperatura(v: unknown): number | null {
+  const n = numeroAcotado(v, 0, 6500)
+  return n ? Math.max(1000, n) : n
+}
+
+export function sanearBrillo(v: unknown): number | null {
+  return numeroAcotado(v, 1, 100)
+}
+
 // Saneado de lo que venga del JSON: un valor basura (string, NaN, fuera de rango) llegaría
 // hasta el hardware. Migra además el formato viejo de puntos de cambio (`{time, temp}`,
 // encadenados hasta la siguiente regla) a franjas: cada regla se extiende hasta la hora de
@@ -93,26 +117,11 @@ export function normalizeRules(raw: unknown): NightRule[] {
     const s = String(v ?? "")
     return /^\d{1,2}:\d{2}$/.test(s) ? s.padStart(5, "0") : null
   }
-  const num = (v: unknown, lo: number, hi: number): number | null => {
-    const n = typeof v === "number" ? v : Number(v)
-    if (v == null || v === "" || !Number.isFinite(n)) return null
-    const c = Math.max(lo, Math.min(hi, Math.round(n)))
-    return c
-  }
-  // 0 se conserva: es "apagar la luz nocturna en esta franja", distinto de null ("no
-  // cambiar"). Cualquier otro valor se acota al rango de hyprsunset.
-  const temp = (v: unknown): number | null => {
-    if (v == null || v === "") return null
-    const n = typeof v === "number" ? v : Number(v)
-    if (!Number.isFinite(n)) return null
-    return n <= 0 ? 0 : num(v, 1000, 6500)
-  }
   // En el formato VIEJO un 0 no era "apagar durante la franja" sino un terminador de la
   // cadena de puntos de cambio, y ahí sigue significando "no programes nada aquí" (la
   // migración de abajo los descarta). Mantener la equivalencia habría convertido cada
   // terminador en una franja que apaga a la fuerza — justo lo que la migración evita.
-  const tempLegacy = (v: unknown): number | null => (temp(v) || null)
-  const bright = (v: unknown): number | null => num(v, 1, 100)
+  const tempLegacy = (v: unknown): number | null => (sanearTemperatura(v) || null)
 
   const items = raw.filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
 
@@ -120,7 +129,7 @@ export function normalizeRules(raw: unknown): NightRule[] {
   const legacy = items.filter(r => r.end == null && r.time != null)
   if (legacy.length === items.length && items.length > 0) {
     const sorted = legacy
-      .map(r => ({ at: hm(r.time), temp: tempLegacy(r.temp), brightness: bright(r.brightness) }))
+      .map(r => ({ at: hm(r.time), temp: tempLegacy(r.temp), brightness: sanearBrillo(r.brightness) }))
       .filter((r): r is { at: string; temp: number | null; brightness: number | null } => r.at !== null)
       .sort((a, b) => parseHM(a.at) - parseHM(b.at))
     const out: NightRule[] = []
@@ -141,7 +150,7 @@ export function normalizeRules(raw: unknown): NightRule[] {
     // Sin `end` (o con uno ilegible) la regla es del tipo "desde": no se descarta, que es
     // justo la forma de escribirla. Solo se llega aquí con `start` válido, así que un
     // objeto sin horas sigue cayéndose.
-    out.push({ start, end: hm(r.end), temp: temp(r.temp), brightness: bright(r.brightness) })
+    out.push({ start, end: hm(r.end), temp: sanearTemperatura(r.temp), brightness: sanearBrillo(r.brightness) })
   }
   return out
 }

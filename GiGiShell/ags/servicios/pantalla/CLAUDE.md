@@ -64,6 +64,19 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     relanza si toca encendido). No vuelvas a lanzar `hyprsunset` desde fuera de `service.ts`.
   - **"Apagar" (`temp: 0`) no es "No cambiar" (`temp: null`)**: `0` es un disparo que apaga la luz;
     `null` no dispara nada en ese canal (`ultimoDisparo` lo salta).
+  - **Modos (`modos.ts`, `global.modos` y `modoActivo` en `display.json`; issue #352): reglas sin hora que
+    activa el usuario.** Se crean en Ajustes > Pantalla y se activan en Quick Settings > Pantalla; no hay
+    ninguno de fábrica y sin modos el bloque de QS no se ve. Con uno activo, `repasarCanal()` no dispara
+    **nada**, tampoco en el canal que el modo no toca. Lo cambiado a mano vale, pero no desactiva el modo.
+    Al desactivarlo vuelve lo de antes (`antes`, en disco: el modo sobrevive al reinicio) y encima se
+    reaplica lo que el horario fije para esa hora. Tres trampas:
+    (1) con un modo activo `saldarHuerfanas()` no hace nada: compara el estado con lo que puso la franja, y
+    ahí vería el del modo y perdería el apunte. `desactivarModo()` cierra después las franjas borradas o
+    acabadas mientras tanto (`dentroDeFranja`); sin eso, la siguiente tomaría como «antes» la luz de una
+    franja ya terminada y se quedaría encendida todo el día;
+    (2) de un modo a otro, «antes» sigue siendo lo previo al **primero**;
+    (3) desactivar puede fijar el brillo varias veces seguidas, y en `backlight` son `brightnessctl`
+    asíncronos que acaban en cualquier orden: `agruparBrillo()` solo escribe el último.
   - **Pausa por juego (`pausaLuzNocturnaJuegos`, Ajustes > Juegos > Pantalla; activada por defecto, como congelar tareas).**
     Con la preferencia activa, mientras `clientesJuego` (el registro de `servicios/juegos/`) no esté
     vacío, `baseTemp()` devuelve `null` **antes de mirar nada más**: la pausa no es otra fuente de

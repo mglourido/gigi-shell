@@ -8,6 +8,13 @@
     "colorMonitor": "Color del monitor",
     "brilloLuz": "Brillo y luz nocturna"
   },
+  "modos": {
+    "titulo": "Modos",
+    "descripcion": "Se activan a mano en Quick Settings > Pantalla. Mientras uno está activo, la programación horaria no hace nada.",
+    "activo": "activo",
+    "nombreNuevo": "Nuevo modo",
+    "anadir": "Añadir modo"
+  },
   "reglas": {
     "modos": {
       "noCambiar": "No cambiar",
@@ -24,6 +31,7 @@
       "sinFranjas": "Ahora ({{hora}}) · sin reglas vigentes: manda el ajuste manual de arriba",
       "resumen": "Ahora ({{hora}}) · el horario fijó la luz nocturna: {{luz}} · brillo: {{brillo}}",
       "luzApagada": "apagada",
+      "suspendidoPorModo": "Ahora ({{hora}}) · horario suspendido: el modo «{{modo}}» está activo",
       "pausadaPorJuego": "En pausa: hay abierto un juego (o una app de tu lista) y la luz nocturna está retenida hasta que lo cierres (Ajustes > Juegos)."
     },
     "canales": {

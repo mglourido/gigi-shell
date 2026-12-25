@@ -12,7 +12,7 @@ import {
   monitors, monitorPrefs, monitorCaps, applyPatch, acquirePoll, releasePoll,
   globalVrrMode, applyGlobalVrr, revisionPrefs,
   nightRules, setNightRulesAndSave, nightRulesEnabled, setNightRulesEnabled,
-  luzPausadaPorJuego,
+  luzPausadaPorJuego, idModoActivo, modosPantalla,
 } from "../../../servicios/pantalla/service"
 import type { NightRule } from "../../../servicios/pantalla/schedule"
 import { activeSetpoint } from "../../../servicios/pantalla/schedule"
@@ -31,8 +31,9 @@ import FilaReglaHorario, {
   claveReglaHorario,
   horaHorario,
   liberarRelojHorario,
-  TEMPERATURA_REGLA_PREDETERMINADA,
 } from "./HorarioPantalla.tsx"
+import { TEMPERATURA_REGLA_PREDETERMINADA } from "./CanalesPantalla.tsx"
+import ModosPantalla from "./ModosPantalla.tsx"
 import ControlesLuz from "./ControlesLuz.tsx"
 import SelectorFps from "./SelectorFps.tsx"
 
@@ -93,6 +94,8 @@ export default function SeccionPantalla() {
     if (!nightRulesEnabled() || nightRules().length === 0) {
       return formatearTexto(textos.reglas.horario.sinFranjas, { hora: hh })
     }
+    const modo = modosPantalla().find((m) => m.id === idModoActivo())
+    if (modo) return formatearTexto(textos.reglas.horario.suspendidoPorModo, { hora: hh, modo: modo.nombre })
     const temp = activeSetpoint(t, nightRules(), "temp")
     const bright = activeSetpoint(t, nightRules(), "brightness")
     // "—" es "ninguna regla lo programa"; una regla que APAGA (temp 0) sí programa algo
@@ -305,6 +308,8 @@ export default function SeccionPantalla() {
       </TarjetaAjustes>
 
       <ControlesLuz />
+
+      <ModosPantalla />
 
       {/* ── Reglas horarias: luz nocturna y/o brillo (independiente del manual) ── */}
       <TarjetaAjustes titulo={textos.programacion.titulo} icono="󰥔">

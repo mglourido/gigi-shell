@@ -165,6 +165,7 @@ import QsRowLabel from "./componentes/QsRowLabel"
 import conMarcaEnPista from "./componentes/conMarcaEnPista"
 import { pintarOndasProgreso } from "./componentes/ondasProgreso"
 import { DIM_FLOOR } from "../../servicios/pantalla/atenuacion"
+import ModosPantallaQs from "./componentes/ModosPantallaQs"
 import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
 import FilaEthernetQs from "./componentes/FilaEthernetQs"
@@ -3159,6 +3160,8 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
           </box>
           {tempScale}
         </box>
+
+        <ModosPantallaQs />
       </box>
     </box>
     </overlay>

@@ -1,21 +1,18 @@
 import { Gtk } from "ags/gtk4"
 import { createComputed, createMemo, createState, type Accessor } from "ags"
 import GLib from "gi://GLib"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
 import {
+  idModoActivo,
   nightRules,
   nightRulesEnabled,
   setNightRulesAndSave,
 } from "../../../servicios/pantalla/service"
 import { activeRuleFor, type NightRule } from "../../../servicios/pantalla/schedule"
-import { brightnessSupported } from "../../../servicios/pantalla/brightness"
 import { TextoInformativo } from "../componentes"
 import textos from "../../../textos/ajustes/pantalla.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear.ts"
 import CampoNumerico from "./CampoNumerico.tsx"
-
-export const TEMPERATURA_REGLA_PREDETERMINADA = 3500
-const BRILLO_REGLA_PREDETERMINADO = 60
+import CanalesPantalla, { SelectorRegla } from "./CanalesPantalla.tsx"
 
 const horaActual = () => {
   const fecha = GLib.DateTime.new_now_local()
@@ -44,17 +41,6 @@ export function liberarRelojHorario(): void {
   idReloj = null
 }
 
-// "Apagar" (temp 0) no es redundante con "No cambiar" (temp null): el primero pisa el
-// interruptor manual mientras dure la franja, el segundo se lo deja.
-const MODOS_LUZ = [
-  { label: textos.reglas.modos.noCambiar, value: "keep" },
-  { label: textos.reglas.modos.encenderA, value: "on" },
-  { label: textos.reglas.modos.apagar, value: "off" },
-]
-const MODOS_BRILLO = [
-  { label: textos.reglas.modos.noCambiar, value: "keep" },
-  { label: textos.reglas.modos.fijarEn, value: "set" },
-]
 // Franja con final vs. "solo la hora a la que empieza" (`end: null`). El segundo existe
 // porque obligar a poner un final para decir "a las 22:00 ponla cálida" era justo la queja:
 // no siempre se sabe —ni importa— cuándo acaba, y encadenar reglas es más natural.
@@ -114,14 +100,9 @@ export default function FilaReglaHorario({
   const horaFin = createMemo(() => Number(finEditable().split(":")[0]))
   const minutoFin = createMemo(() => Number(finEditable().split(":")[1]))
   const modoHora = memorizar((valor) => valor.end == null ? "open" : "range")
-  const modoLuz = memorizar((valor) => valor.temp == null ? "keep" : valor.temp > 0 ? "on" : "off")
-  const modoBrillo = memorizar((valor) => valor.brightness == null ? "keep" : "set")
-  const temperatura = memorizar((valor) =>
-    valor.temp && valor.temp > 0 ? valor.temp : TEMPERATURA_REGLA_PREDETERMINADA)
-  const brillo = memorizar((valor) => valor.brightness ?? BRILLO_REGLA_PREDETERMINADO)
 
   const canalesActivos = createComputed(() => {
-    if (!nightRulesEnabled()) return [] as string[]
+    if (!nightRulesEnabled() || idModoActivo() !== null) return [] as string[]
     const hora = horaHorario()
     const reglas = nightRules()
     const estaRegla = reglas[indice()]
@@ -136,30 +117,6 @@ export default function FilaReglaHorario({
     return canales
   })
 
-  const selectorModo = (
-    modos: typeof MODOS_LUZ,
-    valor: Accessor<string>,
-    alSeleccionar: (modo: string) => void,
-  ) => (
-    <box
-      cssClasses={["sp-rule-select"]}
-      valign={Gtk.Align.CENTER}
-      hexpand={false}
-      halign={Gtk.Align.START}
-    >
-      <DisplaySelect
-        listaFija
-        current={valor((actual) => modos.find((modo) => modo.value === actual)!.label)}
-        options={valor((actual) => modos.map((modo) => ({
-          label: modo.label,
-          value: modo.value,
-          active: modo.value === actual,
-        })))}
-        onSelect={alSeleccionar}
-      />
-    </box>
-  )
-
   return (
     <box
       orientation={Gtk.Orientation.VERTICAL}
@@ -172,8 +129,8 @@ export default function FilaReglaHorario({
         <CampoNumerico valor={horaInicio} minimo={0} maximo={23} alConfirmar={(valor) => establecerParteHora("start", 0, valor)} />
         <TextoInformativo label=":" />
         <CampoNumerico valor={minutoInicio} minimo={0} maximo={59} alConfirmar={(valor) => establecerParteHora("start", 1, valor)} />
-        {selectorModo(MODOS_HORA, modoHora, (modo) =>
-          actualizar({ end: modo === "open" ? null : finEditable.get() }))}
+        <SelectorRegla opciones={MODOS_HORA} valor={modoHora} alSeleccionar={(modo) =>
+          actualizar({ end: modo === "open" ? null : finEditable.get() })} />
         <box spacing={5} valign={Gtk.Align.CENTER} visible={modoHora((modo) => modo === "range")}>
           <CampoNumerico valor={horaFin} minimo={0} maximo={23} alConfirmar={(valor) => establecerParteHora("end", 0, valor)} />
           <TextoInformativo label=":" />
@@ -195,25 +152,7 @@ export default function FilaReglaHorario({
         </button>
       </box>
 
-      <box spacing={6} valign={Gtk.Align.CENTER} cssClasses={["sp-rule-row"]}>
-        <label cssClasses={["sp-rule-chan"]} label={textos.reglas.canales.luzNocturna} halign={Gtk.Align.START} />
-        {selectorModo(MODOS_LUZ, modoLuz, (modo) =>
-          actualizar({ temp: modo === "keep" ? null : modo === "off" ? 0 : temperatura.get() }))}
-        <box spacing={4} valign={Gtk.Align.CENTER} visible={modoLuz((modo) => modo === "on")}>
-          <CampoNumerico valor={temperatura} minimo={1000} maximo={6500} caracteres={4} relleno={0} alConfirmar={(valor) => actualizar({ temp: valor })} />
-          <TextoInformativo label="K" />
-        </box>
-      </box>
-
-      <box spacing={6} valign={Gtk.Align.CENTER} cssClasses={["sp-rule-row"]} visible={brightnessSupported}>
-        <label cssClasses={["sp-rule-chan"]} label={textos.reglas.canales.brillo} halign={Gtk.Align.START} />
-        {selectorModo(MODOS_BRILLO, modoBrillo, (modo) =>
-          actualizar({ brightness: modo === "keep" ? null : brillo.get() }))}
-        <box spacing={4} valign={Gtk.Align.CENTER} visible={modoBrillo((modo) => modo === "set")}>
-          <CampoNumerico valor={brillo} minimo={1} maximo={100} caracteres={3} relleno={0} alConfirmar={(valor) => actualizar({ brightness: valor })} />
-          <TextoInformativo label="%" />
-        </box>
-      </box>
+      <CanalesPantalla actual={actual} alCambiar={actualizar} />
     </box>
   )
 }
