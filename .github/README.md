@@ -3,7 +3,7 @@
 **→ Full feature list: [`GiGiShell/docs/caracteristicas.md`](../GiGiShell/docs/caracteristicas.md)**
 
 Personal dotfiles for a full Arch Linux desktop, managed as a **bare git repo**
-(`~/.local/share/gigishell/repo.git`, alias `gigishell`) whose work-tree is `$HOME`: every versioned file lives at its
+(`~/.local/share/gigishell/repo.git`, plus a `gigishell` alias for developers) whose work-tree is `$HOME`: every versioned file lives at its
 real, final path in the home directory. No stow, no copying. It is deliberately **not** called
 `~/.dotfiles`, so it can live next to your own dotfiles bare repo without touching it.
 
@@ -34,6 +34,38 @@ component into `~/.local/bin` (`gigishell-eventd`, `-almacenamiento`, `-brillo`,
 shell or TypeScript fallback (they were removed to facilitate maintenance): a binary that fails to build is reported in the final summary with what
 stops working, and `GiGiShell/bin/preflight.sh --installed` flags a missing or outdated one.
 
+## ❓ What the installer asks
+
+Press Enter to take the default. Running it again offers your previous choice for the profiles, wallpapers, developer
+files, docs and native binaries.
+
+| Question | Default | If you say yes (or pick it) |
+|---|---|---|
+| Kitty and Firefox profile | `auto` | `laptop` or `desktop` can be forced instead of detecting it. |
+| Prepare hibernation? | no | Creates a swapfile of several GiB and edits the boot setup (GRUB). |
+| Install the wallpapers? | yes | About 350 MB. Without them you get a plain default background. |
+| Will you develop GiGiShell? | no | Adds `~/.github/`, `GiGiShell/tests/` and the `gigishell` command. Not needed to use the desktop. |
+| Install the documentation? | yes | Keeps `GiGiShell/docs/` on your machine. |
+| Build binaries optimized for this CPU? | no | Tunes the Rust tools for this CPU; those binaries will not run on another PC. |
+| Replace your power manager with TLP? | no | Only on laptops that already run another one. |
+| Which AUR helper? (`yay` / `paru`) | `yay` | Only if you have neither. |
+| Change your shell to Zsh? | yes | Only if your login shell is something else. |
+
+**It also does these without asking**, so read them first:
+
+- Upgrades the whole system (`pacman -Syu`) while installing the dependencies.
+- Moves your files that are in the way to `~/.gigishell-backup-<date>/`.
+- Enables SDDM if you have no other login manager, and by default **signs you into Hyprland without a password**. Use
+  `SDDM_AUTOLOGIN=0` to keep the password prompt (see below).
+- On laptops with no other power manager, installs and enables TLP.
+- Hands the power button to Hyprland instead of letting it shut the machine down.
+
+To require a password at login:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell/install.sh | SDDM_AUTOLOGIN=0 bash
+```
+
 ## 🏠 What it leaves in your home directory
 
 Everything is kept out of the root of `$HOME` except what a tool requires to be there:
@@ -42,7 +74,7 @@ Everything is kept out of the root of `$HOME` except what a tool requires to be 
 |---|---|
 | `~/GiGiShell/` | All the code and docs of the desktop. |
 | `~/.local/share/gigishell/repo.git/` | The bare repo (the `.git` directory). |
-| `~/.github/` | This page, the license, the contributor notes and the issue templates. GitHub only reads it from the repo root, which here is `$HOME`. |
+| `~/.github/` | **Developers only.** This page, the license, the contributor notes and the issue templates. GitHub only reads it from the repo root, which here is `$HOME`. |
 | `~/.zshenv` | Generated locally, never versioned. Only sets `ZDOTDIR` and hands over to `~/.config/zsh/.zshenv`. |
 | `~/.bashrc` | Generated locally, never versioned. Loads the shared config in `~/.config/bash/bashrc`. |
 | `~/.config/…` | Plain dotfiles (below) and symlinks to the components inside `GiGiShell/`. |
@@ -76,7 +108,7 @@ Details: the header of [`bin/shell-local.sh`](../GiGiShell/bin/shell-local.sh) (
 
 A pre-push hook (`GiGiShell/.githooks/pre-push`, enabled by the installer) checks every tracked file by
 its real type and, if ClamAV is installed, scans it, so a stray binary or macro document can't slip
-into the repo. There is no CI: before sending a pull request, run `GiGiShell/bin/preflight.sh` and `GiGiShell/tests/ejecutar.sh`.
+into the repo. There is no CI: before sending a pull request (answer yes to "Will you develop GiGiShell?" to get the tests), run `GiGiShell/bin/preflight.sh` and `GiGiShell/tests/ejecutar.sh`.
 Details in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
 ## 📄 License

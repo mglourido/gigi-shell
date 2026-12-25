@@ -28,6 +28,27 @@ El instalador:
 Repetir el comando **actualiza** un equipo ya instalado: hace `fetch`, avanza hasta `origin/main`
 y vuelve a comprobar los enlaces. Un `git pull` en otro clon no actualiza lo desplegado en `$HOME`.
 
+### Qué pregunta
+
+Intro acepta el valor de fábrica. Al repetirlo, en perfiles, fondos, desarrollo, documentación y binarios nativos
+propone lo que elegiste antes.
+
+| Pregunta | De fábrica | Si dices que sí (o la eliges) |
+|---|---|---|
+| Perfil de Kitty y de Firefox | `auto` | Permite forzar `laptop` o `desktop`. |
+| ¿Preparar la hibernación? | no | Crea un swapfile de varios GiB y modifica el arranque (GRUB). |
+| ¿Instalar los fondos? | sí | Unos 350 MB ([detalle](#fondos-de-pantalla)). |
+| ¿Vas a desarrollar GiGiShell? | no | Añade `~/.github/`, los tests y la orden `gigishell` ([detalle](#desarrollo-y-tests)). |
+| ¿Instalar la documentación? | sí | Carpeta `docs/` ([detalle](#documentación)). |
+| ¿Binarios optimizados para esta CPU? | no | No funcionarán en otro PC. |
+| ¿Sustituir tu gestor de energía por TLP? | no | Solo en portátiles que ya tengan otro activo. |
+| ¿`yay` o `paru`? | `yay` | Solo si no tienes ninguno. |
+| ¿Cambiar el shell a Zsh? | sí | Solo si tu shell de inicio es otro. |
+
+Sin preguntar, además de lo de la lista de arriba: activa SDDM si no tienes otro gestor de sesión, con **inicio
+automático sin contraseña** (`SDDM_AUTOLOGIN=0` para que la pida); en portátiles sin otro gestor de energía instala y
+activa TLP; y cede el botón de encendido a Hyprland en vez de apagar el equipo.
+
 ### Opciones
 
 Sin opciones se hace la instalación completa. Las opciones y variables están al principio de
@@ -42,7 +63,7 @@ Sin opciones se hace la instalación completa. Las opciones y variables están a
 | `RUST_NATIVO=1\|0` | Compila los binarios para la CPU de este equipo o genéricos; sin valor, pregunta. |
 | `INSTALL_HIBERNATION=1` | Prepara la hibernación (swapfile y `resume=`); requiere reiniciar. |
 | `SDDM_AUTOLOGIN=0` | SDDM pide contraseña en vez de entrar solo. |
-| `ASSUME_YES=1` | Sin preguntas: confirma pacman y omite la revisión de PKGBUILD. Necesario si no hay terminal. |
+| `ASSUME_YES=1` | Confirma pacman y omite la revisión de PKGBUILD. Necesario si no hay terminal (entonces se toman los valores de fábrica); con terminal, las preguntas de la tabla siguen saliendo. |
 
 Se combinan con el pipe: `curl -fsSL <url> | KITTY_PROFILE=desktop bash -s -- --sin-paquetes`.
 
