@@ -2643,7 +2643,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                             aparato (un `Gtk.Button` no reclama el clic hasta soltarlo). */}
                         <button
                           cssClasses={["qs-audio-dulce-btn"]}
-                          valign={Gtk.Align.CENTER}
+                          valign={Gtk.Align.END}
                           visible={marcaDulce((m) => m !== null)}
                           onClicked={irAlPuntoDulce}
                         >

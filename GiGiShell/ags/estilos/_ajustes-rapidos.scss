@@ -1897,14 +1897,17 @@ button.qs-bt-otros {
   }
 }
 
-// Botón que lleva el volumen al punto dulce: verde como su raya y con el ancho de la casilla del
-// porcentaje que tiene debajo (28 px y 6 de relleno), para que queden centrados uno con otro.
+// Botón que lleva el volumen al punto dulce: verde como su raya, del ancho de la casilla del
+// porcentaje (33 px) y pegado a ella: el margen negativo se come los 5 px entre las dos filas y los 2 px que le
+// sobran a la de abajo por encima de la casilla.
 .qs-audio-item button.qs-audio-dulce-btn {
   @extend %chrome-reset;
   background: transparent;
-  min-width: 28px;
+  min-width: 21px;
   min-height: 0;
-  padding: 2px 6px;
+  // Relleno desigual a propósito: el glifo se ve 1 px a la derecha del centro.
+  padding: 0 7px 0 5px;
+  margin-bottom: -7px;
   border-radius: $radius-ajustes;
   color: $green;
 
