@@ -5,7 +5,7 @@ import { createComputed, For, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import {
-  BotonAjustes, BotonConfirmar, FilaAjuste, PaginacionAjustes, TarjetaAjustes, TextoInformativo, usarPaginacion,
+  BotonAjustes, BotonConfirmar, FilaAjuste, ListaAjustes, PaginacionAjustes, TarjetaAjustes, TextoInformativo, usarPaginacion,
 } from "../componentes"
 import {
   actualizar, buscarActualizaciones, fallo, fase, INSTALADOR, revision,
@@ -19,7 +19,6 @@ import AvisosActualizaciones from "./AvisosActualizaciones"
 import textos from "../../../textos/ajustes/actualizaciones.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 
-const POR_PAGINA = 10
 const NOMBRES_GESTOR: Record<string, string> = { arch: "pacman", fedora: "dnf", debian: "apt" }
 
 const libre = fase((f) => f === "reposo")
@@ -69,23 +68,26 @@ function Resumen() {
 }
 
 function ListaPaquetes({ paquetes }: { paquetes: Accessor<PaquetePendiente[]> }) {
-  const { pagina, paginas, visibles, irAPagina } = usarPaginacion(paquetes, POR_PAGINA)
+  const { pagina, paginas, visibles, irAPagina } = usarPaginacion(paquetes)
   return (
-    <box orientation={Gtk.Orientation.VERTICAL} visible={paquetes((l) => l.length > 0)}>
-      <box orientation={Gtk.Orientation.VERTICAL}>
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={6} cssClasses={["dev-row"]}
+      visible={paquetes((l) => l.length > 0)}>
+      <ListaAjustes>
         {/* La versión va en la clave: con la misma clave, <For> no repinta la fila. */}
         <For each={visibles} id={(p: PaquetePendiente) => `${p.name} ${p.from} ${p.to}`}>
           {(p: PaquetePendiente) => (
-            <FilaAjuste compacta titulo={p.name}
-              informacion={p.from && p.to ? `${p.from} → ${p.to}` : p.to}>
+            <box spacing={12} cssClasses={["sp-rule-row"]}>
+              <label cssClasses={["sp-clase-nombre"]} label={p.name} hexpand xalign={0} ellipsize={3} />
+              <label cssClasses={["sp-field-hint"]} label={p.from && p.to ? `${p.from} → ${p.to}` : p.to}
+                valign={Gtk.Align.CENTER} ellipsize={3} />
               {p.prioridad
                 ? <label cssClasses={["sp-field-hint"]} label={textos.prioritarias.tipos[p.prioridad]} valign={Gtk.Align.CENTER} />
                 : <box />}
-            </FilaAjuste>
+            </box>
           )}
         </For>
-      </box>
-      <box cssClasses={["dev-row"]} visible={paginas((n) => n > 1)}>
+      </ListaAjustes>
+      <box visible={paginas((n) => n > 1)}>
         <PaginacionAjustes pagina={pagina} paginas={paginas} alCambiar={irAPagina} />
       </box>
     </box>
@@ -166,7 +168,9 @@ function OrigenShell() {
     <Origen titulo={t.titulo} icono="󰕮" ayuda={t.ayuda} estado={(r) => r.shell.estado}
       cantidad={(r) => r.shell.pendientes} comando={(r) => comandoShell(r, INSTALADOR)}>
       <box cssClasses={["dev-row"]} visible={cambios((c) => c !== "")}>
-        <TextoInformativo label={cambios} />
+        <ListaAjustes>
+          <box cssClasses={["sp-rule-row"]}><TextoInformativo label={cambios} /></box>
+        </ListaAjustes>
       </box>
     </Origen>
   )
