@@ -29,7 +29,7 @@ Options and variables are listed at the top of
 **[GiGiShell/README.md](../GiGiShell/README.md)**, and the step-by-step guide and troubleshooting are in
 **[GiGiShell/docs/SETUP.md](../GiGiShell/docs/SETUP.md)**.
 
-**Rust is required to build** (unless you are a developer, the installer offers to remove it afterwards). It sets up `rustup` if `cargo` is missing and compiles every Rust
+**Rust is required to build.** The installer sets up `rustup` if `cargo` is missing (and, unless you are a developer, offers to remove it afterwards) and compiles every Rust
 component into `~/.local/bin` (`gigishell-eventd`, `-almacenamiento`, `-brillo`, `-notif-respaldo`,
 `-vista-escritorio`, `-transicion-fondo`, plus the optional file-protection daemon).**TODAY**, there is no
 shell or TypeScript fallback (they were removed to facilitate maintenance): a binary that fails to build is reported in the final summary with what
@@ -55,16 +55,30 @@ curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell
 
 ## 🏠 What it leaves in your home directory
 
-Everything is kept out of the root of `$HOME` except what a tool requires to be there:
+Everything is kept out of the root of `$HOME` except what a tool requires to be there. These are
+always there:
 
 | Path | What it is |
 |---|---|
-| `~/GiGiShell/` | All the code and docs of the desktop. |
+| `~/GiGiShell/` | The code of the desktop. |
 | `~/.local/share/gigishell/repo.git/` | The bare repo (the `.git` directory). |
-| `~/.github/` | **Developers only.** This page, the license, the contributor notes and the issue templates. GitHub only reads it from the repo root, which here is `$HOME`. |
 | `~/.zshenv` | Generated locally, never versioned. Only sets `ZDOTDIR` and hands over to `~/.config/zsh/.zshenv`. |
 | `~/.bashrc` | Generated locally, never versioned. Loads the shared config in `~/.config/bash/bashrc`. |
 | `~/.config/…` | Plain dotfiles (below) and symlinks to the components inside `GiGiShell/`. |
+
+The rest of the repo depends on what you answer to the installer (which asks in Spanish):
+
+| What | Installed by default? |
+|---|---|
+| `~/.github/`: this page, the license, the contributor notes and the issue templates. GitHub only reads it from the repo root, which here is `$HOME`. | **No**, developers only |
+| `~/GiGiShell/tests/`: the TypeScript, Python and Bash tests. | **No**, developers only |
+| The `gigishell` alias, to run git on the bare repo. | **No**, developers only |
+| `~/GiGiShell/docs/`: the documentation. | Yes |
+| The wallpapers and terminal logo images that ship with the repo. | Yes |
+
+**If you only want to use the desktop, you will not find `~/.github/`, `GiGiShell/tests/` or the
+`gigishell` command on your machine.** That is expected. To get them, run the installer again, choose
+the full reinstall and answer yes to "¿Vas a desarrollar GiGiShell?" ("Will you develop GiGiShell?").
 
 What it deliberately does **not** ship or touch:
 
@@ -100,7 +114,7 @@ Details: the header of [`bin/shell-local.sh`](../GiGiShell/bin/shell-local.sh) (
 
 A pre-push hook (`GiGiShell/.githooks/pre-push`, enabled by the installer) checks every tracked file by
 its real type and, if ClamAV is installed, scans it, so a stray binary or macro document can't slip
-into the repo. There is no CI: before sending a pull request (answer yes to "Will you develop GiGiShell?" to get the tests), run `GiGiShell/bin/preflight.sh` and `GiGiShell/tests/ejecutar.sh`.
+into the repo. There is no CI: before sending a pull request (the tests are only there on a [developer install](#-what-it-leaves-in-your-home-directory)), run `GiGiShell/bin/preflight.sh` and `GiGiShell/tests/ejecutar.sh`.
 Details in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
 ## 📄 License
