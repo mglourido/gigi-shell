@@ -120,7 +120,9 @@ A['cola']=[cola(0,500)]+[cola(suave(i/7),85) for i in range(1,8)]+[cola(1,140,on
 A['lengua']=[(frame(ojo=(1,0)),500),(frame(ojo=(1,1),cabeza=1),450),(frame(ojo=(1,0),boca=.8),260)]+[(frame(lengua=v,ojo=(1,0),boca=1),ms) for v,ms in((.4,35),(1,110),(.7,45),(.3,45))]+[(frame(boca=b,parpado=p),ms) for b,p,ms in((1,0,120),(0,0,120),(1,0,120),(0,1,160),(0,0,700))]
 A['bajar']=[(frame(ang=a,brazos=b,ojo=(1,0)),ms) for a,b,ms in((18,(-50,-60),110),(48,(-10,-30),90),(80,(20,0),80),(100,(60,40),110),(90,(50,40),110))]
 A['subir']=[(im,ms) for im,ms in reversed(A['bajar'][:3])]
-A['manotea']=[(colgar((25+50*math.sin(i*math.pi/2),25-50*math.sin(i*math.pi/2+.6)),ojo=((1,0) if i%4<2 else (-1,0)),boca=.8),85) for i in range(8)]
+# Una vuelta de brazos; la media sirve para cuelgues de «una y media».
+A['manotea']=[(colgar((25+50*math.sin(i*math.pi/2),25-50*math.sin(i*math.pi/2+.6)),ojo=((1,0) if i%4<2 else (-1,0)),boca=.8),110) for i in range(4)]
+A['medioManoteo']=A['manotea'][:2]
 # Una sola forma de brazos que se mece en bloque: girarlos poco a poco redibuja
 # las manos distintas en cada fotograma.
 CAIDOS=(62,50)

@@ -38,7 +38,7 @@ import {
 // aún no se puede medir: el real lo decide su contenido y es algo mayor.
 const ALTO_BARRA_MINIMO = 38
 // Umbral (px) a partir del cual un gesto se considera arrastre y no clic.
-const UMBRAL_ARRASTRE_PX = 4
+const UMBRAL_ARRASTRE_PX = 8
 // Desfase (px) que se le permite a la región de entrada mientras camina.
 const HOLGURA_RECORTE_PX = 8
 const FPS_MAX = 30
@@ -244,6 +244,8 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     if (!esVisible) return
     timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.max(ms, Math.ceil(1000 / topeFps(FPS_MAX))), () => {
       timerId = null
+      // Si el aviso de soltar no llegara, se quedaría sujeto para siempre.
+      if (pulsacion && !gesto.is_active()) terminarPulsacion(true)
       const duracion = avanzar(m, DURACIONES, entorno())
       pintar()
       // La barra puede cambiar de alto con la mascota ya fuera (al arrancar aún
@@ -378,7 +380,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
       // puntero se salía de la región al adelantarse y el arrastre se cortaba.
       reclip?.(true)
       agarrar(m)
-      programar(DURACIONES.arrastrado[0])
+      programar(DURACIONES[m.gesto][m.fotograma])
     }
     m.x = clamp(pulsacion.x + dx, limiteMin, limiteMax)
     pintar()

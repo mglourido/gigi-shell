@@ -4,7 +4,7 @@
 // dormir justo ese rato, así que un lagarto quieto apenas despierta al shell.
 // `azar` se inyecta para poder probar las ramas aleatorias.
 export type Gesto = "andar" | "quieto" | "cola" | "lengua" | "bajar" | "subir"
-  | "manotea" | "colgado" | "arrastrado" | "agacharse" | "duerme"
+  | "manotea" | "medioManoteo" | "colgado" | "arrastrado" | "agacharse" | "duerme"
 export type Duraciones = Record<Gesto, readonly number[]>
 
 export interface EstadoMascota {
@@ -17,6 +17,8 @@ export interface EstadoMascota {
   pendientes: Gesto[]
   /** Cuánto se alarga cada mirada del rato quieto en curso (1 = rápido). */
   ritmo: number
+  /** Lo están arrastrando con el ratón. */
+  sujeto: boolean
 }
 
 export interface Entorno {
@@ -33,7 +35,7 @@ export const CELDAS_CUERPO = 35
 const CELDAS_POR_PASO = 10 / 8
 const CELDAS_LENGUA = 20
 
-const COLGANDO: readonly Gesto[] = ["bajar", "manotea", "colgado"]
+const COLGANDO: readonly Gesto[] = ["bajar", "manotea", "medioManoteo", "colgado"]
 
 export function estaColgado(gesto: Gesto): boolean {
   return gesto === "subir" || COLGANDO.includes(gesto)
@@ -60,6 +62,21 @@ function empezar(estado: EstadoMascota, gestos: Gesto[], azar: () => number = Ma
   estado.pendientes = gestos.slice(1)
 }
 
+/** Lo que hace una vez colgado, distinto en cada cuelgue: a veces no mueve las
+ * manos, a veces media vuelta de brazos, una, una y media, varias… Salvo alguna
+ * vez que se arrepiente, siempre descansa colgado: sin esa pausa se veía brusco. */
+function ratoColgado(azar: () => number): Gesto[] {
+  const suerte = azar()
+  if (suerte < 0.1) return []
+  if (suerte < 0.28) return repetir("colgado", entero(azar, 1, 2))
+  const medias = suerte < 0.4 ? 1 : suerte < 0.58 ? 2 : suerte < 0.76 ? 3 : entero(azar, 4, 10)
+  const gestos = repetir("manotea", Math.floor(medias / 2))
+  if (medias % 2 === 1) gestos.push("medioManoteo")
+  if (azar() < 0.35) gestos.unshift("colgado")
+  gestos.push("colgado")
+  return gestos
+}
+
 export function estadoInicial({ minX, maxX }: Entorno, azar: () => number = Math.random): EstadoMascota {
   return {
     x: minX + azar() * Math.max(0, maxX - minX),
@@ -68,12 +85,11 @@ export function estadoInicial({ minX, maxX }: Entorno, azar: () => number = Math
     fotograma: 0,
     pendientes: [],
     ritmo: ritmoQuieto("quieto", azar),
+    sujeto: false,
   }
 }
 
 function decidir(estado: EstadoMascota, { minX, maxX, celda }: Entorno, azar: () => number): Gesto[] {
-  // Hasta que lo suelten (ver `soltar`).
-  if (estado.gesto === "arrastrado") return ["arrastrado"]
   // Entre dos cosas siempre hay una pausa: encadenarlas se ve mecánico.
   if (estado.gesto !== "quieto") return ["quieto"]
 
@@ -91,10 +107,7 @@ function decidir(estado: EstadoMascota, { minX, maxX, celda }: Entorno, azar: ()
     const hueco = estado.direccion === 1 ? maxX - estado.x : estado.x - minX
     return [hueco >= CELDAS_LENGUA * celda ? "lengua" : "cola"]
   }
-  if (suerte < 0.96) {
-    const colgando = azar() < 0.5 ? repetir("manotea", entero(azar, 3, 7)) : repetir("colgado", entero(azar, 2, 4))
-    return ["bajar", ...colgando, "subir"]
-  }
+  if (suerte < 0.96) return ["bajar", ...ratoColgado(azar), "subir"]
   return ["agacharse", ...repetir("duerme", entero(azar, 5, 14)), "agacharse"]
 }
 
@@ -113,32 +126,42 @@ export function avanzar(
   }
   if (enExtremo) empezar(estado, ["quieto"], azar)
   else if (++estado.fotograma >= duraciones[estado.gesto].length) {
-    empezar(estado, estado.pendientes.length > 0 ? estado.pendientes : decidir(estado, entorno, azar), azar)
+    if (estado.sujeto) seguirSujeto(estado, azar)
+    else empezar(estado, estado.pendientes.length > 0 ? estado.pendientes : decidir(estado, entorno, azar), azar)
   }
   const ms = duraciones[estado.gesto][estado.fotograma]
   // Un parpadeo a intervalos exactos delata el bucle.
   return estado.gesto === "quieto" && ms > 200 ? Math.round(ms * estado.ritmo * (0.6 + azar() * 0.9)) : ms
 }
 
-/** Lo levantan con el ratón: patalea en el aire, estuviera haciendo lo que estuviera. */
-export function agarrar(estado: EstadoMascota): void {
-  empezar(estado, ["arrastrado"])
+/** Siguiente gesto mientras lo arrastran. Colgado sigue colgado, manoteando solo
+ * a ratos. */
+function seguirSujeto(estado: EstadoMascota, azar: () => number): void {
+  estado.fotograma = 0
+  if (!COLGANDO.includes(estado.gesto)) estado.gesto = "arrastrado"
+  else estado.gesto = azar() < 0.75 ? "manotea" : "colgado"
 }
 
-export function soltar(estado: EstadoMascota): void {
-  empezar(estado, ["quieto"])
+/** Lo cogen con el ratón: colgado se deja llevar; si no, patalea en el aire. */
+export function agarrar(estado: EstadoMascota, azar: () => number = Math.random): void {
+  estado.sujeto = true
+  // A medio descolgarse termina de bajar: cortarlo se vería como un salto.
+  if (estado.gesto !== "bajar") seguirSujeto(estado, azar)
+}
+
+/** Colgado aguanta otro rato corto y se recoge. No retoma lo que le quedaba: como
+ * arrastrándolo esa cuenta no avanza, varios arrastres seguidos no acababan nunca. */
+export function soltar(estado: EstadoMascota, azar: () => number = Math.random): void {
+  estado.sujeto = false
+  if (!COLGANDO.includes(estado.gesto)) empezar(estado, ["quieto"])
+  else empezar(estado, [...ratoColgado(azar), "subir", "quieto"])
 }
 
 /** Un clic: lo cuelga; si ya cuelga, se recoge, descansa y sigue; si duerme, despierta. */
-export function pulsar(estado: EstadoMascota): void {
+export function pulsar(estado: EstadoMascota, azar: () => number = Math.random): void {
   if (estado.gesto === "subir") return
   if (COLGANDO.includes(estado.gesto)) empezar(estado, ["subir", "quieto"])
   else if (estado.gesto === "duerme" || estado.gesto === "agacharse") empezar(estado, ["agacharse", "quieto"])
-  else {
-    // Termina solo (unos 18 s): colgado sin límite parecía averiado.
-    empezar(estado, [
-      "bajar", ...repetir("manotea", 5), ...repetir("colgado", 2),
-      ...repetir("manotea", 4), ...repetir("colgado", 2), ...repetir("manotea", 3), "subir", "quieto",
-    ])
-  }
+  // Termina solo y pronto: con 18 s, o sin límite, parecía averiado.
+  else empezar(estado, ["bajar", ...ratoColgado(azar), "subir", "quieto"])
 }
