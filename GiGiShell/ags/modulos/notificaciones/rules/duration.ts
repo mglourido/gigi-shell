@@ -16,7 +16,8 @@ const UNIT_MS: Record<string, number> = {
  * first ("min" before "m", "sec" before "s") so "5min" is minutes, not 5m + in.
  */
 export function parseDuration(input: string): number | null {
-  const s = input.trim().toLowerCase()
+  // La coma decimal («1,5h») es lo que se teclea en español: sin esto solo se leía «5h».
+  const s = input.trim().toLowerCase().replace(/(\d),(\d)/g, "$1.$2")
   if (!s) return null
   const re = /(\d+(?:\.\d+)?)\s*(d|h|min|m|sec|s)/g
   let total = 0

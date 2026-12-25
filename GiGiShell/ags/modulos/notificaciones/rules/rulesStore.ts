@@ -39,8 +39,8 @@ const initialFile: RulesFile = {
   userRules: sanearReglasUsuario(archivoCargado.userRules, descartesReglas) as unknown as NotifRule[],
   builtinOverrides: sanearOverrides(archivoCargado.builtinOverrides, descartesReglas) as Record<string, Partial<NotifRule>>,
 }
-// Se avisa y NO se reescribe el fichero: lo descartado sigue en disco hasta que el usuario guarde
-// esa regla, por si quiere arreglarlo a mano en vez de perderlo.
+// Se avisa y NO se reescribe el fichero al cargar: lo descartado sigue en disco hasta el siguiente
+// guardado, de cualquier regla. Hasta entonces se puede arreglar a mano.
 for (const d of descartesReglas) console.warn(`[notif rules] ${RULES_PATH}: ${d}`)
 
 // Reactive: the full rule list and the compiled index.
@@ -98,7 +98,9 @@ export function setBuiltinOverride(id: string, entrada: Partial<NotifRule>): voi
   const patch = sanearOverrides({ [id]: entrada }, descartes)[id] as Partial<NotifRule>
   avisarDescartes(descartes)
   const f = rulesFile.get()
-  recompile({ ...f, builtinOverrides: { ...f.builtinOverrides, [id]: patch } })
+  // Se funde con lo ya guardado: el interruptor de la lista solo manda `enabled`, y sustituir la
+  // entrada entera borraba el color, los efectos y demás ajustes de esa predefinida.
+  recompile({ ...f, builtinOverrides: { ...f.builtinOverrides, [id]: { ...f.builtinOverrides[id], ...patch } } })
 }
 
 export function clearBuiltinOverride(id: string): void {
