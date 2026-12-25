@@ -36,14 +36,15 @@ stops working, and `GiGiShell/bin/preflight.sh --installed` flags a missing or o
 
 ## ❓ What the installer asks
 
-Press Enter to take the default. Running it again offers your previous choice for the profiles, wallpapers, developer
-files, docs and native binaries.
+Press Enter to take the default. Running it again offers your previous choice for the profiles, wallpapers, fastfetch
+images, developer files, docs and native binaries.
 
 | Question | Default | If you say yes (or pick it) |
 |---|---|---|
 | Kitty and Firefox profile | `auto` | `laptop` or `desktop` can be forced instead of detecting it. |
 | Prepare hibernation? | no | Creates a swapfile of several GiB and edits the boot setup (GRUB). |
-| Install the wallpapers? | yes | About 350 MB. Without them you get a plain default background. |
+| Install the wallpapers? | yes | Without them you get a plain default background. |
+| Install the fastfetch images? | yes | One shown at random in each terminal. Without them you get your distro's ASCII logo. |
 | Will you develop GiGiShell? | no | Adds `~/.github/`, `GiGiShell/tests/` and the `gigishell` command. Not needed to use the desktop. |
 | Install the documentation? | yes | Keeps `GiGiShell/docs/` on your machine. |
 | Build binaries optimized for this CPU? | no | Tunes the Rust tools for this CPU; those binaries will not run on another PC. |
@@ -101,6 +102,11 @@ outside the repo and are never versioned.
 Plain dotfiles for zsh (the daily driver), fish, bash, Kitty, Firefox, fastfetch, MangoHud and
 Dolphin. Kitty and Firefox pick a laptop or desktop profile on their own. Everything Hyprland/AGS
 lives under `GiGiShell/` and is symlinked into `~/.config` by the installer.
+
+Your own pictures go in `GiGiShell/Wallpapers/` (wallpapers) and `.config/fastfetch/images/` (terminal logo), loose or in
+subfolders. The ones that ship with the repo stay in `!PROPIOS-SHELL/` inside each folder, and updating with the
+installer never deletes or replaces what you already have there.
+
 Details: the header of [`bin/shell-local.sh`](../GiGiShell/bin/shell-local.sh) (shells) and
 [`anadir-perfiles-por-equipo.md`](../GiGiShell/docs/anadir-perfiles-por-equipo.md) (per-machine profiles).
 
@@ -117,8 +123,8 @@ Do whatever you want with this. The code is released under the [0BSD license](LI
 modify and distribute it for any purpose, with no attribution required and no warranty.
 
 The exception is what isn't mine: the sounds in `GiGiShell/audio/` (CC-BY / CC-BY-SA, credits in
-[`GiGiShell/audio/README.md`](../GiGiShell/audio/README.md)) and the wallpapers in
-`GiGiShell/Wallpapers/` keep the license of their authors.
+[`GiGiShell/audio/README.md`](../GiGiShell/audio/README.md)), the wallpapers in
+`GiGiShell/Wallpapers/` and the images in `.config/fastfetch/images/` keep the license of their authors.
 
 ## 📖 More documentation
 

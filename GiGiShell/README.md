@@ -102,7 +102,7 @@ every config, sets up the few `/etc` pieces that need root, builds the Rust bina
 `rustup` if needed), and picks the right Kitty, Firefox and GPU profile. Running it again updates an
 installed machine.
 
-It asks before the optional parts (wallpapers, docs, developer files, hibernation and more). It also upgrades the
+It asks before the optional parts (wallpapers, fastfetch images, docs, developer files, hibernation and more). It also upgrades the
 system and, by default, sets SDDM to sign you in without a password:
 [read what it asks and does](../.github/README.md#-what-the-installer-asks) before running it.
 

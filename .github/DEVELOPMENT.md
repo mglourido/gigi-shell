@@ -25,7 +25,7 @@ aborts if it finds something that shouldn't be tracked.
   treatment: warn and continue, don't block on its absence.
 - It also **rejects test files outside `GiGiShell/tests/`** (the folder is optional at install time; Rust tests
   live in their crate; run them all with `tests/ejecutar.sh --rust`)
-  and **losslessly optimizes changed wallpaper PNGs** with `oxipng` and the `.oga` sounds in `audio/` with
+  and **losslessly optimizes changed wallpaper and fastfetch PNGs** with `oxipng` and the `.oga` sounds in `audio/` with
   `flac --ogg --best`: if it changed any, the push
   stops so the result can go into a commit.
 - **`GiGiShell/.githooks/pre-push`** is the hook itself; it just invokes

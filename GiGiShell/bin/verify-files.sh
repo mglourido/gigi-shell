@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Comprueba que no haya tests fuera de su carpeta ni ejecutables disfrazados entre lo versionado.
-# También optimiza sin pérdida los PNG de Wallpapers y los .oga de audio antes
+# También optimiza sin pérdida los PNG de Wallpapers y de fastfetch y los .oga de audio antes
 # de permitir un push.
 set -euo pipefail
 
@@ -31,7 +31,7 @@ fi
 # hooks no pueden alterar el commit que Git ya está enviando. Una caché de hashes
 # por carpeta evita repetir la optimización sobre archivos ya procesados; se busca
 # por contenido y no por nombre, así mover un archivo de subcarpeta no la repite.
-# Uso: optimizar_sin_perdida <carpeta> <extensión> <paquete> <comando...>
+# Uso: optimizar_sin_perdida <carpeta, relativa a GiGiShell/> <extensión> <paquete> <comando...>
 # (los archivos cambiados se añaden al final del comando).
 shopt -s nullglob globstar
 optimizar_sin_perdida() {
@@ -41,9 +41,9 @@ optimizar_sin_perdida() {
   ((${#archivos[@]})) || return 0
 
   local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell"
-  local ruta_hash cache_archivo
+  local ruta_hash cache_archivo nombre="${carpeta##*/}"
   ruta_hash="$(printf '%s' "$GIGISHELL/$carpeta" | sha256sum)"
-  cache_archivo="$cache_dir/${carpeta,,}-${ruta_hash%% *}.sha256"
+  cache_archivo="$cache_dir/${nombre,,}-${ruta_hash%% *}.sha256"
   local -A hashes_cache=()
   local hash archivo resultado_hash
   if [[ -r "$cache_archivo" ]]; then
@@ -90,12 +90,13 @@ optimizar_sin_perdida() {
   repo_root="$(git rev-parse --show-toplevel)"
   carpeta_rel="$(realpath --relative-to="$repo_root" "$GIGISHELL/$carpeta")"
   if ! git diff --quiet -- "$carpeta_rel"; then
-    echo "verify-files: $1 optimizó archivos de $carpeta/; crea un commit con esos cambios y vuelve a hacer push (la caché evitará repetir la optimización)." >&2
+    echo "verify-files: $1 optimizó archivos de $carpeta_rel/; crea un commit con esos cambios y vuelve a hacer push (la caché evitará repetir la optimización)." >&2
     exit 1
   fi
 }
 
 optimizar_sin_perdida Wallpapers png oxipng oxipng -o 6
+optimizar_sin_perdida ../.config/fastfetch/images png oxipng oxipng -o 6
 # Los .oga son FLAC dentro de Ogg. --serial-number fija el número de serie del
 # flujo Ogg, que por defecto es aleatorio: sin él cada recodificación cambia los
 # bytes aunque el audio sea idéntico y el push se detendría sin motivo.

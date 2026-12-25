@@ -205,16 +205,26 @@ if [[ "$MODO_INSTALACION" != solo-paquetes && "$INSTALL_HIBERNATION" == 0 ]]; th
   fi
 fi
 
-# Fondos de Wallpapers/ (cientos de MB). Sin ellos queda hypr/fondo-predeterminado.jpg, que
+# Fondos de Wallpapers/. Sin ellos queda hypr/fondo-predeterminado.jpg, que
 # está fuera de esa carpeta. La elección vive en info/sparse-checkout del repo bare. Lo
-# que ya haya en la carpeta no se toca con ninguna respuesta (ver FONDOS_COPIA en el paso 2).
+# que ya haya en la carpeta no se toca con ninguna respuesta (ver CARPETAS_IMAGENES en el paso 2).
 SPARSE="$DOTGIT/info/sparse-checkout"
 FONDOS=1
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   fondos_previo=si
   grep -qs '^!/GiGiShell/Wallpapers/' "$SPARSE" && fondos_previo=no
-  preguntar_si_no "¿Quieres instalar los fondos de pantalla? (unos 350 MB; los que ya tengas se conservan)" \
+  preguntar_si_no "¿Quieres instalar los fondos de pantalla? (los que ya tengas se conservan)" \
     "$fondos_previo" || FONDOS=0
+fi
+
+# Imágenes que fastfetch enseña al azar como logo. Sin ninguna, pinta el logo ASCII de la
+# distribución. Mismo trato que los fondos: elección en el sparse-checkout y lo que haya no se toca.
+FASTFETCH_IMAGENES=1
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  fastfetch_previo=si
+  grep -qs '^!/\.config/fastfetch/images/' "$SPARSE" && fastfetch_previo=no
+  preguntar_si_no "¿Quieres instalar las imágenes de fastfetch? (las que ya tengas se conservan)" \
+    "$fastfetch_previo" || FASTFETCH_IMAGENES=0
 fi
 
 # Lo que solo necesita quien desarrolla: ~/.github/, GiGiShell/tests/ y el alias `gigishell`. El
@@ -1086,35 +1096,43 @@ configure_default_shell() {
     printf '%s\n' "$modificados" | sed 's/^/    /' >&2
     fi
 
-    # Git borra o reemplaza los fondos ya presentes si se excluyen o si cambiaron en origin.
+    # Carpetas (relativas a $HOME) que mezclan imágenes del repo, en !PROPIOS-SHELL/, con las del
+    # usuario. Git borra o reemplaza las ya presentes si se excluyen o si cambiaron en origin.
     # Una copia con enlaces duros (no ocupa espacio) permite devolverlos tal cual tras el
     # checkout. Si una ejecución anterior se interrumpió, su copia manda y se completa.
-    FONDOS_COPIA="$GIGISHELL/.wallpapers-previos"
-    if [[ -d "$GIGISHELL/Wallpapers" ]]; then
-      mkdir -p "$FONDOS_COPIA"
-      cp -al --update=none "$GIGISHELL/Wallpapers/." "$FONDOS_COPIA/" \
-        || die "No pude proteger los fondos de $GIGISHELL/Wallpapers; no los he tocado."
-    fi
+    CARPETAS_IMAGENES=(GiGiShell/Wallpapers .config/fastfetch/images)
+    copia_imagenes() {   # GiGiShell/Wallpapers → ~/GiGiShell/.wallpapers-previos
+      local nombre="${1##*/}"
+      printf '%s\n' "$HOME/${1%/*}/.${nombre,,}-previos"
+    }
+    for carpeta in "${CARPETAS_IMAGENES[@]}"; do
+      [[ -d "$HOME/$carpeta" ]] || continue
+      copia="$(copia_imagenes "$carpeta")"
+      mkdir -p "$copia"
+      cp -al --update=none "$HOME/$carpeta/." "$copia/" \
+        || die "No pude proteger las imágenes de $HOME/$carpeta; no las he tocado."
+    done
 
-    # Los fondos llevan skip-worktree (se pone tras el checkout) para no salir en `status`. Se
-    # retira de los que existen en disco: con ella, el checkout fallaría si cambiaron en origin.
+    # Las imágenes llevan skip-worktree (se pone tras el checkout) para no salir en `status`. Se
+    # retira de las que existen en disco: con ella, el checkout fallaría si cambiaron en origin.
     # Con la lista vacía no se llama a git: crearía un índice y el primer checkout no
-    # desplegaría nada. A los ausentes no se les quita: contarían como borrados a mano.
-    fondos_marcados=()
+    # desplegaría nada. A las ausentes no se les quita: contarían como borrados a mano.
+    imagenes_marcadas=()
     while IFS= read -r -d '' f; do
-      [[ -e "$HOME/$f" || -L "$HOME/$f" ]] && fondos_marcados+=("$f")
-    done < <(gigishell -C "$HOME" ls-files -z -- GiGiShell/Wallpapers 2>/dev/null)
-    if (( ${#fondos_marcados[@]} )); then
-      printf '%s\0' "${fondos_marcados[@]}" \
+      [[ -e "$HOME/$f" || -L "$HOME/$f" ]] && imagenes_marcadas+=("$f")
+    done < <(gigishell -C "$HOME" ls-files -z -- "${CARPETAS_IMAGENES[@]}" 2>/dev/null)
+    if (( ${#imagenes_marcadas[@]} )); then
+      printf '%s\0' "${imagenes_marcadas[@]}" \
         | gigishell -C "$HOME" update-index -z --no-skip-worktree --stdin
     fi
 
-    # Excluir Wallpapers/, docs/ y lo de desarrollo del checkout, o volver a incluirlas si antes se rechazaron.
-    if (( ! FONDOS || ! DESARROLLO || ! DOCS )); then
+    # Excluir las imágenes, docs/ y lo de desarrollo del checkout, o volver a incluirlas si antes se rechazaron.
+    if (( ! FONDOS || ! FASTFETCH_IMAGENES || ! DESARROLLO || ! DOCS )); then
       mkdir -p "$DOTGIT/info"
       {
         echo '/*'
         (( FONDOS )) || echo '!/GiGiShell/Wallpapers/'
+        (( FASTFETCH_IMAGENES )) || echo '!/.config/fastfetch/images/'
         (( DESARROLLO )) || printf '%s\n' '!/GiGiShell/tests/' '!/.github/'
         (( DOCS )) || echo '!/GiGiShell/docs/'
       } > "$SPARSE"
@@ -1197,17 +1215,19 @@ configure_default_shell() {
       || die "Git sigue sin poder actualizar los archivos; revisa $BACKUP."
     fi
     gigishell branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null 2>&1 || true
-    mkdir -p "$GIGISHELL/Wallpapers"
-    if [[ -d "$FONDOS_COPIA" ]]; then
-      cp -alf "$FONDOS_COPIA/." "$GIGISHELL/Wallpapers/" \
-        || die "No pude devolver todos los fondos a su sitio; están en $FONDOS_COPIA."
-      rm -rf -- "$FONDOS_COPIA"
-    fi
-    # Sin esta clave, con sparse-checkout git retira la marca a los fondos presentes en disco.
+    for carpeta in "${CARPETAS_IMAGENES[@]}"; do
+      mkdir -p "$HOME/$carpeta"
+      copia="$(copia_imagenes "$carpeta")"
+      [[ -d "$copia" ]] || continue
+      cp -alf "$copia/." "$HOME/$carpeta/" \
+        || die "No pude devolver todas las imágenes a $HOME/$carpeta; están en $copia."
+      rm -rf -- "$copia"
+    done
+    # Sin esta clave, con sparse-checkout git retira la marca a las imágenes presentes en disco.
     gigishell config sparse.expectFilesOutsideOfPatterns true
-    gigishell -C "$HOME" ls-files -z -- GiGiShell/Wallpapers \
+    gigishell -C "$HOME" ls-files -z -- "${CARPETAS_IMAGENES[@]}" \
       | gigishell -C "$HOME" update-index -z --skip-worktree --stdin \
-      || warn "No pude ocultar los cambios de Wallpapers/ en 'gigishell status'."
+      || warn "No pude ocultar los cambios de las imágenes en 'gigishell status'."
     info "Dotfiles en su lugar (rama $BRANCH)."
 
   # --- 3. Symlinks de GiGiShell (respaldando lo que estorbe) ---

@@ -73,15 +73,19 @@ esté. `aplicar` es idempotente y lo ejecuta `install.sh` (paso 4); `--check` lo
 Para cambiar el perfil, edita el script (la lista de claves y su `--check`); la copia versionada de
 `dolphinrc` es solo una instantánea que subes cuando quieras.
 
-## `Wallpapers/`: también `skip-worktree`
+## `Wallpapers/` e imágenes de fastfetch: también `skip-worktree`
 
-Los fondos se versionan, pero `install.sh` los marca tras cada checkout para que cambiarlos o
-borrarlos no salga en `status`, `diff` ni `add -A`. Uno **nuevo** se sube con `gigishell add`, como
-siempre. Para subir un cambio o un borrado de uno ya versionado hay que quitarle antes la marca:
+Las dos carpetas (`GiGiShell/Wallpapers/` y `~/.config/fastfetch/images/`) funcionan igual: lo del repo
+va en `!PROPIOS-SHELL/` y el resto es del usuario. `install.sh` las trata juntas (`CARPETAS_IMAGENES`):
+pregunta por cada una, guarda lo que haya antes del checkout y lo devuelve después.
+
+Se versionan, pero `install.sh` las marca tras cada checkout para que cambiarlas o
+borrarlas no salga en `status`, `diff` ni `add -A`. Una imagen **nueva** se sube con `gigishell add`, como
+siempre. Para subir un cambio o un borrado de una ya versionada hay que quitarle antes la marca:
 
 ```sh
 cd ~
-g update-index --no-skip-worktree "GiGiShell/Wallpapers/<fondo>"
+g update-index --no-skip-worktree "GiGiShell/Wallpapers/<fondo>"  # o ".config/fastfetch/images/…"
 g add "GiGiShell/Wallpapers/<fondo>"                             # (y commit)
 g update-index --skip-worktree "GiGiShell/Wallpapers/<fondo>"    # si no lo has borrado
 ```
@@ -91,7 +95,7 @@ g update-index --skip-worktree "GiGiShell/Wallpapers/<fondo>"    # si no lo has 
 | Script | Para qué |
 |---|---|
 | `preflight.sh` | comprueba que el checkout está completo (`--installed`: también las herramientas). No puede exigir un test en su lista `required`: son opcionales |
-| `verify-files.sh` | hook de pre-push: rechaza tests fuera de `tests/` y ejecutables disfrazados y optimiza sin pérdida los PNG de `Wallpapers/` y todas sus subcarpetas (`oxipng`) y los `.oga` de `audio/` (`flac --ogg --best`, con `--serial-number=1`: sin él el número de serie Ogg es aleatorio y cada pasada cambiaría los bytes, deteniendo el push en bucle) |
+| `verify-files.sh` | hook de pre-push: rechaza tests fuera de `tests/` y ejecutables disfrazados y optimiza sin pérdida los PNG de `Wallpapers/` y de `~/.config/fastfetch/images/`, con todas sus subcarpetas (`oxipng`; busca por extensión: un PNG llamado `.icon` se lo salta) y los `.oga` de `audio/` (`flac --ogg --best`, con `--serial-number=1`: sin él el número de serie Ogg es aleatorio y cada pasada cambiaría los bytes, deteniendo el push en bucle) |
 | `kitty-profile.sh`, `firefox-profile.sh` | selector de perfil por equipo; ver `docs/anadir-perfiles-por-equipo.md` |
 | `configurar-dolphin.sh` | fija con `kwriteconfig6` las claves del perfil de Dolphin; sustituye a versionar `dolphinrc` |
 | `configurar-vscode.sh` | fija el almacén de secretos de VS Code fuera del repo |

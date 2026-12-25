@@ -37,7 +37,8 @@ propone lo que elegiste antes.
 |---|---|---|
 | Perfil de Kitty y de Firefox | `auto` | Permite forzar `laptop` o `desktop`. |
 | ¿Preparar la hibernación? | no | Crea un swapfile de varios GiB y modifica el arranque (GRUB). |
-| ¿Instalar los fondos? | sí | Unos 350 MB ([detalle](#fondos-de-pantalla)). |
+| ¿Instalar los fondos? | sí | Sin ellos se ve un fondo negro ([detalle](#fondos-de-pantalla)). |
+| ¿Instalar las imágenes de fastfetch? | sí | Sin ellas sale el logo ASCII de la distribución ([detalle](#imágenes-de-fastfetch)). |
 | ¿Vas a desarrollar GiGiShell? | no | Añade `~/.github/`, los tests y la orden `gigishell` ([detalle](#desarrollo-y-tests)). |
 | ¿Instalar la documentación? | sí | Carpeta `docs/` ([detalle](#documentación)). |
 | ¿Binarios optimizados para esta CPU? | no | No funcionarán en otro PC. |
@@ -153,7 +154,7 @@ quitarla después, repite el instalador y cambia la respuesta.
 
 ## Fondos de pantalla
 
-El instalador pregunta si quieres los fondos incluidos (unos 350 MB). Si dices que no, no se descargan:
+El instalador pregunta si quieres los fondos incluidos. Si dices que no, no se descargan:
 `Wallpapers/` queda vacía para los tuyos y se ve el fondo negro predeterminado
 (`hypr/fondo-predeterminado.jpg`). Para instalarlos después, repite el instalador y responde que sí.
 Los fondos que ya haya en la carpeta, tuyos o del repo, no se borran ni se reemplazan en ningún caso.
@@ -175,6 +176,15 @@ al azar. Para cambiarlo en caliente:
 Desde Orion (`SUPER+ALT+Space` > *Temas*) hay una rejilla con aplicar, aleatorio y el interruptor de
 fondo aleatorio al iniciar. La carpeta se vigila: copiar o borrar un fondo se refleja sin reiniciar AGS.
 `imagemagick` genera las miniaturas en `~/.cache/gigishell/wp-thumbs/`; es regenerable.
+
+## Imágenes de fastfetch
+
+Al abrir una terminal, fastfetch enseña una imagen al azar de `~/.config/fastfetch/images/`. El instalador pregunta
+si quieres las incluidas, que van en la subcarpeta `!PROPIOS-SHELL/`. Si dices que no, y no hay
+ninguna otra, sale el logo ASCII de la distribución.
+
+Las tuyas (`png`, `jpg`, `jpeg`, `webp`) van sueltas en `images/` o en las subcarpetas que quieras, de cualquier
+nivel. Como con los fondos, las que ya haya no se borran ni se reemplazan al actualizar.
 
 ## Foto de perfil
 
