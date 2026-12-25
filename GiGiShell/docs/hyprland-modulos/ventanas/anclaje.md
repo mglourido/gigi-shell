@@ -14,7 +14,8 @@ SUPER+SPACE) a través de `-run-command`/`-run-shell-command`. El detalle del di
    frente a `openwindow>>…,1` sin `movewindow`). **`silent` es obligatorio** (sin él, lanzar algo destinado
    a otro escritorio te arrastraría allí) y no rompe el foco al lanzar en el escritorio actual.
    - **Rofi también la usa**: el modo `drun` sí respeta `-run-command` (y `-run-shell-command` para
-     `Terminal=true`), medido en rofi 2.0. Le pasa `lanzar-anclado.py --argv` el argv **ya troceado** (rofi
+     `Terminal=true`), medido en rofi 2.0. **Desde 2.1 hace falta `drun { gio-launch: false; }`**
+     (lo pone `rofi-launch.py`): si no, lanza por GIO e ignora `-run-command` sin dar error. Le pasa `lanzar-anclado.py --argv` el argv **ya troceado** (rofi
      resuelve las comillas del `Exec`) y en el cwd del `Path=`; por eso `--argv` reconstruye la línea con
      `shlex.join` (juntar con espacios perdería las comillas) y antepone un `cd` (Hyprland lanza la app y
      no heredaría el cwd). Si el envoltorio falta, `rofi-launch.py` no pasa las plantillas y rofi lanza a su

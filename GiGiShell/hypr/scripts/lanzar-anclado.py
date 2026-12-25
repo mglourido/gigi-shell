@@ -57,6 +57,8 @@ Si algo falla al observar (no hay socket, Hyprland no responde) se sale sin ruid
 DESPUÉS de haber lanzado: el fallo debe degradar a "la app se abre donde sea",
 nunca a "la app no se abre". Por lo mismo, si el `dispatch exec` no sale bien se
 relanza por `sh -c` — el camino sin regla, sin anclaje inicial, pero que abre.
+La única excepción es a propósito: lo que el antivirus tiene marcado como amenaza
+no se lanza sin preguntar (`amenazas.py`).
 """
 
 import os
@@ -64,6 +66,7 @@ import shlex
 import subprocess
 import sys
 
+import amenazas
 import anclaje
 
 
@@ -136,6 +139,11 @@ def main():
     cmd, argv = comando(sys.argv[1:])
     if not cmd:
         return 2
+
+    # Lo primero: mientras se responde al aviso se puede cambiar de escritorio, y la ventana va
+    # al que esté activo al continuar.
+    if not amenazas.permite_lanzar(sys.argv[1:]):
+        return 0
 
     anclar = anclaje.anclaje_activado()
 

@@ -104,6 +104,7 @@
       {"id": "analisis.sin-clamav", "nombre": "No se pudo analizar: ClamAV no instalado", "origen": "scan-file.sh"},
       {"id": "analisis.sin-archivo", "nombre": "No se pudo analizar: el archivo no existe", "origen": "scan-file.sh", "efectos": {"clearOnBoot": true}},
       {"id": "analisis.sin-carpeta", "nombre": "No se encuentra la carpeta de descargas", "origen": "scan-downloads.sh", "efectos": {"clearOnBoot": true}},
+      {"id": "analisis.lanzamiento-detenido", "nombre": "No se lanza: amenaza marcada y sin poder preguntar", "origen": "amenazas.py"},
       {"id": "aislado.lanzando", "nombre": "Lanzando en jaula aislada", "origen": "run-untrusted.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "aislado.malware", "nombre": "Malware detectado: no se lanza", "origen": "run-untrusted.sh"},
       {"id": "aislado.sin-analizar", "nombre": "Se lanzará sin revisar entero (contraseña o límites)", "origen": "run-untrusted.sh"},

@@ -1,0 +1,17 @@
+[
+  ["eicar|test[-._]?(file|signature)", "Archivo de prueba"],
+  ["^PUA\\b", "Programa no deseado"],
+  ["ransom|locker", "Ransomware"],
+  ["miner", "Minero"],
+  ["rootkit", "Rootkit"],
+  ["backdoor", "Puerta trasera"],
+  ["stealer|spyware|keylogger", "Ladrón de datos"],
+  ["phish", "Suplantación"],
+  ["worm", "Gusano"],
+  ["exploit", "Exploit"],
+  ["dropper|downloader|loader", "Descargador"],
+  ["adware", "Publicidad"],
+  ["trojan", "Troyano"],
+  ["virus", "Virus"],
+  ["malware", "Malware"]
+]

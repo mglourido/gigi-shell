@@ -145,6 +145,20 @@ base*, y lo modificado en los últimos 15 s) y lo movido fuera durante el escane
   juego abierto los para en el acto, y apagarlo los retoma sin la histéresis.
 - `--simular` no abre el socket ni escribe nada de esto: se lo quitaría al monitor en marcha.
 
+## Aviso al lanzar (`hypr/scripts/amenazas.py`)
+
+`lanzar-anclado.py`, por donde pasan Orion y rofi, pregunta antes de lanzar (Cancelar, por defecto, o Continuar) si el
+comando nombra una amenaza de `antivirus.json` sin ignorar ni resolver, o un archivo dentro de su `carpeta`.
+
+- **Dos fallos, dos respuestas opuestas:** sin historial, o ilegible, se lanza; con una amenaza marcada y sin poder
+  preguntar (falta rofi, o sale en menos de 0,2 s), **no** se lanza y se notifica.
+- Es un diálogo de rofi, no de AGS, para que funcione también con AGS caído. Usa su propio fichero de pid: el rofi
+  desde el que se lanza puede seguir cerrándose.
+- Mira las rutas del comando, también dentro de `sh -c '…'`, tras un `cd`, en `file://` y en las unidades de Wine.
+- **No lo cubre:** lo que se abre sin pasar por ese lanzador (Dolphin, una terminal, los juegos de Steam por su
+  identificador, las apps al inicio) ni una copia de la amenaza en otra carpeta sin analizar.
+- Los tipos («Troyano») salen de `ags/config/tipos-amenaza.json`, que comparte con Ajustes.
+
 ## Juegos y RAM
 
 Lo que retiene ~1 GB es `clamscan`, así que todo va a que no coincida con un juego: (1) la pausa se vuelve a mirar

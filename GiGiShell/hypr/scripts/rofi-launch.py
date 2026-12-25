@@ -75,7 +75,10 @@ def main():
     if os.access(LANZADOR, os.X_OK):
         base = f"{shlex.quote(LANZADOR)} --argv"
         lanzar = ["-run-command", f"{base} {{cmd}}",
-                  "-run-shell-command", f"{base} {{terminal}} -e {{cmd}}"]
+                  "-run-shell-command", f"{base} {{terminal}} -e {{cmd}}",
+                  # Desde rofi 2.1 `drun` lanza por GIO y se salta `-run-command` SIN avisar:
+                  # la app se abre, pero sin anclar y sin el aviso de amenazas.
+                  "-theme-str", "configuration { drun { gio-launch: false; } }"]
 
     # --- Lanzar rofi (bloquea hasta selección o cancelación) ---
     # El diseño compartido vive en rofi/config.rasi; este selector solo cambia

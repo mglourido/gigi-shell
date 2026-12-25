@@ -335,7 +335,7 @@ new_cfg="$HOME/.config/gigishell"
 # avisos-sistema.json es el catálogo de avisos del sistema (modulos/notificaciones/rules/
 # catalogoSistema.ts): migrado, Ajustes > Notificaciones > Sistema saldría vacía y ningún
 # aviso tendría sus efectos de fábrica.
-KEEP_IN_REPO=(app_icons.json avisos-sistema.json acento-parametros.json ajustes-fondo.json tamanos_iconos.json)
+KEEP_IN_REPO=(app_icons.json avisos-sistema.json acento-parametros.json ajustes-fondo.json tamanos_iconos.json tipos-amenaza.json)
 if [[ "$mode" != check ]]; then
   mkdir -p "$new_cfg"
 fi

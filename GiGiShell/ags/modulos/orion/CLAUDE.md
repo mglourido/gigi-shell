@@ -14,6 +14,9 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   identidad por la primera ventana nueva, 15 s de observación, rama `urgent` para single-instance).
   La regla cubre **solo la primera ventana** (medido), así que el observador sigue siendo la red de
   los splash y los multiventana. Detalle en `docs/hyprland-modulos/ventanas/anclaje.md`.
+  **`lanzar-anclado.py` puede no lanzar**: si el comando toca algo marcado por el antivirus, pregunta
+  antes con un diálogo de rofi (`hypr/scripts/amenazas.py`), también en «Ejecutar como root». Abrir
+  algo desde Orion por otro camino se salta ese aviso.
   **El panel derecho (`components/shell/RightPanel.tsx`) puede DESINSTALAR la app**, además de
   abrirla, editar su config y fijarla. Lo que decide y ejecuta es
   `hypr/scripts/desinstalar-app.sh` (pacman/AUR, Flatpak, Steam o borrado de ficheros, con `pkexec`

@@ -245,24 +245,7 @@
     "ignorar": "Ignorar",
     "dentro": "Dentro: {{ruta}}",
     "carpeta": "Carpeta marcada: {{ruta}}",
-    "resuelta": "Resuelta: el archivo cambió y ya no se detecta",
-    "tipos": {
-      "prueba": "Archivo de prueba",
-      "noDeseado": "Programa no deseado",
-      "ransomware": "Ransomware",
-      "troyano": "Troyano",
-      "puerta": "Puerta trasera",
-      "ladron": "Ladrón de datos",
-      "gusano": "Gusano",
-      "rootkit": "Rootkit",
-      "exploit": "Exploit",
-      "descargador": "Descargador",
-      "minero": "Minero",
-      "adware": "Publicidad",
-      "suplantacion": "Suplantación",
-      "virus": "Virus",
-      "malware": "Malware"
-    }
+    "resuelta": "Resuelta: el archivo cambió y ya no se detecta"
   },
   "ignorados": {
     "titulo": "Ignorados ({{n}})",

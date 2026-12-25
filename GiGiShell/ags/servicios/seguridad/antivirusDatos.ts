@@ -4,6 +4,8 @@
 // Los dos JSON se leen a la defensiva: una entrada que no se entienda se descarta sola, sin
 // llevarse las demás ni la sección de Ajustes.
 
+import tipos from "../../config/tipos-amenaza.json" with { type: "json" }
+
 export type Pausa = "juego" | "bateria" | "ahorro"
 export type Motivo = "error" | "limite" | "cifrado" | "tiempo" | "peso" | "disco" | "cancelado"
 export type EstadoArbol = "hecho" | "actual" | "pendiente"
@@ -183,28 +185,12 @@ export function duracionAproximada(segundos: number): string {
 }
 
 // El primero que case manda: «Win.Trojan.CoinMiner» es un minero antes que un troyano, y «PUA»
-// (programa no deseado) matiza a cualquier otro.
-const TIPOS = [
-  [/eicar|test[-._]?(file|signature)/i, "prueba"],
-  [/^PUA\b/i, "noDeseado"],
-  [/ransom|locker/i, "ransomware"],
-  [/miner/i, "minero"],
-  [/rootkit/i, "rootkit"],
-  [/backdoor/i, "puerta"],
-  [/stealer|infostealer|spyware|keylogger/i, "ladron"],
-  [/phish/i, "suplantacion"],
-  [/worm/i, "gusano"],
-  [/exploit/i, "exploit"],
-  [/dropper|downloader|loader/i, "descargador"],
-  [/adware/i, "adware"],
-  [/trojan/i, "troyano"],
-  [/virus/i, "virus"],
-  [/malware/i, "malware"],
-] as const
+// (programa no deseado) matiza a cualquier otro. La lista la comparte el aviso al lanzar
+// (`hypr/scripts/amenazas.py`): los patrones tienen que valer en JS y en Python.
+const TIPOS = tipos.map(([patron, nombre]) => [new RegExp(patron!, "i"), nombre!] as const)
 
-export type TipoAmenaza = (typeof TIPOS)[number][1]
-
-/** Tipo según el nombre de la firma; `null` si no dice ninguno conocido. */
-export function tipoDeAmenaza(firma: string): TipoAmenaza | null {
-  return TIPOS.find(([patron]) => patron.test(firma))?.[1] ?? null
+/** «Troyano (Win.Trojan.Agent-1)», o la firma sola si no dice de qué tipo es. */
+export function nombreAmenaza(firma: string): string {
+  const tipo = TIPOS.find(([patron]) => patron.test(firma))?.[1]
+  return tipo ? `${tipo} (${firma})` : firma
 }

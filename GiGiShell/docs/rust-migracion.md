@@ -49,7 +49,7 @@ uno sin recompilar tras cambiar una regla seguiría aplicando la vieja sin ning�
   (`poll(2)` con el plazo de su ventana de agrupación), unidades y SMART en otros dos (`sleep` entre
   pasadas). Los sondeos llaman a programas que pueden tardar segundos (`smartctl` despierta discos) y
   en un solo bucle retrasarían los avisos del journal.
-- **Dependencias mínimas:** `libc` y `serde_json`. sd-journal va por FFI directa y `build.rs` enlaza
+- **Dependencias mínimas:** `libc` y `serde_json` (y `zip` en eventd, para analizar los ZIP grandes por partes). sd-journal va por FFI directa y `build.rs` enlaza
   `libsystemd`.
 - **Contrato:** avisos con id `x-gigishell-event` por `notify-send`, y las claves de `security.json`
   (releídas en caliente). **No depende de AGS**: la vigilancia tiene que sobrevivir a su caída.

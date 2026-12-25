@@ -7,7 +7,7 @@ import FilaArchivo from "./FilaArchivo"
 import {
   analizar, atenderAmenaza, atenderAnalisis, historial, ignorarAmenaza, ignorarAnalisis, vivo,
 } from "../../../servicios/seguridad/antivirus"
-import { duracionAproximada, tipoDeAmenaza, type Amenaza, type Ruta, type SinAnalizar } from "../../../servicios/seguridad/antivirusDatos"
+import { duracionAproximada, nombreAmenaza, type Amenaza, type Ruta, type SinAnalizar } from "../../../servicios/seguridad/antivirusDatos"
 import { formatearBytes, formatearFecha } from "../../../servicios/disco/formato"
 import { carpetaCorta } from "../../guardian/rutas"
 import textos from "../../../textos/ajustes/seguridad.json" with { type: "json" }
@@ -46,12 +46,6 @@ function FilaSinAnalizar({ x }: { x: SinAnalizar }) {
       <BotonAjustes onClicked={() => ignorarAnalisis(x)}><label label={t.ignorar} /></BotonAjustes>
     </FilaArchivo>
   )
-}
-
-/** «Troyano (Win.Trojan.Agent-1)», o la firma sola si no dice de qué tipo es. */
-function nombreAmenaza(firma: string): string {
-  const tipo = tipoDeAmenaza(firma)
-  return tipo ? `${textos.amenazas.tipos[tipo]} (${firma})` : firma
 }
 
 function FilaAmenaza({ x }: { x: Amenaza }) {

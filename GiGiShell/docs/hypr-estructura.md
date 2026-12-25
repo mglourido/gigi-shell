@@ -141,6 +141,8 @@ usado desde Ajustes > Seguridad). `scan-downloads.sh` es el escaneo forzado desd
 **Aparte:**
 
 - `anclaje.py` no lo lanza nadie: lo importan como observador `rofi-launch.py` y `lanzar-anclado.py`.
+- `amenazas.py` tampoco: lo importa `lanzar-anclado.py` para avisar antes de lanzar algo marcado por el antivirus
+  (`docs/hyprland-modulos/seguridad/eventd-descargas.md` § «Aviso al lanzar»).
 - `scripts/lib/` se carga con `source`. `gaming-gate.sh` congela los sondeos caros mientras juegas o en
   modo ahorro; lo usan `updates-monitor.sh` y `wallpaper.sh`, y los sondeos SMART y de unidades de
   `gigishell-eventd` aplican la misma regla en Rust. Su escáner de Descargas usa una pausa propia
