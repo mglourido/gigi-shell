@@ -27,7 +27,7 @@ este documento.**
 
 La separación existe porque el motor es lo que hay que **calibrar**, y calibrarlo contra una webcam es
 insufrible. Siendo puro se prueba con recorridos sintéticos en milisegundos y con el intérprete del sistema, sin
-el venv (sus tests, cuando los haya, en `tests/hypr/scripts/gestos/`).
+el venv (sus tests, en `tests/hypr/scripts/gestos/`).
 
 ## Herramientas
 

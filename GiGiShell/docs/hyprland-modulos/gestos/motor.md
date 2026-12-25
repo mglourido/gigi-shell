@@ -185,7 +185,8 @@ durante un arrastre. Medido: 0,05 ms por llamada frente a 7,38 ms con `hyprctl` 
   puntero, no los saltos de `hl.dsp.cursor.move` (la ventana no se mueve ni un píxel) y acepta **cualquier**
   argumento respondiendo `ok` (`{nonsense=1}`). En las pruebas dejó tres ventanas flotando, una fuera de
   pantalla: si lo tocas, comprueba `floating` en `hyprctl clients`.
-- **`monitors` mezcla dos sistemas** (solo para el camino flotante): `width`/`height` son píxeles físicos y el
+- **`monitors` mezcla dos sistemas** (solo para el camino flotante): `width`/`height` son píxeles físicos (y sin rotar:
+  con `transform` 90°/270° hay que intercambiarlos) y el
   `at`/`size` de una ventana, lógicos (1920x1200 a escala 1,25 → escritorio útil 1536x960). Acotar contra el
   físico dejaría la ventana 384 px fuera sin error. `geometria_monitor()` divide por la escala y descuenta
   `reserved`. El acotado deja siempre un cuarto de la ventana (mínimo 80 px) dentro: flotante y fuera de

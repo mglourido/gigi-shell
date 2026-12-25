@@ -106,6 +106,7 @@ encender() {
     # único que interesa es por qué falló ESTA vez, y un log que crece solo en
     # ~/.cache es basura que nadie va a rotar.
     setsid "$VENV/bin/python" "$AQUI/gestos.py" >"$REGISTRO" 2>&1 < /dev/null &
+    local hijo=$!   # setsid no bifurca desde aquí: este PID es el del demonio
     disown 2>/dev/null
 
     # ── La espera mira el ESTADO PUBLICADO, no que el proceso exista ─────────
@@ -126,7 +127,9 @@ encender() {
         if grep -q '"activo": *true' "$ESTADO" 2>/dev/null; then
             return 0
         fi
-        pid_vivo >/dev/null || break
+        # Recién lanzado aún no ha escrito su PID en el cerrojo: solo se da por
+        # muerto si no está ni él ni ningún otro demonio.
+        kill -0 "$hijo" 2>/dev/null || pid_vivo >/dev/null || break
     done
 
     # No cuajó. El demonio publica el motivo y notifica él mismo en los casos

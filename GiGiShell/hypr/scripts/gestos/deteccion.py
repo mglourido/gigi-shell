@@ -8,7 +8,7 @@ La separación no es estética. El motor es la parte que hay que CALIBRAR —umb
 de swipe, histéresis del pellizco, cuánta quietud exigir— y calibrar contra una
 cámara real es insoportable: hay que ponerse delante, mover la mano y adivinar por
 qué no ha disparado. Siendo puro se prueba con recorridos sintéticos en
-milisegundos (`deteccion_test.py`) y con el intérprete del sistema, sin el venv.
+milisegundos (`tests/hypr/scripts/gestos/deteccion.test.py`) y con el intérprete del sistema, sin el venv.
 
 ── EL PROBLEMA DE VERDAD NO ES DETECTAR, ES NO DETECTAR DE MÁS ────────────────
 Reconocer "la mano se ha movido a la derecha" es fácil. Lo difícil es que
@@ -29,7 +29,7 @@ técnicamente funcionaba mejor contra el regreso. Se retiró porque era el mayor
 estorbo del modo: obligaba a levantar la mano y quedarse quieto antes del primer
 gesto, y a frenar del todo entre uno y el siguiente — no se podía ir a la
 izquierda y volver a la derecha de un tirón. El tiempo muerto no pide nada al
-usuario, y lo que pierde está medido en `deteccion_test.py`.
+usuario, y lo que pierde está medido en `tests/hypr/scripts/gestos/deteccion.test.py`.
 
 ── POR QUÉ EL CENTRO DE LA PALMA Y NO LA MUÑECA ──────────────────────────────
 La muñeca (punto 0) es el landmark más ruidoso del modelo: está en el borde del

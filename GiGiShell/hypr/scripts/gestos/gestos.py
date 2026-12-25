@@ -10,7 +10,7 @@ mira por la cámara, reconoce tres gestos y se los traduce a Hyprland:
 
 ── LAS TRES PARTES, Y POR QUÉ ESTÁN SEPARADAS ────────────────────────────────
     deteccion.py  landmarks → intención. Puro, sin cámara ni compositor, con
-                  pruebas (`deteccion_test.py`). Es la parte que hay que
+                  pruebas (`tests/hypr/scripts/gestos/deteccion.test.py`). Es la parte que hay que
                   calibrar, y calibrarla contra una webcam es insufrible.
     hypr.py       el puente con el compositor, por socket y no por `hyprctl`
                   (148 veces más barato; la medición está en su cabecera).
@@ -1065,7 +1065,7 @@ def calibrar(demonio: "Demonio", segundos: float = 4.0) -> int:
 
     ── POR QUÉ HACE FALTA ────────────────────────────────────────────────────
     Los umbrales que separan un pellizco de un puño se sacaron de una mano
-    SINTÉTICA (`deteccion_test.py`), y esa mano pellizca con el índice mucho más
+    SINTÉTICA (`tests/hypr/scripts/gestos/deteccion.test.py`), y esa mano pellizca con el índice mucho más
     estirado de lo que pellizca nadie. Resultado real: «para que detecte pellizco
     tienes que colocar muy bien la mano, si no dice puño». Un puño y un pellizco
     cerrado son geométricamente casi lo mismo —en los dos el pulgar toca el

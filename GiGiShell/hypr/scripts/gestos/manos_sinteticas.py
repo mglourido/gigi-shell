@@ -1,6 +1,6 @@
 """Manos sintéticas: los 21 landmarks de MediaPipe fabricados a mano.
 
-Las usan `deteccion_test.py` (las pruebas del motor) y `barrido.py` (el barrido
+Las usan `tests/hypr/scripts/gestos/deteccion.test.py` (las pruebas del motor) y `barrido.py` (el barrido
 de parámetros). Vive en su propio módulo, y **eso no es organización: es que
 `barrido.py` no puede importar del fichero de pruebas**. El `.gitignore` de este
 repo ignora `*_test.py` a propósito —hay hasta un hook de pre-push que rechaza el

@@ -123,8 +123,11 @@ class Hypr:
                 continue
             escala = float(m.get("scale") or 1.0) or 1.0
             # Ver la cabecera: width/height son FÍSICOS, x/y y las ventanas son
-            # lógicos.
+            # lógicos. Además son los del modo, SIN rotar: con un giro de 90° o
+            # 270° (transform impar) el escritorio es alto x ancho.
             ancho, alto = float(m["width"]) / escala, float(m["height"]) / escala
+            if int(m.get("transform") or 0) % 2:
+                ancho, alto = alto, ancho
             izq, arriba, der, abajo = (m.get("reserved") or [0, 0, 0, 0])[:4]
             return (
                 float(m["x"]) + izq,
