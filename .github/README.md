@@ -1,5 +1,12 @@
 # GiGi-shell
 
+> [!NOTE]
+> Currently, the repository is primarily in English (with the exception of the issues I create), though this does not apply to the documentation.
+>
+> The shell’s codebase is mostly in Spanish, with very little English content.
+>
+> At present, the shell’s user interface is only available in Spanish. In the future, English translations will be added, along with a translation system that will allow for the easy implementation of any language. Since the text is currently separated from the core codebase, it is straightforward to refine it and add further translations.
+
 ## 📏 Size of the repository
 
 - Total lines (excluding images): **178,725**
