@@ -1,0 +1,80 @@
+{
+  "seccion": {
+    "titulo": "Actualizaciones"
+  },
+  "resumen": {
+    "tarjeta": "Estado",
+    "sinRevisar": "Aún no has buscado actualizaciones",
+    "sinRevisarAyuda": "Busca programas, componentes del sistema y versiones nuevas de GiGiShell. No instala nada.",
+    "buscando": "Buscando actualizaciones…",
+    "buscandoAyuda": "Puede tardar unos segundos.",
+    "alDia": "Todo está al día",
+    "una": "Hay 1 actualización disponible",
+    "varias": "Hay {{cantidad}} actualizaciones disponibles",
+    "incompleto": "No se pudo comprobar todo. Revisa la conexión y vuelve a buscar.",
+    "ultima": "Última búsqueda: {{hora}}",
+    "error": "No se pudo buscar actualizaciones. Vuelve a intentarlo.",
+    "buscar": "Buscar actualizaciones",
+    "actualizarTodo": "Actualizar todo",
+    "terminal": "Al actualizar se abre la terminal. Escribe tu contraseña cuando la pida (no se ve al escribir) y confirma con Intro. Al cerrarla se vuelve a comprobar.",
+    "actualizando": "Actualización en curso en la terminal",
+    "sinTerminal": "No se pudo abrir la terminal, o se cerró antes de terminar."
+  },
+  "prioritarias": {
+    "titulo": "Importantes",
+    "ayuda": "El kernel, los controladores gráficos y los paquetes que vigilas. Mejor actualiza todo: instalar solo estos puede dejar programas sin funcionar hasta que actualices el resto.",
+    "actualizar": "Actualizar solo estos",
+    "confirmar": "Pulsa otra vez para confirmar",
+    "tipos": {
+      "kernel": "Kernel",
+      "gpu": "Gráficos",
+      "watched": "Vigilado"
+    }
+  },
+  "sistema": {
+    "titulo": "Sistema ({{gestor}})",
+    "ayuda": "Programas y componentes de los repositorios oficiales."
+  },
+  "aur": {
+    "titulo": "AUR ({{ayudante}})",
+    "tituloSinAyudante": "AUR",
+    "ayuda": "Programas mantenidos por la comunidad."
+  },
+  "shell": {
+    "titulo": "GiGiShell",
+    "ayuda": "El escritorio: barra, ajustes y todo lo que ves. Al actualizarlo se actualiza también el sistema.",
+    "otros": "y {{cantidad}} cambios más"
+  },
+  "grupo": {
+    "alDia": "Al día",
+    "pendientes": "{{cantidad}} pendientes",
+    "unPendiente": "1 pendiente",
+    "error": "No se pudo comprobar",
+    "noDisponible": "No disponible en este equipo",
+    "soloImportantes": "Lo pendiente está arriba, en Importantes.",
+    "actualizar": "Actualizar"
+  },
+  "avisos": {
+    "tarjeta": "Avisos en la barra",
+    "titulo": "Avisar de actualizaciones importantes",
+    "descripcion": "Avisa en la barra de actualizaciones del kernel o de los controladores gráficos.",
+    "periodicas": {
+      "titulo": "Recomprobar periódicamente",
+      "descripcion": "Realiza comprobaciones programadas además de la inicial."
+    },
+    "intervalo": {
+      "titulo": "Comprobar cada (horas)",
+      "descripcion": "",
+      "placeholder": "3",
+      "guardar": "Guardar"
+    },
+    "vigilados": {
+      "titulo": "Paquetes vigilados",
+      "ayuda": "Muestra un aviso en la barra en cuanto alguno de estos paquetes tenga actualización. Escribe el nombre exacto del paquete.",
+      "vacia": "No hay paquetes vigilados.",
+      "placeholder": "nombre-del-paquete",
+      "anadir": "Añadir",
+      "quitar": "Quitar"
+    }
+  }
+}

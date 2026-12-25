@@ -21,6 +21,14 @@
 #       en cuanto UNO de ellos aparece entre las pendientes se deja de mirar la
 #       lista (basta uno para avisar) y va a `watched`, que tiene su propio icono.
 
+#
+#   updates-monitor.sh            el monitor de fondo de los iconos de la barra
+#   updates-monitor.sh --revisar  una revisión completa (sistema, AUR y shell) a petición del
+#       usuario: escribe el resultado en stdout y sale. La lanza Ajustes > Actualizaciones.
+
+REVISAR=false
+[[ "${1:-}" == --revisar ]] && REVISAR=true
+
 PREFS="$HOME/.config/gigishell/preferences.json"
 OUT="$HOME/.config/gigishell/updates.json"
 
@@ -39,7 +47,7 @@ if [[ -r "$PREFS" ]]; then
     periodic=$(jq -r 'if has("updatesPeriodic") then (.updatesPeriodic|tostring) else "true" end' "$PREFS" 2>/dev/null) || periodic=true
     interval_hours=$(jq -r 'if has("updatesIntervalHours") then (.updatesIntervalHours|tostring) else "3" end' "$PREFS" 2>/dev/null) || interval_hours=3
 fi
-[[ "$enabled" == "false" ]] && { rm -f "$OUT"; exit 0; }
+[[ "$enabled" == "false" ]] && ! $REVISAR && { rm -f "$OUT"; exit 0; }
 
 # Lista vigilada → conjunto (nombre exacto de paquete). Sin prefs o sin clave, vacía.
 declare -A watch_set=()
@@ -161,6 +169,11 @@ collect_updates() {
 run_check() {
     local pendientes
     pendientes=$(collect_updates "${1:-red}") || return 1
+    publicar_pendientes "$pendientes"
+}
+
+publicar_pendientes() {
+    local pendientes=$1
     # Tres cubos: kernel e drivers de GPU son las "importantes" (las únicas que hacen
     # aparecer el icono en la barra); el resto son actualizaciones normales de
     # paquetes/dependencias, que solo se listan al abrir el popover.
@@ -206,6 +219,91 @@ run_check() {
           watched:($watched|paquetes),
           systemSample:($sample|split("\n")|map(select(length>0)))}' > "$tmp" 2>/dev/null \
         && mv -f "$tmp" "$OUT" || rm -f "$tmp"
+}
+
+# ── Revisión a petición (--revisar) ───────────────────────────────────────────
+# Añade a cada línea de collect_updates la prioridad con la que la barra trata el paquete:
+# watched | gpu | kernel | "" (normal). Aquí cuentan TODOS los vigilados, no solo el primero.
+con_prioridad() {
+    local name from to prioridad
+    while IFS=$'\t' read -r name from to; do
+        [[ -z "$name" ]] && continue
+        prioridad=""
+        if [[ -n "${watch_set[$name]:-}" ]]; then prioridad=watched
+        elif is_gpu "$name"; then prioridad=gpu
+        elif is_kernel "$name"; then prioridad=kernel
+        fi
+        printf '%s\t%s\t%s\t%s\n' "$name" "$from" "$to" "$prioridad"
+    done <<< "$1"
+}
+
+# yay y paru salen con 1 tanto si no hay nada como si falla la red: solo el fallo escribe en stderr.
+pendientes_aur() {
+    local out err rc
+    err=$(mktemp) || return 1
+    out=$(timeout 60 "$1" -Qua --color never 2>"$err"); rc=$?
+    if (( rc != 0 )) && [[ -z "$out" && -s "$err" ]]; then rm -f "$err"; return 1; fi
+    rm -f "$err"
+    awk 'NF>=4 && $3=="->" && $NF!="[ignored]" {print $1"\t"$2"\t"$4}' <<< "$out"
+}
+
+# Primera línea: la rama. Después, un resumen de commit por línea, del más nuevo al más antiguo.
+pendientes_shell() {
+    local rama
+    local -a g=(git "--git-dir=$REPO_SHELL")
+    rama=$("${g[@]}" symbolic-ref --quiet --short HEAD) || return 1
+    # Sin terminal donde preguntar: que un remoto con credenciales falle en vez de colgarse.
+    GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes" \
+        timeout 60 "${g[@]}" fetch --quiet origin "+refs/heads/$rama:refs/remotes/origin/$rama" \
+        </dev/null >/dev/null 2>&1 || return 1
+    printf '%s\n' "$rama"
+    "${g[@]}" log --format=%s "HEAD..refs/remotes/origin/$rama" 2>/dev/null
+}
+
+REPO_SHELL="$HOME/.local/share/gigishell/repo.git"
+revisar() {
+    local sistema="" aur="" shell="" ayudante="" pendientes
+    local estado_sistema=no_disponible estado_aur=no_disponible estado_shell=no_disponible
+    if [[ -n "$mgr" ]]; then
+        if pendientes=$(collect_updates red); then
+            estado_sistema=ok
+            sistema=$(con_prioridad "$pendientes")
+            # La barra se pone al día con lo mismo, sin una segunda consulta.
+            [[ "$enabled" == false ]] || publicar_pendientes "$pendientes"
+        else
+            estado_sistema=error
+        fi
+    fi
+    if [[ "$mgr" == arch ]]; then
+        # Mismo orden que install.sh.
+        if command -v yay >/dev/null 2>&1; then ayudante=yay
+        elif command -v paru >/dev/null 2>&1; then ayudante=paru
+        fi
+        if [[ -n "$ayudante" ]]; then
+            if pendientes=$(pendientes_aur "$ayudante"); then
+                estado_aur=ok
+                aur=$(con_prioridad "$pendientes")
+            else
+                estado_aur=error
+            fi
+        fi
+    fi
+    if [[ -d "$REPO_SHELL" ]] && command -v git >/dev/null 2>&1; then
+        if shell=$(pendientes_shell); then estado_shell=ok; else estado_shell=error; shell=""; fi
+    fi
+    jq -n \
+        --arg cmd "$update_cmd" --arg gestor "$mgr" --arg ayudante "$ayudante" \
+        --arg es "$estado_sistema" --arg sistema "$sistema" \
+        --arg ea "$estado_aur" --arg aur "$aur" \
+        --arg eg "$estado_shell" --arg shell "$shell" \
+        'def lineas: split("\n") | map(select(length>0));
+         def paquetes: lineas | map(split("\t")
+             | {name:.[0], from:(.[1]//""), to:(.[2]//""), prioridad:(.[3]//"")});
+         ($shell|lineas) as $s |
+         {revisado:(now|floor), gestor:$gestor, ayudante:$ayudante, updateCmd:$cmd,
+          sistema:{estado:$es, paquetes:($sistema|paquetes)},
+          aur:{estado:$ea, paquetes:($aur|paquetes)},
+          shell:{estado:$eg, rama:($s[0]//""), pendientes:([($s|length)-1,0]|max), cambios:$s[1:21]}}'
 }
 
 # ── Vigilancia de la BD de paquetes ───────────────────────────────────────────
@@ -354,6 +452,9 @@ comprobar_pendientes() {
 }
 
 # ── Bucle principal ───────────────────────────────────────────────────────────
+# A petición del usuario: ni espera al gate de juego ni se queda vigilando.
+if $REVISAR; then revisar; exit; fi
+
 # El gate aplaza solo la sincronización por red. Su durmiente reutiliza la escucha
 # de paquetes para atender instalaciones sin salir del ahorro ni despertar la radio.
 GAMING_GATE_SLEEP=esperar_mantenimiento

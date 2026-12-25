@@ -19,8 +19,7 @@
       "spotify": "Spotify"
     },
     "sistema": {
-      "supervision": "Supervisión",
-      "actualizaciones": "Actualizaciones"
+      "supervision": "Supervisión"
     }
   },
   "vistasFunciones": {
@@ -95,28 +94,6 @@
           "pesoCobertura": { "titulo": "Peso del tamaño", "descripcion": "Cuánto cuenta lo que ocupa un color en la imagen. Más bajo favorece colores vivos aunque sean pequeños." }
         }
       }
-    }
-  },
-  "actualizaciones": {
-    "titulo": "Actualizaciones del sistema",
-    "descripcion": "Avisa en la barra de actualizaciones del kernel o de los controladores gráficos.",
-    "periodicas": {
-      "titulo": "Recomprobar periódicamente",
-      "descripcion": "Realiza comprobaciones programadas además de la inicial."
-    },
-    "intervalo": {
-      "titulo": "Comprobar cada (horas)",
-      "descripcion": "",
-      "placeholder": "3",
-      "guardar": "Guardar"
-    },
-    "vigilados": {
-      "titulo": "Paquetes vigilados",
-      "ayuda": "Muestra un aviso en la barra en cuanto alguno de estos paquetes tenga actualización. Escribe el nombre exacto del paquete.",
-      "vacia": "No hay paquetes vigilados.",
-      "placeholder": "nombre-del-paquete",
-      "anadir": "Añadir",
-      "quitar": "Quitar"
     }
   },
   "inicioAudio": {

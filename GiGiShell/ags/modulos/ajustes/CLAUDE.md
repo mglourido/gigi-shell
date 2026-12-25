@@ -50,6 +50,18 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   - Orion, Ajustes, Notificaciones, Calendario y el teclado llevan `no_anim` en `hypr/gigishell/reglas.lua`: Hyprland animaba el
     cambio de sitio (~380 ms). Por eso la entrada de Ajustes la hace `sp-entrada` (GTK).
 
+- `modulos/ajustes/actualizaciones/` — **Ajustes > Sistema > Actualizaciones**. La búsqueda es manual
+  (`servicios/sistema/revisionActualizaciones.ts` ejecuta `updates-monitor.sh --revisar`; ver
+  `docs/hyprland-modulos/monitores/updates.md`) y los comandos de cada botón salen de
+  `revisionActualizacionesDatos.ts` (con test). `AvisosActualizaciones.tsx` son los ajustes de los iconos de la barra.
+  - **El estado vive en el módulo, no en la sección**: al actualizar se cierra Ajustes, porque es una capa
+    OVERLAY y taparía la terminal, y la revisión se repite al cerrarla con la sección ya desmontada.
+  - **«Actualizar solo estos» es una actualización parcial** (`pacman -Sy <paquetes>`), que Arch no admite:
+    puede romper programas hasta el siguiente `-Syu`. Existe porque el usuario la pidió; por eso avisa y pide
+    confirmar. No la ofrezcas sin aviso en otro sitio.
+  - «Actualizar todo» con GiGiShell pendiente es solo `install.sh --actualizar`, que ya hace el `-Syu`. Se le
+    pasa `GIGISHELL_BRANCH`: sin ella cambiaría a `main` un equipo que sigue otra rama.
+
 - `modulos/ajustes/sistema/informacion.ts` + `modulos/ajustes/sistema/SeccionSistema.tsx` — Ajustes > Sistema («Información del sistema»). La sección **se pinta llena en el primer frame**; el spinner de «Detectando componentes…» ya no se ve nunca en la práctica. Tres piezas encajadas:
   - **La recolección está partida en dos, y esa partición es todo el invento.** `leerSincrono()` no lanza **ni un proceso**: OS, kernel, CPU (modelo, núcleos/hilos, frecuencia máx, caché, gobernador), RAM/swap, DMI (placa, BIOS, modelo) y UEFI/BIOS salen de `/proc`, `/sys` y el entorno en **~1,5 ms** (medido), así que caben dentro del propio render. `sondear()` es lo único que obliga a forkear (lspci, glxinfo, vulkaninfo, hyprctl, lsblk, nvidia-smi, recuento de paquetes) y va **en paralelo**: 323 ms, dominado por `vulkaninfo` (~250 ms).
   - **El sondeo se cachea en `~/.cache/gigishell/sysinfo.json`**, y esa caché de disco es la **única**: al abrir se construye con el sondeo **anterior** y el nuevo se aplica por detrás. Hubo además un memo en RAM de módulo (`sondeoMemo`) que ahorraba el sondeo al reabrir la sección; **se quitó a propósito** — retenía ~8 KB toda la sesión para ahorrar 323 ms que ocurren de fondo y que nadie ve, mientras que lo que hace el pintado instantáneo es la caché de disco, cuya relectura son 8 KB ya en la caché de páginas. Si lo reintroduces, el coste que pagas es memoria retenida, no latencia percibida. La caché guarda la **salida cruda** de cada comando, no los grupos ya montados, para que el parseo siga teniendo un solo dueño. **Con una GPU dormida por runtime PM, `pci`/`vulkan`/`nvidia` salen de la caché y no se relanzan**: `lspci` lee el espacio de configuración (el kernel reanuda el dispositivo para servirlo), `vulkaninfo` abre todas las GPU y `nvidia-smi` el driver, así que en un portátil híbrido cada visita a Sistema sacaba la dGPU de D3cold para repetir el mismo dato. Sin caché se sondea igual; se refresca en la primera visita con la dGPU despierta. Es un `Record<string,string>` plano con `__version` a propósito: añadir o quitar un sondeo no invalida nada que no deba (clave ausente = `""` = fila que no sale), y `CACHE_VERSION` está para cuando sí haga falta tirarla.

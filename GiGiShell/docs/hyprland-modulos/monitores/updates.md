@@ -50,6 +50,19 @@ perdía una instalación terminada durante `run_check` y dejaba `updates.json` o
   Al salir se cierra el descriptor y se mata y recoge el vigilante: desactivar el monitor no deja un
   `inotifywait` huérfano.
 
+## Revisión a petición (`--revisar`)
+
+La lanza el botón «Buscar actualizaciones» de Ajustes > Sistema > Actualizaciones. Es el mismo script para
+que la clasificación (kernel, GPU, vigilados) no se duplique: hace **una** pasada por red, imprime en stdout
+los pendientes del sistema, de AUR (`yay`/`paru -Qua`) y de GiGiShell (`fetch` del repo bare y commits de
+`origin/<rama>` que faltan) y sale. No espera al gate de juego y funciona con el monitor apagado; si está
+encendido, pone al día `updates.json` con la misma consulta.
+
+- Cada origen lleva su `estado` (`ok`, `error`, `no_disponible`): sin red no puede parecer que todo está al día.
+- `yay`/`paru -Qua` salen con 1 tanto si no hay nada como si falla la red; se distinguen por stderr.
+- Aquí se marcan **todos** los vigilados; el monitor se queda en el primero porque para el icono basta uno.
+- Los paquetes `-git` solo salen si cambió su versión en AUR, no por cada commit de su proyecto.
+
 ## Gate de juego/ahorro
 
 El [gate](../juegos/README.md) retiene **solo la búsqueda por red** (`comprobar_pendientes` lo consulta antes

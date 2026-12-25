@@ -1,5 +1,6 @@
 import { createComputed, type Accessor } from "ags"
 import SettingsTabs from "../../notificaciones/settings/SettingsTabs"
+import SeccionActualizaciones from "../actualizaciones/SeccionActualizaciones"
 import SeccionAtajos from "../atajos/SeccionAtajos"
 import SeccionCamara from "../camara/SeccionCamara"
 import SeccionCuenta from "../cuenta/SeccionCuenta"
@@ -26,6 +27,7 @@ import textos from "../../../textos/ajustes/general.json" with { type: "json" }
 // El rótulo de Cámara vive con el resto de sus textos y no en `general.json`:
 // es una sección nueva y así todo su idioma cae en un solo fichero.
 import textosCamara from "../../../textos/ajustes/camara.json" with { type: "json" }
+import textosActualizaciones from "../../../textos/ajustes/actualizaciones.json" with { type: "json" }
 import textosWallpapers from "../../../textos/ajustes/wallpapers.json" with { type: "json" }
 
 export type IdSeccion =
@@ -35,7 +37,7 @@ export type IdSeccion =
   | "energy" | "games" | "orion" | "clipboard"
   | "startup" | "defaultApps"
   | "storage" | "cleanup"
-  | "notifications" | "monitoring" | "scans" | "proteccion" | "supervision" | "system"
+  | "notifications" | "monitoring" | "scans" | "proteccion" | "supervision" | "system" | "updates"
   | "shortcuts"
 
 export type IdGrupo =
@@ -109,6 +111,7 @@ export const SECCIONES_POR_ID: Record<IdSeccion, SeccionNavegacion> = {
   proteccion: { id: "proteccion", label: textos.secciones.proteccionArchivos, icon: "󰌾" },
   supervision: { id: "supervision", label: textos.secciones.supervision, icon: "󰓅" },
   system: { id: "system", label: textos.secciones.sistema, icon: "󰌢" },
+  updates: { id: "updates", label: textosActualizaciones.seccion.titulo, icon: "󰚰" },
   shortcuts: { id: "shortcuts", label: textos.secciones.atajos, icon: "󰘳" },
 }
 
@@ -129,7 +132,7 @@ export const ITEMS_NAVEGACION: ItemNavegacion[] = [
   { id: "almacenamiento", label: textos.grupos.almacenamiento, icon: "󰋊", hijos: ["storage", "cleanup"] },
   SECCIONES_POR_ID.notifications,
   { id: "seguridad", label: textos.grupos.seguridad, icon: "󰒃", hijos: ["monitoring", "scans", "proteccion"] },
-  { id: "sistema", label: textos.grupos.sistema, icon: "󰌢", hijos: ["system", "supervision", "shortcuts"] },
+  { id: "sistema", label: textos.grupos.sistema, icon: "󰌢", hijos: ["system", "updates", "supervision", "shortcuts"] },
 ]
 
 const FABRICAS_SECCION: Record<IdSeccion, () => unknown> = {
@@ -160,6 +163,7 @@ const FABRICAS_SECCION: Record<IdSeccion, () => unknown> = {
   proteccion: () => <SeccionProteccion />,
   supervision: () => <SeccionSistema vista="supervision" />,
   system: () => <SeccionSistema vista="informacion" />,
+  updates: () => <SeccionActualizaciones />,
   shortcuts: () => <SeccionAtajos />,
 }
 

@@ -305,6 +305,60 @@ printf '%s:%s\\n' "$have_inotify" "$?"
         self.assertEqual(datos["kernel"][0]["name"], "kernel")
         self.assertEqual((self.base / "llamadas").read_text().strip(), "-q --cacheonly check-update")
 
+    def revisar(self, previo="", **entorno):
+        self.entorno.update(entorno)
+        r = self.ejecutar(f'enabled=true; REPO_SHELL="$2/repo.git"; {previo}\nrevisar')
+        return json.loads(r.stdout)
+
+    def simular_aur(self, cuerpo):
+        ruta = self.bin / "yay"
+        ruta.write_text("#!/usr/bin/env bash\n" + cuerpo)
+        ruta.chmod(0o755)
+
+    def crear_repo_shell(self):
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.base / "origen")]
+        subprocess.run(["git", "init", "-qb", "rama", str(self.base / "origen")], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "[FEAT] uno"], check=True)
+        subprocess.run(["git", "clone", "-q", "--bare", str(self.base / "origen"),
+                        str(self.base / "repo.git")], check=True)
+        return git
+
+    def test_la_revision_separa_origenes_y_marca_todos_los_prioritarios(self):
+        self.simular_gestor()
+        (self.base / "pendientes").write_text(
+            "linux 1 -> 2\nnvidia-utils 1 -> 2\nvigilado-a 1 -> 2\nvigilado-b 1 -> 2\notro 1 -> 2\n")
+        self.simular_aur("printf 'app-git r1 -> r2 [3d2h]\\nfija 1 -> 2 [ignored]\\n'")
+        git = self.crear_repo_shell()
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "[FIX] dos"], check=True)
+        d = self.revisar("watch_set[vigilado-a]=1; watch_set[vigilado-b]=1")
+        self.assertEqual({p["name"]: p["prioridad"] for p in d["sistema"]["paquetes"]},
+                         {"linux": "kernel", "nvidia-utils": "gpu", "vigilado-a": "watched",
+                          "vigilado-b": "watched", "otro": ""})
+        self.assertEqual(d["aur"], {"estado": "ok", "paquetes": [
+            {"name": "app-git", "from": "r1", "to": "r2", "prioridad": ""}]})
+        self.assertEqual(d["shell"], {"estado": "ok", "rama": "rama", "pendientes": 1, "cambios": ["[FIX] dos"]})
+        # La barra queda al día con la misma consulta.
+        self.assertEqual(json.loads((self.base / "updates.json").read_text())["kernel"][0]["name"], "linux")
+        self.assertEqual(len((self.base / "llamadas").read_text().splitlines()), 1)
+
+    def test_la_revision_no_confunde_un_fallo_con_estar_al_dia(self):
+        self.simular_gestor()
+        self.simular_aur("echo 'request failed' >&2; exit 1")
+        self.crear_repo_shell()
+        shutil.rmtree(self.base / "origen")
+        d = self.revisar(CODIGO_GESTOR="1")
+        self.assertEqual([d[g]["estado"] for g in ("sistema", "aur", "shell")], ["error"] * 3)
+        self.assertFalse((self.base / "updates.json").exists())
+
+    def test_la_revision_sin_nada_pendiente_y_con_los_avisos_apagados(self):
+        self.simular_gestor()
+        self.simular_aur("exit 1")
+        self.crear_repo_shell()
+        d = self.revisar("enabled=false", CODIGO_GESTOR="2")
+        self.assertEqual([(d[g]["estado"], d[g].get("paquetes", [])) for g in ("sistema", "aur", "shell")], [("ok", [])] * 3)
+        self.assertEqual(d["shell"]["pendientes"], 0)
+        self.assertFalse((self.base / "updates.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -127,7 +127,7 @@ pendientes.
   que necesita con `hyprctl eval 'GiGiShell.<fn>(…)'`.
 
 **3. Invocados por AGS:** `updates-monitor.sh` y `screencast-monitor.sh` (interruptores maestros, con
-`pkill` + relanzado), `limpieza-arranque.sh --ahora`, `wallpaper.sh <ruta>` o `--random` (Orion),
+`pkill` + relanzado), `updates-monitor.sh --revisar` (búsqueda manual de Ajustes > Actualizaciones), `limpieza-arranque.sh --ahora`, `wallpaper.sh <ruta>` o `--random` (Orion),
 `lanzar-anclado.py` (lanzador de Orion), `desinstalar-app.sh` y `usb-open.sh`. El análisis y
 las limpiezas sueltas de Almacenamiento los hace el binario `gigishell-almacenamiento`.
 `usb-monitor.sh` llama él mismo a `usb-eject.sh` (botón «Expulsar») y a `usb-repair.sh` (automático
