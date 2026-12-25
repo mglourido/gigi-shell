@@ -126,16 +126,17 @@ export function scopesVivos(salida: string): ScopeVivo[] {
 
 /** ¿El nombre guardado en el allowlist designa a esta app? Exacto, o por el último tramo de
  *  un id con puntos (`org.chromium.Chromium` ↔ `chromium`), que es la única flexibilidad que
- *  se permite: un allowlist editado a mano puede llevar el nombre corto. Nunca por
+ *  se permite: un allowlist editado a mano puede llevar el nombre corto. Dos ids largos no se
+ *  comparan por el tramo (`org.telegram.desktop` y `com.bitwarden.desktop` son apps distintas),
+ *  y el `flatpak-` del scope de Flatpak no forma parte del id. Nunca por
  *  subcadena — con `includes()`, `st` (el terminal) casaría dentro de `counter-strike`. */
 export function nombreCasaConScope(guardado: string, nombreScope: string): boolean {
-  const a = guardado.trim().toLowerCase()
-  const b = nombreScope.trim().toLowerCase()
+  const limpiar = (n: string) => n.trim().toLowerCase().replace(/^flatpak-/, "")
+  const a = limpiar(guardado)
+  const b = limpiar(nombreScope)
   if (!a || !b) return false
   if (a === b) return true
-  const colaA = a.split(".").pop() ?? a
-  const colaB = b.split(".").pop() ?? b
-  return colaA === colaB
+  return (!a.includes(".") && b.split(".").pop() === a) || (!b.includes(".") && a.split(".").pop() === b)
 }
 
 /**

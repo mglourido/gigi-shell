@@ -149,9 +149,13 @@ export function fijarPreferida(clave: string | null) {
  *  Devuelve los controles ya releídos del aparato, porque "sin error" no
  *  significa "aplicado" (ver `fijarControl` en `controles.ts`). */
 export async function restaurarControles(camara: Camara) {
-  const guardados = ajustesDe(camara.clave).controles
-  if (!Object.keys(guardados).length) return leerControles(camara.nodo)
-  await fijarControles(camara.nodo, guardados)
+  const presentes = await leerControles(camara.nodo)
+  // Solo los que el aparato sigue teniendo: ante UN nombre desconocido `v4l2-ctl` no escribe
+  // ninguno, y un kernel o un firmware nuevos pueden renombrar controles.
+  const validos = Object.entries(ajustesDe(camara.clave).controles)
+    .filter(([nombre]) => presentes.some((c) => c.nombre === nombre))
+  if (!validos.length) return presentes
+  await fijarControles(camara.nodo, Object.fromEntries(validos))
   return leerControles(camara.nodo)
 }
 

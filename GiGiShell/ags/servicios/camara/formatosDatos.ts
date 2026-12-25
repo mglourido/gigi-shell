@@ -19,7 +19,8 @@ export interface Formato {
   resoluciones: string[]
 }
 
-const RE_FORMATO = /^\s*\[\d+\]:\s*'(\w+)'\s*\((.*?)(?:,\s*compressed)?\)\s*$/
+// El FourCC son 4 caracteres que pueden incluir espacios (`'Y16 '`) y llevar `-BE` detrás.
+const RE_FORMATO = /^\s*\[\d+\]:\s*'([^']+?)\s*'\s*\((.*?)(?:,\s*compressed)?\)\s*$/
 const RE_TAMANO = /^\s*Size:\s*\w+\s+(\d+)x(\d+)\s*$/
 
 export function parsearFormatos(salida: string): Formato[] {

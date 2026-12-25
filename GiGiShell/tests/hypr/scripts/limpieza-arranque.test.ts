@@ -1,0 +1,54 @@
+// El script que borra sin nadie delante, ejecutado de verdad con un limpiador falso: qué acciones
+// llegan a pedirse y cuándo. Comparte JSON con ags/servicios/disco/{preferencias,registroLimpieza}.ts.
+import { after, test } from "node:test"
+import assert from "node:assert/strict"
+import { chmodSync, existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { consolaAislada } from "../../ags/servicios/energia/_falsos.ts"
+import { ACCIONES, ACCIONES_AUTOMATIZABLES } from "../../../ags/servicios/disco/catalogo.ts"
+
+const c = consolaAislada(["jq", "mkdir"])
+after(c.borrar)
+const registro = join(c.casa, "limpiador.log")
+c.escribir(".local/bin/gigishell-almacenamiento", `#!/bin/sh\necho "$*" >> '${registro}'\necho '[]'\n`)
+chmodSync(join(c.casa, ".local/bin/gigishell-almacenamiento"), 0o755)
+
+const estado = () => JSON.parse(readFileSync(join(c.casa, ".cache/gigishell/limpieza.json"), "utf8"))
+const pedidas = () => (existsSync(registro) ? readFileSync(registro, "utf8").trim().split("\n") : [])
+const config = (extra: object) => c.escribir("gigishell/almacenamiento.json", JSON.stringify({
+  auto: true, notificar: false,
+  acciones: Object.fromEntries(ACCIONES.map((a) => [a.id, true])), ...extra,
+}))
+const correr = (...args: string[]) => c.ejecutar("hypr/scripts/limpieza-arranque.sh", ...args)
+const saltar = c.faltan.length ? `faltan ${c.faltan.join(", ")}` : false
+
+test("sin configuración, rota o con auto apagado no se borra nada", { skip: saltar }, () => {
+  correr("--ahora")
+  c.escribir("gigishell/almacenamiento.json", "{ roto")
+  correr()
+  config({ auto: false })
+  correr()
+  assert.deepEqual(pedidas(), [])
+})
+
+test("aunque el JSON marque todo, el lote es exactamente el automatizable", { skip: saltar }, () => {
+  config({})
+  correr()
+  assert.equal(pedidas().length, 1)
+  const [verbo, ...lote] = pedidas()[0].split(" ")
+  assert.equal(verbo, "limpiar")
+  assert.deepEqual(lote.sort(), [...ACCIONES_AUTOMATIZABLES].sort())
+  assert.ok(estado().ultimaAuto > 0)
+  assert.equal(estado().ultima, estado().ultimaAuto)
+  assert.equal(estado().ultimaManual, 0)
+})
+
+test("dentro del intervalo no repite; «Ejecutar ahora» sí, y se anota como manual", { skip: saltar }, () => {
+  const auto = estado().ultimaAuto
+  correr()
+  assert.equal(pedidas().length, 1)
+  correr("--ahora")
+  assert.equal(pedidas().length, 2)
+  assert.equal(estado().ultimaAuto, auto)
+  assert.ok(estado().ultimaManual > 0)
+})

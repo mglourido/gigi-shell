@@ -94,6 +94,9 @@ function esDeCaptura(d: GUdev.Device): boolean {
   return true
 }
 
+// Numérico: como texto, `/dev/video10` iría antes que `/dev/video9`.
+const porNodo = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
+
 function enumerar(): Camara[] {
   if (!cliente) return []
   const vistas = new Map<string, Camara>()
@@ -105,7 +108,7 @@ function enumerar(): Camara[] {
     // se presenta UNA vez: el usuario no distingue dos "Logitech C920" en un
     // desplegable. Gana el de número menor, que es el principal por convenio.
     const previa = vistas.get(clave)
-    if (previa && previa.nodo <= nodo) continue
+    if (previa && porNodo(previa.nodo, nodo) <= 0) continue
     vistas.set(clave, {
       nodo,
       clave,
@@ -114,7 +117,7 @@ function enumerar(): Camara[] {
       sysfs: d.get_sysfs_path() ?? "",
     })
   }
-  return [...vistas.values()].sort((a, b) => a.nodo.localeCompare(b.nodo))
+  return [...vistas.values()].sort((a, b) => porNodo(a.nodo, b.nodo))
 }
 
 function refrescar() {
