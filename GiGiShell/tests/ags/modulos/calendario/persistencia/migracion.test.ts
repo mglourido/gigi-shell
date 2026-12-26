@@ -38,3 +38,12 @@ test("lo migrado se relee entero con el lector nuevo", () => {
   assert.deepEqual(releido.archivo, archivo)
   assert.equal(migrar({ no: "es una lista" }).migrados, 0)
 })
+
+test("la migración conserva id, título y color; solo rellena lo que falta", () => {
+  const [bien] = migrar([viejo({})]).archivo.eventos
+  assert.deepEqual([bien.id, bien.titulo, bien.color], ["v1", "Cita", "red"])
+  const [mal] = migrar([viejo({ id: "", title: "   ", color: "fucsia" })]).archivo.eventos
+  assert.match(mal.id, /^nuevo-/)
+  assert.equal(mal.titulo, "(sin título)")
+  assert.notEqual(mal.color, "fucsia")
+})

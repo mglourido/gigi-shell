@@ -13,6 +13,7 @@ const [sfMinutosSuspensionReal, minutos] = createState(0)
 const [sfSustituirReal, sustituir] = createState(false)
 const [mantenerDespiertoActivo, despierto] = createState(false)
 const registro: string[] = []
+const motivos: boolean[] = []
 let atasco: Promise<void> | null = null
 const efector = (nombre: string) => ({
   nombre,
@@ -43,7 +44,7 @@ simular({
   },
   ags: { createState },
   "ags/process": { execAsync },
-  "./powerState": { fijarMotivoSuspensionFalsa: () => {}, sfBloquear, sfMinutosSuspensionReal, sfSustituirReal },
+  "./powerState": { fijarMotivoSuspensionFalsa: (v: boolean) => { motivos.push(v) }, sfBloquear, sfMinutosSuspensionReal, sfSustituirReal },
   "./mantenerDespierto": { mantenerDespiertoActivo },
   "../pantalla/reinicioHypridle": { reiniciarHypridle: () => Promise.resolve() },
   "./suspensionFalsa/efectores": { EFECTORES: [efector("a"), efector("b")] },
@@ -140,6 +141,39 @@ test("sustituyendo a la suspensión real no hay plazo que acabe suspendiendo", a
   assert.equal(estado().substitute, true)
   assert.equal(estado().until, null)
   assert.ok(!ordenes().includes("systemctl suspend"))
+})
+
+test("entrar dos veces no aplica dos veces, y el resto del shell se entera al entrar y al salir", async () => {
+  bloquear(false)
+  motivos.length = 0
+  await sf.entrarSuspensionFalsa()
+  await sf.entrarSuspensionFalsa()
+  assert.deepEqual(registro, ["+a", "+b"])
+  assert.deepEqual(motivos, [true])
+  await sf.salirSuspensionFalsa()
+  await sf.salirSuspensionFalsa()
+  assert.deepEqual(registro, ["+a", "+b", "-b", "-a"])
+  assert.deepEqual(motivos, [true, false])
+  assert.equal(sf.plazoSuprimidoPorWakeUp.get(), false)
+})
+
+test("la cuenta atrás despierta en los cambios de minuto y al final cada segundo", async () => {
+  const esperas: number[] = []
+  const real = GLib.timeout_add_seconds
+  GLib.timeout_add_seconds = (p: number, s: number, fn: () => unknown) => (esperas.push(s), real(p, s, fn))
+  try {
+    bloquear(false); minutos(5)
+    await sf.entrarSuspensionFalsa()
+    for (const salto of [60, 150, 0]) { ahora += salto || 1; vencer(); await reposar() }
+    // 300 s: al minuto; 240 s: al minuto; 90 s y menos: cada segundo.
+    assert.deepEqual(esperas, [60, 60, 1, 1])
+    await sf.salirSuspensionFalsa()
+    esperas.length = 0; minutos(2)
+    await sf.entrarSuspensionFalsa()
+    assert.deepEqual(esperas, [30], "nunca más allá del tramo fino")
+  } finally {
+    GLib.timeout_add_seconds = real
+  }
 })
 
 // ── El contrato con idle-action.sh ────────────────────────────────────────────

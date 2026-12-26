@@ -86,3 +86,11 @@ test("reglas rotas no tumban el índice", () => {
   const rotas = [null, undefined, regla("sin-match", { match: undefined }), regla("valor", { match: { app: { op: "equals", value: 3 as any } } })]
   assert.deepEqual(evaluar([...rotas as NotifRule[], regla("sana")]).meta.matchedRules, ["sana"])
 })
+
+test("el aviso se puede casar por trozo o por expresión, no solo exacto", () => {
+  const reglas = [
+    regla("trozo", { match: { event: { op: "contains", value: "usb." } } }),
+    regla("patron", { match: { event: { op: "regex", value: "conectado$" } } }),
+  ]
+  assert.deepEqual(evaluar(reglas, { event: "usb.conectado" }).meta.matchedRules.sort(), ["patron", "trozo"])
+})

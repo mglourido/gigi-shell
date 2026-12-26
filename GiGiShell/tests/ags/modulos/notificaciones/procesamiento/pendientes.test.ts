@@ -59,3 +59,8 @@ test("«Abrir ubicación» solo con ruta absoluta, al final y una vez", () => {
   assert.equal(acciones.length, 2)
   assert.equal(accionesConUbicacion(acciones, "/tmp/x"), acciones)
 })
+
+test("al agotar el rango los ids vuelven al principio", () => {
+  const dos = { notificaciones: [{ titulo: "a", hora: 1 }, { titulo: "b", hora: 2 }] }
+  assert.deepEqual(leerPendientes(dos, ID_DIFERIDA_MAX - 1, 10).map((n) => n.id), [ID_DIFERIDA_MAX - 1, ID_DIFERIDA_MIN])
+})

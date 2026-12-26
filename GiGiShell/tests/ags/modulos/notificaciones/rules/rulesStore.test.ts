@@ -92,3 +92,9 @@ test("tocar un aviso del sistema cambia el índice sin reescribir las reglas", (
   assert.equal(evaluar("USB", { event: "usb.conectado", source: "system" }).suppress, true)
   assert.equal(entorno.guardados["notif-rules.json"], veces)
 })
+
+test("sustituir la primera regla de la lista no la duplica", () => {
+  almacen.upsertUserRule({ ...almacen.rulesFile.get().userRules[0], name: "Renombrada" })
+  assert.deepEqual(almacen.rulesFile.get().userRules.map((r) => [r.id, r.name]).slice(0, 1), [["user.ok", "Renombrada"]])
+  assert.equal(guardado().userRules.filter((r: any) => r.id === "user.ok").length, 1)
+})

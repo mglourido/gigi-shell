@@ -17,6 +17,8 @@ instalarDobles({
     userRules: [
       { id: "user.fuera", match: { app: { op: "equals", value: "Basura" } }, effects: { suppress: true } },
       { id: "user.oculta", match: { app: { op: "equals", value: "Callada" } }, effects: { dontShow: true } },
+      { id: "user.reescribe", match: { app: { op: "equals", value: "Plantilla" } },
+        effects: { rewrite: { appName: "Otra", summary: "Aviso: {summary}", body: "de {app}" } } },
       { id: "user.bateria", match: { app: { op: "equals", value: "Pila" } }, effects: { conditions: ["battery-resolved"] } },
     ],
   },
@@ -99,5 +101,25 @@ test("la condición retira su notificación y al borrarla deja de vigilar", () =
   ingest(entrante(50, "Pila", "baja")); g.__vigilando.get(50)()
   assert.deepEqual(titulos(), [])
   ingest(entrante(51, "Pila", "otra")); almacen.removeNotification(51)
+  assert.equal(g.__vigilando.size, 0)
+})
+
+test("la reescritura usa los campos originales en título, cuerpo y app", () => {
+  vaciar()
+  ingest(entrante(60, "Plantilla", "hola"))
+  assert.deepEqual(lista().map((n) => [n.appName, n.summary, n.body]), [["Otra", "Aviso: hola", "de Plantilla"]])
+})
+
+test("reemplazar la primera no duplica ni pierde las que van detrás", () => {
+  vaciar()
+  for (const id of [70, 71, 72]) ingest(entrante(id, "Editor"))
+  ingest(entrante(70, "Editor", "nueva", { idNuevo: false }))
+  assert.deepEqual(titulos(), ["nueva", "n71", "n72"])
+})
+
+test("lo que sale por el tope deja de vigilarse", () => {
+  vaciar()
+  ingest(entrante(80, "Pila", "vigilada"))
+  for (let id = 500; id < 700; id++) ingest(entrante(id, "Editor", `n${id}`))
   assert.equal(g.__vigilando.size, 0)
 })

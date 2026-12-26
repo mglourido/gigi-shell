@@ -7,6 +7,7 @@ const DIR = "/falso/config/gigishell"
 const disco = new Map<string, string>()
 const ingeridas: string[] = []
 let guardado: ((ok: boolean) => void) | null = null
+let guardarRevienta = false
 const [notifications] = createState<{ id: number }[]>([])
 
 simular({
@@ -27,7 +28,7 @@ simular({
       return { next_file: () => { const n = nombres.shift(); return n === undefined ? null : { get_name: () => n } }, close: () => {} }
     } }) },
   } },
-  "../store.ts": { notifications, guardarAlmacenYa: (fin: (ok: boolean) => void) => { guardado = fin } },
+  "../store.ts": { notifications, guardarAlmacenYa: (fin: (ok: boolean) => void) => { if (guardarRevienta) throw new Error("disco"); guardado = fin } },
   "./ingesta.ts": { ingest: (n: any) => { if (n.summary === "explota") throw new Error("x"); ingeridas.push(n.summary) } },
 })
 console.log = () => {}; console.error = () => {}
@@ -57,4 +58,16 @@ test("un fichero ilegible se aparta una sola vez y no vuelve a leerse", () => {
   assert.equal(disco.size, 1)
   assert.match(nombres()[0], /^notif-pendientes\.json\.procesando\.\d+\.corrupto$/)
   assert.equal(disco.values().next().value, "{a medias")
+})
+
+test("un vaciado que revienta no bloquea los siguientes", () => {
+  disco.clear(); ingeridas.length = 0
+  disco.set(`${DIR}/notif-pendientes.json`, fichero("tres"))
+  guardarRevienta = true
+  drenarPendientes()
+  assert.equal(disco.size, 1, "sin guardar no se borra")
+  guardarRevienta = false
+  drenarPendientes()
+  guardado!(true)
+  assert.equal(disco.size, 0)
 })

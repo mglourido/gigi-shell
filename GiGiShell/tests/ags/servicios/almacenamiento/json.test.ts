@@ -4,6 +4,7 @@ import { GLib, ficheros, relojes, simular, vencer } from "../energia/_falsos.ts"
 
 const modos: [string, number][] = []
 let falla = false
+let sinDirectorio = false
 simular({
   "gi://GLib": { default: {
     ...GLib, file_test: (r: string) => ficheros.has(r), get_user_config_dir: () => "/falso/config",
@@ -13,7 +14,7 @@ simular({
   } },
   "gi://Gio": { default: {
     FileCreateFlags: { REPLACE_DESTINATION: 1 },
-    File: { new_for_path: (r: string) => ({
+    File: { new_for_path: (r: string) => sinDirectorio ? (() => { throw new Error("sin permiso") })() : ({
       replace_contents_bytes_async: (b: any, _e: unknown, _bk: unknown, _f: unknown, _c: unknown, cb: (f: unknown, res: unknown) => void) =>
         cb({ replace_contents_finish: () => {
           if (falla) throw new Error("disco lleno")
@@ -53,4 +54,12 @@ test("el guardado programado agrupa la ráfaga y escribe lo último", () => {
   assert.equal(ficheros.has("/titulo.json"), false)
   vencer()
   assert.equal(ficheros.get("/titulo.json"), `{"texto":"hola"}`)
+})
+
+test("si ni siquiera se puede empezar a escribir, no se da por guardado", () => {
+  const avisos: boolean[] = []
+  sinDirectorio = true
+  j.saveJsonAsync("/y.json", {}, "t", undefined, (ok) => avisos.push(ok))
+  sinDirectorio = false
+  assert.deepEqual(avisos, [false])
 })

@@ -21,6 +21,8 @@ test("temporizador: sin duración no arranca, y cambiarla en marcha no mueve el 
   const corriendo = t.iniciarTemporizador(temporizadorInicial(60_000), 0)
   assert.equal(t.fijarDuracion(corriendo, 5000).venceEn, 60_000)
   assert.equal(t.restanteTemporizador(t.fijarDuracion(temporizadorInicial(), -10), 0), 0)
+  assert.equal(t.fijarDuracion(corriendo, 5000).duracionMs, 5000)
+  assert.equal(t.fijarDuracion(temporizadorInicial(), -10).duracionMs, 0)
 })
 
 test("cronómetro: suma tramos, ignora dobles clics y no resta si el reloj retrocede", () => {

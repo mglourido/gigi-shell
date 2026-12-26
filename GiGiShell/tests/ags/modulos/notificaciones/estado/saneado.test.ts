@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  mismaForma, perderiaAlgo, sanearHistorial, sanearMapaObjetos, sanearNotificaciones,
+  mismaForma, perderiaAlgo, sanearHistorial, sanearMapaObjetos, sanearNotificaciones, sanearOverrides,
 } from "../../../../../ags/modulos/notificaciones/estado/saneado.ts"
 
 test("un JSON válido con otra forma cuenta como ilegible", () => {
@@ -46,4 +46,13 @@ test("perderiaAlgo: solo cuenta lo escrito que el guardado tiraría o cambiaría
     [{ a: { b: "x" } }, { a: "x" }],
     [["a", "a"], ["a"]],
   ]) assert.equal(perderiaAlgo(leido, limpio), true, JSON.stringify(leido))
+})
+
+test("lo válido se conserva al releer: adjunto, efectos en la meta y overrides del usuario", () => {
+  const [n] = sanearNotificaciones([{ id: 1, archivo: "/tmp/adjunto-inventado.png", meta: { muteAudio: true } }], 1) as any[]
+  assert.equal(n.archivo, "/tmp/adjunto-inventado.png")
+  assert.deepEqual([n.meta.muteAudio, n.meta.noHistory, n.meta.dontShow], [true, false, false])
+  const override = { name: "Mío", enabled: false, stopOnMatch: true, priority: 7 }
+  assert.deepEqual(sanearOverrides({ r: { ...override, id: "otra", source: "user" } }), { r: override })
+  assert.deepEqual(sanearOverrides({ r: { name: 3, priority: Number.NaN, enabled: "no" } }), { r: {} })
 })

@@ -34,12 +34,16 @@ test("registra, guarda y repetir la misma no crea otra entrada", () => {
 
 test("limpiar quita lo que ya cubre una regla", () => {
   conRegla = new Set(["Chat"])
+  const antes = guardados
   h.cleanHistory()
+  assert.equal(guardados, antes + 1, "lo quitado también se quita del disco")
   assert.deepEqual(h.historyEntries.get().map((e) => e.app), ["Correo"])
 })
 
-test("vaciar un historial vacío no escribe", () => {
+test("vaciar escribe, y vaciar un historial vacío no", () => {
+  const conEntradas = guardados
   h.clearHistory()
+  assert.equal(guardados, conEntradas + 1)
   const antes = guardados
   h.clearHistory()
   assert.deepEqual([h.historyEntries.get(), guardados], [[], antes])

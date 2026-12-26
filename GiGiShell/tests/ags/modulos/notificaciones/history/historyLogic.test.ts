@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  collapseDuplicates, upsertEntry, type HistoryEntry,
+  collapseDuplicates, trimByRecency, upsertEntry, type HistoryEntry,
 } from "../../../../../ags/modulos/notificaciones/history/historyLogic.ts"
 
 const entrada = (dedupKey: string, extra: Record<string, unknown> = {}) =>
@@ -31,4 +31,16 @@ test("fundir duplicados suma y se queda con el texto más reciente", () => {
     { ...base, dedupKey: "k", count: 1, firstSeen: 1, lastSeen: 9, sampleBody: "nuevo" },
   ])
   assert.deepEqual([a.count, a.firstSeen, a.lastSeen, a.sampleBody], [3, 1, 9, "nuevo"])
+})
+
+test("repetir la que ya está arriba la cuenta, no la duplica", () => {
+  let lista = upsertEntry([], entrada("a"), 1, 3)
+  lista = upsertEntry(lista, entrada("a"), 2, 3)
+  assert.deepEqual(lista.map((e) => [e.dedupKey, e.count]), [["a", 2]])
+})
+
+test("recortar un fichero desordenado se queda con las más recientes", () => {
+  const lista = [3, 9, 1, 7].map((n) => ({ ...upsertEntry([], entrada(`k${n}`), n, 9)[0] }))
+  assert.deepEqual(trimByRecency(lista, 2).map((e) => e.lastSeen), [9, 7])
+  assert.equal(trimByRecency(lista, 4), lista)
 })

@@ -108,3 +108,44 @@ test("una ráfaga limpia la pila, pero no se lleva las críticas", () => {
   assert.deepEqual(visto().sort(), ["60:crítica", "63:alarma en cola"])
   agotar()
 })
+
+test("una crítica sin sitio desaloja a una normal, sin que se cuele la que esperaba", () => {
+  for (let id = 70; id <= 73; id++) pila.agregarPopup(aviso(id))
+  pila.agregarPopup(aviso(74, "urgente", { urgency: 2 }))
+  assert.equal(enPantalla.length, 3)
+  assert.equal(visto().filter((t) => t === "74:urgente").length, 1)
+  assert.ok(!visto().includes("73:n73"))
+  agotar()
+})
+
+test("lo que envejece en la cola no sale, aunque sea lo primero de ella", () => {
+  for (let id = 80; id <= 82; id++) pila.agregarPopup(aviso(id))
+  pila.agregarPopup(aviso(83, "viejo", { timestamp: Date.now() - 31_000 }))
+  vencer()
+  assert.deepEqual(visto(), [])
+  agotar()
+})
+
+test("la conversación que aún espera se sustituye y suma", () => {
+  for (let id = 90; id <= 92; id++) pila.agregarPopup(aviso(id))
+  pila.agregarPopup(aviso(93, "Luis", { appName: "Charla", body: "uno" }))
+  pila.agregarPopup(aviso(94, "Luis", { appName: "Charla", body: "dos" }))
+  pila.agregarPopup(aviso(95, "Luis", { appName: "Charla", body: "tres" }))
+  vencer()
+  assert.deepEqual(visto(), ["95:Luis×3"])
+  agotar()
+})
+
+test("al silenciarse se va lo que ya no pasa, en pantalla y en cola", () => {
+  for (let id = 100; id <= 104; id++) pila.agregarPopup(aviso(id))
+  pila.expirarPopupsNoPermitidos((n) => n.id !== 101 && n.id !== 103)
+  assert.deepEqual(visto(), ["100:n100", "102:n102", "104:n104"])
+  agotar()
+})
+
+test("sustituir una tarjeta no deja que la de la cola se cuele en su hueco", () => {
+  for (let id = 110; id <= 113; id++) pila.agregarPopup(aviso(id))
+  pila.agregarPopup(aviso(111, "editada"))
+  assert.deepEqual(visto(), ["110:n110", "111:editada", "112:n112"])
+  agotar()
+})

@@ -12,6 +12,8 @@ test("la regla creada desde una entrada casa con esa notificación y no con otra
   assert.equal(matchInput(r.match, n("Chat", raro, "otra cosa")), false)
   assert.equal(matchInput(r.match, n("Chat 2", raro, "línea 1\nlínea 2")), false)
   assert.deepEqual(r.effects, {})
+  assert.deepEqual([r.id, r.enabled, r.source], ["user.1", true, "user"])
+  assert.deepEqual([blankRule("user.2").enabled, blankRule("user.2").source], [true, "user"])
 })
 
 test("sin cuerpo no lo exige, y el nombre se acorta", () => {

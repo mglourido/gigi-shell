@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   acotarDuracionPopup, anulaEvento, calcularDuracionPopup, claveAgrupacion, esObsoletaEnCola,
-  insertarPorPrioridad, resolverAccionesPopup,
+  insertarPorPrioridad, resolverAccionesPopup, sonIdenticas, crearResumenRafaga,
 } from "../../../../../ags/modulos/notificaciones/popup/logica.ts"
 
 const aviso = (extra: Record<string, unknown> = {}) => ({
@@ -49,4 +49,23 @@ test("un aviso del sistema anula al suyo y comparte tarjeta por id, no por títu
   assert.equal(claveAgrupacion(aviso(), false), null)
   assert.equal(claveAgrupacion(aviso(), true), "conversacion:Editor|Hola")
   assert.equal(claveAgrupacion(aviso({ summary: "" }), true), null)
+})
+
+test("idénticas solo si coinciden app, título y cuerpo", () => {
+  const a = aviso({ body: "x" })
+  assert.equal(sonIdenticas(a, aviso({ id: 2, body: "x" })), true)
+  for (const distinto of [{ appName: "Otra" }, { summary: "Adiós" }, { body: "y" }]) {
+    assert.equal(sonIdenticas(a, aviso({ body: "x", ...distinto })), false, JSON.stringify(distinto))
+  }
+})
+
+test("dos avisos del sistema sin relación no se anulan", () => {
+  assert.equal(anulaEvento(aviso({ event: "bateria.cargando" }), aviso({ event: "usb.conectado" })), false)
+})
+
+test("el resumen de ráfaga es pasajero, mudo y no entra en el historial", () => {
+  const r = crearResumenRafaga(9, 30)
+  assert.deepEqual([r.id, r.read, r.meta.lifetime, r.meta.noHistory, r.meta.muteAudio, r.meta.dontShow],
+    [9, false, "timed", true, true, false])
+  assert.match(r.body, /30/)
 })

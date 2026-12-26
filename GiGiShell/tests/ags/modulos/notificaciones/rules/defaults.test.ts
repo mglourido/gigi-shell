@@ -42,3 +42,9 @@ test("una regla del usuario puede sacar del estilo Dunst a un aviso del sistema"
   }
   assert.equal(evaluar({ appName: "USB", source: "system" }, [propia]).meta.style, "default")
 })
+
+test("las predefinidas vienen encendidas; reinicio y batería se limpian al reiniciar", () => {
+  assert.deepEqual(BUILTIN_RULES.filter((r) => !r.enabled || r.source !== "builtin"), [])
+  assert.equal(evaluar({ summary: "Reboot required" }).meta.clearOnBoot, true)
+  assert.equal(evaluar({ appName: "Batería", summary: "Cargada" }).meta.clearOnBoot, true)
+})

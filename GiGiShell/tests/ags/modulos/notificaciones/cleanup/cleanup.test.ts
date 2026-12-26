@@ -72,3 +72,13 @@ test("en ahorro se para y al volver barre lo vencido", () => {
   assert.deepEqual(ids(), [6])
   unico()
 })
+
+test("una caducidad más cercana que la armada adelanta el temporizador", () => {
+  setNotifications([aviso(7, { lifetime: "timed", expiresAt: ahora + 90_000 })])
+  assert.equal(unico().ms, 90_000)
+  setNotifications([...notifications.get(), aviso(8, { lifetime: "timed", expiresAt: ahora + 1000 })])
+  assert.equal(unico().ms, 1000)
+  disparar()
+  assert.deepEqual(ids(), [7])
+  assert.equal(unico().ms, 89_000)
+})

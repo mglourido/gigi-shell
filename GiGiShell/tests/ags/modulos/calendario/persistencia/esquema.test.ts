@@ -30,6 +30,8 @@ test("una hora rota degrada a día completo en vez de perder el evento", () => {
   const [e] = leer(evento({ inicio: { fecha: "2026-03-10", hora: "9h" } })).archivo.eventos
   assert.equal(e.todoElDia, true)
   assert.equal(e.inicio.fecha, "2026-03-10")
+  const [f] = leer(evento({ fin: { fecha: "2026-03-10", hora: "25:99" } })).archivo.eventos
+  assert.deepEqual([f.todoElDia, f.fin.fecha, f.fin.hora], [true, "2026-03-10", undefined])
 })
 
 test("contenido que no es un calendario, o de otra versión, se señala sin lanzar", () => {

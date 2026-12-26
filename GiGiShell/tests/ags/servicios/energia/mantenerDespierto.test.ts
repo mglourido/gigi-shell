@@ -57,7 +57,7 @@ test("activar sin plazo y con plazo escribe el contrato del script", () => {
   assert.deepEqual(estado(), { active: true, until: 2800, screen: false, pid: 77 })
   assert.equal(m.tiempoRestanteMantenerDespierto.get(), 1800)
   m.fijarMantenerPantallaActiva(true)
-  assert.equal(estado().screen, true)
+  assert.deepEqual([estado().screen, estado().active], [true, true])
   m.fijarMinutosMantenerDespierto("abc")
   assert.deepEqual([estado().until, m.tiempoRestanteMantenerDespierto.get(), relojes.size], [null, null, 0])
 })

@@ -37,6 +37,7 @@ const avisar = (epoch: number | string, evento = 0) => { ficheros.set(SENAL, `${
 beforeEach(() => { entradas = 0; ahora += 100; ponerWake(false); ponerAlVencer(false); ponerSustituir(false); ponerActiva(false) })
 
 test("un aviso heredado no suspende al arrancar", () => {
+  ahora = 5000 // el residuo aún está dentro de la validez: solo lo frena haberlo adoptado
   ponerSustituir(true)
   cambiar(0)
   assert.deepEqual([entradas, monitores], [0, 1])
@@ -65,8 +66,11 @@ test("ni repetidos, ni caducados, ni basura, ni borrados, ni estando ya dentro",
   cambiar(1) // la misma escritura, segundo evento
   avisar(ahora - 31)
   avisar("no-es-un-numero")
+  avisar("Infinity") // ni entra ni deja sordos los avisos siguientes
+  assert.equal(entradas, 1)
+  avisar(ahora + 1)
   avisar(ahora + 5, 2)
   ficheros.delete(SENAL); cambiar(0)
   ponerActiva(true); avisar(ahora + 6)
-  assert.equal(entradas, 1)
+  assert.equal(entradas, 2)
 })

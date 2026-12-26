@@ -59,3 +59,9 @@ test("quitar todos los efectos de fábrica se guarda; restaurar los devuelve", (
   sistema.restaurarEvento("disco.lleno")
   assert.deepEqual(sistema.efectosEvento("disco.lleno"), { color: "#f38ba8" })
 })
+
+test("las listas con contenido se guardan y las vacías no", () => {
+  sistema.fijarEfectosEvento("disco.lleno", { conditions: ["superseded"], suppress: false })
+  assert.deepEqual(guardado()["disco.lleno"], { conditions: ["superseded"] })
+  sistema.restaurarEvento("disco.lleno")
+})

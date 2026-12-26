@@ -27,7 +27,7 @@ simular({
       alarmas: [
         null, "basura", { id: "", hora: "07:00" }, { id: "mala", hora: "7:00", tipo: "semanal" },
         { id: "sinfecha", hora: "07:00", tipo: "puntual" },
-        { id: "vieja", hora: "07:00", tipo: "puntual", fecha: "2026-12-01" },
+        { id: "vieja", hora: "07:00", tipo: "puntual", fecha: "2026-12-01", sonido: "/falso/viejo.ogg" },
         { id: "diaria", hora: "07:00", tipo: "semanal", dias: [6, 0, 0, 9, "1", 1, 2, 3, 4, 5], sonido: "" },
       ],
     }),
@@ -43,6 +43,7 @@ test("carga: descarta lo ilegible, sanea los días y apaga la puntual vencida", 
   assert.equal(alarma("vieja").activa, false)
   assert.deepEqual((alarma("diaria") as { dias: number[] }).dias, [0, 1, 2, 3, 4, 5, 6])
   assert.equal(alarma("diaria").sonido, undefined)
+  assert.equal(alarma("vieja").sonido, "/falso/viejo.ogg")
 })
 
 test("cada alarma suena una vez en su minuto; la puntual se apaga y la suspensión no la dispara tarde", () => {
@@ -110,4 +111,13 @@ test("una ruta viaja como sound-file y un nombre de tema como sound-name", () =>
   tic("2027-01-06 05:01")
   const pistas = ejecutados.splice(0).map((argv) => argv.find((a) => a.includes(":sound-")))
   assert.deepEqual(pistas, ["string:sound-file:/falso/aviso.ogg", "string:sound-name:alarm-clock-elapsed"])
+})
+
+test("borrar una alarma quita esa y solo esa", () => {
+  const ids = () => estado.alarmas.get().map((a) => a.id)
+  assert.deepEqual(ids(), ["ruta", "tema"])
+  estado.eliminarAlarma("ruta")
+  assert.deepEqual(ids(), ["tema"])
+  estado.eliminarAlarma("no-existe")
+  assert.deepEqual(ids(), ["tema"])
 })

@@ -48,3 +48,13 @@ test("un sonido de tema incluido en el repo se reproduce como archivo", () => {
   while (relojes.size) vencer()
   assert.deepEqual(ejecutados, [comando(candidato)])
 })
+
+test("en la misma ráfaga la alarma gana incluso a una crítica", () => {
+  while (relojes.size) vencer()
+  ejecutados.length = 0
+  m.reproducirSonidoNotificacion({ soundFile: "/c.ogg", origen: "app", urgencia: 2 } as any)
+  m.reproducirSonidoNotificacion({ soundFile: "/alarma.ogg", origen: "alarm", urgencia: 1 } as any)
+  m.reproducirSonidoNotificacion({ soundFile: "/d.ogg", origen: "app", urgencia: 2 } as any)
+  while (relojes.size) vencer()
+  assert.deepEqual(ejecutados.at(-1), comando("/alarma.ogg"))
+})

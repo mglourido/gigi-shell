@@ -22,3 +22,8 @@ test("una expresión inválida da null, también al repetirla desde la caché", 
   assert.equal(regexSegura("abc", true)!.flags, "i")
   assert.equal(regexSegura("abc", false)!.flags, "")
 })
+
+test("lo que va entre corchetes no cuenta, aunque lleve corchetes o paréntesis", () => {
+  for (const patron of ["([+])+", "([^]+])+", "([\\]+])+", "([^)*])+"]) assert.equal(esRegexPeligrosa(patron), false, patron)
+  for (const patron of ["([a])(b+)+", "([\\]]a+)+", "(((ab)+)c)+"]) assert.equal(esRegexPeligrosa(patron), true, patron)
+})

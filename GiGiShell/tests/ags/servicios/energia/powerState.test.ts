@@ -194,3 +194,45 @@ test("el modo gaming excluye al ahorro y el forzado no vuelve al salir", async (
   nivel(5)
   assert.equal(m.powerSaveActive.get(), true)
 })
+
+test("cada setter, por sí solo, deja su valor en disco", async () => {
+  // Uno a uno y en una instancia limpia: el guardado de otro setter taparía al que no guardara.
+  const casos: [string, unknown, string][] = [
+    ["setPowerSaveThreshold", "thresholdPct", 33], ["setForcePowerSave", "forcePowerSave", true],
+    ["setSuspendNotifFilters", "suspendNotifFilters", true], ["setPauseWsPreviewInPowerSave", "pauseWsPreview", false],
+    ["setHideSpotifyBarInPowerSave", "hideSpotifyBar", false],
+    ["setFreezeBackgroundInPowerSave", "freezeBackground", false],
+    ["setFallbackWaveInPowerSave", "fallbackWave", false], ["setHideMascotaInPowerSave", "hideMascota", false],
+    ["setOpaquePanelsInPowerSave", "opaquePanels", true], ["setOpaqueWindowsInPowerSave", "opaqueWindows", true],
+    ["setReduceBrightnessInPowerSave", "reduceBrightness", true],
+    ["setPowerSaveBrightnessMode", "brightnessMode", "relativo"], ["setPowerSaveBrightnessPct", "brightnessPct", 55],
+    ["setPowerSaveBrightnessDropPct", "brightnessDropPct", 12], ["setReduceRefreshInPowerSave", "reduceRefresh", true],
+    ["setPowerSaveRefreshHz", "refreshHz", 90], ["setTlpAutoInPowerSave", "tlpAuto", true],
+    ["setTlpSavInPowerSave", "tlpSav", false], ["setIdleOverrideInPowerSave", "idleOverride", true],
+    ["setIdleDpmsAhorro", "idleDpms", { min: 7, on: false }], ["setIdleLockAhorro", "idleLock", { min: 8, on: true }],
+    ["setIdleSuspendAhorro", "idleSuspend", { min: 9, on: false }], ["setSfBloquear", "sfLock", false],
+    ["setSfNoMolestar", "sfDnd", false], ["setSfSilenciarNotificaciones", "sfMuteNotis", false],
+    ["setSfSilenciarReloj", "sfMuteReloj", true], ["setSfApagarLeds", "sfLeds", false],
+    ["setSfPerfilTlp", "sfTlp", "ahorro"], ["setSfPerfilEnergia", "sfPpd", "balanced"],
+    ["setSfMinutosSuspensionReal", "sfSuspendMin", 45], ["setSfSustituirReal", "sfSustituirReal", true],
+    ["setSfApagarBluetooth", "sfBluetooth", true], ["setSfSilenciarAudio", "sfMuteAudio", true],
+    ["setSfAppsCongeladas", "sfFreezeApps", ["app-uno"]],
+  ].map(([setter, clave, valor]) => [setter as string, valor, clave as string])
+  for (const [setter, valor, clave] of casos) {
+    const m = await cargar()
+    m[setter](valor)
+    vencer()
+    assert.deepEqual(disco(), { ...FABRICA, [clave]: valor }, setter)
+  }
+  const ajustables = Object.keys(await cargar()).filter((k) => /^set[A-Z]/.test(k))
+  assert.deepEqual(ajustables.sort(), casos.map((c) => c[0]).sort(), "un setter nuevo necesita su caso")
+})
+
+test("los minutos hasta la suspensión real no admiten negativos", async () => {
+  const m = await cargar()
+  for (const [v, queda] of [[-5, 0], [0.4, 0], [2.6, 3]]) {
+    m.setSfMinutosSuspensionReal(v)
+    vencer()
+    assert.equal(disco().sfSuspendMin, queda, String(v))
+  }
+})

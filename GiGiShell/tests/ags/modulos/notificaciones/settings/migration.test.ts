@@ -20,6 +20,7 @@ const almacen = await import("../../../../../ags/modulos/notificaciones/rules/ru
 test("cada app silenciada pasa a una regla que el almacén acepta sin perder nada", () => {
   const reglas = migrateAppSettingsToRules((globalThis as any).__ajustes)
   assert.deepEqual(reglas.map((r) => r.match.app!.value), ["Chat", "Juego.exe (x64)"])
+  assert.deepEqual(reglas.map((r) => [r.enabled, r.source, r.effects.suppress]), Array(2).fill([true, "user", true]))
   const descartes: string[] = []
   assert.deepEqual(sanearReglasUsuario(reglas, descartes), reglas)
   assert.deepEqual(descartes, [])
