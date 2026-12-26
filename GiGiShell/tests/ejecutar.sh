@@ -27,6 +27,7 @@ bien=0 mal=0 omitidos=0
 trap 'exit 130' INT
 probar() {   # $1 nombre; el resto, la orden
   local salida codigo=0 plazo="${PLAZO_TEST:-300}"
+  case "$1" in *-real.test.py|*-reales.test.py) plazo="${PLAZO_TEST:-900}" ;; esac   # un escritorio entero en la jaula
   [[ "$1" != *'(Rust)' ]] || plazo="${PLAZO_TEST:-1200}"   # incluye compilar
   salida="$(timeout -k 5 "$plazo" "${@:2}" 2>&1 </dev/null)" || codigo=$?
   if (( codigo == 0 )); then

@@ -308,6 +308,58 @@ class Temas(Caso):
         self.hasta(lambda: self.cfg()["grupos"] == [], lambda: str(self.cfg()["grupos"]))
 
 
+    def horas(self):
+        return [t["start"] for t in self.grupo()["tramos"]]
+
+    def test_grupo_plantillas_y_quitar_un_tramo(self):
+        self.crear_grupo()
+        w.pulsar("Día, tarde y noche")
+        self.hasta(lambda: len(self.grupo()["tramos"]) == 3, lambda: str(self.grupo()))
+        antes = self.horas()
+        w.pulsar("", medida=(26, 26), cual=1)
+        self.hasta(lambda: self.horas() == [antes[0], antes[2]], lambda: str(self.horas()))
+
+    def test_grupo_como_mis_franjas(self):
+        self.crear_grupo()
+        w.pulsar("Como mis franjas")
+        esperadas = [f["start"] for f in FRANJAS]
+        self.hasta(lambda: self.horas() == esperadas, lambda: str(self.horas()))
+
+    def test_ficha_de_una_imagen_del_grupo(self):
+        self.crear_grupo()
+        w.pulsar("", medida=(170, 52))
+        self.assertTrue(w.hay("Énfasis"), w.textos())
+        self.assertNotIn("Aplicar ahora", w.textos(), "dentro de un grupo no se aplica una imagen suelta")
+        w.pulsar("", medida=(28, 16))
+        self.hasta(lambda: self.ajuste_del_fondo().get("sinEnfasis") is True, lambda: str(self.cfg()["fondos"]))
+        w.pulsar("", medida=(28, 28))
+        self.assertTrue(w.hay("+ Añadir tramo"), f"no vuelve al grupo: {w.textos()}")
+
+    def test_ficha_sin_franjas_lleva_a_configurarlas(self):
+        config = self.cfg()
+        config["franjas"] = []
+        self.config.write_text(json.dumps(config))
+        time.sleep(1)
+        self.ficha()
+        w.pulsar("Configurar franjas")
+        self.assertTrue(w.hay("Crear día, tarde y noche"), w.textos())
+
+    def test_ficha_volver_a_los_colores_calculados(self):
+        self.ficha()
+        # Se apaga el énfasis solo para que el fondo quede escrito con su ruta.
+        w.pulsar("", medida=(28, 16))
+        self.hasta(lambda: self.cfg()["fondos"], "no se escribe el fondo")
+        config = self.cfg()
+        ruta = next(iter(config["fondos"]))
+        config["fondos"][ruta] = {"acentos": ["#ff0000", None, None]}
+        self.config.write_text(json.dumps(config))
+        time.sleep(1)
+        w.pulsar("", medida=(28, 28))
+        w.pulsar("", medida=TARJETA, cual=0)
+        w.pulsar("Volver a los calculados")
+        self.hasta(lambda: "acentos" not in self.ajuste_del_fondo(), lambda: str(self.cfg()["fondos"]))
+
+
 def json_valores(o):
     """Todos los números que haya, a cualquier profundidad."""
     if isinstance(o, dict):
