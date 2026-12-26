@@ -12,6 +12,8 @@ Unfortunately, I have a bit of an obsession with micro-optimizations. Whenever I
 
 Unfortunately, I'm pretty good at English these days, so I prefer to do the project in Spanish, because it's too big to have to fight with the meanings all the time.
 
+Another interesting fact: on my Omen 16, Windows 11 consumes 15W while idling (plus the screen...), whereas my setup—running CachyOS (as noted in the readme)—consumes about 6W. This is incredible to me, because back in August, when I sent the laptop in for repairs, it was drawing over 15W at idle. On Windows, the battery would last 3 hours at most, and even before that, it only managed 4 hours; now, it lasts between 8 and 11 hours, depending on what I’m doing. It’s a reminder that good hardware is nothing without good software. So, keep this in mind: when you buy a new phone that claims to have three times the battery capacity of a high-end Samsung, look at its energy efficiency—and then ask yourself why it gets so hot! ;)
+
 The shell is as efficient as it can be. The desktop is active almost 100% of the time the device is powered on. A CPU process that
 runs the desktop is essentially a waiting process for your applications, and this is especially noticeable during code
 compilations and in games. Because of this, the shell suffers any micro‑optimisation that is applied, which is why part of it is
