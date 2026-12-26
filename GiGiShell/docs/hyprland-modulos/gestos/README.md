@@ -67,7 +67,10 @@ realimentación, «no me hace caso» y «no me ve» son indistinguibles) y cambi
 
 - **Con el modo encendido no hay videollamada**: una UVC no admite dos capturas. Si la cámara ya está
   ocupada al arrancar, el demonio no insiste: dice quién la tiene y sale. **El killswitch manda**: con la
-  cámara bloqueada se niega a arrancar con el motivo escrito, en vez de un EACCES genérico.
+  cámara bloqueada se niega a arrancar con el motivo escrito, en vez de un EACCES genérico. **Y si se bloquea
+  con el modo encendido, se apaga**: el `chmod 000` no corta el descriptor abierto, así que el demonio mira los
+  bits de modo del nodo cada segundo (cubre el bloqueo desde un TTY) y, además, bloquear desde la interfaz
+  lanza `gestos.sh off` (`servicios/camara/bloqueo.ts`). Desbloquear no lo vuelve a encender.
 
 ## Instalación
 

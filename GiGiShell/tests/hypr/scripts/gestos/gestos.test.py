@@ -307,7 +307,11 @@ class Arranque(Base):
         self.parchear(sys, "argv", ["gestos.py"])
         Path(gestos.RUTA_MODELO).write_text("modelo")
         self.parchear(gestos, "camara_bloqueada", lambda: False)
-        self.parchear(gestos, "nodos_captura", lambda: ["/dev/video0"])
+        # Un nodo de pega: nunca los permisos de la cámara real de quien pasa los tests.
+        self.nodo = self.d / "video0"
+        self.nodo.touch()
+        self.nodo.chmod(0o660)
+        self.parchear(gestos, "nodos_captura", lambda: [str(self.nodo)])
         self.parchear(gestos, "nombre_camara", lambda _n: "Cámara de pega")
         self.parchear(gestos, "quien_usa", lambda _n: [])
         self.parchear(gestos.os, "access", lambda *_: True)
@@ -387,6 +391,29 @@ class Arranque(Base):
                 raise RuntimeError("fallo del modelo")
 
         self.assertEqual(self.correr(al_detectar), 1)
+    def test_bloquear_la_camara_en_marcha_lo_apaga(self):
+        def al_detectar(_cv2, n):
+            if n == 2:
+                self.nodo.chmod(0)   # lo que hace `gigishell-camara block` con la cámara abierta
+            elif n == 150:           # sin la vigilancia no saldría nunca: que falle, no que cuelgue
+                os.kill(os.getpid(), signal.SIGTERM)
+
+        inicio = time.monotonic()
+        self.assertEqual(self.correr(al_detectar), 0)
+        self.assertLess(time.monotonic() - inicio, 3, "tarda demasiado en enterarse")
+        self.assertEqual([a[0] for a in self.avisos], ["gestos.detenido"])
+        self.assertIn("bloquead", self.estado()["motivo"], "Ajustes tiene que poder decir por qué")
+
+    def test_un_nodo_que_desaparece_es_camara_perdida_y_no_bloqueo(self):
+        def al_detectar(cv2, n):
+            if n == 2:
+                self.nodo.unlink()
+                cv2.lee = False
+
+        self.assertEqual(self.correr(al_detectar), 1)
+        self.assertEqual([a[0] for a in self.avisos], ["gestos.detenido"])
+        self.assertIn("perdió", self.avisos[0][2])
+
         self.assertEqual([a[0] for a in self.avisos], ["gestos.detenido"])
 
 

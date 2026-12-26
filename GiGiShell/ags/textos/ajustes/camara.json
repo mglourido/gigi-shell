@@ -36,7 +36,7 @@
   "bloqueo": {
     "titulo": "Cámara bloqueada",
     "descripcion": "Impide que cualquier aplicación abra la cámara. El bloqueo lo aplica udev sobre los nodos /dev/video*, así que sobrevive a desenchufar la webcam y a reiniciar.",
-    "limitacion": "Impide ABRIR la cámara; no corta una captura ya en marcha. Una aplicación que la tuviera abierta al bloquear seguirá viéndola hasta que la cierre.",
+    "limitacion": "Impide ABRIR la cámara; no corta una captura ya en marcha. Una aplicación que la tuviera abierta al bloquear seguirá viéndola hasta que la cierre. El modo gestos sí se apaga.",
     "enUso": "Ahora mismo hay una aplicación con la cámara abierta: seguirá viéndola hasta que la cierre.",
     "grupo": "Privacidad"
   },

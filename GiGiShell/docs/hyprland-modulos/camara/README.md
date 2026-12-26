@@ -98,7 +98,8 @@ desde un TTY con un `rm` si la UI no arranca.
   Repone `0660 root:video` en los nodos vivos.
 - **Lo que no hace**: impide **abrir**, no corta un descriptor ya abierto (cortarlo exigiría matar procesos o
   descargar `uvcvideo`). `block` avisa por stderr si alguien la tiene abierta y las dos vistas lo dicen: un
-  «bloqueada» con el piloto encendido sería mentira.
+  «bloqueada» con el piloto encendido sería mentira. La excepción es el modo gestos, que es nuestro y sí se
+  apaga (ver [`gestos/`](../gestos/README.md)).
 - **Efecto lateral**: bloqueada, `v4l2-ctl` falla por permisos y la lista de controles sale vacía. Las vistas
   lo distinguen de «no expone controles» y relanzan la lectura al desbloquear.
 - **`bin/preflight.sh` comprueba el par regla + helper** y lo marca ERROR con las dos salidas: una instalación

@@ -29,7 +29,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     que sostiene todo es el número de la regla udev que instala —`71-`, entre el `70-uaccess` que
     etiqueta y el `73-seat-late` que concede la ACL—: en `99-` no bloquearía nada y no daría ningún
     error. Bloquear impide ABRIR la cámara, no corta una captura en marcha, y las dos vistas lo
-    dicen. Ojo al efecto lateral: bloqueada, `v4l2-ctl` falla por permisos y la lista de controles
+    dicen. El modo gestos sí se apaga: desde aquí (`fijarBloqueo`) y por el propio demonio, que vigila los permisos
+    del nodo. Ojo al efecto lateral: bloqueada, `v4l2-ctl` falla por permisos y la lista de controles
     sale vacía — hay que distinguir eso de «no expone controles» y releer al desbloquear.
 
 **`v4l2-ctl --set-ctrl` es todo o nada ante un nombre desconocido:** un solo control que el aparato ya no publique (otro kernel o firmware) deja sin escribir todos los demás. Antes de restaurar se filtra por lo que publica.

@@ -25,6 +25,7 @@
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
+import { fijarGestos } from "../gestos/control.ts"
 
 const HELPER = "/usr/local/bin/gigishell-camara"
 
@@ -58,10 +59,17 @@ export async function refrescarBloqueo() {
 
 /** Bloquea o desbloquea. Devuelve el estado real leído DESPUÉS de la orden, que no tiene por qué
  *  ser el pedido: si `udevadm` falla, el helper avisa y el interruptor debe volverse atrás en vez
- *  de quedarse mintiendo. */
+ *  de quedarse mintiendo.
+ *
+ *  Bloquear apaga además el modo gestos: el bloqueo no corta la cámara que ya tenga abierta. Va
+ *  en paralelo para que ninguna de las dos órdenes dependa de la otra (el demonio lo vigila también
+ *  por su cuenta, por si el bloqueo llega desde fuera del shell). */
 export async function fijarBloqueo(bloquear: boolean): Promise<boolean> {
   if (!hayHelper()) return camaraBloqueada.get()
   setBloqueoOcupado(true)
+  const apagado = bloquear
+    ? fijarGestos(false).catch((e) => console.error("[camara] apagar gestos:", e))
+    : null
   try {
     await execAsync(["sudo", "-n", HELPER, bloquear ? "block" : "unblock"])
   } catch (e) {
@@ -70,6 +78,7 @@ export async function fijarBloqueo(bloquear: boolean): Promise<boolean> {
     // interruptor a medias para siempre.
     console.error("[camara] bloqueo:", e)
   }
+  await apagado
   await refrescarBloqueo()
   setBloqueoOcupado(false)
   return camaraBloqueada.get()

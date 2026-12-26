@@ -85,6 +85,9 @@ FULLSCREEN_REAL = 2
 SEGUNDOS_PARA_DORMITAR = 4.0
 FPS_DORMITANDO = 5
 
+#: Cada cuánto se mira, con la cámara abierta, si la han bloqueado.
+SEGUNDOS_ENTRE_REVISIONES = 1.0
+
 #: Resolución de captura. **720p sale GRATIS y da cuatro veces más píxeles al
 #: recorte de la mano**, que es de donde salen los 21 landmarks: cuanto mejor
 #: sea ese recorte, mejor se distinguen un puño de un pellizco y un dedo
@@ -267,6 +270,21 @@ def camara_bloqueada() -> bool:
                            capture_output=True, text=True, timeout=5)
         return r.stdout.strip().startswith("blocked")
     except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def nodo_bloqueado(nodo: str) -> bool:
+    """¿Le han quitado los permisos al nodo con la cámara ya abierta?
+
+    El bloqueo (`chmod 000`) impide abrirla pero no corta el descriptor que este
+    demonio ya tiene, así que hay que enterarse y soltarla. Se miran los bits de
+    modo y no `os.access`: este también falla al pasar la sesión a otro VT, que
+    retira la ACL. Un nodo desaparecido NO es un bloqueo: de eso se encarga el
+    camino de «cámara perdida».
+    """
+    try:
+        return os.stat(nodo).st_mode & 0o666 == 0
+    except OSError:
         return False
 
 
@@ -630,6 +648,8 @@ class Demonio:
         self.camara: Camara | None = None
         self.arrastre: Arrastre | None = None
         self.parar = threading.Event()
+        #: Por qué se ha apagado solo, para que `cerrar()` lo publique.
+        self.motivo_apagado: str | None = None
         self.ultimo_gesto: str | None = None
         self.cuando_gesto: float | None = None
         # Se rellena en `correr()`, pero tiene que existir desde ya: `_estado`
@@ -817,8 +837,16 @@ class Demonio:
         # MediaPipe exige sellos de tiempo en ms ESTRICTAMENTE crecientes en
         # modo VIDEO: repetir uno hace que descarte el frame en silencio.
         marca = 0
+        revisada = float("-inf")
 
         while not self.parar.is_set():
+            if time.monotonic() - revisada >= SEGUNDOS_ENTRE_REVISIONES:
+                revisada = time.monotonic()
+                if nodo_bloqueado(self.nodo):
+                    self.motivo_apagado = "la cámara se ha bloqueado en Ajustes > Cámara"
+                    notificar("gestos.detenido", "Modo gestos detenido",
+                              "La cámara se ha bloqueado.", "normal")
+                    return 0
             if not self.camara.viva:
                 notificar("gestos.detenido", "Modo gestos detenido",
                           "Se perdió la cámara.", "normal")
@@ -896,7 +924,7 @@ class Demonio:
     def cerrar(self) -> None:
         if self.camara:
             self.camara.cerrar()
-        self.publicador.publicar(Publicador.apagado(), forzar=True)
+        self.publicador.publicar(Publicador.apagado(self.motivo_apagado), forzar=True)
 
 
 def diagnostico(demonio: "Demonio", segundos: float) -> int:
