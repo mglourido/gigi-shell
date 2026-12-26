@@ -41,6 +41,7 @@ import {
 } from "../../../servicios/fondos/carpetasFondos"
 import { ACENTOS } from "../../../servicios/fondos/acentoCss"
 import { firmaImagen, type GrupoAjustes } from "../../../servicios/fondos/ajustesFondo"
+import { leerObjetoOApartar } from "../../../utilidades/apartarRoto.ts"
 
 export { listWallpapers }
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
@@ -109,6 +110,7 @@ function guardarRandomOnStart(on: boolean) {
 export function guardarConfig(next: WallpapersConfig) {
   const limpia = normalizar(next)
   _setWallpapersConfig(limpia)
+  leerObjetoOApartar(CONFIG_PATH)   // por si lo de disco está roto y se va a pisar
   escribirSincrono(CONFIG_PATH, limpia)
 }
 

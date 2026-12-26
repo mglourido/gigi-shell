@@ -132,3 +132,14 @@ test("un cambio externo de los ficheros se recoge; uno corrupto no borra el fond
   vigilados.get(CONFIG)!(); vencer()
   assert.deepEqual(m.wallpapersConfig.get().franjas, [{ id: "x", nombre: "x", start: "01:00" }])
 })
+
+test("guardar sobre un wallpapers.json roto deja una copia .roto con lo que había", () => {
+  ficheros.delete(`${CONFIG}.roto`)
+  ficheros.set(CONFIG, '{ "grupos": [ a medias')
+  m.crearGrupo("/f/a.png", "Nuevo")
+  assert.equal(ficheros.get(`${CONFIG}.roto`), '{ "grupos": [ a medias')
+  assert.ok(cfg().grupos.length >= 1)
+  ficheros.delete(`${CONFIG}.roto`)
+  m.crearGrupo("/f/a.png", "Otro")
+  assert.equal(ficheros.has(`${CONFIG}.roto`), false, "con el fichero sano no hay copia")
+})

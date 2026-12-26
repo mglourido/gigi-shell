@@ -248,3 +248,14 @@ test("guardar sobre algo que no es un objeto escribe un fichero válido", async 
     assert.deepEqual([disco().trayBar, disco()["0"]], [false, undefined], roto)
   }
 })
+
+test("antes de pisar un fichero que no se entiende queda una copia .roto", async () => {
+  const m = await cargar('{ "trayBar": false, ')
+  m.setTrayBarEnabled(false)
+  assert.equal(ficheros.get(`${RUTA}.roto`), '{ "trayBar": false, ')
+  assert.equal(disco().trayBar, false)
+  // Lo sano no deja copia.
+  const sano = await cargar({ trayBar: true })
+  sano.setTrayBarEnabled(false)
+  assert.equal(ficheros.has(`${RUTA}.roto`), false)
+})
