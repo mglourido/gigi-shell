@@ -40,6 +40,19 @@ class Opciones(unittest.TestCase):
         self.ofrece(["loginctl", "--help"], ["lock-session"], "hypr/hypridle.conf")
         self.ofrece(["journalctl", "--help"], ["--vacuum-size"], "system/limpieza/gigishell-limpieza.sh")
 
+    def test_las_unidades_de_impresion_y_ubicacion(self):
+        ficheros = ("ags/servicios/dispositivos/printers.ts", "ags/modulos/ajustes/fecha-idioma/fechaHora.ts")
+        exigir("systemctl")
+        self.assertNotEqual(correr("systemctl", "list-unit-files", "gigishell-no-existe.service").returncode, 0,
+                            "una unidad inexistente ya no da error: se intentaría activar. " + rompe(*ficheros))
+        for programa, unidades in (("/usr/bin/cupsd", ("cups.socket", "cups.service")),   # solo root lo ejecuta
+                                   ("/usr/lib/geoclue", ("geoclue.service",))):
+            if not os.path.exists(programa):
+                continue
+            for unidad in unidades:
+                r = correr("systemctl", "list-unit-files", unidad)
+                self.assertIn(unidad, r.stdout, f"el paquete ya no trae {unidad}. {rompe(*ficheros)}")
+
     def test_timedatectl(self):
         self.ofrece(["timedatectl", "--help"], ["show", "set-time", "set-timezone", "set-ntp", "list-timezones",
                                                  "--property", "--value"],
