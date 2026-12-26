@@ -12,7 +12,7 @@ valor() {
     python3 - "$ARGV" "$1" <<'PY'
 import json, re, sys
 texto = open(sys.argv[1]).read()
-limpio = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*', lambda m: m.group(1) or "", texto)
+limpio = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/', lambda m: m.group(1) or "", texto, flags=re.S)
 print(json.loads(limpio).get(sys.argv[2], "(falta)"))
 PY
 }
@@ -54,6 +54,22 @@ poner '{
 }'
 correr
 igual "// dentro de una cadena no es comentario" "http://equipo.invalid:1 basic" "$(valor proxy) $(valor password-store)"
+
+poner '{
+	"a": 1
+	/* ver https://ejemplo.invalid/doc */
+}'
+correr
+igual "comentario de bloque con // detrás de la última propiedad" "1 basic" "$(valor a) $(valor password-store)"
+
+poner '{
+	"a": /* antes */ 1 /* después */
+	/*
+	 * varias líneas
+	 */
+}'
+correr
+igual "comentarios de bloque en medio y en varias líneas" "1 basic" "$(valor a) $(valor password-store)"
 
 poner '{
 	"password-store": "gnome",

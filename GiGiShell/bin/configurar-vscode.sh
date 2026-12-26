@@ -88,17 +88,25 @@ else
   # la última línea con contenido (que puede no ser la anterior: VS Code deja comentarios
   # y líneas en blanco entre medias).
   awk -v almacen="$almacen" '
-    # Dónde acaba el código de una línea: el primer // que no esté dentro de una cadena.
-    function fin_codigo(t,   i, c, cadena) {
+    # Dónde acaba el código de una línea: lo último que no es blanco ni comentario. Las
+    # cadenas pueden llevar // y /*; `bloque` pasa de una línea a la siguiente.
+    function fin_codigo(t,   i, c, par, cadena, fin) {
       for (i = 1; i <= length(t); i++) {
-        c = substr(t, i, 1)
-        if (cadena) {
+        c = substr(t, i, 1); par = substr(t, i, 2)
+        if (bloque) {
+          if (par == "*/") { bloque = 0; i++ }
+        } else if (cadena) {
           if (c == "\\") i++
           else if (c == "\"") cadena = 0
-        } else if (c == "\"") cadena = 1
-        else if (substr(t, i, 2) == "//") return i - 1
+          fin = i
+        } else if (par == "//") break
+        else if (par == "/*") { bloque = 1; i++ }
+        else {
+          if (c == "\"") cadena = 1
+          if (c !~ /[[:space:]]/) fin = i
+        }
       }
-      return length(t)
+      return fin + 0
     }
     { lineas[NR] = $0 }
     END {
@@ -106,16 +114,15 @@ else
       for (i = NR; i >= 1; i--) if (lineas[i] ~ /^[[:space:]]*}[[:space:]]*$/) { cierre = i; break }
       if (cierre == 0) { print "SIN_CIERRE" > "/dev/stderr"; exit 1 }
       ultima = 0
-      for (i = cierre - 1; i >= 1; i--) {
-        linea = substr(lineas[i], 1, fin_codigo(lineas[i]))
-        if (linea ~ /[^[:space:]]/) { ultima = i; break }
+      for (i = 1; i < cierre; i++) {
+        fin[i] = fin_codigo(lineas[i])
+        if (fin[i]) ultima = i
       }
       for (i = 1; i < cierre; i++) {
-        codigo = substr(lineas[i], 1, fin_codigo(lineas[i]))
-        sub(/[[:space:]]+$/, "", codigo)
+        codigo = substr(lineas[i], 1, fin[i])
         # La coma va al final del código, no de la línea: detrás de un comentario no cuenta.
         if (i == ultima && codigo !~ /[,{]$/)
-          print codigo "," substr(lineas[i], length(codigo) + 1)
+          print codigo "," substr(lineas[i], fin[i] + 1)
         else
           print lineas[i]
       }

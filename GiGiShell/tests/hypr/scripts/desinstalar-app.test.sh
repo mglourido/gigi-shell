@@ -64,6 +64,7 @@ no_contiene "no llama a pkexec" '^pkexec' "$(registro)"
 # Flatpak: una web instalada como app comparte identificador con el navegador entero.
 comprobar flatpak '' 'flatpak run --branch=stable org.ejemplo.App @@u %U @@' flatpak org.ejemplo.App
 comprobar "web de un navegador flatpak" '' '/usr/bin/flatpak run org.ejemplo.Nav --app-id=abc' desconocido
+comprobar "web flatpak con la URL entre comillas" '' 'flatpak run org.ejemplo.Nav "--app=https://ejemplo.invalid/?a=1"' desconocido
 comprobar steam '' 'steam steam://rungameid/440' steam 440
 
 # Algo depende del paquete: se explica y no se toca.

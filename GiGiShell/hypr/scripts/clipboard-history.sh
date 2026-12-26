@@ -121,6 +121,8 @@ case "${1:-}" in
                 identificador = $1
                 sub(/^[^\t]*\t/, "", $0)
                 texto = $0
+                # Tras un NUL rofi lee opciones de la fila (icono incluido): fuera.
+                gsub(/\0/, "", texto)
                 minusculas = tolower(texto)
                 es_imagen_binaria = texto ~ /\[\[ binary data .* (png|jpe?g|webp|gif|bmp|tiff) [0-9]+x[0-9]+ \]\]$/
                 es_ruta_imagen = minusculas ~ /^(file:\/\/|\/).+\.(png|jpe?g|webp|gif|bmp|tiff)([?#].*)?$/

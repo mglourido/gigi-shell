@@ -200,7 +200,7 @@ _detectar() {
         det_objetivo=$id
         # Una web instalada como app (`--app-id=`) comparte identificador con el
         # navegador: desinstalarlo se llevaría el navegador y sus datos.
-        if [[ "$exec_raw" =~ [[:space:]]--app(-id)?= ]]; then
+        if [[ "$exec_raw" =~ [[:space:]][\"\']?--app(-id)?= ]]; then
             det_metodo="desconocido"; det_etiqueta="Aplicación web"
             det_error="Es una aplicación web de «$id»: se quita desde el propio navegador. Desinstalarla aquí borraría el navegador y sus datos."
         elif [[ -z "$id" ]]; then

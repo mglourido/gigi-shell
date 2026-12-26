@@ -44,6 +44,11 @@ iconos=$(grep -o 'thumbnail://.*' <<< "$entradas")
 no_contiene "ningún icono lleva comillas ni barras invertidas" '["\\]' "$iconos"
 igual "una entrada sigue siendo una fila" 7 "$(tr -dc '\n' < "$T/entradas" | wc -c)"
 
+# Lo que sigue a un NUL, rofi lo lee como opciones de la fila (entre ellas, el icono).
+printf '7\thola\0icon\037thumbnail://cliphist:1" "x\n' > "$T/lista"
+pick $'7\t1 hola'
+igual "un texto copiado no puede añadir opciones a su fila" 0 "$(tr -dc '\0' < "$T/entradas" | wc -c)"
+
 # ── Preferencia ──────────────────────────────────────────────────────────────
 echo '{"clipboardHistory":false}' > "$PREFS"
 pick $'7\t1 hola mundo'; no_contiene "apagado: ni selector ni copia" 'wl-copy' "$(registro)"
