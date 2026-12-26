@@ -389,4 +389,46 @@ mod tests {
             "\"no-disponible\""
         );
     }
+
+    /// Lo que hay hoy en `/var/lib/gigishell-guardian/politica.json`: un cambio que deje de leerlo
+    /// (o que escriba otros nombres) deja sin arrancar al daemon de quien actualiza.
+    const EN_DISCO: &str = r#"{
+      "version": 1,
+      "categorias_por_defecto": { "antivirus": "permitir", "busqueda": "preguntar", "indexadores": "silencio" },
+      "ficheros": [{
+        "id": 4, "ruta": "/h/a", "dev": 41, "ino": 1234, "fsid": 99,
+        "estado": "no-disponible", "anadido": 100,
+        "categorias": { "copias": "silencio" },
+        "permisos": [{ "programa": "/usr/bin/x", "leer": true, "modificar": false, "borrar": true, "desde": 7 }]
+      }]
+    }"#;
+
+    fn cargada(texto: &str) -> Result<Politica, String> {
+        let dir = tempfile::tempdir().unwrap();
+        let ruta = dir.path().join("politica.json");
+        std::fs::write(&ruta, texto).unwrap();
+        Politica::cargar(&ruta)
+    }
+
+    #[test]
+    fn el_formato_en_disco_se_lee_y_se_vuelve_a_escribir_igual() {
+        let p = cargada(EN_DISCO).unwrap();
+        let f = p.por_id(4).unwrap();
+        assert_eq!((f.dev, f.ino, f.fsid, f.estado), (41, 1234, 99, Estado::NoDisponible));
+        assert_eq!(f.permisos[0].mascara(), 5);
+        assert_eq!(
+            serde_json::to_value(&p).unwrap(),
+            serde_json::from_str::<serde_json::Value>(EN_DISCO).unwrap()
+        );
+        // Las políticas anteriores a `fsid` siguen valiendo.
+        assert_eq!(cargada(&EN_DISCO.replace("\"fsid\": 99,", "")).unwrap().por_id(4).unwrap().fsid, 0);
+    }
+
+    #[test]
+    fn otra_version_o_un_fichero_a_medias_no_dan_una_politica_vacia() {
+        assert!(cargada(&EN_DISCO.replace("\"version\": 1", "\"version\": 2")).is_err());
+        assert!(cargada(&EN_DISCO[..EN_DISCO.len() / 2]).is_err());
+        assert!(cargada("").is_err());
+        assert!(cargada("{}").is_err());
+    }
 }

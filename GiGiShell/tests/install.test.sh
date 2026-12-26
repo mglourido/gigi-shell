@@ -5,19 +5,31 @@ source "$(dirname "$(readlink -f "$0")")/hypr/scripts/_aislado.sh"
 RAIZ=$(readlink -f "$(dirname "$0")/..")
 utilidades cat sed id mktemp rm rmdir mkdir chmod xargs grep
 FUNCIONES=$T/funciones.sh
-# funcion NOMBRE… → añade a $FUNCIONES la definición tal cual está en install.sh.
+# funcion NOMBRE… → añade a $FUNCIONES la definición tal cual está en install.sh: desde su cabecera
+# hasta el primer `}` con el que bash ya la entiende entera.
 funcion() {
-    local n def
+    local n def inicio cierre
     for n in "$@"; do
-        def=$(sed -n "/^$n() *{.*}\$/p; /^$n() *{ *\(#.*\)\{0,1\}\$/,/^}/p" "$RAIZ/install.sh")
+        def= inicio=$(grep -n -m1 "^$n() *{" "$RAIZ/install.sh"); inicio=${inicio%%:*}
+        if [[ -n "$inicio" ]]; then
+            for cierre in "$inicio" $(awk -v i="$inicio" 'NR > i && /^ *}$/ { print NR }' "$RAIZ/install.sh"); do
+                def=$(sed -n "${inicio},${cierre}p" "$RAIZ/install.sh")
+                bash -n <<< "$def" 2>/dev/null && break
+                def=
+            done
+        fi
         [[ -n "$def" ]] || { echo "FALLO: install.sh ya no define $n"; exit 1; }
         printf '%s\n' "$def" >> "$FUNCIONES"
     done
 }
 funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_perfil \
     tiene_bateria detectar_perfil_gpu caches_paquetes anotar_caches limpiar_temporales \
-    instalar_sudoers paquetes_instalar
-sed -i -e "s|/sys/class/power_supply|$T/energia|g" -e "s|/sys/bus/pci/devices|$T/pci|g" "$FUNCIONES"
+    instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
+    comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
+    configure_default_shell esperar_descargas_de_fondo resumen_degradado
+sed -i -e "s|/sys/class/power_supply|$T/energia|g" -e "s|/sys/bus/pci/devices|$T/pci|g" \
+    -e "s|/var/lib/pacman/db.lck|$T/db.lck|g" -e "s|/proc/\[0-9\]\*/comm|$T/proc/[0-9]*/comm|" \
+    -e "s|/proc/}|$T/proc/}|" -e "s|/etc/shells|$T/shells|g" "$FUNCIONES"
 # guion CUERPO → lo ejecuta con las funciones cargadas y las mismas opciones que el instalador.
 guion() {
     limpiar_registro
@@ -104,4 +116,185 @@ done
 guion 'INTERACTIVE=1 ACTUALIZAR=1; preguntar_eleccion x no || echo no; preguntar_eleccion x si && echo si
 elegir_perfil Kitty laptop; elegir_perfil Kitty ""'
 igual "vale lo predeterminado y se conserva el perfil" "no si conservar auto" "$(xargs <<< "$SALIDA")"
+
+# ── Sin terminal (`curl | bash`): nada puede leer el resto del script ──
+guion 'INTERACTIVE=0 ASSUME_YES=1; printf resto | { run_interactive cat; printf "|"; cat; }'
+igual "una orden no se come la entrada del instalador" "|resto" "$SALIDA"
+guion 'INTERACTIVE=0 ASSUME_YES=0; run_interactive echo hecho'
+igual "sin terminal ni permiso, se detiene" 1 "$rc"
+no_contiene "sin ejecutar la orden" '^hecho$' "$SALIDA"
+
+# ── Perfil ya elegido ──
+utilidades readlink ln touch cut mv
+mkdir -p "$T/perfiles"; touch "$T/perfiles/"{laptop,desktop,otro}.conf
+for par in laptop:laptop desktop:desktop otro:ninguno ausente:ninguno; do
+    ln -sfn "$T/perfiles/${par%:*}.conf" "$T/activo.conf"
+    guion "perfil_actual '$T/activo.conf' || echo ninguno"
+    igual "perfil que apunta a ${par%:*}" "${par#*:}" "$SALIDA"
+done
+guion "perfil_actual '$T/perfiles/laptop.conf' || echo ninguno"
+igual "un fichero suelto no es una elección" ninguno "$SALIDA"
+
+# ── ¿Ya instalado? ──
+instalado() {   # qué quitar
+    rm -rf "${CASA:?}/.local" "${CASA:?}/GiGiShell" "${CASA:?}/.config/ags"
+    mkdir -p "$CASA/.local/share/gigishell/repo.git" "$CASA/GiGiShell/ags"
+    touch "$CASA/.local/share/gigishell/repo.git/HEAD" "$CASA/GiGiShell/ags/app.ts"
+    ln -s "$CASA/GiGiShell/ags" "$CASA/.config/ags"
+    case $1 in
+        repo) rm "$CASA/.local/share/gigishell/repo.git/HEAD" ;;
+        arbol) rm "$CASA/GiGiShell/ags/app.ts" ;;
+        enlace) rm "$CASA/.config/ags" ;;
+        otro) ln -sfn "$T/perfiles" "$CASA/.config/ags" ;;
+    esac
+    guion 'DOTGIT="$HOME/.local/share/gigishell/repo.git" GIGISHELL="$HOME/GiGiShell"
+ya_instalado && echo si || echo no'
+    echo "$SALIDA"
+}
+igual "repo, árbol y enlace" si "$(instalado nada)"
+for falta in repo arbol enlace otro; do
+    igual "instalación a medias ($falta): se instala entera" no "$(instalado $falta)"
+done
+
+# ── Relanzar el instalador nuevo al actualizar ──
+utilidades bash
+# `git` solo sabe dar el hash del script en disco; `gigishell` se define en el guion.
+falso git 'echo h-local'
+relanzar() {   # hash_en_HEAD hash_en_origin [ascendiente] [fetch] [modo]
+    guion "BRANCH=main MODO_INSTALACION=${5:-completa}
+gigishell() {
+    case \$1 in
+        fetch) return ${4:-0} ;;
+        rev-parse) [[ \$4 == HEAD:* ]] && echo $1 || echo $2 ;;
+        merge-base) return ${3:-0} ;;
+        show) echo 'echo NUEVO \"\$@\"' ;;
+    esac
+}
+relanzar_instalador_nuevo; echo sigue"
+}
+relanzar h-local h-nuevo
+contiene "hay otro en origin: sigue con ese, actualizando" '^NUEVO --actualizar$' "$SALIDA"
+no_contiene "y el viejo no continúa" '^sigue$' "$SALIDA"
+relanzar h-local h-nuevo 0 0 sin-paquetes
+contiene "conserva el modo sin paquetes" '^NUEVO --actualizar --sin-paquetes$' "$SALIDA"
+for caso in "h-local h-local:el de origin es el mismo" "h-otro h-nuevo:el local tiene ediciones" \
+    "h-local h-nuevo 1:hay commits sin subir"; do
+    relanzar ${caso%%:*}
+    contiene "${caso#*:}: sigue con el suyo" '^sigue$' "$SALIDA"
+    no_contiene "${caso#*:}: no lo cambia" 'NUEVO' "$SALIDA"
+done
+relanzar h-local h-nuevo 0 1
+igual "sin poder consultar origin, se detiene" 1 "$rc"
+rm -f "${BIN:?}/git"
+
+# ── Base de pacman bloqueada ──
+mkdir -p "$T/proc/77"
+guion 'comprobar_pacman_libre; echo libre'
+contiene "sin candado, adelante" '^libre$' "$SALIDA"
+touch "$T/db.lck"; echo pacman > "$T/proc/77/comm"
+guion 'comprobar_pacman_libre; echo libre'
+contiene "otro gestor en marcha: dice cuál" 'en marcha \(pacman, PID 77\)' "$SALIDA"
+no_contiene "y no sigue" '^libre$' "$SALIDA"
+no_contiene "ni aconseja borrar el candado en uso" 'sudo rm' "$SALIDA"
+echo bash > "$T/proc/77/comm"
+guion 'comprobar_pacman_libre; echo libre'
+contiene "candado huérfano: cómo quitarlo" 'sudo rm ' "$SALIDA"
+igual "y se detiene" 1 "$rc"
+[[ -e $T/db.lck ]] || fallo "el candado no lo borra el instalador"
+rm -f "${T:?}/db.lck"
+
+# ── Ayudante de AUR ──
+aur() {
+    guion 'AYUDANTE_ELEGIDO=paru ASSUME_YES=1; run_interactive() { "$@"; }
+asegurar_ayudante_aur; echo "usa=$AYUDANTE_AUR"'
+}
+falso sudo "echo \"sudo \$*\" >> '$REG'"
+rm -f "${BIN:?}/yay"; falso paru 'exit 0'; aur
+contiene "con paru instalado se usa paru" '^usa=paru$' "$SALIDA"
+falso yay 'exit 0'; aur
+contiene "con los dos, yay" '^usa=yay$' "$SALIDA"
+igual "y no se instala nada" "" "$(registro)"
+rm -f "${BIN:?}/yay" "${BIN:?}/paru"
+falso git "echo \"git \$*\" >> '$REG'; mkdir -p \"\${!#}\""
+falso makepkg "echo \"makepkg \$*\" >> '$REG'; echo \"dir=\$PWD\" >> '$REG'; printf '#!%s\\n' '$BASH_REAL' > '$BIN/paru'; chmod +x '$BIN/paru'"
+aur
+contiene "sin ninguno, compila el elegido" '^usa=paru$' "$SALIDA"
+contiene "con las herramientas de compilar antes" '^sudo pacman -Syu --needed --noconfirm base-devel git$' "$(registro)"
+contiene "desde su repositorio de AUR" '^git clone --depth 1 https://aur.archlinux.org/paru-bin.git ' "$(registro)"
+contiene "con makepkg" '^makepkg -si --noconfirm$' "$(registro)"
+dir=$(sed -n 's/^dir=//p' "$REG")
+[[ -n $dir && ! -e $dir ]] || fallo "la carpeta de compilación no se borra: $dir"
+rm -f "${BIN:?}/paru"
+falso git 'exit 128'; aur
+igual "si no se puede clonar, se detiene" 1 "$rc"
+no_contiene "sin seguir" '^usa=' "$SALIDA"
+
+# ── Rust ──
+rust() { guion 'asegurar_rust; echo listo'; }
+falso cargo 'exit 0'; falso cc 'exit 0'
+anotar rustup curl; falso sh "echo \"sh \$*\" >> '$REG'"
+rust
+contiene "con cargo que responde" '^listo$' "$SALIDA"
+igual "no instala nada" "" "$(registro)"
+# El proxy de `rustup` sin toolchain existe pero no compila.
+falso cargo "[[ -e '$T/toolchain' ]]"
+falso rustup "echo \"rustup \$*\" >> '$REG'; : > '$T/toolchain'"
+rm -f "${T:?}/toolchain"; rust
+contiene "rustup sin toolchain: pone la estable" '^rustup default stable$' "$(registro)"
+contiene "y sigue" '^listo$' "$SALIDA"
+no_contiene "sin bajar nada con curl" '^curl' "$(registro)"
+rm -f "${BIN:?}/rustup" "${BIN:?}/cargo"
+rust
+contiene "sin Rust: instalador oficial por https" '^curl --proto =https --tlsv1.2 -sSf https://sh.rustup.rs$' "$(registro)"
+igual "si aun así no hay cargo, se cancela" 1 "$rc"
+no_contiene "sin seguir" '^listo$' "$SALIDA"
+falso cargo 'exit 0'; rm -f "${BIN:?}/cc"; rust
+contiene "sin enlazador, se cancela diciéndolo" 'no un enlazador' "$SALIDA"
+igual "con error" 1 "$rc"
+
+# ── Shell de inicio: nunca tumba la instalación ──
+utilidades grep
+printf '#!%s\n' "$BASH_REAL" > "$BIN/zsh"; chmod +x "$BIN/zsh"
+touch "$T/fish"
+falso getent "read -r s < '$T/shell-actual'; echo \"yo:x:1:1::/h:\$s\""
+falso id 'echo yo'
+cambiar() {   # CAMBIAR_SHELL shell_actual
+    echo "$2" > "$T/shell-actual"
+    guion "CAMBIAR_SHELL=$1; configure_default_shell; echo fin"
+    contiene "configure_default_shell nunca es fatal" '^fin$' "$SALIDA"
+}
+chsh_que() { falso sudo "echo \"sudo \$*\" >> '$REG'; $1"; }
+chsh_que "echo '$BIN/zsh' > '$T/shell-actual'"
+: > "$T/shells"; cambiar 1 "$T/fish"
+contiene "zsh fuera de /etc/shells: avisa" 'no figura en' "$SALIDA"
+igual "y no llama a chsh" "" "$(registro)"
+echo "$BIN/zsh" > "$T/shells"
+cambiar 0 "$T/fish"
+igual "sin haberlo pedido no se cambia" "" "$(registro)"
+ln -sf "$BIN/zsh" "$T/zsh-enlace"; cambiar 1 "$T/zsh-enlace"
+contiene "ya es zsh por otra ruta" 'ya es el shell' "$SALIDA"
+igual "no se repite chsh" "" "$(registro)"
+cambiar 1 "$T/fish"
+contiene "cambia el shell del usuario" "^sudo chsh -s $BIN/zsh yo\$" "$(registro)"
+contiene "y lo confirma" 'quedó como shell' "$SALIDA"
+chsh_que 'exit 0'; cambiar 1 "$T/fish"
+contiene "chsh sale con 0 sin cambiar nada: se avisa" 'No se pudo cambiar' "$SALIDA"
+no_contiene "sin darlo por hecho" 'quedó como shell' "$SALIDA"
+
+# ── Final de la instalación ──
+guion 'CLAMAV_ESTADO=descargando PKGFILE_PID= CLAMAV_PID=
+false & PKGFILE_PID=$!
+false & CLAMAV_PID=$!
+esperar_descargas_de_fondo
+echo "$CLAMAV_ESTADO ${#DEGRADED[@]} [$PKGFILE_PID$CLAMAV_PID]"'
+contiene "descargas fallidas: se apuntan y no abortan" '^fallida 2 \[\]$' "$SALIDA"
+guion 'CLAMAV_ESTADO=descargando PKGFILE_PID=
+true & CLAMAV_PID=$!
+esperar_descargas_de_fondo; echo "$CLAMAV_ESTADO ${#DEGRADED[@]}"'
+contiene "firmas bajadas" '^descargada 0$' "$SALIDA"
+guion 'resumen_degradado; echo fin'
+igual "sin nada pendiente, el resumen calla" fin "$SALIDA"
+guion 'PAQUETES_FALLIDOS=(uno dos) DEGRADED=("sin firmas") AYUDANTE_AUR=paru; resumen_degradado'
+contiene "orden de reintento" 'paru -S --needed uno dos' "$SALIDA"
+contiene "y los avisos" 'sin firmas' "$SALIDA"
 fin

@@ -224,4 +224,38 @@ mod tests {
         con.script = Some("x.py".into());
         assert!(serde_json::to_string(&con).unwrap().contains("\"script\":\"x.py\""));
     }
+
+    /// Las líneas de `historial.jsonl` ya escritas tienen que seguir leyéndose: la que no se
+    /// entiende se salta sin avisar, así que renombrar un resultado borraría historial en silencio.
+    #[test]
+    fn cada_resultado_guardado_con_su_nombre_de_hoy_se_sigue_leyendo() {
+        let casos = [
+            ("permitido", Resultado::Permitido),
+            ("automatico", Resultado::Automatico),
+            ("categoria", Resultado::Categoria),
+            ("denegado", Resultado::Denegado),
+            ("silencioso", Resultado::Silencioso),
+            ("tiempo_agotado", Resultado::TiempoAgotado),
+            ("sin_ags", Resultado::SinAgs),
+            ("retirado", Resultado::Retirado),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let ruta = dir.path().join("historial.jsonl");
+        let lineas: String = casos
+            .iter()
+            .map(|(nombre, _)| {
+                format!(
+                    "{{\"fecha\":5,\"ruta\":\"/h/a\",\"programa\":\"/usr/bin/x\",\"pid\":2,\
+                     \"operacion\":\"leer\",\"resultado\":\"{nombre}\"}}\n"
+                )
+            })
+            .collect();
+        std::fs::write(&ruta, lineas).unwrap();
+        let h = Historial::new(ruta);
+        let leidas: Vec<Resultado> = h.leer("/h/a", 100).unwrap().iter().rev().map(|e| e.resultado).collect();
+        assert_eq!(leidas, casos.map(|c| c.1));
+        // «Accesos denegados»: los tres que el usuario no autorizó y sí quiso oír.
+        assert_eq!(h.contar_denegados_desde(0).unwrap(), 3);
+        assert_eq!(h.contar_denegados_desde(6).unwrap(), 0);
+    }
 }
