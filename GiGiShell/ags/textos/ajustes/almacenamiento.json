@@ -5,6 +5,7 @@
   },
   "seccion": {
     "analizando": "Analizando el almacenamiento…",
+    "configIlegible": "No se puede leer almacenamiento.json (en ~/.config/gigishell). Las limpiezas que dependen de él se saltan y aquí no se guarda ningún cambio hasta que lo corrijas o lo borres.",
     "reanalizar": "Volver a analizar",
     "ultimoAnalisis": "Último análisis: {{fecha}}",
     "sinAnalisis": "Todavía no se ha analizado este equipo.",

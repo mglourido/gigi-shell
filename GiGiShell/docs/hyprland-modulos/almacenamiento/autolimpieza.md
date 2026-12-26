@@ -20,6 +20,10 @@ comprobación periódica, el sitio es un timer de `systemd --user`, **no** volve
   releída en cada pasada. La autolimpieza nace **apagada y con todas las casillas sin marcar**, al revés que
   `security.json` (allí los defaults deciden si algo se *vigila*; aquí, si algo se *borra sin preguntar*). **No hay
   proceso que relanzar al tocar el interruptor**: `setAutoLimpieza` solo escribe `auto`, que leerá el siguiente arranque.
+- **Si la configuración no se entiende** (no es un único objeto JSON) no se sabe qué estaba marcado: no se borra nada y
+  se avisa (`limpieza.config-ilegible`), en vez de salir en silencio. Las limpiezas manuales que no dependen de ella
+  siguen funcionando (ver `almacenamiento/CLAUDE.md`). Un `jq` fallido también puede venir de la caché de estado; por
+  eso antes de culpar a la configuración se comprueba sola.
 - **Marcas en `~/.cache/gigishell/limpieza.json`**, no en el JSON de configuración (AGS lo reescribe entero con
   `replace_contents` y se la llevaría): `ultima` (la única que cuenta para el intervalo: la ponen la autolimpieza del
   arranque y «Ejecutar ahora»), `ultimaAuto` (solo la del arranque) y `ultimaManual` («Ejecutar ahora» desde el script y

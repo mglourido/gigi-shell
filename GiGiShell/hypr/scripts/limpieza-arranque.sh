@@ -47,7 +47,7 @@ forzar=0
 # `--slurpfile` sobre /dev/null da `[]`, así que un estado inexistente (primer arranque) no es un
 # caso especial que haya que programar: `$e[0]` sale `null` y el `// {}` lo absorbe. La
 # configuración sí tiene que existir — sin ella no hay autolimpieza que valga.
-[[ -r "$CONFIG" ]] || exit 0
+[[ -e "$CONFIG" ]] || exit 0
 [[ -r "$ESTADO" ]] || ESTADO=/dev/null
 
 # Salida: auto \t intervaloHoras \t umbralUso \t ultima \t ultimaAuto \t ultimaManual \t notificar
@@ -63,7 +63,8 @@ forzar=0
 # porque un 0 en jq es truthy.
 IFS=$'\t' read -r auto intervalo umbral ultima ultimaAuto ultimaManual notificar marcadas < <(
     jq -rn --slurpfile c "$CONFIG" --slurpfile e "$ESTADO" '
-        ($c[0] // {}) as $cfg | ($e[0] // {}) as $est |
+        if ($c | length) != 1 or ($c[0] | type) != "object" then ["ilegible"] else
+        $c[0] as $cfg | ($e[0] // {}) as $est |
         [ (if ($cfg | has("auto")) then $cfg.auto else false end),
           ($cfg.intervaloHoras // 24),
           ($cfg.umbralUso // 0),
@@ -75,8 +76,19 @@ IFS=$'\t' read -r auto intervalo umbral ultima ultimaAuto ultimaManual notificar
           (if ($cfg | has("notificar")) then $cfg.notificar else true end),
           (($cfg.acciones // {}) | to_entries
              | map(select(.value == true) | .key) | join(" "))
-        ] | @tsv' 2>/dev/null
+        ] end | @tsv' 2>/dev/null
 )
+
+# Sin una configuración que se entienda no se sabe qué marcaste: no se borra nada, pero se dice.
+# Si `jq` ha fallado también puede ser por la caché de estado, así que se mira cuál de los dos.
+if [[ "$auto" == ilegible ]] ||
+    { [[ -z "$auto" ]] && ! jq -es 'length == 1 and (.[0] | type) == "object"' "$CONFIG" >/dev/null 2>&1; }; then
+    NOTIF_APP="Mantenimiento"
+    source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null \
+        && notificar limpieza.config-ilegible -u normal -t 8000 "Autolimpieza no ejecutada" \
+            "No se puede leer almacenamiento.json (en ~/.config/gigishell). Corrígelo o bórralo."
+    exit 0
+fi
 
 # ── El if ────────────────────────────────────────────────────────────────────
 [[ "$auto" == true || $forzar -eq 1 ]] || exit 0

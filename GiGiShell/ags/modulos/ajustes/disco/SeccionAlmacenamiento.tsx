@@ -30,8 +30,8 @@ import type { Analisis, App, Disco } from "../../../servicios/disco/analisis"
 import type { ResultadoLimpieza } from "../../../servicios/disco/limpieza"
 import { formatearBytes, formatearFecha, fraccionUso, severidadUso } from "../../../servicios/disco/formato"
 import {
-  accionAutomatica, autoLimpieza, descargasAPapelera, diasDescargas, diasPapelera,
-  intervaloHoras, notificarLimpieza, retenerJournal,
+  accionAutomatica, autoLimpieza, configIlegible, descargasAPapelera, diasDescargas, diasPapelera,
+  intervaloHoras, notificarLimpieza, releerSiIlegible, retenerJournal,
   setAccionAutomatica, setAutoLimpieza, setDescargasAPapelera, setDiasDescargas, setDiasPapelera,
   setIntervaloHoras, setNotificarLimpieza, setRetenerJournal, setUmbralUso, umbralUso,
 } from "../../../servicios/disco/preferencias"
@@ -39,7 +39,7 @@ import {
   formatearDuracion, registroLimpieza, releerRegistroLimpieza, segundosHastaAutolimpieza,
   type RegistroLimpieza,
 } from "../../../servicios/disco/registroLimpieza"
-import { usarAnalisis } from "./usarAnalisis"
+import { caducarAnalisis, usarAnalisis } from "./usarAnalisis"
 import { autolimpiezaEnCurso, ejecutarAutolimpieza, usarLimpiezas, type Limpiezas } from "./usarLimpiezas"
 import RutasPersonalizadas, { RutasProtegidas } from "./RutasPersonalizadas"
 import CampoNumerico, { ALTO_CAMPO } from "../pantalla/CampoNumerico"
@@ -322,12 +322,27 @@ function CatalogoApps({ apps }: { apps: Accessor<App[]> }) {
 
 // ── Vistas ───────────────────────────────────────────────────────────────────
 
+function AvisoConfigIlegible() {
+  return (
+    <TextoInformativo
+      cssClasses={["alm-aviso"]}
+      visible={configIlegible}
+      label={textos.seccion.configIlegible}
+      wrap
+      xalign={0}
+      maxWidthChars={62}
+    />
+  )
+}
+
 function VistaUso() {
   const [analisis, analizando, refrescar] = usarAnalisis()
   const limpiezas = usarLimpiezas()
 
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section", "alm-section"]} hexpand>
+
+      <AvisoConfigIlegible />
 
       <box spacing={10} valign={Gtk.Align.CENTER}>
         <label
@@ -473,6 +488,8 @@ function VistaLimpieza() {
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section", "alm-section"]} hexpand>
 
+      <AvisoConfigIlegible />
+
       <TarjetaAjustes titulo={textos.auto.titulo} icono="󰃢" detalle={<CabeceraAutolimpieza />}>
         <AjusteInterruptor
           titulo={textos.auto.activar.titulo}
@@ -597,5 +614,7 @@ function VistaLimpieza() {
 }
 
 export default function SeccionAlmacenamiento({ vista }: { vista: VistaAlmacenamiento }) {
+  // Si ya ha corregido el fichero, las cifras en caché siguen diciendo que no se puede leer.
+  if (releerSiIlegible()) caducarAnalisis()
   return vista === "limpieza" ? <VistaLimpieza /> : <VistaUso />
 }

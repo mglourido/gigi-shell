@@ -56,3 +56,30 @@ test("«Ejecutar ahora» llama al script de arranque forzando", () => {
   p.limpiarAhora()
   assert.deepEqual(ejecutados.at(-1), ["/falso/config/hypr/scripts/limpieza-arranque.sh", "--ahora"])
 })
+
+test("si el fichero se rompe con el shell abierto, el siguiente cambio no lo pisa", () => {
+  const roto = '{ "rutasProtegidas": ["/falso/casa/tesis"], }'
+  ficheros.set(RUTA, roto)
+  p.setDiasPapelera(5)
+  assert.equal(ficheros.get(RUTA), roto)
+  assert.equal(p.configIlegible.get(), true)
+})
+
+test("un fichero ilegible al cargar no se sobrescribe, y corregido se relee antes de guardar", async () => {
+  const roto = "[]"
+  ficheros.set(RUTA, roto)
+  // Otra instancia del módulo: la de arriba ya cargó.
+  const q = await import("../../../../ags/servicios/disco/preferencias.ts?ilegible")
+  assert.equal(q.configIlegible.get(), true)
+  q.setAutoLimpieza(true)
+  q.anadirRutaPersonalizada("/falso/casa/tmp")
+  assert.equal(ficheros.get(RUTA), roto)
+
+  // Corregido a mano, con BOM: en memoria hay valores por defecto, así que se relee en vez de escribir.
+  ficheros.set(RUTA, '\uFEFF{"rutasProtegidas":["/falso/casa/tesis"]}')
+  q.setNotificarLimpieza(false)
+  assert.equal(q.configIlegible.get(), false)
+  assert.deepEqual(q.rutasProtegidas.get(), ["/falso/casa/tesis"])
+  q.setNotificarLimpieza(false)
+  assert.deepEqual(escrito().rutasProtegidas, ["/falso/casa/tesis"])
+})

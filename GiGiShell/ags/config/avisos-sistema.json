@@ -32,6 +32,7 @@
     { "id": "almacenamiento", "nombre": "Almacenamiento", "avisos": [
       {"id": "disco.casi-lleno", "nombre": "Disco casi lleno", "origen": "disk-monitor.sh + servicios/disco/alerta.ts", "nota": "Dos emisores comparten id, umbrales y la marca ~/.cache/gigishell/disco-avisos para no avisar dos veces."},
       {"id": "limpieza.completada", "nombre": "Limpieza automática terminada", "origen": "limpieza-arranque.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}, "nota": "clearOnBoot: informa de algo pasado que no pide acción."},
+      {"id": "limpieza.config-ilegible", "nombre": "Autolimpieza no ejecutada (configuración ilegible)", "origen": "limpieza-arranque.sh"},
       {"id": "disco.error-es", "nombre": "Error de entrada/salida del disco", "origen": "gigishell-eventd"},
       {"id": "disco.corrupcion-btrfs", "nombre": "Corrupción de datos detectada por Btrfs (sumas de comprobación)", "origen": "gigishell-eventd"},
       {"id": "disco.smart-fallo", "nombre": "Disco a punto de fallar (SMART)", "origen": "gigishell-eventd"},

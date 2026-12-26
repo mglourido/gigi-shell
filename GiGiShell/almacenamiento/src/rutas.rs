@@ -127,16 +127,38 @@ pub struct Preferencias {
     pub personalizadas: Vec<PathBuf>,
     pub rechazadas: Vec<String>,
     pub protegidas: Vec<PathBuf>,
+    /// El fichero existe pero no se entiende: lo de arriba son los valores por defecto, no lo que
+    /// eligió el usuario (ver `impide`).
+    pub ilegible: bool,
 }
+
+/// Lo único que se puede limpiar sin las preferencias: no toca la carpeta personal ni aplica ningún
+/// ajuste. Se enumera lo permitido para que una acción nueva quede bloqueada por defecto.
+const SIN_PREFERENCIAS: [&str; 5] = ["cachePaquetes", "cachePaquetesTotal", "huerfanos", "temporales", "flatpak"];
 
 impl Preferencias {
     pub fn leer(ent: &Entorno) -> Self {
         let ruta = ent.config.join("gigishell/almacenamiento.json");
-        let v: Value = fs::read(&ruta)
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or(Value::Null);
-        Self::desde_json(&v, ent)
+        // Sin fichero valen los valores por defecto. Uno que no se entiende no: con ellos se perderían
+        // las rutas protegidas.
+        let v: Option<Value> = match fs::read(&ruta) {
+            // Con BOM porque `jq`, que lo lee en `limpieza-arranque.sh`, lo admite.
+            Ok(b) => serde_json::from_slice(b.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&b))
+                .ok()
+                .filter(Value::is_object),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(Value::Null),
+            Err(_) => None,
+        };
+        let mut p = Self::desde_json(v.as_ref().unwrap_or(&Value::Null), ent);
+        p.ilegible = v.is_none();
+        p
+    }
+
+    /// Motivo por el que `accion` no puede ejecutarse ni prometer nada.
+    pub fn impide(&self, accion: &str) -> Option<&'static str> {
+        (self.ilegible && !SIN_PREFERENCIAS.contains(&accion)).then_some(
+            "No se puede leer almacenamiento.json, donde están las rutas protegidas: no se limpia hasta que lo corrijas o lo borres.",
+        )
     }
 
     pub fn desde_json(v: &Value, ent: &Entorno) -> Self {
@@ -169,13 +191,22 @@ impl Preferencias {
             personalizadas: vec![],
             rechazadas: vec![],
             protegidas,
+            ilegible: false,
         };
+        let mut negadas = vec![];
         for r in lista("rutasPersonalizadas") {
             match personalizada_valida(&r, ent, &p.protegidas) {
                 Ok(c) => p.personalizadas.push(c),
-                Err(m) => p.rechazadas.push(m),
+                Err(m) => {
+                    if cubierta(Path::new(&r), &p.protegidas) {
+                        negadas.extend(canonica(Path::new(&r)));
+                    }
+                    p.rechazadas.push(m);
+                }
             }
         }
+        // Un destino protegido por uno de sus caminos lo está también escrito de otra forma.
+        p.personalizadas.retain(|c| !protegido_cubre(c, &negadas));
         p
     }
 
@@ -234,6 +265,14 @@ fn resueltas(ruta: &Path) -> Vec<PathBuf> {
     [aqui, canonica(ruta)].into_iter().flatten().collect()
 }
 
+/// El objetivo ES o está DENTRO de una protegida: por el texto, resuelto, o por cualquier tramo del
+/// camino. Lo enlazado fuera desde una protegida sigue siendo suyo aunque resuelto quede en otro sitio.
+pub fn cubierta(ruta: &Path, protegidas: &[PathBuf]) -> bool {
+    protegido_cubre(ruta, protegidas)
+        || resueltas(ruta).iter().any(|f| protegido_cubre(f, protegidas))
+        || ruta.ancestors().skip(1).filter_map(canonica).any(|a| protegido_cubre(&a, protegidas))
+}
+
 /// Las tres reglas: el objetivo ES o está DENTRO de una protegida → fuera; no tiene nada que ver
 /// → se queda; CONTIENE una protegida → se desciende un nivel y se vuelve a filtrar, para borrar
 /// todo lo de alrededor menos lo protegido.
@@ -249,15 +288,10 @@ pub fn filtrar_protegidos(objetivos: Vec<PathBuf>, protegidas: &[PathBuf]) -> Ve
         }
         let mut siguiente = Vec::new();
         for ruta in pendientes {
-            let formas = resueltas(&ruta);
-            // Dentro de una protegida: por el texto, resuelta, o por cualquier tramo del camino.
-            // Una subcarpeta enlazada fuera sigue siendo suya aunque resuelta quede en otro sitio.
-            let dentro = protegido_cubre(&ruta, protegidas)
-                || formas.iter().any(|f| protegido_cubre(f, protegidas))
-                || ruta.ancestors().skip(1).filter_map(canonica).any(|a| protegido_cubre(&a, protegidas));
-            if dentro {
+            if cubierta(&ruta, protegidas) {
                 continue;
             }
+            let formas = resueltas(&ruta);
             if !formas.iter().any(|f| protegidas.iter().any(|p| p.starts_with(f))) {
                 salida.push(ruta);
             } else if fs::symlink_metadata(&ruta).is_ok_and(|m| m.is_dir()) {
@@ -321,8 +355,8 @@ pub fn personalizada_valida(cruda: &str, ent: &Entorno, protegidas: &[PathBuf]) 
     if vetadas(ent).iter().any(|v| *v == real) {
         return Err(format!("ruta protegida: {mostrar}"));
     }
-    if protegido_cubre(&real, protegidas) {
-        return Err(format!("está en tus rutas protegidas: {mostrar}"));
+    if cubierta(Path::new(cruda), protegidas) {
+        return Err(format!("está en tus rutas protegidas: {cruda}"));
     }
     if ent.home.starts_with(&real) || canonica(&ent.home).is_some_and(|h| h.starts_with(&real)) {
         return Err(format!("contiene tu carpeta personal: {mostrar}"));
@@ -397,7 +431,10 @@ pub fn preservado(nombre: &str) -> bool {
 
 /// Cachés de sombreadores (OpenGL, Vulkan, CUDA, Steam). Canonicalizadas y sin repetir: en esta
 /// máquina `~/.steam/steam` y `~/.local/share/Steam` son el mismo directorio.
-pub fn rutas_shaders(ent: &Entorno) -> Vec<PathBuf> {
+///
+/// Devuelve todas las que hay y, de ellas, las que se pueden vaciar: lo protegido se decide por el
+/// camino de cada candidata ANTES de canonicalizar, y vale para todos los que llevan al mismo sitio.
+pub fn rutas_shaders(ent: &Entorno, protegidas: &[PathBuf]) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let mut candidatas: Vec<PathBuf> = vec![];
     for e in entradas(&ent.cache) {
         let n = e.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -417,18 +454,23 @@ pub fn rutas_shaders(ent: &Entorno) -> Vec<PathBuf> {
         h.join(".var/app/com.valvesoftware.Steam/data/Steam/steamapps/shadercache"),
     ]);
     let mut vistas: Vec<PathBuf> = vec![];
+    let mut negadas: Vec<PathBuf> = vec![];
     for c in candidatas {
         if !c.exists() {
             continue;
         }
         if let Some(r) = canonica(&c) {
+            if cubierta(&c, protegidas) {
+                negadas.push(r.clone());
+            }
             if !vistas.contains(&r) {
                 vistas.push(r);
             }
         }
     }
     vistas.sort();
-    vistas
+    let libres = vistas.iter().filter(|v| !negadas.contains(v)).cloned().collect();
+    (vistas, libres)
 }
 
 /// Cachés de desarrollo, exactamente lo que vacía la acción. De npm solo `_cacache` (lo que borra
@@ -586,5 +628,15 @@ mod tests {
         assert_eq!(p.retener_journal, "200M");
         assert!(!p.descargas_a_papelera);
         assert_eq!(p.retener_bytes(), 200 * 1024 * 1024);
+    }
+
+    #[test]
+    fn preferencias_con_bom_conservan_lo_protegido() {
+        let t = Temp::new();
+        let prot = t.dir("guardar");
+        let conf = t.dir(".config/gigishell").join("almacenamiento.json");
+        fs::write(&conf, format!("\u{feff}{{\"rutasProtegidas\": [{:?}]}}", prot.to_str().unwrap())).unwrap();
+        let p = Preferencias::leer(&Entorno::de_prueba(t.raiz()));
+        assert_eq!(p.protegidas, vec![canonica(&prot).unwrap()]);
     }
 }

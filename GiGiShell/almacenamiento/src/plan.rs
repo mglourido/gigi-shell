@@ -153,13 +153,17 @@ pub fn planificar(id: &str, ctx: &Contexto, ocupa: bool) -> Option<Plan> {
             p.ocupa = medir_ocupa(ctx, &dirs, ocupa);
         }
         "cacheSombreadores" => {
-            let dirs = rutas::rutas_shaders(&ent);
+            let (dirs, libres) = rutas::rutas_shaders(ent, &ctx.prefs.protegidas);
+            p.detalle = dirs.len().to_string();
+            p.con_objetivos(ctx, libres.iter().flat_map(|d| rutas::objetivos_de_ruta(d)).collect());
             if dirs.is_empty() {
                 p.omitida = Some("No hay ninguna caché de sombreadores.".into());
+            } else if p.objetivos.is_empty() && dirs.iter().any(|d| !rutas::objetivos_de_ruta(d).is_empty()) {
+                p.nota = "Las cachés de sombreadores están en tus rutas protegidas.".into();
+                p.omitida = Some(p.nota.clone());
             }
-            p.detalle = dirs.len().to_string();
-            p.con_objetivos(ctx, dirs.iter().flat_map(|d| rutas::objetivos_de_ruta(d)).collect());
-            p.ocupa = p.liberable;
+            // Aparte de lo liberable: lo protegido sigue ocupando disco.
+            p.ocupa = medir_ocupa(ctx, &dirs, ocupa);
         }
         "rutasPersonalizadas" => {
             let prefs = &ctx.prefs;
@@ -200,6 +204,13 @@ pub fn planificar(id: &str, ctx: &Contexto, ocupa: bool) -> Option<Plan> {
             p.liberable = None;
         }
         _ => return None,
+    }
+    // Tampoco se promete: el análisis contaría como liberable lo que la limpieza va a saltarse.
+    if let Some(motivo) = ctx.prefs.impide(id) {
+        p.objetivos.clear();
+        p.liberable = Some(0);
+        p.nota = motivo.into();
+        p.omitida = Some(motivo.into());
     }
     Some(p)
 }

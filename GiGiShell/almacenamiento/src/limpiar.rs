@@ -148,6 +148,10 @@ fn antes_despues(rutas: &[PathBuf], f: impl FnOnce() -> Option<Resultado>) -> Re
 }
 
 fn ejecutar(id: &str, ctx: &Contexto) -> Resultado {
+    // Antes que el helper de root: «registros» aplica la retención que eligió el usuario.
+    if let Some(motivo) = ctx.prefs.impide(id) {
+        return Resultado::con("omitida", motivo);
+    }
     // Antes que nada, también antes del helper de root: ver `en_uso` para qué rompe cada acción
     // si se hace con yay, pacman o cargo en marcha. Vale para la autolimpieza y para los botones.
     if let Some(proceso) = en_uso::ocupada_por(id) {
@@ -283,5 +287,77 @@ mod tests {
         let r = ejecutar("miniaturas", &ctx);
         assert!(r.liberado > 0);
         assert!(t.p(".cache/thumbnails").is_dir(), "el directorio sobrevive vacío");
+    }
+
+    /// Un `almacenamiento.json` ilegible no puede leerse como «sin preferencias»: se perderían las
+    /// rutas protegidas. Se salta lo que depende de él, con motivo, y lo demás sigue.
+    #[test]
+    fn configuracion_ilegible_salta_solo_lo_que_depende_de_ella() {
+        let t = Temp::new();
+        let guardado = t.fichero(".cache/app/datos", 4096);
+        let borrado = t.fichero(".local/share/Trash/files/reciente", 4096);
+        let conf = t.dir(".config/gigishell").join("almacenamiento.json");
+        for roto in [r#"{"rutasProtegidas": ["/x"],}"#, "[]", ""] {
+            std::fs::write(&conf, roto).unwrap();
+            let ent = Entorno::de_prueba(t.raiz());
+            let prefs = Preferencias::leer(&ent);
+            let ctx = Contexto::new(ent, prefs, None);
+            // El journal lo recorta el helper root: de él solo se mira el plan, nunca se ejecuta.
+            let registros = plan::planificar("registros", &ctx, false).unwrap();
+            assert_eq!(registros.liberable, Some(0), "{roto:?}");
+            assert!(registros.nota.contains("almacenamiento.json"), "{}", registros.nota);
+            for id in [
+                "cacheUsuario", "miniaturas", "cacheDesarrollo", "cacheSombreadores", "cacheAur", "papelera",
+                "descargas", "rutasPersonalizadas",
+            ] {
+                let r = ejecutar(id, &ctx);
+                assert_eq!(r.estado, "omitida", "{id} con {roto:?}");
+                assert!(r.mensaje.contains("almacenamiento.json"), "{id}: {}", r.mensaje);
+            }
+        }
+        assert!(guardado.exists() && borrado.exists());
+        // El resto de la limpieza no se detiene (solo se consulta: ejecutarlas tocaría el sistema).
+        let ent = Entorno::de_prueba(t.raiz());
+        let prefs = Preferencias::leer(&ent);
+        for id in ["cachePaquetes", "cachePaquetesTotal", "huerfanos", "temporales", "flatpak"] {
+            assert!(prefs.impide(id).is_none(), "{id}");
+        }
+        std::fs::remove_file(&conf).unwrap();
+        assert!(Preferencias::leer(&ent).impide("cacheUsuario").is_none(), "sin fichero no hay nada ilegible");
+    }
+
+    /// Lo que cuelga de una protegida sigue protegido aunque sea un enlace hacia fuera, también
+    /// cuando se llega al mismo destino por otro camino.
+    #[test]
+    fn lo_enlazado_desde_una_protegida_no_se_borra() {
+        let t = Temp::new();
+        let mesa = t.fichero("disco/mesa/blob", 4096);
+        let steam = t.fichero("casa/.local/share/Steam/steamapps/shadercache/1/x", 4096);
+        let propia = t.fichero("disco/proyecto/obj", 4096);
+        for d in ["casa/.cache", "casa/.steam", "casa/guardar"] {
+            t.dir(d);
+        }
+        std::os::unix::fs::symlink(t.p("disco/mesa"), t.p("casa/.cache/mesa_shader_cache")).unwrap();
+        std::os::unix::fs::symlink(t.p("casa/.local/share/Steam"), t.p("casa/.steam/steam")).unwrap();
+        std::os::unix::fs::symlink(t.p("disco/proyecto"), t.p("casa/guardar/proyecto")).unwrap();
+        let ent = Entorno::de_prueba(&t.p("casa"));
+        let prefs = Preferencias::desde_json(
+            &json!({
+                "rutasProtegidas": [t.p("casa/.cache"), t.p("casa/.steam"), t.p("casa/guardar")],
+                "rutasPersonalizadas": [t.p("casa/guardar/proyecto"), t.p("disco/proyecto")],
+            }),
+            &ent,
+        );
+        let ctx = Contexto::new(ent, prefs, None);
+        for id in ["cacheSombreadores", "rutasPersonalizadas"] {
+            let r = ejecutar(id, &ctx);
+            assert_eq!(r.estado, "omitida", "{id}: {}", r.mensaje);
+            assert!(r.mensaje.contains("protegid"), "{id}: {}", r.mensaje);
+        }
+        assert!(mesa.exists() && steam.exists() && propia.exists());
+        // Siguen ocupando disco, y eso se enseña.
+        let plan = plan::planificar("cacheSombreadores", &ctx, true).unwrap();
+        assert_eq!(plan.liberable, Some(0));
+        assert!(plan.ocupa.unwrap() > 0);
     }
 }

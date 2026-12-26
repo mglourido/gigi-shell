@@ -120,7 +120,7 @@ pub fn categorias(ctx: &Contexto) -> Value {
         let Some(p) = p else { continue };
         match id {
             "rutasPersonalizadas" if ctx.prefs.personalizadas.is_empty() => continue,
-            "cacheSombreadores" if p.omitida.is_some() => continue,
+            "cacheSombreadores" if p.detalle == "0" => continue,
             _ => {}
         }
         salida.push(categoria(id, &p, true));

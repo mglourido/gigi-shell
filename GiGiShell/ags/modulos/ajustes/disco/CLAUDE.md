@@ -126,7 +126,9 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     las doce filas enteras.
   - Las preferencias viven en `~/.config/gigishell/almacenamiento.json` y **nacen todas apagadas**, al
     revés que `security.json`: allí los defaults deciden si algo se *vigila*, aquí si algo se *borra
-    sin preguntar*. Los scripts las releen en cada pasada, así que solo el interruptor maestro
-    necesita `pkill` + relanzar el vigilante.
-
+    sin preguntar*. El binario y `limpieza-arranque.sh` las releen en cada pasada: no hay nada que
+    relanzar.
+  - **Un fichero que no se entiende no se sobrescribe** (`configIlegible`): en memoria solo hay
+    valores por defecto, y guardarlos se llevaba las listas de rutas. `guardar()` lo comprueba cada
+    vez (también si se rompe con el shell abierto) y, una vez corregido, relee antes de escribir.
 - **Los botones de «Liberar espacio» llevan un verbo corto (`boton` en `textos/ajustes/almacenamiento.json`, «Limpiar», «Vaciar», «Quitar»…), no la `etiqueta`.** La etiqueta larga es el título de la acción (lista de acciones manuales, tooltip) y como texto del botón obligaba a envolver en dos líneas y ensanchaba la columna. Una acción nueva necesita las dos claves: `catalogo.ts` lee `boton` y, si falta, el JSON deja de cargar con `undefined` en el botón.

@@ -109,11 +109,26 @@ export function accionesActivas(): IdAccion[] {
   return ACCIONES_AUTOMATIZABLES.filter(id => acciones[id][0].get())
 }
 
+/**
+ * El fichero existe pero no se entiende: en memoria hay valores por defecto, no lo que eligió el
+ * usuario. Se enseña el aviso y no se escribe encima, que se llevaría sus listas de rutas.
+ */
+export const [configIlegible, _setConfigIlegible] = createState(false)
+
+/** `null` si no hay fichero; lanza si lo hay y no se entiende. */
+function leerFichero(): Record<string, any> | null {
+  if (!GLib.file_test(RUTA, GLib.FileTest.EXISTS)) return null
+  const [, contenido] = GLib.file_get_contents(RUTA)
+  const guardado = JSON.parse(new TextDecoder().decode(contenido).replace(/^\uFEFF/, ""))
+  if (!guardado || typeof guardado !== "object" || Array.isArray(guardado)) throw new Error("no es un objeto")
+  return guardado
+}
+
 function cargar(): void {
   try {
-    const [ok, contenido] = GLib.file_get_contents(RUTA)
-    if (!ok) return
-    const guardado = JSON.parse(new TextDecoder().decode(contenido))
+    const guardado = leerFichero()
+    _setConfigIlegible(false)
+    if (!guardado) return
     if (typeof guardado.auto === "boolean") _setAutoLimpieza(guardado.auto)
     if (Number.isFinite(guardado.intervaloHoras) && guardado.intervaloHoras > 0) _setIntervaloHoras(guardado.intervaloHoras)
     if (Number.isFinite(guardado.umbralUso) && guardado.umbralUso >= 0 && guardado.umbralUso <= 100) _setUmbralUso(guardado.umbralUso)
@@ -137,11 +152,28 @@ function cargar(): void {
       }
     }
   } catch (_) {
-    /* ausente o corrupto → defaults, o sea autolimpieza apagada */
+    _setConfigIlegible(true) // valores por defecto, o sea autolimpieza apagada
   }
 }
 
+/** Para al abrir la sección, por si ya lo ha corregido. `true` si se ha vuelto a leer. */
+export function releerSiIlegible(): boolean {
+  if (!configIlegible.get()) return false
+  cargar()
+  return !configIlegible.get()
+}
+
 function guardar(): void {
+  let actual: Record<string, any> | null
+  try {
+    actual = leerFichero()
+  } catch (_) {
+    _setConfigIlegible(true)
+    return
+  }
+  // Ya lo ha corregido: lo que hay en memoria son valores por defecto, se relee en vez de pisarlo.
+  if (actual && configIlegible.get()) { cargar(); return }
+  _setConfigIlegible(false)
   try {
     const dir = GLib.path_get_dirname(RUTA)
     if (!GLib.file_test(dir, GLib.FileTest.EXISTS)) GLib.mkdir_with_parents(dir, 0o755)

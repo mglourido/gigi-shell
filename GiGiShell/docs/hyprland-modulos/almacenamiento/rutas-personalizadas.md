@@ -43,6 +43,12 @@ compilación de esta semana); sin ella había que desmarcar la acción entera. `
 3. El objetivo **contiene** una protegida → **no se salta: se desciende un nivel** y se refiltra. Saltarlo «por si
    acaso» convertiría proteger 4 KB en no limpiar el gigabyte que los rodea.
 
+**«Dentro» se decide por todos los caminos** (`cubierta`): el texto, la ruta resuelta y cada tramo. Un enlace hacia
+fuera colgado de una protegida no se borra, y **eso se mira antes de canonicalizar**: sombreadores y rutas a medida
+resolvían primero y vaciaban el destino sin avisar. Un mismo destino alcanzado por dos caminos (las ubicaciones de
+Steam, dos entradas a medida) queda protegido si lo está por uno. Límite: si solo se escribe el destino, no se sabe
+que dentro de una protegida hay un enlace hacia él (habría que recorrerlas enteras).
+
 Se aplica en el punto por el que pasa todo lo que borra el propio binario (cachés de usuario, miniaturas, papelera,
 descargas, rutas personalizadas). **Lo que borra un tercero no puede respetarla** (`paccache`, `paru -Sc`, `npm cache
 clean`, `pip cache purge`, `flatpak uninstall`, el helper root): no aceptan exclusiones, y la UI lo dice. El filtro es
@@ -70,7 +76,8 @@ directorios sobreviven vacíos: varios drivers no recrean el suyo hasta reinicia
   `AUTOMATIZABLES` de `limpieza-arranque.sh`, que tampoco la incluye.
 - **La entrada gorda es Steam** (14 GB frente a ~1 GB de todo lo demás). Se listan sus **tres** ubicaciones (nativa,
   symlink histórico `~/.steam/steam` y Flatpak) y se **canonicaliza con `realpath` antes de deduplicar**: las dos
-  primeras suelen ser el mismo directorio y medirlo dos veces duplicaba la cifra.
+  primeras suelen ser el mismo directorio y medirlo dos veces duplicaba la cifra. La cifra de ocupación incluye las
+  protegidas; si no queda ninguna que vaciar se dice que están protegidas, no que no hay caché.
 
 ## «Limpiar descargas antiguas» BORRA; la papelera es opcional y va apagada
 

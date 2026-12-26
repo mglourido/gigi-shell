@@ -4,7 +4,7 @@ import { after, test } from "node:test"
 import assert from "node:assert/strict"
 import { chmodSync, existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { consolaAislada } from "../../ags/servicios/energia/_falsos.ts"
+import { consolaAislada, RAIZ } from "../../ags/servicios/energia/_falsos.ts"
 import { ACCIONES, ACCIONES_AUTOMATIZABLES } from "../../../ags/servicios/disco/catalogo.ts"
 
 const c = consolaAislada(["jq", "mkdir"])
@@ -51,4 +51,19 @@ test("dentro del intervalo no repite; «Ejecutar ahora» sí, y se anota como ma
   assert.equal(pedidas().length, 2)
   assert.equal(estado().ultimaAuto, auto)
   assert.ok(estado().ultimaManual > 0)
+})
+
+test("una configuración que no se entiende avisa en vez de callar", { skip: saltar }, () => {
+  c.anotar("notify-send")
+  c.escribir(".config/hypr/scripts/lib/notif.sh", readFileSync(join(RAIZ, "hypr/scripts/lib/notif.sh"), "utf8"))
+  const antes = pedidas()
+  for (const roto of ["{ roto", "[]", ""]) {
+    c.escribir("gigishell/almacenamiento.json", roto)
+    assert.match(correr().ordenes, /limpieza\.config-ilegible/, JSON.stringify(roto))
+  }
+  // Una caché de estado rota no es culpa de la configuración.
+  config({ auto: false })
+  c.escribir(".cache/gigishell/limpieza.json", "{ roto")
+  assert.equal(correr().ordenes, "")
+  assert.deepEqual(pedidas(), antes)
 })
