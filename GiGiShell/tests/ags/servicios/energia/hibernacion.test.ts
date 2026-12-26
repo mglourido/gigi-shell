@@ -2,10 +2,12 @@
 // (salida de `estado`, que sale de logind) e idle-action.sh (lee el JSON). Se prueban juntas, con
 // `busctl`/`systemctl` falsos y sin los reales al alcance.
 import { after, test } from "node:test"
+import { existsSync } from "node:fs"
 import assert from "node:assert/strict"
 import { consolaAislada, createState, ejecutados, execAsync, ficheros, GLib, sistema, simular, turno } from "./_falsos.ts"
 
 let lanzarSincrono = false
+const abiertas: string[] = []
 simular({
   "gi://GLib": { default: GLib },
   ags: { createState },
@@ -15,7 +17,7 @@ simular({
       return execAsync(argv)
     },
   },
-  "../../utilidades/abrirTerminal": { abrirEnTerminal: () => Promise.resolve() },
+  "../../utilidades/abrirTerminal": { abrirEnTerminal: (orden: string) => { abiertas.push(orden); return Promise.resolve("") } },
   "../../utilidades/rutas": { RAIZ_REPO: "/falso/repo" },
 })
 const h = await import("../../../../ags/servicios/energia/hibernacion.ts")
@@ -95,4 +97,18 @@ test("el plan llega a systemd e idle-action.sh: con retardo suspende con alarma,
 
 test("con el JSON roto idle-action.sh suspende igualmente", { skip: sinJq }, () => {
   assert.equal(alSuspender("{"), "systemctl suspend")
+})
+
+test("preparar y quitar abren una terminal con el script real y releen lo que dice logind", async () => {
+  for (const [boton, script] of [[h.prepararHibernacion, "setup"], [h.quitarHibernacion, "quitar"]] as const) {
+    abiertas.length = 0
+    sistema.responder = () => "si"
+    ejecutados.length = 0
+    boton()
+    await turno(); await turno()
+    const relativa = `system/hibernacion/gigishell-hibernacion-${script}.sh`
+    assert.deepEqual(abiertas, [`sudo bash '/falso/repo/${relativa}'`])
+    assert.ok(existsSync(new URL(`../../../../${relativa}`, import.meta.url)), relativa)
+    assert.ok(ejecutados.some((a) => a.at(-1) === "estado"), "al cerrar la terminal se vuelve a comprobar")
+  }
 })

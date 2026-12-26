@@ -90,3 +90,9 @@ test("restablecer deja el fichero completo antes de recargar", () => {
   assert.deepEqual(JSON.parse(ficheros.get(RUTA)!), s.DEFAULT_DEVICE_SETTINGS)
   assert.deepEqual(ejecutados.at(-1), ["hyprctl", "reload"])
 })
+
+test("una variante solo vale para su distribución; sin lista conocida no se descarta", () => {
+  assert.equal(s.varianteValida("es", ""), true)
+  assert.equal(s.varianteValida("es", "colemak"), false)
+  assert.equal(s.varianteValida("distribucion-rara", "x"), true)
+})

@@ -71,3 +71,9 @@ test("«probar» pasa por el mismo script que el arranque", () => {
   apps.probarAppInicio("vieja")
   assert.deepEqual(ejecutados.at(-1), ["/falso/config/inicializador/apps-inicio.sh", "--probar", "vieja"])
 })
+
+test("cada app nueva recibe un id propio a partir de su nombre", () => {
+  assert.equal(modelo.idLibreAppInicio("Mi App! 2", []), "mi-app-2")
+  assert.equal(modelo.idLibreAppInicio("Editor", ["editor", "editor-2"]), "editor-3")
+  assert.equal(modelo.idLibreAppInicio("¿?", []), "app")
+})

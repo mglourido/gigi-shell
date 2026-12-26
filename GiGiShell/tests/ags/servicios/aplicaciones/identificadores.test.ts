@@ -3,7 +3,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { candidatosIdentificadorAplicacion, nombreBaseAplicacion } from "../../../../ags/servicios/aplicaciones/identificadores.ts"
+import { candidatosIdentificadorAplicacion, nombreBaseAplicacion, normalizarIdentificadorAplicacion, sinExtensionAplicacion } from "../../../../ags/servicios/aplicaciones/identificadores.ts"
 import { obtenerGlifoAplicacion } from "../../../../ags/servicios/aplicaciones/glifos.ts"
 
 const config = (n: string) => JSON.parse(readFileSync(new URL(`../../../../ags/config/${n}`, import.meta.url), "utf8"))
@@ -26,4 +26,11 @@ test("todas las claves de app_icons y tamanos_iconos se pueden llegar a encontra
   const [clave, glifo] = Object.entries(config("app_icons.json"))[0] as [string, string]
   assert.equal(obtenerGlifoAplicacion(null, clave.toUpperCase()), glifo)
   assert.equal(obtenerGlifoAplicacion("app-que-no-existe"), null)
+})
+
+test("los identificadores se comparan en minúsculas, sin espacios ni extensión", () => {
+  assert.equal(normalizarIdentificadorAplicacion("  Org.Ejemplo.App "), "org.ejemplo.app")
+  assert.equal(sinExtensionAplicacion("Org.Ejemplo.App.desktop"), "org.ejemplo.app")
+  assert.equal(sinExtensionAplicacion("Juego.EXE"), "juego")
+  assert.deepEqual([normalizarIdentificadorAplicacion(null), sinExtensionAplicacion(undefined)], ["", ""])
 })

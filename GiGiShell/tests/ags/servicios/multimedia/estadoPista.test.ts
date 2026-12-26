@@ -2,7 +2,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  ContadorAnuncios, esEspejoPlayerctld, esSpotifyOcioso, obtenerMiniaturaYoutube,
+  ContadorAnuncios, esEspejoPlayerctld, esReproductorSpotify, esSpotifyOcioso, obtenerMiniaturaYoutube,
 } from "../../../../ags/servicios/multimedia/estadoPista.ts"
 
 test("los anuncios se numeran por pista distinta y el contador vuelve a cero con música", () => {
@@ -38,4 +38,10 @@ test("miniatura de YouTube desde las formas habituales de URL", () => {
   ]) assert.equal(obtenerMiniaturaYoutube(url), esperada, url)
   assert.equal(obtenerMiniaturaYoutube("https://ejemplo.invalid/video"), "")
   assert.equal(obtenerMiniaturaYoutube(null), "")
+})
+
+test("Spotify se reconoce por su nombre de bus, también las instancias", () => {
+  assert.equal(esReproductorSpotify({ bus_name: "org.mpris.MediaPlayer2.Spotify.instance3" }), true)
+  assert.equal(esReproductorSpotify({ bus_name: "org.mpris.MediaPlayer2.vlc" }), false)
+  assert.equal(esReproductorSpotify(null), false)
 })

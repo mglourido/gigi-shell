@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  anfitrionEnLinaje, candidatosApp, candidatosPresentacion, claveApp, motorEmbebido, nombreCasaConJuego, nombreCrudoApp,
+  anfitrionEnLinaje, candidatosApp, candidatosPresentacion, claveApp, limpiarNombreApp, motorEmbebido, nombreCasaConJuego, nombreCrudoApp,
+  normalizarNombreJuego,
   pidDeProps,
 } from "../../../../ags/servicios/multimedia/identidadApps.ts"
 
@@ -70,4 +71,13 @@ test("un juego se reconoce por el principio de su nombre, con un mínimo de letr
   assert.equal(nombreCasaConJuego("Hollow Knight", [null, "hollow_knight.x86_64"]), true)
   assert.equal(nombreCasaConJuego("ark", ["ARK: Survival"]), false)
   assert.equal(nombreCasaConJuego("Firefox", ["Hollow Knight", ""]), false)
+})
+
+test("el nombre visible pierde el ruido de PipeWire; el de juego se reduce a letras y cifras", () => {
+  assert.equal(limpiarNombreApp(" Mi App Playback [1234] "), "Mi App")
+  assert.equal(limpiarNombreApp("Grabadora de entrada"), "Grabadora de")
+  assert.equal(limpiarNombreApp("Playback"), "Playback")
+  assert.equal(limpiarNombreApp(null), "")
+  assert.equal(normalizarNombreJuego("Rocket League®"), "rocketleague")
+  assert.equal(normalizarNombreJuego(undefined), "")
 })

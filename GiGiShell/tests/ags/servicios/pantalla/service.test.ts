@@ -314,3 +314,96 @@ test("si modetest falla para una GPU no se pierden las capacidades de las demás
   for (let i = 0; i < 6; i++) await turno()
   assert.deepEqual(otra.monitorCaps.get(), { "DP-1": { vrr: true, bitdepth10: false, hdr: false } })
 })
+
+test("añadir, editar y borrar un modo se guarda, y el activo sigue a sus valores", async () => {
+  const s = await arrancar({ disco: { brightness: 0.8 }, brilloHardware: 0.8 })
+  s.anadirModo({ nombre: "Leer", temp: 3000, brightness: 40 })
+  const [{ id }] = s.modosPantalla.get()
+  vencer()
+  assert.deepEqual(disco().global.modos, [{ id, nombre: "Leer", temp: 3000, brightness: 40 }])
+
+  s.alternarModo(id)
+  assert.deepEqual([temp.leer.get(), brillo.leer.get()], [3000, 0.4])
+  escrituras.length = 0
+  s.editarModo(id, { nombre: "Lectura" })
+  assert.deepEqual(escrituras, [], "cambiar el nombre no reaplica nada")
+  s.editarModo(id, { temp: 2200, brightness: 30 })
+  assert.deepEqual([temp.leer.get(), brillo.leer.get()], [2200, 0.3])
+  s.editarModo("no-existe", { temp: 1000 })
+  assert.equal(temp.leer.get(), 2200)
+
+  s.borrarModo(id)
+  assert.deepEqual([luz.leer.get(), brillo.leer.get()], [false, 0.8], "borrar el activo devuelve lo de antes")
+  vencer()
+  assert.deepEqual(disco().global.modos, [])
+})
+
+test("VRR y tearing se aplican al compositor en vivo y quedan guardados", async () => {
+  const s = await arrancar({ disco: {} })
+  ejecutados.length = 0
+  s.applyGlobalVrr(2)
+  s.applyAllowTearing(true)
+  assert.deepEqual(ejecutados.map((a) => a.slice(0, 2).join(" ")), ["hyprctl eval", "hyprctl eval"])
+  assert.deepEqual(ejecutados.map((a) => a[2]), [
+    "hl.config({ misc = { vrr = 2 } })", "hl.config({ general = { allow_tearing = true } })",
+  ])
+  vencer()
+  assert.deepEqual([disco().global.vrrMode, disco().global.allowTearing], [2, true])
+})
+
+test("la preferencia de un monitor se escribe al momento y se vuelve a leer igual", async () => {
+  ficheros.delete(DISPLAY)
+  const s = await arrancar({ disco: {} })
+  s.saveMonitorPref("", { scale: 2 })
+  assert.deepEqual(s.monitorPrefs, {}, "sin descripción no hay a quién atribuirlo")
+  s.saveMonitorPref("Marca Y", { mode: "1920x1080@60.00Hz", scale: 1.25 })
+  // Sin vencer ningún temporizador: un `hyprctl reload` inmediato lee ya el valor nuevo.
+  assert.deepEqual(disco().monitors["Marca Y"], { mode: "1920x1080@60.00Hz", scale: 1.25 })
+  assert.equal(s.revisionPrefs.get(), 1)
+  assert.deepEqual(s.loadDisplayConfig().monitors["Marca Y"].scale, 1.25)
+})
+
+test("el sondeo de monitores lo comparten sus usuarios y para con el último", async () => {
+  const s = await arrancar({ disco: {} })
+  let refresco = 60
+  sistema.responder = (argv) => argv[1] === "monitors"
+    ? JSON.stringify([{ name: "DP-1", width: 1920, height: 1080, refreshRate: refresco, availableModes: [] }]) : ""
+  let avisos = 0
+  s.monitors.subscribe(() => avisos++)
+  const consultas = () => ejecutados.filter((a) => a[1] === "monitors").length
+  vencer(); await turno()
+  ejecutados.length = 0
+
+  s.acquirePoll(); s.acquirePoll(); await turno()
+  assert.equal(consultas(), 1)
+  vencer(); await turno()
+  assert.deepEqual([consultas(), avisos], [2, 1], "sin cambios no se vuelve a publicar")
+  s.releasePoll()
+  refresco = 144
+  vencer(); await turno()
+  assert.deepEqual([consultas(), avisos, s.monitors.get()[0].refreshRate], [3, 2, 144])
+  s.releasePoll(); s.releasePoll()
+  vencer(); await turno()
+  assert.equal(consultas(), 3)
+
+  sistema.responder = () => "no es json"
+  s.refreshMonitors(); await turno()
+  assert.equal(s.monitors.get()[0].refreshRate, 144, "una respuesta ilegible conserva lo anterior")
+})
+
+test("un arrastre escribe display.json una sola vez, al asentarse; «ya» no espera", async () => {
+  const s = await arrancar({ disco: { brightness: 0.5 } })
+  vencer(); await turno()
+  const guardado = () => disco().brightness
+  brillo.poner(0.2); s.saveDisplayConfig()
+  brillo.poner(0.3); s.saveDisplayConfig()
+  assert.equal(guardado(), 0.5, "todavía no ha vencido la espera")
+  vencer()
+  assert.equal(guardado(), 0.3)
+
+  brillo.poner(0.4); s.saveDisplayConfig(); s.saveDisplayConfigNow()
+  assert.equal(guardado(), 0.4)
+  ficheros.set(DISPLAY, JSON.stringify({ brightness: "intacto" }))
+  vencer()
+  assert.equal(guardado(), "intacto", "la espera pendiente quedó cancelada")
+})

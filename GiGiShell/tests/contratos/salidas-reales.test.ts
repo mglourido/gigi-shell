@@ -2,10 +2,13 @@
 // usan datos inventados: siguen en verde aunque el kernel o un paquete cambie de formato. Solo lectura.
 import { test, type TestContext } from "node:test"
 import assert from "node:assert/strict"
-import { execFileSync, spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
+import { execFile, execFileSync, spawnSync } from "node:child_process"
+import {
+  accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { stripTypeScriptTypes } from "node:module"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { interpretarMuestraCpu, interpretarRamUsadaGiB, elegirProcesosTop, calcularUsoCpu } from "../../ags/servicios/sistema/recursosDatos.ts"
 import { clasificarCapturas } from "../../ags/servicios/multimedia/capturasMicrofono.ts"
@@ -15,6 +18,10 @@ import { scopesVivos } from "../../ags/modulos/ajustes/energia/scopesApps.ts"
 import { parsearMonitores } from "../../ags/modulos/ajustes/sistema/monitores.ts"
 import { parseBtime } from "../../ags/modulos/notificaciones/cleanup/btime.ts"
 import { extraerInicioProceso, extraerPadreProceso } from "../../ags/servicios/aplicaciones/procesos.ts"
+import { parsearControles } from "../../ags/servicios/camara/controlesDatos.ts"
+import { parsearFormatos } from "../../ags/servicios/camara/formatosDatos.ts"
+import { leerHistorial, leerVivo } from "../../ags/servicios/seguridad/antivirusDatos.ts"
+import { simular } from "../ags/servicios/energia/_falsos.ts"
 
 const raiz = join(import.meta.dirname, "../..")
 const rompe = (...ficheros: string[]) => `Rompería: ${ficheros.join(", ")}`
@@ -192,4 +199,103 @@ test("la ficha de pantallas se rellena con lo que da Hyprland", (t) => {
     assert.ok(ficha.ancho > 0 && ficha.alto > 0 && ficha.frecuencia > 0 && ficha.escala > 0, aviso)
     assert.ok(ficha.formatoColor, aviso)
   }
+})
+
+test("los controles y formatos de la cámara se interpretan enteros", (t) => {
+  const nodos = (existsSync("/dev") ? readdirSync("/dev") : []).filter((n) => /^video\d+$/.test(n)).map((n) => `/dev/${n}`)
+    .filter((n) => { try { accessSync(n, constants.R_OK); return true } catch { return false } })
+  if (!nodos.length) return t.skip("sin cámara accesible")
+  const aviso = rompe("ags/servicios/camara/controlesDatos.ts", "ags/servicios/camara/formatosDatos.ts")
+  for (const nodo of nodos) {
+    const controles = salida("v4l2-ctl", ["-d", nodo, "--list-ctrls-menus"])
+    if (controles === null) return t.skip("sin v4l2-ctl")
+    const declarados = controles.split("\n").filter((l) => /0x[0-9a-f]{8} \(/.test(l)).length
+    assert.equal(parsearControles(controles).length, declarados, aviso)
+    const formatos = salida("v4l2-ctl", ["-d", nodo, "--list-formats-ext"])!
+    if (/\[\d+\]: '/.test(formatos)) assert.ok(parsearFormatos(formatos).length, aviso)
+  }
+})
+
+test("edid-decode sigue nombrando el HDR como lo busca Ajustes", (t) => {
+  const ruta = spawnSync("sh", ["-c", "command -v edid-decode"], { encoding: "utf8" }).stdout.trim()
+  if (!ruta) return t.skip("sin edid-decode")
+  // Ningún panel tiene por qué ser HDR: se miran los textos que el programa sabe escribir.
+  const binario = readFileSync(ruta)
+  for (const texto of ["HDR Static Metadata", "SMPTE ST 2084", "Hybrid Log-Gamma"]) {
+    assert.ok(binario.includes(texto), `ya no escribe «${texto}». ${rompe("ags/servicios/pantalla/service.ts",
+      "ags/servicios/pantalla/caps.ts")}`)
+  }
+})
+
+test("el antivirus que escribe el daemon se lee sin perder entradas", (t) => {
+  const real = (ruta: string) => { try { return readFileSync(ruta, "utf8") } catch { return null } }
+  const historial = real(join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "gigishell/antivirus.json"))
+  const vivo = process.env.XDG_RUNTIME_DIR ? real(join(process.env.XDG_RUNTIME_DIR, "gigishell-antivirus.json")) : null
+  if (historial === null && vivo === null) return t.skip("el daemon no ha escrito nada")
+  const aviso = rompe("eventd/src/cola.rs", "ags/servicios/seguridad/antivirusDatos.ts")
+  // Solo recuentos: en el fallo no puede salir el nombre de ningún fichero del usuario.
+  if (historial !== null) {
+    const crudo = JSON.parse(historial), leido = leerHistorial(historial)
+    for (const lista of ["sinAnalizar", "amenazas", "ignorados"] as const) {
+      assert.equal(leido[lista].length, crudo[lista]?.length ?? 0, `${lista}. ${aviso}`)
+    }
+  }
+  if (vivo !== null) {
+    const crudo = JSON.parse(vivo), leido = leerVivo(vivo)
+    assert.equal(leido?.pid, crudo.pid, aviso)
+    for (const lista of ["forzados", "automaticos"] as const) {
+      assert.equal(leido![lista].length, crudo[lista]?.length ?? 0, `${lista}. ${aviso}`)
+    }
+  }
+})
+
+test("el analizador de disco instalado analiza y limpia como espera Ajustes (en un HOME temporal)", async (t) => {
+  const binario = join(homedir(), ".local/bin/gigishell-almacenamiento")
+  if (!existsSync(binario)) return t.skip("sin gigishell-almacenamiento instalado")
+  const casa = mkdtempSync(join(tmpdir(), "contrato-disco-"))
+  t.after(() => rmSync(casa, { recursive: true, force: true }))
+  // Sin `sudo` ni `pkexec` en el PATH: nada puede salir del HOME temporal.
+  mkdirSync(join(casa, "bin"))
+  for (const programa of ["pacman", "flatpak", "git"]) {
+    const ruta = spawnSync("sh", ["-c", `command -v ${programa}`], { encoding: "utf8" }).stdout.trim()
+    if (ruta) symlinkSync(ruta, join(casa, "bin", programa))
+  }
+  const ejecutar = ([, ...args]: string[]) => new Promise<string>((resolver, rechazar) => {
+    execFile(binario, args, { env: { HOME: casa, PATH: join(casa, "bin"), GIGISHELL_DU_TIMEOUT: "20" }, timeout: 60_000 },
+      (error, stdout) => error ? rechazar(error) : resolver(stdout))
+  })
+  const ficheros = new Map<string, string>()
+  simular({
+    "gi://GLib": { default: {
+      get_user_cache_dir: () => join(casa, ".cache"), get_home_dir: () => casa,
+      build_filenamev: (p: string[]) => p.join("/"), path_get_dirname: (p: string) => p.slice(0, p.lastIndexOf("/")),
+      mkdir_with_parents: () => 0, file_set_contents: (r: string, c: string) => (ficheros.set(r, c), true),
+      file_get_contents: (r: string) => [ficheros.has(r), new TextEncoder().encode(ficheros.get(r))],
+    } },
+    "ags/process": { execAsync: ejecutar },
+    "../../estado/shell": { withPrivilegedPrompt: () => { throw new Error("el test no pide privilegios") } },
+    "../../modulos/ajustes/disco/textos": {},
+  })
+  const { analizar, leerCache } = await import("../../ags/servicios/disco/analisis.ts")
+  const { ejecutarLimpieza } = await import("../../ags/servicios/disco/limpieza.ts")
+  const { ACCIONES, CATEGORIAS } = await import("../../ags/servicios/disco/catalogo.ts")
+  const aviso = `recompila con almacenamiento/instalar.sh o revisa el formato. ${rompe("ags/servicios/disco/")}`
+
+  const conocidas = (await ejecutar(["", "limpiar", "--listar"])).trim().split("\n")
+  assert.deepEqual(conocidas.sort(), ACCIONES.map((a) => a.id).sort(), aviso)
+
+  const analisis = await analizar()
+  assert.ok(analisis.discos.length && analisis.discos.every((d) => d.total > 0), aviso)
+  assert.ok(analisis.categorias.length >= 5, aviso)
+  const catalogo = new Set<string>(CATEGORIAS.map((c) => c.id))
+  assert.deepEqual(analisis.categorias.map((c) => c.id).filter((id) => !catalogo.has(id)), [], aviso)
+  if (existsSync(join(casa, "bin/pacman"))) assert.ok(analisis.apps.length && analisis.apps[0].bytes > 0, aviso)
+  assert.deepEqual(leerCache(), analisis, aviso)
+
+  mkdirSync(join(casa, ".cache/thumbnails/normal"), { recursive: true })
+  writeFileSync(join(casa, ".cache/thumbnails/normal/a.png"), "x".repeat(8192))
+  const limpieza = await ejecutarLimpieza("miniaturas")
+  assert.equal(limpieza.accion, "miniaturas", aviso)
+  assert.notEqual(limpieza.estado, "error", `${limpieza.mensaje}. ${aviso}`)
+  assert.ok(!existsSync(join(casa, ".cache/thumbnails/normal/a.png")), aviso)
 })

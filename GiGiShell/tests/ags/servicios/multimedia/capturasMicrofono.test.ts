@@ -2,7 +2,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  clasificarCapturas, FUENTE_INVALIDA, hayUsoDeMicrofono,
+  capturasSinClasificar, claveCaptura, clasificarCapturas, completarOrigenes, detalleCaptura,
+  esUsoDeMicrofono, FUENTE_INVALIDA, hayUsoDeMicrofono, ignoradaSiempre, mismosOrigenes,
 } from "../../../../ags/servicios/multimedia/capturasMicrofono.ts"
 
 const captura = (serial: number, description: string | null, name: string | null = null) =>
@@ -35,4 +36,28 @@ test("cava nunca cuenta; lo que aparta el usuario tampoco; sin identidad no se a
   assert.equal(hayUsoDeMicrofono([captura(1, "cava")], [], micro), false)
   assert.equal(hayUsoDeMicrofono([captura(1, null, "discord")], ["discord"], micro), false)
   assert.equal(hayUsoDeMicrofono([captura(1, null, null)], [""], micro), true)
+})
+
+test("la identidad es el node.name; el media.name solo se enseña si añade algo", () => {
+  assert.equal(claveCaptura(captura(1, " WEBRTC VoiceEngine ", "recStream")), "WEBRTC VoiceEngine")
+  assert.equal(claveCaptura(captura(1, null, "media")), "media")
+  assert.equal(claveCaptura(captura(1, null, null)), "")
+  assert.equal(detalleCaptura(captura(1, "app", "game capture")), "game capture")
+  assert.equal(detalleCaptura(captura(1, "app", "app")), "")
+  assert.equal(detalleCaptura(captura(1, "app")), "")
+  assert.deepEqual([ignoradaSiempre(captura(1, "cava")), ignoradaSiempre(captura(1, "Cava"))], [true, false])
+  assert.equal(esUsoDeMicrofono(captura(5, "x"), [], new Map([[5, "sistema" as const]])), false)
+})
+
+test("se pregunta una sola vez: lo que no contesta queda como micrófono", () => {
+  const recorders = [captura(1, "cava"), captura(2, "a"), captura(3, "b")]
+  const conocidos = new Map([[2, "sistema" as const]])
+  assert.deepEqual(capturasSinClasificar(recorders, conocidos).map((c) => c.serial), [3])
+  assert.deepEqual(capturasSinClasificar(null, conocidos), [])
+  const completos = completarOrigenes(conocidos, [2, 3])
+  assert.deepEqual([...completos], [[2, "sistema"], [3, "microfono"]])
+  assert.equal(conocidos.size, 1, "no modifica el mapa publicado")
+  assert.equal(mismosOrigenes(completos, new Map(completos)), true)
+  assert.equal(mismosOrigenes(completos, conocidos), false)
+  assert.equal(mismosOrigenes(conocidos, new Map([[2, "microfono" as const]])), false)
 })

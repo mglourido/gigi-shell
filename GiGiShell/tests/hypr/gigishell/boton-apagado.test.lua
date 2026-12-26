@@ -148,4 +148,18 @@ T.caso("la orden del overlay llega entera a pedir-ags.sh y, si falla, confirma",
   })
 end)
 
+T.caso("la tapa puede adelantar o anular la cuenta, y sabe si la había", function()
+  local m = mundo()
+  T.igual({ m.boton.confirmar_pendiente(), m.boton.cancelar_pendiente() }, { false, false })
+  GiGiShell.boton_apagado()
+  m.olvidar()
+  T.igual(m.boton.confirmar_pendiente(), true)
+  T.igual(hecho(m), { "cuenta-atras-cerrar", "poweroff" })
+  GiGiShell.boton_apagado()
+  m.olvidar()
+  T.igual(m.boton.cancelar_pendiente(), true)
+  m.vencer()
+  T.igual(hecho(m), { "cuenta-atras-cerrar" })
+end)
+
 T.fin()

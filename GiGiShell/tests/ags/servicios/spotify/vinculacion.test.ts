@@ -84,3 +84,12 @@ test("desvincular borra las credenciales y avisa al servicio", () => {
   assert.equal(cambios, 1)
   assert.equal(m.spotifyVinculado.get(), false)
 })
+
+test("al volver a mirar se olvida la cuenta anterior y se publica si hay claves", () => {
+  hay = true
+  m.sincronizarVinculacion()
+  assert.deepEqual([cambios, m.spotifyVinculado.get()], [1, true])
+  hay = false
+  m.sincronizarVinculacion()
+  assert.deepEqual([cambios, m.spotifyVinculado.get()], [2, false])
+})

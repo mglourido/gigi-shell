@@ -119,3 +119,14 @@ test("terminal: kitty de reserva, argumentos de su .desktop y persistencia al el
   assert.deepEqual(json.at(-1), { version: 1, terminal: { id: "alfa.desktop", comando: "alfa" } })
   assert.equal(ficheros.get("/falso/config/xdg-terminals.list"), "alfa.desktop\nkitty.desktop\n")
 })
+
+test("lo actual de una categoría es lo que diga Gio, y un tipo suelto es su propia categoría", () => {
+  assert.equal(p.actualCategoria(cat("pdf")), null)
+  porDefecto = app("z.desktop", "Zathura", { tipos: ["application/pdf"] })
+  assert.equal(p.actualCategoria(cat("pdf"))!.id, "z.desktop")
+  const suelta = p.categoriaDeTipo("text/x-raro")
+  assert.deepEqual([suelta.id, suelta.mimes], ["text/x-raro", ["text/x-raro"]])
+  instaladas = [app("r.desktop", "Raro", { tipos: ["text/x-raro"] })]
+  assert.equal(p.fijarCategoria(suelta, "r.desktop"), true)
+  assert.deepEqual(hechos, ["defecto r.desktop text/x-raro"])
+})

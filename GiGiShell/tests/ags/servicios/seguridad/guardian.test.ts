@@ -90,3 +90,75 @@ test("contrato con protocolo.rs: se atiende cada aviso y cada orden existe", () 
     }
   }
 })
+
+const reconectar = async () => { await g.refrescarEstado(); await turno() }
+
+test("cada orden de Ajustes viaja por el socket con sus campos", async () => {
+  await reconectar()
+  assert.equal(g.conectado.get(), true)
+  enviado.length = 0
+  g.proteger("/falso/a")
+  g.desproteger("/falso/a")
+  g.fijarPermiso("/falso/a", "/usr/bin/cat", true, false, false)
+  g.conceder("/falso/a", "/usr/bin/cat", "leer")
+  g.fijarCategoria(null, "editores", "permitir")
+  g.fijarCategoria("/falso/a", "editores", "silencio")
+  assert.deepEqual(enviado, [
+    { op: "proteger", ruta: "/falso/a" },
+    { op: "desproteger", ruta: "/falso/a" },
+    { op: "permiso", ruta: "/falso/a", programa: "/usr/bin/cat", leer: true, modificar: false, borrar: false },
+    { op: "conceder", ruta: "/falso/a", programa: "/usr/bin/cat", operacion: "leer" },
+    { op: "categoria", nombre: "editores", valor: "permitir" },
+    { op: "categoria", ruta: "/falso/a", nombre: "editores", valor: "silencio" },
+  ])
+})
+
+test("el historial llega a quien lo pidió, y los avisos de denegado y resumen se descartan", async () => {
+  await reconectar()
+  const recibido: unknown[] = []
+  g.pedirHistorial("/falso/a", 5, (e) => recibido.push(e))
+  assert.deepEqual(enviado.at(-1), { op: "historial", ruta: "/falso/a", limite: 5 })
+  avisa({ ev: "historial", ruta: "/falso/a", entradas: [{ pid: 1 }] })
+  avisa({ ev: "historial", ruta: "/falso/a", entradas: [] })
+  assert.deepEqual(recibido, [[{ pid: 1 }]])
+
+  avisa({ ev: "denegado", ruta: "/falso/a", programa: "x", operacion: "leer" })
+  avisa({ ev: "resumen", denegados: [1, 2] })
+  assert.equal(g.resumen.get(), 2)
+  g.descartarDenegado(g.denegados.get()[0].clave)
+  g.descartarResumen()
+  assert.deepEqual([g.denegados.get(), g.resumen.get()], [[], 0])
+})
+
+test("el estado del servicio distingue no instalado, sin BPF, apagado y caído", async () => {
+  const LSM = "/sys/kernel/security/lsm"
+  const estados: string[] = []
+  const mirar = async () => { await g.refrescarEstado(); estados.push(g.estadoServicio.get()) }
+  const existe = GLib.file_test
+  try {
+    GLib.file_test = () => false
+    await mirar()
+    GLib.file_test = existe
+    ficheros.set(LSM, "lockdown,yama")
+    await mirar()
+    ficheros.set(LSM, "lockdown,bpf")
+    sistema.responder = () => "failed\n"
+    await mirar()
+    sistema.responder = () => "inactive\n"
+    await mirar()
+  } finally {
+    GLib.file_test = existe
+  }
+  assert.deepEqual(estados, ["no-instalado", "sin-bpf", "caido", "apagado"])
+  assert.equal(g.conectado.get(), false, "sin servicio no queda conexión")
+})
+
+test("encender, apagar y reiniciar van por pkexec (piden contraseña) y releen el estado", async () => {
+  const ordenes: string[] = []
+  sistema.responder = (argv) => { if (argv[0] === "pkexec") ordenes.push(argv.slice(1).join(" ")); return "inactive" }
+  await g.activar(); await g.desactivar(); await g.reiniciar()
+  assert.deepEqual(ordenes, ["enable --now", "disable --now", "restart"].map((a) => `systemctl ${a} gigishell-guardian.service`))
+  sistema.responder = () => { throw new Error("pkexec salió con 126") }
+  await g.activar()
+  assert.equal(g.ultimoError.get(), null, "cancelar el diálogo no es un error que enseñar")
+})

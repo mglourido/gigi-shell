@@ -28,7 +28,7 @@ simular({
   "./dispositivos.ts": { camaras, camaraPorClave: (c: string | null) => (c === camara.clave ? camara : null) },
 })
 const p = await import("../../../../ags/servicios/camara/persistencia.ts")
-const { restablecerControles } = await import("../../../../ags/servicios/camara/controles.ts")
+const { fijarControles, restablecerControles } = await import("../../../../ags/servicios/camara/controles.ts")
 const escrito = () => JSON.parse(ficheros.get(RUTA)!)
 
 test("un camara.json roto arranca vacío y no lanza ni un proceso", async () => {
@@ -68,4 +68,20 @@ test("un control guardado que el aparato ya no tiene no deja sin restaurar los d
 test("restablecer pone los valores de fábrica del aparato", async () => {
   const leidos = await restablecerControles(camara.nodo)
   assert.deepEqual(leidos.map((c) => c.valor), [7, 7, 7])
+})
+
+test("los controles automáticos se aplican primero, y un lote rechazado se dice", async () => {
+  const antes = ejecutados.length
+  assert.equal(await fijarControles("/dev/video0", {}), true)
+  assert.equal(ejecutados.length, antes)
+  assert.equal(await fijarControles("/dev/video0", { white_balance_temperature: 5200, white_balance_automatic: 0 }), true)
+  assert.deepEqual(ejecutados.at(-1), ["v4l2-ctl", "-d", "/dev/video0",
+    "--set-ctrl", "white_balance_automatic=0", "--set-ctrl", "white_balance_temperature=5200"])
+  assert.equal(await fijarControles("/dev/video0", { inventado: 1 }), false)
+})
+
+test("los ajustes de una cámara sin nada guardado son un juego de controles vacío", () => {
+  assert.deepEqual(p.ajustesDe("usb:9999:0000"), { controles: {} })
+  p.recordarControl(camara, "brightness", 9)
+  assert.equal(p.ajustesDe(camara.clave).controles.brightness, 9)
 })

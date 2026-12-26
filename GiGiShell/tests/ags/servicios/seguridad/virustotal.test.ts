@@ -59,3 +59,11 @@ test("rechazada, sin red o sin poder escribir: no se da por guardada", async () 
   assert.equal(errores.size, 3)
   assert.equal(vt.comprobandoClave.get(), false)
 })
+
+test("quitar la clave la apaga, y una puesta o quitada a mano se ve al sincronizar", () => {
+  existe = true
+  vt.sincronizarVirustotal()
+  assert.equal(vt.virustotalActivo.get(), true)
+  vt.quitarClave()
+  assert.deepEqual([existe, vt.virustotalActivo.get(), vt.errorClave.get()], [false, false, ""])
+})

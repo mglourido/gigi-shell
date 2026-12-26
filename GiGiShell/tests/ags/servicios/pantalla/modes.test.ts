@@ -9,7 +9,8 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
   bestRefreshFor, buildMonitorSpecLua, computeRelativePosition, matchScalePreset, modoMasCercanoAHz,
-  monitorNeedsUpdate, parseAvailableModes, refreshOptions, resolutionOptions, type MonitorPref,
+  luaString, modeToHyprctl, monitorNeedsUpdate, nativeResolution, parseAvailableModes, refreshOptions,
+  resolutionOptions, type MonitorPref,
 } from "../../../../ags/servicios/pantalla/modes.ts"
 
 const MODOS = [
@@ -132,3 +133,16 @@ test("la spec en vivo coincide con la que arma pantalla.lua al recargar", { skip
     rmSync(casa, { recursive: true, force: true })
   }
 })
+
+test("el modo va a Hyprland sin «Hz» y la resolución nativa es la de más píxeles", () => {
+  assert.equal(modeToHyprctl("2560x1440@239.97Hz"), "2560x1440@239.97")
+  assert.equal(modeToHyprctl("preferred"), "preferred")
+  assert.deepEqual(nativeResolution(["1920x1080@60Hz", "3840x2160@30Hz", "preferred"]), { w: 3840, h: 2160 })
+  assert.equal(nativeResolution(["preferred"]), null)
+})
+
+test("la descripción de un monitor llega intacta a Lua aunque traiga comillas o barras",
+  { skip: spawnSync("lua", ["-v"]).status !== 0 }, () => {
+    const rara = 'Marca "X" \\ modelo]] 27\''
+    assert.equal(execFileSync("lua", ["-e", `io.write(${luaString(rara)})`], { encoding: "utf8" }), rara)
+  })

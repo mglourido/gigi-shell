@@ -1,7 +1,7 @@
 // Qué streams de PipeWire son de un reproductor MPRIS (volumen por app y onda de Spotify).
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { streamEsDeJuego, streamEsDeReproductor } from "../../../../ags/servicios/multimedia/streamDeReproductor.ts"
+import { clavesReproductor, pidDeBus, streamEsDeJuego, streamEsDeReproductor } from "../../../../ags/servicios/multimedia/streamDeReproductor.ts"
 
 const stream = (binario: string, pid = 0) => ({ "application.process.binary": binario, "application.process.id": pid })
 
@@ -26,4 +26,13 @@ test("un juego casa por PID de su ventana o por nombre", () => {
   assert.equal(streamEsDeJuego(stream("wine64-preloader", 55), { pid: 55, claves: [] }), true)
   assert.equal(streamEsDeJuego(stream("hollow_knight", 56), { pid: 55, claves: ["hollow", null] }), true)
   assert.equal(streamEsDeJuego(stream("discord", 56), { pid: null, claves: ["juego"] }), false)
+})
+
+test("de un reproductor salen las claves por las que casar y, a veces, su PID", () => {
+  assert.deepEqual(clavesReproductor({ entry: "brave.desktop", busName: "org.mpris.MediaPlayer2.brave.instance77", identity: "Mi Brave" }),
+    ["brave", "mi brave", "mi-brave"])
+  assert.deepEqual(clavesReproductor({}), [])
+  assert.equal(pidDeBus("org.mpris.MediaPlayer2.chromium.instance4321"), 4321)
+  assert.equal(pidDeBus("org.mpris.MediaPlayer2.firefox.instance_1_99"), 99)
+  assert.deepEqual([pidDeBus("org.mpris.MediaPlayer2.spotify"), pidDeBus(null), pidDeBus("x.instance0")], [null, null, null])
 })

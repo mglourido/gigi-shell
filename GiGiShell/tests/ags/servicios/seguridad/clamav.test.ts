@@ -57,3 +57,16 @@ test("contrato con sudoers: cada verbo que se pide está autorizado y el helper 
     assert.match(leer("gigishell-clamav-update.sh"), new RegExp(`^\\s*${verbo}\\)`, "m"), verbo)
   }
 })
+
+test("el estado sale de preguntar al sistema, y sin ClamAV o sin helper la tarjeta lo sabe", () => {
+  assert.equal(c.clamavPresent, true)
+  assert.equal(c.clamavHelperInstalled, true)
+  c.refreshClamavState()
+  assert.deepEqual(lanzados.at(-1), ["systemctl", "is-active", "clamav-freshclam.service"])
+  terminar.pop()!()
+  assert.equal(c.clamavServicioPeriodico.get(), false)
+  c.notificarAntivirus("critical", "texto")
+  const aviso = lanzados.at(-1)!
+  assert.deepEqual([aviso[0], aviso.at(-1)], ["notify-send", "texto"])
+  assert.ok(aviso.includes("string:x-gigishell-event:antivirus.estado"))
+})

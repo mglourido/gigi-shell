@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  comandoPrioritarios, comandoShell, comandoTodo, incompleta, interpretarRevision, normales, prioritarios, totalPendientes,
+  comandoAur, comandoPrioritarios, comandoShell, comandoSistema, comandoTodo, incompleta, interpretarRevision, normales, prioritarios, totalPendientes,
 } from "../../../../ags/servicios/sistema/revisionActualizacionesDatos.ts"
 
 const p = (name: string, prioridad = "") => ({ name, from: "1", to: "2", prioridad })
@@ -53,4 +53,10 @@ test("actualizar todo usa el instalador solo si hay versión nueva del shell", (
   const shell = { estado: "ok", rama: "pruebas", pendientes: 1, cambios: [] }
   assert.equal(comandoTodo(crear({ shell }), "'/i.sh'"), "GIGISHELL_BRANCH=pruebas bash '/i.sh' --actualizar")
   assert.equal(comandoShell(crear({ shell: { ...shell, rama: "x; y" } }), "'/i.sh'"), "bash '/i.sh' --actualizar")
+})
+
+test("cada origen se actualiza con su orden; sin ayudante no hay orden de AUR", () => {
+  assert.equal(comandoSistema(crear()), "sudo pacman -Syu")
+  assert.equal(comandoAur(crear()), "yay -Sua")
+  assert.equal(comandoAur(crear({ ayudante: "" })), "")
 })

@@ -35,6 +35,16 @@ local ROTOS = {
     "transform":"y","position":[],"mirrorOf":1}},"global":{"vrrMode":99,"allowTearing":"sí"}}]],
 }
 
+T.caso("lo elegido en Ajustes > Dispositivos pisa las preferencias fijas del repo", function()
+  T.igual(cargar_con(nil).opciones["input.kb_layout"], "es")
+  local m = T.nuevo()
+  m.gigi("devices.json", '{"kbLayout":"us"}')
+  m.gigi("gpu-perfil", "integrada\n")
+  dofile(T.RAIZ .. "/hypr/hyprland.lua")
+  T.igual(m.opciones["input.kb_layout"], "us")
+  T.igual(m.opciones["ecosystem.no_update_news"], true)
+end)
+
 for i = 1, 20, 2 do
   local nombre, contenido = ROTOS[i], ROTOS[i + 1]
   if nombre then

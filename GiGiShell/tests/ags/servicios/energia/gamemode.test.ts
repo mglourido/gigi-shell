@@ -75,3 +75,14 @@ test("pedir el ahorro a mano apaga el modo gaming", async () => {
   forzar(true)
   assert.deepEqual(registro()[0].senales, [15])
 })
+
+test("sin gamemoded instalado el botón no hace nada", async () => {
+  sistema.programas.delete("gamemoded")
+  try {
+    const sin = await import("../../../../ags/servicios/energia/gamemode.ts?sin")
+    assert.deepEqual([sin.gamemodeAvailable, sin.toggleGamemode(), sin.gamemodeActive.get()], [false, false, false])
+    assert.equal(registro().length, 0)
+  } finally {
+    sistema.programas.add("gamemoded")
+  }
+})

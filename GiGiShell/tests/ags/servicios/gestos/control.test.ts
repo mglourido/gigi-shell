@@ -10,8 +10,9 @@ const python = (f: string) => readFileSync(new URL(`../../../../hypr/scripts/ges
 ficheros.set(RUTA, JSON.stringify({ fps: 15, sensibilidad: 9, cooldown: -1, paso: "x", ganancia: null, swipe: "no", puno: false, nodo: "" }))
 
 const [gestos, publicar] = createState({ activo: false })
+const glib = { ...GLib, get_user_data_dir: () => "/falso/datos", FileTest: { EXISTS: 1, IS_DIR: 2, IS_EXECUTABLE: 3 } }
 simular({
-  "gi://GLib": { default: { ...GLib, get_user_data_dir: () => "/falso/datos", FileTest: { EXISTS: 1, IS_DIR: 2, IS_EXECUTABLE: 3 } } },
+  "gi://GLib": { default: glib },
   ags: { createState },
   "ags/process": { execAsync },
   "./estado.ts": { gestos },
@@ -57,4 +58,25 @@ test("guardar escribe la versión y, si estaba encendido, lo reinicia", async ()
   assert.deepEqual(ejecutados.map((a) => a.at(-1)), ["off", "on"])
   assert.equal(ejecutados[0][0], "/falso/casa/.config/hypr/scripts/gestos.sh")
   assert.equal(c.gestosOcupado.get(), false)
+})
+
+test("los gestos solo se ofrecen con el entorno Python y el modelo, y el botón alterna", async () => {
+  const hay = new Set<string>()
+  glib.file_test = (r: string) => [...hay].some((n) => r.endsWith(n))
+  c.refrescarDisponibilidad()
+  assert.equal(c.gestosDisponibles.get(), false)
+  hay.add("venv/bin/python")
+  c.refrescarDisponibilidad()
+  assert.equal(c.gestosDisponibles.get(), false, "sin modelo tampoco")
+  hay.add(".task")
+  c.refrescarDisponibilidad()
+  assert.equal(c.gestosDisponibles.get(), true)
+
+  for (const [activo, verbo] of [[false, "on"], [true, "off"]] as const) {
+    publicar({ activo })
+    ejecutados.length = 0
+    c.alternarGestos()
+    await new Promise((r) => setImmediate(r))
+    assert.deepEqual(ejecutados, [["/falso/casa/.config/hypr/scripts/gestos.sh", verbo]])
+  }
 })

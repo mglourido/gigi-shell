@@ -5,11 +5,12 @@ import { readFileSync } from "node:fs"
 import { createComputed, simular } from "../energia/_falsos.ts"
 
 let interpretar: (contenido: string) => any
+let actual: unknown = null
 simular({
   "gi://GLib": { default: { get_user_config_dir: () => "/falso/config" } },
   ags: { createComputed },
   "../sistema/fuenteArchivoJson.ts": {
-    crearFuenteArchivoJson: (o: any) => { interpretar = o.interpretar; return { get: () => o.vacio } },
+    crearFuenteArchivoJson: (o: any) => { interpretar = o.interpretar; return { get: () => actual ?? o.vacio } },
   },
 })
 const g = await import("../../../../ags/servicios/gestos/estado.ts")
@@ -48,4 +49,14 @@ test("todos los estados y gestos que publica el demonio tienen nombre en la barr
 test("apagado enseña el motivo del último fallo", () => {
   const r = leer({ activo: false, estado: "apagado", motivo: "cámara ocupada" })
   assert.equal(g.descripcionGestos(r), "cámara ocupada")
+})
+
+test("la barra monta el indicador, muestra el motivo y marca la pausa según lo publicado", () => {
+  const ver = () => [g.gestosActivos.get(), g.gestosMotivo.get(), g.gestosEnEspera.get()]
+  actual = leer({ activo: true, estado: "espera", motivo: "viejo" })
+  assert.deepEqual(ver(), [true, null, true])
+  actual = leer({ activo: false, estado: "apagado", motivo: "cámara ocupada" })
+  assert.deepEqual(ver(), [false, "cámara ocupada", false])
+  actual = null
+  assert.deepEqual(ver(), [false, null, false])
 })

@@ -105,4 +105,25 @@ T.caso("con los módulos sin cargar, botón y tapa conservan su acción de fábr
   T.igual(m.ordenes, { "systemctl poweroff", "systemctl suspend" })
 end)
 
+T.caso("con la config entera, cada atajo con función se ejecuta y encuentra lo que llama", function()
+  local m = T.nuevo()
+  m.gigi("gpu-perfil", "integrada\n")
+  dofile(T.RAIZ .. "/hypr/hyprland.lua")
+  m.activa = m.ventana()
+  m.ventana()
+  m.ventana({ ws = 3 })
+  local faltan = {}
+  setmetatable(GiGiShell, { __index = function(_, nombre) faltan[#faltan + 1] = nombre end })
+  local pulsados = 0
+  for _, b in ipairs(m.binds) do
+    if type(b.accion) == "function" then
+      local ok, err = pcall(b.accion)
+      T.igual(ok and "" or tostring(err), "", b.teclas)
+      pulsados = pulsados + 1
+    end
+  end
+  T.igual(pulsados > 30, true)
+  T.igual(faltan, {})
+end)
+
 T.fin()

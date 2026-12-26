@@ -3,7 +3,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  activeRuleFor, activeSetpoint, dentroDeFranja, normalizeRules, ruleKey, sanearBrillo,
+  activeRuleFor, activeSetpoint, dentroDeFranja, normalizeRules, parseHM, ruleKey, sanearBrillo,
   sanearTemperatura, ultimoDisparo, type NightRule,
 } from "../../../../ags/servicios/pantalla/schedule.ts"
 
@@ -78,4 +78,9 @@ test("el formato viejo de puntos de cambio se migra a franjas y los terminadores
 
 test("la clave de una regla distingue franja de regla abierta", () => {
   assert.notEqual(ruleKey(franja("22:00", null, 3000)), ruleKey(franja("22:00", "07:00", 3000)))
+})
+
+test("la hora escrita se pasa a minutos; lo que no es una hora vale medianoche", () => {
+  assert.deepEqual(["00:00", "7:05", "23:59"].map(parseHM), [0, 425, 1439])
+  assert.deepEqual(["", "7", "7:5", "aa:bb", " 07:00"].map(parseHM), [0, 0, 0, 0, 0])
 })

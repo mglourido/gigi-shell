@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import {
   formatearTiempoRestante, interpretarMinutos, MAXIMO_MINUTOS, normalizarTextoMinutos,
   textoChipMantenerDespierto, textoChipSuspensionFalsa,
+  textoTooltipMantenerDespierto, textoTooltipSuspensionFalsa,
 } from "../../../../ags/servicios/energia/tiempoMantenerDespierto.ts"
 
 test("campo de minutos: vacío, cero o no numérico = sin límite; con techo", () => {
@@ -29,4 +30,13 @@ test("chips: un plazo suprimido por el Wake up no se enseña como cuenta atrás"
   assert.equal(textoChipSuspensionFalsa(true, 61, false), "1:01")
   assert.equal(textoChipMantenerDespierto(true, null), "∞")
   assert.equal(textoChipMantenerDespierto(false, 61), "OFF")
+})
+
+test("la explicación de cada modo dice lo que de verdad va a pasar", () => {
+  assert.match(textoTooltipMantenerDespierto(null, true), /sin límite\nLa pantalla tampoco se apaga$/)
+  assert.match(textoTooltipMantenerDespierto(61, false), /1:01 restantes\nLa pantalla se apaga y bloquea/)
+  assert.match(textoTooltipSuspensionFalsa(false, 61, true), /^Apaga el escritorio/)
+  assert.match(textoTooltipSuspensionFalsa(true, 61, true), /NO corre/)
+  assert.match(textoTooltipSuspensionFalsa(true, null, false), /No hay plazo/)
+  assert.match(textoTooltipSuspensionFalsa(true, 61, false), /en 1:01\./)
 })

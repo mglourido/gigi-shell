@@ -36,3 +36,7 @@ test("la lista respeta la precedencia del usuario, sin repetidos ni nombres invÃ
     { nombre: "Ancho", xcursor: false }, { nombre: "Fino", xcursor: true },
   ])
 })
+
+test("un tema es de Hyprcursor si trae manifest.hl en alguna ruta de iconos", () => {
+  assert.deepEqual(["Fino", "nombre raro", "bucle", "no-hay"].map(c.esTemaHyprcursor), [true, true, false, false])
+})

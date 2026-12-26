@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { GLib, consolaAislada, ficheros, simular } from "../energia/_falsos.ts"
-import { AVISO_LIBRE_BYTES, decidirAvisos, leerAvisados } from "../../../../ags/servicios/disco/vigilancia.ts"
+import { AVISO_LIBRE_BYTES, componerAviso, decidirAvisos, leerAvisados, serializarAvisados } from "../../../../ags/servicios/disco/vigilancia.ts"
 
 const MARCA = "/falso/cache/gigishell/disco-avisos"
 const avisos: string[][] = []
@@ -39,6 +39,17 @@ test("al liberarse el disco se borra la marca, y si no se pudo avisar no se pone
   sinNotifySend = true
   revisarDiscos([disco("/", GiB)])
   assert.equal(leerAvisados(ficheros.get(MARCA)!).size, 0)
+})
+
+test("varios discos llenos caben en un solo aviso, y las marcas sobreviven a puntos con espacios", () => {
+  assert.equal(componerAviso([]), null)
+  const dos = componerAviso([{ punto: "/", libre: GiB }, { punto: "/mis datos", libre: 2 * GiB }])!
+  assert.equal(dos.titulo, "2 discos casi llenos")
+  assert.deepEqual(dos.cuerpo.split("\n"), [
+    "· Solo quedan 1 GiB libres en /. Libera espacio.", "· Solo quedan 2 GiB libres en /mis datos. Libera espacio.",
+  ])
+  const marcas = new Map([["/", 10], ["/mis datos", 20]])
+  assert.deepEqual(leerAvisados(serializarAvisados(marcas) + "basura\nx\t/y\n"), marcas)
 })
 
 const c = consolaAislada(["tail", "mkdir"])

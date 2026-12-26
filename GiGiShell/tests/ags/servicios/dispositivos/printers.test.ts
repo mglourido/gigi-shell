@@ -27,3 +27,8 @@ test("«inactive» y «disabled» no cuentan; basta una de las dos unidades acti
   await p.refresh()
   assert.deepEqual(p.printerStatus.get(), { available: true, enabled: true, active: true })
 })
+
+test("el panel web de CUPS se abre en el equipo local, sin pedir privilegios", () => {
+  p.openCupsWeb()
+  assert.deepEqual(ejecutados.at(-1), ["xdg-open", "http://localhost:631"])
+})

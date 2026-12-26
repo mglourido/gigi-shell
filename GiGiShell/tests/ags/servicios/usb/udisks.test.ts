@@ -44,6 +44,16 @@ simular({
   } },
   "gi://Gio": { default: {
     BusType: { SYSTEM: 0 }, DBusObjectManagerClientFlags: { NONE: 0 },
+    File: { new_for_path: (ruta: string) => {
+      if (ruta.endsWith("lanza")) throw new Error("ruta imposible")
+      return {
+        query_filesystem_info_async(_a: string, _p: number, _c: null, listo: any) { listo(this, {}) },
+        query_filesystem_info_finish: () => {
+          if (ruta !== "/falso/medio") throw new Error("no montado")
+          return { get_attribute_uint64: (k: string) => (k.endsWith("free") ? 512 : 2048) }
+        },
+      }
+    } },
     DBusObjectManagerClient: {
       new_for_bus: (...a: any[]) => a.at(-1)(null, null),
       new_for_bus_finish: () => gestor,
@@ -51,7 +61,7 @@ simular({
   } },
   "ags": { createState },
 })
-const { dispositivosUsb, volumenSucio } = await import("../../../../ags/servicios/usb/udisks.ts")
+const { consultarEspacio, dispositivosUsb, volumenSucio } = await import("../../../../ags/servicios/usb/udisks.ts")
 
 test("las rutas de dispositivo llegan como texto, no como bytes (el menú salía vacío)", () => {
   const [d] = dispositivosUsb.get()
@@ -71,4 +81,10 @@ test("el menú encuentra la marca de sucio que deja el monitor", () => {
   assert.equal(volumenSucio("12AB-34CD"), true)
   assert.equal(volumenSucio("FFFF-0000"), false)
   assert.equal(volumenSucio("../bin/lsblk"), false)
+})
+
+test("el espacio de un volumen sale de Gio; si no se puede consultar no hay cifra", async () => {
+  assert.deepEqual(await consultarEspacio("/falso/medio"), { libre: 512, total: 2048 })
+  assert.equal(await consultarEspacio("/falso/desenchufado"), null)
+  assert.equal(await consultarEspacio("/falso/lanza"), null)
 })
