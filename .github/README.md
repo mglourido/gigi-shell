@@ -16,11 +16,18 @@
  gigishell alias for developers) whose work‑tree is $HOME: every versioned file lives at its real, final path in the home
  directory. No stow, no copying.
 
- The shell is as efficient as it can be. The desktop is active almost 100% of the time the device is powered on. A CPU process that
- runs the desktop is essentially a waiting process for your applications, and this is especially noticeable during code
- compilations and in games. Because of this, the shell suffers any micro‑optimisation that is applied, which is why part of it is
- written in Rust instead of only TypeScript and shell scripts. Every function that is implemented in Rust is there to reduce
- processes, improve stability, or run faster (the less time tasks take, the sooner the hardware can enter low‑power mode).
+**dev musings:**
+
+The shell is as efficient as it can be. The desktop is active almost 100% of the time the device is powered on. A CPU process that
+runs the desktop is essentially a waiting process for your applications, and this is especially noticeable during code
+compilations and in games. Because of this, the shell suffers any micro‑optimisation that is applied, which is why part of it is
+written in Rust instead of only TypeScript and shell scripts. Every function that is implemented in Rust is there to reduce
+processes, improve stability, or run faster (the less time tasks take, the sooner the hardware can enter low‑power mode).
+
+The shell is highly customizable; almost every feature can be disabled or adjusted via the settings UI, so you aren’t forced to use my personal configuration. For `.zshrc` and similar files, the setup uses auxiliary files, allowing you to modify the main configuration files without your changes being overwritten by the shell's default settings. For instance, to address potential conflicts, paths are now added automatically; previously, the shell would push global variables to the repository, but that is no longer the case. As for Hyprland, you can manage configurations in the `GiGiShell/hypr/` directory. While it’s not possible to fully separate these, you can use auxiliary files alongside the main file that contains the `autostart` sources. It is recommended to use the optimized build, as it significantly improves the performance of the global workspace visualizer.
+Since I use it on several completely different PCs, I have to adapt the customization for each one—so why not make it possible for anyone to create their own ideal setup? That way, I won’t have to come back here later to change things ... when I have to install it on a new PC.
+
+My goal is for this shell to be extremely easy to maintain, so that 20 years from now, the maintenance required for this repo will have been virtually nil—not out of laziness, but because there will be very little that needs fixing or adding.
 
 ## 📏 Size of the repository (25/12/2026)
 
