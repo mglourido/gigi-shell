@@ -25,9 +25,11 @@
 
 **→ Full feature list: [`GiGiShell/docs/caracteristicas.md`](../GiGiShell/docs/caracteristicas.md)**
 
-## 📦 Battery test
+## 📦 Battery and ram test
 
 The 6 W figure is based on battery usage tests I ran myself while simulating the activities I normally do for university work – browsing, coding, light media playback – and is meant to illustrate the typical power draw of the complete stack.
+
+In this test, the memory consumed by the shell was about 191 MiB, with roughly 184 MiB attributed to ags.
 
 ---
 
