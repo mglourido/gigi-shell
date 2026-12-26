@@ -21,12 +21,19 @@ for a in "$@"; do
 done
 
 bien=0 mal=0 omitidos=0
+# Tope por fichero: un cambio que deja el código en bucle tiene que salir como fallo, no colgarlo
+# todo. `timeout` mata el grupo entero (node lanza un hijo por fichero); a cambio los pone fuera del
+# grupo del terminal, así que Ctrl-C se atiende al acabar el test en curso.
+trap 'exit 130' INT
 probar() {   # $1 nombre; el resto, la orden
-  local salida
-  if salida="$("${@:2}" 2>&1 </dev/null)"; then
+  local salida codigo=0 plazo="${PLAZO_TEST:-300}"
+  [[ "$1" != *'(Rust)' ]] || plazo="${PLAZO_TEST:-1200}"   # incluye compilar
+  salida="$(timeout -k 5 "$plazo" "${@:2}" 2>&1 </dev/null)" || codigo=$?
+  if (( codigo == 0 )); then
     printf 'OK       %s\n' "$1"; bien=$((bien + 1))
   else
     printf 'FALLO    %s\n' "$1"; mal=$((mal + 1))
+    (( codigo != 124 && codigo != 137 )) || salida+=$'\n'"No ha terminado en $plazo s: se ha cortado."
     printf '%s\n' "$salida" | tail -n 40 | sed 's/^/         /'
   fi
 }
