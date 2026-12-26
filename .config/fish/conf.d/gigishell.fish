@@ -9,11 +9,20 @@ if test -r /usr/share/cachyos-fish-config/cachyos-config.fish
     source /usr/share/cachyos-fish-config/cachyos-config.fish
 end
 
-# overwrite greeting
-# potentially disabling fastfetch
-#function fish_greeting
-#    # smth smth
-#end
+# Saludo al abrir la terminal (sustituye al de CachyOS). La imagen solo en las
+# terminales que la saben pintar; en el resto, fastfetch con el logo ASCII.
+function fish_greeting
+    command -q fastfetch; or return
+    set -l terminal $TERM_PROGRAM
+    test -n "$terminal"; or set terminal $TERM
+    switch "$terminal"
+        case kitty xterm-kitty ghostty xterm-ghostty WezTerm konsole
+            saludo
+        case '*'
+            fastfetch
+    end
+end
+
 # Repo bare de GiGiShell (install.sh). No se llama `dotfiles` para no pisar el del usuario.
 # Solo si se instaló lo de desarrollo: para usar el shell no hace falta.
 if test -f "$HOME/GiGiShell/tests/ejecutar.sh"
