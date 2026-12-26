@@ -203,6 +203,8 @@ class Temas(Caso):
         self.hasta(lambda: self.franjas().get("Siesta") == "13:30", lambda: str(self.franjas()))
         w.escribir("13:30", "xx")
         self.assertEqual(self.franjas()["Siesta"], "13:30", "una hora que no lo es se ha guardado")
+        w.escribir("13:30", "0900")
+        self.assertEqual(self.franjas()["Siesta"], "13:30", "acepta la hora de otra franja")
         quitar = w.buscar("")[1:]  # el primero es el de volver
         self.assertEqual(len(quitar), 4, "no hay un botón de quitar por franja")
         orden = sorted(self.franjas(), key=self.franjas().get)

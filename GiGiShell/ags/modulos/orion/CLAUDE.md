@@ -286,7 +286,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     tarjeta guarda su hora ACTUAL. `campoHora` tenía el mismo fallo en pequeño (comparaba con la hora
     original: volver a teclearla tras un cambio no hacía nada) y ahora normaliza lo tecleado
     (`normalizarHora`: `7`, `730`, `7.30`), revierte y marca `.invalida` con Enter si la rechazan, y
-    `moverTramo` rechaza una hora que ya usa otro tramo (dos a la misma hora dejan uno inalcanzable).
+    `moverTramo` rechaza una hora que ya usa otro tramo (dos a la misma hora dejan uno inalcanzable);
+    `editarFranja`, igual con las franjas.
     Los botones sí reconstruyen todo. Un grupo recién creado (un solo tramo) ofrece **plantillas**
     (`plantillasDeTramos`: día/noche, día/tarde/noche y las franjas del usuario si difieren): el primer
     inicio conserva las imágenes y los demás nacen **vacíos**, a propósito —clonar la imagen obligaría a

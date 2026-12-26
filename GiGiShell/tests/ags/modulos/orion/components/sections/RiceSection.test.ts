@@ -163,6 +163,8 @@ test("franjas: crear las de fábrica, renombrar, cambiar hora, añadir y borrar"
   assert.ok(leido(vista()).includes("hasta 06:30"), "el rango de la franja anterior se actualiza")
   escribir(hora, "99:99")
   assert.deepEqual([cfg().franjas[0].start, hora.props.text, hora.clases.has("invalida")], ["06:30", "06:30", true])
+  escribir(hora, cfg().franjas[1].start)
+  assert.deepEqual([cfg().franjas[0].start, hora.props.text, hora.clases.has("invalida")], ["06:30", "06:30", true])
 
   pulsar(hallar(vista(), "rice-btn", "Añadir franja"))
   assert.equal(cfg().franjas.length, 4)

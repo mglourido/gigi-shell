@@ -116,7 +116,7 @@ export function EditorFranjas(alVolver: () => void): Gtk.Widget {
 
       const rango = etiqueta(`hasta ${fin}`, ["rice-rango"])
       caja.append(campoHora(f.start, nueva => {
-        editarFranja(f.id, { start: nueva })
+        if (!editarFranja(f.id, { start: nueva })) return false
         refrescarRangos()
         reevaluar()
       }))

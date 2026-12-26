@@ -31,6 +31,7 @@ import Gio from "gi://Gio"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import {
+  aHora, horaParaTramoNuevo,
   normalizar, entidades, sinRuta, sinFranjasDe, conAjusteDe, normalizarAcentosFondo,
   rutasMovidas, rutasDeConfig, conRutasMovidas, nuevoId, aMinutos, minutosDe, CONFIG_VACIA, FRANJAS_POR_DEFECTO,
   type WallpapersConfig, type Grupo, type Entidad, type Franja,
@@ -253,18 +254,26 @@ export function crearFranjasPorDefecto() {
   editar(cfg => ({ ...cfg, franjas: [...FRANJAS_POR_DEFECTO] }))
 }
 
+/** A las 12:00 o, si ya hay una a esa hora, en el hueco más grande. */
 export function anadirFranja() {
   editar(cfg => {
     const id = nuevoId("f", cfg.franjas.map(f => f.id))
-    return { ...cfg, franjas: [...cfg.franjas, { id, nombre: "Nueva franja", start: "12:00" }] }
+    const start = cfg.franjas.some(f => f.start === "12:00")
+      ? aHora(horaParaTramoNuevo(cfg.franjas.map(f => aMinutos(f.start) ?? 0)))
+      : "12:00"
+    return { ...cfg, franjas: [...cfg.franjas, { id, nombre: "Nueva franja", start }] }
   })
 }
 
-export function editarFranja(id: string, patch: Partial<Franja>) {
+/** Devuelve si se aplicó: una hora que ya usa OTRA franja se rechaza, como en `moverTramo`. */
+export function editarFranja(id: string, patch: Partial<Franja>): boolean {
+  if (patch.start !== undefined
+    && wallpapersConfig.get().franjas.some(f => f.id !== id && f.start === patch.start)) return false
   editar(cfg => ({
     ...cfg,
     franjas: cfg.franjas.map(f => f.id === id ? { ...f, ...patch } : f),
   }))
+  return true
 }
 
 /**
