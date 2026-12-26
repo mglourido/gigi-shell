@@ -1,8 +1,9 @@
-// spotify-auth.sh y google-calendar-auth.sh: qué se pide, qué se guarda y con qué permisos. El
-// servidor local de retorno y la red son falsos: no se abre ningún puerto.
+// spotify-auth.sh y google-calendar-auth.sh: qué se pide, qué se guarda y con qué permisos. La red
+// es falsa y el servidor local de retorno también, salvo en su propio test (puerto local libre).
 import { after, beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
-import { rmSync, statSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { readFileSync, rmSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { consola } from "./_consola.ts"
 
@@ -95,4 +96,30 @@ test("Google: sin secreto no se manda; sin id, respuesta o token no se guarda", 
     assert.equal(google.ejecutar([], entrada, { RETORNO: "", RESPUESTA: "", ...env }).status, 1)
     assert.equal(google.existe(GO), false)
   }
+})
+
+test("Spotify: el servidor de retorno distingue código, rechazo y tiempo agotado", () => {
+  const guion = readFileSync(new URL("../../../ags/scripts/spotify-auth.sh", import.meta.url), "utf8")
+  const servidor = guion.match(/<<'PY'[^\n]*\n([\s\S]*?)\nPY\n/)![1]
+  // El mismo servidor de la biblioteca, en un puerto libre; sin petición, el plazo vence enseguida.
+  const preludio = `
+import http.server, os, threading, urllib.request
+RUTA = os.environ.get("RUTA", "")
+class Prueba(http.server.HTTPServer):
+    timeout = property(lambda s: 5 if RUTA else 0.05, lambda s, v: None)
+    def __init__(self, direccion, manejador):
+        super().__init__(("127.0.0.1", 0), manejador)
+        if RUTA:
+            url = f"http://127.0.0.1:{self.server_port}{RUTA}"
+            threading.Thread(target=lambda: urllib.request.urlopen(url, timeout=5).read()).start()
+http.server.HTTPServer = Prueba
+`
+  const retorno = (RUTA: string) => {
+    const r = spawnSync(python, ["-I", "-c", preludio + servidor], { env: { RUTA }, encoding: "utf8", timeout: 20_000 })
+    assert.equal(r.status, 0, r.stderr)
+    return JSON.parse(r.stdout)
+  }
+  assert.deepEqual(retorno("/callback?code=COD"), { code: "COD", error: "" })
+  assert.deepEqual(retorno("/callback?error=access_denied"), { code: "", error: "access_denied" })
+  assert.deepEqual(retorno(""), { code: "", error: "timeout" })
 })

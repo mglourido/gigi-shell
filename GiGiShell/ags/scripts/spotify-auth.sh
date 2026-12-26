@@ -66,8 +66,9 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 servidor = http.server.HTTPServer(("127.0.0.1", 8888), H)
 servidor.timeout = 300
-if servidor.handle_request() is None:
-    resultado["error"] = "timeout"
+# handle_request() devuelve None siempre: el plazo agotado se sabe por handle_timeout.
+servidor.handle_timeout = lambda: resultado.update(error="timeout")
+servidor.handle_request()
 print(json.dumps(resultado))
 PY
 CALLBACK_PID=$!
