@@ -132,6 +132,11 @@ for par in laptop:laptop desktop:desktop otro:ninguno ausente:ninguno; do
     guion "perfil_actual '$T/activo.conf' || echo ninguno"
     igual "perfil que apunta a ${par%:*}" "${par#*:}" "$SALIDA"
 done
+# Cuenta el nombre del fichero, no la ruta: un HOME con «laptop» dentro no convierte nada en laptop.
+mkdir -p "$T/mi-laptop"; touch "$T/mi-laptop/desktop.conf"
+ln -sfn "$T/mi-laptop/desktop.conf" "$T/activo.conf"
+guion "perfil_actual '$T/activo.conf' || echo ninguno"
+igual "desktop dentro de una carpeta que dice laptop" desktop "$SALIDA"
 guion "perfil_actual '$T/perfiles/laptop.conf' || echo ninguno"
 igual "un fichero suelto no es una elección" ninguno "$SALIDA"
 

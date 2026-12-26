@@ -164,7 +164,7 @@ perfil_actual() {
   local selector="$1" destino
   [[ -L "$selector" ]] || return 1
   destino="$(readlink -e "$selector" 2>/dev/null)" || return 1
-  case "$destino" in
+  case "${destino##*/}" in
     *laptop*) printf 'laptop\n' ;;
     *desktop*) printf 'desktop\n' ;;
     *) return 1 ;;
