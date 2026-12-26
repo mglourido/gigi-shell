@@ -40,6 +40,11 @@ const avisa = (a: object) => linea(JSON.stringify(a))
 test("intérpretes: con versión en el nombre, y la misma lista que el daemon", () => {
   for (const exe of ["/usr/bin/python3.14", "/usr/bin/lua5.4", "bash"]) assert.equal(g.esInterprete(exe), true, exe)
   for (const exe of ["/usr/bin/cat", "/usr/bin/shred", ""]) assert.equal(g.esInterprete(exe), false, exe)
+  for (const exe of ["/usr/lib/electron43/electron", "/usr/bin/gawk", "/usr/bin/awk", "/usr/bin/busybox",
+    "/usr/bin/python3.14t", "/usr/bin/tclsh8.6", "/usr/bin/wish8.6", "/usr/bin/guile3.0", "/usr/bin/wine64",
+    "/usr/lib/wine/x86_64-unix/wine-preloader", "/usr/bin/pypy3.11"]) assert.equal(g.esInterprete(exe), true, exe)
+  for (const exe of ["/usr/bin/wineserver", "/usr/bin/swish", "/usr/bin/electron-builder", "/usr/bin/nodet"])
+    assert.equal(g.esInterprete(exe), false, exe)
   const rust = fuente("guardian/src/proceso.rs").match(/const INTERPRETES[^=]*=\s*&\[([\s\S]*?)\]/)![1]
   for (const [, nombre] of rust.matchAll(/"([^"]+)"/g)) assert.equal(g.esInterprete(nombre), true, nombre)
 })

@@ -116,12 +116,15 @@ const historialesPedidos = new Map<string, (entradas: EntradaHistorial[]) => voi
 // un botón que no va a hacer lo que dice.
 const INTERPRETES = new Set([
   "python", "node", "nodejs", "bash", "sh", "dash", "zsh", "fish", "perl", "ruby", "lua",
-  "luajit", "gjs", "gjs-console", "bun", "deno", "java", "php",
+  "luajit", "gjs", "gjs-console", "bun", "deno", "java", "php", "electron", "awk", "gawk",
+  "mawk", "nawk", "busybox", "tclsh", "wish", "guile", "wine", "wine-preloader",
+  "wine64-preloader", "pypy",
 ])
 
 export function esInterprete(exe: string): boolean {
   const nombre = exe.split("/").pop() ?? ""
-  return INTERPRETES.has(nombre.replace(/[0-9.]+$/, ""))
+  // La `t` es la del Python sin GIL (`python3.14t`).
+  return INTERPRETES.has(nombre.replace(/^(python[0-9.]*)t$/, "$1").replace(/[0-9.]+$/, ""))
 }
 
 async function leerEstadoServicio(): Promise<EstadoServicio> {

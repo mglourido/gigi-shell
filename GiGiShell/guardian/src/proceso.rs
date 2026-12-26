@@ -45,16 +45,23 @@ pub fn leer(tgid: u32) -> io::Result<InfoProceso> {
 /// al binario del intérprete y valdría para cualquier script que ejecute.
 const INTERPRETES: &[&str] = &[
     "python", "node", "nodejs", "bash", "sh", "dash", "zsh", "fish", "perl", "ruby", "lua",
-    "luajit", "gjs", "gjs-console", "bun", "deno", "java", "php",
+    "luajit", "gjs", "gjs-console", "bun", "deno", "java", "php", "electron", "awk", "gawk",
+    "mawk", "nawk", "busybox", "tclsh", "wish", "guile", "wine", "wine-preloader",
+    "wine64-preloader", "pypy",
 ];
 
 /// ¿Es `exe` un intérprete? Se compara el nombre sin los dígitos y puntos
-/// finales de la versión (`python3.14` ⇒ `python`, `lua5.4` ⇒ `lua`).
+/// finales de la versión (`python3.14` ⇒ `python`, `lua5.4` ⇒ `lua`); el
+/// Python sin GIL lleva además una `t` (`python3.14t`).
 pub fn es_interprete(exe: &Path) -> bool {
     let Some(nombre) = exe.file_name().and_then(|n| n.to_str()) else {
         return false;
     };
-    let base = nombre.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let version = |c: char| c.is_ascii_digit() || c == '.';
+    let base = match nombre.strip_suffix('t') {
+        Some(s) if s.trim_end_matches(version) == "python" => "python",
+        _ => nombre.trim_end_matches(version),
+    };
     INTERPRETES.contains(&base)
 }
 
@@ -145,6 +152,17 @@ mod tests {
         assert!(es_interprete(Path::new("/usr/bin/gjs-console")));
         assert!(!es_interprete(Path::new("/usr/bin/evince")));
         assert!(!es_interprete(Path::new("/usr/bin/shred")));
+        for exe in [
+            "/usr/lib/electron43/electron", "/usr/bin/gawk", "/usr/bin/awk", "/usr/bin/busybox",
+            "/usr/bin/python3.14t", "/usr/bin/tclsh8.6", "/usr/bin/wish8.6", "/usr/bin/guile3.0",
+            "/usr/bin/wine64", "/usr/lib/wine/x86_64-unix/wine-preloader", "/usr/bin/pypy3.11",
+        ] {
+            assert!(es_interprete(Path::new(exe)), "{exe}");
+        }
+        // Lo que se parece pero no ejecuta código ajeno.
+        for exe in ["/usr/bin/wineserver", "/usr/bin/swish", "/usr/bin/electron-builder", "/usr/bin/nodet"] {
+            assert!(!es_interprete(Path::new(exe)), "{exe}");
+        }
     }
 
     fn v(xs: &[&str]) -> Vec<String> {

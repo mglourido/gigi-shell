@@ -80,10 +80,16 @@ BPF anclado sigue denegando). El historial va aparte (`historial.jsonl`, 500 ent
 
 ## Decisiones
 
-- **Intérpretes nunca reciben «siempre»** (`python*`, `node`, `bash`, `sh`, `zsh`, `perl`, `lua*`, `gjs`, `java`…):
-  el permiso iría al binario del intérprete y valdría para cualquier script. La ventana enseña el script y ofrece
-  solo «Permitir a este proceso», que caduca al morir el proceso (pidfd). Lo impone el daemon; AGS solo evita
-  pintar el botón.
+- **Intérpretes nunca reciben «siempre»** (`python*`, `node`, `electron`, `bash`, `sh`, `busybox`, `awk`, `perl`,
+  `lua*`, `gjs`, `java`, `wine`…; la lista entera en `guardian/src/proceso.rs`, con espejo en
+  `ags/servicios/seguridad/guardian.ts`): el permiso iría al binario del intérprete y valdría para cualquier script.
+  La ventana enseña el script y ofrece solo «Permitir a este proceso», que caduca al morir el proceso (pidfd). Lo
+  impone el daemon; AGS solo evita pintar el botón.
+- **Límite: el permiso es del ejecutable, no de lo que se le mande hacer.** La lista va por nombre y no es
+  exhaustiva. «Siempre» a una herramienta genérica (`cat`, `cp`, `tar`, un editor) deja que cualquier programa la
+  use para leer el fichero, y a cualquier binario enlazado dinámicamente se le puede meter código con `LD_PRELOAD`
+  (la regla BPF compara el inodo del ejecutable, no sus bibliotecas ni su entorno). Protege de programas que leen
+  por su cuenta, no de malware hecho para esquivarlo.
 - **`kioworker` no está en la categoría Miniaturas**: los programas se identifican por ejecutable y el `kioworker`
   de miniaturas es el MISMO binario que hace copiar, red, papelera… Permitirle leer para miniaturas se lo
   permitiría a Dolphin copiando el archivo a cualquier parte. Las rutas de `guardian/categorias.json` son
