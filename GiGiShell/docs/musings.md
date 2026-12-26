@@ -6,6 +6,8 @@ I myself hated my shell until December-2026, when I redesigned 90% of the UI and
 
 Fun fact: if you use a Samsung phone, the media player’s waveforms will look familiar to you ;)
 
+Although I haven’t managed to get the colors right 100% of the time, they are correct almost always—and even when they aren’t, the result still looks good—so I won’t bother trying to achieve perfection (it would be a pointless endeavor).
+
 Unfortunately, I have a bit of an obsession with micro-optimizations. Whenever I look at a GitHub repo, I don’t think about fixing compatibility issues; instead, I immediately look for ways to cut down the lines of code or reduce RAM usage. I almost always find things that could be improved, though it’s rarely worth bothering the maintainer just to shave off 1MB of memory. Since this project is my own, it’s subject to my particular brand of "madness"—everything goes through my own rigorous review process, even if it’s just to squeeze out an extra 0.01W of battery savings on a laptop. I hope you like it! :)
 
 Unfortunately, I'm pretty good at English these days, so I prefer to do the project in Spanish, because it's too big to have to fight with the meanings all the time.
