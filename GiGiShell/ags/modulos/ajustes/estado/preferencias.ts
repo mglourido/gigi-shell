@@ -35,7 +35,7 @@ import {
 import {
   normalizarAccionesOcultas,
 } from "../../menu-energia/acciones"
-import { leerObjetoOApartar } from "../../../utilidades/apartarRoto.ts"
+import { avisarSinGuardar, leerObjetoOApartar } from "../../../utilidades/apartarRoto.ts"
 import {
   FONDO_SHELL_PREDETERMINADO,
   normalizarFondoShell,
@@ -666,9 +666,9 @@ function sanitizeCarpetas(rutas: unknown[]): string[] {
 // ── Carga inicial ─────────────────────────────────────────────────────────────
 function load() {
   try {
-    const [ok, content] = GLib.file_get_contents(PREFS_PATH)
-    if (!ok) return
-    const saved = JSON.parse(new TextDecoder().decode(content))
+    // `any`: es lo escrito a mano; cada clave se comprueba antes de usarla.
+    const saved: any = leerObjetoOApartar(PREFS_PATH)
+    if (!saved) return
     if (typeof saved.workspacePreview === "boolean") _setWsPreviewEnabled(saved.workspacePreview)
     if (typeof saved.spotifyBar === "boolean") _setSpotifyBarEnabled(saved.spotifyBar)
     if (typeof saved.portadaSpotify === "boolean") _setPortadaSpotifyEnabled(saved.portadaSpotify)
@@ -826,12 +826,21 @@ function load() {
       _setTapaIgnorarConPantallaExterna(saved.tapaIgnorarConPantallaExterna)
     }
     _setAccionesEnergiaOcultas(normalizarAccionesOcultas(saved.accionesEnergiaOcultas))
-  } catch (e) { /* archivo ausente o corrupto → nos quedamos con los defaults */ }
+  } catch (e) { /* un valor inesperado → nos quedamos con los defaults */ }
 }
 
 // ── Persistencia ──────────────────────────────────────────────────────────────
 // Sobre lo que ya hay en disco: hay claves que se ponen a mano y que aquí no se gestionan
 // (`maxVentanasEscritorio`, `repartoVentanas`…).
+
+/** ¿Guardar `nuevo` sobre `escrito` tiraría algo puesto a mano con un tipo que el shell no entiende? */
+function tipoEquivocado(escrito: any, nuevo: any): boolean {
+  const forma = (v: unknown) => v === null ? "null" : Array.isArray(v) ? "lista" : typeof v
+  if (forma(escrito) !== forma(nuevo)) return true
+  return forma(nuevo) === "object"
+    && Object.keys(nuevo).some((k) => k in escrito && tipoEquivocado(escrito[k], nuevo[k]))
+}
+
 function save() {
   try {
     const dir = GLib.path_get_dirname(PREFS_PATH)
@@ -918,7 +927,16 @@ function save() {
       medirEsperaArranque: medirEsperaArranque.get(),
       accionesEnergiaOcultas: accionesEnergiaOcultas.get(),
     }
-    GLib.file_set_contents(PREFS_PATH, JSON.stringify({ ...leerObjetoOApartar(PREFS_PATH), ...config }, null, 2))
+    const disco = leerObjetoOApartar(PREFS_PATH)
+    if (!disco) return
+    const rotas = Object.entries(config).filter(([clave, valor]) => {
+      if (!(clave in disco)) return false
+      // La espera de arranque es un número o `null` (automática): las dos formas valen.
+      if (clave === "esperaArranqueFondo") return disco[clave] !== null && typeof disco[clave] !== "number"
+      return tipoEquivocado(disco[clave], valor)
+    }).map(([clave]) => clave)
+    if (rotas.length) return avisarSinGuardar(PREFS_PATH, rotas)
+    GLib.file_set_contents(PREFS_PATH, JSON.stringify({ ...disco, ...config }, null, 2))
   } catch (e) { /* no-op: un fallo de escritura no debe romper la UI */ }
 }
 

@@ -41,7 +41,8 @@ import {
 } from "../../../servicios/fondos/carpetasFondos"
 import { ACENTOS } from "../../../servicios/fondos/acentoCss"
 import { firmaImagen, type GrupoAjustes } from "../../../servicios/fondos/ajustesFondo"
-import { leerObjetoOApartar } from "../../../utilidades/apartarRoto.ts"
+import { avisarSinGuardar, leerObjetoOApartar } from "../../../utilidades/apartarRoto.ts"
+import { perderiaAlgo } from "../../notificaciones/estado/saneado.ts"
 
 export { listWallpapers }
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
@@ -108,9 +109,12 @@ function guardarRandomOnStart(on: boolean) {
 
 /** Punto único de guardado de la config: normaliza, publica y escribe ya. */
 export function guardarConfig(next: WallpapersConfig) {
+  const disco = leerObjetoOApartar(CONFIG_PATH)
+  if (!disco) return
+  // Lo escrito a mano que `normalizar` descarta se borraría al guardar: ni se guarda ni se aplica.
+  if (perderiaAlgo(disco, normalizar(disco))) return avisarSinGuardar(CONFIG_PATH)
   const limpia = normalizar(next)
   _setWallpapersConfig(limpia)
-  leerObjetoOApartar(CONFIG_PATH)   // por si lo de disco está roto y se va a pisar
   escribirSincrono(CONFIG_PATH, limpia)
 }
 
@@ -469,6 +473,7 @@ const monitores: Gio.FileMonitor[] = []
 vigilar(ESTADO_PATH, cargarEstado)
 vigilar(CONFIG_PATH, cargarConfig)
 cargarEstado()
+leerObjetoOApartar(CONFIG_PATH)   // solo al arrancar: el vigilante podría pillarlo a medio escribir
 cargarConfig()
 
 // ── Fondos que cambian de carpeta ─────────────────────────────────────────────

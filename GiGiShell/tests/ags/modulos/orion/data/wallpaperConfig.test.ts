@@ -133,13 +133,26 @@ test("un cambio externo de los ficheros se recoge; uno corrupto no borra el fond
   assert.deepEqual(m.wallpapersConfig.get().franjas, [{ id: "x", nombre: "x", start: "01:00" }])
 })
 
-test("guardar sobre un wallpapers.json roto deja una copia .roto con lo que había", () => {
-  ficheros.delete(`${CONFIG}.roto`)
+const copiasDe = () => [...ficheros.keys()].filter((k) => k.startsWith(`${DIR}/copias-de-seguridad/wallpapers.json.`))
+
+test("guardar sobre un wallpapers.json roto lo aparta y escribe uno nuevo", () => {
   ficheros.set(CONFIG, '{ "grupos": [ a medias')
   m.crearGrupo("/f/a.png", "Nuevo")
-  assert.equal(ficheros.get(`${CONFIG}.roto`), '{ "grupos": [ a medias')
+  const [copia] = copiasDe()
+  assert.equal(new TextDecoder().decode(ficheros.get(copia) as any), '{ "grupos": [ a medias')
   assert.ok(cfg().grupos.length >= 1)
-  ficheros.delete(`${CONFIG}.roto`)
+  ficheros.delete(copia)
   m.crearGrupo("/f/a.png", "Otro")
-  assert.equal(ficheros.has(`${CONFIG}.roto`), false, "con el fichero sano no hay copia")
+  assert.deepEqual(copiasDe(), [], "con el fichero sano no hay copia")
+})
+
+test("lo escrito a mano que se perdería al guardar no se pisa", () => {
+  const texto = JSON.stringify({ franjas: [{ id: "x", start: "25:99" }] })
+  ficheros.set(CONFIG, texto)
+  const antes = m.wallpapersConfig.get()
+  m.crearGrupo("/f/a.png", "No entra")
+  assert.equal(ficheros.get(CONFIG), texto)
+  assert.equal(m.wallpapersConfig.get(), antes, "el cambio no se aplica")
+  vencer()
+  assert.ok(ejecutados.some((a) => a.join(" ").includes("configuracion.sin-guardar")))
 })

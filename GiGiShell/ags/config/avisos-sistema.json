@@ -144,6 +144,8 @@
       {"id": "arranque.errores-usb", "nombre": "Errores USB en el arranque", "origen": "boot-healthcheck.sh", "efectos": {"clearOnBoot": true}}
     ] },
     { "id": "escritorio", "nombre": "Escritorio", "avisos": [
+      {"id": "configuracion.ilegible", "nombre": "Fichero de configuración ilegible, apartado a copias de seguridad", "origen": "utilidades/apartarRoto.ts", "efectos": {"clearOnBoot": true}},
+      {"id": "configuracion.sin-guardar", "nombre": "Cambio sin guardar (fichero de configuración con errores)", "origen": "utilidades/apartarRoto.ts", "efectos": {"clearOnBoot": true}},
       {"id": "notificaciones.reglas-sin-guardar", "nombre": "Reglas de notificaciones sin guardar (fichero con errores)", "origen": "modulos/notificaciones/rules/ficheroEditable.ts", "efectos": {"clearOnBoot": true}},
       {"id": "desinstalar.ok", "nombre": "App desinstalada", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "desinstalar.fallo", "nombre": "No se pudo desinstalar la app", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true}},

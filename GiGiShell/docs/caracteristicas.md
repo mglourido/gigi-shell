@@ -72,6 +72,7 @@ GiGiShell
 │   │   ├── Vigilancia de eventos
 │   │   ├── Escaneos y firmas de antivirus
 │   │   └── Protección de archivos (opcional, apagada de fábrica)
+│   ├── Ficheros de ajustes editados a mano: con errores no se pisan (aviso); ilegibles, van a copias de seguridad
 │   ├── Actualizaciones: búsqueda manual de paquetes (pacman, AUR) y de GiGiShell, y actualizar todo, por origen o solo lo importante
 │   ├── Supervisión y sistema
 │   └── Atajos de teclado

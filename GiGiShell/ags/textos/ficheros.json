@@ -1,0 +1,18 @@
+{
+  "ilegible": {
+    "titulo": "Fichero de configuración ilegible",
+    "cuerpo": "{{fichero}} no se podía leer. Se ha guardado en {{copia}} y se ha creado uno vacío."
+  },
+  "sinGuardar": {
+    "titulo": "Cambio sin guardar",
+    "cuerpo": "{{fichero}} tiene valores que se perderían y no se ha tocado. Arréglalo y repite el cambio."
+  },
+  "sinGuardarClaves": {
+    "titulo": "Cambio sin guardar",
+    "cuerpo": "{{fichero}} no se ha tocado: {{claves}} tiene un tipo de valor equivocado. Arréglalo y repite el cambio."
+  },
+  "sinCopia": {
+    "titulo": "Cambio sin guardar",
+    "cuerpo": "{{fichero}} no se puede leer ni copiar aparte, así que no se toca."
+  }
+}

@@ -2,12 +2,12 @@
 // cambie de nombre, o que deje de leerse o guardarse, pierde el ajuste del usuario sin error.
 import { beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
-import { createState, ejecutados, execAsync, ficheros, GLib, simular, turno } from "../../../servicios/energia/_falsos.ts"
+import { createState, ejecutados, execAsync, ficheros, GLib, simular, turno, vencer } from "../../../servicios/energia/_falsos.ts"
 
 const RUTA = "/falso/config/gigishell/preferences.json"
 const borrados: string[] = []
 simular({
-  "gi://GLib": { default: { ...GLib, Dir: { open: () => { throw new Error("sin tapa") } } } },
+  "gi://GLib": { default: { ...GLib, file_test: (r: string) => ficheros.has(r) || !r.endsWith(".json"), Dir: { open: () => { throw new Error("sin tapa") } } } },
   "gi://Gio": { default: { File: { new_for_path: (r: string) => ({ delete: () => borrados.push(r) }) } } },
   ags: { createState, createComputed: (fn: () => unknown) => ({ get: fn }) },
   "ags/process": { execAsync },
@@ -78,7 +78,7 @@ const PERSONAL: Record<string, unknown> = {
 test("sin fichero o corrupto, valores de fábrica y cargar no escribe nada", async () => {
   for (const contenido of [undefined, "{a medias"]) {
     const m = await cargar(contenido)
-    assert.equal(ficheros.get(RUTA), contenido)
+    assert.equal(ficheros.get(RUTA), contenido === undefined ? undefined : "{}\n")
     ficheros.delete(RUTA) // qué hacer con un fichero corrupto al guardar no se fija aquí
     assert.deepEqual(guardar(m), FABRICA)
   }
@@ -93,6 +93,7 @@ test("un tipo o valor inválido cae a fábrica sin arrastrar a los demás", asyn
   const roto: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(FABRICA)) roto[k] = typeof v === "string" ? "???" : typeof v === "number" ? "9" : typeof v === "boolean" ? "si" : v === null ? "7" : 7
   const m = await cargar({ ...roto, lagartoBarra: true })
+  ficheros.delete(RUTA) // encima de un tipo equivocado no se guarda: se prueba aparte
   assert.deepEqual(guardar(m), { ...FABRICA, lagartoBarra: true })
 })
 
@@ -249,13 +250,35 @@ test("guardar sobre algo que no es un objeto escribe un fichero válido", async 
   }
 })
 
-test("antes de pisar un fichero que no se entiende queda una copia .roto", async () => {
+test("un fichero que no se entiende va a copias de seguridad ya al arrancar y queda uno vacío", async () => {
   const m = await cargar('{ "trayBar": false, ')
+  const copia = [...ficheros.keys()].find((k) => k.startsWith("/falso/config/gigishell/copias-de-seguridad/preferences.json."))!
+  assert.equal(new TextDecoder().decode(ficheros.get(copia) as any), '{ "trayBar": false, ')
+  assert.equal(ficheros.get(RUTA), "{}\n")
   m.setTrayBarEnabled(false)
-  assert.equal(ficheros.get(`${RUTA}.roto`), '{ "trayBar": false, ')
   assert.equal(disco().trayBar, false)
-  // Lo sano no deja copia.
   const sano = await cargar({ trayBar: true })
   sano.setTrayBarEnabled(false)
-  assert.equal(ficheros.has(`${RUTA}.roto`), false)
+  assert.equal([...ficheros.keys()].some((k) => k.includes("copias-de-seguridad")), false)
+})
+
+test("un valor de tipo equivocado escrito a mano no se pisa: no se guarda nada y se avisa", async () => {
+  for (const [clave, malo] of [["trayBar", "no"], ["workspaceAppLimit", "4"], ["orionNotisApps", "discord"],
+    ["silencioAuto", { juego: { modo: 3 } }], ["esperaArranqueFondo", "auto"], ["timeFormat", null]] as const) {
+    const texto = JSON.stringify({ [clave]: malo, maxVentanasEscritorio: 3 })
+    const m = await cargar(texto)
+    m.setLagartoBarraEnabled(true)
+    assert.equal(ficheros.get(RUTA), texto, clave)
+    vencer()
+    assert.ok(ordenes().some((o) => o.includes("configuracion.sin-guardar") && o.includes(clave)), clave)
+    ejecutados.length = 0
+  }
+})
+
+test("la espera de arranque admite número o automático sin bloquear el guardado", async () => {
+  for (const [antes, despues] of [[12.5, null], [null, 8]] as const) {
+    const m = await cargar({ esperaArranqueFondo: antes })
+    m.setEsperaArranqueFondo(despues)
+    assert.equal(disco().esperaArranqueFondo, despues)
+  }
 })
