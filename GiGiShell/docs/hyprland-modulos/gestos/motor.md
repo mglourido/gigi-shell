@@ -99,7 +99,7 @@ segundos seguiría contando y la ventana agarrada no se soltaría).
 - **Ritmo por defecto 30 fps** (`FPS_POR_DEFECTO`): la cámara entrega ~29,6 fps reales, y a 15 se tiraba un
   frame de cada dos, quizá el único nítido de un gesto rápido; además `frames_confirmacion` (3) baja de 200 a
   100 ms. Medido a 720p sin mano: 5 fps ≈ 24 %, 15 ≈ 50 %, 30 ≈ 90 % de un núcleo. **Mide con el proceso ya
-  asentado** (la primera cifra, 129 %, incluía la carga del modelo y XNNPACK). Mandos: fps en Ajustes (5..30)
+  asentado** (la primera cifra, 129 %, incluía la carga del modelo y XNNPACK). Mandos: fps en Ajustes (15..30; por debajo un gesto rápido no se ve, y un valor guardado menor se sube)
   y el **bajón automático** a `FPS_DORMITANDO` (5) tras `SEGUNDOS_PARA_DORMITAR` (4 s) sin mano (también en
   espera); un arrastre en curso no dormita, y al aparecer una mano se vuelve al ritmo completo en el frame
   siguiente.

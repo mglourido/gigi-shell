@@ -218,7 +218,7 @@ export default function TarjetaGestos() {
         titulo={t.ganancia.titulo} informacion={t.ganancia.descripcion}
       />
       <Deslizador
-        clave="fps" min={5} max={30} paso={1}
+        clave="fps" min={15} max={30} paso={1}
         formato={t.fps.valor}
         titulo={t.fps.titulo} informacion={t.fps.descripcion}
       />

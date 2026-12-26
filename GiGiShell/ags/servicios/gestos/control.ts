@@ -62,7 +62,7 @@ export interface ConfigGestos {
    *  estaba flotando** (0,5..4). Una en mosaico no se mueve a coordenadas: se
    *  recoloca por pasos y este número no la afecta. */
   ganancia: number
-  /** Frames por segundo del bucle (5..30). Es el mando de consumo. Medido con
+  /** Frames por segundo del bucle (15..30). Es el mando de consumo. Medido con
    *  el proceso ya en régimen (una medida temprana daba 129%, pero incluía la
    *  carga del modelo): a 1280x720, **15 fps = ~50% de un núcleo** y 5 fps
    *  —el bajón automático sin mano delante— = ~24%. */
@@ -117,7 +117,7 @@ function leer(): ConfigGestos {
       cooldown: num(datos.cooldown, FABRICA.cooldown, 0.2, 1),
       paso: num(datos.paso, FABRICA.paso, 0.05, 0.3),
       ganancia: num(datos.ganancia, FABRICA.ganancia, 0.5, 4),
-      fps: Math.round(num(migrarFps(datos), FABRICA.fps, 5, 30)),
+      fps: Math.round(num(migrarFps(datos), FABRICA.fps, 15, 30)),
       nodo: typeof datos.nodo === "string" && datos.nodo ? datos.nodo : null,
     }
   } catch (e) {

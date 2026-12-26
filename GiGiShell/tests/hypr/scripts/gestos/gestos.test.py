@@ -78,6 +78,12 @@ class Configuracion(Base):
         self.assertEqual((cfg.swipe_activo, cfg.puno_activo), (True, False))
         self.assertEqual(otros, {"fps": 30, "nodo": None})
 
+    def test_el_ritmo_no_baja_de_15(self):
+        for guardado in (-1, 5, 14):
+            _, otros = self.leer(json.dumps({"fps": guardado}))
+            self.assertEqual(otros["fps"], 15, guardado)
+        self.assertEqual(self.leer(json.dumps({"fps": 20}))[1]["fps"], 20)
+
     def test_nan_no_llega_al_motor(self):
         cfg, _ = self.leer('{"sensibilidad": NaN}')
         self.assertTrue(0.08 <= cfg.umbral_swipe <= 0.45)
@@ -385,12 +391,6 @@ class Arranque(Base):
         self.assertEqual(self.correr(al_detectar), 1)
         self.assertEqual([a[0] for a in self.avisos], ["gestos.detenido"])
 
-    def test_si_el_modelo_revienta_tambien_la_suelta(self):
-        def al_detectar(_cv2, n):
-            if n == 2:
-                raise RuntimeError("fallo del modelo")
-
-        self.assertEqual(self.correr(al_detectar), 1)
     def test_bloquear_la_camara_en_marcha_lo_apaga(self):
         def al_detectar(_cv2, n):
             if n == 2:
@@ -414,6 +414,12 @@ class Arranque(Base):
         self.assertEqual([a[0] for a in self.avisos], ["gestos.detenido"])
         self.assertIn("perdió", self.avisos[0][2])
 
+    def test_si_el_modelo_revienta_tambien_la_suelta(self):
+        def al_detectar(_cv2, n):
+            if n == 2:
+                raise RuntimeError("fallo del modelo")
+
+        self.assertEqual(self.correr(al_detectar), 1)
         self.assertEqual([a[0] for a in self.avisos], ["gestos.detenido"])
 
 

@@ -348,7 +348,7 @@ def leer_config() -> tuple[Config, dict]:
         doble_pellizco_activo=flag("dobleFlotar"),
     )
     otros = {
-        "fps": int(num("fps", FPS_POR_DEFECTO, 5, 30)),
+        "fps": int(num("fps", FPS_POR_DEFECTO, 15, 30)),
         "nodo": crudo.get("nodo") if isinstance(crudo.get("nodo"), str) else None,
     }
     return cfg, otros

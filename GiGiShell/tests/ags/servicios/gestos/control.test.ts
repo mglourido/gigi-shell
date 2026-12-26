@@ -25,6 +25,15 @@ test("cada valor roto cae al de fábrica o se acota", () => {
   assert.equal(g.fps, 30, "15 era el valor de fábrica antiguo: se migra")
 })
 
+const fuenteDe = (ruta: string) => readFileSync(new URL(`../../../../ags/${ruta}`, import.meta.url), "utf8")
+
+test("el ritmo mínimo es 15 en el shell, en el deslizador y en el demonio", () => {
+  const rango = /num\("fps", FPS_POR_DEFECTO, (\d+), (\d+)\)/.exec(python("gestos.py"))!
+  const shell = /num\(migrarFps\(datos\), FABRICA\.fps, (\d+), (\d+)\)/.exec(fuenteDe("servicios/gestos/control.ts"))!
+  const barra = /clave="fps" min=\{(\d+)\} max=\{(\d+)\}/.exec(fuenteDe("modulos/ajustes/camara/TarjetaGestos.tsx"))!
+  for (const r of [rango, shell, barra]) assert.deepEqual([+r[1], +r[2]], [15, 30])
+})
+
 test("rangos y valores de fábrica coinciden con los de gestos.py", () => {
   const lectura = python("gestos.py"), deteccion = python("deteccion.py")
   const fuente = readFileSync(new URL("../../../../ags/servicios/gestos/control.ts", import.meta.url), "utf8")
@@ -39,9 +48,9 @@ test("rangos y valores de fábrica coinciden con los de gestos.py", () => {
 })
 
 test("guardar escribe la versión y, si estaba encendido, lo reinicia", async () => {
-  await c.guardar({ fps: 10 })
+  await c.guardar({ fps: 20 })
   const escrito = JSON.parse(ficheros.get(RUTA)!)
-  assert.deepEqual([escrito.version, escrito.fps], [2, 10])
+  assert.deepEqual([escrito.version, escrito.fps], [2, 20])
   assert.equal(ejecutados.length, 0)
   publicar({ activo: true })
   await c.guardar({ swipe: false })
