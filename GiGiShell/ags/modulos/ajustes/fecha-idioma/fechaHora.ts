@@ -320,9 +320,9 @@ export async function searchCity(query: string): Promise<CityResult[]> {
   const q = query.trim()
   if (!q) return []
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=es&format=json`
-  // Sin shell: `encodeURIComponent` deja pasar el apóstrofo («L'Aquila»).
-  const raw = await execAsync(["curl", "-fsS", "--max-time", "6", url]).catch(() => "")
   try {
+    // Sin shell: `encodeURIComponent` deja pasar el apóstrofo («L'Aquila»).
+    const raw = await execAsync(["curl", "-fsS", "--max-time", "6", url])
     const j = JSON.parse(raw || "{}")
     return (j.results ?? []).map((r: any) => ({
       name: [r.name, r.admin1, r.country].filter(Boolean).join(", "),
