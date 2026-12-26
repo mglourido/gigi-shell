@@ -53,7 +53,7 @@ def eventos(s, fin):
 
 
 def crear_contexto(escucha, cierre):
-    pantalla = os.environ["WAYLAND_DISPLAY"]
+    pantalla = os.environ.get("WAYLAND_DISPLAY") or "wayland-0"   # como libwayland
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(5)
         s.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), pantalla))
@@ -80,18 +80,19 @@ def main(argv):
     ruta, separador, *orden = argv
     if separador != "--" or not orden:
         raise SystemExit("uso: jaula-wayland.py <socket> -- <orden…>")
-    vivo = None
+    vivo, mio = None, False
     try:
         with socket.socket(socket.AF_UNIX) as escucha:
             try:
                 escucha.bind(ruta)
+                mio = True
                 escucha.listen(16)
                 leer, vivo = os.pipe()   # no heredable: la orden no alarga el contexto
                 try:
                     crear_contexto(escucha.fileno(), leer)
                 finally:
                     os.close(leer)       # el compositor tiene su copia
-            except (OSError, KeyError) as e:
+            except OSError as e:
                 print(f"jaula-wayland: sin socket restringido: {e}", file=sys.stderr)
                 return 69
         subprocess.run(orden, check=False)
@@ -99,7 +100,7 @@ def main(argv):
     finally:
         if vivo is not None:
             os.close(vivo)
-        if os.path.exists(ruta):
+        if mio and os.path.exists(ruta):
             os.unlink(ruta)
 
 

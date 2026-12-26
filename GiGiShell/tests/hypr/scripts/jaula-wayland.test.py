@@ -113,6 +113,22 @@ class Jaula(unittest.TestCase):
         Compositor(self.d / "wayland-pega", con_gestor=False)
         self.rechazado(self.lanzar("touch", str(self.marca)))
 
+    def test_no_borra_un_socket_que_no_ha_creado(self):
+        """Con un PID repetido el nombre puede ser el de otra jaula en marcha."""
+        Compositor(self.d / "wayland-pega")
+        with socket.socket(socket.AF_UNIX) as ajeno:
+            ajeno.bind(str(self.socket))
+            r = self.lanzar("touch", str(self.marca))
+            self.assertEqual(r.returncode, 69, r.stderr)
+            self.assertFalse(self.marca.exists())
+            self.assertTrue(self.socket.is_socket(), "el socket de la otra jaula sigue ahí")
+
+    def test_sin_wayland_display_usa_el_de_siempre(self):
+        Compositor(self.d / "wayland-0")
+        r = self.lanzar("touch", str(self.marca), WAYLAND_DISPLAY="")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.marca.exists())
+
     def test_el_socket_restringido_dura_lo_que_la_orden(self):
         comp = Compositor(self.d / "wayland-pega")
         listo, sigue = self.d / "listo", self.d / "sigue"
