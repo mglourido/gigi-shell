@@ -7,6 +7,15 @@
 >
 > At present, the shell’s user interface is only available in Spanish. In the future, English translations will be added, along with a translation system that will allow for the easy implementation of any language. Since the text is currently separated from the core codebase, it is straightforward to refine it and add further translations.
 
+ GiGiShell is an Arch Linux desktop that’s ready to run, powered by Hyprland and AGS.
+ It bundles a modern shell, a Lua‑based Hyprland configuration, and lightweight Rust binaries for power management, security, and
+ USB safety.
+ All components live in a single repository, making upgrades effortless and maintenance straightforward.
+
+ Personal dotfiles for a full Arch Linux desktop are managed as a bare git repo (~/.local/share/gigishell/repo.git, plus a
+ gigishell alias for developers) whose work‑tree is $HOME: every versioned file lives at its real, final path in the home
+ directory. No stow, no copying.
+
 ## 📏 Size of the repository
 
 - Total lines (excluding images): **178,725**
@@ -18,15 +27,7 @@
 
 ## 📦 Battery test
 
-The 6 W figure is based on battery usage tests I ran myself while simulating the activities I normally do for university work – browsing, coding, video calls and light media playback – and is meant to illustrate the typical power draw of the complete stack.
-
-Personal dotfiles for a full Arch Linux desktop, managed as a **bare git repo**
-(`~/.local/share/gigishell/repo.git`, plus a `gigishell` alias for developers) whose work-tree is `$HOME`: every versioned file lives at its
-real, final path in the home directory. No stow, no copying. It is deliberately **not** called
-`~/.dotfiles`, so it can live next to your own dotfiles bare repo without touching it.
-
-GiGiShell is a ready‑to‑run Arch Linux desktop powered by Hyprland and AGS. It bundles a modern shell,
-a Lua‑based Hyprland configuration, and lightweight Rust binaries for power management, security and USB safety. All components live in a single repository, making upgrades effortless and maintenance straightforward.
+The 6 W figure is based on battery usage tests I ran myself while simulating the activities I normally do for university work – browsing, coding, light media playback – and is meant to illustrate the typical power draw of the complete stack.
 
 ---
 
