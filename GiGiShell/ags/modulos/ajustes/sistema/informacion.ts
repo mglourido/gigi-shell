@@ -67,8 +67,8 @@ function listDir(path: string): string[] {
 // ─── formato ─────────────────────────────────────────────────────────────────
 
 /** Decimal con coma: la UI está en español y el resto del sistema también. */
-function decimal(value: number, digits = 1): string {
-  return value.toFixed(digits).replace(".", ",").replace(/,0$/, "")
+function decimal(value: number, digits = 2): string {
+  return value.toFixed(digits).replace(".", ",")
 }
 
 function fromKiB(kib: number): string {
@@ -207,14 +207,14 @@ function modulosRam(): { modulos: ModuloRam[]; ranuras: number; maximo: number }
       velocidad: mts ? `${mts} MT/s` : "",
       formato: limpio(props[`MEMORY_DEVICE_${i}_FORM_FACTOR`]),
       ranura: limpio(props[`MEMORY_DEVICE_${i}_LOCATOR`]),
-      voltaje: voltaje && Number(voltaje) > 0 ? `${voltaje.replace(".", ",")} V` : "",
+      voltaje: voltaje && Number(voltaje) > 0 ? `${decimal(Number(voltaje))} V` : "",
     })
   }
   return { modulos, ranuras, maximo: Number(props.MEMORY_ARRAY_MAX_CAPACITY ?? 0) }
 }
 
 function ghz(khz: number): string {
-  return khz > 0 ? `${decimal(khz / 1_000_000, 2)} GHz` : ""
+  return khz > 0 ? `${decimal(khz / 1_000_000)} GHz` : ""
 }
 
 /**
@@ -469,14 +469,14 @@ function construirMonitores(raw: string): InfoItem[] {
     const etiqueta = (texto: string) => etiquetaMonitor(texto, indice, detectados.length)
     const resolucion = monitor.ancho && monitor.alto ? `${monitor.ancho}×${monitor.alto}` : ""
     const frecuencia = monitor.frecuencia
-      ? formatearTexto(textos.etiquetas.hercios, { frecuencia: decimal(monitor.frecuencia, 2) })
+      ? formatearTexto(textos.etiquetas.hercios, { frecuencia: decimal(monitor.frecuencia) })
       : ""
     const diagonal = diagonalPulgadas(monitor)
     const tamano = monitor.anchoFisico && monitor.altoFisico
       ? formatearTexto(textos.etiquetas.tamanoMonitor, {
           ancho: monitor.anchoFisico,
           alto: monitor.altoFisico,
-          diagonal: diagonal ? decimal(diagonal, 1) : "",
+          diagonal: diagonal ? decimal(diagonal) : "",
         })
       : ""
     const profundidad = bitsPorCanal(monitor.formatoColor)
@@ -491,7 +491,7 @@ function construirMonitores(raw: string): InfoItem[] {
     add(items, etiqueta(textos.etiquetas.tamanoFisico), tamano)
     add(items, etiqueta(textos.etiquetas.escalaMonitor), monitor.escala
       ? formatearTexto(textos.etiquetas.escalaMonitorValor, {
-          factor: decimal(monitor.escala, 2),
+          factor: decimal(monitor.escala),
           porcentaje: decimal(monitor.escala * 100, 0),
         })
       : "")

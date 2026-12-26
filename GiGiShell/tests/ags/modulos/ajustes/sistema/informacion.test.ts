@@ -98,14 +98,14 @@ test("un equipo completo", () => {
   assert.deepEqual(g.Procesador, {
     "Modelo": "CPU Inventada 9000", "Núcleos": "8 núcleos · 16 hilos", "Frecuencias": "mín. 0,41 GHz · máx. 4,55 GHz",
     "Frecuencia actual": "2,22 GHz de media · 3,33 GHz el núcleo más rápido", "Escalado": "driver-falso · powersave",
-    "Caché": "L1 64 KiB · L3 8 MiB",
+    "Caché": "L1 64 KiB · L3 8,00 MiB",
   })
   assert.deepEqual(g["Memoria y almacenamiento"], {
-    "Memoria": "16 GiB", "Módulo de RAM": "Ramco · 16 GiB · DDR9 · 5600 MT/s · 1,1 V",
-    "Ranuras de RAM": "1 de 2 ocupadas · máx. 64 GiB", "Intercambio": "2 GiB",
-    "Disco del sistema": "Disco A — 1024 GiB (NVMe · SSD) · firmware 1.0 · /dev/nvme0n1",
-    "Espacio del sistema": "125 GiB libres de 500 GiB (75 % usado)",
-    "Disco secundario": "sda — 1862,6 GiB (USB · HDD · extraíble) · /dev/sda",
+    "Memoria": "16,00 GiB", "Módulo de RAM": "Ramco · 16,00 GiB · DDR9 · 5600 MT/s · 1,10 V",
+    "Ranuras de RAM": "1 de 2 ocupadas · máx. 64,00 GiB", "Intercambio": "2,00 GiB",
+    "Disco del sistema": "Disco A — 1024,00 GiB (NVMe · SSD) · firmware 1.0 · /dev/nvme0n1",
+    "Espacio del sistema": "125,00 GiB libres de 500,00 GiB (75 % usado)",
+    "Disco secundario": "sda — 1862,65 GiB (USB · HDD · extraíble) · /dev/sda",
   })
   assert.deepEqual(g["Placa base y firmware"], { "Placa base": "Placa 1", "Modo de arranque": "UEFI" })
   assert.deepEqual(g["Gráficos y controladores"], {
@@ -119,7 +119,7 @@ test("un equipo completo", () => {
   })
   assert.deepEqual(g.Monitores, {
     "Monitor": "Pantallas P1", "Conector": "eDP-9", "Resolución y frecuencia": "2560×1600 · 164,96 Hz",
-    "Tamaño físico": "300 × 190 mm · 14″", "Escala": "1,25× · 125 %",
+    "Tamaño físico": "300 × 190 mm · 13,98″", "Escala": "1,25× · 125 %",
     "Profundidad y formato": "10 bits por canal · XRGB2101010",
   })
   assert.deepEqual(g["Controladores PCI"], { "Red (PCI)": "Wifi Falso · wfalso", "Audio (PCI)": "Sonido Falso" })
