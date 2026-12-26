@@ -135,7 +135,8 @@ ante un volumen sucio).
 
 **4. Seguridad y sandboxing**, encadenados más que disparados desde fuera: `gigishell-eventd`
 (`eventd/`) llama a `run-untrusted.sh` («Lanzar aislado») y a `scan-file.sh` («Escanear», también
-usado desde Ajustes > Seguridad). `scan-downloads.sh` es el escaneo forzado desde esa sección y
+usado desde Ajustes > Seguridad). `run-untrusted.sh` lanza la jaula a través de `jaula-wayland.py`
+(el socket Wayland restringido). `scan-downloads.sh` es el escaneo forzado desde esa sección y
 `borrar-cache-antivirus.sh` su botón «Borrar caché del escáner».
 
 **Aparte:**

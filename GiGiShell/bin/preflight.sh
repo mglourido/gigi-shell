@@ -59,7 +59,7 @@ required=(
   ags/servicios/gestos/estado.ts ags/servicios/gestos/control.ts
   ags/modulos/barra/indicadores/sistema/Gestos.tsx ags/modulos/ajustes/camara/TarjetaGestos.tsx
   ags/estilos/_gestos.scss
-  hypr/scripts/run-untrusted.sh hypr/scripts/desinstalar-app.sh
+  hypr/scripts/run-untrusted.sh hypr/scripts/jaula-wayland.py hypr/scripts/desinstalar-app.sh
   hypr/scripts/wallpaper.sh hypr/scripts/wallpaper-select.py hypr/scripts/lib/seleccion_fondos.py
   system/modules-load.d/i2c-dev.conf system/udev/99-gigishell-usb-writeback.rules
   system/logind.conf.d/99-gigishell-powerkey.conf

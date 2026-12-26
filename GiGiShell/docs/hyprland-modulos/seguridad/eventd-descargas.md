@@ -206,13 +206,15 @@ Los forzados no llevan la guarda de RAM: los pide el usuario.
   (`clamscan`, y `clamdscan` solo si falta, porque toma los límites de `clamd.conf`; un positivo bloquea el
   lanzamiento, un resultado no concluyente avisa pero sigue) y después Firejail (`--whitelist` solo del home, `--noroot --nodbus --net=none`; `--whitelist` solo vacía el directorio raíz de la ruta
   que se le da, así que con el archivo fuera de `$HOME` se añade `--private` o la jaula ve la carpeta personal entera).
-  **Del `$XDG_RUNTIME_DIR` solo entran los sockets de Wayland y audio** (`pipewire-0`, `pulse`): con el directorio
-  entero, `--nodbus --net=none` no impedían hablar con el socket de Hyprland y ejecutar fuera de la jaula
-  (`hyprctl dispatch exec`; comprobado). X11 va por `/tmp/.X11-unix` y sigue. `/mnt` y `/run/media` van tapados
-  salvo que el archivo lanzado esté dentro. **Límite**: el socket de Wayland sigue ofreciendo dentro de la jaula
-  los protocolos privilegiados de Hyprland (teclado y puntero virtuales, captura de pantalla, portapapeles; listados
-  desde dentro), y X11 deja ver y escribir en otras ventanas XWayland: un programa hecho para ello puede pulsar
-  atajos y salir. La jaula limita el daño, no contiene malware dirigido.
+  **Del `$XDG_RUNTIME_DIR` solo entran el audio (`pipewire-0`, `pulse`) y un socket Wayland restringido**: con
+  el directorio entero se hablaba con el socket de Hyprland (`hyprctl dispatch exec`), y con el socket Wayland de
+  la sesión quedaban teclado y puntero virtuales y captura de pantalla; por los dos se salía de la jaula. El
+  restringido lo crea `hypr/scripts/jaula-wayland.py` con `security-context-v1`, vive lo que dura el programa y
+  **si no se puede crear no se lanza nada** (`aislado.sin-wayland`). `/mnt` y `/run/media` van tapados salvo que
+  el archivo lanzado esté dentro. **Límites** (decisión del usuario: que Wine y los juegos sigan funcionando): X11
+  va por `/tmp/.X11-unix` sin aislar, así que puede ver y escribir en otras ventanas XWayland, y el audio incluye
+  el micrófono. `tests/contratos/wayland-protocolos.test.py` avisa si Hyprland pasa a ofrecer algo privilegiado
+  por el socket restringido.
   **No desinfecta**: limita el radio de daño. Requiere `firejail` (y `wine` para `.exe`/`.msi`); sin ellos avisa y
   se niega en vez de ejecutar sin sandbox. Lo invoca el botón de las notificaciones de ejecutable nuevo
   (`notify-send -A`).

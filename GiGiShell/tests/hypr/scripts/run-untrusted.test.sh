@@ -9,11 +9,13 @@ for a in \"\$@\"; do
     case \$a in -a|-h|-u|-t|-A|--wait|[!-]*|'') ;; *) exit 1 ;; esac
 done
 echo \"notify-send \$*\" >> '$REG'"
-falso setsid 'exec "$@"'
+falso setsid '[[ $1 == -w ]] || exit 9; shift; exec "$@"'
+# El helper del socket restringido: `guion socket -- orden…`
+falso python3 "echo \"python3 \$*\" >> '$REG'; [[ -f '$T/sin-wayland' ]] && exit 69; shift 3; exec \"\$@\""
 falso clamscan "[[ -f '$T/salida' ]] && printf '%s\n' \"\$(< '$T/salida')\"; exit \$(< '$T/codigo')"
 falso firejail "echo \"firejail \$*\" >> '$REG'"
 # La jaula va en segundo plano: en la copia se espera a que termine.
-copiar run-untrusted.sh '"${launch_cmd[@]}" >/dev/null 2>&1 &' '"${launch_cmd[@]}"' \
+copiar run-untrusted.sh ') >/dev/null 2>&1 &' ') >/dev/null 2>&1' \
     'in /mnt /run/media' "in $T/mnt /run/media"
 mkdir -p "$CASA/Descargas" "$T/usb" "$T/mnt"
 for f in "$CASA/Descargas/juego.sh" "$T/usb/juego.sh" "$T/usb/-raro.sh" "$T/usb/juego.exe" "$T/mnt/juego.sh"; do : > "$f"; done
@@ -28,8 +30,18 @@ jaula() { grep '^firejail' "$REG"; }
 # Del runtime solo se ven pantalla y audio: con el directorio entero, el programa aislado hablaba
 # con el socket de Hyprland y salía de la jaula (`hyprctl dispatch exec`).
 lanzar "$CASA/Descargas/juego.sh"
-contiene "sin red, sin root y con solo ese archivo, pantalla y audio" \
-    "^firejail --quiet --whitelist=$RUN/wayland-0 --whitelist=$RUN/pipewire-0 --whitelist=$RUN/pulse --blacklist=$T/mnt --blacklist=/run/media --noroot --nodbus --net=none --whitelist=$CASA/Descargas/juego.sh -- bash " "$(jaula)"
+contiene "sin red, sin root y con solo ese archivo; del runtime, el socket restringido y el audio" \
+    "^firejail --quiet --whitelist=$RUN/gigishell-jaula-[0-9]+.sock --whitelist=$RUN/pipewire-0 --whitelist=$RUN/pulse --env=WAYLAND_DISPLAY=gigishell-jaula-[0-9]+.sock --blacklist=$T/mnt --blacklist=/run/media --noroot --nodbus --net=none --whitelist=$CASA/Descargas/juego.sh -- bash " "$(jaula)"
+contiene "la jaula corre por el helper, que crea ese socket" \
+    "^python3 $CASA/.config/hypr/scripts/jaula-wayland.py $RUN/gigishell-jaula-[0-9]+.sock -- firejail " "$(registro)"
+no_contiene "el socket de Wayland de la sesión no entra" "whitelist=$RUN/wayland-0" "$(jaula)"
+
+# Sin socket restringido no se lanza: con el normal, el programa tendría teclado virtual y captura.
+: > "$T/sin-wayland"
+lanzar "$CASA/Descargas/juego.sh"
+igual "sin socket restringido no se lanza nada" "" "$(jaula)"
+igual "y se dice" "aislado.lanzando aislado.sin-wayland" "$(eventos)"
+rm "$T/sin-wayland"
 
 # --whitelist solo vacía el directorio raíz de la ruta: fuera del HOME, el HOME quedaría entero.
 lanzar "$T/usb/juego.sh"
@@ -39,11 +51,8 @@ lanzar "$CASA/Descargas/enlace.sh"
 contiene "un enlace que sale de la carpeta, también" '--private ' "$(jaula)"
 
 limpiar_registro; printf '' > "$T/salida"; echo 0 > "$T/codigo"
-aislado WAYLAND_DISPLAY=wayland-7 "$COPIA" "$CASA/Descargas/juego.sh"
-contiene "el socket de Wayland de la sesión" "whitelist=$RUN/wayland-7 " "$(jaula)"
-limpiar_registro
 aislado XDG_RUNTIME_DIR= "$COPIA" "$CASA/Descargas/juego.sh"
-contiene "sin XDG_RUNTIME_DIR, el de siempre (nunca la raíz)" '--whitelist=/run/user/[0-9]+/wayland-0 --whitelist=/run/user/[0-9]+/pipewire-0 ' "$(jaula)"
+contiene "sin XDG_RUNTIME_DIR, el de siempre (nunca la raíz)" '--whitelist=/run/user/[0-9]+/gigishell-jaula-[0-9]+.sock --whitelist=/run/user/[0-9]+/pipewire-0 ' "$(jaula)"
 
 # Un archivo de un disco montado se ve; los demás montajes siguen tapados.
 lanzar "$T/mnt/juego.sh"

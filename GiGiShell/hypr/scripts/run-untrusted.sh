@@ -5,7 +5,7 @@
 #      lanza y avisa. Si no hay ClamAV, avisa de que va sin analizar.
 #   2) CONTENCIÓN: si está limpio, lo ejecuta dentro de una jaula Firejail — con un
 #      $HOME desechable donde SOLO se ve este archivo, sin red y sin privilegios, y
-#      sin más sockets de la sesión que los de pantalla y audio.
+#      sin más sockets de la sesión que el de audio y uno de pantalla restringido.
 #
 # OJO: Firejail NO limpia ni desinfecta el archivo; lo AÍSLA en tiempo de
 # ejecución. Es control de daños: si es malware, corre pero no puede tocar tus
@@ -129,18 +129,25 @@ notificar aislado.lanzando -u normal "Lanzando aislado" \
 # quedaría entero a la vista. Ahí hace falta además --private.
 # Con el runtime pasa lo mismo y por eso se listan sus sockets: entero, el programa
 # aislado hablaba con el de Hyprland y salía de la jaula (`hyprctl dispatch exec`).
-# Solo pantalla y audio; X11 va por /tmp/.X11-unix. Los discos montados, tapados salvo
+# Y el de Wayland de la sesión tampoco: da teclado virtual y captura, con lo que se sale igual.
+# jaula-wayland.py crea uno restringido y sin él no se lanza. X11 va por /tmp/.X11-unix. Los discos montados, tapados salvo
 # donde esté el archivo (ahí ya lo recorta --whitelist).
 # --noroot sin privilegios · --nodbus aísla del bus · --net=none sin red (evita
 # exfiltración/C2). setsid + & para no bloquear al llamante (botón o ajustes).
 casa="$(realpath -- "$HOME" 2>/dev/null || echo "$HOME")"
 runtime="${XDG_RUNTIME_DIR:-/run/user/$UID}"
+wayland="gigishell-jaula-$$.sock"
 jaula=()
 [[ "$f" == "$casa"/* ]] || jaula+=(--private)
-for s in "${WAYLAND_DISPLAY:-wayland-0}" pipewire-0 pulse; do jaula+=(--whitelist="$runtime/$s"); done
+for s in "$wayland" pipewire-0 pulse; do jaula+=(--whitelist="$runtime/$s"); done
+jaula+=(--env=WAYLAND_DISPLAY="$wayland")
 for d in /mnt /run/media; do [[ "$f" == "$d"/* ]] || jaula+=(--blacklist="$d"); done
 
-setsid firejail --quiet "${jaula[@]}" --noroot --nodbus --net=none --whitelist="$f" \
-    -- "${launch_cmd[@]}" >/dev/null 2>&1 &
+(
+    setsid -w python3 "$HOME/.config/hypr/scripts/jaula-wayland.py" "$runtime/$wayland" -- \
+        firejail --quiet "${jaula[@]}" --noroot --nodbus --net=none --whitelist="$f" -- "${launch_cmd[@]}" ||
+        notificar aislado.sin-wayland -u critical "No se ha lanzado" \
+            "No se puede crear el socket Wayland restringido para $name." -t 0
+) >/dev/null 2>&1 &
 
 exit 0

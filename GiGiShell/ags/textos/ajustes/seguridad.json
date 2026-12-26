@@ -141,7 +141,7 @@
     },
     "lanzadorAislado": {
       "titulo": "Lanzador aislado",
-      "descripcion": "Añade a las alertas una acción para abrir el archivo con Firejail, sin red ni acceso al resto de tus datos. ClamAV se intenta antes."
+      "descripcion": "Añade a las alertas una acción para abrir el archivo con Firejail, sin red, sin acceso a tus archivos ni control del escritorio. Conserva el audio, micrófono incluido. ClamAV se intenta antes."
     }
   },
   "recursosDescargas": {
@@ -204,7 +204,7 @@
   },
   "lanzamientoAislado": {
     "titulo": "Lanzar un archivo aislado",
-    "descripcion": "Abre un archivo con Firejail, sin red ni acceso al resto de tus datos.\nClamAV se intenta primero; si no está disponible, se avisa antes de abrirlo.",
+    "descripcion": "Abre un archivo con Firejail, sin red, sin acceso a tus archivos ni control del escritorio. Conserva el audio, micrófono incluido.\nClamAV se intenta primero; si no está disponible, se avisa antes de abrirlo.",
     "placeholder": "/home/…/Descargas/juego.exe",
     "boton": "Lanzar aislado"
   },

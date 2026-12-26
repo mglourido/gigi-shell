@@ -113,6 +113,7 @@
       {"id": "aislado.sin-antivirus", "nombre": "Se lanzará sin analizar (sin antivirus)", "origen": "run-untrusted.sh"},
       {"id": "aislado.sin-archivo", "nombre": "No se puede lanzar: el archivo no existe", "origen": "run-untrusted.sh", "efectos": {"clearOnBoot": true}},
       {"id": "aislado.falta-firejail", "nombre": "No se puede lanzar aislado: falta Firejail", "origen": "run-untrusted.sh"},
+      {"id": "aislado.sin-wayland", "nombre": "No se puede lanzar aislado: sin socket Wayland restringido", "origen": "run-untrusted.sh"},
       {"id": "aislado.falta-wine", "nombre": "No se puede lanzar: falta Wine", "origen": "run-untrusted.sh"}
     ] },
     { "id": "apps", "nombre": "Apps y servicios", "avisos": [
