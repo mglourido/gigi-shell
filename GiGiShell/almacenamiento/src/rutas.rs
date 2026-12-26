@@ -250,7 +250,12 @@ pub fn filtrar_protegidos(objetivos: Vec<PathBuf>, protegidas: &[PathBuf]) -> Ve
         let mut siguiente = Vec::new();
         for ruta in pendientes {
             let formas = resueltas(&ruta);
-            if formas.iter().any(|f| protegido_cubre(f, protegidas)) {
+            // Dentro de una protegida: por el texto, resuelta, o por cualquier tramo del camino.
+            // Una subcarpeta enlazada fuera sigue siendo suya aunque resuelta quede en otro sitio.
+            let dentro = protegido_cubre(&ruta, protegidas)
+                || formas.iter().any(|f| protegido_cubre(f, protegidas))
+                || ruta.ancestors().skip(1).filter_map(canonica).any(|a| protegido_cubre(&a, protegidas));
+            if dentro {
                 continue;
             }
             if !formas.iter().any(|f| protegidas.iter().any(|p| p.starts_with(f))) {
@@ -515,6 +520,26 @@ mod tests {
         let mut r = filtrar_protegidos(entradas(&cache), &prot);
         r.sort();
         assert_eq!(r, vec![cache.join("app/otro"), cache.join("suelta")]);
+    }
+
+    /// Lo que cuelga de una protegida por una subcarpeta enlazada a otro disco sigue siendo suyo,
+    /// aunque resuelto quede fuera.
+    #[test]
+    fn subcarpeta_enlazada_dentro_de_lo_protegido() {
+        let t = Temp::new();
+        t.fichero("disco/yay/clon/x", 10);
+        t.dir("casa/.cache");
+        std::os::unix::fs::symlink(t.p("disco/yay"), t.p("casa/.cache/yay")).unwrap();
+        let prot = vec![canonica(&t.p("casa/.cache")).unwrap()];
+        let obj = vec![t.p("casa/.cache/yay/clon")];
+        assert!(filtrar_protegidos(obj.clone(), &prot).is_empty());
+
+        // Igual si además `.cache` es un enlace: la protegida se guarda resuelta.
+        t.dir("otro");
+        fs::rename(t.p("casa/.cache"), t.p("otro/cache")).unwrap();
+        std::os::unix::fs::symlink(t.p("otro/cache"), t.p("casa/.cache")).unwrap();
+        let prot = vec![canonica(&t.p("casa/.cache")).unwrap()];
+        assert!(filtrar_protegidos(obj, &prot).is_empty());
     }
 
     /// Un enlace que lleva a lo protegido (o a algo que lo contiene) se deja.

@@ -8,5 +8,6 @@ y `modulos/ajustes/disco/RutasPersonalizadas.tsx`) y `hypr/scripts/limpieza-arra
 Análisis y limpieza salen del MISMO planificador
 —ver `docs/hyprland-modulos/almacenamiento/README.md` antes de tocarlo—).
 
-Protegidas y vetadas se comparan con la ruta **resuelta** (`~/.cache` o Descargas pueden ser enlaces). La limpieza de
+Protegidas y vetadas se comparan con la ruta **resuelta** (`~/.cache` o Descargas pueden ser enlaces), y lo protegido
+también por el texto y por cada tramo del camino: una subcarpeta enlazada fuera sigue siendo suya. La limpieza de
 AUR no borra nada si la base de paquetes sale vacía: todo parecería desinstalado.
