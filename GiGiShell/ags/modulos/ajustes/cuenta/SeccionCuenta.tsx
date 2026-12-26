@@ -63,7 +63,7 @@ if [ "$nuevo_login" != "$usuario" ]; then
   if [ -n "$sddm_conf" ] && [ -f "$sddm_conf" ]; then
     tmp="$(mktemp)"
     if awk -v viejo="$usuario" -v nuevo="$nuevo_login" '
-         /^[[:space:]]*\[/ { dentro = ($0 ~ /^[[:space:]]*\[Autologin\][[:space:]]*$/); print; next }
+         /^[[:space:]]*\\[/ { dentro = ($0 ~ /^[[:space:]]*\\[Autologin\\][[:space:]]*$/); print; next }
          dentro && /^[[:space:]]*User[[:space:]]*=/ {
            val = $0; sub(/^[^=]*=[[:space:]]*/, "", val)
            if (val == viejo) { print "User=" nuevo; next }
