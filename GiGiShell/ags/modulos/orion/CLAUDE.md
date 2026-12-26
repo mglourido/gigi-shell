@@ -261,6 +261,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     cronómetro del reloj de la barra: ahí el gesto se conserva, pero con la pastilla teñida, tooltip
     de estado y vuelta atrás con el mismo botón). Entrar en un modo de edición sin ninguna de esas
     tres cosas no cumple nada de eso.
+  - **Cada subvista, y cada repintado de la ficha, va en su propio `createRoot`**: se construyen desde
+    un clic, fuera del ámbito de la sección, y el `Interruptor` de «Énfasis» (JSX con enlaces) no se
+    soltaba nunca: solo se veía un `out of tracking context` en el registro. Lo vigila
+    `tests/contratos/orion-real.test.py`.
   - **Ninguna de estas vistas usa `<For>`, y no es un olvido**: son listas que se reconstruyen
     enteras al editarlas y `<For>` indexa por identidad de objeto. **Editar una hora o un nombre NO
     reconstruye la lista**: los campos confirman al perder el foco, y reconstruir ahí destruiría el

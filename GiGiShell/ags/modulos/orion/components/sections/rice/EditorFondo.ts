@@ -17,6 +17,7 @@
 // entidad de cara al sorteo, y sus imágenes no pueden competir además por su
 // cuenta (si no, agrupar cuatro variantes cuadruplicaría sus posibilidades).
 
+import { createRoot, onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import {
   wallpapersConfig, ahoraFranjas, setFranjasDeFondo, crearGrupo, applyWallpaper,
@@ -121,7 +122,7 @@ export function EditorFondo(
             : [...base, f.id]
           setFranjasDeFondo(path, siguiente)
           reevaluar()
-          reconstruir()
+          pintar()
         }))
       }
       cuerpo.append(chips)
@@ -147,8 +148,16 @@ export function EditorFondo(
     apartadosDelFichero()
   }
 
+  // Cada pasada en su ámbito: los chips la repiten desde un clic y sus enlaces hay que soltarlos.
+  let soltar = () => {}
+  const pintar = () => {
+    soltar()
+    createRoot(desechar => { soltar = desechar; reconstruir() })
+  }
+  onCleanup(() => soltar())
+
   raiz.append(cabeceraVuelta(nombreDe(path), alVolver))
   raiz.append(cuerpo)
-  reconstruir()
+  pintar()
   return raiz
 }

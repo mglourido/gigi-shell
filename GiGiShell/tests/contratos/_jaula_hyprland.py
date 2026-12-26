@@ -39,15 +39,22 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
         if (casa_real / ".config/gigishell").is_dir():
             shutil.copytree(casa_real / ".config/gigishell", config / "gigishell", symlinks=True,
                             ignore=shutil.ignore_patterns("*creds*", "copias-de-seguridad"))
-        shutil.copytree(RAIZ / "hypr", config / "hypr", symlinks=True,
-                        ignore=shutil.ignore_patterns("__pycache__"))
-        (config / "hypr/gigishell/autostart.lua").write_text("-- sin arranque automático en la jaula\n")
-        (config / "ags").symlink_to(RAIZ / "ags")
+        # Como en una instalación real: el repo en ~/GiGiShell y sus carpetas enlazadas desde ~/.config.
+        repo = casa_real / "GiGiShell"
+        for parte in ("ags", "hypr"):
+            (config / parte).symlink_to(repo / parte)
+        sin_arranque = Path(tmp, "autostart.lua")
+        sin_arranque.write_text("-- sin arranque automático en la jaula\n")
+        binarios = casa_real / ".local/bin"  # los instalados, si los hay: transiciones, miniaturas, brillo
+        montajes = ["--ro-bind", str(RAIZ), str(repo)] if repo != RAIZ else []
+        if binarios.is_dir():
+            (casa / ".local/bin").mkdir(parents=True)
+            montajes += ["--ro-bind", str(binarios), str(binarios)]
         orden = ["bwrap", "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev",
                  "--dev-bind", NODO, NODO, "--proc", "/proc", "--ro-bind", "/sys", "/sys",
                  "--tmpfs", "/run", "--tmpfs", "/tmp", "--tmpfs", "/home",
                  "--bind", str(casa), str(casa_real), "--ro-bind", str(RAIZ), str(RAIZ),
-                 "--clearenv", "--setenv", "GIGI_JAULA", "1", "--setenv", "HOME", str(casa_real),
+                 *montajes, "--ro-bind", str(sin_arranque), str(repo / "hypr/gigishell/autostart.lua"), "--clearenv", "--setenv", "GIGI_JAULA", "1", "--setenv", "HOME", str(casa_real),
                  "--setenv", "PATH", "/usr/local/bin:/usr/bin", "--setenv", "LANG", "es_ES.UTF-8",
                  "--setenv", "XDG_RUNTIME_DIR", "/run/u",
                  "dbus-run-session", "--", sys.executable, "-B", str(Path(fichero).resolve()), *sys.argv[1:]]
@@ -120,6 +127,15 @@ class Escritorio:
         for tipo, nombre, clase in (("sink", "altavoz", "Audio/Sink"), ("source", "micro", "Audio/Source/Virtual")):
             pactl("load-module", "module-null-sink", f"sink_name={nombre}", f"media.class={clase}")
             esperar(lambda: pactl(f"set-default-{tipo}", nombre).returncode == 0, 10)
+
+    def arrancar_fondos(self):
+        """El demonio que pinta los fondos, para que `wallpaper.sh` tenga a quién pedírselos."""
+        self.fondos = bool(shutil.which("awww-daemon"))
+        if self.fondos:
+            self._lanzar(["awww-daemon"], "awww")
+            self.fondos = esperar(lambda: subprocess.run(["awww", "query"], capture_output=True, timeout=10).returncode == 0, 15)
+        if self.fondos:  # como el arranque de la sesión: el shell da por hecho que ya hay un fondo puesto
+            subprocess.run([str(self.casa / ".config/hypr/scripts/wallpaper.sh")], capture_output=True, timeout=60)
 
     def arrancar_shell(self):
         """El shell de verdad (`ags run`), con sus estilos compilados."""

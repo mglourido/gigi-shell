@@ -23,6 +23,7 @@
 // la barra. Con el lápiz activado, un clic abre la ficha en vez de aplicar el
 // fondo, y una línea de ayuda lo dice.
 
+import { createRoot } from "ags"
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
@@ -287,10 +288,15 @@ export function RiceSection() {
   // navegación, no algo que deba sobrevivir. Reconstruir al volver también es lo
   // que hace que la rejilla refleje lo que acabas de editar.
   let actual: Gtk.Widget | null = null
+  // Se crean desde un clic, fuera del ámbito de la sección: cada una lleva el suyo para que sus
+  // enlaces reactivos (el Interruptor de «Énfasis») se suelten al salir.
+  let desechar = () => {}
 
   const ir = (destino: Vista) => {
     vista = destino
     if (actual) { pila.remove(actual); actual = null }
+    desechar()
+    desechar = () => {}
 
     if (destino.v === "rejilla") {
       reconstruirRejilla()
@@ -299,15 +305,17 @@ export function RiceSection() {
     }
 
     const volver = () => ir({ v: "rejilla" })
-    const w =
-      destino.v === "franjas" ? EditorFranjas(volver)
-      : destino.v === "grupo"
-        ? EditorGrupo(destino.id, volver, path => ir({ v: "fondo", path, grupo: destino.id }))
-      : EditorFondo(destino.path,
-          destino.grupo ? () => ir({ v: "grupo", id: destino.grupo! }) : volver,
-          gid => ir({ v: "grupo", id: gid }),
-          () => ir({ v: "franjas" }),
-          destino.grupo ?? null)
+    const w = createRoot((soltar) => {
+      desechar = soltar
+      if (destino.v === "franjas") return EditorFranjas(volver)
+      if (destino.v === "grupo")
+        return EditorGrupo(destino.id, volver, path => ir({ v: "fondo", path, grupo: destino.id }))
+      return EditorFondo(destino.path,
+        destino.grupo ? () => ir({ v: "grupo", id: destino.grupo! }) : volver,
+        gid => ir({ v: "grupo", id: gid }),
+        () => ir({ v: "franjas" }),
+        destino.grupo ?? null)
+    })
 
     actual = w
     pila.add_named(w, "sub")
