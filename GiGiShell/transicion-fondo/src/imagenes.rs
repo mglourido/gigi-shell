@@ -84,4 +84,32 @@ mod tests {
     fn ruta_inexistente_es_error_1() {
         assert_eq!(abrir(Path::new("/no/existe.png")).unwrap_err().codigo(), 1);
     }
+
+    /// Todos los fondos del repo tienen que abrirse con este decodificador (y sus límites de
+    /// memoria): el que no, se cambia siempre con el fundido de reserva.
+    #[test]
+    fn abre_todos_los_fondos_de_wallpapers() {
+        let mut carpetas = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("../Wallpapers")];
+        let mut rutas = Vec::new();
+        while let Some(dir) = carpetas.pop() {
+            for entrada in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let ruta = entrada.path();
+                let ext = ruta.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+                if ruta.is_dir() {
+                    carpetas.push(ruta);
+                } else if ["jpg", "jpeg", "png", "webp"].contains(&ext.as_str()) {
+                    rutas.push(ruta);
+                }
+            }
+        }
+        let hilos = std::thread::available_parallelism().map_or(2, |n| n.get()).min(4);
+        let fallos: Vec<String> = std::thread::scope(|s| {
+            let tareas: Vec<_> = rutas
+                .chunks(rutas.len().div_ceil(hilos).max(1))
+                .map(|grupo| s.spawn(move || grupo.iter().filter_map(|r| abrir(r).err().map(|e| e.mensaje().to_string())).collect::<Vec<_>>()))
+                .collect();
+            tareas.into_iter().flat_map(|t| t.join().unwrap()).collect()
+        });
+        assert!(fallos.is_empty(), "no se abren:\n{}", fallos.join("\n"));
+    }
 }

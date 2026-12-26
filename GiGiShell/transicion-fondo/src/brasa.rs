@@ -178,4 +178,37 @@ mod tests {
         let c = mas_cromatico(&img);
         assert!(c[0] > 0.7 && c[1] < 0.3 && c[2] < 0.3, "{c:?}");
     }
+
+    /// El JSON que escribe AGS (`acentoCache.ts`), generado por él mismo: si cambia su forma, la
+    /// brasa sale siempre del píxel más vivo sin ningún error.
+    #[test]
+    fn lee_la_cache_que_escribe_ags() {
+        let modulo = concat!(env!("CARGO_MANIFEST_DIR"), "/../ags/servicios/fondos/acentoCache.ts");
+        let guion = "const m = await import(process.argv[1]); process.stdout.write(m.serializarEntradas([\
+                     {ruta: '/w/con espacios ñ.jpg', sello: 's', acentos: ['#ff0000', '#00ff00', '#0000ff']},\
+                     {ruta: '/w/gris.jpg', sello: 's', acentos: null}]))";
+        let Ok(salida) = std::process::Command::new("node").args(["--input-type=module", "-e", guion, modulo]).output() else {
+            return; // sin node
+        };
+        assert!(salida.status.success(), "{}", String::from_utf8_lossy(&salida.stderr));
+        let json = String::from_utf8(salida.stdout).unwrap();
+        assert!(cerca(desde_cache(&json, "/w/con espacios ñ.jpg").unwrap(), [1.0, 0.0, 0.0]), "{json}");
+        assert_eq!(desde_cache(&json, "/w/gris.jpg"), None);
+    }
+
+    #[test]
+    fn elegir_prefiere_el_acento_del_fondo_y_si_no_el_pixel_mas_vivo() {
+        let dir = std::env::temp_dir().join(format!("gigi-brasa-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("acento-fondo.json");
+        std::fs::write(&cache, CACHE).unwrap();
+        let azul = RgbImage::from_pixel(64, 36, image::Rgb([0, 0, 220]));
+        let de_cache = elegir(&cache, Path::new("/w/a.jpg"), &azul);
+        let sin_entrada = elegir(&cache, Path::new("/w/otro.jpg"), &azul);
+        let sin_fichero = elegir(&dir.join("no-esta.json"), Path::new("/w/a.jpg"), &azul);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(de_cache[0] > de_cache[2], "#c26a71 es rojo: {de_cache:?}");
+        assert!(sin_entrada[2] > sin_entrada[0], "del azul de la imagen: {sin_entrada:?}");
+        assert_eq!(sin_fichero, sin_entrada);
+    }
 }

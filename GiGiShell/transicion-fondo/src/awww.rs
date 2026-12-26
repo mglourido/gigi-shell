@@ -81,4 +81,22 @@ mod tests {
         assert_eq!(s[1].nombre, "DP-2");
         assert_eq!(s[1].imagen.as_deref(), Some(Path::new("/b.png")));
     }
+
+    /// Contrato con el awww instalado (solo consulta): si cambia el formato de `query`, la
+    /// transición deja de animarse sin más aviso que el fundido de reserva.
+    #[test]
+    fn entiende_el_query_del_awww_instalado() {
+        let Ok(salida) = Command::new("awww").arg("query").output() else { return };
+        if !salida.status.success() {
+            return; // sin demonio (fuera de la sesión): nada que comprobar
+        }
+        let texto = String::from_utf8_lossy(&salida.stdout);
+        let salidas = parsear_query(&texto);
+        assert_eq!(salidas.len(), texto.lines().filter(|l| !l.trim().is_empty()).count(), "{texto}");
+        for (s, linea) in salidas.iter().zip(texto.lines()) {
+            // Un nombre de conector: ni vacío, ni con el tamaño pegado.
+            assert!(!s.nombre.is_empty() && !s.nombre.contains([' ', ',']), "{linea}");
+            assert!(s.imagen.is_some() || linea.contains("color:"), "no saca la imagen de: {linea}");
+        }
+    }
 }

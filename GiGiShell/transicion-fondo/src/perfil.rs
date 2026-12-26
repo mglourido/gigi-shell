@@ -88,6 +88,7 @@ pub fn recorte(mapa: (u32, u32), pantalla: (u32, u32)) -> [f32; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::Command;
 
     #[test]
     fn fnv_conocido() {
@@ -138,5 +139,97 @@ mod tests {
         // Más alta: arriba y abajo.
         let r = recorte((1000, 1000), (2000, 1000));
         assert!((r[3] - 0.5).abs() < 1e-6 && (r[1] - 0.25).abs() < 1e-6 && r[2] == 1.0);
+    }
+
+    /// No es un test por sí mismo: es `buscar` en un proceso aparte, para darle sus `XDG_*` sin
+    /// tocar el entorno de los demás tests.
+    #[test]
+    #[ignore = "lo lanza lee_los_mapas_que_prepara_perfil_py"]
+    fn hijo_buscar() {
+        let Some(fondo) = std::env::var_os("GIGI_TEST_FONDO") else { return };
+        match buscar(Path::new(&fondo)) {
+            Some(m) => println!("MAPAS {:?} {:?}", m.campo.dimensions(), m.linea.dimensions()),
+            None => println!("SIN MAPAS"),
+        }
+    }
+
+    /// `perfil.py` de verdad (con un modelo de mentira) deja la caché y el binario la lee: nombres,
+    /// marca, formato de los PNG, exclusión y renovación de la fecha para la poda.
+    #[test]
+    fn lee_los_mapas_que_prepara_perfil_py() {
+        let venv = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share/gigishell/perfil/venv/bin/python");
+        let Some(python) = [venv, PathBuf::from("python3")].into_iter().find(|p| {
+            Command::new(p).args(["-B", "-c", "import numpy, cv2, PIL"]).output().is_ok_and(|s| s.status.success())
+        }) else {
+            return; // sin las dependencias de los mapas
+        };
+        let dir = std::env::temp_dir().join(format!("gigi-perfil-{}", std::process::id()));
+        struct Limpiar(PathBuf);
+        impl Drop for Limpiar {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _limpiar = Limpiar(dir.clone());
+        std::fs::create_dir_all(dir.join("datos/gigishell/perfil")).unwrap();
+        std::fs::write(dir.join("datos/gigishell/perfil/birefnet-general-lite.onnx"), b"").unwrap();
+        let fondo = dir.join("con espacios ñ.png");
+        RgbImage::from_fn(640, 360, |x, y| {
+            let dentro = (x as i32 - 320).pow(2) + (y as i32 - 180).pow(2) < 90 * 90;
+            image::Rgb(if dentro { [20, 10, 10] } else { [230, 230, 240] })
+        })
+        .save(&fondo)
+        .unwrap();
+
+        let entorno = |c: &mut Command| {
+            c.env("XDG_CACHE_HOME", dir.join("cache"))
+                .env("XDG_CONFIG_HOME", dir.join("config"))
+                .env("XDG_DATA_HOME", dir.join("datos"));
+        };
+        let guion = r#"
+import sys, types, numpy as np
+class Sesion:
+    def __init__(self, *a, **k): pass
+    def get_inputs(self): return [types.SimpleNamespace(name="x")]
+    def run(self, _, e): return [np.where(e["x"][:, :1] < 0, 12.0, -12.0).astype(np.float32)]
+sys.modules["onnxruntime"] = types.SimpleNamespace(SessionOptions=types.SimpleNamespace, InferenceSession=Sesion)
+sys.path.insert(0, sys.argv[1])
+import perfil
+perfil.ram_disponible = lambda: perfil.RAM_NECESARIA
+sys.exit(perfil.preparar(sys.argv[2:]))
+"#;
+        let mut preparar = Command::new(&python);
+        preparar.args(["-B", "-c", guion, env!("CARGO_MANIFEST_DIR")]).arg(&fondo);
+        entorno(&mut preparar);
+        let hecho = preparar.output().unwrap();
+        assert!(hecho.status.success(), "{}", String::from_utf8_lossy(&hecho.stderr));
+
+        let leer = || {
+            let mut hijo = Command::new(std::env::current_exe().unwrap());
+            hijo.args(["--exact", "perfil::tests::hijo_buscar", "--ignored", "--nocapture"]).env("GIGI_TEST_FONDO", &fondo);
+            entorno(&mut hijo);
+            String::from_utf8_lossy(&hijo.output().unwrap().stdout).into_owned()
+        };
+        let marca = std::fs::read_dir(dir.join("cache/gigishell/transicion-perfil"))
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|e| e == "json"))
+            .expect("preparar no dejó la marca");
+        let antigua = UNIX_EPOCH + std::time::Duration::from_secs(1000);
+        std::fs::File::options().write(true).open(&marca).unwrap().set_modified(antigua).unwrap();
+
+        let salida = leer();
+        assert!(salida.contains("MAPAS (640, 360) (640, 360)"), "{salida}");
+        assert!(std::fs::metadata(&marca).unwrap().modified().unwrap() > antigua, "usarlo renueva la fecha");
+
+        std::fs::create_dir_all(dir.join("config/gigishell")).unwrap();
+        let lista = dir.join("config/gigishell/fondos-sin-perfil.txt");
+        std::fs::write(&lista, format!("# comentario\n{}\n", std::fs::canonicalize(&fondo).unwrap().display())).unwrap();
+        assert!(leer().contains("SIN MAPAS"), "excluido por el usuario");
+        std::fs::remove_file(&lista).unwrap();
+
+        std::fs::write(&fondo, b"otra imagen").unwrap();
+        assert!(leer().contains("SIN MAPAS"), "la imagen cambió: la caché ya no es suya");
     }
 }
