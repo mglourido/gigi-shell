@@ -13,9 +13,10 @@ falso setsid 'exec "$@"'
 falso clamscan "[[ -f '$T/salida' ]] && printf '%s\n' \"\$(< '$T/salida')\"; exit \$(< '$T/codigo')"
 falso firejail "echo \"firejail \$*\" >> '$REG'"
 # La jaula va en segundo plano: en la copia se espera a que termine.
-copiar run-untrusted.sh '"${launch_cmd[@]}" >/dev/null 2>&1 &' '"${launch_cmd[@]}"'
-mkdir -p "$CASA/Descargas" "$T/usb"
-for f in "$CASA/Descargas/juego.sh" "$T/usb/juego.sh" "$T/usb/-raro.sh" "$T/usb/juego.exe"; do : > "$f"; done
+copiar run-untrusted.sh '"${launch_cmd[@]}" >/dev/null 2>&1 &' '"${launch_cmd[@]}"' \
+    'in /mnt /run/media' "in $T/mnt /run/media"
+mkdir -p "$CASA/Descargas" "$T/usb" "$T/mnt"
+for f in "$CASA/Descargas/juego.sh" "$T/usb/juego.sh" "$T/usb/-raro.sh" "$T/usb/juego.exe" "$T/mnt/juego.sh"; do : > "$f"; done
 
 lanzar() {   # $1 = archivo, $2 = salida de clamscan, $3 = código
     printf '%s' "${2:-}" > "$T/salida"; echo "${3:-0}" > "$T/codigo"
@@ -24,9 +25,11 @@ lanzar() {   # $1 = archivo, $2 = salida de clamscan, $3 = código
 }
 jaula() { grep '^firejail' "$REG"; }
 
+# Del runtime solo se ven pantalla y audio: con el directorio entero, el programa aislado hablaba
+# con el socket de Hyprland y salía de la jaula (`hyprctl dispatch exec`).
 lanzar "$CASA/Descargas/juego.sh"
-contiene "sin red, sin root y con solo ese archivo" \
-    "^firejail --quiet --noroot --nodbus --net=none --whitelist=$CASA/Descargas/juego.sh -- bash " "$(jaula)"
+contiene "sin red, sin root y con solo ese archivo, pantalla y audio" \
+    "^firejail --quiet --whitelist=$RUN/wayland-0 --whitelist=$RUN/pipewire-0 --whitelist=$RUN/pulse --blacklist=$T/mnt --blacklist=/run/media --noroot --nodbus --net=none --whitelist=$CASA/Descargas/juego.sh -- bash " "$(jaula)"
 
 # --whitelist solo vacía el directorio raíz de la ruta: fuera del HOME, el HOME quedaría entero.
 lanzar "$T/usb/juego.sh"
@@ -34,6 +37,18 @@ contiene "fuera de la carpeta personal, HOME desechable" '^firejail .*--private 
 ln -s "$T/usb/juego.sh" "$CASA/Descargas/enlace.sh"
 lanzar "$CASA/Descargas/enlace.sh"
 contiene "un enlace que sale de la carpeta, también" '--private ' "$(jaula)"
+
+limpiar_registro; printf '' > "$T/salida"; echo 0 > "$T/codigo"
+aislado WAYLAND_DISPLAY=wayland-7 "$COPIA" "$CASA/Descargas/juego.sh"
+contiene "el socket de Wayland de la sesión" "whitelist=$RUN/wayland-7 " "$(jaula)"
+limpiar_registro
+aislado XDG_RUNTIME_DIR= "$COPIA" "$CASA/Descargas/juego.sh"
+contiene "sin XDG_RUNTIME_DIR, el de siempre (nunca la raíz)" '--whitelist=/run/user/[0-9]+/wayland-0 --whitelist=/run/user/[0-9]+/pipewire-0 ' "$(jaula)"
+
+# Un archivo de un disco montado se ve; los demás montajes siguen tapados.
+lanzar "$T/mnt/juego.sh"
+no_contiene "no tapa el disco donde está el archivo" "--blacklist=$T/mnt" "$(jaula)"
+contiene "el otro sigue tapado" '--blacklist=/run/media ' "$(jaula)"
 
 lanzar "$T/usb/juego.sh" '/x: Eicar-Test-Signature FOUND' 1; igual "malware: código" 2 $?
 igual "malware: no se lanza" "" "$(jaula)"

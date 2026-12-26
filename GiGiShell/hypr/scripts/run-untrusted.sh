@@ -4,7 +4,8 @@
 #   1) ANÁLISIS: lo escanea con ClamAV (si está instalado). Si da positivo, NO lo
 #      lanza y avisa. Si no hay ClamAV, avisa de que va sin analizar.
 #   2) CONTENCIÓN: si está limpio, lo ejecuta dentro de una jaula Firejail — con un
-#      $HOME desechable donde SOLO se ve este archivo, sin red y sin privilegios.
+#      $HOME desechable donde SOLO se ve este archivo, sin red y sin privilegios, y
+#      sin más sockets de la sesión que los de pantalla y audio.
 #
 # OJO: Firejail NO limpia ni desinfecta el archivo; lo AÍSLA en tiempo de
 # ejecución. Es control de daños: si es malware, corre pero no puede tocar tus
@@ -126,11 +127,18 @@ notificar aislado.lanzando -u normal "Lanzando aislado" \
 # vacía el directorio raíz de la ruta que se le da: con el archivo fuera de la
 # carpeta personal (USB, /tmp, otro disco, un enlace que sale de ella) el HOME real
 # quedaría entero a la vista. Ahí hace falta además --private.
+# Con el runtime pasa lo mismo y por eso se listan sus sockets: entero, el programa
+# aislado hablaba con el de Hyprland y salía de la jaula (`hyprctl dispatch exec`).
+# Solo pantalla y audio; X11 va por /tmp/.X11-unix. Los discos montados, tapados salvo
+# donde esté el archivo (ahí ya lo recorta --whitelist).
 # --noroot sin privilegios · --nodbus aísla del bus · --net=none sin red (evita
 # exfiltración/C2). setsid + & para no bloquear al llamante (botón o ajustes).
 casa="$(realpath -- "$HOME" 2>/dev/null || echo "$HOME")"
+runtime="${XDG_RUNTIME_DIR:-/run/user/$UID}"
 jaula=()
 [[ "$f" == "$casa"/* ]] || jaula+=(--private)
+for s in "${WAYLAND_DISPLAY:-wayland-0}" pipewire-0 pulse; do jaula+=(--whitelist="$runtime/$s"); done
+for d in /mnt /run/media; do [[ "$f" == "$d"/* ]] || jaula+=(--blacklist="$d"); done
 
 setsid firejail --quiet "${jaula[@]}" --noroot --nodbus --net=none --whitelist="$f" \
     -- "${launch_cmd[@]}" >/dev/null 2>&1 &
