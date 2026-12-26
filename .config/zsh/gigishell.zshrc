@@ -4,19 +4,34 @@
 # Ver GiGiShell/bin/shell-local.sh.
 [[ -o interactive ]] || return 0
 
-# Greeting, equivalente al del perfil Fish. Va POR ENCIMA del prompt instantáneo
+# Limpia la pantalla y enseña fastfetch con una imagen al azar de images/ y sus
+# subcarpetas; sin ninguna, el logo ASCII de la distribución. El tipo va explícito:
+# con el de config.jsonc (kitty-icat) haría falta que la terminal respondiera a kitten.
+saludo() {
+    local img
+    img=$(find -L "$HOME/.config/fastfetch/images" -regextype posix-extended -type f \
+        -iregex '.*[.](png|jpe?g|webp)' 2>/dev/null | shuf -n1)
+    clear
+    if [[ -n "$img" ]]; then
+        command fastfetch --logo-type kitty --logo "$img"
+    else
+        command fastfetch --logo-type auto
+    fi
+}
+
+# Greeting: saludo al abrir la terminal. Va POR ENCIMA del prompt instantáneo
 # a la fuerza: p10k captura la salida de la inicializacion y la reimprime, y las
 # secuencias de fastfetch (protocolo de imagenes de kitty y posicionamiento del
 # cursor) no sobreviven a ese replay. El sintoma era INTERMITENTE -- medido, salia
 # 1 de cada 5 arranques -- y sin ningun error ni el aviso de "console output",
 # pese a INSTANT_PROMPT=verbose. Adelantarlo cuesta 5-15 ms, que no se notan.
-# Solo en terminales que saben pintar el logo por el protocolo de imagenes: con
-# --logo-type kitty en cualquier otra (VS Code, ssh, tty) sale basura o un
+# Solo en terminales que saben pintar el logo por el protocolo de imagenes: en
+# cualquier otra (VS Code, ssh, tty) sale basura o un
 # retardo que no compensa.
 if [[ -t 1 ]] && command -v fastfetch >/dev/null 2>&1; then
     case "${TERM_PROGRAM:-$TERM}" in
         kitty | xterm-kitty | ghostty | xterm-ghostty | WezTerm | konsole)
-            fastfetch --logo-type kitty
+            saludo
             ;;
     esac
 fi
@@ -118,7 +133,6 @@ fi
 alias c='clear'
 alias vc='code'
 alias mkdir='mkdir -p'
-alias fastfetch='fastfetch --logo-type kitty'
 
 # Gestor de paquetes real de la máquina, sin envoltorios externos.
 typeset _pkg_helper

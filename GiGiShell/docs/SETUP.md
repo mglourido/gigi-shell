@@ -204,7 +204,8 @@ fondo aleatorio al iniciar. La carpeta se vigila: copiar o borrar un fondo se re
 
 ## Imágenes de fastfetch
 
-Al abrir una terminal, fastfetch enseña una imagen al azar de `~/.config/fastfetch/images/`. El instalador pregunta
+Al abrir una terminal con zsh, la función `saludo` (en `~/.config/zsh/gigishell.zshrc`) limpia la pantalla y enseña fastfetch
+con una imagen al azar de `~/.config/fastfetch/images/`; escribe `saludo` para sacar otra. El instalador pregunta
 si quieres las incluidas, que van en la subcarpeta `!PROPIOS-SHELL/`. Si dices que no, y no hay
 ninguna otra, sale el logo ASCII de la distribución.
 
