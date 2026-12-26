@@ -85,6 +85,31 @@ export const execAsync = (argv: string[]): Promise<string> => {
   }
 }
 
+/** Lo que recibió por la entrada estándar cada programa lanzado con `Gio.Subprocess`. */
+export const entradas: string[] = []
+/** `Gio` con un `Subprocess` que responde igual que `execAsync`; la entrada queda en `entradas`. */
+export const GioProcesos = {
+  SubprocessFlags: { STDIN_PIPE: 1, STDOUT_PIPE: 2, STDERR_SILENCE: 4 },
+  Subprocess: {
+    new: (argv: string[]) => {
+      let salida: Promise<string>
+      let correcto = true
+      return {
+        communicate_utf8_async(entrada: string, _c: null, listo: (o: null, r: null) => void) {
+          entradas.push(entrada)
+          salida = execAsync(argv)
+          salida.then((s) => { respuestas.set(argv, s); listo(null, null) }, () => { correcto = false; listo(null, null) })
+        },
+        communicate_utf8_finish: () => [true, respuestaDe(argv)],
+        get_successful: () => correcto,
+        get_exit_status: () => (correcto ? 0 : 7),
+      }
+    },
+  },
+}
+const respuestas = new WeakMap<string[], string>()
+const respuestaDe = (argv: string[]) => respuestas.get(argv) ?? ""
+
 export const relojes = new Map<number, () => unknown>()
 let siguiente = 1
 const programar = (fn: () => unknown) => { relojes.set(siguiente, fn); return siguiente++ }

@@ -6,6 +6,7 @@ import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
 import { parseTrackId, isAd, tokenExpired } from "./parse"
 import { parsearDispositivoConnect, type DispositivoConnect } from "../multimedia/dispositivoReproduccion"
+import { curlSecreto } from "../../utilidades/curlSecreto.ts"
 
 // Reexport para que QsMedia importe todo desde un único módulo.
 export { parseTrackId, isAd } from "./parse"
@@ -87,14 +88,12 @@ export async function getAccessToken(): Promise<string | null> {
   const creds = await getCredentials()
   if (!creds) return null
   try {
-    const out = await execAsync(["curl", "-s", "-X", "POST",
+    const out = await curlSecreto(["-s", "-X", "POST",
       "https://accounts.spotify.com/api/token",
       "-H", "Content-Type: application/x-www-form-urlencoded",
       "-d", "grant_type=refresh_token",
-      "-d", `refresh_token=${creds.refresh_token}`,
       "-d", `client_id=${creds.client_id}`,
-      "-d", `client_secret=${creds.client_secret}`,
-    ])
+    ], [`refresh_token=${creds.refresh_token}`, `client_secret=${creds.client_secret}`])
     const json = JSON.parse(out)
     if (!json?.access_token) return null
     const cache: TokenCache = {

@@ -1,7 +1,7 @@
 // Respuestas de la Web API de Spotify (por `curl`): qué hace el shell con cada una. Sin red.
 import { beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
-import { createState, ejecutados, execAsync, ficheros, GLib, sistema, simular } from "../energia/_falsos.ts"
+import { createState, ejecutados, entradas, execAsync, ficheros, GioProcesos, GLib, sistema, simular } from "../energia/_falsos.ts"
 
 const CREDS = "/falso/config/gigishell/spotify-creds.json"
 const TOKEN = "/falso/run/ags/spotify-token.json"
@@ -17,6 +17,7 @@ simular({
   },
   ags: { createState },
   "ags/process": { execAsync },
+  "gi://Gio": { default: GioProcesos },
 })
 const s = await import("../../../../ags/servicios/spotify/SpotifyService.ts")
 
@@ -122,4 +123,14 @@ test("traer el audio: ya aquí, sin este equipo, cuenta free y fallos", async ()
   assert.equal(await transferencia(aqui, "{}\n500"), "unavailable")
   assert.equal(await transferencia("{}\n403"), "denied")
   assert.equal(await transferencia("basura\n200"), "unavailable")
+})
+
+test("al refrescar, el secreto y el refresh token entran por stdin y no como argumentos", async () => {
+  ficheros.set(CREDS, JSON.stringify({ client_id: "c", client_secret: 'se"cre\\to', refresh_token: "refresco-largo" }))
+  s.credencialesCambiaron()
+  entradas.length = 0
+  assert.equal(await s.getAccessToken(), "nuevo")
+  const argumentos = ejecutados.flat().join("\n")
+  assert.ok(!argumentos.includes("cre") && !argumentos.includes("refresco-largo"), argumentos)
+  assert.equal(entradas[0], 'data = "refresh_token=refresco-largo"\ndata = "client_secret=se\\"cre\\\\to"\n')
 })

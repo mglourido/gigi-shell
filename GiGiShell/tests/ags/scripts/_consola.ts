@@ -20,7 +20,8 @@ export function consola(script: string, utilidades: string[]) {
     casa, bash,
     falso(nombre: string, cuerpo = "") {
       writeFileSync(join(bin, nombre),
-        `#!${bash}\nprintf '%s\\037' ${nombre} "$@" >> '${registro}'; echo >> '${registro}'\n${cuerpo}\n`)
+        // Una sola escritura por orden: hay falsos que corren a la vez y sus líneas se mezclaban.
+        `#!${bash}\nprintf -v linea '%s\\037' ${nombre} "$@"; printf '%s\\n' "$linea" >> '${registro}'\n${cuerpo}\n`)
       chmodSync(join(bin, nombre), 0o755)
     },
     quitar: (nombre: string) => rmSync(join(bin, nombre), { force: true }),

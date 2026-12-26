@@ -16,8 +16,8 @@
 //   hora no tiene por qué sobrevivir en disco a un apagado, y así no hay que caducarlo a mano.
 
 import GLib from "gi://GLib"
-import { execAsync } from "ags/process"
 import { cargarJsonCrudo, rutaConfig, saveJsonAsync } from "../../../servicios/almacenamiento/json.ts"
+import { curlSecreto } from "../../../utilidades/curlSecreto.ts"
 
 export const RUTA_CREDENCIALES = rutaConfig("google-calendar-creds.json")
 
@@ -91,15 +91,15 @@ async function refrescar(): Promise<string | null> {
   if (!creds) return null
 
   try {
-    // El secreto viaja como argumento de `curl`, no dentro de una cadena para el shell: con `sh -c`
-    // acabaría en el histórico y en cualquier log de comandos.
-    const salida = await execAsync([
-      "curl", "-s", "--max-time", "20",
+    // El secreto no va ni a una cadena para el shell ni a los argumentos: entra por stdin.
+    const salida = await curlSecreto([
+      "-s", "--max-time", "20",
       "-X", "POST", "https://oauth2.googleapis.com/token",
       "-d", `client_id=${creds.clientId}`,
-      ...(creds.clientSecret ? ["-d", `client_secret=${creds.clientSecret}`] : []),
-      "-d", `refresh_token=${creds.refreshToken}`,
       "-d", "grant_type=refresh_token",
+    ], [
+      ...(creds.clientSecret ? [`client_secret=${creds.clientSecret}`] : []),
+      `refresh_token=${creds.refreshToken}`,
     ])
 
     const datos = JSON.parse(salida) as Record<string, unknown>

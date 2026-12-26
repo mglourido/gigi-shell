@@ -15,7 +15,7 @@ const spotify = consola("spotify-auth.sh", comunes)
 const google = consola("google-calendar-auth.sh", comunes)
 for (const c of [spotify, google]) {
   c.falso("xdg-open")
-  c.falso("curl", `[[ -n "\${FALLA_RED:-}" ]] && exit 28; printf '%s' "$RESPUESTA"`)
+  c.falso("curl", `[[ " $* " == *@-* ]] && cat > "$HOME/curl.stdin"; [[ -n "\${FALLA_RED:-}" ]] && exit 28; printf '%s' "$RESPUESTA"`)
 }
 // Python real salvo para el servidor de retorno, que se sustituye por su resultado.
 spotify.falso("python3", `if [[ "$1" == - && $# == 1 ]]; then printf '%s\\n' "$RETORNO"; exit 0; fi; exec ${python} "$@"`)
@@ -76,13 +76,14 @@ test("Google: PKCE, estado y credenciales con 600", () => {
   const curl = orden(google, "curl")
   const verificador = curl.find((a) => a.startsWith("code_verifier="))!.slice(14)
   assert.equal(verificador.length >= 43, true)
-  assert.ok(curl.includes("client_secret=mi-secreto"))
+  assert.ok(curl.includes("client_secret@-"))
+  assert.equal(google.leer("curl.stdin"), "mi-secreto")
 })
 
 test("Google: sin secreto no se manda; sin id, respuesta o token no se guarda", () => {
   const ok = google.ejecutar([], "mi-id\n\n", { RETORNO: '{"code":"C"}', RESPUESTA: '{"refresh_token":"R"}' })
   assert.equal(ok.status, 0, ok.stderr)
-  assert.equal(orden(google, "curl").some((a) => a.startsWith("client_secret=")), false)
+  assert.equal(orden(google, "curl").some((a) => a.startsWith("client_secret")), false)
   rmSync(join(google.casa, GO))
   const casos: [string, Record<string, string>][] = [
     ["\n\n", {}],
@@ -122,4 +123,23 @@ http.server.HTTPServer = Prueba
   assert.deepEqual(retorno("/callback?code=COD"), { code: "COD", error: "" })
   assert.deepEqual(retorno("/callback?error=access_denied"), { code: "", error: "access_denied" })
   assert.deepEqual(retorno(""), { code: "", error: "timeout" })
+})
+
+test("ningún secreto ni token viaja en los argumentos de un programa (se ven con `ps`)", () => {
+  // Con comillas y barra: tienen que llegar tal cual al JSON y a la entrada de curl.
+  const secreto = 'se"cre\\to-largo', refresh = "refresco-largo"
+  const respuesta = JSON.stringify({ refresh_token: refresh })
+  const casos = [
+    { c: spotify, ruta: SP, r: () => spotify.ejecutar([], "", { SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: secreto, RETORNO: '{"code":"C"}', RESPUESTA: respuesta }) },
+    { c: google, ruta: GO, r: () => google.ejecutar([], `id\n${secreto}\n`, { RETORNO: '{"code":"C"}', RESPUESTA: respuesta }) },
+  ]
+  for (const { c, ruta, r } of casos) {
+    const fin = r()
+    assert.equal(fin.status, 0, fin.stderr)
+    assert.deepEqual(JSON.parse(c.leer(ruta)), { client_id: "id", client_secret: secreto, refresh_token: refresh })
+    assert.equal(c.leer("curl.stdin"), secreto)
+    const argumentos = c.ordenes().flat().join("\n")
+    assert.equal(argumentos.includes(secreto), false, "el secreto está en los argumentos")
+    assert.equal(argumentos.includes(refresh), false, "el refresh token está en los argumentos")
+  }
 })

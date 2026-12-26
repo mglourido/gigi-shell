@@ -98,14 +98,15 @@ fi
 
 echo "Autorización recibida; solicitando el token…"
 
-if ! RESP=$(curl -sS --connect-timeout 10 --max-time 30 \
+# El secreto entra por la entrada estándar: como argumento lo vería cualquiera con `ps`.
+if ! RESP=$(printf '%s' "$CLIENT_SECRET" | curl -sS --connect-timeout 10 --max-time 30 \
   -X POST https://accounts.spotify.com/api/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "grant_type=authorization_code" \
   -d "code=${CODE}" \
   -d "redirect_uri=${REDIRECT}" \
   -d "client_id=${CLIENT_ID}" \
-  -d "client_secret=${CLIENT_SECRET}" 2>/dev/null); then
+  --data-urlencode "client_secret@-" 2>/dev/null); then
   echo "Falló la conexión con Spotify o agotó el tiempo de espera; no se guardaron credenciales." >&2
   exit 1
 fi
@@ -120,9 +121,10 @@ if not isinstance(datos, dict):
     datos = {}
 print(json.dumps({"refresh_token": datos.get("refresh_token", ""),
                   "error": datos.get("error", "")}))')
-REFRESH=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("refresh_token", ""))' "$TOKEN_DATA")
+# Los tokens y el secreto van a python por la entrada o el entorno, no como argumentos.
+REFRESH=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("refresh_token", ""))' <<<"$TOKEN_DATA")
 if [[ -z "$REFRESH" ]]; then
-  ERROR=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("error", ""))' "$TOKEN_DATA")
+  ERROR=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("error", ""))' <<<"$TOKEN_DATA")
   if [[ -n "$ERROR" ]]; then
     echo "Spotify rechazó el canje del código ($ERROR); no se obtuvo refresh_token." >&2
   else
@@ -131,8 +133,7 @@ if [[ -z "$REFRESH" ]]; then
   exit 1
 fi
 
-JSON=$(python3 -c 'import json,sys; print(json.dumps({"client_id":sys.argv[1],"client_secret":sys.argv[2],"refresh_token":sys.argv[3]}))' \
-  "$CLIENT_ID" "$CLIENT_SECRET" "$REFRESH")
+JSON=$(CID="$CLIENT_ID" SECRETO="$CLIENT_SECRET" REFRESCO="$REFRESH" python3 -c 'import json,os; e=os.environ; print(json.dumps({"client_id":e["CID"],"client_secret":e["SECRETO"],"refresh_token":e["REFRESCO"]}))')
 
 umask 077
 mkdir -p "$(dirname "$CREDS_FILE")"

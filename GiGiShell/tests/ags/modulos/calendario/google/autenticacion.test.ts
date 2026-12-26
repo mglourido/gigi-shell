@@ -1,11 +1,12 @@
 import { test, beforeEach } from "node:test"
 import assert from "node:assert/strict"
-import { simular, GLib, execAsync, ejecutados, sistema } from "../../../servicios/energia/_falsos.ts"
+import { simular, GLib, execAsync, ejecutados, entradas, GioProcesos, sistema } from "../../../servicios/energia/_falsos.ts"
 
 const disco = new Map<string, any>()
 simular({
   "gi://GLib": { default: { ...GLib, getenv: () => "/falso/runtime", unlink: (r: string) => disco.delete(r) } },
   "ags/process": { execAsync },
+  "gi://Gio": { default: GioProcesos },
   "../../../servicios/almacenamiento/json.ts": {
     rutaConfig: (n: string) => `/falso/${n}`,
     cargarJsonCrudo: (r: string) => disco.get(r) ?? null,
@@ -64,4 +65,14 @@ test("un rechazo, una respuesta que no es JSON o un curl caído dan null", async
     assert.equal(await obtenerAccessToken(), null)
   }
   assert.equal(disco.has(TOKEN), false)
+})
+
+test("al refrescar, el secreto y el refresh token entran por stdin y no como argumentos", async () => {
+  disco.set(CREDS, { client_id: "id-falso", client_secret: "secreto-largo", refresh_token: "refresco-largo" })
+  invalidarToken()
+  entradas.length = 0
+  assert.equal(await obtenerAccessToken(), "nuevo")
+  const argumentos = ejecutados.flat().join("\n")
+  assert.ok(!argumentos.includes("secreto-largo") && !argumentos.includes("refresco-largo"), argumentos)
+  assert.equal(entradas[0], 'data = "client_secret=secreto-largo"\ndata = "refresh_token=refresco-largo"\n')
 })

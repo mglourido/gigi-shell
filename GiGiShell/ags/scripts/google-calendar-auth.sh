@@ -125,10 +125,11 @@ if [[ -z "$CODE" ]]; then
   exit 1
 fi
 
-if ! RESP="$(curl --silent --connect-timeout 10 --max-time 30 --fail \
+# El secreto entra por la entrada estándar: como argumento lo vería cualquiera con `ps`.
+if ! RESP="$(printf '%s' "$CLIENT_SECRET" | curl --silent --connect-timeout 10 --max-time 30 --fail \
   -X POST https://oauth2.googleapis.com/token \
   -d "client_id=${CLIENT_ID}" \
-  ${CLIENT_SECRET:+-d "client_secret=${CLIENT_SECRET}"} \
+  ${CLIENT_SECRET:+--data-urlencode "client_secret@-"} \
   -d "code=${CODE}" \
   -d "code_verifier=${VERIFIER}" \
   -d "redirect_uri=${REDIRECT}" \
@@ -158,9 +159,10 @@ fi
 
 mkdir -p "$(dirname "$CREDS_FILE")"
 umask 077
-python3 - "$CREDS_FILE" "$CLIENT_ID" "$CLIENT_SECRET" "$REFRESH" <<'PY'
-import json, sys
-ruta, cid, secreto, refresh = sys.argv[1:5]
+CID="$CLIENT_ID" SECRETO="$CLIENT_SECRET" REFRESCO="$REFRESH" python3 - "$CREDS_FILE" <<'PY'
+import json, os, sys
+ruta = sys.argv[1]
+cid, secreto, refresh = os.environ["CID"], os.environ["SECRETO"], os.environ["REFRESCO"]
 json.dump({"client_id": cid, "client_secret": secreto, "refresh_token": refresh},
           open(ruta, "w"), indent=2)
 PY
