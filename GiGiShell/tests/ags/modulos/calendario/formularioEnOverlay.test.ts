@@ -1,0 +1,25 @@
+// Formularios del calendario sobre el panel: uno a la vez y sin dejar suscripciones colgando.
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { simular } from "../../servicios/energia/_falsos.ts"
+
+let desechados = 0
+simular({ "ags/gtk4": { Gtk: { Align: { FILL: 1 } } }, ags: { createRoot: (f: any) => f(() => desechados++) } })
+const { crearFormularioEnOverlay } = await import("../../../../ags/modulos/calendario/formularioEnOverlay.ts")
+
+test("montar sustituye al anterior y desmontar lo deja todo como estaba", () => {
+  const clases = new Set<string>(), puestos = new Set<object>()
+  const widget = () => ({ set_hexpand() {}, set_vexpand() {}, set_halign() {}, set_valign() {} })
+  const f = crearFormularioEnOverlay({
+    add_overlay: (w: object) => puestos.add(w), remove_overlay: (w: object) => puestos.delete(w),
+    get_child: () => ({ add_css_class: (c: string) => clases.add(c), remove_css_class: (c: string) => clases.delete(c) }),
+  } as any)
+  f.desmontar()
+  const a = widget(), b = widget()
+  f.montar(() => a as any)
+  assert.deepEqual([[...puestos], [...clases], desechados], [[a], ["cal-desenfocado"], 0])
+  f.montar(() => b as any)
+  assert.deepEqual([[...puestos], desechados], [[b], 1])
+  f.desmontar(); f.desmontar()
+  assert.deepEqual([puestos.size, clases.size, desechados], [0, 0, 2])
+})
