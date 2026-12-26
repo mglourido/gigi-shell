@@ -131,7 +131,7 @@ export function luaString(s: string): string {
   return `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
 }
 
-// Equivalente Lua de buildMonitorRule: una tabla HL.MonitorSpec para el
+// Una tabla HL.MonitorSpec para el
 // `hl.monitor({...})` del aplicado en vivo (`hyprctl eval`). Al arrancar y al
 // recargar, esa misma spec la arma el config leyendo display.json
 // (hypr/gigishell/pantalla.lua) — los dos lados deben coincidir. Los campos
@@ -154,22 +154,6 @@ export function buildMonitorSpecLua(r: RuleInput): string {
   if (pref.sdrBrightness != null) campos.push(`sdrbrightness = ${pref.sdrBrightness}`)
   if (pref.sdrSaturation != null) campos.push(`sdrsaturation = ${pref.sdrSaturation}`)
   return `{ ${campos.join(", ")} }`
-}
-
-export function buildMonitorRule(r: RuleInput): string {
-  const { name, position, pref } = r
-  if (pref.enabled === false) return `${name},disable`
-  const mode = pref.mode ? modeToHyprctl(pref.mode) : "preferred"
-  const pos = position || "auto"
-  const scale = pref.scale != null ? String(pref.scale) : "auto"
-  let rule = `${name},${mode},${pos},${scale}`
-  if (pref.mirrorOf && pref.mirrorOf !== "none") rule += `,mirror,${pref.mirrorOf}`
-  if (pref.transform != null) rule += `,transform,${pref.transform}`
-  if (pref.bitdepth != null) rule += `,bitdepth,${pref.bitdepth}`
-  if (pref.cm) rule += `,cm,${pref.cm}`
-  if (pref.sdrBrightness != null) rule += `,sdrbrightness,${pref.sdrBrightness}`
-  if (pref.sdrSaturation != null) rule += `,sdrsaturation,${pref.sdrSaturation}`
-  return rule
 }
 
 export function matchScalePreset(scale: number): number {
