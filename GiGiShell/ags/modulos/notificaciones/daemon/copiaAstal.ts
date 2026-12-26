@@ -9,7 +9,7 @@
 // por cada una.
 //
 // La copia solo hace falta para lo que necesita la notificación viva en el daemon: invocar una
-// acción o responder (`get_notification(id)?.invoke`). Eso solo se puede hacer desde una tarjeta
+// acción (`get_notification(id)?.invoke`). Eso solo se puede hacer desde una tarjeta
 // del panel o desde un popup, y las dos existen únicamente mientras la notificación está en el
 // almacén. Fuera de él, la copia es basura.
 //

@@ -169,7 +169,7 @@ export default function ListaPanel({
   // Al ocultarse, la lista se desmonta más tarde y con la ventana ya desmapeada (sin
   // relayout de nada visible). Si el panel vuelve a abrirse antes, se rehace igual que
   // siempre —desmontar y montar de cero— para que la reapertura no herede el estado de
-  // las tarjetas (respuesta abierta, acciones, grupos plegados) ni el desplazamiento.
+  // las tarjetas (acciones abiertas, grupos plegados) ni el desplazamiento.
   const alCambiarVisibilidad = () => {
     if (!rendered.get()) {
       if (desmontajePendiente === null && vista.get() !== "oculta") {

@@ -11,9 +11,6 @@ import { abrirEdicionNotificacion } from "../../settings/edicionDirecta.ts"
 interface PropiedadesAccionesLaterales {
   notificacion: StoredNotification
   accionesAbiertas: Accessor<boolean>
-  respuestaAbierta: Accessor<boolean>
-  establecerRespuestaAbierta: (abierta: boolean) => void
-  esMensajeria: boolean
   silenciada: Accessor<boolean>
   alDescartar: () => void
 }
@@ -22,9 +19,6 @@ interface PropiedadesAccionesLaterales {
 export default function AccionesLateralesItemNotificacion({
   notificacion,
   accionesAbiertas,
-  respuestaAbierta,
-  establecerRespuestaAbierta,
-  esMensajeria,
   silenciada,
   alDescartar,
 }: PropiedadesAccionesLaterales) {
@@ -36,19 +30,6 @@ export default function AccionesLateralesItemNotificacion({
       valign={Gtk.Align.CENTER}
     >
       <box cssClasses={["notif-hover-actions"]} spacing={2}>
-        {esMensajeria && (
-          <button
-            cssClasses={["notif-action-btn", "reply"]}
-            tooltipText="Responder"
-            onClicked={() => {
-              establecerRespuestaAbierta(!respuestaAbierta.get())
-              markRead(notificacion.id)
-            }}
-          >
-            <label label="󰔈" />
-          </button>
-        )}
-
         <button
           cssClasses={silenciada((estaSilenciada) => estaSilenciada
             ? ["notif-action-btn", "active"]

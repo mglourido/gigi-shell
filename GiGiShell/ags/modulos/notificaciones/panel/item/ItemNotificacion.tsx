@@ -12,7 +12,6 @@ import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import AccionesDbusItemNotificacion from "./AccionesDbus"
 import AccionesLateralesItemNotificacion from "./AccionesLaterales"
-import RespuestaItemNotificacion from "./Respuesta"
 import { invocarAccion } from "./acciones"
 import ContenidoItemNotificacion from "./Contenido"
 import { usarExpansionItemNotificacion } from "./estado"
@@ -27,7 +26,6 @@ import {
   type StoredNotification,
 } from "../../store"
 import {
-  esAppMensajeria,
   fondoOpacoDesdeHex,
   necesitaExpansionCuerpo,
 } from "./utilidades"
@@ -38,7 +36,6 @@ export default function ItemNotificacion({ notif }: { notif: StoredNotification 
   // cuando se edita el color global de la app en ajustes.
   const color = appSettings((ajustes) => resolveNotifColor(notif, ajustes))
   const [accionesAbiertas, establecerAccionesAbiertas] = createState(false)
-  const [respuestaAbierta, establecerRespuestaAbierta] = createState(false)
   const [descartada, establecerDescartada] = createState(false)
   const expansion = usarExpansionItemNotificacion(notif.id)
 
@@ -48,7 +45,6 @@ export default function ItemNotificacion({ notif }: { notif: StoredNotification 
   const resumen = limpiarMarcado(notif.summary)
   const cuerpo = aMarcadoPango(notif.body)
   const necesitaExpansion = necesitaExpansionCuerpo(limpiarMarcado(notif.body))
-  const esMensajeria = esAppMensajeria(notif.appName)
   const seleccionada = selectedIds((ids) => ids?.has(notif.id) ?? false)
   const silenciada = appSettings((ajustes) => ajustes?.[notif.appName]?.muted ?? false)
 
@@ -133,21 +129,12 @@ export default function ItemNotificacion({ notif }: { notif: StoredNotification 
         <AccionesLateralesItemNotificacion
           notificacion={notif}
           accionesAbiertas={accionesAbiertas}
-          respuestaAbierta={respuestaAbierta}
-          establecerRespuestaAbierta={establecerRespuestaAbierta}
-          esMensajeria={esMensajeria}
           silenciada={silenciada}
           alDescartar={descartar}
         />
       </box>
 
       <AccionesDbusItemNotificacion notificacion={notif} css={tinteFondo} />
-      <RespuestaItemNotificacion
-        notificacion={notif}
-        color={color}
-        abierta={respuestaAbierta}
-        establecerAbierta={establecerRespuestaAbierta}
-      />
     </box>
   )
 }
