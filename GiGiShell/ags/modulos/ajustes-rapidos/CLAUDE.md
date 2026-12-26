@@ -18,6 +18,11 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 
   **La curva cóncava que une los paneles con la barra solapa medio píxel, no uno ni cero** (`curva-con-borde` en `estilos/_base.scss`, común a Quick Settings, notificaciones y calendario). Con un píxel, la franja compartida llevaba el alfa de la lámina dos veces y se veía una línea más oscura entre la curva y el panel; lado a lado, sin solape, la costura sale más clara. Medidas y motivo en el comentario del mixin.
 
+  **Invariante del botón de Bluetooth: enseña siempre el estado real del adaptador**, no el guardado en
+  `system_state.json` ni uno supuesto al pulsar. Lo fijan `QuickSettings.mosaicoBluetooth.test.ts` (el mosaico
+  relee en cada señal y al abrir el panel) y `tests/contratos/bluetooth-astal.test.py` (AstalBluetooth sigue a
+  BlueZ: apagado, rfkill, reinicio del adaptador y de `bluetoothd`, con un BlueZ falso en un bus privado).
+
   **Bluetooth — el "apagado" del usuario lo borraba el propio BlueZ, y el tile mentía.** Cuatro bugs
   con la misma raíz: *nadie puede distinguir "lo encendió el usuario" de "lo encendió
   BlueZ" si no se le da tiempo al adaptador*.
