@@ -204,7 +204,14 @@ function T.nuevo()
   function hl.get_cursor_pos() return m.cursor end
   function hl.get_current_submap() return m.submap end
   function hl.is_key_down(tecla) return m.teclas[tecla] == true end
-  function hl.get_monitors() return m.monitores end
+  -- Como Hyprland: sin `all` no salen los desactivados ni los que están en espejo.
+  function hl.get_monitors(opciones)
+    local r = {}
+    for _, mon in ipairs(m.monitores) do
+      if (opciones and opciones.all) or (mon.enabled ~= false and not mon.is_mirror) then r[#r + 1] = mon end
+    end
+    return r
+  end
   function hl.get_window(selector) return buscar(selector) end
   function hl.get_windows(filtro)
     local r = {}

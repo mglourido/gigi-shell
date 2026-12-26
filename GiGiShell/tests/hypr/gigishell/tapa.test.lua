@@ -5,7 +5,7 @@ local function mundo(prefs, monitores)
   local m = T.nuevo()
   if prefs then m.prefs(prefs) end
   for _, nombre in ipairs(monitores or { "eDP-1" }) do
-    m.monitores[#m.monitores + 1] = { name = nombre }
+    m.monitores[#m.monitores + 1] = type(nombre) == "table" and nombre or { name = nombre }
   end
   m.cargar("boton-apagado")
   m.tapa = m.cargar("tapa")
@@ -52,6 +52,14 @@ T.caso("con pantalla externa no hace nada, salvo que se desactive la excepción"
   local m = mundo()
   m.hl.get_monitors = function() error("API cambiada") end
   T.igual(cerrar(m), { "suspend" })
+end)
+
+T.caso("un externo en espejo cuenta como extendido; uno desactivado o virtual, no", function()
+  local espejo = { name = "HDMI-A-1", enabled = true, is_mirror = true }
+  T.igual(cerrar(mundo(nil, { "eDP-1", espejo })), {})
+  T.igual(cerrar(mundo(nil, { { name = "eDP-1", is_mirror = true }, "DP-2" })), {})
+  T.igual(cerrar(mundo(nil, { "eDP-1", { name = "HDMI-A-1", enabled = false } })), { "suspend" })
+  T.igual(cerrar(mundo(nil, { "eDP-1", "FALLBACK", "HEADLESS-2" })), { "suspend" })
 end)
 
 T.caso("con la cuenta atrás del botón en marcha, la tapa adelanta la acción del botón", function()

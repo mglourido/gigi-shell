@@ -94,16 +94,20 @@ end
 --- irse. Al quitarle la tapa a logind esa regla se perdía SIN AVISAR, así que se
 --- repone aquí — y es conmutable desde Ajustes, que logind no lo era.
 ---
---- hl.get_monitors() sólo enumera monitores habilitados, así que basta con mirar los
---- nombres: eDP/LVDS/DSI son los buses de un panel interno; cualquier otro
---- (HDMI-A-1, DP-2, …) es externo.
+--- Se piden con `all`: la lista normal de hl.get_monitors() omite los que están en
+--- espejo, y un externo duplicando el panel cuenta como uno extendido. Con `all`
+--- vienen también los desactivados, que NO cuentan: con el externo apagado por
+--- configuración el portátil tiene que suspender, o se queda encendido en la mochila.
 local function hay_pantalla_externa()
-  local ok, monitores = pcall(hl.get_monitors)
+  local ok, monitores = pcall(hl.get_monitors, { all = true })
   if not ok or type(monitores) ~= "table" then return false end
   for _, m in ipairs(monitores) do
-    local ok_nombre, nombre = pcall(function() return m.name end)
-    if ok_nombre and type(nombre) == "string"
-        and not nombre:match("^eDP") and not nombre:match("^LVDS") and not nombre:match("^DSI") then
+    local ok_datos, nombre, activo = pcall(function() return m.name, m.enabled end)
+    -- eDP/LVDS/DSI son los buses de un panel interno; FALLBACK (el que Hyprland crea
+    -- cuando no queda ninguno) y HEADLESS no son pantallas.
+    if ok_datos and activo ~= false and type(nombre) == "string"
+        and not nombre:match("^eDP") and not nombre:match("^LVDS") and not nombre:match("^DSI")
+        and not nombre:match("^FALLBACK") and not nombre:match("^HEADLESS") then
       return true
     end
   end

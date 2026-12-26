@@ -53,8 +53,11 @@ tampoco.
 
 **«No hacer nada si hay pantalla externa» se repone a mano.** `HandleLidSwitchDocked` es `ignore` de
 fábrica: con un monitor conectado logind no suspende al cerrar. Sin el interruptor esa regla se perdía en
-silencio, así que `tapa.lua` la reimplementa sobre `hl.get_monitors()` (solo enumera los habilitados):
-una salida cuyo nombre no empieza por `eDP`/`LVDS`/`DSI` es externa. Aquí es conmutable y nace encendida
+silencio, así que `tapa.lua` la reimplementa sobre `hl.get_monitors({ all = true })`: una salida activada cuyo
+nombre no empieza por `eDP`/`LVDS`/`DSI` (ni `FALLBACK`/`HEADLESS`, que no son pantallas) es externa. **El `all` es
+necesario**: la lista normal omite las que están en espejo, y un proyector duplicando el panel suspendía el portátil
+al cerrarlo. Con `all` vienen también las desactivadas, que se descartan por `enabled`: con el externo apagado el
+portátil tiene que suspender. Aquí es conmutable y nace encendida
 para no cambiar el comportamiento heredado.
 
 - La tarjeta **no se pinta sin tapa** (`/proc/acpi/button/lid` vacío): es la excepción al criterio de
