@@ -200,12 +200,6 @@ hl.window_rule({
 })
 
 hl.layer_rule({
-    name  = "waybar-layer",
-    match = { namespace = "waybar" },
-    blur  = true,
-})
-
-hl.layer_rule({
     name  = "orion-acrilico",
     match = { namespace = "orion" },
     blur  = true,

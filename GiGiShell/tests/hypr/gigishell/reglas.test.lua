@@ -99,8 +99,8 @@ end)
 
 T.caso("cada regla de capa apunta a una capa que existe", function()
   local _, _, _, capas = cargar()
-  -- Fuera del repositorio: el teclado de squeekboard y «waybar», que el shell no usa.
-  local existen = { osk = true, waybar = true }
+  -- Fuera del repositorio: el teclado de squeekboard.
+  local existen = { osk = true }
   local f = assert(LS("grep -rhoE --include=*.ts --include=*.tsx --include=*.rs "
     .. "--exclude-dir=node_modules --exclude-dir=@girs "
     .. "'(namespace[=:] ?|ESPACIO: &str = )\"[a-z-]+\"' '" .. T.RAIZ .. "/ags' '" .. T.RAIZ
