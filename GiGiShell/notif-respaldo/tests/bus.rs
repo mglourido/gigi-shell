@@ -204,8 +204,7 @@ fn con_otro_demonio_de_notificaciones_sale_sin_quitarle_el_nombre() {
     let Some(bus) = Bus::nuevo("con-otro") else { return };
     let otro = bus.conectar();
     otro.request_name(NOMBRE).unwrap();
-    // El código de salida no se fija aquí: hoy zbus devuelve error al pedir un nombre ocupado.
-    bus.respaldo().salida();
+    assert!(bus.respaldo().salida().success(), "sobrar no es un fallo");
     let dbus = DBusProxy::new(&bus.conectar()).unwrap();
     let dueno = dbus.get_name_owner(NOMBRE.try_into().unwrap()).unwrap();
     assert_eq!(dueno.as_str(), otro.unique_name().unwrap().as_str());

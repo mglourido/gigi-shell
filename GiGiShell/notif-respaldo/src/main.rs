@@ -52,9 +52,11 @@ fn ejecutar() -> zbus::Result<()> {
         .at(RUTA_OBJETO, servidor::Servidor { ruta, cerrojo: Arc::clone(&cerrojo) })?;
 
     // DO_NOT_QUEUE: si alguien ya tiene el nombre (AGS, u otro daemon), este proceso sobra.
-    match conexion.request_name_with_flags(NOMBRE, RequestNameFlags::DoNotQueue.into())? {
-        RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {}
-        _ => return Ok(()),
+    // Con DO_NOT_QUEUE, zbus entrega el «ya tiene dueño» como error `NameTaken`: sobrar no es fallar.
+    match conexion.request_name_with_flags(NOMBRE, RequestNameFlags::DoNotQueue.into()) {
+        Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => {}
+        Ok(_) | Err(zbus::Error::NameTaken) => return Ok(()),
+        Err(e) => return Err(e),
     }
 
     // Segunda mirada: AGS pudo aparecer mientras se pedía el nombre (la suscripción ya lo habría
