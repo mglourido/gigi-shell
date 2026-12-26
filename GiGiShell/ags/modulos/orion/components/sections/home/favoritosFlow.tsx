@@ -40,12 +40,15 @@ function lookupGioIcon(appId: string, execName: string): Gio.Icon | null {
 registrarInvalidadorCatalogo(() => { _iconCache = null })
 
 // ── Drag-to-reorder state ─────────────────────────────────────────────────────
-// Kept module-level so buildAppFlowBtn (also module-level) can access appsFlow
-let _appsFlow: Gtk.FlowBox | null = null
-const _btnApp  = new Map<Gtk.Widget, FavoriteApp>()   // button → app (for sort & drop)
-let _draggedId: string | null = null
-let _workOrder: string[] = []    // current display order during drag
-let _origOrder: string[] = []    // order before drag started (for cancel restore)
+// Uno por `HomeSection`, o sea uno por monitor: compartido a nivel de módulo, la última rejilla
+// montada se quedaba con el FlowBox y los botones y en las demás el arrastre no se movía.
+interface Arrastre {
+  flow: Gtk.FlowBox
+  botones: Map<Gtk.Widget, FavoriteApp> // button → app (for sort & drop)
+  arrastrado: string | null
+  orden: string[]    // current display order during drag
+  previo: string[]   // order before drag started (for cancel restore)
+}
 
 const seVe = (app: FavoriteApp) => checkExecExists(comandoDeFavorito(app))
 
@@ -53,9 +56,9 @@ function _displayOrder(): string[] {
   return favorites.get().filter(seVe).map(a => a.id)
 }
 
-function _commitOrder() {
+function _commitOrder(orden: string[]) {
   const favMap = new Map(favorites.get().map(f => [f.id, f]))
-  const visible = _workOrder.map(id => favMap.get(id)).filter((f): f is FavoriteApp => !!f)
+  const visible = orden.map(id => favMap.get(id)).filter((f): f is FavoriteApp => !!f)
   const hidden  = favorites.get().filter(f => !seVe(f))
   const next = [...visible, ...hidden]
   setFavorites(next)
@@ -64,7 +67,7 @@ function _commitOrder() {
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-function buildAppFlowBtn(app: FavoriteApp): Gtk.Button {
+function buildAppFlowBtn(app: FavoriteApp, arrastre: Arrastre): Gtk.Button {
   const btn = new Gtk.Button({ cssClasses: ["apps-tile"] })
 
   const gicon = lookupGioIcon(app.id, extractBin(comandoDeFavorito(app)))
@@ -78,11 +81,11 @@ function buildAppFlowBtn(app: FavoriteApp): Gtk.Button {
   const estaSuprimido = activarDobleClic(btn, () => {
     lanzar()
     hidePanel()
-  }, () => !_draggedId)
+  }, () => !arrastre.arrastrado)
 
   btn.connect("clicked", () => {
     if (estaSuprimido()) return
-    if (_draggedId) return  // ignore clicks that are actually drag-starts
+    if (arrastre.arrastrado) return  // ignore clicks that are actually drag-starts
     try {
       const execRaw = comandoDeFavorito(app)
       showAppContext({
@@ -102,9 +105,9 @@ function buildAppFlowBtn(app: FavoriteApp): Gtk.Button {
   // ── Drag source ───────────────────────────────────────────────────────────
   const src = new Gtk.DragSource({ actions: Gdk.DragAction.MOVE })
   src.connect("prepare", () => {
-    _origOrder = _displayOrder()
-    _workOrder = [..._origOrder]
-    _draggedId = app.id
+    arrastre.previo = _displayOrder()
+    arrastre.orden = [...arrastre.previo]
+    arrastre.arrastrado = app.id
     return Gdk.ContentProvider.new_for_value(app.id)
   })
   src.connect("drag-begin", (self: any) => {
@@ -114,11 +117,11 @@ function buildAppFlowBtn(app: FavoriteApp): Gtk.Button {
   })
   src.connect("drag-end", () => {
     btn.set_css_classes(["apps-tile"])
-    if (_draggedId) {
+    if (arrastre.arrastrado) {
       // Drag cancelled — restore original order without saving
-      _workOrder = [..._origOrder]
-      _appsFlow?.invalidate_sort()
-      _draggedId = null
+      arrastre.orden = [...arrastre.previo]
+      arrastre.flow.invalidate_sort()
+      arrastre.arrastrado = null
     }
   })
   btn.add_controller(src)
@@ -127,24 +130,25 @@ function buildAppFlowBtn(app: FavoriteApp): Gtk.Button {
   const dst = new Gtk.DropTarget({ actions: Gdk.DragAction.MOVE })
   dst.set_gtypes([GObject.TYPE_STRING])
   dst.connect("motion", () => {
-    if (_draggedId && _draggedId !== app.id) {
-      const from = _workOrder.indexOf(_draggedId)
-      const to   = _workOrder.indexOf(app.id)
+    const id = arrastre.arrastrado
+    if (id && id !== app.id) {
+      const from = arrastre.orden.indexOf(id)
+      const to   = arrastre.orden.indexOf(app.id)
       if (from !== -1 && to !== -1 && from !== to) {
-        const next = [..._workOrder]
+        const next = [...arrastre.orden]
         next.splice(from, 1)
-        next.splice(to, 0, _draggedId)
-        _workOrder = next
-        _appsFlow?.invalidate_sort()
+        next.splice(to, 0, id)
+        arrastre.orden = next
+        arrastre.flow.invalidate_sort()
       }
     }
     return Gdk.DragAction.MOVE
   })
   dst.connect("drop", () => {
-    _draggedId = null   // cleared before drag-end fires → drag-end won't restore
+    arrastre.arrastrado = null   // cleared before drag-end fires → drag-end won't restore
     // Defer rebuild to next main-loop iteration so GTK4 can finish the DnD
     // protocol before we remove/recreate the FlowBox children.
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => { _commitOrder(); return GLib.SOURCE_REMOVE })
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => { _commitOrder(arrastre.orden); return GLib.SOURCE_REMOVE })
     return true
   })
   btn.add_controller(dst)
@@ -155,7 +159,7 @@ function buildAppFlowBtn(app: FavoriteApp): Gtk.Button {
 export function HomeSection() {
   // ── Apps FlowBox ──────────────────────────────────────────────────────────
   const appsFlow = new Gtk.FlowBox()
-  _appsFlow = appsFlow
+  const arrastre: Arrastre = { flow: appsFlow, botones: new Map(), arrastrado: null, orden: [], previo: [] }
   appsFlow.set_css_classes(["apps-grid"])
   appsFlow.selection_mode = Gtk.SelectionMode.NONE
   appsFlow.homogeneous = true
@@ -173,27 +177,27 @@ export function HomeSection() {
   appsFlow.set_sort_func((c1: any, c2: any) => {
     const b1 = c1.get_first_child() as Gtk.Widget | null
     const b2 = c2.get_first_child() as Gtk.Widget | null
-    const a1 = b1 ? _btnApp.get(b1) : undefined
-    const a2 = b2 ? _btnApp.get(b2) : undefined
+    const a1 = b1 ? arrastre.botones.get(b1) : undefined
+    const a2 = b2 ? arrastre.botones.get(b2) : undefined
     if (!a1 || !a2) return 0
-    const i1 = _workOrder.indexOf(a1.id)
-    const i2 = _workOrder.indexOf(a2.id)
+    const i1 = arrastre.orden.indexOf(a1.id)
+    const i2 = arrastre.orden.indexOf(a2.id)
     return (i1 === -1 ? 999 : i1) - (i2 === -1 ? 999 : i2)
   })
 
   function rebuildApps() {
-    _btnApp.clear()
+    arrastre.botones.clear()
     vaciarFlowBox(appsFlow)
 
-    // Only show apps whose exec resolves; register in _btnApp for sort/drag
+    // Only show apps whose exec resolves; register them for sort/drag
     for (const app of favorites.get()) {
       if (!seVe(app)) continue
-      const btn = buildAppFlowBtn(app)
-      _btnApp.set(btn, app)
+      const btn = buildAppFlowBtn(app, arrastre)
+      arrastre.botones.set(btn, app)
       appsFlow.append(btn)
     }
 
-    _workOrder = _displayOrder()
+    arrastre.orden = _displayOrder()
     appsFlow.invalidate_sort()
   }
 

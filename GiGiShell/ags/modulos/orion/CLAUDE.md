@@ -448,6 +448,14 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     ""` en cada apertura y su `changed` resolvía la consulta vacía, tirando los resultados que
     `reanudarPanel` acababa de reponer (también tras desinstalar). Ahora escribe `searchQuery` sin
     resolver; en una apertura normal ya llega vacía por `preparePanelOpen`.
+  - **Hay un Orion por monitor, así que el estado de un widget no puede ser de módulo** (la última
+    instancia montada se lo queda y en las demás no pasa nada, sin error): el arrastre de favoritos va
+    por `HomeSection` y `SearchBar` guarda todas las entradas y escribe en la de la ventana activa.
+  - **La ficha de una ventana se rehace si cambia lo que pinta** (título, escritorio, maximizada),
+    no solo la dirección: si no, tras «Maximizar» volvía ofreciendo «Maximizar».
+  - **Suprimir da el carácter 127** en `Gdk.keyval_to_unicode`: el «teclear sin foco» lo excluye. Y
+    enfoca con `grab_focus_without_selecting()`: `grab_focus()` selecciona todo y la tecla siguiente
+    se come la primera.
 
   Un `execAsync` nuevo con `sh -c` para abrir una app es el modo de fallo aquí: no da error, solo
   deja de anclar. El interruptor es `anclarVentanasRofi` y lo lee el script, no este lado — dos

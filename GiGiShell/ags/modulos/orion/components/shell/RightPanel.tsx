@@ -363,8 +363,13 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
   function sincronizarApp() {
     const app = rightPanelApp.get()
     // Una ventana se identifica por su dirección, no por la app: dos ventanas de
-    // Firefox son dos fichas distintas.
-    const clave = app ? `${app.appId}\0${app.ventana?.direccion ?? ""}` : null
+    // Firefox son dos fichas distintas. Y lleva lo que la ficha pinta de ella
+    // (título, escritorio, maximizada o no): sin eso, al volver a la misma tras
+    // «Maximizar» seguía ofreciendo «Maximizar» con el título de antes.
+    const v = app?.ventana
+    const clave = app
+      ? [app.appId, v && [v.direccion, v.titulo, v.escritorio, modoPantallaCompleta(v.direccion)]].join("\0")
+      : null
     if (clave !== null && clave === ultimaAppId) return
     ultimaAppId = clave
     rebuild()

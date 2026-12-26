@@ -98,10 +98,15 @@ export function EditorFranjas(alVolver: () => void): Gtk.Widget {
       const nombre = new Gtk.Entry({
         text: f.nombre, cssClasses: ["rice-nombre"], hexpand: true,
       })
+      // Se compara con el último guardado, no con el de cuando se pintó (ver `campoHora`).
+      let aceptado = f.nombre
       const confirmarNombre = () => {
         const t = nombre.get_text().trim()
-        if (t && t !== f.nombre) editarFranja(f.id, { nombre: t })
-        else if (!t) nombre.set_text(f.nombre)
+        if (!t) nombre.set_text(aceptado)
+        else if (t !== aceptado) {
+          editarFranja(f.id, { nombre: t })
+          aceptado = t
+        }
       }
       nombre.connect("activate", confirmarNombre)
       const foco = new Gtk.EventControllerFocus()

@@ -342,8 +342,9 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
           const s = state as unknown as number
           const CTRL = 4, ALT = 8, SUPER = 0x4000000
           if (!(s & CTRL) && !(s & ALT) && !(s & SUPER)) {
+            // Suprimir da 127 (DEL): sin excluirlo metía un carácter invisible en la búsqueda.
             const cp = Gdk.keyval_to_unicode(keyval)
-            if (cp >= 0x20) { focusSearchAndType(String.fromCodePoint(cp)); return true }
+            if (cp >= 0x20 && cp !== 0x7f) { focusSearchAndType(String.fromCodePoint(cp)); return true }
           }
           return false
         }}

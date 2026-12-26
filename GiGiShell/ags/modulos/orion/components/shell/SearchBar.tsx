@@ -1,13 +1,16 @@
 // Campo de búsqueda de Orion. `focusSearchAndType` es el punto de entrada de
 // "empezar a escribir enfoca la búsqueda" (ver el handler de teclado en
-// `Orion.tsx`), de ahí que la referencia al `Gtk.Entry` se guarde a nivel de
-// módulo en vez de pasarse como prop.
+// `Orion.tsx`), de ahí que las referencias al `Gtk.Entry` se guarden a nivel de
+// módulo en vez de pasarse como prop. Hay una por monitor: quien escribe desde
+// fuera usa la de la ventana activa (con la última montada como respaldo).
 
 import { Gtk } from "ags/gtk4"
 import { setQuery, setSearchQuery, searchQuery, orionVisible } from "../../state"
 import { registrarBuscador } from "../../data/rutas"
 
-let _entry: Gtk.Entry | null = null
+const _entradas: Gtk.Entry[] = []
+const entradaActiva = (): Gtk.Entry | undefined =>
+  _entradas.find((e) => (e.get_root() as Gtk.Window | null)?.is_active) ?? _entradas.at(-1)
 let _sinResolver = false
 
 // La búsqueda corre síncrona en el bucle de GTK (escaneo de apps + reconstruir
@@ -16,10 +19,12 @@ let _sinResolver = false
 const DEBOUNCE_MS = 80
 
 export function focusSearchAndType(char: string) {
-  if (!_entry) return
-  _entry.text = _entry.text + char
-  _entry.set_position(-1)
-  _entry.grab_focus()
+  const entry = entradaActiva()
+  if (!entry) return
+  entry.text = entry.text + char
+  entry.set_position(-1)
+  // `grab_focus()` a secas selecciona todo y la tecla siguiente se comería este carácter.
+  entry.grab_focus_without_selecting()
 }
 
 /**
@@ -29,11 +34,12 @@ export function focusSearchAndType(char: string) {
  * mandarlo a la lista reactiva si alguna app puntuara más que el atajo.
  */
 export function mostrarEnBusqueda(texto: string) {
-  if (!_entry) return
+  const entry = entradaActiva()
+  if (!entry) return
   _sinResolver = true
-  _entry.text = texto
+  entry.text = texto
   _sinResolver = false
-  _entry.set_position(-1)
+  entry.set_position(-1)
   setSearchQuery(texto)
 }
 
@@ -42,17 +48,18 @@ export default function SearchBar() {
   entry.set_css_classes(["search-input"])
   entry.placeholder_text = "Buscador inteligente"
   entry.hexpand = true
-  _entry = entry
+  _entradas.push(entry)
   // El explorador de rutas escribe aquí al entrar en una carpeta. Pasa por
   // `changed` como si se hubiera tecleado, debounce incluido.
   registrarBuscador({
-    leer: () => entry.text,
+    leer: () => entradaActiva()?.text ?? "",
     escribir: (texto) => {
-      entry.text = texto
+      const destino = entradaActiva() ?? entry
+      destino.text = texto
       // Sin seleccionar: `grab_focus` lo seleccionaría todo y la siguiente
       // tecla borraría la ruta en vez de seguir escribiéndola.
-      entry.grab_focus_without_selecting()
-      entry.set_position(-1)
+      destino.grab_focus_without_selecting()
+      destino.set_position(-1)
     },
   })
 

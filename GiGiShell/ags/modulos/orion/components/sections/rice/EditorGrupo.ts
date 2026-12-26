@@ -265,10 +265,15 @@ export function EditorGrupo(
     const nombre = new Gtk.Entry({
       text: grupo.nombre, cssClasses: ["rice-nombre", "grande"], hexpand: true,
     })
+    // Se compara con el último guardado, no con el de cuando se pintó (ver `campoHora`).
+    let aceptado = grupo.nombre
     const confirmarNombre = () => {
       const t = nombre.get_text().trim()
-      if (t && t !== grupo.nombre) renombrarGrupo(gid, t)
-      else if (!t) nombre.set_text(grupo.nombre)
+      if (!t) nombre.set_text(aceptado)
+      else if (t !== aceptado) {
+        renombrarGrupo(gid, t)
+        aceptado = t
+      }
     }
     nombre.connect("activate", confirmarNombre)
     const foco = new Gtk.EventControllerFocus()
