@@ -54,6 +54,10 @@ local dwindle = {
   -- inserción el cursor está donde lo dejaste hace un rato y la orientación
   -- sale a suertes. Ver `sin_smart_split` aquí abajo.
   smart_split = true,
+
+  -- El de Hyprland (el lado sigue al cursor). Está declarado para poder
+  -- devolverlo: gigishell/reparto-ventanas.lua lo cambia un instante.
+  force_split = 0,
 }
 
 -- ── OPACIDAD FORZADA DEL MODO AHORRO ───────────────────────────────────────
@@ -332,17 +336,35 @@ hl.config({
 -- gigishell/limite-ventanas.lua; y scripts/anclaje.py por `hyprctl eval`, a través
 -- del global GiGiShell.sin_smart_split de abajo.
 --
--- El apagado es GLOBAL mientras dura la llamada, así que `accion` tiene que ser
--- corta y síncrona: nada de timers ni de esperar a un evento dentro. Los tres
--- consumidores despachan y vuelven.
-local function sin_smart_split(accion)
-  if not dwindle.smart_split then return accion() end
+-- El apagado es GLOBAL mientras dura, así que tiene que ser corto: `accion`
+-- despacha y vuelve. Lo único que lo sostiene entre dos eventos es
+-- reparto-ventanas.lua (de `window.open_early` a `window.open`, con red), y por
+-- eso se cuentan los que lo piden: solo el último en soltar lo enciende.
+local retenciones = 0
+
+--- Apaga smart_split hasta que se llame (una vez) a lo que devuelve.
+local function retener_smart_split()
+  if not dwindle.smart_split then return function() end end
+  retenciones = retenciones + 1
   pcall(hl.config, { dwindle = { smart_split = false } })
+  local suelta = false
+  return function()
+    if suelta then return end
+    suelta = true
+    retenciones = retenciones - 1
+    if retenciones == 0 then
+      pcall(hl.config, { dwindle = { smart_split = dwindle.smart_split } })
+    end
+  end
+end
+
+local function sin_smart_split(accion)
+  local soltar = retener_smart_split()
   -- pcall para que el restaurado ocurra SIEMPRE: dejar smart_split apagado por
   -- un fallo de `accion` sería un cambio de comportamiento permanente y mudo
   -- (el arrastre dejaría de responder al cuadrante) hasta el siguiente reload.
   local ok, err = pcall(accion)
-  pcall(hl.config, { dwindle = { smart_split = dwindle.smart_split } })
+  soltar()
   if not ok then error(err, 0) end
 end
 
@@ -361,4 +383,4 @@ GiGiShell.opacidad_inactivas = opacidad_inactivas
 -- aplicarse, no una copia), y gigishell/reglas.lua usa `regla_opacidad`. hyprland.lua
 -- carga este módulo con util.carga() e ignora el retorno; el valor solo importa para
 -- quien lo pida.
-return { aspecto = aspecto, dwindle = dwindle, sin_smart_split = sin_smart_split, opacidad_ahorro = opacidad_ahorro, opacidad_forzada = opacidad_forzada, regla_opacidad = regla_opacidad }
+return { aspecto = aspecto, dwindle = dwindle, sin_smart_split = sin_smart_split, retener_smart_split = retener_smart_split, opacidad_ahorro = opacidad_ahorro, opacidad_forzada = opacidad_forzada, regla_opacidad = regla_opacidad }

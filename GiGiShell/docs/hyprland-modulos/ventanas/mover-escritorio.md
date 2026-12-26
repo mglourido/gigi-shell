@@ -24,7 +24,8 @@ es un literal copiado que se quede obsoleto).
 - El restaurado va en `pcall` **siempre**: dejarlo apagado por un fallo de `accion` sería un cambio
   permanente y mudo (el arrastre dejaría de responder al cuadrante hasta el siguiente `reload`).
 - El apagado es global mientras dura la llamada: la acción tiene que ser **corta y síncrona** (sin timers ni
-  esperar eventos).
+  esperar eventos). La única excepción es [reparto](reparto.md), que lo sostiene de `window.open_early` a
+  `window.open` con red; por eso `retener_smart_split` cuenta quién lo pide y solo el último lo enciende.
 
 **Lo usan los caminos que mueven ventanas sin un ratón señalando el destino**, y ninguno más (el arrastre sí
 tiene ese ratón: es la razón de que `smart_split` esté puesto):

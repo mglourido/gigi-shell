@@ -128,6 +128,57 @@ T.caso("un preselect sin ventana que lo consuma caduca solo", function()
   T.igual(m.de("layout"), { "preselect right", "preselect none" })
 end)
 
+--- { smart_split, force_split }: lo que dwindle leería al insertar.
+local function dwindle(m)
+  return { m.opciones["dwindle.smart_split"], m.opciones["dwindle.force_split"] }
+end
+
+T.caso("segunda ventana en un escritorio que no se ve: al lado sin preselect, y todo vuelve", function()
+  local m = mundo()
+  ventana(m, 0, 0, 2000, 1000, { ws = 3 })
+  local nueva = nace(m, { ws = 3 })
+  T.igual(m.despachos, {}, "el preselect caería en el escritorio visible")
+  T.igual(dwindle(m), { false, 2 })
+  -- Otro que use el envoltorio mientras tanto no lo enciende antes de hora.
+  GiGiShell.sin_smart_split(function() end)
+  T.igual(dwindle(m), { false, 2 })
+  m.emitir("window.open", nueva)
+  T.igual(dwindle(m), { true, 0 })
+  T.igual(m.despachos, {})
+end)
+
+T.caso("visible en un monitor sin foco cuenta como que no se ve", function()
+  local m = mundo()
+  m.ws(3).visible = true
+  ventana(m, 0, 0, 2000, 1000, { ws = 3 })
+  nace(m, { ws = 3 })
+  T.igual(m.de("layout"), {})
+  T.igual(dwindle(m), { false, 2 })
+end)
+
+T.caso("si window.open no llega, o nace otra antes, smart_split vuelve igual", function()
+  local m = mundo()
+  ventana(m, 0, 0, 2000, 1000, { ws = 3 })
+  nace(m, { ws = 3 })
+  m.vencer()
+  T.igual(dwindle(m), { true, 0 })
+
+  nace(m, { ws = 4 })
+  ventana(m, 0, 0, 2000, 1000, { ws = 5 })
+  nace(m, { ws = 5 })
+  nace(m, { ws = 6 })          -- primera de su escritorio: suelta lo pendiente
+  T.igual(dwindle(m), { true, 0 })
+  m.vencer()
+  T.igual(dwindle(m), { true, 0 })
+
+  nace(m, { ws = 5 })
+  ventana(m, 0, 0, 2000, 1000)
+  local visible = nace(m)      -- en el visible no se arrastra el apagado
+  T.igual(dwindle(m), { true, 0 })
+  T.igual(m.de("layout"), { "preselect right" })
+  m.emitir("window.open", visible)
+end)
+
 T.caso("nunca arrastra la vista a un escritorio oculto, y se puede apagar", function()
   local m = mundo()
   ventana(m, 0, 0, 200, 200, { ws = 3 })

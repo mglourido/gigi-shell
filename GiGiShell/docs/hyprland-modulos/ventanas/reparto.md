@@ -27,19 +27,19 @@ terminales salen a **504x547** cada una.
   Por el camino de los mínimos no puede salir (la peor mitad de una ventana a pantalla completa da la talla
   y el módulo se apartaba), y el eje lo decidía el cuadrante del cursor: dos franjas horizontales, la peor
   forma en un panel apaisado y distinta en cada arranque. El eje se fija; el lado (derecha) es convención
-  para que la ventana existente no se mueva. Va **antes** de `repartoVentanas` y no exige `ws.visible` (no
-  enfoca a nadie). Se apaga con `segundaVentanaAlLado: false`.
+  para que la ventana existente no se mueva. Va **antes** de `repartoVentanas` y vale también en un escritorio que
+  no se ve (abajo). Se apaga con `segundaVentanaAlLado: false`.
 - **Es prevención, no una rejilla**: mientras el sitio natural dé un tamaño razonable no interviene. El
   listón se mide sobre la **peor mitad posible** del objetivo natural (partirlo por su lado corto), porque
   la real depende del cursor y no se puede consultar desde el config. Dos de 1014x1098 → peor mitad
   507x1098, cabe; cuatro de 1014x547 → 1014x273 < 320 → interviene.
-- **En un escritorio que no se ve no se hace nada**: enfocar en un escritorio oculto arrastra la vista a él,
-  y corregir solo el eje allí sale peor (ocho terminales dieron 123x133 frente a las tiras de 252x1098 de
+- **En un escritorio que no se ve, a partir de la tercera no se hace nada**: enfocar en un escritorio oculto arrastra
+  la vista a él, y corregir solo el eje allí sale peor (ocho terminales dieron 123x133 frente a las tiras de 252x1098 de
   dwindle a secas).
-- **Límites**: no redistribuye lo ya abierto. Si la ventana acaba flotando por una regla (aún no aplicadas
-  en `open_early`) la intervención se deshace en `window.open` (`preselect none` + devolver el foco), y una
-  red de 2 s cubre que `window.open` no llegue: **un `preselect` sin consumir se lo come la siguiente
-  ventana que abras**. Con el escritorio lleno interviene igual (partir la mayor por su lado largo es lo
+- **Límites**: no redistribuye lo ya abierto. Las reglas estáticas (escritorio, flotar) ya están aplicadas en
+  `open_early`, así que `ventana.workspace` es el definitivo. Si aun así la ventana no consume la intervención
+  (agrupada), se deshace en `window.open` (`preselect none` + devolver el foco), y una red de 2 s cubre que
+  `window.open` no llegue: **un `preselect` sin consumir se lo come la siguiente ventana que abras**. Con el escritorio lleno interviene igual (partir la mayor por su lado largo es lo
   menos malo); quien decide que ya no cabe nadie es [`limite-ventanas.lua`](limite.md), que corre después.
 
 ## Al soltar una ventana arrastrada
@@ -72,5 +72,7 @@ En `preferences.json`, sin UI, leídos con `util.prefs()` (una vez por ejecució
 (ídem), `anchoMinimoVentana` / `altoMinimoVentana` (ausentes = 480x320; los dos a 0 lo desactivan).
 
 **`hl.dsp.layout(...)` actúa sobre el escritorio activo del monitor con foco, no sobre el de la ventana que se abre,** y
-no da error: en un escritorio oculto (lanzamiento anclado a otro) o en un monitor sin foco la segunda ventana no sale
-al lado.
+no da error. Para la segunda ventana de un escritorio oculto (lanzamiento anclado a otro) o de un monitor sin foco, en
+vez de `preselect` se apaga `smart_split` y se pone `force_split = 2` de `open_early` a `window.open` (con la red de
+2 s): dwindle saca el eje de la forma de la única ventana. El apagado es global, así que comparte contador con
+[sin_smart_split](mover-escritorio.md) (`retener_smart_split`): quien lo use entre medias no lo enciende antes de hora.

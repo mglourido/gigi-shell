@@ -23,7 +23,8 @@
 -- ── CÓMO SE INTERVIENE ──────────────────────────────────────────────────────
 --
 -- Dos palancas, las dos en `window.open_early` (que llega ANTES de colocar la
--- ventana; `window.open` ya sería tarde: ahí solo queda cirugía sobre el árbol):
+-- ventana, con su escritorio ya decidido por las reglas; `window.open` ya sería
+-- tarde: ahí solo queda cirugía sobre el árbol):
 --
 --   1. QUÉ SE PARTE — la ventana en mosaico MÁS CERCANA AL RATÓN de entre las
 --      que todavía dan una mitad decente, y se enfoca: dwindle toma como
@@ -91,10 +92,17 @@
 -- ventana que ya tenías no se te mueva de sitio. A partir de la tercera vuelve a
 -- mandar todo lo de arriba (mínimos, cercanía al ratón, smart_split).
 --
+-- EN UN ESCRITORIO QUE NO SE VE (otro escritorio, o el de un monitor sin foco)
+-- `preselect` no vale: `hl.dsp.layout` actúa sobre el escritorio activo del
+-- monitor con foco y el override es de cada escritorio, así que iba a parar al
+-- que estás mirando. Ahí se apaga smart_split y se fuerza el lado (force_split)
+-- solo mientras esa ventana se coloca, de `window.open_early` a `window.open`:
+-- dwindle saca el eje de la forma de la única ventana y la nueva nace al lado.
+--
 -- ── LÍMITES CONOCIDOS ───────────────────────────────────────────────────────
 --
---   · En un escritorio que NO se está viendo no se hace NADA, y eso incluye el
---     eje. Redirigir el corte exige enfocar, y enfocar una ventana de un
+--   · En un escritorio que NO se está viendo, a partir de la tercera ventana no
+--     se hace NADA, y eso incluye el eje. Redirigir el corte exige enfocar, y enfocar una ventana de un
 --     escritorio oculto ARRASTRA LA VISTA a ese escritorio (medido: la sesión
 --     saltó al ws15 durante las pruebas); cambiar dónde nace una ventana no
 --     justifica moverte de escritorio. Y corregir SOLO el eje allí, que sí se
@@ -106,9 +114,9 @@
 --     escritorio (Orion, rofi); al llegar tú, lo colocas como quieras.
 --   · Esto NO redistribuye lo que ya está abierto. Es el cálculo de la ventana
 --     nueva; lo demás lo dejas tú como lo tengas.
---   · Si la ventana acaba flotando por una regla (las reglas aún no están
---     aplicadas en `open_early`), la intervención se deshace sola en
---     `window.open`: `preselect none` + devolver el foco.
+--   · Si la ventana no llega a consumir la intervención (acaba flotando o
+--     agrupada), se deshace en `window.open`: `preselect none` + devolver el
+--     foco, o smart_split y force_split a su valor.
 --   · Con el escritorio ya lleno interviene igual, aunque no pueda arreglarlo:
 --     partir la mayor por su lado largo es de todas formas la menos mala de las
 --     opciones. Quien decide que "ya no cabe nadie más" es
@@ -127,6 +135,16 @@
 --     ejecución del config: cambiarlos pide un `hyprctl reload`.
 local util = require("gigishell.util")
 
+-- smart_split y force_split son de gigishell/ventanas.lua, que los presta. Sin
+-- él, en un escritorio que no se ve sencillamente no se interviene.
+local retener_smart_split, force_split
+do
+  local ok, ventanas = pcall(require, "gigishell.ventanas")
+  if ok and type(ventanas) == "table" and type(ventanas.retener_smart_split) == "function" then
+    retener_smart_split, force_split = ventanas.retener_smart_split, ventanas.dwindle.force_split
+  end
+end
+
 local ANCHO_MIN_DEFECTO = 480
 local ALTO_MIN_DEFECTO  = 320
 local ESPERA_LIMPIEZA   = 2000   -- ms; red por si `window.open` no llega nunca
@@ -136,9 +154,14 @@ local TOLERANCIA_DROP   = 16     -- px; por debajo de esto "no se ha movido" (ve
 -- Intervención en curso, a la espera de su `window.open`. Solo puede haber una:
 -- `preselect` es estado global del compositor, así que una segunda ventana que
 -- se abra antes de que la primera se mapee ya le ha pisado el eje de todas
--- formas. Se descarta la vieja sin restaurar nada: su foco lo estamos
--- reescribiendo justo ahora.
+-- formas. Se descarta la vieja sin restaurar su foco, que lo estamos
+-- reescribiendo justo ahora; smart_split sí se devuelve (`soltar`).
 local pendiente = nil
+
+local function descartar()
+  if pendiente and pendiente.soltar then pendiente.soltar() end
+  pendiente = nil
+end
 
 --- Ventanas en mosaico de un escritorio (ni flotantes ni ocultas), excluyendo
 --- una address. Mismo recuento que gigishell/limite-ventanas.lua y que
@@ -206,6 +229,7 @@ end
 --- el foco si la ventana nueva no se lo llevó. Un `preselect` sin consumir NO es
 --- inocuo: se lo comería la SIGUIENTE ventana que abrieras (ver keybinds.lua).
 local function cerrar(p)
+  if p.soltar then return p.soltar() end
   pcall(function()
     hl.dispatch(hl.dsp.layout("preselect none"))
     if not p.enfocada or not p.previo then return end
@@ -219,10 +243,35 @@ local function cerrar(p)
   end)
 end
 
+--- Deja `p` a la espera de su `window.open`, con red por si la ventana no llega a
+--- mapearse: lo que quede puesto lo heredaría la siguiente.
+local function esperar(p)
+  pendiente = p
+  hl.timer(function()
+    if pendiente == p then
+      pendiente = nil
+      cerrar(p)
+    end
+  end, { timeout = ESPERA_LIMPIEZA, type = "oneshot" })
+end
+
+--- Lo que hace de `preselect right` donde `preselect` no llega (ver la cabecera).
+--- Devuelve cómo deshacerlo.
+local function al_lado_sin_preselect()
+  local soltar_smart = retener_smart_split()
+  pcall(hl.config, { dwindle = { force_split = 2 } })
+  return function()
+    pcall(hl.config, { dwindle = { force_split = force_split } })
+    soltar_smart()
+  end
+end
+
 hl.on("window.open_early", function(ventana)
-  -- `open_early` llega ANTES de colocar la ventana y ANTES de aplicar reglas:
-  -- es el único momento en el que aún se puede elegir el sitio sin cirugía.
+  -- `open_early` llega ANTES de colocar la ventana: es el único momento en el que
+  -- aún se puede elegir el sitio sin cirugía.
   local ok, err = pcall(function()
+    -- Lo apagado para una ventana no puede alcanzar a esta.
+    if pendiente and pendiente.soltar then descartar() end
     if not ventana or ventana.floating then return end
 
     local ws = ventana.workspace
@@ -238,20 +287,17 @@ hl.on("window.open_early", function(ventana)
     -- prevención de ventanas estrujadas no tiene por qué devolverte las dos
     -- franjas horizontales.
     if #lista == 1 and util.prefs().segundaVentanaAlLado ~= false then
-      if pendiente then pendiente = nil end   -- ver la nota de la variable
-      -- Sin palanca 1: solo hay un objetivo posible, así que no hay nada que
-      -- enfocar (ni por tanto el problema de arrastrar la vista a un escritorio
-      -- oculto: esta rama sí vale con `ws.visible` falso) y `cerrar()` se
-      -- limitará a soltar el override.
-      hl.dispatch(hl.dsp.layout("preselect right"))
-      local p = { addr = ventana.address, enfocada = false }
-      pendiente = p
-      hl.timer(function()
-        if pendiente == p then
-          pendiente = nil
-          cerrar(p)
-        end
-      end, { timeout = ESPERA_LIMPIEZA, type = "oneshot" })
+      descartar()
+      local activo = hl.get_active_workspace()
+      -- Sin palanca 1: solo hay un objetivo posible, así que no hay que enfocar
+      -- nada (ni arrastrar la vista). `preselect` solo llega al escritorio activo
+      -- del monitor con foco.
+      if not activo or activo.id == ws.id then
+        hl.dispatch(hl.dsp.layout("preselect right"))
+        esperar({ addr = ventana.address, enfocada = false })
+      elseif retener_smart_split then
+        esperar({ addr = ventana.address, soltar = al_lado_sin_preselect() })
+      end
       return
     end
 
@@ -313,7 +359,7 @@ hl.on("window.open_early", function(ventana)
       end
     end
 
-    if pendiente then pendiente = nil end   -- ver la nota de la variable
+    descartar()
 
     -- Palanca 1: redirigir el corte. Innecesario si el objetivo natural YA es
     -- la mayor: ahí solo hace falta arreglar el eje.
@@ -330,17 +376,7 @@ hl.on("window.open_early", function(ventana)
     local objetivo = enfocada and mejor or (natural or mejor)
     hl.dispatch(hl.dsp.layout("preselect " .. direccion(objetivo, cur)))
 
-    local p = { addr = ventana.address, objetivo = mejor.address, previo = previo, enfocada = enfocada }
-    pendiente = p
-
-    -- Red: si la ventana no llega a mapearse, `window.open` no se dispara y el
-    -- `preselect` se quedaría puesto para la siguiente.
-    hl.timer(function()
-      if pendiente == p then
-        pendiente = nil
-        cerrar(p)
-      end
-    end, { timeout = ESPERA_LIMPIEZA, type = "oneshot" })
+    esperar({ addr = ventana.address, objetivo = mejor.address, previo = previo, enfocada = enfocada })
   end)
   if not ok then
     util.notificar("reparto-ventanas: " .. tostring(err):sub(1, 200))
