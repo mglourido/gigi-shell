@@ -143,6 +143,7 @@
     ] },
     { "id": "escritorio", "nombre": "Escritorio", "avisos": [
       {"id": "desinstalar.ok", "nombre": "App desinstalada", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
+      {"id": "notificaciones.reglas-sin-guardar", "nombre": "Reglas de notificaciones sin guardar (fichero con errores)", "origen": "modulos/notificaciones/rules/ficheroEditable.ts", "efectos": {"clearOnBoot": true}},
       {"id": "desinstalar.fallo", "nombre": "No se pudo desinstalar la app", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true}},
       {"id": "desinstalar.steam", "nombre": "Desinstalación pendiente de confirmar en Steam", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true}},
       {"id": "desinstalar.no-soportado", "nombre": "No se sabe cómo desinstalar esa app", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true}},

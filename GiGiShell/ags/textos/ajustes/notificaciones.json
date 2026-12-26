@@ -220,6 +220,16 @@
     "bateria": "Batería (limpiar al reiniciar)",
     "whatsapp": "WhatsApp (expira en 2 días)"
   },
+  "ficheroRoto": {
+    "sinGuardar": {
+      "titulo": "Cambio sin guardar",
+      "cuerpo": "{{fichero}} tiene errores y no se ha tocado. Arréglalo y repite el cambio."
+    },
+    "releido": {
+      "titulo": "Fichero releído",
+      "cuerpo": "{{fichero}} ya está bien y se ha vuelto a leer. Repite el cambio."
+    }
+  },
   "conflicto": {
     "pid": "PID {{pid}}",
     "daemonDesconocido": "<daemon>",

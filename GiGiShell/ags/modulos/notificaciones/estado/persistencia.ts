@@ -6,6 +6,7 @@
 // usaban `rulesStore.ts` e `historyStore.ts`.
 import {
   cargarJson as cargarJsonBase,
+  cargarJsonCrudo as cargarJsonCrudoBase,
   crearGuardadoJsonProgramado as crearGuardadoBase,
   saveJsonAsync as saveJsonAsyncBase,
 } from "../../../servicios/almacenamiento/json.ts"
@@ -19,6 +20,11 @@ export function cargarJson<T>(path: string, fallback: T, label: string): T {
   if (mismaForma(leido, fallback)) return leido as T
   console.error(`[notif ${label}] forma inesperada en ${path}; se usa el valor por defecto`)
   return fallback
+}
+
+/** El JSON tal cual está, sin valor por defecto: `null` si no existe o no se puede leer. */
+export function cargarJsonCrudo(path: string, label: string): unknown | null {
+  return cargarJsonCrudoBase(path, `notif ${label}`)
 }
 
 export function saveJsonAsync(

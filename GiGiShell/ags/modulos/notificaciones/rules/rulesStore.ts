@@ -7,8 +7,9 @@ import type { NotifRule } from "./types.ts"
 import { BUILTIN_RULES } from "./defaults.ts"
 import { compileRules, type RuleIndex } from "./engine.ts"
 import { archivoSistema, reglasSistema } from "./sistemaStore.ts"
-import { cargarJson, crearGuardadoJsonProgramado } from "../estado/persistencia.ts"
+import { crearGuardadoJsonProgramado } from "../estado/persistencia.ts"
 import { sanearOverrides, sanearReglasUsuario } from "../estado/saneado.ts"
+import { ficheroEditable } from "./ficheroEditable.ts"
 
 const RULES_PATH = `${GLib.get_user_config_dir()}/gigishell/notif-rules.json`
 
@@ -30,22 +31,25 @@ function composeRules(file: RulesFile): NotifRule[] {
   return [...builtins, ...reglasSistema(), ...file.userRules]
 }
 
-const archivoCargado = cargarJson<Partial<RulesFile>>(RULES_PATH, {}, "rules")
-const descartesReglas: string[] = []
-const initialFile: RulesFile = {
-  // Saneado al cargar: una regla editada a mano sin `match` hacía reventar `compileRules` al
-  // importar el módulo, y con él el arranque del shell; un efecto con otro tipo llegaba al motor
-  // (perdiendo la notificación entera) o al `text=` de un `Gtk.Entry`. Ver `estado/saneado.ts`.
-  userRules: sanearReglasUsuario(archivoCargado.userRules, descartesReglas) as unknown as NotifRule[],
-  builtinOverrides: sanearOverrides(archivoCargado.builtinOverrides, descartesReglas) as Record<string, Partial<NotifRule>>,
-}
-// Se avisa y NO se reescribe el fichero al cargar: lo descartado sigue en disco hasta el siguiente
-// guardado, de cualquier regla. Hasta entonces se puede arreglar a mano.
-for (const d of descartesReglas) console.warn(`[notif rules] ${RULES_PATH}: ${d}`)
+// Saneado al cargar: una regla editada a mano sin `match` hacía reventar `compileRules` al
+// importar el módulo, y con él el arranque del shell; un efecto con otro tipo llegaba al motor
+// (perdiendo la notificación entera) o al `text=` de un `Gtk.Entry`. Ver `estado/saneado.ts`.
+const fichero = ficheroEditable<RulesFile>({
+  ruta: RULES_PATH,
+  etiqueta: "rules",
+  sanear: (leido, descartes) => ({
+    userRules: sanearReglasUsuario(leido.userRules, descartes) as unknown as NotifRule[],
+    builtinOverrides: sanearOverrides(leido.builtinOverrides, descartes) as Record<string, Partial<NotifRule>>,
+  }),
+  recargar: (datos) => aplicar(datos),
+})
+
+/** `false` (con aviso) si `notif-rules.json` tiene errores puestos a mano: no se escribe nada. */
+export const reglasGuardables = (): boolean => fichero.puedeGuardar()
 
 // Reactive: the full rule list and the compiled index.
-export const [rulesFile, setRulesFile] = createState<RulesFile>(initialFile)
-export const [ruleIndex, setRuleIndex] = createState<RuleIndex>(compileRules(composeRules(initialFile)))
+export const [rulesFile, setRulesFile] = createState<RulesFile>(fichero.inicial)
+export const [ruleIndex, setRuleIndex] = createState<RuleIndex>(compileRules(composeRules(fichero.inicial)))
 
 const programarGuardado = crearGuardadoJsonProgramado(
   RULES_PATH,
@@ -54,9 +58,13 @@ const programarGuardado = crearGuardadoJsonProgramado(
   () => rulesFile.get(),
 )
 
-function recompile(file: RulesFile): void {
+function aplicar(file: RulesFile): void {
   setRulesFile(file)
   setRuleIndex(compileRules(composeRules(file)))
+}
+
+function recompile(file: RulesFile): void {
+  aplicar(file)
   programarGuardado()
 }
 
@@ -80,6 +88,7 @@ export function upsertUserRule(entrada: NotifRule): void {
   const [rule] = sanearReglasUsuario([entrada], descartes) as unknown as NotifRule[]
   avisarDescartes(descartes)
   if (!rule) return // sin `match` válido no hay regla que guardar (ya está en el log)
+  if (!reglasGuardables()) return
   const f = rulesFile.get()
   const idx = f.userRules.findIndex(r => r.id === rule.id)
   const userRules = idx >= 0
@@ -89,6 +98,7 @@ export function upsertUserRule(entrada: NotifRule): void {
 }
 
 export function removeUserRule(id: string): void {
+  if (!reglasGuardables()) return
   const f = rulesFile.get()
   recompile({ ...f, userRules: f.userRules.filter(r => r.id !== id) })
 }
@@ -97,6 +107,7 @@ export function setBuiltinOverride(id: string, entrada: Partial<NotifRule>): voi
   const descartes: string[] = []
   const patch = sanearOverrides({ [id]: entrada }, descartes)[id] as Partial<NotifRule>
   avisarDescartes(descartes)
+  if (!reglasGuardables()) return
   const f = rulesFile.get()
   // Se funde con lo ya guardado: el interruptor de la lista solo manda `enabled`, y sustituir la
   // entrada entera borraba el color, los efectos y demás ajustes de esa predefinida.
@@ -104,6 +115,7 @@ export function setBuiltinOverride(id: string, entrada: Partial<NotifRule>): voi
 }
 
 export function clearBuiltinOverride(id: string): void {
+  if (!reglasGuardables()) return
   const f = rulesFile.get()
   const { [id]: _, ...rest } = f.builtinOverrides
   recompile({ ...f, builtinOverrides: rest })

@@ -15,7 +15,7 @@ const entorno = instalarDobles({
     "wifi.vuelta": { muteAudio: true },
     "red.vuelta": { dontShow: true },
     "disco.lleno": null,
-    "mio.propio": { color: 4, noHistory: true },
+    "mio.propio": { noHistory: true },
   } },
 }, { "../../../config/avisos-sistema.json": { json: catalogo } })
 console.warn = () => {}

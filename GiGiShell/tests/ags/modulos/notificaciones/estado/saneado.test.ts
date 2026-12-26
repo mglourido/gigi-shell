@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  mismaForma, sanearHistorial, sanearMapaObjetos, sanearNotificaciones,
+  mismaForma, perderiaAlgo, sanearHistorial, sanearMapaObjetos, sanearNotificaciones,
 } from "../../../../../ags/modulos/notificaciones/estado/saneado.ts"
 
 test("un JSON válido con otra forma cuenta como ilegible", () => {
@@ -29,4 +29,21 @@ test("los ajustes por app y «Detectadas» descartan lo que no tiene forma", () 
   const [e, ...resto] = sanearHistorial([{ app: "x" }, null, { dedupKey: "k", count: -3, lastSeen: "?" }], 900) as any[]
   assert.equal(resto.length, 0)
   assert.deepEqual([e.count, e.firstSeen, e.lastSeen, e.summary], [1, 900, 900, ""])
+})
+
+test("perderiaAlgo: solo cuenta lo escrito que el guardado tiraría o cambiaría", () => {
+  // Lo vacío se puede omitir: el saneado lo hace con ficheros correctos.
+  for (const [leido, limpio] of [
+    [{ a: false, b: [], c: {}, d: "", e: null }, {}],
+    [{ a: 1 }, { a: 1, anadido: true }],
+    [[{ x: "y" }], [{ x: "y", id: "z" }]],
+  ]) assert.equal(perderiaAlgo(leido, limpio), false, JSON.stringify(leido))
+  for (const [leido, limpio] of [
+    [{ a: 1 }, {}],
+    [{ a: "1" }, { a: 1 }],
+    [{ a: true }, { a: false }],
+    [[1, null], [1]],
+    [{ a: { b: "x" } }, { a: "x" }],
+    [["a", "a"], ["a"]],
+  ]) assert.equal(perderiaAlgo(leido, limpio), true, JSON.stringify(leido))
 })

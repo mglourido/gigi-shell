@@ -38,8 +38,9 @@ import { createState } from "ags"
 import GLib from "gi://GLib"
 import type { EffectSpec, NotifRule } from "./types.ts"
 import { aliasDelCatalogo, CATALOGO_SISTEMA, eventoSistema } from "./catalogoSistema.ts"
-import { cargarJson, crearGuardadoJsonProgramado } from "../estado/persistencia.ts"
+import { crearGuardadoJsonProgramado } from "../estado/persistencia.ts"
 import { sanearEfectos, sanearMapaObjetos } from "../estado/saneado.ts"
+import { ficheroEditable } from "./ficheroEditable.ts"
 
 const SISTEMA_PATH = `${GLib.get_user_config_dir()}/gigishell/notif-sistema.json`
 
@@ -56,18 +57,22 @@ export interface ArchivoSistema {
 
 const VERSION_ACTUAL = 1
 
-const cargado = cargarJson<Partial<ArchivoSistema>>(SISTEMA_PATH, {}, "sistema")
-const inicial: ArchivoSistema = {
-  version: typeof cargado.version === "number" ? cargado.version : VERSION_ACTUAL,
-  // Un valor que no sea objeto (`"kernel.oom": null`) reventaba el plegado de efectos; uno con
-  // efectos de otro tipo llegaba al motor y al editor. Cada aviso pasa por `sanearEfectos`.
-  eventos: Object.fromEntries(Object.entries(sanearMapaObjetos(cargado.eventos)).map(([id, efectos]) => {
-    const descartes: string[] = []
-    const limpios = sanearEfectos(efectos, descartes)
-    for (const d of descartes) console.warn(`[notif sistema] ${SISTEMA_PATH}, aviso «${id}»: ${d}`)
-    return [id, limpios]
-  })) as Record<string, EffectSpec>,
-}
+const fichero = ficheroEditable<ArchivoSistema>({
+  ruta: SISTEMA_PATH,
+  etiqueta: "sistema",
+  sanear: (leido, descartes) => ({
+    version: typeof leido.version === "number" ? leido.version : VERSION_ACTUAL,
+    // Un valor que no sea objeto (`"kernel.oom": null`) reventaba el plegado de efectos; uno con
+    // efectos de otro tipo llegaba al motor y al editor. Cada aviso pasa por `sanearEfectos`.
+    eventos: Object.fromEntries(Object.entries(sanearMapaObjetos(leido.eventos)).map(([id, efectos]) => {
+      const rotos: string[] = []
+      const limpios = sanearEfectos(efectos, rotos)
+      for (const d of rotos) descartes.push(`aviso «${id}»: ${d}`)
+      return [id, limpios]
+    })) as Record<string, EffectSpec>,
+  }),
+  recargar: (datos) => { aplicar(datos) },
+})
 
 /** Mueve la configuración guardada con un id antiguo (`antes` del catálogo) a su id vigente.
  *  Sin esto, renombrar un aviso tiraba en silencio lo que el usuario hubiera ajustado en él.
@@ -83,10 +88,11 @@ function migrarAlias(eventos: Record<string, EffectSpec>): Record<string, Effect
   return migrados
 }
 
-const eventosMigrados = migrarAlias(inicial.eventos)
-if (eventosMigrados) inicial.eventos = eventosMigrados
+const eventosMigrados = migrarAlias(fichero.inicial.eventos)
 
-export const [archivoSistema, setArchivoSistema] = createState<ArchivoSistema>(inicial)
+export const [archivoSistema, setArchivoSistema] = createState<ArchivoSistema>(
+  eventosMigrados ? { ...fichero.inicial, eventos: eventosMigrados } : fichero.inicial,
+)
 
 const programarGuardado = crearGuardadoJsonProgramado(
   SISTEMA_PATH,
@@ -94,8 +100,16 @@ const programarGuardado = crearGuardadoJsonProgramado(
   800,
   () => archivoSistema.get(),
 )
-// Se persiste la migración una sola vez; las siguientes cargas ya leen los ids vigentes.
-if (eventosMigrados) programarGuardado()
+// Se persiste la migración una sola vez; las siguientes cargas ya leen los ids vigentes. Con el
+// fichero roto se queda en memoria.
+if (eventosMigrados && !fichero.roto) programarGuardado()
+
+/** Sustituye lo de memoria por lo releído del fichero, migrando sus ids como al cargar. */
+function aplicar(datos: ArchivoSistema): void {
+  const migrados = migrarAlias(datos.eventos)
+  setArchivoSistema(migrados ? { ...datos, eventos: migrados } : datos)
+  if (migrados) programarGuardado()
+}
 
 /** Efectos finales de un aviso: los del usuario si los hay, y si no los del catálogo. */
 export function efectosEvento(id: string, archivo = archivoSistema.get()): EffectSpec {
@@ -165,8 +179,9 @@ export function fijarEfectosEvento(id: string, efectos: EffectSpec): void {
   const saneados = sanearEfectos(efectos, descartes) as EffectSpec
   for (const d of descartes) console.warn(`[notif sistema] al guardar «${id}»: ${d}`)
   const limpios = normalizar(saneados)
+  if (!fichero.puedeGuardar()) return
   if (JSON.stringify(limpios) === JSON.stringify(normalizar(eventoSistema(id)?.efectos ?? {}))) {
-    restaurarEvento(id)
+    quitarEntrada(id)
     return
   }
   const a = archivoSistema.get()
@@ -175,6 +190,10 @@ export function fijarEfectosEvento(id: string, efectos: EffectSpec): void {
 
 /** Devuelve el aviso a los valores de fábrica (borra su entrada del fichero). */
 export function restaurarEvento(id: string): void {
+  if (fichero.puedeGuardar()) quitarEntrada(id)
+}
+
+function quitarEntrada(id: string): void {
   const a = archivoSistema.get()
   if (!Object.prototype.hasOwnProperty.call(a.eventos, id)) return
   const { [id]: _, ...resto } = a.eventos

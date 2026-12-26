@@ -32,6 +32,14 @@ test("la carga descarta las reglas rotas y conserva las demás", () => {
   assert.equal(evaluar("editor").meta.muteAudio, true)
   // Cargar no reescribe el fichero del usuario.
   assert.equal(entorno.guardados["notif-rules.json"], undefined)
+  // Con errores tampoco se guarda encima (ver `ficheroRoto.test.ts`): los tests de abajo
+  // parten del fichero ya arreglado a mano, que el primer cambio relee.
+  entorno.disco["notif-rules.json"] = {
+    userRules: [guardado().userRules[0], { ...guardado().userRules[3], effects: { dontShow: true } }],
+    builtinOverrides: guardado().builtinOverrides,
+  }
+  almacen.clearBuiltinOverride("builtin.whatsapp")
+  assert.equal(entorno.guardados["notif-rules.json"], undefined)
 })
 
 test("un override se funde sobre la predefinida sin perder lo de fábrica", () => {

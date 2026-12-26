@@ -9,7 +9,12 @@ export interface Entorno {
   disco: Record<string, unknown>
   /** Cuántas veces se ha guardado cada fichero. */
   guardados: Record<string, number>
+  /** Órdenes lanzadas con `execAsync`. */
+  ordenes: string[][]
 }
+
+/** Como contenido de un fichero del disco: está, pero no es JSON. */
+export const ILEGIBLE = "{a medias"
 
 const DOBLE_AGS = `
 export function createState(valor) {
@@ -37,8 +42,12 @@ const DOBLE_JSON = `
 const nombre = (ruta) => ruta.split("/").pop()
 const copia = (v) => JSON.parse(JSON.stringify(v))
 export function cargarJson(ruta, porDefecto) {
+  return cargarJsonCrudo(ruta) ?? porDefecto
+}
+export function cargarJsonCrudo(ruta) {
   const e = globalThis.__entorno
-  return nombre(ruta) in e.disco ? copia(e.disco[nombre(ruta)]) : porDefecto
+  const n = nombre(ruta)
+  return n in e.disco && e.disco[n] !== "{a medias" ? copia(e.disco[n]) : null
 }
 export function saveJsonAsync() {}
 export function crearGuardadoJsonProgramado(ruta, etiqueta, demora, obtener) {
@@ -54,11 +63,12 @@ export function instalarDobles(
   disco: Record<string, unknown> = {},
   extra: Record<string, string | { json: unknown }> = {},
 ): Entorno {
-  const entorno: Entorno = { disco, guardados: {} }
+  const entorno: Entorno = { disco, guardados: {}, ordenes: [] }
   ;(globalThis as any).__entorno = entorno
   const dobles: Record<string, string | { json: unknown }> = {
     "ags": DOBLE_AGS,
     "gi://GLib": DOBLE_GLIB,
+    "ags/process": "export const execAsync = async (orden) => { globalThis.__entorno.ordenes.push(orden) }",
     "../../../servicios/almacenamiento/json.ts": DOBLE_JSON,
     ...extra,
   }
