@@ -16,6 +16,10 @@
 
 **→ Full feature list: [`GiGiShell/docs/caracteristicas.md`](../GiGiShell/docs/caracteristicas.md)**
 
+## 📦 Battery test
+
+The 6 W figure is based on battery usage tests I ran myself while simulating the activities I normally do for university work – browsing, coding, video calls and light media playback – and is meant to illustrate the typical power draw of the complete stack.
+
 Personal dotfiles for a full Arch Linux desktop, managed as a **bare git repo**
 (`~/.local/share/gigishell/repo.git`, plus a `gigishell` alias for developers) whose work-tree is `$HOME`: every versioned file lives at its
 real, final path in the home directory. No stow, no copying. It is deliberately **not** called
