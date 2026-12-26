@@ -829,6 +829,16 @@ function load() {
 }
 
 // ── Persistencia ──────────────────────────────────────────────────────────────
+/** Lo que hay ahora en disco: hay claves que se ponen a mano y que aquí no se gestionan
+ *  (`maxVentanasEscritorio`, `repartoVentanas`…). Ausente o ilegible → nada que conservar. */
+function enDisco(): Record<string, unknown> {
+  try {
+    const [ok, content] = GLib.file_get_contents(PREFS_PATH)
+    const leido = ok ? JSON.parse(new TextDecoder().decode(content)) : null
+    return leido && typeof leido === "object" && !Array.isArray(leido) ? leido : {}
+  } catch (_) { return {} }
+}
+
 function save() {
   try {
     const dir = GLib.path_get_dirname(PREFS_PATH)
@@ -915,7 +925,7 @@ function save() {
       medirEsperaArranque: medirEsperaArranque.get(),
       accionesEnergiaOcultas: accionesEnergiaOcultas.get(),
     }
-    GLib.file_set_contents(PREFS_PATH, JSON.stringify(config, null, 2))
+    GLib.file_set_contents(PREFS_PATH, JSON.stringify({ ...enDisco(), ...config }, null, 2))
   } catch (e) { /* no-op: un fallo de escritura no debe romper la UI */ }
 }
 

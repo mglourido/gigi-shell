@@ -228,3 +228,23 @@ test("el margen bajo la barra desaparece cuando la barra reserva su hueco", asyn
   m.setBarAutoHideEnabled(false)
   assert.equal(margen.get(), 6)
 })
+
+test("guardar conserva las claves puestas a mano que Ajustes no gestiona", async () => {
+  const aMano = { maxVentanasEscritorio: 6, repartoVentanas: false, anchoMinimoVentana: 300, altoMinimoVentana: 200 }
+  const m = await cargar({ ...aMano, trayBar: true })
+  m.setTrayBarEnabled(false)
+  assert.deepEqual([disco().trayBar, disco().maxVentanasEscritorio, disco().repartoVentanas,
+    disco().anchoMinimoVentana, disco().altoMinimoVentana], [false, 6, false, 300, 200])
+  // Cambiado a mano con el shell abierto: tampoco se pisa.
+  ficheros.set(RUTA, JSON.stringify({ ...disco(), maxVentanasEscritorio: 3 }))
+  m.setTrayBarEnabled(true)
+  assert.equal(disco().maxVentanasEscritorio, 3)
+})
+
+test("guardar sobre algo que no es un objeto escribe un fichero válido", async () => {
+  for (const roto of ["{a medias", "[1,2]", "null"]) {
+    const m = await cargar(roto)
+    m.setTrayBarEnabled(false)
+    assert.deepEqual([disco().trayBar, disco()["0"]], [false, undefined], roto)
+  }
+})
