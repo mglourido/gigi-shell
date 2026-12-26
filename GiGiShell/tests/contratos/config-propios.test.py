@@ -86,6 +86,15 @@ class Interpretes(unittest.TestCase):
         self.assertEqual(r.returncode, 0, "el venv ya no importa (¿Python nuevo?): "
                          + r.stderr[-300:] + rompe("hypr/scripts/gestos/gestos.py"))
 
+    def test_el_entorno_del_perfil_aun_importa(self):
+        datos = os.environ.get("XDG_DATA_HOME") or os.path.join(os.environ.get("HOME", ""), ".local/share")
+        python = Path(datos, "gigishell/perfil/venv/bin/python")
+        if not python.exists():
+            self.skipTest("transición perfil no instalada")
+        r = correr(str(python), "-B", "-c", "import cv2, numpy, onnxruntime; from PIL import Image", limite=90)
+        self.assertEqual(r.returncode, 0, "el venv ya no importa (¿Python nuevo?): reinstálalo desde "
+                         "Ajustes > Wallpapers. " + r.stderr[-300:] + rompe("transicion-fondo/perfil.py"))
+
 
 class Sistema(unittest.TestCase):
     def test_sudoers(self):
@@ -104,6 +113,14 @@ class Sistema(unittest.TestCase):
                 r = correr("systemd-analyze", "verify", "--recursive-errors=no", "--man=no", str(copia))
                 avisos = [l for l in r.stderr.splitlines() if f.name in l]
                 self.assertEqual(avisos, [], "\n".join(avisos) + "\n" + rompe(nombre(f)))
+
+    def test_los_filtros_de_daltonismo_compilan(self):
+        exigir("glslangValidator")
+        shaders = propios("hypr/shaders/*.frag")
+        self.assertGreaterEqual(len(shaders), 3)
+        for f in shaders:
+            r = correr("glslangValidator", "-S", "frag", str(f))
+            self.assertEqual(r.returncode, 0, r.stdout[-600:] + rompe(nombre(f)))
 
     def test_tema_de_la_pantalla_de_login(self):
         linter = "/usr/lib/qt6/bin/qmllint"

@@ -764,6 +764,15 @@ paquetes_instalar() {
   return 0
 }
 
+# Un venv sirve mientras tenga intérprete Y paquetes para SU versión: bin/python enlaza a
+# /usr/bin/python3, así que al pasar de 3.14 a 3.15 sigue siendo ejecutable pero no importa nada.
+venv_sirve() {   # carpeta
+  local interprete
+  [[ -x "$1/bin/python" ]] || return 1
+  interprete="$(readlink -f "$1/bin/python")"
+  [[ -d "$1/lib/${interprete##*/}/site-packages" ]]
+}
+
 # La base de pacman puede estar bloqueada por una actualización en otra terminal o por el
 # monitor de actualizaciones del propio escritorio. Sin esto el fallo salía como un error
 # de pacman a media instalación; comprobarlo antes permite decir qué pasa y no empezar.
@@ -909,7 +918,8 @@ install_packages() {
     alsa-utils inotify-tools dbus kmod
     networkmanager bluez bluez-utils xdg-user-dirs
     clamav firejail bubblewrap file oxipng flac cups geoclue gamemode
-    mesa-utils lshw github-cli
+    # mesa-utils (glxinfo/eglinfo) y vulkan-tools (vulkaninfo): los gráficos de Ajustes > Sistema.
+    mesa-utils vulkan-tools lshw github-cli
   )
 
   command -v pacman >/dev/null || die "La instalación automática de paquetes solo admite Arch/CachyOS. Usa --sin-paquetes y sigue las instrucciones de docs/SETUP.md."
@@ -1910,9 +1920,9 @@ configure_default_shell() {
 
     mkdir -p "$GESTOS_DIR"
 
-    # El venv se rehace si su intérprete ya no existe (ver arriba).
-    if [ -d "$GESTOS_VENV" ] && [ ! -x "$GESTOS_VENV/bin/python" ]; then
-    warn "El entorno de gestos apuntaba a un Python que ya no existe; lo rehago."
+    # El venv se rehace si ya no sirve (ver arriba y venv_sirve).
+    if [ -d "$GESTOS_VENV" ] && ! venv_sirve "$GESTOS_VENV"; then
+    warn "El entorno de gestos era de otra versión de Python; lo rehago."
     rm -rf "$GESTOS_VENV"
     fi
 

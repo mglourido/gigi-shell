@@ -224,6 +224,42 @@ class Preparar(Base):
                          ["recien-hecha.json", "reciente.json"], "lo de esta tanda no se borra")
 
 
+class PythonActualizado(Base):
+    """Tras pasar de una versión mayor de Python a otra, el venv conserva el enlace al intérprete
+    (sigue «existiendo») pero sus paquetes son de la anterior. Con un venv de verdad."""
+
+    def venv_de_otra_version(self):
+        venv = os.path.dirname(os.path.dirname(self.p.VENV_PY))
+        subprocess.run([sys.executable, "-m", "venv", "--without-pip", venv], check=True)
+        lib = Path(venv, "lib")
+        actual = next(lib.iterdir())
+        self.assertFalse(self.p.venv_roto(), "uno recién creado sirve")
+        actual.rename(lib / "python0.0")
+        os.makedirs(os.path.dirname(self.p.MODELO), exist_ok=True)
+        Path(self.p.MODELO).write_bytes(b"modelo")
+        self.assertTrue(os.path.exists(self.p.VENV_PY))
+        return venv
+
+    def test_ajustes_lo_da_por_no_instalado_y_preparar_no_lo_usa(self):
+        self.venv_de_otra_version()
+        self.assertFalse(self.estado()["instalado"], "Ajustes ofrecería desinstalar y nunca preparar")
+        r = self.orden("preparar", self.fondo())
+        self.assertEqual((r.returncode, r.stderr.strip()), (3, "perfil:sin-modelo"))
+
+    def test_instalar_lo_rehace(self):
+        venv = self.venv_de_otra_version()
+        ordenes = []
+
+        def falso(orden, check):
+            self.assertFalse(os.path.exists(os.path.join(venv, "lib", "python0.0")), "se borra antes")
+            ordenes.append(orden)
+
+        with patch("subprocess.run", side_effect=falso), redirect_stdout(io.StringIO()):
+            self.assertEqual(self.p.instalar(), 0)
+        self.assertEqual(ordenes[0][1:3], ["-m", "venv"])
+        self.assertEqual(ordenes[1][:4], [self.p.VENV_PY, "-m", "pip", "install"])
+
+
 class Instalar(Base):
     def instalar(self, contenido, suma):
         ordenes = []

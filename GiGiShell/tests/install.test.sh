@@ -26,7 +26,7 @@ funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_
     tiene_bateria detectar_perfil_gpu caches_paquetes anotar_caches limpiar_temporales \
     instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
-    configure_default_shell esperar_descargas_de_fondo resumen_degradado
+    configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve
 sed -i -e "s|/sys/class/power_supply|$T/energia|g" -e "s|/sys/bus/pci/devices|$T/pci|g" \
     -e "s|/var/lib/pacman/db.lck|$T/db.lck|g" -e "s|/proc/\[0-9\]\*/comm|$T/proc/[0-9]*/comm|" \
     -e "s|/proc/}|$T/proc/}|" -e "s|/etc/shells|$T/shells|g" "$FUNCIONES"
@@ -285,6 +285,81 @@ contiene "y lo confirma" 'quedó como shell' "$SALIDA"
 chsh_que 'exit 0'; cambiar 1 "$T/fish"
 contiene "chsh sale con 0 sin cambiar nada: se avisa" 'No se pudo cambiar' "$SALIDA"
 no_contiene "sin darlo por hecho" 'quedó como shell' "$SALIDA"
+
+# ── Entornos de Python (gestos): se rehacen tras una actualización mayor de Python ──
+utilidades readlink mv python3
+python3 -m venv --without-pip "$T/venv"
+sirve() { guion "venv_sirve '$T/venv' && echo si || echo no"; echo "$SALIDA"; }
+igual "recién creado sirve" si "$(sirve)"
+# Como queda al pasar Arch a otra versión: el intérprete sigue ahí y los paquetes son de la anterior.
+mv "$T"/venv/lib/python3.* "$T/venv/lib/python0.0"
+[[ -x $T/venv/bin/python ]] || fallo "el caso necesita un intérprete que siga siendo ejecutable"
+igual "con los paquetes de otra versión no sirve" no "$(sirve)"
+rm "$T/venv/bin/python"
+igual "sin intérprete no sirve" no "$(sirve)"
+
+# ── SDDM: la plantilla, el tema y lo que Ajustes > Cuenta hubiera dejado ──
+# El bloque entero del paso `sddm` menos la activación (systemctl), con /etc y /usr en el temporal.
+utilidades awk sed install cp chmod mv rmdir rm mktemp id cat cmp ls
+SDDM=$T/sddm-paso.sh
+ini_paso=$(grep -n -m1 '^ *SDDM_PLANTILLA="\$GIGISHELL' "$RAIZ/install.sh"); ini_paso=${ini_paso%%:*}
+fin_paso=$(grep -n -m1 '^ *# --- Activación (el symlink' "$RAIZ/install.sh"); fin_paso=${fin_paso%%:*}
+[[ -n $ini_paso && -n $fin_paso ]] || { echo "FALLO: install.sh ya no tiene el paso de SDDM donde se busca"; exit 1; }
+R=$T/raiz
+{ sed -n "${ini_paso},$((fin_paso - 1))p" "$RAIZ/install.sh"; echo fi; } |
+    sed -e "s|/etc/sddm|$R/etc/sddm|g" -e "s|/usr/|$R/usr/|g" > "$SDDM"
+bash -n "$SDDM" || { echo "FALLO: el paso de SDDM ya no se puede extraer entero"; exit 1; }
+falso sudo '"$@"'
+falso sddm ':'
+DROPIN=$R/etc/sddm.conf.d/zz-gigishell.conf
+TEMA_INSTALADO=$R/usr/share/sddm/themes/gigishell
+montar_sddm() {   # [sin_sesion]
+    rm -rf "${R:?}"; mkdir -p "$R/etc/sddm.conf.d" "$R/usr/share/wayland-sessions" "$R/usr/lib/qt6/qml/QtQuick/VirtualKeyboard"
+    [[ ${1:-} == sin_sesion ]] || : > "$R/usr/share/wayland-sessions/hyprland.desktop"
+}
+paso_sddm() {   # [asignaciones]
+    guion "sudo_prime() { :; }
+GIGISHELL='$RAIZ'; SDDM_AUTOLOGIN=1 SDDM_AUTOLOGIN_EXPLICITO=0; ${1:-:}
+source '$SDDM'"
+    igual "el paso termina bien" 0 "$rc"
+}
+clave() { sed -n "s/^$1=//p" "$DROPIN"; }
+yo=$(id -un)
+
+montar_sddm
+paso_sddm
+igual "instalación limpia: entra sola en Hyprland" "$yo hyprland.desktop gigishell qtvirtualkeyboard" \
+    "$(clave User) $(clave Session) $(clave Current) $(clave InputMethod)"
+no_contiene "no queda ningún hueco de la plantilla sin rellenar" '__GIGISHELL' "$(cat "$DROPIN")"
+for f in Main.qml metadata.desktop theme.conf Backgrounds/jake_the_dog.mp4 Components/LoginForm.qml; do
+    cmp -s "$RAIZ/system/sddm/tema/$f" "$TEMA_INSTALADO/$f" || fallo "el tema instalado no es el del repo: $f"
+done
+[[ -f $R/usr/share/fonts/gigishell/Thunderman.ttf ]] || fallo "falta la fuente del tema en el sistema"
+
+# Apagado desde Ajustes (User vacío): reinstalar no lo vuelve a encender.
+sed -i 's/^User=.*/User=/' "$DROPIN"
+echo sobra > "$TEMA_INSTALADO/viejo.qml"
+paso_sddm
+igual "reinstalar respeta el inicio automático apagado" "" "$(clave User)"
+[[ ! -e $TEMA_INSTALADO/viejo.qml ]] || fallo "un fichero que el tema ya no trae se queda instalado"
+contiene "y lo dice" 'Conservo el inicio automático' "$SALIDA"
+paso_sddm 'SDDM_AUTOLOGIN_EXPLICITO=1'
+igual "pedido a las claras, manda la variable" "$yo" "$(clave User)"
+paso_sddm 'SDDM_AUTOLOGIN=0 SDDM_AUTOLOGIN_EXPLICITO=1'
+igual "y también para apagarlo" "" "$(clave User)"
+
+montar_sddm sin_sesion
+rm -rf "${R:?}/usr/lib/qt6"
+paso_sddm
+igual "sin sesión ni teclado en pantalla, no se inventan" "  " "$(clave User) $(clave Session) $(clave InputMethod)"
+
+montar_sddm
+printf '[Autologin]\nUser=otro\n' > "$R/etc/sddm.conf"
+for viejo in 99-gigios zz-gigios; do printf '[Autologin]\nUser=\n' > "$R/etc/sddm.conf.d/$viejo.conf"; done
+paso_sddm
+contiene "/etc/sddm.conf pisa lo nuestro: se avisa" 'fija User=otro' "$SALIDA"
+igual "los nombres antiguos se retiran" zz-gigishell.conf "$(ls "$R/etc/sddm.conf.d")"
+igual "conservando lo que decía el anterior" "" "$(clave User)"
 
 # ── Final de la instalación ──
 guion 'CLAMAV_ESTADO=descargando PKGFILE_PID= CLAMAV_PID=

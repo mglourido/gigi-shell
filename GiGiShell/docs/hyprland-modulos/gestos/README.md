@@ -81,8 +81,10 @@ El paso `gestos` de `install.sh` crea un venv en `~/.local/share/gigishell/gesto
 ganaría la copia de pip) y descarga aparte el modelo `hand_landmarker.task` (~8 MB, **no se versiona**: el repo
 no tiene ningún otro blob).
 
-**Un venv muere con cada actualización mayor de Python** (apunta a un intérprete que ya no existe). No es mudo
-(`gestos.sh` avisa con el motivo y Ajustes lo enseña); se arregla con `bash install.sh`. `bin/preflight.sh
+**Un venv muere con cada actualización mayor de Python**, aunque su `bin/python` siga siendo ejecutable (enlaza a
+`/usr/bin/python3`, que es el nuevo; los paquetes quedan en `lib/python<anterior>`). No es mudo
+(`gestos.sh` avisa con el motivo y Ajustes lo enseña); se arregla con `bash install.sh`, que lo rehace porque
+`venv_sirve` mira que haya paquetes para la versión del intérprete, no solo que se pueda ejecutar. `bin/preflight.sh
 --installed` lo caza comprobando que el intérprete **importe**, no que exista (un venv colgando conserva todos
 sus ficheros).
 

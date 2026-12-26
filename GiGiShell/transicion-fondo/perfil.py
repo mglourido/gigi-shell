@@ -32,6 +32,7 @@ La clave de caché (FNV-1a de «ruta real|tamaño|mtime») la calcula igual `src
 import fcntl
 import json
 import os
+import re
 import sys
 
 HOME = os.path.expanduser("~")
@@ -319,6 +320,18 @@ def preparar(imagenes):
     return 1 if fallos else 0
 
 
+def venv_roto():
+    """Tras una actualización mayor de Python el enlace del venv sigue valiendo (apunta al python del
+    sistema), pero sus paquetes quedan en lib/python<anterior> y no importa nada."""
+    real = os.path.basename(os.path.realpath(VENV_PY))
+    venv = os.path.dirname(os.path.dirname(VENV_PY))
+    return bool(re.fullmatch(r"python\d+\.\d+t?", real)) and not os.path.isdir(os.path.join(venv, "lib", real))
+
+
+def venv_listo():
+    return os.path.exists(VENV_PY) and not venv_roto()
+
+
 def estado(imagenes):
     sin = excluidos()
     fondos = []
@@ -340,7 +353,7 @@ def estado(imagenes):
     except OSError:
         cache = 0
     print(json.dumps({
-        "instalado": os.path.exists(VENV_PY) and os.path.exists(MODELO),
+        "instalado": venv_listo() and os.path.exists(MODELO),
         "cacheBytes": cache, "limiteBytes": LIMITE_CACHE,
         "ramDisponible": ram_disponible(), "ramNecesaria": RAM_NECESARIA,
         "fondos": fondos,
@@ -422,6 +435,9 @@ def instalar():
     import urllib.request
     os.makedirs(DATOS, exist_ok=True)
     venv = os.path.dirname(os.path.dirname(VENV_PY))
+    if os.path.exists(VENV_PY) and venv_roto():
+        import shutil
+        shutil.rmtree(venv)
     if not os.path.exists(VENV_PY):
         subprocess.run([sys.executable, "-m", "venv", venv], check=True)
     subprocess.run([VENV_PY, "-m", "pip", "install", "-q", "--upgrade",
@@ -464,7 +480,7 @@ def main(argv):
         # ⚠️ Por `sys.prefix`, NO por `realpath(sys.executable)`: el python de un venv es un
         # enlace al del sistema, las dos rutas reales coinciden y nunca se cedía (sin cv2).
         if os.path.realpath(sys.prefix) != os.path.realpath(os.path.dirname(os.path.dirname(VENV_PY))):
-            if not os.path.exists(VENV_PY):
+            if not venv_listo():
                 return sin_modelo()
             os.execv(VENV_PY, [VENV_PY, os.path.abspath(__file__), *argv])
         return preparar(argv[1:])
