@@ -16,11 +16,11 @@
  gigishell alias for developers) whose work‑tree is $HOME: every versioned file lives at its real, final path in the home
  directory. No stow, no copying.
 
- The shell is as efficient as it can be. The desktop is active almost 100% of the time the device is powered on. A CPU process that
- runs the desktop is essentially a waiting process for your applications, and this is especially noticeable during code
- compilations and in games. Because of this, the shell suffers any micro‑optimisation that is applied, which is why part of it is
- written in Rust instead of only TypeScript and shell scripts. Every function that is implemented in Rust is there to reduce
- processes, improve stability, or run faster (the less time tasks take, the sooner the hardware can enter low‑power mode).
+**dev musings:**
+
+Beyond the documentation, there’s a page of text written by the lead developer, discussing the shell and its development. It might be useful if you like the shell but are a bit wary of it—the idea is to show that there’s an actual person behind it, rather than just a folder containing millions of lines of code that seemingly appeared out of thin air. It’s a bit of a chore to read, though, unless you happen to be the developer yourself :)
+
+[`GiGiShell/docs/musings.md`](../GiGiShell/docs/musings.md)
 
 ## 📏 Size of the repository (25/12/2026)
 
