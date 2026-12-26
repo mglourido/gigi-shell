@@ -162,11 +162,14 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
   let margenDesde = ALTO_BARRA_MINIMO
   let tickMargenId: number | null = null
 
+  // Mismo margen que pide QuickSettings.tsx; negativo, cuelga de la zona
+  // reservada por la barra en vez de medirse desde el borde de la pantalla.
+  // Es un accessor: operar con él sin `.get()` da NaN, y GTK lo toma como 0.
+  const margenPanelQs = barTopMargin(37, -1)
+
   function margenEn(ahoraUs: number) {
     const reposo = altoBarra()
-    // Mismo margen que pide QuickSettings.tsx; negativo, cuelga de la zona
-    // reservada por la barra en vez de medirse desde el borde de la pantalla.
-    const margenPanel = barTopMargin(37, -1)
+    const margenPanel = margenPanelQs.get()
     const inicioPanel = margenPanel < 0 ? reposo + margenPanel : margenPanel
     return margenConQuickSettings(movimiento, margenDesde, reposo, inicioPanel, ahoraUs)
   }
