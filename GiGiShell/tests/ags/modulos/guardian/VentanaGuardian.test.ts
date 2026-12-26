@@ -90,6 +90,14 @@ test("«permitir siempre» tras una denegación concede y descarta el aviso", { 
   ponerDenegados([])
 })
 
+test("el resumen de avisos acumulados se descarta con su botón", { skip: sinAgs }, () => {
+  ponerResumen(3)
+  hecho.length = 0
+  pulsar(botones(tarjetas()[0])[0])
+  assert.deepEqual(hecho.map((h) => h[0]), ["descartarResumen"])
+  ponerResumen(0)
+})
+
 test("tres tarjetas como mucho, con las preguntas por delante de los avisos y del resumen", { skip: sinAgs }, () => {
   const denegado = (clave: string) =>
     ({ clave, programa: "/bin/x", ruta: `/datos/${clave}`, operacion: "mover", interprete: false })

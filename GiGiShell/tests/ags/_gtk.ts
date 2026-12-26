@@ -27,7 +27,7 @@ export const creados: any[] = []
 
 const METODOS_SUELTOS = new Set([
   "popup", "popdown", "present", "show", "hide", "destroy", "emit", "activate", "close", "unparent",
-  "reorder", "attach", "start", "stop", "cancel", "pop", "push", "select", "refresh", "launch",
+  "reorder", "start", "stop", "cancel", "pop", "push", "select", "refresh", "launch",
 ])
 
 export function widget(tipo: string, props?: any, args: unknown[] = [], prototipo: object | null = null): any {
@@ -51,6 +51,8 @@ export function widget(tipo: string, props?: any, args: unknown[] = [], prototip
     tipo, args, props: propias, clases, senales, llamadas, padre: null,
     vivos: null as null | (() => any[]),
     append(c: any) { hijos.push(c); adoptar(c) },
+    // Gtk.Grid: la posición queda en `llamadas`; el hijo, en el árbol como cualquier otro.
+    attach(c: any, ...celda: unknown[]) { llamadas.push(["attach", [c, ...celda]]); base.append(c) },
     prepend(c: any) { hijos.unshift(c); adoptar(c) },
     insert_child_after(c: any, tras: any) { hijos.splice(hijos.indexOf(tras) + 1, 0, c); adoptar(c) },
     remove(c: any) { soltar(c) },
@@ -66,6 +68,8 @@ export function widget(tipo: string, props?: any, args: unknown[] = [], prototip
     has_css_class: (c: string) => clases.has(c),
     set_css_classes(cs: string[]) { clases.clear(); for (const c of cs) clases.add(c) },
     get_css_classes: () => [...clases],
+    // [mínimo, natural, líneas base]: quien coloca un desplegable a mano lo desestructura.
+    measure: () => [0, 100, -1, -1],
     connect(senal: string, fn: (...a: any[]) => any) {
       if (!senales.has(senal)) senales.set(senal, [])
       senales.get(senal)!.push(fn)
@@ -169,7 +173,9 @@ export const limpiezas: (() => void)[] = []
 export const onCleanup = (fn: () => void) => { limpiezas.push(fn) }
 export const createRoot = (fn: (soltar: () => void) => unknown) => fn(() => {})
 export function createEffect(fn: () => void) {
-  for (const d of dependencias(fn)) d.subscribe(fn)
+  // Como en gnim, el efecto muere con su ámbito: la baja queda en `limpiezas`.
+  const bajas = [...dependencias(fn)].map((d) => d.subscribe(fn))
+  limpiezas.push(() => { for (const baja of bajas) baja() })
 }
 
 /** `<For>`: los hijos se calculan al mirar, así que siguen al estado; se reutilizan por elemento. */
@@ -197,7 +203,11 @@ export function With({ value, children }: any): any {
 
 export const ags = {
   createState, createComputed, createMemo: createComputed, createBinding, createEffect, createRoot,
-  onCleanup, onMount: (fn: () => void) => fn(), For, With, Accessor: class {},
+  onCleanup, onMount: (fn: () => void) => fn(), For, With,
+  // `new Accessor(leer, suscribir)`: el constructor devuelve el accessor, no la instancia.
+  Accessor: class {
+    constructor(leer: () => any, suscribir: (fn: () => void) => () => void) { return accesor(leer, suscribir) }
+  },
 }
 
 // ── JSX ─────────────────────────────────────────────────────────────────────
