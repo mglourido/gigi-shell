@@ -4,6 +4,8 @@ For me, at least, every desktop environment I’ve tried—GNOME, KDE, Windows 1
 
 I myself hated my shell until December-2026, when I redesigned 90% of the UI and fixed a great many things that were frustrating. There are still some things I don’t like—some because I don’t know how to improve them, and others because I simply haven’t gotten around to it yet, though I plan to.
 
+Fun fact: if you use a Samsung, the media player’s waveforms will look familiar to you ;)
+
 Unfortunately, I have a bit of an obsession with micro-optimizations. Whenever I look at a GitHub repo, I don’t think about fixing compatibility issues; instead, I immediately look for ways to cut down the lines of code or reduce RAM usage. I almost always find things that could be improved, though it’s rarely worth bothering the maintainer just to shave off 1MB of memory. Since this project is my own, it’s subject to my particular brand of "madness"—everything goes through my own rigorous review process, even if it’s just to squeeze out an extra 0.01W of battery savings on a laptop. I hope you like it! :)
 
 Unfortunately, I'm pretty good at English these days, so I prefer to do the project in Spanish, because it's too big to have to fight with the meanings all the time.
