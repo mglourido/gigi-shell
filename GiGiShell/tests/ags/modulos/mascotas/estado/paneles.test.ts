@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import {
   ANCHO_CALENDARIO, ANCHO_NOTIFICACIONES, ANCHO_QUICK_SETTINGS, empujeDesdeDerecha, empujeDesdeIzquierda,
-  franjaQuickSettings, margenConQuickSettings,
+  franjaQuickSettings, margenConQuickSettings, seSubeAQuickSettings,
 } from "../../../../../ags/modulos/mascotas/estado/paneles.ts"
 
 const fuente = (r: string) => readFileSync(new URL(`../../../../../ags/${r}`, import.meta.url), "utf8")
@@ -38,6 +38,13 @@ test("sigue el borde de Quick Settings por tiempo y termina en su sitio", () => 
   assert.deepEqual(margen(salida, 220_000, 437), { margen: 30, terminado: true })
   assert.deepEqual(margen(null, 5), { margen: 30, terminado: true })
   assert.equal(margen(entrada, -5000).margen, 30)
+})
+
+test("solo se sube a Quick Settings si el panel le tapa medio cuerpo", () => {
+  assert.equal(seSubeAQuickSettings(0, 40, 1000), false)
+  assert.equal(seSubeAQuickSettings(629, 40, 1000), false)
+  assert.equal(seSubeAQuickSettings(630, 40, 1000), true)
+  assert.equal(seSubeAQuickSettings(900, 40, 1000), true)
 })
 
 test("un panel solo empuja si la tapa, y la franja nunca es negativa", () => {

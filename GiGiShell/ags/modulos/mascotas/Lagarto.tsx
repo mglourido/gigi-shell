@@ -9,8 +9,8 @@
 // ventana se recorta al cuerpo para que el resto de la franja deje pasar los clics.
 //
 // Notificaciones y Calendario lo empujan fuera de su hueco mientras estén
-// abiertos; a Quick Settings se sube: pasea por su borde inferior hasta que se
-// cierra, y vuelve a la barra.
+// abiertos. A Quick Settings se sube solo si al abrirse lo pilla debajo: pasea por
+// su borde inferior hasta que se cierra, y vuelve a la barra. Si no, sigue en ella.
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { createComputed, createState, onCleanup } from "ags"
@@ -30,8 +30,9 @@ import {
 import { ladoCelda, LienzoLagarto } from "./LienzoLagarto"
 import medidas from "./assets/lagarto.json" with { type: "json" }
 import {
-  ANCHO_CALENDARIO, ANCHO_NOTIFICACIONES,
-  empujeDesdeDerecha, empujeDesdeIzquierda, franjaQuickSettings, margenConQuickSettings, type Empuje,
+  ANCHO_CALENDARIO, ANCHO_NOTIFICACIONES, ANCHO_QUICK_SETTINGS,
+  empujeDesdeDerecha, empujeDesdeIzquierda, franjaQuickSettings, margenConQuickSettings,
+  seSubeAQuickSettings, type Empuje,
 } from "./estado/paneles"
 
 // Alto mínimo de la barra (BAR_HEIGHT de modulos/barra/Barra.tsx), solo por si
@@ -117,42 +118,51 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
   }
 
   // Margen superior real de la ventana: el borde de la barra salvo
-  // mientras está subido a Quick Settings, donde `animarMargen` lo lleva pegado
+  // mientras está subido a Quick Settings (`subidoAQs`), donde `animarMargen` lo lleva pegado
   // al borde inferior del panel, y de vuelta.
   const [margenSuperior, setMargenSuperior] = createState(ALTO_BARRA_MINIMO)
+
+  // Si la última apertura de Quick Settings lo pilló debajo. Se decide solo al
+  // abrirse y se conserva durante el cierre, para bajar a la par del panel.
+  let subidoAQs = false
 
   /** Único punto que decide la franja recorrible. La deduce de los paneles que
    * están abiertos AHORA, no de cuál avisó el último: Quick Settings y el
    * calendario pueden convivir, y recordando solo el último evento cerrar el
    * calendario devolvía al lagarto a la barra con Quick Settings aún abierto
-   * (o lo dejaba flotando a su altura después de cerrarse). Quick Settings
-   * manda porque es el único que además cambia la altura (ver `aplicarMargen`). */
+   * (o lo dejaba flotando a su altura después de cerrarse). Subido a Quick
+   * Settings solo manda ese panel; en la barra, se suman los límites de ambos lados. */
   function sincronizarFranja() {
-    let empuje: Empuje | null = null
     limiteMin = 0
     limiteMax = Math.max(0, anchoMonitor - anchoCuerpo)
 
-    if (quickSettingsVisible.get()) {
+    const qsAbierto = quickSettingsVisible.get()
+    if (qsAbierto && subidoAQs) {
       const { minX, maxX } = franjaQuickSettings(anchoCuerpo, anchoMonitor)
       limiteMin = minX
       limiteMax = maxX
-      const x = clamp(m.x, minX, maxX)
-      if (x !== m.x) empuje = { x, direccion: m.direccion }
-    } else if (notifPanelVisible.get()) {
-      const resultado = empujeDesdeDerecha(m.x, anchoCuerpo, anchoMonitor, ANCHO_NOTIFICACIONES)
-      limiteMax = resultado.limiteDerecho
-      empuje = resultado.empuje
-    } else if (calendarVisible.get()) {
-      const resultado = empujeDesdeIzquierda(m.x, anchoMonitor, ANCHO_CALENDARIO)
-      limiteMin = resultado.limiteIzquierdo
-      limiteMax = Math.max(limiteMin, limiteMax)
-      empuje = resultado.empuje
+      m.x = clamp(m.x, minX, maxX)
+      return
     }
 
-    if (empuje) {
-      m.x = empuje.x
-      m.direccion = empuje.direccion
+    if (qsAbierto || notifPanelVisible.get()) {
+      const anchoPanel = qsAbierto ? ANCHO_QUICK_SETTINGS : ANCHO_NOTIFICACIONES
+      const { empuje, limiteDerecho } = empujeDesdeDerecha(m.x, anchoCuerpo, anchoMonitor, anchoPanel)
+      limiteMax = limiteDerecho
+      aplicarEmpuje(empuje)
     }
+    if (calendarVisible.get()) {
+      const { empuje, limiteIzquierdo } = empujeDesdeIzquierda(m.x, anchoMonitor, ANCHO_CALENDARIO)
+      limiteMin = limiteIzquierdo
+      limiteMax = Math.max(limiteMin, limiteMax)
+      aplicarEmpuje(empuje)
+    }
+  }
+
+  function aplicarEmpuje(empuje: Empuje | null) {
+    if (!empuje) return
+    m.x = empuje.x
+    m.direccion = empuje.direccion
   }
 
   // Deslizamiento de Quick Settings que se está siguiendo y margen desde el que
@@ -171,7 +181,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     const reposo = altoBarra()
     const margenPanel = margenPanelQs.get()
     const inicioPanel = margenPanel < 0 ? reposo + margenPanel : margenPanel
-    return margenConQuickSettings(movimiento, margenDesde, reposo, inicioPanel, ahoraUs)
+    return margenConQuickSettings(subidoAQs ? movimiento : null, margenDesde, reposo, inicioPanel, ahoraUs)
   }
 
   function detenerMargen() {
@@ -274,7 +284,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     m = estadoInicial(entorno())
     pulsacion = null
     xRecortada = Number.NaN
-    // Con Quick Settings ya abierto sale directamente en su borde; si el panel
+    // Subido a Quick Settings ya abierto sale directamente en su borde; si el panel
     // aún se está deslizando, se une a mitad de recorrido.
     animarMargen()
     mostrarGesto()
@@ -329,8 +339,8 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
     .map((senal) => gdkmonitor.connect(senal, alCambiarPantalla))
 
   // Notificaciones y Calendario empujan al lagarto fuera de su hueco y no lo
-  // dejan volver mientras sigan abiertos; a Quick Settings se sube, y pasea por
-  // su borde inferior hasta que se cierra. Cualquier cambio en uno reevalúa los
+  // dejan volver mientras sigan abiertos; a Quick Settings se sube si lo
+  // pilla debajo, y pasea por su borde inferior hasta que se cierra. Cualquier cambio en uno reevalúa los
   // tres (ver `sincronizarFranja`).
   function alCambiarPaneles() {
     sincronizarFranja()
@@ -338,7 +348,10 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
   }
   const bajaNotif = notifPanelVisible.subscribe(alCambiarPaneles)
   const bajaCalendario = calendarVisible.subscribe(alCambiarPaneles)
-  const bajaQuickSettings = quickSettingsVisible.subscribe(alCambiarPaneles)
+  const bajaQuickSettings = quickSettingsVisible.subscribe(() => {
+    if (quickSettingsVisible.get()) subidoAQs = seSubeAQuickSettings(m.x, anchoCuerpo, anchoMonitor)
+    alCambiarPaneles()
+  })
 
   const bajaMovimientoQs = movimientoQs.subscribe(() => {
     const nuevo = movimientoQs.get()

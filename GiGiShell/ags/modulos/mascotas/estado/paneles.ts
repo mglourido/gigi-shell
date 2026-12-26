@@ -116,6 +116,15 @@ export function empujeDesdeIzquierda(
 }
 
 /**
+ * Si al abrirse Quick Settings el lagarto se sube a él: solo cuando el panel le
+ * tapa al menos medio cuerpo. Con menos, o lejos, sigue en la barra y como mucho
+ * se aparta (`empujeDesdeDerecha`): así el salto es siempre el más corto.
+ */
+export function seSubeAQuickSettings(x: number, anchoLagarto: number, anchoTotal: number): boolean {
+  return x + anchoLagarto / 2 >= anchoTotal - ANCHO_QUICK_SETTINGS
+}
+
+/**
  * Franja horizontal ([minX, maxX]) en la que puede pasearse el lagarto
  * mientras está "subido" a Quick Settings: el propio panel, con el mismo
  * margen de respiro a ambos lados.
