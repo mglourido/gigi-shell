@@ -73,6 +73,11 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     paquete mucho mejor que sobre el binario: un `Exec` con `sh -c`/`env` resuelve al intérprete. Lo
     rellenan los cuatro sitios que abren el panel; los favoritos lo resuelven con
     `Gio.DesktopAppInfo.new(id)` porque guardan el id, no la ruta.
+  - **Un favorito lanza el `Exec` de su `.desktop`** (`comandoDeFavorito`, `data/appResolver.ts`), al
+    pulsarlo y al abrir su ficha; lo guardado en `favorites.json` es solo la reserva si ya no hay
+    `.desktop`. El guardado fue un día solo el nombre del binario, y un Flatpak se lanzaba como
+    `flatpak` a secas y «Desinstalar» sobre un juego de Steam apuntaba a Steam: **no volver a
+    reducir un `Exec` a su primera palabra** para lanzar, ejecutar como root o desinstalar.
   - **`data/catalogo.ts` existe porque había hasta CUATRO cachés de `.desktop` que no caducaban**:
     `_appCache` en `AppsSection.tsx`, `_cache` en `search/handlers/apps.ts`, `_iconCache` en
     `favoritosFlow.tsx` y (esta sin cachear siquiera) el escaneo de `appResolver.findInGioApps`. Se

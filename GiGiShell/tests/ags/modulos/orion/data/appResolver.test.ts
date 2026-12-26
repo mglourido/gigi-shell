@@ -7,7 +7,17 @@ let catalogo: { get_commandline: () => string | null; get_name: () => string }[]
 const app = (name: string, commandline: string | null) =>
   ({ get_name: () => name, get_commandline: () => commandline })
 
-simular({ "gi://GLib": { default: GLib }, "./appsInfo": { getAppInfos: () => catalogo } })
+/** Los `.desktop` instalados, por id: su `Exec` tal cual. */
+const escritorio = new Map<string, string>()
+simular({
+  "gi://GLib": { default: GLib }, "./appsInfo": { getAppInfos: () => catalogo },
+  "gi://GioUnix": {
+    default: { DesktopAppInfo: { new: (id: string) => {
+      const exec = escritorio.get(id)
+      return exec === undefined ? null : { get_commandline: () => exec }
+    } } },
+  },
+})
 const R = await import("../../../../../ags/modulos/orion/data/appResolver.ts")
 
 const favorito = (exec: string) => ({ id: "x.desktop", name: "X", exec, iconName: "x" })
@@ -48,4 +58,28 @@ test("validar la lista solo avisa de cambio si algo cambió, y no pierde entrada
   assert.deepEqual(r.list.map(a => a.exec), ["perdido-del-todo", "lector-git"])
   assert.equal(r.anyChanged, true)
   assert.equal(R.checkExecExists("flatpak run org.ejemplo.App"), true)
+})
+
+test("un favorito lanza el Exec de su .desktop, y lo guardado solo si ya no lo hay", () => {
+  escritorio.set("x.desktop", "/usr/bin/flatpak run --file-forwarding org.ejemplo.App --nuevo %U")
+  assert.equal(R.comandoDeFavorito(favorito("flatpak")), "/usr/bin/flatpak run --file-forwarding org.ejemplo.App --nuevo")
+  escritorio.clear()
+  assert.equal(R.comandoDeFavorito(favorito("visor --x")), "visor --x")
+})
+
+test("una ruta entre comillas con espacios es un solo programa", () => {
+  const exec = '"/opt/Mi App/mi-app" --x'
+  assert.equal(R.extractBin(exec), "mi-app")
+  sistema.programas.add("/opt/Mi App/mi-app")
+  assert.equal(R.checkExecExists(exec), true)
+  assert.deepEqual(resolver(exec), { exec, changed: false, available: true })
+  // Al sanarlo se cambia la palabra entera, no lo que haya hasta el primer espacio.
+  sistema.programas.add("otra-bin")
+  assert.equal(resolver('"/opt/Otra App/otra" --x').exec, "otra-bin --x")
+})
+
+test("la config se busca por el programa, nunca por el envoltorio", () => {
+  assert.deepEqual(R.rutasDeConfig("/usr/bin/flatpak", "org.ejemplo.App.desktop", "/casa"), ["/casa/.config/App"])
+  assert.deepEqual(R.rutasDeConfig("/usr/lib/nav/nav", "org.ejemplo.Nav.desktop", "/casa"),
+    ["/casa/.config/nav", "/casa/.config/Nav", "/casa/.nav"])
 })

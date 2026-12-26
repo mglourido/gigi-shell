@@ -10,7 +10,7 @@ import GObject from "gi://GObject"
 import GLib from "gi://GLib"
 import { showAppContext, hidePanel } from "../../../state"
 import { favorites, setFavorites, saveFavorites, type FavoriteApp } from "../../../data/favorites"
-import { checkExecExists } from "../../../data/appResolver"
+import { checkExecExists, comandoDeFavorito, extractBin } from "../../../data/appResolver"
 import { launchApp } from "../../../data/launch"
 import { activarDobleClic } from "../../shared/dobleClic"
 import { crearIconoApp, construirTileApp } from "../../shared/tarjetaApp"
@@ -47,14 +47,16 @@ let _draggedId: string | null = null
 let _workOrder: string[] = []    // current display order during drag
 let _origOrder: string[] = []    // order before drag started (for cancel restore)
 
+const seVe = (app: FavoriteApp) => checkExecExists(comandoDeFavorito(app))
+
 function _displayOrder(): string[] {
-  return favorites.get().filter(a => checkExecExists(a.exec)).map(a => a.id)
+  return favorites.get().filter(seVe).map(a => a.id)
 }
 
 function _commitOrder() {
   const favMap = new Map(favorites.get().map(f => [f.id, f]))
   const visible = _workOrder.map(id => favMap.get(id)).filter((f): f is FavoriteApp => !!f)
-  const hidden  = favorites.get().filter(f => !checkExecExists(f.exec))
+  const hidden  = favorites.get().filter(f => !seVe(f))
   const next = [...visible, ...hidden]
   setFavorites(next)
   saveFavorites(next)
@@ -65,14 +67,16 @@ function _commitOrder() {
 function buildAppFlowBtn(app: FavoriteApp): Gtk.Button {
   const btn = new Gtk.Button({ cssClasses: ["apps-tile"] })
 
-  const execName = app.exec.split(" ")[0].split("/").pop() ?? app.exec
-  const gicon = lookupGioIcon(app.id, execName)
+  const gicon = lookupGioIcon(app.id, extractBin(comandoDeFavorito(app)))
   construirTileApp(btn, crearIconoApp(gicon, app.iconName, 42), app.name, false)
+
+  // El comando se pide al pulsar, no al montar el tile: el `.desktop` puede cambiar entre medias.
+  const lanzar = () => launchApp(comandoDeFavorito(app), { id: app.id, nombre: app.name, icono: app.iconName })
 
   // El doble clic lanza directo; se veta mientras hay un arrastre en curso
   // para que soltar un tile sobre sí mismo no lo abra de paso.
   const estaSuprimido = activarDobleClic(btn, () => {
-    launchApp(app.exec, { id: app.id, nombre: app.name, icono: app.iconName })
+    lanzar()
     hidePanel()
   }, () => !_draggedId)
 
@@ -80,16 +84,17 @@ function buildAppFlowBtn(app: FavoriteApp): Gtk.Button {
     if (estaSuprimido()) return
     if (_draggedId) return  // ignore clicks that are actually drag-starts
     try {
+      const execRaw = comandoDeFavorito(app)
       showAppContext({
         id: app.id, name: app.name, iconName: app.iconName, gicon,
-        execRaw: app.exec, execName, appId: app.id,
+        execRaw, execName: extractBin(execRaw), appId: app.id,
         // Los favoritos guardan el id del `.desktop`, no su ruta: se resuelve
         // aquí para que el panel derecho pueda identificar el paquete. Un
         // favorito cuya app ya no existe devuelve `""` y la detección cae en el
         // binario, que es exactamente el caso en que tampoco lo encontrará —
         // por eso el panel deja el motivo escrito en vez de un botón muerto.
         desktopFile: GioUnix.DesktopAppInfo.new(app.id)?.get_filename() ?? "",
-        launch: () => launchApp(app.exec, { id: app.id, nombre: app.name, icono: app.iconName }),
+        launch: lanzar,
       })
     } catch (_) {}
   })
@@ -182,7 +187,7 @@ export function HomeSection() {
 
     // Only show apps whose exec resolves; register in _btnApp for sort/drag
     for (const app of favorites.get()) {
-      if (!checkExecExists(app.exec)) continue
+      if (!seVe(app)) continue
       const btn = buildAppFlowBtn(app)
       _btnApp.set(btn, app)
       appsFlow.append(btn)

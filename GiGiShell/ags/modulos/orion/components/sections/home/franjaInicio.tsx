@@ -41,6 +41,7 @@ import { historial, borrarHistorial, registrarAtajo, type EntradaHistorial } fro
 import { tiempoRelativo } from "../../../data/historial.modelo"
 import { idEscritorioEnfocado } from "../../../../../servicios/escritorios/escritorioEnfocado"
 import { launchApp } from "../../../data/launch"
+import { extractBin } from "../../../data/appResolver"
 import { miniatura, nombreDe } from "../rice/comunes"
 import { crearIconoApp } from "../../shared/tarjetaApp"
 import { activarDobleClic } from "../../shared/dobleClic"
@@ -383,7 +384,7 @@ function filaHistorial(e: EntradaHistorial, ahora: number): Gtk.Widget {
       id: e.id, name: e.nombre, iconName: e.icono || "application-x-executable",
       gicon: info?.get_icon() ?? null,
       execRaw: e.exec,
-      execName: e.exec.split(" ")[0].split("/").pop() ?? e.exec,
+      execName: extractBin(e.exec),
       appId: e.id,
       desktopFile: info?.get_filename() ?? "",
       launch: lanzar,

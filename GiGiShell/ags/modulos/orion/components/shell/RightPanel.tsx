@@ -14,6 +14,7 @@ import {
   type AppContextItem,
 } from "../../state"
 import { addFavorite, removeFavorite, isFavorite, favorites } from "../../data/favorites"
+import { rutasDeConfig } from "../../data/appResolver"
 import { olvidarApp } from "../../data/historial"
 import { invalidarCatalogoApps } from "../../data/catalogo"
 import { desinstalarApp } from "../../data/uninstall"
@@ -47,15 +48,7 @@ function tipoDeFichero(ruta: string): string {
 }
 
 function guessConfigPath(execName: string, appId: string): string | null {
-  const home = GLib.get_home_dir()
-  for (const p of [
-    `${home}/.config/${execName}`,
-    `${home}/.config/${appId.replace(/\.desktop$/, "").split(".").pop() ?? ""}`,
-    `${home}/.${execName}`,
-  ]) {
-    if (GLib.file_test(p, GLib.FileTest.EXISTS)) return p
-  }
-  return null
+  return rutasDeConfig(execName, appId, GLib.get_home_dir()).find(p => GLib.file_test(p, GLib.FileTest.EXISTS)) ?? null
 }
 
 export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
@@ -344,7 +337,7 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
       pinned ? "Desfijar" : "Fijar en inicio",
       () => {
         if (isFavorite(app.appId)) removeFavorite(app.appId)
-        else addFavorite({ id: app.appId, name: app.name, exec: app.execName, iconName: app.iconName })
+        else addFavorite({ id: app.appId, name: app.name, exec: execDeApp(app.execRaw) || app.execName, iconName: app.iconName })
         rebuild()
       }
     )

@@ -4,33 +4,73 @@
 
 import type Gio from "gi://Gio"
 import GLib from "gi://GLib"
+import GioUnix from "gi://GioUnix"
 import type { FavoriteApp } from "./favorites"
 import { getAppInfos } from "./appsInfo"
+import { limpiarExec } from "./ejecutables.modelo.ts"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+// Lanzadores genéricos: el programa real va en sus argumentos.
+const ENVOLTORIOS = new Set(["flatpak", "env", "bash", "sh", "zsh"])
+
+/** Primera palabra de un `Exec`, tal cual está escrita: entre comillas puede llevar espacios. */
+const primeraPalabra = (exec: string) => exec.trim().match(/^"[^"]*"|^'[^']*'|^\S+/)?.[0] ?? ""
+
+const sinComillas = (palabra: string) => palabra.replace(/^(["'])(.*)\1$/, "$2")
+
+/** El programa como lo nombra el `Exec`, con su ruta si la trae. */
+const programaDe = (exec: string) => sinComillas(primeraPalabra(exec))
+
 export function extractBin(exec: string): string {
-  // "code --new-window" → "code"   "/usr/bin/code" → "code"
-  return exec.trim().split(/\s+/)[0].split("/").pop() ?? exec.trim()
+  // "code --new-window" → "code"   '"/opt/My App/app" -x' → "app"
+  const programa = programaDe(exec)
+  return programa.split("/").pop() || programa
+}
+
+/** ¿Está el programa? Como lo nombra el `Exec` (una ruta fuera del `PATH` vale) o por su nombre. */
+function estaInstalado(exec: string): boolean {
+  return !!GLib.find_program_in_path(programaDe(exec)) || !!GLib.find_program_in_path(extractBin(exec))
+}
+
+/** Lo que se lanza de un favorito: el `Exec` de su `.desktop`; lo guardado solo si no lo hay. */
+export function comandoDeFavorito(app: FavoriteApp): string {
+  let exec = ""
+  try {
+    exec = GioUnix.DesktopAppInfo.new(app.id)?.get_commandline() ?? ""
+  } catch (_) {
+    // GJS antiguo lanza en vez de devolver null
+  }
+  return limpiarExec(exec) || app.exec
+}
+
+/** Dónde puede estar la config de una app. Un envoltorio (`flatpak`, `env`…) no dice nada de ella. */
+export function rutasDeConfig(execName: string, appId: string, casa: string): string[] {
+  const bin = extractBin(execName)
+  const propio = ENVOLTORIOS.has(bin) ? "" : bin
+  const corto = appId.replace(/\.desktop$/, "").split(".").pop() ?? ""
+  return [
+    propio && `${casa}/.config/${propio}`,
+    corto && `${casa}/.config/${corto}`,
+    propio && `${casa}/.${propio}`,
+  ].filter(Boolean)
 }
 
 // Session-level cache — avoids repeated PATH scans per rebuild
 const _exists = new Map<string, boolean>()
 
-// Lanzadores genéricos: el programa real va en sus argumentos.
-const ENVOLTORIOS = new Set(["flatpak", "env", "bash", "sh", "zsh"])
-
 export function checkExecExists(exec: string): boolean {
-  const bin = extractBin(exec)
-  if (_exists.has(bin)) return _exists.get(bin)!
+  // Por el programa entero: dos rutas con el mismo nombre no son el mismo programa.
+  const programa = programaDe(exec)
+  if (_exists.has(programa)) return _exists.get(programa)!
   // flatpak/env/bash wrappers are always "available" — the real binary is inside
-  const result = ENVOLTORIOS.has(bin) || !!GLib.find_program_in_path(bin)
-  _exists.set(bin, result)
+  const result = ENVOLTORIOS.has(extractBin(exec)) || estaInstalado(exec)
+  _exists.set(programa, result)
   return result
 }
 
 export function invalidateCache(exec: string) {
-  _exists.delete(extractBin(exec))
+  _exists.delete(programaDe(exec))
 }
 
 // ── Alternative finder ────────────────────────────────────────────────────────
@@ -74,6 +114,9 @@ function scoreGioApp(app: Gio.AppInfo, origBin: string): number {
   return 0
 }
 
+/** `exec` con otro programa y los mismos argumentos. */
+const conPrograma = (exec: string, programa: string) => programa + exec.trim().slice(primeraPalabra(exec).length)
+
 function findInGioApps(origBin: string): string | null {
   let bestExec = ""
   let bestScore = 0
@@ -102,7 +145,7 @@ export function resolveExec(app: FavoriteApp): ResolveResult {
   const bin  = extractBin(orig)
 
   // 1. Already OK
-  if (GLib.find_program_in_path(bin)) {
+  if (estaInstalado(orig)) {
     return { exec: orig, changed: false, available: true }
   }
 
@@ -110,7 +153,7 @@ export function resolveExec(app: FavoriteApp): ResolveResult {
   const variant = tryVariants(bin)
   if (variant) {
     // Replace just the binary part in the original exec string
-    const newExec = orig.replace(/^\S+/, variant)
+    const newExec = conPrograma(orig, variant)
     _exists.set(variant, true)
     return { exec: newExec, changed: true, available: true }
   }
@@ -118,7 +161,7 @@ export function resolveExec(app: FavoriteApp): ResolveResult {
   // 3. Scan installed apps for similar match (slower path)
   const gioExec = findInGioApps(bin)
   if (gioExec) {
-    const newExec = orig.replace(/^\S+/, gioExec)
+    const newExec = conPrograma(orig, gioExec)
     _exists.set(gioExec, true)
     return { exec: newExec, changed: true, available: true }
   }
@@ -136,18 +179,18 @@ export function validateFavorites(apps: FavoriteApp[]): {
 } {
   let anyChanged = false
   const list = apps.map(app => {
-    const bin = extractBin(app.exec)
+    const programa = programaDe(app.exec)
     // Fast path: already in cache as available
-    if (_exists.get(bin) === true) return app
+    if (_exists.get(programa) === true) return app
 
     const r = resolveExec(app)
     if (!r.available) {
       // Keep the entry but mark in cache as missing
-      _exists.set(bin, false)
+      _exists.set(programa, false)
       return app
     }
     if (r.changed) { anyChanged = true; return { ...app, exec: r.exec } }
-    _exists.set(bin, true)
+    _exists.set(programa, true)
     return app
   })
 
