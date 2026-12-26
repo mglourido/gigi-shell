@@ -18,7 +18,7 @@ ficheros.set(HUELLAS, JSON.stringify({ "/f/viejo.png": "hm", "/f/perdido.png": "
 simular({
   "gi://GLib": { default: { ...GLib, get_user_cache_dir: () => "/falso/cache", path_get_basename: (r: string) => r.split("/").at(-1) } },
   "gi://Gio": { default: { FileMonitorFlags: { NONE: 0 }, File: { new_for_path: (r: string) => ({
-    monitor_file: () => ({ connect: (_s: string, f: () => void) => vigilados.set(r, f) }) }) } } },
+    monitor_file: () => ({ connect: (s: string, f: () => void) => { if (s === "changed") vigilados.set(r, f) } }) }) } } },
   ags: { createState }, "ags/process": { execAsync },
   "../../../utilidades/rutas": { RAIZ_REPO: "/falso/repo" },
   "../../../servicios/fondos/carpetasFondos": {

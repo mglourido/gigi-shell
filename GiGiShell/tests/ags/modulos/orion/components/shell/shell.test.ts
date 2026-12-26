@@ -190,6 +190,21 @@ test("cada pestaña lleva a su sección y el indicador queda debajo de la activa
   assert.equal(ticks.size, 0, "destruido ya no escucha")
 })
 
+test("ocultarse antes de tener medida deja de esperar fotogramas", { skip: sinAgs }, () => {
+  ponerSeccion("inicio")
+  const raiz = SectionIndex()
+  const ticks = new Set<number>()
+  let id = 0
+  raiz.add_tick_callback = () => { ticks.add(++id); return id }
+  raiz.remove_tick_callback = (n: number) => { ticks.delete(n) }
+  for (const b of todos(raiz, "section-index-btn")) b.compute_bounds = () => [false, null]
+  raiz.props.mapped = true
+  emitir(raiz, "map")
+  assert.equal(ticks.size, 1, "sin medida, espera al siguiente fotograma")
+  emitir(raiz, "unmap")
+  assert.equal(ticks.size, 0)
+})
+
 test("la rueda sobre las pestañas las desplaza", { skip: sinAgs }, () => {
   const raiz = SectionIndex()
   const scroll = hondo(raiz).find((n) => n.tipo === "Gtk.ScrolledWindow")

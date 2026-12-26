@@ -25,7 +25,7 @@ const guardados: unknown[] = []
 const oyentes = new Map<string, () => void>()
 const stream = (id: string, volume: number): any => ({
   id, volume, senal: null, fuera: false,
-  connect(_s: string, f: () => void) { this.senal = f; return 7 }, disconnect() { this.fuera = true },
+  connect(s: string, f: () => void) { if (s === "notify::volume") this.senal = f; return 7 }, disconnect() { this.fuera = true },
 })
 let streams = [stream("uno", 0.3), stream("dos", 0.9), stream("ajeno", 0.1)]
 simular({
@@ -82,6 +82,17 @@ test("ignora el eco de lo escrito y, mientras se arrastra, lo de fuera", () => {
   assert.deepEqual([vol.arrastrando(), escala.valor], [true, 0.8])
   pulsar(3); pulsar(3)
   assert.deepEqual([vol.arrastrando(), escala.valor, soltado], [false, 0.2, 1])
+})
+
+test("ocultarse a medio arrastre suelta la guarda; destruirse, el globo", () => {
+  pulsar(1)
+  assert.equal(vol.arrastrando(), true)
+  escala.senales.get("unmap")()
+  assert.equal(vol.arrastrando(), false)
+  let sueltos = 0
+  widgets.find((w) => w instanceof Popover).unparent = () => { sueltos++ }
+  escala.senales.get("destroy")()
+  assert.equal(sueltos, 1)
 })
 
 test("sin streams se oculta; al cerrar suelta todas las señales", () => {

@@ -15,7 +15,7 @@ class Entry {
 simular({
   "gi://GLib": { default: { ...GLib, path_get_basename: (r: string) => r.split("/").at(-1) } },
   "gi://Pango": { default: {} },
-  "ags/gtk4": { Gtk: { Entry, EventControllerFocus: class { connect(_s: string, f: () => void) { focos.push(f) } } } },
+  "ags/gtk4": { Gtk: { Entry, EventControllerFocus: class { connect(s: string, f: () => void) { if (s === "leave") focos.push(f) } } } },
   "../../../services/wallpaperThumbs": { loadThumbnails: () => {} },
 })
 const m = await import("../../../../../../../ags/modulos/orion/components/sections/rice/comunes.ts")
@@ -42,4 +42,12 @@ test("normaliza, avisa de lo inválido solo al confirmar con Intro y revierte lo
 
 test("nombre de un fondo sin ruta ni extensión", () => {
   assert.equal(m.nombreDe("/f/playa.de.noche.png"), "playa.de.noche")
+})
+
+test("salir del campo con algo a medias devuelve la hora aceptada, sin marcarlo en rojo", () => {
+  focos.length = 0
+  const e = m.campoHora("07:00", () => true) as unknown as Entry
+  e.set_text("cualquier cosa")
+  focos.at(-1)!()
+  assert.deepEqual([e.texto, e.clases.has("invalida")], ["07:00", false])
 })

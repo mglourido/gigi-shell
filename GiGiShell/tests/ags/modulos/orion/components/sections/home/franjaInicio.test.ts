@@ -248,6 +248,11 @@ test("carrusel: la rueda pasa de página y el touchpad no salta varias de un ges
   assert.equal(tituloCarrusel(), "ABIERTAS")
   emitir(rueda, "scroll", 0, -1)
   assert.equal(tituloCarrusel(), "RECIENTE")
+
+  // Un gesto NUEVO en el mismo sentido no espera la pausa del anterior.
+  const gestoNuevo = () => { emitir(rueda, "scroll-begin"); emitir(rueda, "scroll", 0, 1); return tituloCarrusel() }
+  assert.equal(gestoNuevo(), "ABIERTAS")
+  assert.notEqual(gestoNuevo(), "ABIERTAS")
 })
 
 const jugando = () => hallar(raiz, "fj-tarjeta")

@@ -16,9 +16,9 @@ simular({
   "gi://GLib": { default: GLib }, ags: { createState },
   "gi://Gio": { default: {
     AppInfo: { get_all: () => (lecturas++, apps) },
-    AppInfoMonitor: { get: () => ({ connect: (_s: string, f: () => void) => { alCambiar = f } }) },
+    AppInfoMonitor: { get: () => ({ connect: (s: string, f: () => void) => { if (s === "changed") alCambiar = f } }) },
     FileMonitorFlags: { NONE: 0 },
-    file_new_for_path: (r: string) => ({ monitor: () => ({ connect: (_s: string, f: () => void) => monitores.set(r, f) }) }),
+    file_new_for_path: (r: string) => ({ monitor: () => ({ connect: (s: string, f: () => void) => { if (s === "changed") monitores.set(r, f) } }) }),
   } },
   "./catalogo": { registrarInvalidadorCatalogo: (f: () => void) => { invalidador = f }, invalidarCatalogoApps: () => invalidador() },
   "ags/file": { readFile: (r: string) => { const c = ficheros.get(r); if (c === undefined) throw new Error("no"); return c } },

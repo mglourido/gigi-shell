@@ -9,6 +9,7 @@ import { ejecutados, ficheros, turno } from "../../../../servicios/energia/_fals
 const [rightPanelApp, ponerApp] = createState(null as any)
 const [favorites, ponerFavoritos] = createState([] as any[])
 const hecho: unknown[][] = []
+const seleccionadas: unknown[] = []
 const apunta = (nombre: string) => (...a: unknown[]) => { hecho.push([nombre, ...a]) }
 let resultado = "ok"
 GLib.file_test = (r: string) => ficheros.has(r)
@@ -38,7 +39,7 @@ if (!sinAgs) {
       "ags/modulos/orion/components/shared/tarjetaApp": { crearIconoApp: () => widget("icono") },
     },
   })
-  panel = m.default({ navegacion: { establecerAcciones: () => {}, seleccionarAccion: () => {} } })
+  panel = m.default({ navegacion: { establecerAcciones: () => {}, seleccionarAccion: (n: unknown) => { seleccionadas.push(n) } } })
 }
 
 const app = (id: string) => ({
@@ -76,6 +77,18 @@ test("fijar y desfijar cambian el favorito y el texto del botón", { skip: sinAg
   assert.deepEqual(favorites().map((f: any) => [f.id, f.exec]), [["a.desktop", "editor --nuevo"]])
   pulsarAccion("Desfijar")
   assert.deepEqual(favorites(), [])
+})
+
+test("el foco en una acción de la ficha la deja seleccionada", { skip: sinAgs }, () => {
+  ponerApp(app("a.desktop"))
+  const boton = porClase(panel, "rp-action")[1]
+  seleccionadas.length = 0
+  boton.has_focus = false
+  emitir(boton, "notify::has-focus")
+  assert.equal(seleccionadas.length, 0)
+  boton.has_focus = true
+  emitir(boton, "notify::has-focus")
+  assert.equal(seleccionadas.length, 1)
 })
 
 test("desinstalar solo olvida la app si de verdad se fue", { skip: sinAgs }, async () => {

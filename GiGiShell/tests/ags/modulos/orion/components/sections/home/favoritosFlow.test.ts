@@ -91,6 +91,8 @@ test("arrastrar reordena en vivo; soltar fuera restaura; soltar encima lo guarda
   limpiar()
   const origen = boton(flow, "TRES"), destino = boton(flow, "UNO")
   gesto(origen, "DragSource", "prepare")
+  gesto(origen, "DragSource", "drag-begin")
+  assert.ok(origen.clases.has("app-dragging"), "el tile que se lleva se marca")
   gesto(destino, "DropTarget", "motion")
   assert.deepEqual(orden(flow), ["TRES", "UNO", "DOS"])
   // Con un arrastre en curso el tile ni se selecciona ni se abre.
@@ -98,6 +100,7 @@ test("arrastrar reordena en vivo; soltar fuera restaura; soltar encima lo guarda
   gesto(origen, "GestureClick", "pressed", 2)
   assert.deepEqual([hecho, ejecutados], [[], []])
   gesto(origen, "DragSource", "drag-end")
+  assert.ok(!origen.clases.has("app-dragging"))
   assert.deepEqual(orden(flow), ["UNO", "DOS", "TRES"])
   assert.deepEqual(guardados(), ["uno", "fantasma", "dos", "tres"])
 

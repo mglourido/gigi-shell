@@ -15,7 +15,7 @@ simular({
   ags: { createState }, "ags/process": { execAsync },
   "./search": { resolveSearch: (q: string, s: string) => { consultas.push(`${s}:${q}`); return resuelto } },
   "../ajustes/preferences": { orionAppsDefault, orionRecordarUltimaSeccion },
-  "gi://AstalHyprland": { default: { get_default: () => ({ connect: (_s: string, f: any) => { evento = f } }) } },
+  "gi://AstalHyprland": { default: { get_default: () => ({ connect: (s: string, f: any) => { if (s === "event") evento = f } }) } },
   "../../servicios/juegos/registro": { clienteJuegoEnFoco: juego },
   "../../servicios/juegos/cierreRofi": { escritorioTieneJuego: (d: string) => d === "juego", esRofi: (d: string) => d === "rofi" },
   "./data/ejecutables": { alActualizarEjecutables: (f: any) => { ejecutables = f } },

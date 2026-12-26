@@ -136,6 +136,10 @@ test("resultados: las filas que siguen se reutilizan y se reordenan; un aviso su
   const filas = todos(raiz, "rx-result-row")
   assert.deepEqual(filas.map((f) => leido(f)[0]), ["dos", "tres", "uno"])
   assert.ok(filas[0] === dos && filas[2] === uno, "no se recrean")
+  const [primero, , ultimo] = todos(raiz, "rx-item")
+  ultimo.has_focus = true
+  emitir(ultimo, "notify::has-focus")
+  assert.deepEqual([ultimo.clases.has("seleccionado"), primero.clases.has("seleccionado")], [true, false])
   ponerResultados([{ id: "x", title: "No se pudo leer", soloTexto: true }])
   const vacia = hallar(raiz, "rx-empty")
   assert.deepEqual([todos(raiz, "rx-result-row").length, vacia.label, vacia.visible], [0, "No se pudo leer", true])
@@ -226,6 +230,12 @@ test("aplicaciones: el teclado selecciona; la ficha abierta sigue a la selecció
   a.navegacion.activarSeleccionado()
   assert.equal(hecho[0][0], "ficha")
   ponerFicha(false)
+
+  // El foco de GTK (ratón, lector de pantalla) entra por la misma selección.
+  const zed = a.boton("Zed")
+  zed.has_focus = true
+  emitir(zed, "notify::has-focus")
+  assert.deepEqual([zed.clases.has("seleccionado"), a.boton("Navegador").clases.has("seleccionado")], [true, false])
 })
 
 test("aplicaciones: instalar o quitar repinta al verse; al destruirse no queda escuchando", { skip: sinAgs }, () => {
