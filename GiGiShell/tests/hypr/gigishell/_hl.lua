@@ -28,6 +28,7 @@ function T.nuevo()
     hogar = mktemp(), entorno = {}, proc = {}, popen = {}, ahora = 1000,
     eventos = {}, timers = {}, despachos = {}, ordenes = {}, avisos = {},
     configs = {}, monitores_cfg = {}, envs = {}, binds = {}, reglas = {},
+    capas = {}, gestos = {}, permisos = {}, dispositivos = {},
     ventanas = {}, escritorios = {}, monitores = {}, teclas = {},
     activo = 1, activa = nil, cursor = nil, submap = "", urgente = nil,
   }
@@ -193,8 +194,11 @@ function T.nuevo()
   end
   function hl.exec_cmd(orden) m.ordenes[#m.ordenes + 1] = orden end
   hl.notification = { create = function(t) m.avisos[#m.avisos + 1] = t.text end }
-  for _, nombre in ipairs({ "animation", "curve", "layer_rule", "workspace_rule", "device",
-                            "gesture", "permission", "exec_scheduled_prop_refresh_immediately" }) do
+  for _, par in ipairs({ { "layer_rule", "capas" }, { "gesture", "gestos" }, { "permission", "permisos" },
+                         { "device", "dispositivos" } }) do
+    hl[par[1]] = function(t) m[par[2]][#m[par[2]] + 1] = t end
+  end
+  for _, nombre in ipairs({ "animation", "curve", "workspace_rule", "exec_scheduled_prop_refresh_immediately" }) do
     hl[nombre] = function() end
   end
 

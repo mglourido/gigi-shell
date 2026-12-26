@@ -54,6 +54,40 @@ class Proc(unittest.TestCase):
         self.assertIsNotNone(leer_sistema("/proc/sys/kernel/core_pattern"), rompe("eventd/src/sistema.rs"))
 
 
+class FichaDelEquipo(unittest.TestCase):
+    """Ajustes > Sistema > Información: si un nombre cambia, la fila queda vacía sin error."""
+
+    FICHERO = "ags/modulos/ajustes/sistema/informacion.ts"
+
+    def test_cpuinfo(self):
+        texto = leer_sistema("/proc/cpuinfo") or ""
+        if "model name" not in texto and os.uname().machine != "x86_64":
+            self.skipTest("cpuinfo de otra arquitectura")
+        for patron in (r"^model name\s*:\s*(.+)$", r"^cpu cores\s*:\s*(\d+)$", r"^siblings\s*:\s*(\d+)$"):
+            self.assertRegex(texto, re.compile(patron, re.M), rompe(self.FICHERO))
+
+    def test_identificacion_de_la_placa(self):
+        base = Path("/sys/devices/virtual/dmi/id")
+        if not base.is_dir():
+            self.skipTest("equipo sin DMI")
+        for nombre in ("sys_vendor", "product_name", "board_vendor", "board_name", "bios_vendor", "bios_version",
+                       "bios_date"):
+            self.assertIsNotNone(leer_sistema(str(base / nombre)), f"falta dmi/id/{nombre}. {rompe(self.FICHERO)}")
+
+    def test_cache_y_frecuencias_de_la_cpu(self):
+        cpu = Path("/sys/devices/system/cpu/cpu0")
+        if (cpu / "cpufreq").is_dir():
+            for nombre in ("scaling_governor", "scaling_driver", "cpuinfo_min_freq", "cpuinfo_max_freq"):
+                self.assertTrue(leer_sistema(str(cpu / "cpufreq" / nombre)), f"cpufreq sin {nombre}. "
+                                + rompe(self.FICHERO))
+        caches = list(cpu.glob("cache/index*"))
+        if not caches:
+            self.skipTest("el kernel no describe las cachés")
+        for cache in caches:
+            self.assertRegex(leer_sistema(str(cache / "level")) or "", r"^\d$", rompe(self.FICHERO))
+            self.assertRegex(leer_sistema(str(cache / "size")) or "", r"^\d+K$", rompe(self.FICHERO))
+
+
 class Bateria(unittest.TestCase):
     def test_bateria_del_equipo(self):
         base = Path("/sys/class/power_supply")

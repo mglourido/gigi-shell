@@ -11,6 +11,10 @@ import { interpretarMuestraCpu, interpretarRamUsadaGiB, elegirProcesosTop, calcu
 import { clasificarCapturas } from "../../ags/servicios/multimedia/capturasMicrofono.ts"
 import { parseAvailableModes, buildMonitorSpecLua, modoMasCercanoAHz } from "../../ags/servicios/pantalla/modes.ts"
 import { parseModetestCaps } from "../../ags/servicios/pantalla/caps.ts"
+import { scopesVivos } from "../../ags/modulos/ajustes/energia/scopesApps.ts"
+import { parsearMonitores } from "../../ags/modulos/ajustes/sistema/monitores.ts"
+import { parseBtime } from "../../ags/modulos/notificaciones/cleanup/btime.ts"
+import { extraerInicioProceso, extraerPadreProceso } from "../../ags/servicios/aplicaciones/procesos.ts"
 
 const raiz = join(import.meta.dirname, "../..")
 const rompe = (...ficheros: string[]) => `Rompería: ${ficheros.join(", ")}`
@@ -148,4 +152,44 @@ test("modetest da las capacidades de los conectores que AGS busca por nombre", (
   assert.ok(todas ? vistos.length === conectados.length : Object.keys(caps).length > 0,
     `modetest y Hyprland no nombran igual los conectores (${Object.keys(caps)} / ${conectados}). `
     + rompe("ags/servicios/pantalla/caps.ts", "ags/servicios/pantalla/service.ts"))
+})
+
+test("la hora de arranque, y el inicio y el padre de un proceso, se leen de /proc", () => {
+  const aviso = rompe("ags/modulos/notificaciones/cleanup/btime.ts", "ags/servicios/aplicaciones/procesos.ts")
+  const btime = parseBtime(readFileSync("/proc/stat", "utf8"))
+  const uptime = Number(readFileSync("/proc/uptime", "utf8").split(" ")[0])
+  assert.ok(btime !== null && Math.abs(Date.now() / 1000 - uptime - btime) < 3600 * 24, aviso)
+  const propio = readFileSync("/proc/self/stat", "utf8")
+  assert.equal(extraerPadreProceso(propio), process.ppid, aviso)
+  assert.match(extraerInicioProceso(propio) ?? "", /^\d+$/, aviso)
+  // starttime va en ticks desde el arranque: tiene que situar el nacimiento de este proceso.
+  const nacido = Number(extraerInicioProceso(propio)) / Number(salida("getconf", ["CLK_TCK"]))
+  assert.ok(Math.abs(uptime - process.uptime() - nacido) < 5, aviso)
+})
+
+test("los scopes de las apps se reconocen en la salida de systemctl", (t) => {
+  const args = ["--user", "list-units", "--type=scope", "--no-legend", "--plain"]
+  const r = spawnSync("systemctl", args, { encoding: "utf8", env: { ...process.env, LC_ALL: "C" }, timeout: 20_000 })
+  if (r.status !== 0) return t.skip("sin systemd de usuario")
+  const unidades = r.stdout.split("\n").map((l) => l.trim().split(/\s+/)[0]).filter((u) => u.startsWith("app-"))
+  if (!unidades.length) return t.skip("sin apps en scopes")
+  const vivos = scopesVivos(r.stdout)
+  const aviso = rompe("ags/modulos/ajustes/energia/scopesApps.ts", "ags/servicios/energia/suspensionFalsa/congelarApps.ts")
+  // Sin volcar en el fallo qué aplicaciones hay abiertas.
+  assert.equal(vivos.length, unidades.length, aviso)
+  assert.ok(vivos.every((v) => unidades.includes(v.unidad)), aviso)
+  assert.ok(vivos.every((v) => v.nombre && !v.nombre.endsWith(".scope")), aviso)
+})
+
+test("la ficha de pantallas se rellena con lo que da Hyprland", (t) => {
+  const reales = monitores(t).filter((m) => !m.disabled)
+  if (!reales.length) return t.skip("sin monitores encendidos")
+  const fichas = parsearMonitores(JSON.stringify(reales))
+  const aviso = rompe("ags/modulos/ajustes/sistema/monitores.ts")
+  assert.equal(fichas.length, reales.length, aviso)
+  for (const [i, ficha] of fichas.entries()) {
+    assert.equal(ficha.conector, reales[i].name, aviso)
+    assert.ok(ficha.ancho > 0 && ficha.alto > 0 && ficha.frecuencia > 0 && ficha.escala > 0, aviso)
+    assert.ok(ficha.formatoColor, aviso)
+  }
 })

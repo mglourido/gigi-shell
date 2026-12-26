@@ -49,6 +49,10 @@ class Consultas(Base):
                                 "reserved": list, "vrr": bool, "focused": bool, "disabled": bool,
                                 "currentFormat": str, "mirrorOf": str, "availableModes": list,
                                 "activeWorkspace": dict}, PANTALLA)
+                # Ficha de Ajustes > Sistema y comparación con lo guardado en Ajustes > Pantalla.
+                self.campos(m, {"make": str, "model": str, "physicalWidth": int, "physicalHeight": int,
+                                "colorManagementPreset": str},
+                            ("ags/modulos/ajustes/sistema/monitores.ts", "ags/servicios/pantalla/modes.ts"))
                 self.assertEqual(len(m["reserved"]), 4, "`reserved` ya no son 4 bordes. " + rompe(*PANTALLA))
                 self.assertIn("id", m["activeWorkspace"], rompe("hypr/scripts/grabar-pantalla.sh"))
                 for modo in m["availableModes"]:
@@ -64,6 +68,8 @@ class Consultas(Base):
             self.campos(v, {"address": str, "mapped": bool, "hidden": bool, "at": list, "size": list,
                             "workspace": dict, "floating": bool, "monitor": int, "class": str,
                             "title": str, "initialClass": str, "pid": int, "fullscreen": int}, VENTANAS)
+            self.campos(v, {"initialTitle": str, "xwayland": bool},
+                        ("ags/servicios/ventanas/emergentesX11.ts", "ags/servicios/multimedia/presentacionApps.ts"))
             self.assertRegex(v["address"], r"^0x[0-9a-f]+$", rompe(*VENTANAS))
             self.assertIsInstance(v["workspace"].get("id"), int, rompe(*VENTANAS))
 
