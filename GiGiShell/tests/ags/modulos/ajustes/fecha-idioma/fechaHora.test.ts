@@ -139,3 +139,13 @@ test("buscar ciudad codifica la consulta y ubicación manual con zona automátic
   assert.deepEqual([disco().source, disco().location.timezone], ["manual", "C/D"])
   assert.ok(ordenes().includes("timedatectl set-timezone C/D"))
 })
+
+test("buscar una ciudad con apóstrofo no pasa por el shell", async () => {
+  const m = await cargar()
+  salidas.push([/open-meteo/, JSON.stringify({ results: [{ name: "L'Aquila", country: "Italia", latitude: 1, longitude: 2 }] })])
+  ejecutados.length = 0
+  const [ciudad] = await m.searchCity("L'Aquila")
+  assert.equal(ciudad.name, "L'Aquila, Italia")
+  assert.equal(ejecutados[0][0], "curl")
+  assert.equal(new URL(ejecutados[0].at(-1)!).searchParams.get("name"), "L'Aquila")
+})
