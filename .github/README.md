@@ -143,6 +143,8 @@ its real type and, if ClamAV is installed, scans it, so a stray binary or macro 
 into the repo. There is no CI: before sending a pull request (the tests are only there on a [developer install](#-what-it-leaves-in-your-home-directory)), run `GiGiShell/bin/preflight.sh` and `GiGiShell/tests/ejecutar.sh`.
 Details in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
+The installer allows you to run tests on what you are about to install, if you wish.
+
 ## 📄 License
 
 Do whatever you want with this. The code is released under the [0BSD license](LICENSE): use, copy,
