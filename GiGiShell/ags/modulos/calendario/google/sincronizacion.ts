@@ -19,16 +19,20 @@ import { cargarJsonCrudo, saveJsonAsync } from "../../../servicios/almacenamient
 import { hoyISO, sumarDias } from "../dominio/fechas.ts"
 import type { EventoCalendario } from "../dominio/tipos.ts"
 import { eventos, reemplazarEventos } from "../estado.ts"
-import { RUTA_SYNC } from "../persistencia/repositorio.ts"
+import { copiaDeConflicto, mismoContenido } from "../dominio/conflicto.ts"
+import { generarId, RUTA_SYNC } from "../persistencia/repositorio.ts"
 import { hayCuentaConfigurada } from "./autenticacion.ts"
+import { avisarConflicto } from "./avisoConflicto.ts"
 import {
   actualizarEventoRemoto,
   crearEventoRemoto,
   eliminarEventoRemoto,
   listarCalendarios,
   listarEventos,
+  obtenerEventoRemoto,
 } from "./cliente.ts"
-import { fusionar, mutacionesPendientes, trasSubir } from "./fusion.ts"
+import { fusionar, ganaRemoto, mutacionesPendientes, trasSubir } from "./fusion.ts"
+import type { Mutacion } from "./fusion.ts"
 import { calendarioDesdeGoogle, desdeGoogle, haciaGoogle } from "./mapeo.ts"
 import type { CalendarioGoogle } from "./mapeo.ts"
 
@@ -126,10 +130,6 @@ export async function sincronizar(
   posponerAuto(MIN_INTERVALO_AUTO_MS)
   establecerEstadoSync({ fase: "sincronizando" })
   try {
-    // El orden importa: primero se SUBE lo pendiente y luego se baja. Al revés, la bajada marcaría
-    // como conflicto lo que estaba a punto de subirse sin problema.
-    await subirPendientes()
-
     const listado = await listarCalendarios()
     if (!listado.ok) {
       posponerAuto(MIN_INTERVALO_FALLO_MS)
@@ -143,6 +143,10 @@ export async function sincronizar(
       if (cal) calendarios.push(cal)
     }
     establecerCalendariosRemotos(calendarios)
+
+    // Con los calendarios ya listados (la subida usa su aviso por defecto) y antes de bajar los
+    // eventos: así la bajada trae ya el resultado de lo subido.
+    await subirPendientes()
 
     const tokens = leerSyncTokens()
     let huboError = false
@@ -165,7 +169,6 @@ export async function sincronizar(
 
     if (descargas.length > 0) {
       let lista = eventos.get()
-      let conflictos = 0
       for (const { calendario, datos } of descargas) {
         const fusion = fusionar(lista, {
           remotos: datos.remotos,
@@ -174,12 +177,8 @@ export async function sincronizar(
           completa: datos.completa,
         })
         lista = fusion.eventos
-        conflictos += fusion.conflictos
       }
       reemplazarEventos(lista)
-      if (conflictos > 0) {
-        console.info(`[google-calendar] ${conflictos} conflicto(s) sin resolver`)
-      }
     }
 
     guardarSyncTokens(tokens)
@@ -250,61 +249,126 @@ async function descargarCalendario(
   return { remotos, eliminados, completa: syncToken === undefined }
 }
 
+/** Un cambio sobre la lista, aplicado al acabar la subida sobre lo que haya entonces. */
+type Cambio = (lista: EventoCalendario[]) => EventoCalendario[]
+
+/** Para un borrado, que allí ya no esté es lo mismo que haberlo hecho. */
+const yaNoEsta = (r: { ok: boolean; estado: number }) => r.ok || r.estado === 404 || r.estado === 410
+
+/** Sin versión guardada no se escribe a ciegas: se trata como si Google hubiera rechazado la nuestra. */
+const OTRA_VERSION = { ok: false, estado: 412, datos: null }
+
+const quitar = (id: string): Cambio => (lista) => trasSubir(lista, id, null)
+
+/** Google ha aceptado `enviado` y contesta `datos`. */
+function confirmada(enviado: EventoCalendario, datos: Record<string, unknown>): Cambio {
+  const remoto = {
+    remotoId: typeof datos.id === "string" ? datos.id : enviado.remotoId,
+    etag: typeof datos.etag === "string" ? datos.etag : undefined,
+    actualizadoEn: typeof datos.updated === "string" ? datos.updated : undefined,
+  }
+  return (lista) => trasSubir(lista, enviado.id, remoto, enviado)
+}
+
 /**
- * Cola offline: sube lo pendiente.
+ * El evento ya no está en Google como lo conocíamos (412, o borrado): **gana Google y lo escrito
+ * aquí queda como copia**. Un borrado no se aplica sobre algo que allí ha cambiado.
+ * `null` = no se ha podido saber; sigue en cola.
+ */
+async function resolverConflicto({ evento, tipo }: Mutacion): Promise<Cambio | null> {
+  const { calendarioId } = evento
+  const remotoId = evento.remotoId!
+  const actual = await obtenerEventoRemoto(calendarioId, remotoId)
+  let remoto: EventoCalendario | null = null
+  if (actual.ok && actual.datos) {
+    const aviso = calendariosRemotos.get().find((c) => c.id === calendarioId)?.avisoPorDefecto
+    const leido = desdeGoogle(actual.datos as any, calendarioId, evento.permiso, () => evento.id, aviso)
+    if (leido.tipo === "ignorado") return null
+    if (leido.tipo === "evento") remoto = leido.evento
+  } else if (actual.estado !== 404 && actual.estado !== 410) {
+    return null
+  }
+
+  // Allí ya está lo nuestro (se perdió la respuesta) o solo ha cambiado algo que aquí no se ve.
+  if (remoto && mismoContenido(remoto, evento)) {
+    if (tipo !== "eliminar") return confirmada(evento, actual.datos!)
+    const r = await eliminarEventoRemoto(calendarioId, remotoId, remoto.sincronizacion?.etag)
+    return yaNoEsta(r) ? quitar(evento.id) : null
+  }
+
+  if (tipo === "eliminar") {
+    if (!remoto) return quitar(evento.id)
+    return (lista) => {
+      avisarConflicto(`«${evento.titulo}» cambió en Google y no se ha borrado. Bórralo de nuevo si sigues queriendo.`)
+      return ganaRemoto(lista, evento.id, remoto)
+    }
+  }
+
+  return (lista) => {
+    // Se copia lo ÚLTIMO escrito aquí, no lo que salió. Si se ha borrado con la petición en vuelo,
+    // lo decide la siguiente pasada.
+    const local = lista.find((e) => e.id === evento.id)
+    if (!local || local.sincronizacion?.pendiente === "eliminar") return lista
+    const copia = copiaDeConflicto(local, generarId())
+    avisarConflicto(remoto
+      ? `«${local.titulo}» también se cambió en Google: se queda esa versión y la tuya se guarda como «${copia.titulo}».`
+      : `«${local.titulo}» se borró en Google: lo que cambiaste se guarda como «${copia.titulo}».`)
+    return ganaRemoto(lista, evento.id, remoto, copia)
+  }
+}
+
+/**
+ * Cola offline: sube lo pendiente. Las ediciones y borrados van condicionados a la versión que se
+ * conocía (`If-Match`), para no pisar lo cambiado desde el móvil.
  *
  * Un fallo en una mutación **no aborta las demás ni descarta la pendiente**: se queda en cola para
  * el siguiente intento. Es lo que hace que crear un evento sin conexión funcione — se guarda local,
  * se marca, y sube cuando haya red.
  */
 async function subirPendientes(): Promise<void> {
-  // Las confirmaciones se ACUMULAN y se aplican de una vez, por lo mismo que la fusión de la
-  // bajada: cada `reemplazarEventos` es una publicación de estado, y con diez mutaciones en cola
-  // eran diez reconstrucciones de la cuadrícula y de la agenda por monitor mientras subía. Y como
-  // `trasSubir` es puro, plegarlas al final sobre `eventos.get()` respeta lo que el usuario haya
-  // tocado durante la subida.
-  const confirmadas: Array<{ enviado: EventoCalendario; remoto: Parameters<typeof trasSubir>[2] }> = []
+  // Los cambios se ACUMULAN y se aplican de una vez, por lo mismo que la fusión de la bajada: cada
+  // `reemplazarEventos` es una publicación de estado, y con diez mutaciones en cola eran diez
+  // reconstrucciones de la cuadrícula y de la agenda por monitor mientras subía. Y como son
+  // funciones puras sobre la lista, plegarlos al final sobre `eventos.get()` respeta lo que el
+  // usuario haya tocado durante la subida.
+  const cambios: Cambio[] = []
 
   for (const mutacion of mutacionesPendientes(eventos.get())) {
     const { evento, tipo } = mutacion
     if (evento.permiso !== "escritura") continue
 
     try {
-      if (tipo === "eliminar") {
-        if (!evento.remotoId) {
-          confirmadas.push({ enviado: evento, remoto: null })
-          continue
+      const { calendarioId, remotoId } = evento
+      const etag = evento.sincronizacion?.etag
+      let cambio: Cambio | null = null
+
+      if (!remotoId) {
+        if (tipo === "eliminar") {
+          cambio = quitar(evento.id)
+        } else {
+          const r = await crearEventoRemoto(calendarioId, haciaGoogle(evento))
+          if (r.ok && r.datos) cambio = confirmada(evento, r.datos)
         }
-        const r = await eliminarEventoRemoto(evento.calendarioId, evento.remotoId)
-        // Un 404 es éxito para un borrado: ya no está, que es justo lo que se pedía.
-        if (r.ok || r.estado === 404) confirmadas.push({ enviado: evento, remoto: null })
-        continue
+      } else if (tipo === "eliminar") {
+        const r = etag ? await eliminarEventoRemoto(calendarioId, remotoId, etag) : OTRA_VERSION
+        if (yaNoEsta(r)) cambio = quitar(evento.id)
+        else if (r.estado === 412) cambio = await resolverConflicto(mutacion)
+      } else {
+        const r = etag
+          ? await actualizarEventoRemoto(calendarioId, remotoId, haciaGoogle(evento), etag)
+          : OTRA_VERSION
+        if (r.ok && r.datos) cambio = confirmada(evento, r.datos)
+        else if (r.estado === 404 || r.estado === 410 || r.estado === 412) cambio = await resolverConflicto(mutacion)
       }
 
-      const cuerpo = haciaGoogle(evento)
-      const r = evento.remotoId
-        ? await actualizarEventoRemoto(evento.calendarioId, evento.remotoId, cuerpo)
-        : await crearEventoRemoto(evento.calendarioId, cuerpo)
-      if (!r.ok || !r.datos) continue
-
-      const datos = r.datos as Record<string, unknown>
-      confirmadas.push({
-        enviado: evento,
-        remoto: {
-          remotoId: typeof datos.id === "string" ? datos.id : evento.remotoId,
-          etag: typeof datos.etag === "string" ? datos.etag : undefined,
-          actualizadoEn: typeof datos.updated === "string" ? datos.updated : undefined,
-        },
-      })
+      if (cambio) cambios.push(cambio)
     } catch (e) {
       console.warn(`[google-calendar] no se pudo subir ${evento.id}:`, e)
     }
   }
 
-  if (confirmadas.length === 0) return
-  let lista = eventos.get()
-  for (const { enviado, remoto } of confirmadas) lista = trasSubir(lista, enviado.id, remoto, enviado)
-  reemplazarEventos(lista)
+  if (cambios.length === 0) return
+  reemplazarEventos(cambios.reduce((lista, cambio) => cambio(lista), eventos.get()))
 }
 
 /** Texto del chip de la cabecera. */

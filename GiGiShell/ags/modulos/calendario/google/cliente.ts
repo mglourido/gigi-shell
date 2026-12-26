@@ -30,6 +30,7 @@ async function peticion<T>(
   ruta: string,
   parametros: Record<string, string | undefined>,
   cuerpo: unknown | null,
+  siCoincide?: string,
   reintento = false,
 ): Promise<RespuestaApi<T>> {
   const token = await obtenerAccessToken()
@@ -47,6 +48,8 @@ async function peticion<T>(
     "-H", `Authorization: Bearer ${token}`,
     "-H", "Content-Type: application/json",
   ]
+  // Con `If-Match`, Google rechaza (412) la escritura si el evento ya no está en esa versión.
+  if (siCoincide) argumentos.push("-H", `If-Match: ${siCoincide}`)
   if (cuerpo !== null) argumentos.push("-d", JSON.stringify(cuerpo))
   argumentos.push(`${BASE}${ruta}${query ? `?${query}` : ""}`)
 
@@ -66,7 +69,7 @@ async function peticion<T>(
   // problema de credenciales, y reintentar en bucle solo consigue que Google nos limite.
   if (estado === 401 && !reintento) {
     invalidarToken()
-    return peticion<T>(metodo, ruta, parametros, cuerpo, true)
+    return peticion<T>(metodo, ruta, parametros, cuerpo, siCoincide, true)
   }
 
   if (estado === 410) {
@@ -130,24 +133,23 @@ export function crearEventoRemoto(calendarioId: string, cuerpo: Record<string, u
   )
 }
 
+function rutaEvento(calendarioId: string, eventoId: string): string {
+  return `/calendars/${encodeURIComponent(calendarioId)}/events/${encodeURIComponent(eventoId)}`
+}
+
+export function obtenerEventoRemoto(calendarioId: string, eventoId: string) {
+  return peticion<Record<string, unknown>>("GET", rutaEvento(calendarioId, eventoId), {}, null)
+}
+
 export function actualizarEventoRemoto(
   calendarioId: string,
   eventoId: string,
   cuerpo: Record<string, unknown>,
+  etag: string,
 ) {
-  return peticion<Record<string, unknown>>(
-    "PATCH",
-    `/calendars/${encodeURIComponent(calendarioId)}/events/${encodeURIComponent(eventoId)}`,
-    {},
-    cuerpo,
-  )
+  return peticion<Record<string, unknown>>("PATCH", rutaEvento(calendarioId, eventoId), {}, cuerpo, etag)
 }
 
-export function eliminarEventoRemoto(calendarioId: string, eventoId: string) {
-  return peticion<null>(
-    "DELETE",
-    `/calendars/${encodeURIComponent(calendarioId)}/events/${encodeURIComponent(eventoId)}`,
-    {},
-    null,
-  )
+export function eliminarEventoRemoto(calendarioId: string, eventoId: string, etag?: string) {
+  return peticion<null>("DELETE", rutaEvento(calendarioId, eventoId), {}, null, etag)
 }

@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   fusionar, mutacionesPendientes, trasSubir,
-  resolverConflictoConLocal, resolverConflictoConRemoto,
+  ganaRemoto,
 } from "../../../../../ags/modulos/calendario/google/fusion.ts"
 
 const google = (remotoId: string, extra: any = {}): any => ({
@@ -38,22 +38,19 @@ test("la versión remota sustituye a la local conservando el id", () => {
   assert.equal(r.eventos[0].titulo, "nuevo")
 })
 
-test("un cambio local sin subir gana; solo es conflicto si el remoto cambió", () => {
+test("un cambio local sin subir se conserva con su etag de antes, cambie o no el remoto", () => {
   const pendiente = google("a", { titulo: "mío", sincronizacion: { etag: "v1", pendiente: "editar" } })
   const igual = fundir([pendiente], { remotos: [google("a")] })
   assert.equal(igual.eventos[0], pendiente)
-  assert.equal(igual.conflictos, 0)
   const cambiado = fundir([pendiente], { remotos: [google("a", { sincronizacion: { etag: "v2" } })] })
-  assert.equal(cambiado.eventos[0].titulo, "mío")
-  assert.equal(cambiado.eventos[0].sincronizacion?.conflicto, true)
+  assert.equal(cambiado.eventos[0], pendiente)
 })
 
 test("borrado remoto contra edición local conserva; contra borrado local elimina", () => {
   const editado = google("a", { sincronizacion: { etag: "v1", pendiente: "editar" } })
   const borrado = google("b", { sincronizacion: { etag: "v1", pendiente: "eliminar" } })
   const r = fundir([editado, borrado], { eliminados: ["a", "b"] })
-  assert.deepEqual(r.eventos.map((e) => e.remotoId), ["a"])
-  assert.equal(r.eventos[0].sincronizacion?.conflicto, true)
+  assert.deepEqual(r.eventos, [editado])
 })
 
 test("una pasada completa no borra lo que aún tiene cambios sin subir", () => {
@@ -61,11 +58,12 @@ test("una pasada completa no borra lo que aún tiene cambios sin subir", () => {
   assert.deepEqual(fundir([editado], { completa: true }).eventos, [editado])
 })
 
-test("la cola excluye los conflictos, y resolverlos la recompone", () => {
-  const lista = [google("a", { sincronizacion: { pendiente: "editar", conflicto: true } }), google("b")]
-  assert.deepEqual(mutacionesPendientes(lista), [])
-  assert.equal(mutacionesPendientes(resolverConflictoConLocal(lista, "l-a"))[0].tipo, "editar")
-  assert.deepEqual(mutacionesPendientes(resolverConflictoConRemoto(lista, "l-a")), [])
+test("ganar el remoto lo pone en su sitio con el id local y deja la copia al lado", () => {
+  const lista = [google("a"), google("b")]
+  const copia = google("c")
+  assert.deepEqual(ganaRemoto(lista, "l-a", google("a", { id: "otro", titulo: "allí" }), copia).map((e) => [e.id, e.titulo]),
+    [["l-a", "allí"], ["l-c", "c"], ["l-b", "b"]])
+  assert.deepEqual(ganaRemoto(lista, "l-a", null).map((e) => e.id), ["l-b"])
 })
 
 test("trasSubir limpia el pendiente de lo que se subió tal cual, y quita lo borrado", () => {

@@ -79,7 +79,6 @@ function leerSincronizacion(valor: unknown): SincronizacionEvento | undefined {
   if (bruto.pendiente === "crear" || bruto.pendiente === "editar" || bruto.pendiente === "eliminar") {
     out.pendiente = bruto.pendiente
   }
-  if (bruto.conflicto === true) out.conflicto = true
   return Object.keys(out).length > 0 ? out : undefined
 }
 

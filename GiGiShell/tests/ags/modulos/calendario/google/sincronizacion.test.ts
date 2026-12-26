@@ -2,11 +2,12 @@
 // estado y un disco de mentira: no sale ninguna petición ni se toca $HOME.
 import { test, beforeEach } from "node:test"
 import assert from "node:assert/strict"
-import { simular, createState, GLib, execAsync, sistema } from "../../../servicios/energia/_falsos.ts"
+import { simular, createState, GLib, execAsync, sistema, ejecutados } from "../../../servicios/energia/_falsos.ts"
 
 const [eventos, establecer] = createState<any[]>([])
 const disco = new Map<string, any>()
 const [calendarVisible] = createState(false)
+let ids = 0
 
 simular({
   "gi://GLib": { default: GLib },
@@ -14,7 +15,7 @@ simular({
   "ags/process": { execAsync },
   "../../../estado/shell": { calendarVisible },
   "../estado.ts": { eventos, reemplazarEventos: establecer },
-  "../persistencia/repositorio.ts": { RUTA_SYNC: "sync" },
+  "../persistencia/repositorio.ts": { RUTA_SYNC: "sync", generarId: () => `nuevo-${++ids}` },
   "./autenticacion.ts": {
     hayCuentaConfigurada: () => true,
     obtenerAccessToken: async () => "token-falso",
@@ -27,13 +28,17 @@ simular({
 })
 const { sincronizar, estadoSync } = await import("../../../../../ags/modulos/calendario/google/sincronizacion.ts")
 
-interface Peticion { metodo: string; ruta: string; q: URLSearchParams }
+interface Peticion { metodo: string; ruta: string; q: URLSearchParams; siCoincide?: string }
 const peticiones: Peticion[] = []
 /** Cada test decide qué contesta Google: `[estado, cuerpo]`. */
 let google: (p: Peticion) => [number, unknown]
 sistema.responder = (argv) => {
+  if (argv[0] !== "curl") return ""
   const url = new URL(argv.at(-1)!)
-  const p = { metodo: argv[argv.indexOf("-X") + 1], ruta: url.pathname.replace("/calendar/v3", ""), q: url.searchParams }
+  const p: Peticion = {
+    metodo: argv[argv.indexOf("-X") + 1], ruta: url.pathname.replace("/calendar/v3", ""), q: url.searchParams,
+    siCoincide: argv.find((a) => a.startsWith("If-Match: "))?.slice("If-Match: ".length),
+  }
   peticiones.push(p)
   const [estado, cuerpo] = google(p)
   if (estado === 0) throw new Error("sin red")
@@ -55,6 +60,7 @@ beforeEach(() => {
   establecer([])
   disco.clear()
   peticiones.length = 0
+  ejecutados.length = 0
 })
 
 test("sin red no se toca nada", async () => {
@@ -123,4 +129,97 @@ test("editar de nuevo mientras sube no pierde la segunda edición", async () => 
   await sincronizar({ manual: true })
   assert.deepEqual(titulos(), ["segunda"])
   assert.equal(eventos.get()[0].sincronizacion.pendiente, "editar")
+})
+
+/** Google con un solo evento, `alla` (`null` = ya no está): exige su etag para escribirlo. */
+function conEvento(alla: ReturnType<typeof remoto> | null) {
+  disco.set("sync", { a: "s" })
+  google = ({ metodo, ruta, siCoincide }) => {
+    if (ruta === "/users/me/calendarList") return CALENDARIOS
+    if (ruta.endsWith("/events")) {
+      return metodo === "POST" ? [200, { id: "copia-remota", etag: "c1" }] : [200, { items: [], nextSyncToken: "s" }]
+    }
+    if (metodo === "GET") return alla ? [200, alla] : [404, null]
+    if (!alla) return [410, null]
+    if (siCoincide !== alla.etag) return [412, null]
+    return metodo === "DELETE" ? [204, null] : [200, { ...alla, etag: "v9" }]
+  }
+}
+const escrituras = () => peticiones.filter((p) => p.metodo !== "GET").map((p) => [p.metodo, p.siCoincide])
+const avisos = () => ejecutados.filter((a) => a.includes("string:x-gigishell-event:calendario.conflicto")).length
+const estados = () => eventos.get().map((e) => [e.titulo, e.sincronizacion.pendiente, e.sincronizacion.etag])
+
+test("editar y borrar van condicionados a la versión conocida", async () => {
+  establecer([pendiente("x", "editar")])
+  conEvento(remoto("x", "x", "v1"))
+  await sincronizar({ manual: true })
+  establecer([pendiente("x", "eliminar")])
+  await sincronizar({ manual: true })
+  assert.deepEqual(escrituras(), [["PATCH", "v1"], ["DELETE", "v1"]])
+  assert.deepEqual(eventos.get(), [])
+  assert.equal(avisos(), 0)
+})
+
+test("cambiado también en Google: gana Google y lo de aquí queda como copia, una sola vez", async () => {
+  establecer([local("x", { titulo: "mío", sincronizacion: { etag: "v1", pendiente: "editar" } })])
+  conEvento(remoto("x", "del móvil", "v2"))
+  await sincronizar({ manual: true })
+  assert.deepEqual(estados(), [["del móvil", undefined, "v2"], ["mío (copia)", "crear", undefined]])
+  assert.equal(eventos.get()[0].id, "l-x")
+  assert.equal(avisos(), 1)
+  await sincronizar({ manual: true })
+  await sincronizar({ manual: true })
+  assert.deepEqual(estados(), [["del móvil", undefined, "v2"], ["mío (copia)", undefined, "c1"]])
+  assert.equal(avisos(), 1)
+})
+
+test("respuesta perdida: si allí ya está lo de aquí no hay copia", async () => {
+  establecer([pendiente("x", "editar")])
+  conEvento(remoto("x", "x", "v2"))
+  await sincronizar({ manual: true })
+  assert.deepEqual(estados(), [["x", undefined, "v2"]])
+  assert.equal(avisos(), 0)
+})
+
+test("borrar algo que cambió allí lo recupera; si ya no está, o no cambió nada visible, se borra", async () => {
+  establecer([pendiente("x", "eliminar")])
+  conEvento(remoto("x", "del móvil", "v2"))
+  await sincronizar({ manual: true })
+  assert.deepEqual(estados(), [["del móvil", undefined, "v2"]])
+  assert.equal(avisos(), 1)
+
+  for (const alla of [null, remoto("x", "x", "v2")]) {
+    establecer([pendiente("x", "eliminar")])
+    conEvento(alla)
+    await sincronizar({ manual: true })
+    assert.deepEqual(eventos.get(), [], String(alla?.etag))
+  }
+  assert.equal(avisos(), 1)
+})
+
+test("editar algo borrado en Google lo conserva como copia", async () => {
+  for (const alla of [null, { ...remoto("x", "x", "v2"), status: "cancelled" }]) {
+    establecer([pendiente("x", "editar")])
+    conEvento(alla)
+    await sincronizar({ manual: true })
+    assert.deepEqual(estados(), [["x (copia)", "crear", undefined]])
+  }
+})
+
+test("sin versión guardada no se escribe a ciegas", async () => {
+  establecer([local("x", { titulo: "mío", sincronizacion: { pendiente: "editar" } })])
+  conEvento(remoto("x", "del móvil", "v2"))
+  await sincronizar({ manual: true })
+  assert.deepEqual(escrituras(), [])
+  assert.deepEqual(titulos(), ["del móvil", "mío (copia)"])
+})
+
+test("si no se puede consultar lo de allí, sigue en cola sin tocar nada", async () => {
+  disco.set("sync", { a: "s" })
+  establecer([pendiente("x", "editar")])
+  google = ({ metodo, ruta }) => ruta === "/users/me/calendarList" ? CALENDARIOS
+    : ruta.endsWith("/events") ? [200, { items: [], nextSyncToken: "s" }]
+    : metodo === "PATCH" ? [412, null] : [503, null]
+  await sincronizar({ manual: true })
+  assert.deepEqual(estados(), [["x", "editar", "v1"]])
 })

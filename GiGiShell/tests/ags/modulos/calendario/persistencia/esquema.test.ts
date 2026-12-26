@@ -12,7 +12,7 @@ const leer = (...eventos: any[]) => leerArchivo({ version: 1, eventos })
 test("escribir y releer no pierde nada, incluida la cola de subida", () => {
   const completo = evento({
     origen: "google", calendarioId: "cal-a", remotoId: "r1", descripcion: "d", ubicacion: "u", aviso: 0,
-    sincronizacion: { etag: "v1", actualizadoEn: "2026-03-01T00:00:00Z", pendiente: "eliminar", conflicto: true },
+    sincronizacion: { etag: "v1", actualizadoEn: "2026-03-01T00:00:00Z", pendiente: "eliminar" },
   })
   const archivo = { version: 1, eventos: [completo], configuracion: { calendariosVisibles: ["cal-a"] } }
   const releido = leerArchivo(JSON.parse(JSON.stringify(escribirArchivo(archivo))))

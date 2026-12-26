@@ -10,6 +10,7 @@ import {
   crearEvento,
   edicion,
 } from "../estado.ts"
+import { avisarConflicto } from "../google/avisoConflicto.ts"
 import { crearCampoFecha, crearCampoHora } from "./campos.tsx"
 import { crearCampoAviso } from "./CampoAviso.tsx"
 import { filaFormulario, relleno } from "../filaFormulario.tsx"
@@ -203,7 +204,10 @@ export function FormularioEvento(): Gtk.Widget {
       return
     }
     if (actual!.modo === "crear") crearEvento(borrador)
-    else if (actual!.id) actualizarEvento(actual!.id, borrador)
+    else if (actual!.id && actualizarEvento(actual!.id, borrador, actual!.base)) {
+      const titulo = borrador.titulo.trim()
+      avisarConflicto(`«${titulo}» cambió en Google mientras lo editabas: lo que escribiste se guarda como «${titulo} (copia)».`)
+    }
     cerrarEdicion()
   }
 

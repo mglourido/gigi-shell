@@ -28,23 +28,18 @@ export interface ResultadoFusion {
   anadidos: number
   actualizados: number
   eliminados: number
-  conflictos: number
 }
 
 /**
  * Une una respuesta de Google con la lista local.
  *
- * Tres invariantes:
+ * Dos invariantes:
  *
  * 1. **Lo local no se toca jamás.** Ni se borra ni se reescribe: no viene de Google y Google no
  *    tiene nada que decir sobre ello.
- * 2. **Una mutación local pendiente gana a la versión remota, y se marca el conflicto.** Todavía no
- *    hemos podido subirla, así que la copia de Google es *anterior* a lo que el usuario escribió.
- *    Sobrescribir aquí sería tirar en silencio un cambio hecho a mano — el peor fallo posible de
- *    un sincronizador.
- * 3. **Un borrado remoto no se aplica sobre una edición local pendiente.** Si Google dice «esto ya
- *    no está» pero aquí hay un cambio sin subir, el evento se conserva marcado en conflicto y lo
- *    decide el usuario.
+ * 2. **Una mutación local pendiente se conserva tal cual, con su `etag` de antes**, aunque allí haya
+ *    cambiado o desaparecido. Aquí no se decide nada: al subirla, ese `etag` hace que Google la
+ *    rechace y `sincronizacion.ts` resuelve el conflicto.
  */
 export function fusionar(locales: EventoCalendario[], entrada: EntradaFusion): ResultadoFusion {
   const { remotos, eliminados, calendarioId, completa } = entrada
@@ -60,7 +55,6 @@ export function fusionar(locales: EventoCalendario[], entrada: EntradaFusion): R
   let anadidos = 0
   let actualizados = 0
   let borrados = 0
-  let conflictos = 0
 
   const salida: EventoCalendario[] = []
 
@@ -75,29 +69,16 @@ export function fusionar(locales: EventoCalendario[], entrada: EntradaFusion): R
     const pendiente = ev.sincronizacion?.pendiente
 
     if (eliminadosSet.has(remotoId)) {
-      if (pendiente && pendiente !== "eliminar") {
-        // (3) Borrado remoto contra edición local: se conserva y se marca.
-        conflictos++
-        salida.push({ ...ev, sincronizacion: { ...ev.sincronizacion, conflicto: true } })
-      } else {
-        borrados++
-      }
+      // (2) Un borrado remoto no se aplica sobre una edición local pendiente.
+      if (pendiente && pendiente !== "eliminar") salida.push(ev)
+      else borrados++
       continue
     }
 
     const remoto = remotosPorId.get(remotoId)
     if (remoto) {
       if (pendiente) {
-        // (2) Mutación local sin subir: manda la local. Solo es CONFLICTO si el remoto también
-        // cambió — si el etag es el mismo que conocíamos, nadie ha tocado nada allí y al subir
-        // nuestra versión no se pisa a nadie.
-        const remotoCambio = remoto.sincronizacion?.etag !== ev.sincronizacion?.etag
-        if (remotoCambio) conflictos++
-        salida.push(
-          remotoCambio
-            ? { ...ev, sincronizacion: { ...ev.sincronizacion, conflicto: true } }
-            : ev,
-        )
+        salida.push(ev)
       } else {
         actualizados++
         // Se conserva el id local para no romper la selección de la UI.
@@ -123,7 +104,7 @@ export function fusionar(locales: EventoCalendario[], entrada: EntradaFusion): R
     salida.push(nuevo)
   }
 
-  return { eventos: salida, anadidos, actualizados, eliminados: borrados, conflictos }
+  return { eventos: salida, anadidos, actualizados, eliminados: borrados }
 }
 
 export interface Mutacion {
@@ -136,10 +117,7 @@ export function mutacionesPendientes(eventos: EventoCalendario[]): Mutacion[] {
   const cola: Mutacion[] = []
   for (const evento of eventos) {
     const tipo = evento.sincronizacion?.pendiente
-    // Un conflicto no se sube: lo tiene que resolver el usuario, y reintentar en bucle contra un
-    // remoto que cambió es cómo se pierde el trabajo de alguien.
-    if (!tipo || evento.sincronizacion?.conflicto) continue
-    cola.push({ evento, tipo })
+    if (tipo) cola.push({ evento, tipo })
   }
   return cola
 }
@@ -176,27 +154,19 @@ export function trasSubir(
   return salida
 }
 
-/** Descarta el cambio local y se queda con lo que diga Google la próxima vez. */
-export function resolverConflictoConRemoto(eventos: EventoCalendario[], id: string): EventoCalendario[] {
-  return eventos.map((ev) =>
-    ev.id === id
-      ? { ...ev, sincronizacion: { ...ev.sincronizacion, pendiente: undefined, conflicto: undefined } }
-      : ev,
-  )
-}
-
-/** Conserva el cambio local y vuelve a ponerlo en cola para subirlo. */
-export function resolverConflictoConLocal(eventos: EventoCalendario[], id: string): EventoCalendario[] {
-  return eventos.map((ev) =>
-    ev.id === id
-      ? {
-          ...ev,
-          sincronizacion: {
-            ...ev.sincronizacion,
-            conflicto: undefined,
-            pendiente: ev.sincronizacion?.pendiente ?? "editar",
-          },
-        }
-      : ev,
-  )
+/**
+ * Gana Google: `remoto` (`null` = allí ya no existe) sustituye al evento, conservando su id local, y
+ * `copia` guarda al lado lo que se había escrito aquí.
+ */
+export function ganaRemoto(
+  eventos: EventoCalendario[],
+  id: string,
+  remoto: EventoCalendario | null,
+  copia?: EventoCalendario,
+): EventoCalendario[] {
+  return eventos.flatMap((ev) => {
+    if (ev.id !== id) return [ev]
+    const salida = remoto ? [{ ...remoto, id }] : []
+    return copia ? [...salida, copia] : salida
+  })
 }

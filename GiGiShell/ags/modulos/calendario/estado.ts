@@ -6,6 +6,7 @@ import { ticReloj } from "../../servicios/sistema/reloj.ts"
 import type { BorradorEvento, EventoCalendario } from "./dominio/tipos.ts"
 import { CALENDARIO_LOCAL, COLOR_POR_DEFECTO } from "./dominio/tipos.ts"
 import { agendaDelDia, indicePorFecha } from "./dominio/agenda.ts"
+import { copiaDeConflicto, mismoContenido } from "./dominio/conflicto.ts"
 import { avisoPorDefecto } from "./dominio/avisos.ts"
 import type { EventoEnDia } from "./dominio/agenda.ts"
 import {
@@ -33,6 +34,8 @@ export interface EdicionEvento {
   modo: "crear" | "editar"
   /** Solo en modo editar. */
   id?: string
+  /** Solo en modo editar: el evento tal como estaba al abrir el formulario. */
+  base?: EventoCalendario
   borrador: BorradorEvento
 }
 
@@ -172,6 +175,7 @@ export function abrirEdicion(evento: EventoCalendario) {
   establecerEdicion({
     modo: "editar",
     id: evento.id,
+    base: evento,
     borrador: {
       titulo: evento.titulo,
       descripcion: evento.descripcion,
@@ -208,17 +212,36 @@ export function crearEvento(borrador: BorradorEvento): EventoCalendario {
   return evento
 }
 
-export function actualizarEvento(id: string, borrador: BorradorEvento) {
+/**
+ * Guarda el formulario sobre el evento. `base` es el evento tal como se abrió: si una sincronización
+ * lo ha cambiado o quitado desde entonces, gana lo de Google, lo escrito se guarda como copia y
+ * devuelve `true`.
+ */
+export function actualizarEvento(id: string, borrador: BorradorEvento, base?: EventoCalendario): boolean {
+  const actual = eventos.get().find((e) => e.id === id)
+  const anterior = actual ?? base
+  if (!anterior) return false
+  const editado: EventoCalendario = {
+    ...anterior,
+    // El formulario borra la clave de un texto vaciado: sin esto sobreviviría el viejo.
+    descripcion: undefined,
+    ubicacion: undefined,
+    ...borrador,
+    titulo: borrador.titulo.trim(),
+  }
+
+  if (base?.origen === "google" && (!actual || !mismoContenido(actual, base))) {
+    // Sin nada tecleado, o tecleado lo mismo que llegó, no hay dos versiones que conservar.
+    if (mismoContenido(editado, base) || (actual && mismoContenido(editado, actual))) return false
+    establecerEventos([...eventos.get(), copiaDeConflicto(editado, generarId())])
+    return true
+  }
+
   establecerEventos(
     eventos.get().map((e) =>
       e.id === id
         ? {
-            ...e,
-            // El formulario borra la clave de un texto vaciado: sin esto sobreviviría el viejo.
-            descripcion: undefined,
-            ubicacion: undefined,
-            ...borrador,
-            titulo: borrador.titulo.trim(),
+            ...editado,
             // Una edición local sobre un evento remoto queda pendiente de subir. Si nunca se conecta
             // Google, el campo simplemente no lo lee nadie.
             sincronizacion:
@@ -229,6 +252,7 @@ export function actualizarEvento(id: string, borrador: BorradorEvento) {
         : e,
     ),
   )
+  return false
 }
 
 export function eliminarEvento(id: string) {

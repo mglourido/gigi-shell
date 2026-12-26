@@ -75,3 +75,30 @@ test("Google: borrar y editar quedan en cola; lo local se borra al momento", () 
   assert.deepEqual(estado.eventos.get().map((e) => e.id), ["remoto"])
   assert.equal(buscar("remoto")!.sincronizacion!.pendiente, "eliminar")
 })
+
+test("un formulario abierto antes de una sincronización no pisa lo de Google", () => {
+  const base = { ...evento("g", "2027-03-01", "2027-03-01"), titulo: "cita", origen: "google", remotoId: "r", calendarioId: "a", sincronizacion: { etag: "v1" } } as any
+  const delMovil = { ...base, titulo: "del móvil", sincronizacion: { etag: "v2" } }
+  /** Abre el formulario sobre `base`, deja que pase `despues` y guarda lo tecleado. */
+  const guardar = (despues: any[], titulo: string) => {
+    estado.reemplazarEventos([base])
+    estado.abrirEdicion(base)
+    const { borrador, base: abierto } = estado.edicion.get()!
+    borrador.titulo = titulo
+    estado.reemplazarEventos(despues)
+    return estado.actualizarEvento("g", borrador, abierto)
+  }
+  const resultado = () => estado.eventos.get().map((e) => [e.titulo, e.sincronizacion?.pendiente])
+
+  assert.equal(guardar([delMovil], "mío"), true)
+  assert.deepEqual(resultado(), [["del móvil", undefined], ["mío (copia)", "crear"]])
+  assert.equal(guardar([], "mío"), true, "borrado allí")
+  assert.deepEqual(resultado(), [["mío (copia)", "crear"]])
+  assert.equal(guardar([delMovil], "cita"), false, "no se tecleó nada")
+  assert.deepEqual(resultado(), [["del móvil", undefined]])
+  assert.equal(guardar([delMovil], "del móvil"), false, "coincide")
+  assert.deepEqual(resultado(), [["del móvil", undefined]])
+  // Cambia solo la versión (la confirmación de una subida propia): es una edición normal.
+  assert.equal(guardar([{ ...base, sincronizacion: { etag: "v2" } }], "mío"), false)
+  assert.deepEqual(resultado(), [["mío", "editar"]])
+})

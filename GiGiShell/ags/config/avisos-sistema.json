@@ -143,8 +143,8 @@
       {"id": "arranque.errores-usb", "nombre": "Errores USB en el arranque", "origen": "boot-healthcheck.sh", "efectos": {"clearOnBoot": true}}
     ] },
     { "id": "escritorio", "nombre": "Escritorio", "avisos": [
-      {"id": "desinstalar.ok", "nombre": "App desinstalada", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "notificaciones.reglas-sin-guardar", "nombre": "Reglas de notificaciones sin guardar (fichero con errores)", "origen": "modulos/notificaciones/rules/ficheroEditable.ts", "efectos": {"clearOnBoot": true}},
+      {"id": "desinstalar.ok", "nombre": "App desinstalada", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "desinstalar.fallo", "nombre": "No se pudo desinstalar la app", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true}},
       {"id": "desinstalar.steam", "nombre": "Desinstalación pendiente de confirmar en Steam", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true}},
       {"id": "desinstalar.no-soportado", "nombre": "No se sabe cómo desinstalar esa app", "origen": "desinstalar-app.sh", "efectos": {"clearOnBoot": true}},
@@ -153,6 +153,7 @@
       {"id": "grabacion.guardada", "nombre": "Grabación de pantalla guardada", "origen": "grabar-pantalla.sh", "efectos": {"clearOnBoot": true, "popupMs": 3000}},
       {"id": "grabacion.error", "nombre": "Error al grabar la pantalla", "origen": "grabar-pantalla.sh", "efectos": {"clearOnBoot": true}},
       {"id": "fondos.cola-preparada", "nombre": "Cola de preparación de fondos terminada", "origen": "servicios/fondos/perfilTransicion.ts", "efectos": {"clearOnBoot": true}, "nota": "Solo sale si Ajustes > Wallpapers no está a la vista."},
+      {"id": "calendario.conflicto", "nombre": "Cambios en Google Calendar a la vez que aquí", "origen": "modulos/calendario/google/avisoConflicto.ts"},
       {"id": "emojis.no-disponible", "nombre": "Selector de emojis no disponible", "origen": "emoji-picker.sh", "efectos": {"clearOnBoot": true}}
     ] }
   ]

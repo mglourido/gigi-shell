@@ -64,20 +64,12 @@ export interface MomentoEvento {
 
 /** Metadatos de sincronización. Solo tienen sentido con `origen: "google"`. */
 export interface SincronizacionEvento {
-  /** Versión remota (`etag`), para no pisar un cambio ajeno. */
+  /** Versión remota (`etag`): las ediciones y borrados se suben condicionados a ella. */
   etag?: string
   /** Última modificación remota, RFC 3339. */
   actualizadoEn?: string
   /** Mutación local aún no enviada. Su presencia es lo que alimenta la cola offline. */
   pendiente?: "crear" | "editar" | "eliminar"
-  /**
-   * El remoto cambió por debajo de una mutación local pendiente.
-   *
-   * No se resuelve solo en ninguna dirección: pisar el remoto perdería el cambio de otro
-   * dispositivo, y pisar el local perdería lo que el usuario acaba de escribir. Se marca, se
-   * conserva la versión local y la UI lo señala.
-   */
-  conflicto?: boolean
 }
 
 export interface EventoCalendario {
