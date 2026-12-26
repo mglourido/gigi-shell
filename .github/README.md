@@ -16,6 +16,12 @@
  gigishell alias for developers) whose work‑tree is $HOME: every versioned file lives at its real, final path in the home
  directory. No stow, no copying.
 
+ The shell is as efficient as it can be. The desktop is active almost 100% of the time the device is powered on. A CPU process that
+ runs the desktop is essentially a waiting process for your applications, and this is especially noticeable during code
+ compilations and in games. Because of this, the shell suffers any micro‑optimisation that is applied, which is why part of it is
+ written in Rust instead of only TypeScript and shell scripts. Every function that is implemented in Rust is there to reduce
+ processes, improve stability, or run faster (the less time tasks take, the sooner the hardware can enter low‑power mode).
+
 ## 📏 Size of the repository
 
 - Total lines (excluding images): **178,725**
