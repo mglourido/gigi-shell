@@ -22,7 +22,7 @@
  written in Rust instead of only TypeScript and shell scripts. Every function that is implemented in Rust is there to reduce
  processes, improve stability, or run faster (the less time tasks take, the sooner the hardware can enter low‑power mode).
 
-## 📏 Size of the repository (26/12/2026)
+## 📏 Size of the repository (25/12/2026)
 
 - Total lines (excluding images): **178,725**
 - Documentation lines (.md): **9,430**
