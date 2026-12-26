@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use crate::clamav::Motivo;
-use crate::descargas::{ajustes_actuales, avisar_sin_firmas, carpeta_descargas, clave, motivo_pausa, segundos_epoch};
+use crate::descargas::{ajustes_actuales, avisar_sin_firmas, carpeta_descargas, clave, fichero_sellos, motivo_pausa, retirar_sello, segundos_epoch};
 use crate::motor::{self, Amenaza, Control, Incierto, Origen};
 use crate::notif::{hilo, log, notificar, Salida};
 use crate::sistema::home;
@@ -307,7 +307,12 @@ fn carpeta_marcada(ruta: &Path, analizada: Option<&Path>, amplias: &[PathBuf]) -
 /// Apunta la amenaza. `false` si el usuario ya la ignoró para ese mismo contenido.
 pub fn registrar_amenaza(a: &Amenaza, analizada: Option<&Path>, forzado: bool) -> bool {
     let m = fs::metadata(&a.ruta).ok();
-    let contenido = crate::xxh64::fichero(&a.ruta).map(|h| format!("{h:016x}"));
+    let hash = crate::xxh64::fichero(&a.ruta);
+    let contenido = hash.map(|h| format!("{h:016x}"));
+    // Un forzado puede hallar lo que antes pasó por limpio (firmas nuevas, VirusTotal).
+    if let (true, Some(h)) = (forzado, hash) {
+        retirar_sello(&fichero_sellos(), h);
+    }
     let amplias: Vec<PathBuf> = [Some(home()), carpeta_descargas(&home())].into_iter().flatten().collect();
     let carpeta = carpeta_marcada(&a.ruta, analizada, &amplias);
     let mut b = a.ruta.as_os_str().as_bytes().to_vec();

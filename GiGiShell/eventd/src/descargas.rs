@@ -25,6 +25,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::clamav::{Motivo, TOPE_FICHERO};
@@ -388,6 +389,52 @@ pub fn motivo_pausa(a: &AjustesDl) -> Option<&'static str> {
 
 // ── Estado persistente ────────────────────────────────────────────────────────
 
+/// Contenidos que se pueden sellar como «ya analizados»: los de lo que salió limpio. Nunca uno
+/// con amenaza, o su copia con otro nombre se daría por vista sin avisar.
+fn contenidos_limpios(lote: &[PathBuf], contenidos: &[Option<u64>], hechos: &HashSet<PathBuf>, con_amenaza: &HashSet<&PathBuf>) -> Vec<u64> {
+    let de = |cuales: &dyn Fn(&PathBuf) -> bool| -> Vec<u64> {
+        lote.iter().zip(contenidos).filter(|(f, _)| cuales(f)).filter_map(|(_, h)| *h).collect()
+    };
+    let infectados: HashSet<u64> = de(&|f| con_amenaza.contains(f)).into_iter().collect();
+    let mut limpios = de(&|f| hechos.contains(f));
+    limpios.retain(|h| !infectados.contains(h));
+    limpios
+}
+
+pub fn fichero_sellos() -> PathBuf {
+    home().join(".cache/gigishell/download-hashes")
+}
+
+/// Sellos retirados que el escáner aún tiene en memoria. Su cerrojo serializa además las
+/// escrituras de `download-hashes`: el escáner añade y un análisis forzado quita.
+static RETIRADOS: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+fn retirados() -> MutexGuard<'static, Vec<u64>> {
+    RETIRADOS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Un contenido que se dio por limpio tiene una amenaza: se vuelve a analizar si reaparece.
+pub fn retirar_sello(fichero: &Path, contenido: u64) {
+    let mut r = retirados();
+    r.push(contenido);
+    let Ok(todo) = fs::read_to_string(fichero) else { return };
+    let quedan: String = todo
+        .lines()
+        .filter(|l| u64::from_str_radix(l.trim(), 16) != Ok(contenido))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let tmp = fichero.with_extension("tmp");
+    if quedan.len() < todo.len() && fs::write(&tmp, quedan).is_ok() {
+        let _ = fs::rename(&tmp, fichero);
+    }
+}
+
+fn olvidar_retirados(analizados: &mut HashSet<u64>) {
+    for h in retirados().drain(..) {
+        analizados.remove(&h);
+    }
+}
+
 struct Escaner {
     salida: Salida,
     /// false con `--simular`: nada de estado en disco.
@@ -555,7 +602,7 @@ impl Escaner {
             let _ = fs::remove_file(cache.join("download-seen")); // estado viejo (ruta|tamaño)
         }
         let idx_file = cache.join("download-index");
-        let hash_file = cache.join("download-hashes");
+        let hash_file = fichero_sellos();
         if persistir {
             descartar_sellado_viejo(&idx_file, &hash_file);
         }
@@ -719,6 +766,7 @@ impl Escaner {
         } else {
             hashear_en_segundo_plano(a_hashear.iter().map(|(f, _, _)| f.clone()).collect())
         };
+        olvidar_retirados(&mut self.analizados);
         // (ruta, hash de contenido) de lo que va a clamscan.
         let mut lote: Vec<(PathBuf, u64, Option<u64>)> = vec![];
         let mut ilegibles = vec![];
@@ -829,18 +877,19 @@ impl Escaner {
                 notificar(self.salida, g.evento, g.urgencia, &t, &c, g.tmo_ms);
             }
             if !hechos.is_empty() {
-                let mut nuevos = String::new();
-                for (f, contenido) in lote.iter().zip(&contenidos).filter(|(f, _)| hechos.contains(*f)) {
+                for f in lote.iter().filter(|f| hechos.contains(*f)) {
                     let Some(sig) = firma(f) else { continue };
                     self.idx.insert(clave(ruta_bytes(f)), sig);
                     cambiado = true;
-                    if let Some(h) = *contenido {
-                        if self.analizados.insert(h) {
-                            nuevos.push_str(&format!("{h:016x}\n"));
-                        }
+                }
+                let mut nuevos = String::new();
+                for h in contenidos_limpios(&lote, &contenidos, &hechos, &con_amenaza) {
+                    if self.analizados.insert(h) {
+                        nuevos.push_str(&format!("{h:016x}\n"));
                     }
                 }
                 if !nuevos.is_empty() && self.persistir {
+                    let _cerrojo = retirados();
                     let _ = fs::OpenOptions::new()
                         .create(true)
                         .append(true)
@@ -1061,6 +1110,7 @@ impl Escaner {
         if !self.persistir || fs::metadata(&self.hash_file).map(|m| m.len()).unwrap_or(0) <= 10 * 1024 * 1024 {
             return;
         }
+        let _cerrojo = retirados();
         let todo = fs::read_to_string(&self.hash_file).unwrap_or_default();
         let lineas: Vec<&str> = todo.lines().filter(|l| !l.is_empty()).collect();
         let ultimas = &lineas[lineas.len().saturating_sub(100)..];
@@ -1277,6 +1327,30 @@ mod tests {
         fs::write(&f, indice_a_bytes(&HashMap::new())).unwrap();
         assert_eq!(cargar_cache(&f, true, indice_de), Some(HashMap::new()));
         assert!(f.exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn nunca_se_sella_el_contenido_de_algo_con_amenaza() {
+        let lote = [p("/d/limpio"), p("/d/virus"), p("/d/copia-del-virus"), p("/d/ilegible"), p("/d/pendiente")];
+        let contenidos = [Some(1), Some(2), Some(2), None, Some(5)];
+        let hechos = lote[..4].iter().cloned().collect();
+        // El motor puede nombrar solo una de dos copias: tampoco se sella por la otra.
+        assert_eq!(contenidos_limpios(&lote, &contenidos, &hechos, &HashSet::from([&lote[1]])), [1]);
+    }
+
+    #[test]
+    fn un_analisis_forzado_con_amenaza_retira_el_sello() {
+        let dir = carpeta_de_prueba("retirar");
+        let f = dir.join("download-hashes");
+        fs::write(&f, "00000000000000ff\n00000000000000aa\n").unwrap();
+        retirar_sello(&f, 0xff);
+        assert_eq!(hashes_de(&fs::read(&f).unwrap()), Some(HashSet::from([0xaa])));
+        let mut en_memoria = HashSet::from([0xff, 0xaa]);
+        olvidar_retirados(&mut en_memoria);
+        assert_eq!(en_memoria, HashSet::from([0xaa]), "el escáner en marcha también lo olvida");
+        retirar_sello(&dir.join("no-existe"), 0xff);
+        assert!(!dir.join("no-existe").exists());
         fs::remove_dir_all(&dir).unwrap();
     }
 

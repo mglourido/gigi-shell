@@ -35,8 +35,11 @@ pausa no recorre nada y sin la raíz nadie despertaría el bucle.
   coincide**. Una colisión solo saltaría un fichero si además coincidieran mtime y tamaño. Se **poda** a lo que
   existe en cada pasada. Guarda `mtime|tamaño` como dos números (`Firma`, 16 B) y los hashes como `u64`; tras cada
   barrido corre `malloc_trim(0)` (solo glibc): el recorrido materializa el árbol y glibc se quedaba esas páginas.
-- **`download-hashes`**: un XXH64 por *contenido* ya analizado, persistente; pasados 10 MB se trunca a las
-  últimas 100 entradas. XXH64 **en proceso** da byte a byte lo mismo que `xxh64sum` (un test lo compara).
+- **`download-hashes`**: un XXH64 por *contenido* ya analizado **y limpio**, persistente; pasados 10 MB se trunca
+  a las últimas 100 entradas. XXH64 **en proceso** da byte a byte lo mismo que `xxh64sum` (un test lo compara).
+  Un contenido con amenaza **no se sella nunca** (`contenidos_limpios`): sellarlo callaba la misma descarga
+  repetida con otro nombre. Si un análisis forzado halla amenaza en algo ya sellado (firmas nuevas, VirusTotal),
+  `retirar_sello` lo quita del fichero y de la copia que el escáner tiene en memoria.
 - **`download-reintentos.json`**: contadores de reintentos (abajo), escrito solo al cambiar y borrado al vaciarse.
 - **Un índice `GGDIDX1` tira también los hashes** (`descartar_sellado_viejo`): es de cuando se sellaba como limpio
   lo que ClamAV se saltaba. Pasa una vez y Descargas se analiza de nuevo.
