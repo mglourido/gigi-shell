@@ -52,7 +52,7 @@ binarios nativos y tests propone lo que elegiste antes.
 | ¿Preparar la hibernación? | no | Crea un swapfile de varios GiB y modifica el arranque (GRUB). |
 | ¿Instalar los fondos? | sí | Sin ellos se ve un fondo negro ([detalle](#fondos-de-pantalla)). |
 | ¿Instalar las imágenes de fastfetch? | sí | Sin ellas sale el logo ASCII de la distribución ([detalle](#imágenes-de-fastfetch)). |
-| ¿Vas a desarrollar GiGiShell? | no | Añade `~/.github/`, los tests y la orden `gigishell` ([detalle](#desarrollo-y-tests)). |
+| ¿Vas a desarrollar GiGiShell? | no | Añade `~/.github/`, los tests (con `xdg-dbus-proxy`, que usan para leer el bus del sistema) y la orden `gigishell` ([detalle](#desarrollo-y-tests)). |
 | ¿Borrar Rust y cargo tras compilar? | sí; no si ya los tenías | Quita `rustup`, `~/.cargo`, `~/.rustup`. No se pregunta si vas a desarrollar (se conservan) ni si Rust viene de un paquete del sistema. Si algún binario no se compila, se conservan. Al actualizar se descargan de nuevo solo si hay algo que compilar, y se vuelven a borrar. |
 | ¿Instalar la documentación? | sí | Carpeta `docs/` ([detalle](#documentación)). |
 | ¿Binarios optimizados para esta CPU? | no | No funcionarán en otro PC. |

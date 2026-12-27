@@ -187,7 +187,10 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   y los JSON estropeados.
   `barra-real` abre y cierra cada menú de la barra, pulsa sus iconos y enciende y apaga sus interruptores, sin errores,
   procesos ni superficies sobrantes; lee red, batería, discos y Bluetooth del equipo con `bus_real=True` (solo lectura,
-  por `xdg-dbus-proxy`; sin él esas pruebas se saltan).
+  por `xdg-dbus-proxy`; sin él esas pruebas se saltan). `barra-pantalla-real` comprueba los gestos con Ctrl, conectar
+  y desconectar monitores y, con varias resoluciones y escalas, que la barra y sus paneles caben y se pintan. `barra-dispositivos-real`
+  prueba batería, USB, Spotify y micrófono con aparatos simulados dentro de la jaula (`_dispositivos_falsos.py`, sobre
+  las interfaces D-Bus instaladas): en estos tres contratos de la barra, que falte un programa es un fallo, no un salto.
 - Los cambios de interfaz se verifican a mano: `ags/scripts/compilar-css.sh`, `ags quit` y después `ags run ~/.config/ags/app.ts` (`ags run` no recompila el CSS: sin el primer paso ves los estilos viejos).
 - `hyprctl reload` aplica la config de Hyprland sin reiniciar los `exec-once`;
   `hyprctl reload full-reset` los reinicia y vuelve a ejecutar `hypr/gigishell/autostart.lua`.

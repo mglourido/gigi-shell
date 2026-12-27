@@ -54,14 +54,15 @@ def _bus_de_solo_lectura(carpeta):
 
 
 def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session"),
-                      bus_real=False):
-    """En el proceso de fuera: relanza `fichero` dentro de la jaula y sale con su resultado."""
+                      bus_real=False, exigir=False, opciones=(), envoltorio=()):
+    """En el proceso de fuera: relanza `fichero` dentro de la jaula y sale con su resultado. Con `exigir`,
+    que falte algo es un fallo y no un salto; `opciones` son de bwrap y `envoltorio` va delante de Python."""
     if os.environ.get("GIGI_JAULA"):
         return
     faltan = [p for p in ("bwrap", *programas) if not shutil.which(p)]
     if faltan or not os.path.exists(NODO):
-        print(f"SALTADO: falta {', '.join(faltan) or NODO}")
-        sys.exit(0)
+        print(f"{'FALTA' if exigir else 'SALTADO: falta'} {', '.join(faltan) or NODO}")
+        sys.exit(int(exigir))
     casa_real = Path.home()
     with tempfile.TemporaryDirectory(prefix="gigi-jaula-") as tmp:
         casa = Path(tmp, "casa")
@@ -94,8 +95,8 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
                  "--clearenv", *montajes, "--ro-bind", str(sin_arranque), str(repo / "hypr/gigishell/autostart.lua"),
                  "--setenv", "GIGI_JAULA", "1", "--setenv", "HOME", str(casa_real),
                  "--setenv", "PATH", "/usr/local/bin:/usr/bin", "--setenv", "LANG", "es_ES.UTF-8",
-                 "--setenv", "XDG_RUNTIME_DIR", "/run/u",
-                 "dbus-run-session", "--", sys.executable, "-B", str(Path(fichero).resolve()), *sys.argv[1:]]
+                 "--setenv", "XDG_RUNTIME_DIR", "/run/u", *opciones,
+                 "dbus-run-session", "--", *envoltorio, sys.executable, "-B", str(Path(fichero).resolve()), *sys.argv[1:]]
         sys.exit(subprocess.run(orden, stdin=subprocess.DEVNULL).returncode)
 
 

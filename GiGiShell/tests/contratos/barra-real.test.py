@@ -3,12 +3,13 @@
 monta `Barra.tsx`, sus desplegables, sus interruptores de Ajustes, el autoocultado y los límites.
 
 Los servicios del sistema (red, batería, discos, Bluetooth) son los de este equipo, vistos en solo
-lectura. Lo que el equipo o la jaula no pueden tener se salta con el motivo; un programa que instala
-`install.sh` y no está, falla. Cada prueba exige que la barra quede sola, sin procesos nuevos y sin
+lectura; la batería, los USB, Spotify y el micrófono simulados están en `barra-dispositivos-real.test.py`.
+Aquí no se salta nada: un programa o paquete que falte, falla. Cada prueba exige que la barra quede sola, sin procesos nuevos y sin
 errores en el registro del shell.
 
 Uso: `python3 tests/contratos/barra-real.test.py [Clase.test_...]`."""
 
+import ast
 import collections
 import importlib.util
 import json
@@ -70,8 +71,8 @@ def del_bus(*args):
 
 
 def exigir_servicios(prueba):
-    if not e.bus_real:
-        prueba.skipTest("sin xdg-dbus-proxy (o sin bus del sistema): la jaula no ve los servicios del equipo")
+    prueba.assertTrue(e.bus_real, "no se ha podido abrir el bus del sistema en solo lectura (xdg-dbus-proxy): "
+                      "la jaula no ve los servicios del equipo")
 
 
 def hay_bateria():
@@ -274,12 +275,13 @@ def arrancar_shell():
     time.sleep(3)  # los `init*` de fondo de app.ts
 
 
-def setUpModule():
+def setUpModule(antes_del_shell=lambda escritorio: None):
     global e, w, panel, shell, cfg, ARRANQUE, SIN_SHELL
     e = Escritorio()
     cfg = e.casa / ".config/gigishell"
     cfg.mkdir(parents=True, exist_ok=True)
     preparar_configuracion()
+    antes_del_shell(e)  # lo usa el contrato de dispositivos para poner sus falsos
     e.arrancar_fondos()
     SIN_SHELL = procesos()
     arrancar_shell()
@@ -295,7 +297,9 @@ def preparar_configuracion():
         preferencias = json.loads((cfg / "preferences.json").read_text())
     except (OSError, ValueError):
         preferencias = {}
-    escribir("preferences.json", {**preferencias, "barAutoHide": False})
+    # Lo que hace falta encendido para probarlo, lo tengas como lo tengas.
+    escribir("preferences.json", {**preferencias, "barAutoHide": False, "workspacesBar": True, "workspacePreview": True,
+                                  "escanerJuegos": True})
     escribir("tray-apps.json", {"known": [], "hidden": [], "overflowAt": 2})
     escribir("reloj.json", {"version": 1, "alarmas": []})
     heredados = ["updates.json", "screencast.json", "camara-uso.json", "gestos-estado.json", "wakeup.json",
@@ -398,8 +402,6 @@ class Caso(unittest.TestCase):
     def abrir_juego(self):
         antes = len(nodos(JUEGO, "button"))
         self.ventana("steam_app_1234", "Juego")
-        if not preferencia("escanerJuegos"):
-            self.skipTest("la detección de juegos está apagada en tus ajustes")
         self.hasta(lambda: len(nodos(JUEGO, "button")) > antes, "se abre un juego y la barra no lo enseña. "
                    + rompe("modulos/barra/juegos/IndicadorJuegos.tsx", "servicios/juegos/deteccion.ts"), 12)
 
@@ -411,7 +413,7 @@ COMPONENTES = {
     "MenuFunciones": "Paneles.test_menu_de_funciones",
     "Escritorios": "Escritorios.test_pulsar_un_escritorio_cambia_a_el",
     "IndicadorJuegos": "Juegos.test_indicador_menu_y_pantalla_completa",
-    "ReproduccionSpotify": "Indicadores.test_spotify",
+    "ReproduccionSpotify": "Spotify.test_pista_caratula_y_cierre",
     "BandejaSistema": "Bandeja.test_una_app_real_su_menu_y_su_salida",
     "Actualizaciones": "Desplegables.test_actualizaciones",
     "CapturaPantalla": "Indicadores.test_grabar_la_pantalla_de_verdad",
@@ -420,24 +422,24 @@ COMPONENTES = {
     "IndicadorModo": "Indicadores.test_modos_ahorro_y_gaming",
     "IndicadorMantenerDespierto": "Desplegables.test_funciones_mantener_despierto",
     "Bluetooth": "Arranque.test_los_indicadores_del_equipo",
-    "Microfono": "Indicadores.test_microfono",
+    "Microfono": "Microfono.test_captura_silencio_y_fin",
     "Camara": "Indicadores.test_camara_y_gestos",
     "Gestos": "Indicadores.test_camara_y_gestos",
     "Red": "Arranque.test_los_indicadores_del_equipo",
     "Volumen": "Indicadores.test_volumen_rueda_y_silencio",
-    "Bateria": "Interruptores.test_bateria",
+    "Bateria": "Bateria.test_aparece_y_desaparece",
     "Recursos": "Desplegables.test_funciones_cpu_y_ram",
     "BotonTecladoVirtual": "Indicadores.test_teclado_virtual",
     "BotonMenuEnergia": "Paneles.test_menu_de_energia",
 }
 INTERRUPTORES = {
     "barAutoHideEnabled": "Autoocultado.test_se_oculta_y_se_revela",
-    "batteryBarEnabled": "Interruptores.test_bateria",
-    "micIndicatorEnabled": "Interruptores.test_microfono",
+    "batteryBarEnabled": "Bateria.test_interruptor",
+    "micIndicatorEnabled": "Microfono.test_interruptor",
     "networkBarEnabled": "Interruptores.test_red",
     "notificationBarEnabled": "Interruptores.test_notificaciones",
     "screencastIndicatorEnabled": "Interruptores.test_compartir_pantalla",
-    "spotifyBarEnabled": "Interruptores.test_spotify",
+    "spotifyBarEnabled": "Spotify.test_interruptor",
     "trayBarEnabled": "Interruptores.test_bandeja",
     "workspacesBarEnabled": "Interruptores.test_escritorios",
     "updatesMonitorEnabled": "Interruptores.test_actualizaciones",
@@ -447,7 +449,12 @@ SIN_INDICADOR = {"fondoShell": "es el aspecto del fondo, no monta ni quita nada"
 
 class Inventario(unittest.TestCase):
     def sin_prueba(self, casos):
-        return [c for c in casos.values() if not hasattr(globals()[c.split(".")[0]], c.split(".")[1])]
+        # Las de los aparatos viven en su propio contrato: basta con leer sus nombres.
+        arbol = ast.parse(Path(__file__).with_name("barra-dispositivos-real.test.py").read_text())
+        aparatos = {f"{c.name}.{m.name}" for c in arbol.body if isinstance(c, ast.ClassDef)
+                    for m in c.body if isinstance(m, ast.FunctionDef)}
+        return [c for c in casos.values()
+                if c not in aparatos and not hasattr(globals().get(c.split(".")[0]), c.split(".")[1])]
 
     def test_cada_widget_que_monta_la_barra_tiene_prueba(self):
         codigo = sin_comentarios_ts(leer("ags/modulos/barra/Barra.tsx"))
@@ -746,9 +753,11 @@ class Desplegables(Caso):
         self.hasta(lambda: not any(se_ve(g) for g in (KERNEL, GPU, VIGILADO)), "sin pendientes siguen los iconos")
 
     def test_usb(self):
+        """El menú con tus discos de verdad; con discos simulados, en el contrato de dispositivos."""
         exigir_servicios(self)
         if not discos_usb():
-            self.skipTest("no hay ninguna memoria ni disco USB conectado")
+            self.assertFalse(se_ve(USB), "icono de USB sin ningún disco USB")
+            return
         fichero = "modulos/barra/indicadores/sistema/Usb.tsx"
         punto = centro(nodos(USB, "button")[0])
         antes = len(w.textos())
@@ -858,18 +867,6 @@ class Indicadores(Caso):
         escribir("gestos-estado.json", {"activo": False, "estado": "apagado"})
         self.hasta(lambda: not se_ve(CAMARA) and not se_ve(GESTOS), "apagados y los avisos siguen")
 
-    def test_microfono(self):
-        self.instalado("pw-record", "modulos/barra/indicadores/audio/Microfono.tsx")
-        self.lanzar("pw-record", "/tmp/micro.wav")
-        time.sleep(2)
-        self.assertFalse(any(map(se_ve, MICROS)), "una captura de una fuente virtual no es el micrófono")
-        Path("/tmp/micro.wav").unlink(missing_ok=True)
-        self.skipTest("la jaula no tiene un micrófono con dispositivo: el icono en uso se comprueba a mano")
-
-    def test_spotify(self):
-        self.assertFalse(se_ve(SPOTIFY), "la pastilla de Spotify se ve sin Spotify")
-        self.skipTest("Spotify no puede sonar en la jaula (hace falta la app con una cuenta): a mano")
-
     def test_modos_ahorro_y_gaming(self):
         self.instalado("gamemoded", "servicios/energia/gamemode.ts")
         energia = e.casa / ".config/power-save/config.json"
@@ -952,12 +949,10 @@ class Interruptores(Caso):
 
         self.conmutar(clave, apartado, visto=visto)
 
-    def test_bateria(self):
+    def test_bateria_del_equipo(self):
+        # Con tu batería, o sin ella; la simulada, en el contrato de dispositivos.
         exigir_servicios(self)
-        hay = hay_bateria()
-        self.por_ancho("batteryBar", "bateria", hay)
-        if not hay:
-            self.skipTest("sin batería: el interruptor no mueve la barra; el indicador no se puede ver aquí")
+        self.por_ancho("batteryBar", "bateria", hay_bateria())
 
     def test_red(self):
         exigir_servicios(self)
@@ -1000,14 +995,6 @@ class Interruptores(Caso):
         self.conmutar("updatesMonitor", "avisos", "updates", "actualizaciones", al_encender=poner,
                       visto=lambda si: se_ve(VIGILADO) if si else not se_ve(VIGILADO) and not procesos_con(guion))
 
-    def test_microfono(self):
-        self.conmutar("micIndicator", "indicadorMicrofono")
-        self.skipTest("la jaula no tiene micrófono con dispositivo: solo se comprueba que el interruptor se guarda")
-
-    def test_spotify(self):
-        self.conmutar("spotifyBar", "spotify")
-        self.skipTest("Spotify no puede sonar en la jaula: solo se comprueba que el interruptor se guarda")
-
 
 class Bandeja(Caso):
     def test_una_app_real_su_menu_y_su_salida(self):
@@ -1031,8 +1018,8 @@ class Bandeja(Caso):
                   "i = A.Indicator.new('ejemplo', 'utilities-terminal', A.IndicatorCategory.APPLICATION_STATUS)\n"
                   "m = Gtk.Menu(); o = Gtk.MenuItem(label='Ejemplo'); m.append(o); m.show_all(); i.set_menu(m)\n"
                   "i.set_status(A.IndicatorStatus.ACTIVE); Gtk.main()\n")
-        if subprocess.run(["python3", "-c", codigo.split("\ni = ")[0]], capture_output=True).returncode:
-            self.skipTest("sin libayatana-appindicator no hay una segunda app de bandeja")
+        self.assertEqual(subprocess.run(["python3", "-c", codigo.split("\ni = ")[0]], capture_output=True).returncode, 0,
+                         "falta libayatana-appindicator, que instala install.sh")
         self.app_de_bandeja()
         segunda = self.lanzar("python3", "-c", codigo)
         chevron = lambda: nodos(DESBORDAR)
@@ -1060,8 +1047,6 @@ class Escritorios(Caso):
         return centro(nodos(str(ident), "button")[0])
 
     def dos_escritorios(self):
-        if not preferencia("workspacesBar"):
-            self.skipTest("las pastillas de escritorio están apagadas en tus ajustes")
         e.abrir_ventana("uno")
         self.ir(2)
         e.abrir_ventana("dos")
@@ -1078,8 +1063,6 @@ class Escritorios(Caso):
         self.dos_escritorios()
         vista = lambda: [o for o in procesos() if "vista-escritorio" in o]
         fichero = "modulos/barra/escritorios/gestorVistaPrevia.ts"
-        if not preferencia("wsPreview"):
-            self.skipTest("la vista previa está apagada en tus ajustes")
         punto = self.numero(1)
         for _ in range(3):
             raton(punto, "mouse:273")
@@ -1102,8 +1085,6 @@ class Escritorios(Caso):
         apartar()
 
     def test_clics_en_los_iconos_de_app(self):
-        if not preferencia("workspacesBar"):
-            self.skipTest("las pastillas de escritorio están apagadas en tus ajustes")
         e.abrir_ventana("uno")
         e.abrir_ventana("dos")
         self.hasta(lambda: len(iconos_de_app()) >= 2, f"no salen los iconos de las apps: {w.textos()}")
@@ -1420,6 +1401,6 @@ class Reinicios(Caso):
 
 
 if __name__ == "__main__":
-    ejecutar_en_jaula(__file__, ("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session", "ags", "awww"),
-                      bus_real=True)
+    ejecutar_en_jaula(__file__, ("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session", "ags", "awww",
+                                 "xdg-dbus-proxy"), bus_real=True, exigir=True)
     unittest.main(verbosity=2)

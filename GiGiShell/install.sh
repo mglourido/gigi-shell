@@ -974,6 +974,11 @@ install_packages() {
   official+=(bibata-cursor-theme)
   command -v code >/dev/null 2>&1 || official+=(code)
 
+  # Solo para desarrollar: los contratos de tests/ leen el bus del sistema a través de
+  # xdg-dbus-proxy, que no deja escribir; sin él las pruebas de red, batería, discos y Bluetooth
+  # no pueden correr. Se mira además el fichero porque `solo-paquetes` no pregunta.
+  if (( DESARROLLO )) || [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]; then official+=(xdg-dbus-proxy); fi
+
   # TLP solo en portátiles. El paso 9 instala sus perfiles conmutables ÚNICAMENTE si
   # `tlp` ya existe, y nadie lo instalaba nunca: Ajustes > Energía se quedaba sin el
   # selector Normal/Ahorro en una máquina recién instalada, sin decir por qué. En un

@@ -178,6 +178,12 @@ class Declarados(Base):
                 self.assertIsNotNone(shutil.which(programa),
                                      f"falta `{programa}` (bash ~/GiGiShell/install.sh). {rompe(fichero)}")
 
+    def test_lo_que_solo_usan_los_contratos_esta_declarado_e_instalado(self):
+        # `_jaula_hyprland.py` lo llama para ver el bus del sistema en solo lectura; no lo llama el shell,
+        # así que no lo cubre la prueba de arriba.
+        self.assertIn("xdg-dbus-proxy", declarados(), "install.sh no lo instala a quien desarrolla")
+        self.assertTrue(shutil.which("xdg-dbus-proxy"), "falta xdg-dbus-proxy (install.sh, con desarrollo)")
+
     def test_cada_modulo_de_python_viene_de_un_paquete_declarado(self):
         locales = {f.stem for f in RAIZ.glob("**/*.py") if "target" not in f.parts}
         usados = {}
