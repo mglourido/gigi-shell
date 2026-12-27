@@ -41,12 +41,15 @@ if (!sinAgs) {
 
 const montarVolumen = () => volumen.default({ visibilidad: { visible, refrescar } })
 
-test("volumen: clic y clic derecho silencian, la rueda sube y baja entre 0 y 100 %", { skip: sinAgs }, () => {
+test("volumen: el clic derecho silencia, la rueda sube y baja entre 0 y 100 %", { skip: sinAgs }, () => {
   const s = audio.defaultSpeaker
   const w = montarVolumen()
-  pulsar(w)
+  // El clic izquierdo es de la pastilla que lo envuelve (Ajustes rápidos): aquí no puede haber otro.
+  assert.equal(w.props.onClicked, undefined)
+  const derecho = deTipo(w, "Gtk.GestureClick")[0]
+  derecho.props.onPressed()
   assert.equal(s.mute, true)
-  deTipo(w, "Gtk.GestureClick")[0].props.onPressed()
+  derecho.props.onPressed()
   assert.equal(s.mute, false)
   const rueda = deTipo(w, "Gtk.EventControllerScroll")[0]
   rueda.props.onScroll(null, 0, -1)
@@ -55,6 +58,12 @@ test("volumen: clic y clic derecho silencian, la rueda sube y baja entre 0 y 100
   assert.equal(s.volume, 0)
   rueda.props.onScroll(null, 0, -100)
   assert.equal(s.volume, 1)
+  // Por encima del 100 % (puesto desde otra app): subir no lo recorta y bajar va de 5 en 5.
+  s.volume = 1.3
+  rueda.props.onScroll(null, 0, -1)
+  assert.equal(s.volume, 1.3)
+  rueda.props.onScroll(null, 0, 1)
+  assert.equal(Math.round(s.volume * 100), 125)
   desmontar()
 })
 
@@ -67,14 +76,14 @@ test("volumen: sigue al nuevo altavoz por defecto y los clics van a él", { skip
   audio.avisar("notify::default-speaker")
   assert.equal(viejo.escuchas(), 0, "sin señales colgadas del anterior")
   assert.equal(w.titulo(), "30")
-  pulsar(w)
+  deTipo(w, "Gtk.GestureClick")[0].props.onPressed()
   assert.deepEqual([nuevo.mute, viejo.mute], [true, false])
   nuevo.avisar("notify::mute")
   assert.deepEqual(w.props.cssClasses(), ["volume", "bt-muted"])
   audio.defaultSpeaker = null
   audio.avisar("notify::default-speaker")
   assert.equal(w.titulo(), "Sin dispositivo de salida")
-  pulsar(w)
+  deTipo(w, "Gtk.GestureClick")[0].props.onPressed()
   deTipo(w, "Gtk.EventControllerScroll")[0].props.onScroll(null, 0, -1)
   assert.deepEqual(w.props.cssClasses(), ["volume", "no-output"])
   desmontar()

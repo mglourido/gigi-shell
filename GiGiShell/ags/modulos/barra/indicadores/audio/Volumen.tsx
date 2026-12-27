@@ -123,7 +123,6 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
         ? ["volume", "no-output"]
         : state === "muted" ? ["volume", "bt-muted"] : ["volume"])}
       $={(self: Gtk.Widget) => tituloBarra(self, tooltip)}
-      onClicked={toggleMute}
     >
       <Gtk.GestureClick
         button={Gdk.BUTTON_SECONDARY}
@@ -139,7 +138,9 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
         flags={Gtk.EventControllerScrollFlags.VERTICAL}
         onScroll={(_self, _dx, dy) => {
           if (!speaker) return
-          speaker.volume = Math.max(0, Math.min(1.0, speaker.volume - dy * 0.05))
+          // Si otra app lo dejó por encima del 100 %, ese es el tope: subir no lo recorta.
+          const tope = Math.max(1, speaker.volume)
+          speaker.volume = Math.max(0, Math.min(tope, speaker.volume - dy * 0.05))
         }}
       />
     </button>
