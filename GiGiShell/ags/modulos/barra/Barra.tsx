@@ -50,7 +50,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   const [isHovered, setIsHovered] = createState(false)
   const [isWsDragging, setIsWsDragging] = createState(false)
   const [isWsPreview, setIsWsPreview] = createState(false)
-  const [barKeyboardActive, setBarKeyboardActive] = createState(false)
+  const [tecladoBarra, setTecladoBarra] = createState<"no" | "pidiendo" | "propio">("no")
   const [barPinnedByKey, setBarPinnedByKey] = createState(false)
   const [barOcultaPorTecla, setBarOcultaPorTecla] = createState(false)
   // Hay una ventana en pantalla completa REAL en el escritorio activo de esta salida.
@@ -338,11 +338,11 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
     cambiarVistaPrevia: setIsWsPreview,
     adquirirTeclado: () => {
       keyboardCount++
-      if (keyboardCount === 1) setBarKeyboardActive(true)
+      if (keyboardCount === 1) setTecladoBarra("pidiendo")
     },
     liberarTeclado: () => {
       keyboardCount = Math.max(0, keyboardCount - 1)
-      if (keyboardCount === 0) setBarKeyboardActive(false)
+      if (keyboardCount === 0) setTecladoBarra("no")
     },
   }
 
@@ -382,7 +382,13 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
 
   const bar = <window
     name="bar"
-    $={(self: Gtk.Window) => { ventanaBarra = self }}
+    $={(self: Gtk.Window) => {
+      ventanaBarra = self
+      // Con el teclado ya en la barra basta ON_DEMAND, que deja que se lo lleve una ventana.
+      self.connect("notify::is-active", () => {
+        if (self.is_active && keyboardCount > 0) setTecladoBarra("propio")
+      })
+    }}
     // DESMAPEADA durante la suspensión falsa, no solo retraída con `marginTop`. La
     // diferencia no es cosmética —con DPMS off no se ve nada de todas formas—: una ventana
     // meramente fuera de pantalla sigue ejecutando los `GLib.timeout_add` de repintado de
@@ -413,10 +419,11 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
     // El bar vive en NONE: como es una capa siempre mapeada, en reposo (y sobre todo
     // al iniciar sesión, cuando es la única superficie) no debe poder recibir el foco
     // de teclado del compositor, o se lo queda y hay que clicar la app recién abierta.
-    // Solo elevamos a ON_DEMAND mientras un renumerado de escritorios está activo;
-    // la vista de escritorios adquiere y libera el teclado durante esa interacción.
-    // El hover normal no pide teclado.
-    keymode={barKeyboardActive((on) => on ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE)}
+    // El hover normal no pide teclado; solo un renumerado de escritorios que espera el número.
+    // Empieza en EXCLUSIVE porque ON_DEMAND puesto con el puntero ya encima no da el foco; en
+    // cuanto llega pasa a ON_DEMAND, así que llevar el puntero a una ventana lo abandona.
+    keymode={tecladoBarra((t) => t === "pidiendo" ? Astal.Keymode.EXCLUSIVE
+      : t === "propio" ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE)}
     marginTop={visible((v) => v ? 0 : -BAR_HEIGHT)}
     cssClasses={createComputed(() => [
       "Bar",

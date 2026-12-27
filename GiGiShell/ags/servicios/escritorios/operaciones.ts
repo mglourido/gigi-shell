@@ -50,6 +50,21 @@ export async function enfocarEscritorio(
   ])
 }
 
+/** Si Ctrl está apretado, preguntado al compositor: la barra no tiene el teclado, y sin él Wayland
+ *  no le cuenta qué modificadores hay (el clic llega sin ellos). */
+export async function controlPulsado(): Promise<boolean> {
+  try {
+    const respuesta = await execAsync([
+      "hyprctl",
+      "repl",
+      "return hl.is_key_down('Control_L') or hl.is_key_down('Control_R')",
+    ])
+    return respuesta.trim() === "true"
+  } catch {
+    return false
+  }
+}
+
 async function leerClientes(): Promise<ClienteHyprctl[]> {
   const datos: unknown = JSON.parse(await execAsync(["hyprctl", "clients", "-j"]))
   if (!Array.isArray(datos)) throw new Error("hyprctl clients no devolvió una lista")

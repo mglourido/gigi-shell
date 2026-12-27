@@ -17,6 +17,8 @@ const cliente = (address: string, id: number, extra = {}) => ({ address, workspa
 let espacios = [ws(1), ws(2), ws(3), ws(9, otro)]
 let clientes = [cliente("a1", 1), cliente("b2", 2), cliente("c3", 3), cliente("z9", 9)]
 let refrescarDatos: () => void = () => {}
+// Lo que contesta el compositor al preguntarle por Ctrl.
+let control = false
 let suscripciones = 0
 const [limite] = createState(10)
 const [limiteApps] = createState(3)
@@ -48,7 +50,7 @@ if (!sinAgs) {
     },
     "ags/servicios/escritorios/operaciones": {
       enfocarEscritorio: espia("enfocar", () => Promise.resolve()), desplazarEscritorios: espia("desplazar"),
-      intercambiarEscritorios: espia("intercambiar"),
+      intercambiarEscritorios: espia("intercambiar"), controlPulsado: () => Promise.resolve(control),
     },
     "ags/servicios/escritorios/ancla": { idEscritorioAncla: ancla },
     "ags/servicios/escritorios/especiales": { esEscritorioEspecial: (id: number) => id < 0 },
@@ -92,7 +94,14 @@ const montar = () => {
   anotado()
   return { raiz, botones, numeros, gestos }
 }
-const conControl = (si: boolean) => ({ get_last_event: () => ({ get_modifier_state: () => si ? 4 : 0 }) })
+// La respuesta del compositor es asíncrona: se deja pasar antes de mirar qué se ha hecho.
+const pulsarPastilla = async (clic: any, conControl = false) => {
+  control = conControl
+  clic.senales.get("pressed")[0]()
+  control = false
+  clic.senales.get("released")[0]()
+  await turno()
+}
 const solo = () => anotado().map((a) => a.filter((x) => typeof x !== "object" || Array.isArray(x)))
 
 test("salen los escritorios de ESTE monitor con ventanas o activo, sin contar emergentes de X11", { skip: sinAgs }, () => {
@@ -108,15 +117,13 @@ test("salen los escritorios de ESTE monitor con ventanas o activo, sin contar em
   clientes = [cliente("a1", 1), cliente("b2", 2), cliente("c3", 3), cliente("z9", 9)]
 })
 
-test("clic enfoca el escritorio; Ctrl+clic y un número lo renumera; Escape lo cancela", { skip: sinAgs }, () => {
+test("clic enfoca el escritorio; Ctrl+clic y un número lo renumera; Escape lo cancela", { skip: sinAgs }, async () => {
   const t = montar()
   const { clic, teclas } = t.gestos(t.botones()[1])
-  clic.senales.get("pressed")[0](conControl(false))
-  clic.senales.get("released")[0]()
+  await pulsarPastilla(clic)
   assert.deepEqual(solo(), [["enfocar", 2, "2"]])
 
-  clic.senales.get("pressed")[0](conControl(true))
-  clic.senales.get("released")[0]()
+  await pulsarPastilla(clic, true)
   assert.deepEqual(anotado().map((a) => a[0]), ["teclado"])
   const tecla = (codigo: number) => teclas.senales.get("key-pressed")[0](teclas, codigo)
   assert.equal(tecla(97), false)
@@ -124,51 +131,61 @@ test("clic enfoca el escritorio; Ctrl+clic y un número lo renumera; Escape lo c
   assert.deepEqual(anotado().map((a) => a[0]), ["sinTeclado"])
   assert.equal(tecla(49 + 4), false, "cancelado: el número ya no hace nada")
 
-  clic.senales.get("pressed")[0](conControl(true))
-  clic.senales.get("released")[0]()
+  await pulsarPastilla(clic, true)
   anotado()
   assert.equal(tecla(49 + 6), true)
   assert.deepEqual(solo(), [["sinTeclado"], ["intercambiar", 2, 7, 1]])
 
   // El escritorio 9 es de otro monitor: no se le puede robar el número.
-  clic.senales.get("pressed")[0](conControl(true))
-  clic.senales.get("released")[0]()
+  await pulsarPastilla(clic, true)
   anotado()
   tecla(49 + 8)
   assert.deepEqual(anotado().map((a) => a[0]), ["sinTeclado"])
 
-  clic.senales.get("pressed")[0](conControl(true))
-  clic.senales.get("released")[0]()
+  await pulsarPastilla(clic, true)
   anotado()
   mock.timers.tick(3000)
   assert.deepEqual(anotado().map((a) => a[0]), ["sinTeclado"], "a los 3 s se abandona")
   desmontar()
 })
 
-test("arrastrar desplaza el escritorio y con Ctrl lo intercambia; un toque corto no arrastra", { skip: sinAgs }, () => {
+test("arrastrar desplaza el escritorio y con Ctrl lo intercambia; un toque corto no arrastra", { skip: sinAgs }, async () => {
   const t = montar()
-  const arrastrar = (indice: number, dx: number, control: boolean, espera = 400) => {
+  const arrastrar = async (indice: number, dx: number, conControl: boolean, espera = 400) => {
     const boton = t.botones()[indice]
     boton.compute_point = () => [true, { x: 0 }]
     boton.get_allocated_width = () => 30
     const { clic, arrastre } = t.gestos(boton)
-    clic.senales.get("pressed")[0](conControl(control))
+    control = false
+    clic.senales.get("pressed")[0]()
     mock.timers.tick(espera)
     arrastre.senales.get("drag-begin")[0](arrastre, 5)
     arrastre.senales.get("drag-update")[0](arrastre, dx)
-    arrastre.senales.get("drag-end")[0](conControl(control), dx)
+    control = conControl
+    arrastre.senales.get("drag-end")[0](arrastre, dx)
     clic.senales.get("released")[0]()
+    await turno()
   }
-  arrastrar(0, 64, false)
+  await arrastrar(0, 64, false)
   assert.deepEqual(solo(), [["arrastre", true], ["desplazar", 1, 3, [1, 2, 3], 1], ["arrastre", false]])
   assert.deepEqual(t.numeros(), ["2", "3", "1"], "se ve movido sin esperar a Hyprland")
   refrescarDatos()
-  arrastrar(2, -32, true)
+  await arrastrar(2, -32, true)
   assert.deepEqual(solo(), [["arrastre", true], ["intercambiar", 3, 2, 1], ["arrastre", false]])
   refrescarDatos()
-  arrastrar(0, 64, false, 100)
+  await arrastrar(0, 64, false, 100)
   assert.deepEqual(solo(), [["enfocar", 1, "1"]], "soltado antes de 300 ms es un clic")
   desmontar()
+})
+
+test("un botón que desaparece antes de saber si había Ctrl no se queda con el teclado", { skip: sinAgs }, async () => {
+  const t = montar()
+  const { clic } = t.gestos(t.botones()[1])
+  anotado()
+  const respuesta = pulsarPastilla(clic, true)
+  desmontar()
+  await respuesta
+  assert.ok(!anotado().some((a) => a[0] === "teclado" || a[0] === "enfocar"))
 })
 
 test("en un icono, clic derecho pone pantalla completa y el central maximiza esa ventana", { skip: sinAgs }, async () => {

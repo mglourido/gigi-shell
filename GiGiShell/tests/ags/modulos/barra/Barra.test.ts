@@ -33,12 +33,16 @@ const gestos = estado(false)
 const gaming = estado(false)
 const dispositivos = estado({ tecladoVirtual: false })
 let pantallaCompleta: (v: boolean) => void = () => {}
+let interaccionEscritorios: any
 let conPantallaCompleta = 0
 
 const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/Barra.tsx", {
   dobles: {
     "gi://AstalHyprland": { default: { get_default: () => ({ focusedMonitor: { name: "DP-X" } }) } },
     "ags/modulos/barra/funciones/estado": { cpuRamHabilitado: cpuRam },
+    "ags/modulos/barra/escritorios/Escritorios": {
+      default: (_m: unknown, _v: unknown, interaccion: unknown) => { interaccionEscritorios = interaccion },
+    },
     "ags/modulos/barra/componentes/indicadorCapsula": { registrarCierreCapsula() {} },
     "ags/servicios/escritorios/pantallaCompleta": {
       suscribirPantallaCompleta: (_m: unknown, fn: (v: boolean) => void) => {
@@ -257,5 +261,23 @@ test("al salir de la suspensión falsa la barra que se queda a la vista vuelve a
   mock.timers.tick(1000)
   assert.equal(b.oculta(), false)
   assert.equal(b.refrescando(), true, "a la vista con el reloj, la red y el volumen congelados")
+  apagar()
+})
+
+test("el renumerado pide el teclado en exclusiva hasta tenerlo y lo suelta al acabar", { skip: sinAgs }, () => {
+  const b = montar()
+  arbol(b.barra).filter((n) => n.tipo === "RanuraCondicionalBarra")
+    .find((n) => { interaccionEscritorios = null; n.props.construir(); return interaccionEscritorios })
+  const es = (modo: string) => assert.equal(valor(b.barra.props.keymode).toString(), `Astal.Keymode.${modo}`)
+  const llegaElFoco = () => { b.barra.is_active = true; b.barra.senales.get("notify::is-active")[0]() }
+  es("NONE")
+  llegaElFoco()
+  es("NONE")
+  interaccionEscritorios.adquirirTeclado()
+  es("EXCLUSIVE")
+  llegaElFoco()
+  es("ON_DEMAND")
+  interaccionEscritorios.liberarTeclado()
+  es("NONE")
   apagar()
 })

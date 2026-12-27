@@ -10,7 +10,7 @@ import type { EscritorioVisible, IconoClienteEscritorio } from "./modelo"
 import { TAMANO_IMAGEN } from "./iconos"
 import { claseAplicacionCssSegura, etiquetaEscritorio } from "./modelo"
 import { idEscritorioAncla } from "../../../servicios/escritorios/ancla"
-import { enfocarEscritorio } from "../../../servicios/escritorios/operaciones"
+import { controlPulsado, enfocarEscritorio } from "../../../servicios/escritorios/operaciones"
 import type { GestorVistaPreviaEscritorios } from "./gestorVistaPrevia"
 import { tituloBarra } from "../componentes/tituloBarra"
 
@@ -39,10 +39,6 @@ interface PropiedadesBotonEscritorio {
   obtenerEscritorios: () => readonly EscritorioVisible[]
 }
 
-function obtenerModificadores(gesto: Gtk.Gesture): number {
-  return gesto.get_last_event(null)?.get_modifier_state() ?? 0
-}
-
 export default function BotonEscritorio({
   escritorio,
   clientes,
@@ -57,7 +53,8 @@ export default function BotonEscritorio({
   alRenumerar,
   obtenerEscritorios,
 }: PropiedadesBotonEscritorio) {
-  let controlAlPulsar = false
+  let controlAlPulsar = Promise.resolve(false)
+  let desmontado = false
   let eliminarInteraccion = () => {}
 
   // Depende de las DOS fuentes: la dirección enfocada cambia sin que se mueva la
@@ -201,7 +198,10 @@ export default function BotonEscritorio({
     )
   }
 
-  onCleanup(() => eliminarInteraccion())
+  onCleanup(() => {
+    desmontado = true
+    eliminarInteraccion()
+  })
 
   return (
     <box
@@ -293,7 +293,7 @@ export default function BotonEscritorio({
           temporizadorRenumerado = setTimeout(cancelarRenumerado, 3000)
         }
 
-        const finalizarArrastre = (gesto: Gtk.Gesture, desplazamientoX: number) => {
+        const finalizarArrastre = (desplazamientoX: number) => {
           limpiarPreparado()
           inicioPulsacion = 0
           if (!arrastrando) return
@@ -306,21 +306,24 @@ export default function BotonEscritorio({
             Math.min(escritorios.length - 1, indiceActual + posiciones),
           )
           if (indiceActual >= 0 && indiceDestino !== indiceActual) {
-            const controlPulsado = !!(
-              obtenerModificadores(gesto) & Gdk.ModifierType.CONTROL_MASK
-            )
-            if (controlPulsado) alIntercambiar(escritorio.id, escritorios[indiceDestino].id)
-            else alDesplazar(escritorio.id, escritorios[indiceDestino].id)
+            const destino = escritorios[indiceDestino].id
+            void controlPulsado().then((conControl) => {
+              if (conControl) alIntercambiar(escritorio.id, destino)
+              else alDesplazar(escritorio.id, destino)
+              // Después de mover: antes, la pastilla se vería un instante en su sitio viejo.
+              detenerArrastre()
+            })
+            return
           }
           detenerArrastre()
         }
 
         const gestoPulsacion = new Gtk.GestureClick({ button: Gdk.BUTTON_PRIMARY })
         gestoPulsacion.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        gestoPulsacion.connect("pressed", (gesto) => {
+        gestoPulsacion.connect("pressed", () => {
           inicioPulsacion = Date.now()
           seArrastro = false
-          controlAlPulsar = !!(obtenerModificadores(gesto) & Gdk.ModifierType.CONTROL_MASK)
+          controlAlPulsar = controlPulsado()
           temporizadorPreparado = setTimeout(() => {
             temporizadorPreparado = null
             self.add_css_class("ws-hold-ready")
@@ -330,8 +333,11 @@ export default function BotonEscritorio({
           limpiarPreparado()
           inicioPulsacion = 0
           if (seArrastro) return
-          if (controlAlPulsar) iniciarRenumerado()
-          else escritorio.enfocar()
+          void controlAlPulsar.then((conControl) => {
+            if (desmontado) return
+            if (conControl) iniciarRenumerado()
+            else escritorio.enfocar()
+          })
         })
         self.add_controller(gestoPulsacion)
 
@@ -350,8 +356,8 @@ export default function BotonEscritorio({
           }
           desplazamientoPendiente = Math.round(desplazamientoX)
         })
-        gestoArrastre.connect("drag-end", (gesto, desplazamientoX) =>
-          finalizarArrastre(gesto, desplazamientoX)
+        gestoArrastre.connect("drag-end", (_gesto, desplazamientoX) =>
+          finalizarArrastre(desplazamientoX)
         )
         gestoArrastre.connect("cancel", () => {
           limpiarPreparado()

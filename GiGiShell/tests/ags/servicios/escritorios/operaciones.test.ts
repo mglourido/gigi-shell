@@ -105,3 +105,13 @@ test("un especial se abre por nombre; con un nombre inseguro o ausente no se man
     "dispatch hl.dsp.workspace.toggle_special('magia')",
   ])
 })
+
+test("Ctrl se le pregunta al compositor; si no contesta, no está apretado", async () => {
+  sistema.responder = () => "true\n"
+  assert.equal(await op.controlPulsado(), true)
+  assert.match(ordenes()[0], /^repl return hl\.is_key_down\('Control_L'\) or /)
+  sistema.responder = () => "false\n"
+  assert.equal(await op.controlPulsado(), false)
+  sistema.responder = () => { throw new Error("sin hyprctl") }
+  assert.equal(await op.controlPulsado(), false)
+})
