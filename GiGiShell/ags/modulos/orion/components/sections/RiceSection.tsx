@@ -40,6 +40,7 @@ import { EditorFranjas } from "./rice/EditorFranjas"
 import { EditorGrupo } from "./rice/EditorGrupo"
 import { EditorFondo } from "./rice/EditorFondo"
 import { etiqueta } from "./rice/comunes"
+import { vaciarArbol } from "../../../../utilidades/vaciarWidget"
 import Interruptor from "../../../../componentes/Interruptor"
 import { TextoInformativo, TituloAjuste } from "../../../ajustes/componentes"
 
@@ -294,9 +295,11 @@ export function RiceSection() {
 
   const ir = (destino: Vista) => {
     vista = destino
-    if (actual) { pila.remove(actual); actual = null }
+    if (actual) pila.remove(actual)
     desechar()
     desechar = () => {}
+    if (actual) vaciarArbol(actual)
+    actual = null
 
     if (destino.v === "rejilla") {
       reconstruirRejilla()

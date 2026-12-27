@@ -3,6 +3,7 @@ import { createBinding, createComputed, For, With } from "ags"
 import { Gtk } from "ags/gtk4"
 
 import { hiddenTrayApps, trayOverflowAt } from "../../ajustes/trayApps"
+import { vaciarArbol } from "../../../utilidades/vaciarWidget"
 import type { ControlVisibilidadBarra } from "../../../estado/visibilidadBarra"
 import BotonElementoBandeja from "./BotonElementoBandeja"
 import DesbordamientoBandeja from "./DesbordamientoBandeja"
@@ -18,20 +19,24 @@ export default function BandejaSistema({ visibilidad }: { visibilidad: ControlVi
     ),
   )
   const usarDesbordamiento = createComputed(() => elementos().length >= trayOverflowAt())
+  // La lista de la rama que no toca vale vacía: cuando el <With> desecha una rama, gnim aún avisa una vez
+  // a su <For>, que crearía botones que ya no limpia nadie.
+  const sueltos = createComputed(() => usarDesbordamiento() ? [] : elementos())
+  const agrupados = createComputed(() => usarDesbordamiento() ? elementos() : [])
 
   return (
     <box spacing={2}>
-      <With value={usarDesbordamiento}>
+      <With value={usarDesbordamiento} cleanup={vaciarArbol}>
         {(desbordamientoActivo) => desbordamientoActivo ? (
-          <DesbordamientoBandeja elementos={elementos} visibilidad={visibilidad} />
+          <DesbordamientoBandeja elementos={agrupados} visibilidad={visibilidad} />
         ) : (
           <box
             cssClasses={["tray-capsula"]}
             spacing={2}
             valign={Gtk.Align.CENTER}
-            visible={elementos((lista) => lista.length > 0)}
+            visible={sueltos((lista) => lista.length > 0)}
           >
-            <For each={elementos}>
+            <For each={sueltos} cleanup={vaciarArbol}>
               {(elemento) => (
                 <BotonElementoBandeja elemento={elemento} visibilidad={visibilidad} />
               )}

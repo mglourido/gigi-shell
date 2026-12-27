@@ -117,13 +117,14 @@ export function widget(tipo: string, props?: any, args: unknown[] = [], prototip
 let rastreo: Set<any> | null = null
 
 function accesor(leer: () => any, suscribir: (fn: () => void) => () => void): any {
-  // Como en gnim: `acc()` lee (y se apunta como dependencia) y `acc(f)` deriva otro.
+  // Como en gnim: `acc()` lee (y se apunta como dependencia), `acc.get()` lee sin apuntarse y
+  // `acc(f)` deriva otro.
   const a: any = (f?: (v: any) => any) => {
     if (f) return createComputed(() => f(a()))
     rastreo?.add(a)
     return leer()
   }
-  a.get = a
+  a.get = leer
   a.peek = leer
   a.subscribe = suscribir
   a.as = (f: (v: any) => any) => accesor(() => f(a()), suscribir)
@@ -150,7 +151,8 @@ export function createState(inicial: any): [any, (v: any) => void] {
   }]
 }
 
-function dependencias(fn: () => unknown): Set<any> {
+/** Lo que `fn` lee con `acc()`: dentro de un <With> o un efecto, cada cambio lo rehace todo. */
+export function dependencias(fn: () => unknown): Set<any> {
   const antes = rastreo
   const vistas = new Set<any>()
   rastreo = vistas
@@ -190,6 +192,7 @@ export function createEffect(fn: () => void) {
 export function For({ each, children }: any): any {
   const hechos = new Map<unknown, any>()
   const w = widget("For")
+  w.lista = each
   w.vivos = () => (each() ?? []).map((elemento: unknown, i: number) => {
     if (!hechos.has(elemento)) hechos.set(elemento, children(elemento, createState(i)[0]))
     return hechos.get(elemento)
@@ -197,13 +200,32 @@ export function For({ each, children }: any): any {
   return w
 }
 
+const listasDe = (w: any): any[] => [...(w?.lista ? [w.lista] : []), ...(w?.hijos ?? []).flatMap(listasDe)]
+
+/**
+ * `<With>`: construir leyendo con `acc()` lo ataría a ese estado (se reharía en cada cambio): es un error.
+ * También lo es retirar una rama con un `<For>` cuya lista cambió a la vez y no está vacía: gnim avisa a ese
+ * `<For>` ya desechado y crea filas que nadie limpia.
+ */
 export function With({ value, children }: any): any {
   let de: unknown
   let hecho: any[] | null = null
+  let listas: { lista: any; antes: any[] }[] = []
   const w = widget("With")
   w.vivos = () => {
     const v = value()
-    if (hecho === null || !Object.is(v, de)) { de = v; hecho = aplanar(children(v)) }
+    if (hecho === null || !Object.is(v, de)) {
+      for (const { lista, antes } of listas) {
+        const ahora = lista() ?? []
+        if (ahora.length && (ahora.length !== antes.length || ahora.some((e: unknown, i: number) => e !== antes[i]))) {
+          throw new Error("un <For> dentro de un <With> que se retira debe quedarse con la lista vacía")
+        }
+      }
+      de = v
+      const leidas = dependencias(() => { hecho = aplanar(children(v)) })
+      if (leidas.size) throw new Error("un hijo de <With> lee estado con `acc()` al construirse: usa `acc.get()`")
+    }
+    listas = hecho!.flatMap(listasDe).map((lista: any) => ({ lista, antes: lista() ?? [] }))
     return hecho
   }
   return w

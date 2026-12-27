@@ -74,6 +74,7 @@ import type { IconoClienteEscritorio } from "../../../../barra/escritorios/model
 import { streamEsDeReproductor, streamEsDeJuego, type IdentidadJuego } from "../../../../../servicios/multimedia/streamDeReproductor"
 import { propsDeStream } from "../../../../../servicios/multimedia/presetsApps"
 import { crearVolumenApp } from "./volumenApp"
+import { vaciarArbol } from "../../../../../utilidades/vaciarWidget"
 import {
   notifications, openNotifPanel, getAppIcon, type StoredNotification,
 } from "../../../../notificaciones/store"
@@ -1165,9 +1166,10 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
     // Rehacer la tarjeta saca el deslizador de su padre: a mitad de arrastre GTK cancela el gesto
     // y el volumen se «suelta». Se espera a que el usuario lo suelte.
     if (volumenApp.arrastrando()) { volumenApp.alSoltar(reconstruir); return }
-    vaciarCaja(caja)
+    // Antes de vaciar la caja, que vacía también lo que lleva dentro: estas dos se reutilizan.
     ;(filaProgreso.get_parent() as Gtk.Box | null)?.remove(filaProgreso)
     ;(filaVolumen.get_parent() as Gtk.Box | null)?.remove(filaVolumen)
+    vaciarCaja(caja)
     const sel = actual()
     prJugador = sel?.r ?? null
     prDuracion = sel ? duracionDe(sel.r) : null
@@ -1290,6 +1292,9 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
   // `revisionMultimedia` sube en cada cambio de un reproductor (pista, estado,
   // carátula resuelta) salvo la posición, que es lo único que cambia por segundo.
   // `connectSpotify`: llega la respuesta de la Web API con el dispositivo.
+  // Sin reproductor está descolgada y el vaciado de la ventana no la ve; su dibujo retenía la tarjeta
+  // entera, deslizador incluido, cada vez que se iba un monitor.
+  onCleanup(() => vaciarArbol(filaProgreso))
   return conReconstruccionPerezosa(tarjeta, reconstruir, [reproductoresMultimedia, revisionMultimedia, connectSpotify, clientesJuego])
 }
 

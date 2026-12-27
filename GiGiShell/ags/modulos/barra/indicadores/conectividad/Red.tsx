@@ -100,7 +100,9 @@ export default function Red({ visibilidad }: { visibilidad: EstadoVisibilidadBar
 
   const [instantanea, establecerInstantanea] = createState(obtenerInstantanea())
   const [cantidadBarras, establecerCantidadBarras] = createState(
-    instantanea().tipo === "wifi" ? barrasActivas(estadoWifi.get().intensidad) : 0,
+    // Con `.get()`: leído como `instantanea()`, el <With> de la ranura lo toma por dependencia suya y
+    // rehace el indicador entero en cada refresco.
+    instantanea.get().tipo === "wifi" ? barrasActivas(estadoWifi.get().intensidad) : 0,
   )
   const sincronizar = () => {
     const dato = obtenerInstantanea()

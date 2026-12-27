@@ -48,6 +48,7 @@ function widget(tipo: string, api: string[] = [], ...hijos: any[]): any {
     set_start_widget: () => w.hijos[0] && sacar(w.hijos[0]),
     set_center_widget: () => {},
     set_end_widget: () => {},
+    set_menu_model: () => {},
   }
   for (const nombre of api) w[nombre] = metodos[nombre]
   for (const h of hijos) h.padre = w
@@ -140,8 +141,15 @@ test("al irse el monitor sus ventanas quedan vacías, no solo destruidas", { ski
     // Las tripas de un compuesto no tienen API pública: ni se tocan ni se recorren.
     const compuesto = widget("Deslizador", [], widget("Tripa", ["remove"], widget("Pieza")))
     const gesto = { constructor: { $gtype: { name: "GtkGestureClick" } } }
+    // El menú de un MenuButton no es su hijo; el de un PopoverMenu lo monta GTK con su modelo.
+    const menu = widget("Menu", unico, widget("Opciones"))
+    const conMenu = widget("ConMenu", [...unico, "set_menu_model"])
+    conMenu.get_popover = () => menu
+    conMenu.set_popover = (p: unknown) => sacados.push(`popover ${p}`)
+    const deModelo = widget("DeModelo", [...unico, "set_menu_model"], widget("Interno"))
     boton.observe_controllers = () => ({ get_n_items: () => 1, get_item: () => gesto })
-    const ventana = widget("Window", unico, widget("Caja", ["remove"], lista, boton, encima, centro, compuesto))
+    compuesto.set_draw_func = (fn: unknown) => sacados.push(`dibujo ${fn}`)
+    const ventana = widget("Window", unico, widget("Caja", ["remove"], lista, boton, encima, centro, compuesto, conMenu, deModelo))
     ventana.destroy = () => sacados.push("destroy")
     ventanas.push(ventana)
   })
@@ -151,8 +159,9 @@ test("al irse el monitor sus ventanas quedan vacías, no solo destruidas", { ski
   assert.deepEqual(sacados, [
     "destroy", "Window>Caja",
     "Caja>Lista", "Caja>Boton", "Caja>Encima", "Caja>Centro", "Caja>Deslizador",
+    "Caja>ConMenu", "Caja>DeModelo",
     "Lista>Fila", "Boton>Etiqueta", "Encima>Capa", "Encima>Fondo", "Centro>Inicio",
-    "Fila>Texto",
+    "dibujo null", "popover null", "Fila>Texto", "Menu>Opciones",
   ])
   assert.deepEqual(desconectadas, ["pressed", "begin"], "los cierres colgados de sus controladores")
 })

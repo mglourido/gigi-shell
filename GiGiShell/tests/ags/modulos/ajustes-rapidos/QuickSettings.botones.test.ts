@@ -12,6 +12,7 @@ import { estado } from "../ajustes/_comunes.ts"
 const reproductores = estado([] as any[])
 const monitores = estado([] as any[])
 const visible = estado(false)
+const vista = estado("display")
 const forzado = estado(false)
 const luz = estado(false)
 const temperatura = estado(3000)
@@ -27,7 +28,7 @@ if (!sinAgs) {
   GLib.DateTime = { new_now_local: hora, new_local: hora }
   const dobles: Record<string, any> = {
     "ags/estado/shell": {
-      quickSettingsVisible: visible, qsView: estado("display"), setQsView: () => {}, closeAllPanels: espia("cerrarTodo"),
+      quickSettingsVisible: visible, qsView: vista, setQsView: () => {}, closeAllPanels: espia("cerrarTodo"),
       alternarPanelNotificaciones: espia("panelNotificaciones"), openSettingsPanel: espia("ajustes"),
       nightLightTemp: temperatura, brightness: brillo, infoSsid: estado(""), setInfoSsid: () => {},
     },
@@ -152,6 +153,40 @@ test("pantalla: no se puede apagar el último monitor activo; uno apagado se enc
   pulsar(encendido())
   assert.deepEqual(anotado(), [["parche", b, { enabled: true }]])
   desmontar()
+})
+
+test("pantalla: al quedar un solo monitor se van sus pastillas sin crear otras", { skip: sinAgs }, () => {
+  const a = pantalla("A", { focused: true })
+  monitores.poner([a, pantalla("B")])
+  const v = m.QsDisplayMenu({ onBack: () => {} })
+  assert.equal(porClase(v, "qs-display-monitor-pill").length, 2)
+  monitores.poner([a])
+  assert.equal(porClase(v, "qs-display-monitor-pill").length, 0)
+  desmontar()
+})
+
+test("pantalla: con un menú por monitor, cada uno pide y suelta el sondeo una sola vez", { skip: sinAgs }, () => {
+  // Es compartido y se cuentan las peticiones: soltar de más paraba el de Ajustes > Pantalla, y pedir
+  // de más lo dejaba corriendo con todo cerrado.
+  let pedidos = 0
+  const contar = () => { for (const [n] of anotado()) pedidos += n === "sondear" ? 1 : n === "soltar" ? -1 : 0; return pedidos }
+  visible.poner(false)
+  vista.poner("main")
+  anotado()
+  m.QsDisplayMenu({ onBack: () => {} })
+  m.QsDisplayMenu({ onBack: () => {} })
+  visible.poner(true)
+  assert.equal(contar(), 0, "abierto en otra vista no suelta lo que no pidió")
+  vista.poner("display")
+  assert.equal(contar(), 2)
+  visible.poner(false)
+  vista.poner("main")
+  assert.equal(contar(), 0)
+  visible.poner(true)
+  vista.poner("display")
+  desmontar()
+  assert.equal(contar(), 0, "un monitor que se va suelta el suyo")
+  visible.poner(false)
 })
 
 test("pantalla: brillo, temperatura y luz nocturna; sondea solo con la vista a la vista", { skip: sinAgs }, () => {

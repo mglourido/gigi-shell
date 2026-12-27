@@ -1,6 +1,8 @@
 import { With, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
 
+import { vaciarArbol } from "../../../utilidades/vaciarWidget"
+
 /** Conserva la posición de un widget desmontable sin ocupar espacio al ocultarlo. */
 export default function RanuraCondicionalBarra({
   estado,
@@ -17,7 +19,7 @@ export default function RanuraCondicionalBarra({
       transitionType={Gtk.RevealerTransitionType.NONE}
       transitionDuration={0}
     >
-      <With value={estado}>{(activo: boolean) => activo && construir()}</With>
+      <With value={estado} cleanup={vaciarArbol}>{(activo: boolean) => activo && construir()}</With>
     </Gtk.Revealer>
   )
 }

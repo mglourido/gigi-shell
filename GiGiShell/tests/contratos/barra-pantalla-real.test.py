@@ -242,6 +242,23 @@ class A_GestosConControl(Caso):
                    lambda: f"arrastrar no desplaza: {clases_por_escritorio()}")
 
 
+class A_MemoriaDeEscritorios(Caso):
+    def test_cambiar_de_escritorio_no_acumula_memoria(self):
+        def cambios_de_escritorio(n):
+            for i in range(n):
+                e.evaluar(f"hl.dispatch(hl.dsp.focus({{ workspace = {2 + i % 2} }}))")
+                time.sleep(0.12)
+            time.sleep(2)
+
+        e.vaciar()
+        cambios_de_escritorio(100)  # las primeras llenan cachés
+        antes = memoria_del_shell()
+        cambios_de_escritorio(400)
+        crecido = memoria_del_shell() - antes
+        # Cada cambio crea una pastilla y retira otra: retenidas eran unos 42 MB; liberadas, menos de 10.
+        self.assertLess(crecido, 25, f"el shell ha crecido {crecido:.0f} MB en 400 cambios (partía de {antes:.0f})")
+
+
 class B_Monitores(Caso):
     def setUp(self):
         e.vaciar()

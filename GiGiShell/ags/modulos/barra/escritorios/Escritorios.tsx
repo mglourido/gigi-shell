@@ -33,6 +33,7 @@ import type {
   IconoClienteEscritorio,
 } from "./modelo"
 import { crearGestorVistaPreviaEscritorios } from "./gestorVistaPrevia"
+import { vaciarArbol } from "../../../utilidades/vaciarWidget"
 import { esVentanaEmergenteX11 } from "../../../servicios/ventanas/emergentesX11"
 
 export interface InteraccionEscritorios {
@@ -274,7 +275,7 @@ export default function Escritorios(
           reconstruía TODOS los botones (con sus gestos, arrastres y ranuras de
           icono) en vez del que cambió. `enfocar` se captura en la primera
           construcción y no se refresca: solo depende del id, que es la clave. */}
-      <For each={escritoriosRenderizados} id={(escritorio) => escritorio.id}>
+      <For each={escritoriosRenderizados} id={(escritorio) => escritorio.id} cleanup={vaciarArbol}>
         {(escritorio) => (
           <BotonEscritorio
             escritorio={escritorio}

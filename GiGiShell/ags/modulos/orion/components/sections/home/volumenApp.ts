@@ -19,6 +19,7 @@ import {
   propsDeStream, nombreDeProps, clavePreset, audioPresets, setAudioPresets, guardarAudioPresets,
 } from "../../../../../servicios/multimedia/presetsApps"
 import { fijarVolumenEndpoint } from "../../../../../servicios/multimedia/escrituraVolumen"
+import { vaciarArbol } from "../../../../../utilidades/vaciarWidget"
 import { ajustarVolumen, VOLUMEN_MAX } from "../../../../../servicios/multimedia/volumenAmplificado"
 
 export interface VolumenApp {
@@ -205,8 +206,9 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
       soltarSenales()
     }
   })
-  // El monitor puede irse con Orion abierto.
-  onCleanup(() => { bajaVisibilidad(); soltarSenales() })
+  // El monitor puede irse con Orion abierto. Y la fila se vacía aquí porque la tarjeta la saca mientras
+  // no hay reproductor: descolgada, el vaciado de la ventana (`porMonitor.ts`) no la encuentra.
+  onCleanup(() => { bajaVisibilidad(); soltarSenales(); vaciarArbol(fila) })
 
   return { fila, enlazar: enlazarVolumen, arrastrando: () => arrastrando, alSoltar: (fn) => { alSoltarPendiente = fn } }
 }

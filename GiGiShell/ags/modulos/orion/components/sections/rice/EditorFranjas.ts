@@ -29,6 +29,7 @@ import {
 } from "../../../data/wallpaperConfig"
 import { aMinutos, aHora, franjaActual, MINUTOS_DIA } from "../../../data/wallpaperSchedule"
 import { boton, cabeceraVuelta, campoHora, columna, etiqueta, fila } from "./comunes"
+import { vaciarCaja } from "../../shared/gtkUtils"
 
 export function EditorFranjas(alVolver: () => void): Gtk.Widget {
   const raiz = columna(0, ["rice-editor"])
@@ -56,8 +57,7 @@ export function EditorFranjas(alVolver: () => void): Gtk.Widget {
 
   const reconstruir = () => {
     rangos.length = 0
-    let hijo = cuerpo.get_first_child()
-    while (hijo) { const sig = hijo.get_next_sibling(); cuerpo.remove(hijo); hijo = sig }
+    vaciarCaja(cuerpo)
 
     const cfg = wallpapersConfig.get()
     const ahora = ahoraFranjas.get()

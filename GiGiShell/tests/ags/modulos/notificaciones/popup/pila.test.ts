@@ -6,6 +6,8 @@ import { createState, GLib, relojes, simular, vencer } from "../../../servicios/
 
 interface Tarjeta { id: number; summary: string; contador: number; cursor: (dentro: boolean) => void }
 let enPantalla: any[] = []
+let creadas = 0
+const vaciadas = new Set<unknown>()
 const contenedor = {
   get_first_child: () => enPantalla[0] ?? null,
   append: (w: any) => { enPantalla.push(w) },
@@ -25,10 +27,12 @@ simular({
         id: p.notificacion.id, summary: p.notificacion.summary, contador: p.contador, cursor: p.alCambiarCursor,
         set_visible: () => {}, measure: () => [0, 64], get_prev_sibling: () => enPantalla[enPantalla.indexOf(tarjeta) - 1] ?? null,
       }
+      creadas++
       p.registrarDescarte(() => p.alDescartar(), () => {})
       return tarjeta
     },
   },
+  "../../../utilidades/vaciarWidget.ts": { vaciarArbol: (w: unknown) => vaciadas.add(w) },
   "../store": { notifPanelVisible: panelVisible },
   "../../ajustes/preferences.ts": {
     popupDuracionNormalMs: fijo(5000), popupDuracionSistemaMs: fijo(10000), popupDuracionAccionesMs: fijo(20000),
@@ -48,6 +52,7 @@ const visto = () => (enPantalla as Tarjeta[]).map((t) => `${t.id}:${t.summary}${
 function agotar(): void {
   for (let i = 0; i < 50 && relojes.size; i++) vencer()
   assert.deepEqual(visto(), [], "quedan tarjetas que nada va a cerrar")
+  assert.equal(vaciadas.size, creadas, "una tarjeta retirada sin vaciar se queda en memoria para siempre")
 }
 
 test("cinco a la vez como mucho; el resto entra al irse las primeras", () => {

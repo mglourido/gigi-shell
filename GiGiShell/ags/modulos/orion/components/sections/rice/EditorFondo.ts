@@ -30,6 +30,7 @@ import { esVideo } from "../../../../../servicios/fondos/formatosFondo"
 import {
   boton, cabeceraVuelta, chip, columna, etiqueta, fila, miniatura, nombreDe, carpetaDe,
 } from "./comunes"
+import { vaciarCaja } from "../../shared/gtkUtils"
 
 // Miniatura 16:9. Con `halign START` mide lo que pide: sin eso el `Gtk.Overlay` se
 // estiraba a todo el ancho del panel y la imagen salía recortada en una franja.
@@ -47,8 +48,7 @@ export function EditorFondo(
   const cuerpo = columna(10)
 
   const reconstruir = () => {
-    let hijo = cuerpo.get_first_child()
-    while (hijo) { const sig = hijo.get_next_sibling(); cuerpo.remove(hijo); hijo = sig }
+    vaciarCaja(cuerpo)
 
     const cfg = wallpapersConfig.get()
     const ahora = ahoraFranjas.get()

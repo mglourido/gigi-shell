@@ -2908,15 +2908,20 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
 
   // El poller de monitores vive en display/service (ref-counted, compartido con
   // la sección Pantalla de Ajustes). Este menú lo adquiere solo con QS abierto Y
-  // en la vista "display", y lo libera al salir.
-  const evalPoll = () => {
-    if (quickSettingsVisible.get() && qsView.get() === "display") acquirePoll()
+  // en la vista "display", y lo libera al salir. Una sola vez cada cosa: hay un menú por monitor y se
+  // reevalúa con cada cambio de vista, y soltar sin haber pedido paraba el sondeo de Ajustes > Pantalla.
+  let sondeando = false
+  const sondear = (quiere: boolean) => {
+    if (quiere === sondeando) return
+    sondeando = quiere
+    if (quiere) acquirePoll()
     else releasePoll()
   }
+  const evalPoll = () => sondear(quickSettingsVisible.get() && qsView.get() === "display")
   onCleanup(quickSettingsVisible.subscribe(evalPoll))
   onCleanup(qsView.subscribe(evalPoll))
   // Un monitor que se va con su vista abierta se lleva también su sondeo.
-  onCleanup(() => { if (quickSettingsVisible.get() && qsView.get() === "display") releasePoll() })
+  onCleanup(() => sondear(false))
 
   // Corrige la selección si el monitor elegido desaparece (desconexión) o si aún
   // no hay ninguno: cae al enfocado o al primero.
@@ -2978,8 +2983,10 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
                   cada sondeo de `hyprctl monitors -j` (cada 2 s mientras esta vista
                   está abierta), así que sin clave bastaba mover el foco de pantalla
                   para rehacer todas las pastillas. El punto de foco es lo único que
-                  cambia, y por eso se lee del state en vez del objeto capturado. */}
-              <For each={monitors} id={(m: any) => m.name}>
+                  cambia, y por eso se lee del state en vez del objeto capturado.
+                  Con una sola pantalla la lista vale vacía: al desechar el <With> esta rama, gnim
+                  aún avisa una vez al <For>, que crearía una pastilla que ya no limpia nadie. */}
+              <For each={monitors((lista: any[]) => lista.length > 1 ? lista : [])} id={(m: any) => m.name}>
                 {(m: any) => (
                   <button
                     cssClasses={selectedName((n) => n === m.name ? ["qs-display-monitor-pill", "active"] : ["qs-display-monitor-pill"])}
@@ -4439,7 +4446,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
           widthChars={1}
           maxWidthChars={1}
           hexpand
-          text={passwordStr()}
+          text={passwordStr.get()}
           onChanged={(self) => setPasswordStr(self.text)}
           onActivate={connectWithPassword}
         />

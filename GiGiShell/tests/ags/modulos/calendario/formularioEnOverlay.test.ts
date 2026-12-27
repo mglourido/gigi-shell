@@ -4,7 +4,13 @@ import assert from "node:assert/strict"
 import { simular } from "../../servicios/energia/_falsos.ts"
 
 let desechados = 0
-simular({ "ags/gtk4": { Gtk: { Align: { FILL: 1 } } }, ags: { createRoot: (f: any) => f(() => desechados++) } })
+const vaciados: unknown[] = []
+simular({
+  // Vaciarlo antes de soltar su ámbito haría que gnim desconectase señales que ya no están.
+  "../../utilidades/vaciarWidget.ts": { vaciarArbol: (w: unknown) => vaciados.push([w, desechados]) },
+  "ags/gtk4": { Gtk: { Align: { FILL: 1 } } },
+  ags: { createRoot: (f: any) => f(() => desechados++) },
+})
 const { crearFormularioEnOverlay } = await import("../../../../ags/modulos/calendario/formularioEnOverlay.ts")
 
 test("montar sustituye al anterior y desmontar lo deja todo como estaba", () => {
@@ -22,4 +28,5 @@ test("montar sustituye al anterior y desmontar lo deja todo como estaba", () => 
   assert.deepEqual([[...puestos], desechados], [[b], 1])
   f.desmontar(); f.desmontar()
   assert.deepEqual([puestos.size, clases.size, desechados], [0, 0, 2])
+  assert.deepEqual(vaciados, [[a, 1], [b, 2]], "cada formulario se vacía una vez, ya sin su ámbito")
 })

@@ -36,6 +36,8 @@ import {
 import {
   boton, cabeceraVuelta, campoHora, columna, etiqueta, fila, miniatura, nombreDe,
 } from "./comunes"
+import { vaciarCaja } from "../../shared/gtkUtils"
+import { vaciarArbol } from "../../../../../utilidades/vaciarWidget"
 import { SelectorFondo } from "./SelectorFondo"
 
 const CHIP_W = 92
@@ -164,6 +166,7 @@ export function EditorGrupo(
 
     const cerrar = () => {
       raiz.remove(selector)
+      vaciarArbol(selector)
       editor.set_visible(true)
       // Hasta el segundo frame el editor no tiene su altura y GTK recortaría el valor.
       let frames = 0
@@ -254,8 +257,7 @@ export function EditorGrupo(
   }
 
   const reconstruir = () => {
-    let hijo = cuerpo.get_first_child()
-    while (hijo) { const sig = hijo.get_next_sibling(); cuerpo.remove(hijo); hijo = sig }
+    vaciarCaja(cuerpo)
     tarjetas.clear()
 
     const grupo = grupoActual()

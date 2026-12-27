@@ -9,6 +9,7 @@ import { describirJuego, GLIFO_JUEGO } from "../../../servicios/juegos/iconos"
 import { PANTALLA_COMPLETA_REAL } from "../../../servicios/juegos/deteccion"
 import { clientesJuego, iniciarRegistroJuegos } from "../../../servicios/juegos/registro"
 import { panelAutoClose } from "../../../estado/shell"
+import { vaciarArbol } from "../../../utilidades/vaciarWidget"
 import { colgarDeBarra } from "../componentes/anclaBarra"
 import { tituloBarra } from "../componentes/tituloBarra"
 import { crearControlPopoverAnclado } from "../componentes/controlPopoverAnclado"
@@ -236,7 +237,7 @@ export default function IndicadorJuegos({ visibilidad }: { visibilidad: ControlV
         {/* Indexado por dirección: sin `id`, un cambio de título de UN juego
             reconstruía el botón de TODOS (medido), porque el registro republica la
             lista entera y `<For>` compara por identidad de objeto. */}
-        <For each={juegos} id={(entrada: EntradaJuego) => entrada.direccion}>
+        <For each={juegos} id={(entrada: EntradaJuego) => entrada.direccion} cleanup={vaciarArbol}>
           {(entrada: EntradaJuego) => BotonJuego(entrada.direccion)}
         </For>
       </box>

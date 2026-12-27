@@ -1,10 +1,11 @@
 import AstalTray from "gi://AstalTray"
 import GLib from "gi://GLib"
-import { For, type Accessor } from "ags"
+import { For, onCleanup, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
 
 import { panelAutoClose } from "../../../estado/shell"
 import { crearCicloVida } from "../../../utilidades/cicloVida"
+import { vaciarArbol } from "../../../utilidades/vaciarWidget"
 import { colgarDeBarra } from "../componentes/anclaBarra"
 import { crearControlPopoverAnclado } from "../componentes/controlPopoverAnclado"
 import BotonElementoBandeja from "./BotonElementoBandeja"
@@ -66,7 +67,7 @@ export default function DesbordamientoBandeja({
   const rejilla = (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={2} cssClasses={["tray-overflow-grid"]}>
       <Gtk.EventControllerMotion onEnter={entrar} onMotion={entrar} onLeave={salir} />
-      <For each={filas}>
+      <For each={filas} cleanup={vaciarArbol}>
         {(elementosFila) => (
           <box spacing={2}>
             {elementosFila.map((elemento) => (
@@ -80,7 +81,9 @@ export default function DesbordamientoBandeja({
         )}
       </For>
     </box>
-  )
+  ) as Gtk.Box
+  // Aparte de `cicloVida`, que limpia antes de que se suelten las señales de la rejilla.
+  onCleanup(() => vaciarArbol(rejilla))
 
   cicloVida.registrar(() => {
     eliminado = true

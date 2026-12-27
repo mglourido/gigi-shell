@@ -382,6 +382,15 @@ test("sonando: el progreso sigue el tic y un salto se anima hasta el sitio", { s
   assert.deepEqual(pintado(), [74, 100])
 })
 
+test("sonando: rehacer la tarjeta no vacía la barra de progreso, que se reutiliza", { skip: sinAgs }, () => {
+  ponerReproductores([reproductor("lista", true)])
+  const barra = hondo(sonando()[0]).find((n) => n.tipo === "Gtk.DrawingArea" && tiene(n, "fs-progreso"))
+  ponerRevision(revision() + 1)
+  assert.ok(hondo(sonando()[0]).includes(barra))
+  const dibujos = barra.llamadas.filter(([f]: [string]) => f === "set_draw_func").map(([, a]: any) => a[0])
+  assert.ok(!dibujos.includes(null), "sin su función de dibujo quedaría en blanco")
+})
+
 test("sonando: dice dónde suena y marca lo que no es este equipo", { skip: sinAgs }, () => {
   dispositivo = { glifo: "M", nombre: "Móvil", local: false }
   ponerReproductores([reproductor("lista", true)])

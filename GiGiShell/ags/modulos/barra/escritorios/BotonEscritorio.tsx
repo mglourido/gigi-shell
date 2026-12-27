@@ -90,7 +90,7 @@ export default function BotonEscritorio({
   const botonIcono = (indice: number) => {
     // El revealer necesita conservar el dibujo mientras se cierra. Si el icono
     // lee directamente `clientes()[indice]`, desaparece antes de la animación.
-    let ultimoCliente = clientes()[indice]
+    let ultimoCliente = clientes.get()[indice]
     const clienteMostrado = createComputed(() => {
       const actual = clientes()[indice]
       if (actual) ultimoCliente = actual

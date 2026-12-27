@@ -8,6 +8,7 @@ import {
 } from "./logica.ts"
 import { appCoincide } from "../autoDnd/politica.ts"
 import { canFitPopup } from "./disposicion.ts"
+import { vaciarArbol } from "../../../utilidades/vaciarWidget.ts"
 import { notifPanelVisible, type StoredNotification } from "../store"
 import {
   popupDuracionNormalMs, popupDuracionSistemaMs, popupDuracionAccionesMs, popupsConversacion,
@@ -146,7 +147,8 @@ function construirElemento(notificacion: StoredNotification, contador: number) {
       },
     }) as Gtk.Widget
   })
-  return { elemento, desecharAmbito }
+  // Sus gestos miran a la propia tarjeta: sin vaciarla, cada aviso se queda en memoria.
+  return { elemento, desecharAmbito: () => { desecharAmbito(); vaciarArbol(elemento) } }
 }
 
 function medirAltura(elemento: Gtk.Widget): number {

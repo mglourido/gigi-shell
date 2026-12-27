@@ -22,6 +22,7 @@ const [orionVisible, setVisible] = createState(false)
 const [audioPresets, setAudioPresets] = createState<Record<string, number>>({ previo: 1 })
 const escrituras: [string, number][] = []
 const guardados: unknown[] = []
+const vaciados: unknown[] = []
 const oyentes = new Map<string, () => void>()
 const stream = (id: string, volume: number): any => ({
   id, volume, senal: null, fuera: false,
@@ -46,6 +47,7 @@ simular({
   "../../../../../componentes/TextoCentradoPorTinta": { default: () => ({ texto: "" }) },
   "../../../../ajustes-rapidos/componentes/conMarcaEnPista": { default: (w: unknown) => w },
   "../../../state": { orionVisible },
+  "../../../../../utilidades/vaciarWidget": { vaciarArbol: (w: unknown) => vaciados.push(w) },
   "../../../../../servicios/multimedia/presetsApps": {
     propsDeStream: (s: any) => s.id, nombreDeProps: (p: string) => p, clavePreset: (t: string, n: string) => `${t}:${n}`,
     audioPresets, setAudioPresets, guardarAudioPresets: (p: unknown) => guardados.push(p),
@@ -128,4 +130,5 @@ test("al irse su monitor con el panel abierto suelta el panel, las señales, el 
   assert.equal(suscritos, antes)
   assert.equal(oyentes.size, 0)
   assert.equal(streams[0].fuera, true)
+  assert.deepEqual(vaciados, [otro.fila], "descolgada de su tarjeta, nadie más la libera")
 })

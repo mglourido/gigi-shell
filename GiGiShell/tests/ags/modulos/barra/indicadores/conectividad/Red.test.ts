@@ -3,7 +3,7 @@
 // retira.
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createState } from "../../../../_gtk.ts"
+import { createState, dependencias } from "../../../../_gtk.ts"
 import { cargarTsx, GLib, sinAgs } from "../../../../_tsx.ts"
 import { relojes, vencer } from "../../../../servicios/energia/_falsos.ts"
 import { desmontar, emisor } from "../../../_dobles.ts"
@@ -130,5 +130,10 @@ test("lo que cambia mientras la barra baja no se pierde, y oculta no repinta", {
   ponerVisible(true)
   assert.equal(w.titulo(), "b")
   ponerWifi({ conectada: false, ssid: "", intensidad: 0 })
+  desmontar()
+})
+
+test("construirlo no lo ata a su propio estado: la ranura lo reharía en cada refresco", { skip: sinAgs }, () => {
+  assert.equal(dependencias(montar).size, 0)
   desmontar()
 })

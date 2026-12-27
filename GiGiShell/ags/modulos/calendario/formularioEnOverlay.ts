@@ -1,5 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import { createRoot } from "ags"
+import { vaciarArbol } from "../../utilidades/vaciarWidget.ts"
 
 /**
  * Monta y desmonta un formulario (evento o alarma) como capa de un `Gtk.Overlay`.
@@ -17,13 +18,13 @@ export function crearFormularioEnOverlay(overlay: Gtk.Overlay) {
   let desecharAmbito: (() => void) | null = null
 
   function desmontar(): void {
-    if (vivo) {
-      overlay.remove_overlay(vivo)
-      vivo = null
-    }
+    const saliente = vivo
+    vivo = null
+    if (saliente) overlay.remove_overlay(saliente)
     overlay.get_child()?.remove_css_class("cal-desenfocado")
     desecharAmbito?.()
     desecharAmbito = null
+    if (saliente) vaciarArbol(saliente)
   }
 
   /** Sustituye el formulario actual por el que devuelva `construir`. */

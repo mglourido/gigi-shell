@@ -17,6 +17,7 @@ import type { SearchResult } from "../../search"
 import { activarDobleClic } from "../shared/dobleClic"
 import { registrarAtajo } from "../../data/historial"
 import { crearIconoApp } from "../shared/tarjetaApp"
+import { vaciarArbol } from "../../../../utilidades/vaciarWidget"
 import type {
   ElementoNavegacionBusqueda,
   NavegacionBusqueda,
@@ -178,6 +179,7 @@ export function ReactiveSection(
     for (const [id, fila] of filas) {
       if (!idsNuevos.has(id)) {
         contenido.remove(fila.contenedor)
+        vaciarArbol(fila.contenedor)
         filas.delete(id)
       }
     }
