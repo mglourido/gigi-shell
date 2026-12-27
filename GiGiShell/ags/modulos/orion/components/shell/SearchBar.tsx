@@ -4,6 +4,7 @@
 // módulo en vez de pasarse como prop. Hay una por monitor: quien escribe desde
 // fuera usa la de la ventana activa (con la última montada como respaldo).
 
+import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import { setQuery, setSearchQuery, searchQuery, orionVisible } from "../../state"
 import { registrarBuscador } from "../../data/rutas"
@@ -49,6 +50,11 @@ export default function SearchBar() {
   entry.placeholder_text = "Buscador inteligente"
   entry.hexpand = true
   _entradas.push(entry)
+  // Si no, teclear sin ventana activa escribiría en el buscador de un monitor que ya no está.
+  onCleanup(() => {
+    cancelarDebounce()
+    _entradas.splice(_entradas.indexOf(entry), 1)
+  })
   // El explorador de rutas escribe aquí al entrar en una carpeta. Pasa por
   // `changed` como si se hubiera tecleado, debounce incluido.
   registrarBuscador({
@@ -78,7 +84,7 @@ export default function SearchBar() {
     debounce = setTimeout(() => { debounce = null; setQuery(texto) }, DEBOUNCE_MS)
   })
 
-  orionVisible.subscribe(() => {
+  onCleanup(orionVisible.subscribe(() => {
     // Ninguna resolución pendiente debe dispararse a caballo entre sesiones.
     cancelarDebounce()
     // La búsqueda se conserva durante la salida para que el contenido no cambie
@@ -93,7 +99,7 @@ export default function SearchBar() {
     _sinResolver = false
     entry.grab_focus_without_selecting()
     entry.set_position(-1)
-  })
+  }))
 
   return (
     <box cssClasses={["search-zone"]}>

@@ -5,7 +5,7 @@ import test from "node:test"
 import { pulsar, tiene, universal, valor, widget } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { relojes, vencer } from "../../servicios/energia/_falsos.ts"
-import { anotado, desmontar, deTipo, espia } from "../_dobles.ts"
+import { anotado, deTipo, desmontar, espia, sinRestos } from "../_dobles.ts"
 import { estado } from "../ajustes/_comunes.ts"
 
 const visible = estado(false)
@@ -84,4 +84,8 @@ test("pestañas, formulario al editar y Escape en dos pasos", { skip: sinAgs }, 
   visible.poner(true)
   desmontar()
   assert.equal(relojes.size, 0, "destruir a media animación no deja temporizadores")
+})
+
+test("el calendario de un monitor que se va no deja suscripciones ni temporizadores", { skip: sinAgs }, () => {
+  sinRestos(() => m.default({}))
 })

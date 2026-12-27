@@ -5,6 +5,7 @@
 // `.orion-balance` derecha cuando está visible — ver el comentario de
 // `panelInner` en `Orion.tsx` para el porqué de esa reserva simétrica.
 
+import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
@@ -380,23 +381,23 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
   // abrir, antes del primer frame (`reanudarPanel` repone la ficha y luego abre).
   let pendienteApp = false
   let pendienteFavoritos = false
-  rightPanelApp.subscribe(() => {
+  onCleanup(rightPanelApp.subscribe(() => {
     if (!orionVisible.get()) { pendienteApp = true; return }
     sincronizarApp()
-  })
-  favorites.subscribe(() => {
+  }))
+  onCleanup(favorites.subscribe(() => {
     if (!orionVisible.get()) { pendienteFavoritos = true; return }
     rebuild()
-  })
-  orionVisible.subscribe(() => {
+  }))
+  onCleanup(orionVisible.subscribe(() => {
     if (!orionVisible.get() || (!pendienteApp && !pendienteFavoritos)) return
     // Un fijado/desfijado cambia la ficha aunque la app sea la misma.
     if (pendienteFavoritos) ultimaAppId = null
     pendienteApp = false
     pendienteFavoritos = false
     sincronizarApp()
-  })
-  rightPanelVisible.subscribe(sincronizarAcciones)
+  }))
+  onCleanup(rightPanelVisible.subscribe(sincronizarAcciones))
   sincronizarApp()
 
   return (

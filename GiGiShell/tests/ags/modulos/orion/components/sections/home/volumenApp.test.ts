@@ -28,7 +28,12 @@ const stream = (id: string, volume: number): any => ({
   connect(s: string, f: () => void) { if (s === "notify::volume") this.senal = f; return 7 }, disconnect() { this.fuera = true },
 })
 let streams = [stream("uno", 0.3), stream("dos", 0.9), stream("ajeno", 0.1)]
+const limpiezas: (() => void)[] = []
+let suscritos = 0
+const suscribir = orionVisible.subscribe
+orionVisible.subscribe = (f: () => void) => { suscritos++; const baja = suscribir(f); return () => { suscritos--; return baja() } }
 simular({
+  ags: { onCleanup: (f: () => void) => limpiezas.push(f) },
   "ags/gtk4": {
     Gtk: { Scale, Popover, Label, Box, EventControllerLegacy: Legacy, Orientation: {}, Align: {}, PositionType: {}, PropagationPhase: {} },
     Gdk: { EventType: { BUTTON_PRESS: 1, TOUCH_BEGIN: 2, BUTTON_RELEASE: 3, TOUCH_END: 4, TOUCH_CANCEL: 5 }, Rectangle: class {} },
@@ -84,15 +89,11 @@ test("ignora el eco de lo escrito y, mientras se arrastra, lo de fuera", () => {
   assert.deepEqual([vol.arrastrando(), escala.valor, soltado], [false, 0.2, 1])
 })
 
-test("ocultarse a medio arrastre suelta la guarda; destruirse, el globo", () => {
+test("ocultarse a medio arrastre suelta la guarda", () => {
   pulsar(1)
   assert.equal(vol.arrastrando(), true)
   escala.senales.get("unmap")()
   assert.equal(vol.arrastrando(), false)
-  let sueltos = 0
-  widgets.find((w) => w instanceof Popover).unparent = () => { sueltos++ }
-  escala.senales.get("destroy")()
-  assert.equal(sueltos, 1)
 })
 
 test("sin streams se oculta; al cerrar suelta todas las señales", () => {
@@ -109,4 +110,22 @@ test("sin streams se oculta; al cerrar suelta todas las señales", () => {
   escrituras.length = 0
   escala.set_value(0.7)
   assert.deepEqual(escrituras, [])
+})
+
+test("al irse su monitor con el panel abierto suelta el panel, las señales, el stream y el globo", () => {
+  streams = [stream("cuatro", 0.4)]
+  const antes = suscritos
+  limpiezas.length = 0
+  const otro = crearVolumenApp((s) => s)
+  setVisible(false)
+  setVisible(true)
+  otro.enlazar()
+  assert.ok(oyentes.size > 0)
+  let sueltos = 0
+  widgets.filter((w) => w instanceof Popover).at(-1).unparent = () => { sueltos++ }
+  for (const limpiar of limpiezas) limpiar()
+  assert.equal(sueltos, 1)
+  assert.equal(suscritos, antes)
+  assert.equal(oyentes.size, 0)
+  assert.equal(streams[0].fuera, true)
 })

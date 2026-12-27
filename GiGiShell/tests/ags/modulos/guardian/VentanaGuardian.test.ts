@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import test, { mock } from "node:test"
 import { arbol, createState, porClase, prop, pulsar, textos } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
+import { sinRestos } from "../_dobles.ts"
 
 mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1_000_000 })
 
@@ -109,4 +110,8 @@ test("tres tarjetas como mucho, con las preguntas por delante de los avisos y de
   ponerPreguntas([1, 2, 3, 4].map((id) => pregunta({ id: id + 10 })))
   assert.equal(tarjetas().filter((t) => t.clases.has("denegado")).length, 0)
   ponerPreguntas([]); ponerDenegados([]); ponerResumen(0)
+})
+
+test("la ventana de un monitor que se va no deja suscripciones ni temporizadores", { skip: sinAgs }, () => {
+  sinRestos(() => m.default({}))
 })

@@ -1,6 +1,6 @@
 // modulos/notificaciones/settings/RulesTab.tsx
 import { Gtk } from "ags/gtk4"
-import { createState, For, With } from "ags"
+import { createState, For, With, onCleanup } from "ags"
 import type { NotifRule } from "../rules/types.ts"
 import { rulesFile, allRules, upsertUserRule, setBuiltinOverride } from "../rules/rulesStore.ts"
 import { blankRule, summarizeRule } from "./ruleFactory.ts"
@@ -15,7 +15,7 @@ export default function RulesTab() {
   // avisos del sistema se editan en su propia pestaña, con su propio fichero.
   const reglasVisibles = () => allRules().filter(r => r.source !== "system")
   const [rules, setRules] = createState<NotifRule[]>(reglasVisibles())
-  rulesFile.subscribe(() => setRules(reglasVisibles()))
+  onCleanup(rulesFile.subscribe(() => setRules(reglasVisibles())))
   const [filter, setFilter] = createState<string>("all")
   const apps = rules((rs) => Array.from(new Set((rs ?? [])
     .map(r => r.match.app?.value).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b)))

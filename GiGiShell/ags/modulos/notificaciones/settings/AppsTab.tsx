@@ -1,6 +1,6 @@
 // modulos/notificaciones/settings/AppsTab.tsx
 import { Gtk } from "ags/gtk4"
-import { createState, For, With } from "ags"
+import { createState, For, With, onCleanup } from "ags"
 import { rulesFile, allRules, upsertUserRule, removeUserRule } from "../rules/rulesStore.ts"
 import { historyEntries } from "../history/historyStore.ts"
 import { getAppIcon, resolveAppColor, appSettings, updateAppSettings } from "../store.ts"
@@ -24,8 +24,8 @@ export default function AppsTab() {
   }
   const [apps, setApps] = createState<string[]>(computeApps())
   const refresh = () => setApps(computeApps())
-  historyEntries.subscribe(refresh)
-  rulesFile.subscribe(refresh)
+  onCleanup(historyEntries.subscribe(refresh))
+  onCleanup(rulesFile.subscribe(refresh))
 
   function estaActiva(tipo: TipoReglaAplicacion, app: string): boolean {
     return allRules().some((regla) =>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { porClase, pulsar, textos, tiene, universal, valor, widget } from "../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../_tsx.ts"
-import { desmontar } from "../../_dobles.ts"
+import { desmontar, sinRestos } from "../../_dobles.ts"
 import { estado } from "../_comunes.ts"
 
 const visible = estado(true)
@@ -51,4 +51,8 @@ test("destinos, grupo desplegable y vuelta al grupo de la sección activa al cer
   visible.poner(false)
   assert.equal(valor(hijos.props.visible), true, "se reabre mostrando dónde estabas")
   desmontar()
+})
+
+test("la navegación de un monitor que se va no deja suscripciones", { skip: sinAgs }, () => {
+  sinRestos(() => m.default({ seccion: estado("a"), seleccionar: () => {}, gdkmonitor: {}, navCompacta: estado(false) }))
 })

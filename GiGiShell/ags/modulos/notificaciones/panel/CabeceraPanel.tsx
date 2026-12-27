@@ -1,5 +1,5 @@
 import { Gtk } from "ags/gtk4"
-import { createState } from "ags"
+import { createState, onCleanup } from "ags"
 import GLib from "gi://GLib"
 import AstalNotifd from "gi://AstalNotifd"
 import {
@@ -18,6 +18,7 @@ import {
 } from "../store"
 import AppFilterBar from "../settings/AppFilterBar"
 import { openSettingsPanel } from "../../../estado/shell"
+import { crearCicloVida } from "../../../utilidades/cicloVida"
 
 function FiltrosAplicaciones() {
   const obtenerAplicaciones = (): string[] => getAppsWithNotifs().slice(1).sort()
@@ -27,8 +28,8 @@ function FiltrosAplicaciones() {
   const reconstruir = () => {
     if (notifPanelVisible.get()) setAplicaciones(obtenerAplicaciones())
   }
-  notifications.subscribe(reconstruir)
-  notifPanelVisible.subscribe(reconstruir)
+  onCleanup(notifications.subscribe(reconstruir))
+  onCleanup(notifPanelVisible.subscribe(reconstruir))
 
   return (
     <AppFilterBar
@@ -55,21 +56,23 @@ export default function CabeceraPanel() {
   const actualizarContadores = () => {
     if (notifPanelVisible.get()) setContadores(contarNotificaciones())
   }
-  notifications.subscribe(actualizarContadores)
-  notifPanelVisible.subscribe(actualizarContadores)
+  onCleanup(notifications.subscribe(actualizarContadores))
+  onCleanup(notifPanelVisible.subscribe(actualizarContadores))
 
   const noLeidas = contadores((valor) => valor.noLeidas)
   const hayNotificaciones = contadores((valor) => valor.hayNotificaciones)
   const [noMolestar, setNoMolestar] = createState(notifd.dontDisturb)
   const [confirmarBorrado, setConfirmarBorrado] = createState(false)
   let temporizadorConfirmacion: number | null = null
-  notifd.connect("notify::dont-disturb", () => setNoMolestar(notifd.dontDisturb))
+  crearCicloVida().conectarSenales(notifd, ["notify::dont-disturb"], () => setNoMolestar(notifd.dontDisturb))
+  onCleanup(() => { if (temporizadorConfirmacion !== null) GLib.source_remove(temporizadorConfirmacion) })
 
   function borrarTodasConConfirmacion(): void {
     if (confirmarBorrado.get()) {
       clearAllNotifications()
       setConfirmarBorrado(false)
       if (temporizadorConfirmacion !== null) GLib.source_remove(temporizadorConfirmacion)
+      temporizadorConfirmacion = null
       return
     }
 

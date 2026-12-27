@@ -5,6 +5,7 @@ import test, { mock } from "node:test"
 import { createState, limpiezas, prop } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { avanzar, ponerReloj } from "../ajustes-rapidos/_reloj.ts"
+import { sinRestos } from "../_dobles.ts"
 
 mock.timers.enable({ apis: ["Date"], now: 1_000_000 })
 
@@ -187,4 +188,8 @@ test("al quitarse el monitor de los popups vuelven al que queda", { skip: sinAgs
   limpiezas.pop()!()
   assert.equal(salidas.length, 2, "se reconfigura la pila en la salida que queda")
   assert.notEqual(salidas[1], segundo)
+})
+
+test("los avisos de un monitor que se va no dejan suscripciones ni temporizadores", { skip: sinAgs }, () => {
+  sinRestos(() => modulo.default({}))
 })

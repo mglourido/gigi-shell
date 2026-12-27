@@ -1,6 +1,7 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
-import { createComputed, createState } from "ags"
+import { createComputed, createState, onCleanup } from "ags"
+import { crearCicloVida } from "../../utilidades/cicloVida"
 import AstalWp from "gi://AstalWp"
 import {
     osdVisible, setOsdVisible, micOsdVisible,
@@ -123,9 +124,12 @@ export default function OSD(gdkmonitor: Gdk.Monitor) {
 
     let volumeId = 0
     let muteId = 0
-    const bindSpeaker = (next: AstalWp.Endpoint | null) => {
+    const soltarAltavoz = () => {
         if (speaker && volumeId) speaker.disconnect(volumeId)
         if (speaker && muteId) speaker.disconnect(muteId)
+    }
+    const bindSpeaker = (next: AstalWp.Endpoint | null) => {
+        soltarAltavoz()
         speaker = next
         volumeId = muteId = 0
         if (speaker) {
@@ -139,7 +143,9 @@ export default function OSD(gdkmonitor: Gdk.Monitor) {
         updateVolumeVars()
     }
     bindSpeaker(speaker)
-    audio?.connect("notify::default-speaker", () => bindSpeaker(audio.defaultSpeaker ?? null))
+    // El audio vive toda la sesión y la tarjeta lo que dure su monitor.
+    if (audio) crearCicloVida().conectarSenales(audio, ["notify::default-speaker"], () => bindSpeaker(audio.defaultSpeaker ?? null))
+    onCleanup(soltarAltavoz)
 
     const win = (
         <window
@@ -220,9 +226,9 @@ export default function OSD(gdkmonitor: Gdk.Monitor) {
             vaciarAlMapear: true,
         },
     )
-    osdVisible.subscribe(actualizarRegionEntrada)
-    brightnessOsdVisible.subscribe(actualizarRegionEntrada)
-    micOsdVisible.subscribe(actualizarRegionEntrada)
+    onCleanup(osdVisible.subscribe(actualizarRegionEntrada))
+    onCleanup(brightnessOsdVisible.subscribe(actualizarRegionEntrada))
+    onCleanup(micOsdVisible.subscribe(actualizarRegionEntrada))
 
     return win
 }

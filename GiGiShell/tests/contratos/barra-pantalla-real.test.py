@@ -117,6 +117,20 @@ def numero_en_la_barra(n):
     raise AssertionError(f"no hay pastilla {n}: {[numeros(b) for b in barras()]}")
 
 
+def memoria_del_shell():
+    """MB residentes del proceso más grande de `ags run` (el shell) y sus hijos."""
+    pendientes, mayor = [shell.pid], 0
+    for pid in pendientes:
+        try:
+            for hijos in Path(f"/proc/{pid}/task").glob("*/children"):
+                pendientes += [int(n) for n in hijos.read_text().split()]
+            estado = Path(f"/proc/{pid}/status").read_text()
+        except OSError:
+            continue
+        mayor = max(mayor, int(next((l.split()[1] for l in estado.splitlines() if l.startswith("VmRSS:")), 0)))
+    return mayor / 1024
+
+
 def clases_por_escritorio():
     return {v["class"]: v["workspace"]["id"] for v in e.ventanas()}
 
@@ -274,6 +288,20 @@ class B_Monitores(Caso):
         self.hasta(lambda: not (ajustes.procesos() - self.antes),
                    lambda: f"procesos de más: {dict(ajustes.procesos() - self.antes)}", 25)
         self.assertIsNone(shell.poll(), "el shell ha muerto")
+
+    def test_conectar_y_desconectar_no_acumula_memoria(self):
+        def vueltas(n):
+            for _ in range(n):
+                self.conectar()
+                self.quitar("SEGUNDA")
+
+        vueltas(5)  # las primeras llenan cachés que ya no vuelven a crecer
+        antes = memoria_del_shell()
+        vueltas(20)
+        crecido = memoria_del_shell() - antes
+        # Con las ventanas de cada conexión retenidas son unos 5 MB por vuelta; el vaivén del recolector
+        # de basura, unos 10 MB en total.
+        self.assertLess(crecido, 35, f"el shell ha crecido {crecido:.0f} MB en 20 conexiones (partía de {antes:.0f})")
 
     def test_se_quita_el_principal_estando_enfocado(self):
         self.conectar()

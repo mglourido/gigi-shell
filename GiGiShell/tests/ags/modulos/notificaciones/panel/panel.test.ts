@@ -5,7 +5,7 @@ import test from "node:test"
 import { createState, emitir, porClase, pulsar, textos, tiene, valor, widget } from "../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../_tsx.ts"
 import { relojes, vencer } from "../../../servicios/energia/_falsos.ts"
-import { anotado, desmontar, deTipo, emisor, espia } from "../../_dobles.ts"
+import { anotado, deTipo, desmontar, emisor, espia, sinRestos } from "../../_dobles.ts"
 import { estado } from "../../ajustes/_comunes.ts"
 
 const n = (id: number, appName: string, read = false) => ({ id, appName, read })
@@ -198,4 +198,9 @@ test("la ventana: Escape cierra, salir con el ratón cierra tras una gracia y no
   visible.poner(true)
   desmontar()
   assert.equal(relojes.size, 0)
+})
+
+test("el panel de un monitor que se va no deja suscripciones, señales ni temporizadores", { skip: sinAgs }, () => {
+  visible.poner(false)
+  sinRestos(() => { cabecera.default(); panel.default({}) }, [notifd])
 })

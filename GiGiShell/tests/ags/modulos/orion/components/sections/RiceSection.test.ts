@@ -7,6 +7,7 @@ import { createState, emitir, pulsar, universal, widget } from "../../../../_gtk
 import { cargarTsx, GLib, sinAgs } from "../../../../_tsx.ts"
 import { ejecutados, ficheros, relojes, turno, vencer } from "../../../../servicios/energia/_falsos.ts"
 import { gesto, hallar, hondo, leido, todos } from "../../_orion.ts"
+import { desmontar, sinRestos } from "../../../_dobles.ts"
 
 const DIR = "/falso/config/gigishell"
 const ESTADO = `${DIR}/wallpaper.json`, CONFIG = `${DIR}/wallpapers.json`
@@ -374,7 +375,15 @@ test("al destruirse suelta el vigilante de la carpeta y al ocultarse, el reloj",
   assert.equal(vigilantes, ajenos + 1)
   relojes.clear()
   cerrar()
-  emitir(raiz, "destroy")
+  desmontar()
   assert.equal(vigilantes, ajenos)
   assert.equal(relojes.size, 0)
+})
+
+test("Temas, ya abierto en un monitor que se va, no deja suscripciones", { skip: sinAgs }, () => {
+  sinRestos(() => {
+    const seccion = RiceSection()
+    seccion.props.mapped = true
+    emitir(seccion, "map")
+  })
 })

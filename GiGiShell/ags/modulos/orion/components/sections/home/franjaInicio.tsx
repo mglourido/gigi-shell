@@ -26,7 +26,7 @@ import GLib from "gi://GLib"
 import { topeFps } from "../../../../../servicios/pantalla/fps"
 import TextoCentradoPorTinta from "../../../../../componentes/TextoCentradoPorTinta"
 import Pango from "gi://Pango"
-import { createState } from "ags"
+import { createState, onCleanup } from "ags"
 import GObject from "gi://GObject"
 import {
   orionVisible, activeSection, setSection, hidePanel, showAppContext,
@@ -866,8 +866,8 @@ function TarjetaJugando(): Gtk.Widget {
 
   // Cada apertura de Orion, y cada cambio de foco, vuelven al juego en foco (se registran antes
   // que la reconstrucción perezosa, así esta ya ve la selección limpia).
-  orionVisible.subscribe(() => { if (orionVisible.get()) seleccion = null })
-  clienteJuegoEnFoco.subscribe(() => { seleccion = null })
+  onCleanup(orionVisible.subscribe(() => { if (orionVisible.get()) seleccion = null }))
+  onCleanup(clienteJuegoEnFoco.subscribe(() => { seleccion = null }))
   return conReconstruccionPerezosa(tarjeta, reconstruir, [clientesJuego, clienteJuegoEnFoco])
 }
 
@@ -957,8 +957,9 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
     if (orionVisible.get() && activeSection.get() === "inicio") soltarDispositivo ??= pedirDispositivo()
     else { soltarDispositivo?.(); soltarDispositivo = null }
   }
-  orionVisible.subscribe(sincronizarDispositivo)
-  activeSection.subscribe(sincronizarDispositivo)
+  onCleanup(orionVisible.subscribe(sincronizarDispositivo))
+  onCleanup(activeSection.subscribe(sincronizarDispositivo))
+  onCleanup(() => soltarDispositivo?.())
 
   let seleccion: string | null = null
   let cambiando = false
@@ -1015,7 +1016,7 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
 
   // Cada apertura de Orion vuelve a entrar por el que suena (se registra antes
   // que la reconstrucción perezosa, así esta ya ve la selección limpia).
-  orionVisible.subscribe(() => { if (orionVisible.get()) seleccion = null })
+  onCleanup(orionVisible.subscribe(() => { if (orionVisible.get()) seleccion = null }))
 
   // ── Barra de progreso ──
   // DOBLE barra, partida en la posición por un hueco: la izquierda (lo que ya ha
@@ -1143,10 +1144,11 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
   // Posición (MPRIS no notifica el avance): con el tic COMPARTIDO de Inicio
   // (`data/ticInicio.ts`), el mismo de las métricas. Solo late con Orion abierto
   // y en Inicio, así que cerrado no hay nada que quitar aquí.
-  ticInicio.subscribe(actualizarTiempo)
+  onCleanup(ticInicio.subscribe(actualizarTiempo))
+  onCleanup(pararAnimacion)
   // Al reabrir Orion la barra aparece ya en su sitio: animar desde donde se quedó
   // al cerrar (quizá minutos atrás) sería un barrido sin significado.
-  orionVisible.subscribe(() => { if (!orionVisible.get()) { pararAnimacion(); mostrada = null } })
+  onCleanup(orionVisible.subscribe(() => { if (!orionVisible.get()) { pararAnimacion(); mostrada = null } }))
 
   // ── Volumen de la app ── (`volumenApp.ts`, compartido con «Jugando ahora»)
   // Solo el de ESTE reproductor, a la derecha de sus controles.
@@ -1439,15 +1441,15 @@ function Carrusel(paginas: PaginaCarrusel[]): Gtk.Widget {
   raiz.add_controller(rueda)
 
   for (const p of paginas) {
-    p.hayContenido?.subscribe(() => {
-      // Una página que se queda vacía mientras la miras cede su sitio; la que
-      // ACABA de tener contenido y pasa a ser la de entrada se adelanta (abres un
-      // juego con Orion abierto).
+    // Una página que se queda vacía mientras la miras cede su sitio; la que ACABA de tener
+    // contenido y pasa a ser la de entrada se adelanta (abres un juego con Orion abierto).
+    const baja = p.hayContenido?.subscribe(() => {
       if (!visibles().some(x => x.id === actual) || (prioritarias()[0] === p && p.hayContenido?.get())) irAPrimera()
       else pintar()
     })
+    if (baja) onCleanup(baja)
   }
-  orionVisible.subscribe(() => { if (orionVisible.get()) irAPrimera() })
+  onCleanup(orionVisible.subscribe(() => { if (orionVisible.get()) irAPrimera() }))
 
   irAPrimera()
   return raiz
@@ -1473,8 +1475,8 @@ function conReconstruccionPerezosa<W extends Gtk.Widget>(
 ): W {
   let cargado = false
   const siCargado = () => { if (cargado && orionVisible.get()) reconstruir() }
-  for (const f of fuentes) f.subscribe(siCargado)
-  orionVisible.subscribe(() => { if (orionVisible.get()) siCargado() })
+  for (const f of fuentes) onCleanup(f.subscribe(siCargado))
+  onCleanup(orionVisible.subscribe(() => { if (orionVisible.get()) siCargado() }))
   widget.connect("map", () => {
     if (cargado) return
     cargado = true
@@ -1550,10 +1552,10 @@ export function FranjaInicio() {
   // al día (aunque el alto no haya cambiado, puede haber cambiado QUÉ tarjeta
   // del piso de arriba se ve).
   const siAbierto = () => { if (orionVisible.get()) sincronizarPisos() }
-  alturaFranjaInicio.subscribe(siAbierto)
-  reproductoresMultimedia.subscribe(siAbierto)
-  clientesJuego.subscribe(siAbierto)
-  orionVisible.subscribe(siAbierto)
+  onCleanup(alturaFranjaInicio.subscribe(siAbierto))
+  onCleanup(reproductoresMultimedia.subscribe(siAbierto))
+  onCleanup(clientesJuego.subscribe(siAbierto))
+  onCleanup(orionVisible.subscribe(siAbierto))
 
   return (
     <box

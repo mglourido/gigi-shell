@@ -6,6 +6,7 @@ import { createState, emitir, limpiezas, widget } from "../../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../../_tsx.ts"
 import { gesto, gtkUtilsDoble, hallar, hondo, leido, todos } from "../../_orion.ts"
 import { NavegacionBusqueda } from "../../../../../../ags/modulos/orion/components/shared/NavegacionBusqueda.ts"
+import { sinRestos } from "../../../_dobles.ts"
 
 const hecho: unknown[][] = []
 const apunta = (nombre: string) => (...a: unknown[]) => { hecho.push([nombre, ...a]) }
@@ -255,4 +256,8 @@ test("aplicaciones: instalar o quitar repinta al verse; al destruirse no queda e
   assert.deepEqual(a.nombres(), ["Abeja", "Yoyo"])
   for (const soltar of limpiezas.splice(0)) soltar()
   assert.equal(invalidar, null)
+})
+
+test("resultados y atajos de un monitor que se va no dejan suscripciones", { skip: sinAgs }, () => {
+  sinRestos(() => { ReactiveSection(new NavegacionBusqueda()); KeybindsSection() })
 })

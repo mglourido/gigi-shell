@@ -23,7 +23,7 @@
 // la barra. Con el lápiz activado, un clic abre la ficha en vez de aplicar el
 // fondo, y una línea de ayuda lo dice.
 
-import { createRoot } from "ags"
+import { createRoot, onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
@@ -384,7 +384,15 @@ export function RiceSection() {
     })
   }
   const dejarDeVigilar = alCambiarFondos(alCambiarCarpeta)
-  root.connect("destroy", dejarDeVigilar)
+  // `onCleanup`, nunca `connect("destroy")`: ver `modulos/ajustes/CLAUDE.md`. Las subvistas y las
+  // suscripciones se crean fuera del ámbito de la sección, así que se sueltan a mano.
+  onCleanup(() => {
+    dejarDeVigilar()
+    desechar()
+    for (const baja of suscripciones) baja()
+    soltarReloj?.()
+    if (debounce) GLib.source_remove(debounce)
+  })
 
   return root
 }

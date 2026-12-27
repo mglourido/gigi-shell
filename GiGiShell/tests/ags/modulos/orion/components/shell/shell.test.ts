@@ -4,6 +4,7 @@ import { mock, test } from "node:test"
 import { createState, emitir, limpiezas, universal, widget } from "../../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../../_tsx.ts"
 import { controladores, hondo, leido, todos } from "../../_orion.ts"
+import { desmontar, sinRestos } from "../../../_dobles.ts"
 
 const hecho: unknown[][] = []
 const apunta = (nombre: string) => (...a: unknown[]) => { hecho.push([nombre, ...a]) }
@@ -184,7 +185,7 @@ test("cada pestaña lleva a su sección y el indicador queda debajo de la activa
   ponerSeccion("reactivo")
   assert.deepEqual([indicador.opacity, activo()], [0, []])
   ponerSeccion("inicio")
-  emitir(raiz, "destroy")
+  desmontar()
   assert.equal(ticks.size, 0)
   ponerSeccion("rice")
   assert.equal(ticks.size, 0, "destruido ya no escucha")
@@ -259,4 +260,19 @@ test("el centro de comandos monta pestañas y buscador; las curvas siguen al tem
     ponerFondo("negro")
   }
   assert.equal(limpiezas.length, 4, "cada curva suelta sus dos suscripciones")
+})
+
+test("el buscador y las pestañas de un monitor que se va no dejan suscripciones", { skip: sinAgs }, () => {
+  sinRestos(() => { barra.default(); SectionIndex() })
+})
+
+test("al irse un monitor, su buscador deja de recibir lo que se escribe desde fuera", { skip: sinAgs }, () => {
+  desmontar()
+  const queda = montarBarra()
+  const antes = limpiezas.length
+  const seVa = montarBarra()
+  for (const limpiar of limpiezas.splice(antes)) limpiar()
+  barra.mostrarEnBusqueda("firefox")
+  assert.deepEqual([queda.text, seVa.text ?? ""], ["firefox", ""])
+  desmontar()
 })

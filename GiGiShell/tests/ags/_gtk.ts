@@ -130,10 +130,18 @@ function accesor(leer: () => any, suscribir: (fn: () => void) => () => void): an
   return a
 }
 
+let vivas = 0
+/** Suscripciones sin dar de baja en todos los estados (los derivados acaban en ellos). */
+export const suscripcionesVivas = () => vivas
+
 export function createState(inicial: any): [any, (v: any) => void] {
   let valor = inicial
   const oyentes = new Set<() => void>()
-  const leer = accesor(() => valor, (fn) => { oyentes.add(fn); return () => oyentes.delete(fn) })
+  const leer = accesor(() => valor, (fn) => {
+    if (!oyentes.has(fn)) vivas++
+    oyentes.add(fn)
+    return () => { if (oyentes.delete(fn)) vivas-- }
+  })
   return [leer, (nuevo: any) => {
     const siguiente = typeof nuevo === "function" ? nuevo(valor) : nuevo
     if (Object.is(siguiente, valor)) return

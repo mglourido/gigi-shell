@@ -1,5 +1,6 @@
 import { Gtk } from "ags/gtk4"
-import { createComputed, createState } from "ags"
+import { createComputed, createState, onCleanup } from "ags"
+import { crearCicloVida } from "../../utilidades/cicloVida"
 import AstalWp from "gi://AstalWp"
 import { micOsdVisible, setMicOsdVisible } from "../../estado/shell"
 import { micOsdEnabled } from "../ajustes/preferences"
@@ -89,9 +90,12 @@ export function TarjetaMicrofonoOSD({
 
     let volumeId = 0
     let muteId = 0
-    const bindMicrophone = (next: AstalWp.Endpoint | null) => {
+    const soltarMicrofono = () => {
         if (microphone && volumeId) microphone.disconnect(volumeId)
         if (microphone && muteId) microphone.disconnect(muteId)
+    }
+    const bindMicrophone = (next: AstalWp.Endpoint | null) => {
+        soltarMicrofono()
         microphone = next
         volumeId = muteId = 0
         if (microphone) {
@@ -105,7 +109,9 @@ export function TarjetaMicrofonoOSD({
         updateVars()
     }
     bindMicrophone(microphone)
-    audio?.connect("notify::default-microphone", () => bindMicrophone(audio.defaultMicrophone ?? null))
+    // El audio vive toda la sesión y la tarjeta lo que dure su monitor.
+    if (audio) crearCicloVida().conectarSenales(audio, ["notify::default-microphone"], () => bindMicrophone(audio.defaultMicrophone ?? null))
+    onCleanup(soltarMicrofono)
 
     return (
         <box

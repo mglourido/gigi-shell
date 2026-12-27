@@ -8,6 +8,7 @@
 // Es un widget PERSISTENTE: los streams van y vienen sin rehacer la tarjeta, y no se destruye un
 // deslizador mientras se arrastra.
 
+import { onCleanup } from "ags"
 import { Gtk, Gdk } from "ags/gtk4"
 import TextoCentradoPorTinta from "../../../../../componentes/TextoCentradoPorTinta"
 import conMarcaEnPista from "../../../../ajustes-rapidos/componentes/conMarcaEnPista"
@@ -51,7 +52,9 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
   const etiquetaGlobo = new Gtk.Label()
   globo.set_child(etiquetaGlobo)
   globo.set_parent(volumen)
-  volumen.connect("destroy", () => globo.unparent())
+  // En `onCleanup`, no en `connect("destroy")`: esa señal sale al finalizar el deslizador, ya en
+  // plena recogida de basura, donde GJS no ejecuta JS.
+  onCleanup(() => globo.unparent())
   let temporizadorGlobo: number | null = null
   const esconderGlobo = () => {
     if (temporizadorGlobo !== null) { GLib.source_remove(temporizadorGlobo); temporizadorGlobo = null }
@@ -181,7 +184,15 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
   // Altas y bajas de streams: solo mientras Orion está abierto. Las señales se conectan al abrir y
   // se sueltan al cerrar, junto con la del volumen.
   let senalesStreams: number[] = []
-  orionVisible.subscribe(() => {
+  const soltarSenales = () => {
+    for (const id of senalesStreams) { try { audioWp?.disconnect(id) } catch (_) {} }
+    senalesStreams = []
+    soltarVolumen()
+    streamsApp = []
+    arrastrando = false
+    esconderGlobo()
+  }
+  const bajaVisibilidad = orionVisible.subscribe(() => {
     if (!audioWp) return
     if (orionVisible.get()) {
       if (senalesStreams.length === 0) {
@@ -191,14 +202,11 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
         ]
       }
     } else {
-      for (const id of senalesStreams) { try { audioWp.disconnect(id) } catch (_) {} }
-      senalesStreams = []
-      soltarVolumen()
-      streamsApp = []
-      arrastrando = false
-      esconderGlobo()
+      soltarSenales()
     }
   })
+  // El monitor puede irse con Orion abierto.
+  onCleanup(() => { bajaVisibilidad(); soltarSenales() })
 
   return { fila, enlazar: enlazarVolumen, arrastrando: () => arrastrando, alSoltar: (fn) => { alSoltarPendiente = fn } }
 }

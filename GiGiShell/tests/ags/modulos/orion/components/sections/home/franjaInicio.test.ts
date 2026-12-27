@@ -6,6 +6,7 @@ import { createState, creados, emitir, pulsar, tiene, universal, widget } from "
 import { cargarTsx, sinAgs } from "../../../../../_tsx.ts"
 import { ejecutados, ficheros, relojes, vencer } from "../../../../../servicios/energia/_falsos.ts"
 import { controladores, gesto, hallar, hondo, leido, todos } from "../../../_orion.ts"
+import { sinRestos } from "../../../../_dobles.ts"
 
 const hecho: unknown[][] = []
 const apunta = (nombre: string) => (...a: unknown[]) => { hecho.push([nombre, ...a]) }
@@ -414,4 +415,8 @@ test("con Orion cerrado nada se rehace ni queda escuchando; al reabrir se pone a
   assert.ok(dentro(izq).includes("Pista otro"))
   assert.equal(tituloCarrusel(), "NOTIFICACIONES")
   assert.notEqual(avisarVentanas, null)
+})
+
+test("la franja de un monitor que se va no deja suscripciones ni temporizadores", { skip: sinAgs }, () => {
+  sinRestos(() => m.FranjaInicio())
 })

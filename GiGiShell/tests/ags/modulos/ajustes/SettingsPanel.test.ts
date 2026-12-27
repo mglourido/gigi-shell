@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { arbol, porClase, universal, widget } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
-import { anotado, deTipo, desmontar, espia } from "../_dobles.ts"
+import { anotado, deTipo, desmontar, espia, sinRestos } from "../_dobles.ts"
 import { estado } from "./_comunes.ts"
 
 const visible = estado(false)
@@ -72,4 +72,8 @@ test("montaje perezoso, cambio de sección desde arriba y las dos formas de cerr
   pulsarEn(fondo)
   assert.equal(visible.get(), false)
   desmontar()
+})
+
+test("la ventana de un monitor que se va no deja suscripciones", { skip: sinAgs }, () => {
+  sinRestos(() => m.default({}))
 })

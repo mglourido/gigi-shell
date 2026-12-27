@@ -2,6 +2,7 @@ import Gdk from "gi://Gdk"
 import { Astal, Gtk } from "ags/gtk4"
 import app from "ags/gtk4/app"
 import { execAsync } from "ags/process"
+import { onCleanup } from "ags"
 import System from "system"
 import { type AreaUtilSalida, mismaArea, obtenerAreaUtilSalida } from "../barra/escritorios/areaUtilSalida"
 import { cargarFondoMiniatura } from "../barra/escritorios/fondoMiniatura"
@@ -465,7 +466,7 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
   // Deshace el blur que haya dejado un AGS caído con el menú abierto.
   blurSuave("escritorios", false)
 
-  vistaEscritoriosVisible.subscribe(() => {
+  onCleanup(vistaEscritoriosVisible.subscribe(() => {
     const apertura = ++secuenciaApertura
     if (vistaEscritoriosVisible.get()) {
       void abrir(apertura).catch((e) => {
@@ -479,6 +480,11 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
       ventana.set_visible(false)
       liberar()
     }
+  }))
+  // El monitor puede irse con el menú abierto: se suelta la captura y se anula la apertura en curso.
+  onCleanup(() => {
+    secuenciaApertura++
+    liberar()
   })
 
   return ventana

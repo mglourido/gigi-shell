@@ -2,6 +2,7 @@
 // búsqueda no es inline para la sección actual (ver `setQuery` en
 // `../../state.ts`, que redirige aquí y recuerda de dónde venías).
 
+import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import {
@@ -199,7 +200,7 @@ export function ReactiveSection(
     navegacion.establecerResultados(navegables)
   }
 
-  searchResults.subscribe(() => reconstruir(searchResults.get()))
+  onCleanup(searchResults.subscribe(() => reconstruir(searchResults.get())))
   reconstruir(searchResults.get())
 
   return contenido

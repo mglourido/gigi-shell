@@ -1,6 +1,8 @@
 // Ayudas para probar widgets: registro de llamadas, objetos con señales que cuentan sus escuchas y
 // desmontaje de lo construido. No es un test.
-import { arbol, limpiezas, textos } from "../_gtk.ts"
+import assert from "node:assert/strict"
+import { arbol, limpiezas, suscripcionesVivas, textos } from "../_gtk.ts"
+import { relojes } from "../servicios/energia/_falsos.ts"
 
 /** Todo lo que los dobles de `espia` han recibido, en orden: `[nombre, ...argumentos]`. */
 export const llamadas: unknown[][] = []
@@ -28,6 +30,21 @@ export function emisor<T extends object>(datos: T) {
 /** Lo que haría GTK al destruir la rama: ejecuta los `onCleanup` pendientes. */
 export function desmontar() {
   for (const limpiar of limpiezas.splice(0)) limpiar()
+}
+
+/** Montar y desechar (un monitor que llega y se va) deja las suscripciones, las señales de `emisores`
+ * y los temporizadores como estaban. Antes se ensaya una vez: lo perezoso de módulo se crea entonces. */
+export function sinRestos(montar: () => unknown, emisores: { escuchas(): number }[] = []) {
+  const cuenta = () => ({
+    suscripciones: suscripcionesVivas(), temporizadores: relojes.size,
+    senales: emisores.reduce((n, e) => n + e.escuchas(), 0),
+  })
+  montar()
+  desmontar()
+  const antes = cuenta()
+  montar()
+  desmontar()
+  assert.deepEqual(cuenta(), antes)
 }
 
 /** El botón (lo que tenga `onClicked` o `clicked` conectado) cuyo texto visible contiene `texto`. */

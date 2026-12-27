@@ -5,7 +5,7 @@ import test from "node:test"
 import { arbol, porClase, textos, universal, widget } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { turno } from "../../servicios/energia/_falsos.ts"
-import { anotado, desmontar, espia } from "../_dobles.ts"
+import { anotado, desmontar, espia, sinRestos } from "../_dobles.ts"
 import { estado } from "../ajustes/_comunes.ts"
 
 const visible = estado(false)
@@ -171,4 +171,9 @@ test("la rueda avanza de fila en fila sin salirse; al desaparecer un escritorio 
   assert.deepEqual(hecho("quitar"), [[2]])
   visible.poner(false)
   desmontar()
+})
+
+test("un monitor que se va se lleva su vista sin dejar suscripciones", { skip: sinAgs }, () => {
+  visible.poner(false)
+  sinRestos(() => m.default({ get_connector: () => "PANT-1", get_geometry: () => ({ width: 1920, height: 1080 }), get_scale: () => 1 }))
 })

@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import test, { mock } from "node:test"
 import { arbol, porClase, prop, pulsar } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
+import { sinRestos } from "../_dobles.ts"
 
 mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1_000_000 })
 
@@ -90,4 +91,8 @@ test("Cancelar y Esc piden la cancelación y solo cierran si se acepta", { skip:
   await asentar()
   assert.equal(cancelaciones, 1)
   assert.equal(visible(), false)
+})
+
+test("la tarjeta de un monitor que se va no deja suscripciones ni temporizadores", { skip: sinAgs }, () => {
+  sinRestos(() => m.default({ get_connector: () => "DP-1" }))
 })

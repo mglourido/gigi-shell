@@ -6,6 +6,7 @@ import { createState, emitir, universal, widget } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { relojes, vencer } from "../../servicios/energia/_falsos.ts"
 import { controladores, hondo } from "./_orion.ts"
+import { sinRestos } from "../_dobles.ts"
 
 const hecho: unknown[][] = []
 const apunta = (nombre: string) => (...a: unknown[]) => { hecho.push([nombre, ...a]) }
@@ -226,4 +227,8 @@ test("la ficha contextual cambia la reserva lateral y recalcula la región de cl
   ponerFicha(false)
   assert.deepEqual([valor(separador.visible), valor(reservas[1].visible)], [false, true])
   assert.deepEqual(hecho, [["recortar"], ["recortar"]])
+})
+
+test("el lanzador de un monitor que se va no deja suscripciones", { skip: sinAgs }, () => {
+  sinRestos(() => Orion({}))
 })

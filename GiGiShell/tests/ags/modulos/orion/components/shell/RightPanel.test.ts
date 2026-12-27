@@ -5,6 +5,7 @@ import test from "node:test"
 import { createState, emitir, porClase, textos, widget } from "../../../../_gtk.ts"
 import { cargarTsx, GLib, sinAgs } from "../../../../_tsx.ts"
 import { ejecutados, ficheros, turno } from "../../../../servicios/energia/_falsos.ts"
+import { sinRestos } from "../../../_dobles.ts"
 
 const [rightPanelApp, ponerApp] = createState(null as any)
 const [favorites, ponerFavoritos] = createState([] as any[])
@@ -15,6 +16,7 @@ let resultado = "ok"
 GLib.file_test = (r: string) => ficheros.has(r)
 
 let panel: any
+let modulo: any
 if (!sinAgs) {
   const m = await cargarTsx("ags/modulos/orion/components/shell/RightPanel.tsx", {
     dobles: {
@@ -39,6 +41,7 @@ if (!sinAgs) {
       "ags/modulos/orion/components/shared/tarjetaApp": { crearIconoApp: () => widget("icono") },
     },
   })
+  modulo = m
   panel = m.default({ navegacion: { establecerAcciones: () => {}, seleccionarAccion: (n: unknown) => { seleccionadas.push(n) } } })
 }
 
@@ -104,4 +107,8 @@ test("desinstalar solo olvida la app si de verdad se fue", { skip: sinAgs }, asy
     assert.equal(favorites().length === 1, sigueFijada, r)
     assert.deepEqual(hecho, resto, r)
   }
+})
+
+test("la ficha de un monitor que se va no deja suscripciones", { skip: sinAgs }, () => {
+  sinRestos(() => modulo.default({ navegacion: { establecerAcciones: () => {}, seleccionarAccion: () => {} } }))
 })

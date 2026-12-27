@@ -3,6 +3,7 @@
 // es inline aquí (ver `search/handlers/keybinds.ts`, `inlineFor: ["keybinds"]`),
 // no redirige a la sección reactiva.
 
+import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import { keybinds } from "../../data/keybinds"
 import { searchQuery, orionVisible } from "../../state"
@@ -83,22 +84,22 @@ export function KeybindsSection() {
   // recorrer las filas de una ventana oculta.
   let pendiente = false
   let filtroPendiente = false
-  keybinds.subscribe(() => {
+  onCleanup(keybinds.subscribe(() => {
     if (!orionVisible.get()) { pendiente = true; return }
     build()
-  })
-  searchQuery.subscribe(() => {
+  }))
+  onCleanup(searchQuery.subscribe(() => {
     if (!orionVisible.get()) { filtroPendiente = true; return }
     applyFilter(searchQuery.get())
-  })
-  orionVisible.subscribe(() => {
+  }))
+  onCleanup(orionVisible.subscribe(() => {
     if (!orionVisible.get()) return
     // `build()` ya aplica el filtro vigente al terminar.
     if (pendiente) build()
     else if (filtroPendiente) applyFilter(searchQuery.get())
     pendiente = false
     filtroPendiente = false
-  })
+  }))
 
   return content
 }

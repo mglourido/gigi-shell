@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createState, porClase, pulsar, textos, tiene, valor, widget } from "../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../_tsx.ts"
-import { anotado, boton, desmontar, deTipo, espia } from "../../_dobles.ts"
+import { anotado, boton, deTipo, desmontar, espia, sinRestos } from "../../_dobles.ts"
 import { estado } from "../../ajustes/_comunes.ts"
 import t from "../../../../../ags/textos/ajustes/notificaciones.json" with { type: "json" }
 import s from "../../../../../ags/textos/ajustes/notificaciones-sistema.json" with { type: "json" }
@@ -188,4 +188,8 @@ test("sistema: silenciar un evento, editarlo y buscar", { skip: sinAgs }, () => 
   assert.equal(editor(v).props.rule.id, "usb.nuevo")
   sistema.poner({ silenciados: [] })
   desmontar()
+})
+
+test("las pestañas de reglas y aplicaciones no se quedan suscritas al cerrarse", { skip: sinAgs }, () => {
+  sinRestos(() => { m.RulesTab.default(); m.AppsTab.default() })
 })

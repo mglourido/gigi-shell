@@ -1,4 +1,4 @@
-import { createState, type Accessor } from "ags"
+import { createState, type Accessor, onCleanup } from "ags"
 import { Gtk, Gdk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import { espacioDisponible, seguirGeometriaMonitor } from "../../../utilidades/tamanoLamina"
@@ -174,10 +174,9 @@ export default function NavegacionAjustes({
             // que contiene la sección seleccionada, que queda desplegado. Se hace al cerrar y
             // no releyendo `seccion`: con la ventana abierta manda lo que pliegue el usuario.
             const [abierto, setAbierto] = createState(false)
-            // Sin baja: la nav se construye una sola vez y vive tanto como el shell.
-            settingsPanelVisible.subscribe(() => {
+            onCleanup(settingsPanelVisible.subscribe(() => {
               if (!settingsPanelVisible.get()) setAbierto(grupo.hijos.includes(seccion.get()))
-            })
+            }))
 
             return (
               <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>

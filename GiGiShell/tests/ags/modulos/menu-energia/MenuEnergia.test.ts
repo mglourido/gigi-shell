@@ -7,7 +7,7 @@ import test from "node:test"
 import { createState, pulsar, textos, widget } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { RAIZ, ejecutados } from "../../servicios/energia/_falsos.ts"
-import { anotado, boton, deTipo, espia } from "../_dobles.ts"
+import { anotado, boton, deTipo, espia, sinRestos } from "../_dobles.ts"
 
 const [visible] = createState(false)
 const [ocultas, ponerOcultas] = createState([] as string[])
@@ -100,4 +100,8 @@ test("los botones de la barra abren el menú de energía y alternan el teclado e
   pulsar(barra.default())
   pulsar(teclado.default())
   assert.deepEqual(anotado(), [["abrirMenu"], ["teclado"]])
+})
+
+test("el menú de un monitor que se va no deja suscripciones ni temporizadores", { skip: sinAgs }, () => {
+  sinRestos(() => m.default({}))
 })

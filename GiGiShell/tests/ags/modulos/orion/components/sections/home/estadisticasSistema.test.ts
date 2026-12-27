@@ -5,6 +5,7 @@ import test from "node:test"
 import { createState } from "../../../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../../../_tsx.ts"
 import { directorio, ejecutados, ficheros, sistema, turno } from "../../../../../servicios/energia/_falsos.ts"
+import { sinRestos } from "../../../../_dobles.ts"
 
 const [visible, ponerVisible] = createState(false)
 const [seccion, ponerSeccion] = createState("inicio")
@@ -157,4 +158,8 @@ test("solo sondea con Orion abierto en Inicio", { skip: sinAgs }, async () => {
   proc(2000, 1000)
   await tictac()
   assert.equal(m.cpuPct(), antes)
+})
+
+test("las métricas de un monitor que se va no dejan suscripciones", { skip: sinAgs }, () => {
+  sinRestos(() => m.SystemStats())
 })

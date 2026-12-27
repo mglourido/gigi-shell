@@ -1002,17 +1002,18 @@ function QsHeader() {
       return GLib.SOURCE_REMOVE
     })
   }
-  ticReloj.subscribe(() => {
+  onCleanup(ticReloj.subscribe(() => {
     sincronizarReloj()
     setDate(obtenerFecha())
-  })
-  quickSettingsVisible.subscribe(() => {
+  }))
+  onCleanup(quickSettingsVisible.subscribe(() => {
     if (!quickSettingsVisible.get()) setSegundosForzados(null)
     sincronizarReloj()
-  })
-  segundosForzados.subscribe(sincronizarReloj)
-  relojQsSegundos.subscribe(sincronizarReloj)
-  timeFormat.subscribe(sincronizarReloj)
+  }))
+  onCleanup(segundosForzados.subscribe(sincronizarReloj))
+  onCleanup(relojQsSegundos.subscribe(sincronizarReloj))
+  onCleanup(timeFormat.subscribe(sincronizarReloj))
+  onCleanup(pararTickSegundos)
 
   return (
     <box cssClasses={["qs-header"]} spacing={0}>
@@ -1193,18 +1194,19 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
     if (siguiente.icon !== anterior.icon || siguiente.label !== anterior.label || siguiente.active !== anterior.active)
       setNetTile(siguiente)
   }
-  network.connect("notify::primary", syncNetTile)
-  network.connect("notify::wired", syncNetTile)
-  network.connect("notify::wifi", syncNetTile)
+  // Los servicios viven toda la sesión y el panel solo lo que dure su monitor: todo se suelta con él.
+  const ciclo = crearCicloVida()
+  ciclo.conectarSenales(network, ["notify::primary", "notify::wired", "notify::wifi"], syncNetTile)
   onCleanup(estadoWifi.subscribe(syncNetTile))
   if (network.wired) {
-    network.wired.connect("notify::state", syncNetTile)
+    ciclo.conectarSenales(network.wired, ["notify::state"], syncNetTile)
   }
-  network.client.connect("notify::primary-connection", syncNetTile)
-  network.client.get_primary_connection()?.connect("notify::id", syncNetTile)
-  quickSettingsVisible.subscribe(() => {
+  ciclo.conectarSenales(network.client, ["notify::primary-connection"], syncNetTile)
+  const conexion = network.client.get_primary_connection()
+  if (conexion) ciclo.conectarSenales(conexion, ["notify::id"], syncNetTile)
+  onCleanup(quickSettingsVisible.subscribe(() => {
     if (quickSettingsVisible.get()) { refrescarEstadoWifi(); syncNetTile() }
-  })
+  }))
 
   // Estado ÚNICO del tile de Bluetooth: icono, texto y CSS (`active`) salen del
   // mismo objeto y del mismo setter. Antes el CSS venía por su cuenta de un
@@ -1218,16 +1220,14 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
   const leerBtInfo = () => getBluetoothTileInfo(!!bt.adapter, bt.isPowered, bt.get_devices())
   const [btInfoState, setBtInfoState] = createState(leerBtInfo())
   const syncBtInfo = () => setBtInfoState(leerBtInfo())
-  bt.connect("notify::is-powered", syncBtInfo)
   // Conectar/desconectar un dispositivo YA emparejado no toca la lista, así que
   // `notify::devices` no salta y el tile se quedaba en "Desconectado" con los
   // cascos puestos. `is-connected` ("true si alguno de los devices está
   // conectado") es justo esa señal.
-  bt.connect("notify::is-connected", syncBtInfo)
-  bt.connect("notify::devices", syncBtInfo)
-  bt.connect("notify::adapter", syncBtInfo)
-  bt.connect("adapter-added", syncBtInfo)
-  bt.connect("adapter-removed", syncBtInfo)
+  ciclo.conectarSenales(bt, [
+    "notify::is-powered", "notify::is-connected", "notify::devices", "notify::adapter",
+    "adapter-added", "adapter-removed",
+  ], syncBtInfo)
   // Y un resembrado al ABRIR el panel, igual que el tile de red.
   //
   // No sustituye a las señales: cubre que se pierda alguna. `btInfoState` es una FOTO, y una foto
@@ -1238,7 +1238,7 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
   // es el único momento en que alguien mira el tile. No se ha aislado qué emisión concreta se
   // pierde (el ciclo quitar/poner adaptador de AstalBluetooth acaba siempre en un `sync()` que
   // debería notificar), así que esto ataca la clase entera en vez de un caso.
-  quickSettingsVisible.subscribe(() => { if (quickSettingsVisible.get()) syncBtInfo() })
+  onCleanup(quickSettingsVisible.subscribe(() => { if (quickSettingsVisible.get()) syncBtInfo() }))
 
   // Monitor enfocado: antes un sondeo `hyprctl activeworkspace -j | jq` cada 5s
   // (con el panel abierto). `focused-monitor` es una propiedad real de
@@ -1248,8 +1248,8 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
   const leerMonitor = () => hypr.get_focused_monitor()?.name ?? "Monitor"
   const [monitor, setMonitor] = createState(leerMonitor())
   const syncMonitor = () => setMonitor(leerMonitor())
-  hypr.connect("notify::focused-monitor", syncMonitor)
-  quickSettingsVisible.subscribe(() => { if (quickSettingsVisible.get()) syncMonitor() })
+  ciclo.conectarSenales(hypr, ["notify::focused-monitor"], syncMonitor)
+  onCleanup(quickSettingsVisible.subscribe(() => { if (quickSettingsVisible.get()) syncMonitor() }))
 
   const wp = AstalWp.get_default()
   const speaker = wp?.audio?.defaultSpeaker
@@ -2405,7 +2405,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
     revisarDefault()
   }
   engancharDefaults()
-  todosLosEndpoints.subscribe(engancharDefaults)
+  onCleanup(todosLosEndpoints.subscribe(engancharDefaults))
   const handlerDefaultAudio = wp.audio.connect(
     isSpk ? "notify::default-speaker" : "notify::default-microphone", revisarDefault)
   onCleanup(() => {
@@ -2432,7 +2432,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
   // se venga a consultar. Se repliega sola al quedarse vacía, para no dejar una
   // cabecera "Ocultos (0)" desplegada sobre nada.
   const [ocultosAbiertos, setOcultosAbiertos] = createState(false)
-  hayOcultos.subscribe(() => { if (!hayOcultos.get()) setOcultosAbiertos(false) })
+  onCleanup(hayOcultos.subscribe(() => { if (!hayOcultos.get()) setOcultosAbiertos(false) }))
 
   // ⚠️ El dispositivo EN USO no se puede apartar, y no es una restricción
   // cosmética: `repartirEndpoints` lo mantiene visible mientras sea el activo,
@@ -2913,8 +2913,10 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
     if (quickSettingsVisible.get() && qsView.get() === "display") acquirePoll()
     else releasePoll()
   }
-  quickSettingsVisible.subscribe(evalPoll)
-  qsView.subscribe(evalPoll)
+  onCleanup(quickSettingsVisible.subscribe(evalPoll))
+  onCleanup(qsView.subscribe(evalPoll))
+  // Un monitor que se va con su vista abierta se lleva también su sondeo.
+  onCleanup(() => { if (quickSettingsVisible.get() && qsView.get() === "display") releasePoll() })
 
   // Corrige la selección si el monitor elegido desaparece (desconexión) o si aún
   // no hay ninguno: cae al enfocado o al primero.
@@ -2925,7 +2927,7 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
       setSelectedName(f ? f.name : "")
     }
   }
-  monitors.subscribe(fixSelection)
+  onCleanup(monitors.subscribe(fixSelection))
   fixSelection()
 
   const selected = createComputed(() => {
@@ -2944,16 +2946,16 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
       applyBrightness(v)
       saveDisplayConfig()
     },
-    (cb) => brightness.subscribe(cb),
+    (cb) => onCleanup(brightness.subscribe(cb)),
   )
 
   const tempScale = makeScale(
     ["qs-slider", "temperature"],
     () => (nightLightTemp.get() - 1500) / 4500,
     (v) => setManualTemp(Math.round(v * 4500 + 1500)),
-    (cb) => nightLightTemp.subscribe(cb),
+    (cb) => onCleanup(nightLightTemp.subscribe(cb)),
   )
-  nightLightTemp.subscribe(() => { tempScale.adjustment.value = (nightLightTemp.get() - 1500) / 4500 })
+  onCleanup(nightLightTemp.subscribe(() => { tempScale.adjustment.value = (nightLightTemp.get() - 1500) / 4500 }))
 
   return (
     <overlay cssClasses={["display-select-host"]} hexpand>
@@ -3809,7 +3811,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
     reiniciarDescubrimiento()
   }
   // Al terminar el volcado inicial de la caché, la lista se recompone una vez.
-  volcandoCacheBt.subscribe(() => { if (!volcandoCacheBt.get() && inBtView()) update() })
+  onCleanup(volcandoCacheBt.subscribe(() => { if (!volcandoCacheBt.get() && inBtView()) update() }))
 
   // A diferencia de NetworkManager (que reescanea solo al encender la radio WiFi),
   // BlueZ NO inicia discovery al encender el adaptador: hay que llamar a
@@ -3838,10 +3840,10 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   // seguía escaneando en background hasta agotar el `duration`).
   // Al abrir, resembrar `btSupported` por lo mismo que el tile: es una foto y el adaptador puede
   // haber ido y venido con el panel cerrado.
-  quickSettingsVisible.subscribe(() => {
+  onCleanup(quickSettingsVisible.subscribe(() => {
     if (quickSettingsVisible.get()) setBtSupported(!!bt.adapter)
     else { stopScan(); clearPowerOnTimer() }
-  })
+  }))
 
   // Solo refrescamos la lista mientras la vista Bluetooth está visible. Con el QS
   // cerrado o en otra pestaña ignoramos las señales: antes cada notify::devices
@@ -3861,13 +3863,17 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
     }
   }
   // Al encender el BT dentro de la sección: refresco inmediato + escaneo activo.
-  bt.connect("notify::is-powered", () => { if (inBtView()) { update(); autoScan() } })
-  bt.connect("notify::devices", programarUpdate)
-  bt.connect("notify::adapter", syncAdapter)
-  bt.connect("adapter-added", syncAdapter)
-  bt.connect("adapter-removed", syncAdapter)
-  bt.connect("device-added", programarUpdate)
-  bt.connect("device-removed", programarUpdate)
+  const ciclo = crearCicloVida()
+  ciclo.conectarSenales(bt, ["notify::is-powered"], () => { if (inBtView()) { update(); autoScan() } })
+  ciclo.conectarSenales(bt, ["notify::devices", "device-added", "device-removed"], programarUpdate)
+  ciclo.conectarSenales(bt, ["notify::adapter", "adapter-added", "adapter-removed"], syncAdapter)
+  // La vista puede irse abierta con su monitor: escaneo, temporizadores y señales por aparato.
+  ciclo.registrar(() => {
+    stopScan()
+    clearPowerOnTimer()
+    wireDevices([])
+    if (updatePendiente !== null) GLib.source_remove(updatePendiente)
+  })
 
   const isMac = (str: string) => REGEX_MAC.test(str)
   const hasRealName = (dev: any) => {
@@ -3960,13 +3966,13 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   // Al entrar en la vista Bluetooth: refresco inmediato desde la caché + escaneo
   // activo (mismo patrón que WiFi). autoScan() es idempotente y no
   // hace nada si el BT está apagado. Al salir, stopScan() lo suelta (el último en soltarlo lo corta).
-  qsView.subscribe(() => {
+  onCleanup(qsView.subscribe(() => {
     if (qsView.get() !== "bluetooth") { stopScan(); clearPowerOnTimer(); wireDevices([]); return }
     // Entrar en la vista es una acción del usuario: levanta la pausa tras un fallo del escaneo.
     rearmarDescubrimiento()
     update()
     autoScan()
-  })
+  }))
 
   const searchEntry = new Gtk.Entry()
   searchEntry.set_width_chars(1)
@@ -4098,9 +4104,9 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
   // Las conexiones Ethernet salen de libnm (`servicios/red/estadoEthernet.ts`):
   // `network.wired` de Astal es UN solo dispositivo y no dice si hay más puertos.
   const estadoEthernet = observarEstadoEthernet()
-  qsView.subscribe(() => {
+  onCleanup(qsView.subscribe(() => {
     if (qsView.get() === "wifi") refrescarEstadoEthernet()
-  })
+  }))
 
   if (!wifi) {
     // Sin Wi-Fi la vista es solo de cable. Con UN puerto Ethernet basta una frase
@@ -4250,8 +4256,9 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
     }
   }
 
-  wifi.connect("notify::access-points", () => { if (inWifiView()) actualizarPuntosAcceso() })
-  wifi.connect("notify::active-access-point", () => {
+  const ciclo = crearCicloVida()
+  ciclo.conectarSenales(wifi, ["notify::access-points"], () => { if (inWifiView()) actualizarPuntosAcceso() })
+  ciclo.conectarSenales(wifi, ["notify::active-access-point"], () => {
     if (!inWifiView()) return
     actualizarPuntosAcceso()
   })
@@ -4264,7 +4271,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
     if (wifiState.get().ssid !== ssidConectado()) sincronizarWifi()
     if (conectada && !antes) comprobarConectividad()
   }))
-  wifi.connect("notify::enabled", () => {
+  ciclo.conectarSenales(wifi, ["notify::enabled"], () => {
     if (!inWifiView()) return
     sincronizarWifi(wifi.enabled ? wifiState().connecting : null)
     if (!wifi.enabled) {
@@ -4275,7 +4282,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
       setWifiNotice("")
     }
   })
-  network.connect("notify::connectivity", () => {
+  ciclo.conectarSenales(network, ["notify::connectivity"], () => {
     if (!inWifiView()) return
     sincronizarWifi()
     updateSaved()
@@ -4307,7 +4314,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
   // Al entrar en la vista WiFi: refresco inmediato desde la caché de NM + lista de
   // guardadas + escaneo activo (throttled). Reemplaza el rescan que hacía onWifiClick
   // y el `nmcli device wifi list` de arranque por monitor; ahora todo es perezoso.
-  qsView.subscribe(() => {
+  onCleanup(qsView.subscribe(() => {
     if (qsView.get() !== "wifi") {
       nuevaOperacionWifi()
       // Al salir de la vista se descarta el intento de contraseña a medias: el
@@ -4333,15 +4340,15 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
       // el estado portal→full se limpia al instante tanto aquí como en el glifo del bar.
       comprobarConectividad()
     }
-  })
-  quickSettingsVisible.subscribe(() => {
+  }))
+  onCleanup(quickSettingsVisible.subscribe(() => {
     if (quickSettingsVisible.get()) return
     nuevaOperacionWifi()
     setPasswordTarget(null)
     setPasswordStr("")
     setPasswordError(false)
     setWifiNotice("")
-  })
+  }))
 
   const wifiEnabled = createBinding(wifi, "enabled")
   const searchEntry = new Gtk.Entry()
@@ -4866,7 +4873,7 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
 
   // Mantener la ventana mapeada durante la salida permite completar el recorrido
   // hacia arriba antes de ocultarla realmente.
-  quickSettingsVisible.subscribe(() => {
+  onCleanup(quickSettingsVisible.subscribe(() => {
     cancelHoverClose()
     if (quickSettingsVisible.get()) {
       setQsKeyboardActive(false)
@@ -4931,6 +4938,14 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
         return false
       })
     })
+  }))
+  // El monitor puede irse a mitad de una entrada o de una salida.
+  onCleanup(() => {
+    cancelHoverClose()
+    cancelExitWait()
+    cancelPrepare()
+    cancelarSalidaDiferida?.()
+    if (entranceGuardTimer !== null) GLib.source_remove(entranceGuardTimer)
   })
 
   const result = <window

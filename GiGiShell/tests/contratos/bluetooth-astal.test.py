@@ -31,7 +31,8 @@ PASOS = [
 class EstadoDelBoton(unittest.TestCase):
     def test_sigue_a_bluez_en_cada_cambio(self):
         exigir("dbus-daemon", "gjs")
-        senales = re.findall(r'bt\.connect\("([^"]+)", syncBtInfo\)', leer(QS))
+        bloque = re.search(r'conectarSenales\(bt, \[([^\]]*)\], syncBtInfo\)', leer(QS))
+        senales = re.findall(r'"([^"]+)"', bloque.group(1) if bloque else "")
         self.assertIn("notify::is-powered", senales, "no encuentro las señales del mosaico en " + QS)
 
         bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"],

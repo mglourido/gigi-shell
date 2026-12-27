@@ -5,7 +5,7 @@
 
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
-import { createState } from "ags"
+import { createState, onCleanup } from "ags"
 import GLib from "gi://GLib"
 import {
   orionVisible,
@@ -368,10 +368,10 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
 
   // Mantener la ventana mapeada durante la salida permite completar el recorrido
   // hacia abajo antes de ocultarla realmente.
-  orionVisible.subscribe(() => {
+  onCleanup(orionVisible.subscribe(() => {
     if (orionVisible.get()) iniciarEntrada()
     else iniciarSalida()
-  })
+  }))
 
   // Compatibilidad con invocaciones manuales de `ags toggle orion`. El atajo
   // normal usa `ags request toggle-orion`, pero si GTK intenta ocultar la ventana
@@ -402,7 +402,13 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
   })
   // El panel contextual cambia la anchura de `.orion-panel`, pero sustituye una
   // reserva exterior de igual tamaño y no redimensiona la superficie de Orion.
-  rightPanelVisible.subscribe(() => recalcularRegionEntrada?.())
+  onCleanup(rightPanelVisible.subscribe(() => recalcularRegionEntrada?.()))
+
+  // El monitor puede irse a mitad de una entrada o de una salida.
+  onCleanup(() => {
+    cancelarEsperaSalida()
+    cancelarTemporizadoresEntrada()
+  })
 
   return win
 }

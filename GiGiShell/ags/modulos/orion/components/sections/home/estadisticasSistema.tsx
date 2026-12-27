@@ -7,7 +7,7 @@ import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import { ticInicio } from "../../../data/ticInicio"
 import { readFile } from "ags/file"
-import { createState, type Accessor } from "ags"
+import { createState, type Accessor, onCleanup } from "ags"
 import GObject from "gi://GObject"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
@@ -323,12 +323,6 @@ const ContenedorTarjetaMetrica = GObject.registerClass(
     vfunc_size_allocate(width: number, height: number, baseline: number) {
       this.contenido?.allocate(width, height, baseline, null)
     }
-
-    vfunc_dispose() {
-      this.contenido?.unparent()
-      this.contenido = null
-      super.vfunc_dispose()
-    }
   },
 )
 
@@ -368,10 +362,13 @@ function TarjetaMetrica({ titulo, valor, progreso, color, visible }: TarjetaMetr
 
   const limite = new ContenedorTarjetaMetrica({ hexpand: true })
   limite.establecerContenido(contenido)
+  // Se desemparenta aquí y no en un `vfunc_dispose`: GTK lo vuelve a llamar al finalizar, ya en
+  // plena recogida de basura, donde GJS no ejecuta JS y lo denuncia con un CRITICAL.
+  onCleanup(() => contenido.unparent())
   if (visible) {
     const sincronizarVisibilidad = () => { limite.visible = visible.get() }
     sincronizarVisibilidad()
-    visible.subscribe(sincronizarVisibilidad)
+    onCleanup(visible.subscribe(sincronizarVisibilidad))
   }
   return limite
 }

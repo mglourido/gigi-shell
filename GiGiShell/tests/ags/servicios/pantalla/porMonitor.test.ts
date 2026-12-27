@@ -5,8 +5,21 @@ import { cargarTsx, sinAgs } from "../../_tsx.ts"
 
 const orden: string[] = []
 let limpiezas: (() => void)[] = []
+// Tipos de GObject de mentira: un gesto hereda de "Gesto", que hereda del raíz.
+const desconectadas: string[] = []
+const senalesDeTipo: Record<string, string[]> = { GtkGestureClick: ["pressed"], GtkGesture: ["begin"] }
+const padres: Record<string, string> = { GtkGestureClick: "GtkGesture", GtkGesture: "GObject" }
+
 const m = sinAgs ? null : await cargarTsx("ags/servicios/pantalla/porMonitor.ts", {
   dobles: {
+    "gi://GObject": {
+      default: {
+        type_parent: (t: { name: string }) => ({ name: padres[t.name] }),
+        signal_list_ids: (t: { name: string }) => senalesDeTipo[t.name] ?? [],
+        signal_name: (id: string) => id,
+        signal_handlers_disconnect_matched: (_c: unknown, { signalId }: { signalId: string }) => desconectadas.push(signalId),
+      },
+    },
     ags: {
       createRoot: (fn: (desechar: () => void) => unknown) => {
         const propias: (() => void)[] = []
@@ -17,9 +30,33 @@ const m = sinAgs ? null : await cargarTsx("ags/servicios/pantalla/porMonitor.ts"
   },
 })
 
-const ventanas: { destroy(): void }[] = []
+const sacados: string[] = []
+/** Un widget de mentira con la parte de la API de GTK que sirve para vaciarlo. */
+function widget(tipo: string, api: string[] = [], ...hijos: any[]): any {
+  const w: any = {
+    tipo, padre: null, hijos,
+    get_first_child: () => w.hijos[0] ?? null,
+    get_next_sibling: () => w.padre?.hijos[w.padre.hijos.indexOf(w) + 1] ?? null,
+  }
+  const sacar = (h: any) => { sacados.push(`${tipo}>${h.tipo}`); w.hijos.splice(w.hijos.indexOf(h), 1); h.padre = null }
+  const metodos: Record<string, any> = {
+    remove: sacar,
+    remove_all: () => [...w.hijos].forEach(sacar),
+    remove_overlay: sacar,
+    get_child: () => w.principal ?? w.hijos[0] ?? null,
+    set_child: () => sacar(metodos.get_child()),
+    set_start_widget: () => w.hijos[0] && sacar(w.hijos[0]),
+    set_center_widget: () => {},
+    set_end_widget: () => {},
+  }
+  for (const nombre of api) w[nombre] = metodos[nombre]
+  for (const h of hijos) h.padre = w
+  return w
+}
+const ventanas: any[] = []
 const crearVentana = (nombre: string) => {
-  const ventana = { destroy: () => { orden.push(`destruir ${nombre}`); ventanas.splice(ventanas.indexOf(ventana), 1) } }
+  const ventana: any = widget("Window")
+  ventana.destroy = () => { orden.push(`destruir ${nombre}`); ventanas.splice(ventanas.indexOf(ventana), 1) }
   ventanas.push(ventana)
 }
 // Cada nombre es siempre el mismo objeto, como un Gdk.Monitor mientras está conectado.
@@ -87,4 +124,35 @@ test("un monitor sin medidas todavía se monta cuando las tiene", { skip: sinAgs
   nuevo.ancho = 2560
   nuevo.listo()
   assert.deepEqual(orden.splice(0), ["montar C"])
+})
+
+test("al irse el monitor sus ventanas quedan vacías, no solo destruidas", { skip: sinAgs }, () => {
+  // En GJS, un cierre de un hijo que mire a un antepasado lo retiene todo aunque la ventana se
+  // destruya: solo sacar a cada hijo de su padre rompe el ciclo.
+  ventanas.length = 0
+  monitores = [monitor("C")]
+  const unico = ["get_child", "set_child"]
+  const sincronizar = m.seguirMonitores(salidas, () => {
+    const lista = widget("Lista", ["remove", "remove_all"], widget("Fila", unico, widget("Texto")))
+    const boton = widget("Boton", unico, widget("Etiqueta"))
+    const encima = widget("Encima", [...unico, "remove_overlay"], widget("Fondo"), widget("Capa"))
+    const centro = widget("Centro", ["set_start_widget", "set_center_widget", "set_end_widget"], widget("Inicio"))
+    // Las tripas de un compuesto no tienen API pública: ni se tocan ni se recorren.
+    const compuesto = widget("Deslizador", [], widget("Tripa", ["remove"], widget("Pieza")))
+    const gesto = { constructor: { $gtype: { name: "GtkGestureClick" } } }
+    boton.observe_controllers = () => ({ get_n_items: () => 1, get_item: () => gesto })
+    const ventana = widget("Window", unico, widget("Caja", ["remove"], lista, boton, encima, centro, compuesto))
+    ventana.destroy = () => sacados.push("destroy")
+    ventanas.push(ventana)
+  })
+  sacados.length = 0
+  monitores = []
+  sincronizar()
+  assert.deepEqual(sacados, [
+    "destroy", "Window>Caja",
+    "Caja>Lista", "Caja>Boton", "Caja>Encima", "Caja>Centro", "Caja>Deslizador",
+    "Lista>Fila", "Boton>Etiqueta", "Encima>Capa", "Encima>Fondo", "Centro>Inicio",
+    "Fila>Texto",
+  ])
+  assert.deepEqual(desconectadas, ["pressed", "begin"], "los cierres colgados de sus controladores")
 })

@@ -3,6 +3,7 @@
 // ancho los pone `get-child-position`, y el movimiento es un tick callback que
 // interpola esos dos bordes por tiempo transcurrido.
 
+import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import { activeSection, setSection, type SectionId } from "../../state"
@@ -279,10 +280,11 @@ export default function SectionIndex() {
     if (geometriaDisponible) moverIndicador(section, true)
     else sincronizarClases(section)
   })
-  root.connect("destroy", () => {
+  // `onCleanup`, nunca `connect("destroy")`: ver `modulos/ajustes/CLAUDE.md`.
+  onCleanup(() => {
     cancelarEsperaGeometria()
     detenerAnimacion()
-    if (typeof desuscribir === "function") desuscribir()
+    desuscribir()
   })
 
   return root

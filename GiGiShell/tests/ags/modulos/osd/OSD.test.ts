@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import test, { mock } from "node:test"
 import { createState, porClase, textos } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
+import { sinRestos } from "../_dobles.ts"
 
 mock.timers.enable({ apis: ["setTimeout"] })
 
@@ -121,4 +122,10 @@ test("la ventana enseña el volumen y el brillo vigentes y sigue al altavoz por 
   assert.ok(textos(volumen, false).includes("30"))
   otro.volume = 0.9; otro.avisar("notify::volume")
   assert.ok(textos(volumen, false).includes("90"))
+})
+
+test("un monitor que se va se lleva sus OSD: ni suscripciones ni señales en el audio", { skip: sinAgs }, () => {
+  audio.defaultSpeaker = altavoz
+  audio.defaultMicrophone = micro
+  sinRestos(() => osd.default({}), [altavoz, micro, audio])
 })

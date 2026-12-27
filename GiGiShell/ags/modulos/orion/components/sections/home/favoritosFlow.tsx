@@ -2,6 +2,7 @@
 // arrastre, persistido en `data/favorites.ts`. Ver `../HomeSection.tsx` para
 // cómo se combina con la franja de métricas de `estadisticasSistema.tsx`.
 
+import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import Gio from "gi://Gio"
 import GioUnix from "gi://GioUnix?version=2.0"
@@ -214,11 +215,11 @@ export function HomeSection() {
   // rehace en el siguiente `map`.
   let cargado = false
   let pendiente = false
-  favorites.subscribe(() => {
+  onCleanup(favorites.subscribe(() => {
     if (!cargado) return
     if (!root.get_mapped()) { pendiente = true; return }
     rebuildApps()
-  })
+  }))
 
   const root = (
     <box cssClasses={["section-home"]} orientation={Gtk.Orientation.VERTICAL}>

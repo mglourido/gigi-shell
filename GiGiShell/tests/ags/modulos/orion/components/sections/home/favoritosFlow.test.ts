@@ -6,6 +6,7 @@ import { emitir } from "../../../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../../../_tsx.ts"
 import { ejecutados, ficheros, sistema, vencer } from "../../../../../servicios/energia/_falsos.ts"
 import { gesto, gtkUtilsDoble, deTipo } from "../../../_orion.ts"
+import { sinRestos } from "../../../../_dobles.ts"
 
 const FAVORITOS = "/falso/casa/.local/share/orion/favorites.json"
 const favorito = (n: string) => ({ id: `${n}.desktop`, name: n.toUpperCase(), exec: n, iconName: n })
@@ -140,4 +141,8 @@ test("un cambio de favoritos con la sección oculta se pinta al volver a enseña
   raiz.props.mapped = true
   emitir(raiz, "map")
   assert.deepEqual(nombres(flow), [antes[2], antes[0], antes[1]])
+})
+
+test("los favoritos de un monitor que se va no dejan suscripciones", { skip: sinAgs }, () => {
+  sinRestos(() => montar())
 })
