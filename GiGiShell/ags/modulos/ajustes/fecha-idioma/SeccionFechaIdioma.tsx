@@ -16,45 +16,10 @@ import {
   setLocationBlocked, setLocationSource, setAutoTimezone,
   refreshAutoLocation, searchCity, setManualLocation, type CityResult,
 } from "./fechaHora"
+import { nombreLocale } from "./nombresLocales"
 import textos from "../../../textos/ajustes/fecha-idioma.json" with { type: "json" }
 import textosGenerales from "../../../textos/ajustes/general.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
-
-// Nombre legible de un locale: "es_ES.UTF-8" → "Español (ES)".
-const nombresIdioma = textos.idioma.nombres
-const LANG_NAMES: Record<string, string> = {
-  es: nombresIdioma.espanol, en: nombresIdioma.ingles, fr: nombresIdioma.frances,
-  de: nombresIdioma.aleman, pt: nombresIdioma.portugues, it: nombresIdioma.italiano,
-  ca: nombresIdioma.catalan, gl: nombresIdioma.gallego, eu: nombresIdioma.euskera,
-  nl: nombresIdioma.neerlandes, ru: nombresIdioma.ruso, pl: nombresIdioma.polaco,
-  ja: nombresIdioma.japones, zh: nombresIdioma.chino, ko: nombresIdioma.coreano,
-  ar: nombresIdioma.arabe, sv: nombresIdioma.sueco, no: nombresIdioma.noruego,
-  nb: nombresIdioma.noruegoBokmal, nn: nombresIdioma.noruegoNynorsk,
-  da: nombresIdioma.danes, fi: nombresIdioma.fines, cs: nombresIdioma.checo,
-  sk: nombresIdioma.eslovaco, hu: nombresIdioma.hungaro, ro: nombresIdioma.rumano,
-  bg: nombresIdioma.bulgaro, el: nombresIdioma.griego, tr: nombresIdioma.turco,
-  uk: nombresIdioma.ucraniano, he: nombresIdioma.hebreo, hi: nombresIdioma.hindi,
-  th: nombresIdioma.tailandes, vi: nombresIdioma.vietnamita, id: nombresIdioma.indonesio,
-  ms: nombresIdioma.malayo, fa: nombresIdioma.persa, cy: nombresIdioma.gales,
-  ga: nombresIdioma.irlandes, is: nombresIdioma.islandes, hr: nombresIdioma.croata,
-  sr: nombresIdioma.serbio, sl: nombresIdioma.esloveno, et: nombresIdioma.estonio,
-  lv: nombresIdioma.leton, lt: nombresIdioma.lituano, mk: nombresIdioma.macedonio,
-  sq: nombresIdioma.albanes, af: nombresIdioma.afrikaans, sw: nombresIdioma.suajili,
-  bn: nombresIdioma.bengali, ta: nombresIdioma.tamil, te: nombresIdioma.telugu,
-  ml: nombresIdioma.malayalam, kn: nombresIdioma["canarés"], mr: nombresIdioma.marati,
-  gu: nombresIdioma.guyarati, pa: nombresIdioma.panyabi, ur: nombresIdioma.urdu,
-  ka: nombresIdioma.georgiano, hy: nombresIdioma.armenio, az: nombresIdioma.azeri,
-  kk: nombresIdioma.kazajo, uz: nombresIdioma.uzbeko, mn: nombresIdioma.mongol,
-  km: nombresIdioma.jemer, lo: nombresIdioma.lao, my: nombresIdioma.birmano,
-  si: nombresIdioma.cingales, ne: nombresIdioma.nepali, am: nombresIdioma.amarico,
-  be: nombresIdioma.bielorruso,
-}
-function localeLabel(locale: string): string {
-  const [lang, rest] = locale.split("_")
-  const country = (rest ?? "").split(".")[0]
-  const name = LANG_NAMES[lang] ?? lang
-  return country ? formatearTexto(textos.idioma.formatoNombrePais, { nombre: name, pais: country }) : name
-}
 
 // Control segmentado (2+ opciones exclusivas) para elecciones binarias.
 function Segmented({ options, current, onSelect }: {
@@ -91,7 +56,7 @@ export default function SeccionFechaIdioma({ vista }: { vista: VistaFechaIdioma 
     const idiomaActual = snapshot().locale
     return locales().map((idioma) => ({
       value: idioma,
-      label: localeLabel(idioma),
+      label: nombreLocale(idioma),
       active: idioma === idiomaActual,
     }))
   })
@@ -148,7 +113,7 @@ export default function SeccionFechaIdioma({ vista }: { vista: VistaFechaIdioma 
               <DisplaySelect
                 compact={false}
                 buscador={textosGenerales.listas.buscar}
-                current={createComputed(() => localeLabel(snapshot().locale))}
+                current={createComputed(() => nombreLocale(snapshot().locale))}
                 options={opcionesIdiomas}
                 onSelect={(idioma) => applyLocale(idioma)}
               />

@@ -92,6 +92,31 @@
       "amarico": "Amárico",
       "bielorruso": "Bielorruso"
     },
+    "nombresPorCodigo": {
+      "agr": "Aguaruna",
+      "ayc": "Aimara",
+      "ber": "Bereber",
+      "bhb": "Bhili",
+      "cmn": "Chino mandarín",
+      "gbm": "Garhwali",
+      "hif": "Hindi de Fiyi",
+      "hne": "Chhattisgarhi",
+      "hrx": "Hunsrik",
+      "ltg": "Latgalio",
+      "lzh": "Chino clásico",
+      "miq": "Misquito",
+      "mjw": "Karbi",
+      "mnw": "Mon",
+      "nhn": "Náhuatl",
+      "rif": "Rifeño",
+      "sgs": "Samogitiano",
+      "shs": "Shuswap",
+      "tcy": "Tulu",
+      "the": "Tharu",
+      "tl": "Tagalo",
+      "unm": "Unami",
+      "yuw": "Yau"
+    },
     "formatoNombrePais": "{{nombre}} ({{pais}})"
   },
   "fechaHora": {

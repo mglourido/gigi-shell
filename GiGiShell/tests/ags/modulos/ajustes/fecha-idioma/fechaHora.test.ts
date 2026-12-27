@@ -56,8 +56,9 @@ test("refresh sin timedatectl ni geoclue degrada sin fallar", async () => {
 
 test("idiomas y zonas: de SUPPORTED y, sin él, de locale -a", async () => {
   const m = await cargar()
-  ficheros.set("/usr/share/i18n/SUPPORTED", "es_ES.UTF-8 UTF-8\nca_ES UTF-8\nen_GB.UTF-8 UTF-8\nes_ES.UTF-8 UTF-8\n")
-  assert.deepEqual(await m.listLocales(), ["en_GB.UTF-8", "es_ES.UTF-8"])
+  ficheros.set("/usr/share/i18n/SUPPORTED", "es_ES.UTF-8 UTF-8\nen_IN UTF-8\nen_GB.UTF-8 UTF-8\nes_ES.UTF-8 UTF-8\n"
+    + "de_DE ISO-8859-1\nca_ES@valencia UTF-8\neo UTF-8\n") // ni otra codificación, ni variantes, ni sin país
+  assert.deepEqual(await m.listLocales(), ["en_GB.UTF-8", "en_IN", "es_ES.UTF-8"])
   ficheros.delete("/usr/share/i18n/SUPPORTED")
   salidas.push([/locale -a/, "C\nPOSIX\nes_ES.utf8\nde_DE.utf8\nes_ES\n"], [/list-timezones/, "A/B\n\nC/D\n"])
   assert.deepEqual(await m.listLocales(), ["de_DE.UTF-8", "es_ES.UTF-8"])

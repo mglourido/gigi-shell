@@ -172,9 +172,10 @@ export function listLocales(): Promise<string[]> {
   const seen = new Set<string>()
   const out: string[] = []
   for (const line of raw.split("\n")) {
-    const name = line.trim().split(/\s+/)[0]
-    // Solo nombres bien formados idioma_PAÍS.UTF-8 (descartamos variantes @… y no-UTF-8).
-    if (!/^[a-z]{2,3}_[A-Z]{2}\.UTF-8$/.test(name)) continue
+    const [name, codificacion] = line.trim().split(/\s+/)
+    // Lo decide la codificación y no el sufijo: `en_IN` o `ar_IN` son UTF-8 sin decirlo en el
+    // nombre. Fuera las variantes @… y lo que no lleva país.
+    if (codificacion !== "UTF-8" || !/^[a-z]{2,3}_[A-Z]{2}(\.UTF-8)?$/.test(name)) continue
     if (!seen.has(name)) { seen.add(name); out.push(name) }
   }
   if (out.length) return Promise.resolve(out.sort())
