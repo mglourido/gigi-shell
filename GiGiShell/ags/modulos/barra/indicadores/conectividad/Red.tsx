@@ -107,7 +107,8 @@ export default function Red({ visibilidad }: { visibilidad: EstadoVisibilidadBar
     establecerInstantanea(dato)
     establecerCantidadBarras(dato.tipo === "wifi" ? barrasActivas(estadoWifi.get().intensidad) : 0)
   }
-  const actualizarVisible = () => { if (visibilidad.visible.get()) sincronizar() }
+  // Por `refrescar`, que al revelarse la barra llega antes que `visible` (ver `Volumen.tsx`).
+  const actualizarVisible = () => { if (visibilidad.refrescar.get()) sincronizar() }
   const comprobarConectividadInicial = () => {
     if (comprobacionInicialLanzada || calcularTipo() === "none") return
     if (red.connectivity !== C.UNKNOWN && red.connectivity !== C.NONE) return

@@ -151,7 +151,7 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
     tick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, espera, () => {
       tick = null
       establecerVista(vistaActual())
-      if (visibilidad.visible()) programarTick()
+      if (visibilidad.refrescar.get()) programarTick()
       return GLib.SOURCE_REMOVE
     })
   }
@@ -163,7 +163,10 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
     // cambios de estado, no por segundo— y las dos esperas se realinean contra `Date.now()`, así que
     // no se acumula deriva.
     pararTick()
-    if (visibilidad.visible()) programarTick()
+    // Por `refrescar` y no por `visible`: al revelarse, la barra lo enciende 200 ms antes que
+    // `visible` (mirando `visible` el tick no se armaba y la cifra se quedaba parada hasta el
+    // minuto), y en suspensión falsa lo apaga con `visible` aún a cierto.
+    if (visibilidad.refrescar.get()) programarTick()
     establecerVista(vistaActual())
   }
 

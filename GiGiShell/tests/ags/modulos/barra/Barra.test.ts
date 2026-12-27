@@ -60,12 +60,17 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/Barra.tsx", {
   },
 })
 
+const visibilidades = sinAgs ? null : await import("../../../../ags/estado/visibilidadBarra.ts")
+
 function montar(conector = "DP-X") {
-  const [hotzone, barra] = m.default({ get_connector: () => conector, get_geometry: () => ({ x: 0, y: 0 }) })
+  const monitor = { get_connector: () => conector, get_geometry: () => ({ x: 0, y: 0 }) }
+  const [hotzone, barra] = m.default(monitor)
   const oculta = () => valor(barra.props.marginTop) !== 0
   const raton = barra.hijos.find((h: any) => h.tipo === "Gtk.EventControllerMotion")
   return {
     hotzone, barra, oculta, raton,
+    // El lever de los sondeos (CPU/RAM, batería, red, volumen, reloj) de esta salida.
+    refrescando: () => visibilidades.obtenerControlVisibilidadBarra(monitor).refrescar(),
     sensor: deTipo(hotzone, "Gtk.EventControllerMotion")[0],
     entrar: () => { raton.props.onEnter(0, 20); mock.timers.tick(200) },
     salir: () => { raton.props.onLeave(); mock.timers.tick(300) },
@@ -221,4 +226,36 @@ test("destruir la barra no deja suscripciones ni temporizadores que la muevan", 
   assert.equal(b.oculta(), false, "el temporizador de arranque quedó cancelado")
   assert.equal(conPantallaCompleta, 0)
   assert.equal(suscripciones, antes)
+})
+
+test("rozar el borde y apartarse antes de que baje no deja los sondeos encendidos", { skip: sinAgs }, () => {
+  const b = montar()
+  mock.timers.tick(2000)
+  assert.equal(b.refrescando(), false, "retraída, no sondea")
+  b.sensor.props.onEnter()
+  mock.timers.tick(100)
+  b.sensor.props.onLeave()
+  mock.timers.tick(1000)
+  assert.equal(b.oculta(), true)
+  assert.equal(b.refrescando(), false, "sigue oculta y leyendo /proc cada pocos segundos")
+  apagar()
+})
+
+test("al salir de la suspensión falsa la barra que se queda a la vista vuelve a refrescar", { skip: sinAgs }, () => {
+  const b = montar()
+  mock.timers.tick(2000)
+  b.sensor.props.onEnter()
+  mock.timers.tick(200)
+  b.entrar()
+  mock.timers.tick(500)
+  // El puntero salió por el borde superior: la barra no se cierra.
+  b.raton.props.onMotion(0, 3)
+  b.salir()
+  falsa.poner(true)
+  assert.equal(b.refrescando(), false)
+  falsa.poner(false)
+  mock.timers.tick(1000)
+  assert.equal(b.oculta(), false)
+  assert.equal(b.refrescando(), true, "a la vista con el reloj, la red y el volumen congelados")
+  apagar()
 })

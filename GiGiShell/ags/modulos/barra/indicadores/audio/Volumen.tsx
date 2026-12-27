@@ -77,8 +77,9 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
     setSlashed(auricularSilenciado(speaker))
   }
 
-  // Cachea con esta barra oculta: no re-renderiza, mantiene el último estado.
-  const update = () => { if (!visibilidad.visible.get()) return; sync() }
+  // Cachea con esta barra oculta: no re-renderiza, mantiene el último estado. Por `refrescar` y
+  // no por `visible`, que al revelarse llega 200 ms tarde y se tragaba los cambios de ese hueco.
+  const update = () => { if (!visibilidad.refrescar.get()) return; sync() }
 
   // El altavoz por defecto puede cambiar (auriculares, BT, cambio de salida en QS).
   // Hay que re-enganchar las señales al nuevo dispositivo y actualizar la referencia

@@ -25,7 +25,9 @@ export function cargarFondoMiniatura(
 ): () => void {
   const cancelable = new Gio.Cancellable()
 
-  void execAsync(["awww", "query"]).then((consulta) => {
+  // Dentro de una promesa: sin el binario, `execAsync` lanza en síncrono y se llevaba la vista
+  // previa entera, no solo el fondo.
+  void Promise.resolve().then(() => execAsync(["awww", "query"])).then((consulta) => {
     const ruta = rutaFondoDeSalida(consulta, nombreSalida)
     if (!ruta || cancelable.is_cancelled()) return
     Gio.File.new_for_path(ruta).read_async(0, cancelable, (archivo, lectura) => {
@@ -46,7 +48,7 @@ export function cargarFondoMiniatura(
       }
     })
   }).catch(() => {
-    // Sin awww-daemon no hay fondo que poner.
+    // Sin awww o sin su daemon no hay fondo que poner.
   })
 
   return () => cancelable.cancel()

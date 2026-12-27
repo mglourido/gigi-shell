@@ -15,7 +15,7 @@ const audio = emisor({
   microphones: [] as any[], recorders: [] as any[],
 })
 audio.microphones = [audio.defaultMicrophone]
-const [visible] = createState(true)
+const [visible, ponerVisible] = createState(true)
 const [refrescar] = createState(true)
 const [ignoradas] = createState([] as string[])
 const [origenes] = createState({})
@@ -120,4 +120,19 @@ test("micrófono: solo se ve con micro real y una app capturando; el clic derech
   desmontar()
   assert.deepEqual([audio.escuchas(), otro.escuchas()], [0, 0])
   anotado()
+})
+
+test("volumen: lo que cambia mientras la barra baja no se pierde", { skip: sinAgs }, () => {
+  const antes = audio.defaultSpeaker
+  const s = altavoz()
+  audio.defaultSpeaker = s
+  // Al revelarse, la barra enciende `refrescar` y 200 ms después `visible`.
+  ponerVisible(false)
+  const w = montarVolumen()
+  s.volume = 0.8
+  s.avisar("notify::volume")
+  ponerVisible(true)
+  assert.equal(w.titulo(), "80")
+  desmontar()
+  audio.defaultSpeaker = antes
 })

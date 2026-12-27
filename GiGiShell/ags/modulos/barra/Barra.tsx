@@ -116,6 +116,10 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
 
   function handleHide() {
     if (showTimer) { clearTimeout(showTimer); showTimer = null }
+    // Los sondeos siguen a lo que se ve: si el revelado se cancela antes de bajar la barra, se
+    // sueltan (`handleShow` ya los había encendido); si sigue a la vista —al salir de la
+    // suspensión falsa— vuelven, aunque las guardas de abajo no la dejen esconderse.
+    setWidgetsRefresh(visible())
     if (!visible()) return
     if (!barAutoHideEnabled.get()) return
     if (barPinnedByKey.get()) return

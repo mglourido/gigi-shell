@@ -4,6 +4,7 @@ import { beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
 import { ejecutados, execAsync, simular, sistema, turno } from "../../../servicios/energia/_falsos.ts"
 
+let sinAwww = false
 const leidas: string[] = []
 const texturas: unknown[] = []
 let trozos: number[] = [], disponibles = 0, fallaLanzar = false, matado = 0, gc = 0
@@ -36,7 +37,11 @@ simular({
   } },
   "gi://GLib": { default: { get_home_dir: () => "/falso/casa", PRIORITY_DEFAULT: 0 } },
   system: { default: { gc: () => gc++ } },
-  "ags/process": { execAsync },
+  // Como el real: sin el binario no rechaza la promesa, lanza al crear el subproceso.
+  "ags/process": { execAsync: (argv: string[]) => {
+    if (sinAwww) throw new Error("No such file or directory")
+    return execAsync(argv)
+  } },
 })
 const base = "../../../../../ags/modulos/barra/escritorios"
 const { cargarFondoMiniatura } = await import(`${base}/fondoMiniatura.ts`)
@@ -79,4 +84,16 @@ test("sin ayudante, o si muere sin dar nada, avisa de que no hay vista", () => {
   fallaLanzar = true
   iniciarVistaEnVivo("1", 4, 2, [0, 0, 0, 0], eventos)()
   assert.deepEqual(texturas, ["no", "no"])
+})
+
+test("sin awww instalado la miniatura se queda sin fondo, no sin vista previa", async () => {
+  sinAwww = true
+  try {
+    const cancelar = cargarFondoMiniatura("eDP-9", 1, 1, () => {})
+    await turno()
+    cancelar()
+    assert.deepEqual(leidas, [])
+  } finally {
+    sinAwww = false
+  }
 })
