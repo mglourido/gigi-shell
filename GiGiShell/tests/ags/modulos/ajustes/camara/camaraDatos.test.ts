@@ -32,3 +32,11 @@ test("el valor cae en la rejilla del control y no se sale del rango", () => {
   assert.deepEqual([-99, -7, 1, 99].map((v) => ajustarAlPaso(v, c)), [-10, -6, 2, 10])
   assert.equal(ajustarAlPaso(3.4, { min: 0, max: 5, paso: 0 }), 3)
 })
+
+test("un camara.json con entradas rotas no rompe la lista: cada una sale con su clave", () => {
+  // Retocado a mano o a medias: sin esto la sección Cámara entera «no se pudo construir».
+  const roto = { version: 1, preferida: null, dispositivos: { a: null, b: { nombre: 7 }, c: "x", d: { nombre: "Buena" } } }
+  const lista = camarasConocidas([], roto as never)
+  assert.deepEqual(lista.map((c) => [c.clave, c.nombre, c.guardados]),
+    [["a", "a", 0], ["b", "b", 0], ["d", "Buena", 0], ["c", "c", 0]].sort((x, y) => String(x[1]).localeCompare(String(y[1]), "es")))
+})

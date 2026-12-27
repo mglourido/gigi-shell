@@ -66,8 +66,9 @@ export function camarasConocidas(presentes: Camara[], estado: EstadoCamara): Cam
       // Se guardó el nombre justo para esto: enseñar «Logitech C920
       // (desconectada)» sin tener el aparato delante. Si falta (un JSON escrito
       // por una versión anterior), la clave cruda es mejor que "Cámara" a secas,
-      // que sería indistinguible entre dos entradas.
-      nombre: ajustes.nombre || clave,
+      // que sería indistinguible entre dos entradas. `camara.json` puede traer una entrada
+      // `null` o un nombre que no es texto, y eso tumbaba la sección entera.
+      nombre: typeof ajustes?.nombre === "string" && ajustes.nombre ? ajustes.nombre : clave,
       presente: false,
       nodo: null,
       // Solo se desenchufa lo que es USB; una integrada que no está es una
@@ -75,7 +76,7 @@ export function camarasConocidas(presentes: Camara[], estado: EstadoCamara): Cam
       // por dentro en casi todos los portátiles. No se afirma nada: la UI de
       // una ausente no enseña el tipo, solo «desconectada».
       usb: true,
-      guardados: Object.keys(ajustes.controles ?? {}).length,
+      guardados: Object.keys(ajustes?.controles ?? {}).length,
       preferida: estado.preferida === clave,
     })
   }

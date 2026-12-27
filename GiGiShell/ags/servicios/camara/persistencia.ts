@@ -93,7 +93,9 @@ function guardar(siguiente: EstadoCamara) {
 
 /** Los ajustes guardados de una cámara (nunca `null`: si no hay, van vacíos). */
 export function ajustesDe(clave: string): AjustesCamara {
-  return estadoCamara.get().dispositivos[clave] ?? { controles: {} }
+  const guardados = estadoCamara.get().dispositivos[clave]
+  // Una entrada editada a mano puede venir sin `controles`, y quien los lee recorre sus claves.
+  return { ...guardados, controles: guardados?.controles ?? {} }
 }
 
 /** Recuerda UN control. Se llama al soltar el slider, no en cada píxel del

@@ -85,3 +85,12 @@ test("los ajustes de una cámara sin nada guardado son un juego de controles vac
   p.recordarControl(camara, "brightness", 9)
   assert.equal(p.ajustesDe(camara.clave).controles.brightness, 9)
 })
+
+test("una entrada sin controles (fichero editado a mano) no rompe la reposición", async () => {
+  for (const entrada of [null, {}, { nombre: "x", controles: null }]) {
+    p.setEstadoCamara({ version: 1, preferida: null, dispositivos: { [camara.clave]: entrada as any } })
+    assert.deepEqual(p.ajustesDe(camara.clave).controles, {})
+    await p.restaurarTodas()
+    await p.restaurarControles(camara)
+  }
+})
