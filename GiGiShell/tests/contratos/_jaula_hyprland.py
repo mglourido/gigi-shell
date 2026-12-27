@@ -4,7 +4,10 @@ copiados, sin pantalla y encerrado con bwrap. No es un test.
 Dentro no hay red, ni D-Bus de la sesión, ni sus procesos (espacio de PIDs propio: un `pkill` de un
 atajo no alcanza nada de fuera), ni tu carpeta personal, ni acceso a la pantalla: de la GPU solo el
 nodo de render. Lo único que no corre es el arranque automático. Las órdenes que tocarían el equipo
-(volumen, brillo, energía) se sustituyen por un registro."""
+(volumen, brillo, energía) se sustituyen por un registro.
+
+Con `bus_real=True` ve además los servicios del sistema de verdad (red, batería, discos, Bluetooth)
+a través de `xdg-dbus-proxy`, que solo deja LEER: cualquier escritura se deniega."""
 
 import json
 import os
@@ -23,7 +26,35 @@ APUNTADAS = ("brightnessctl", "ddcutil", "playerctl", "systemctl", "loginctl", "
              "qalculate-gtk", "shutdown", "poweroff")
 
 
-def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session")):
+SERVICIOS = ("org.freedesktop.NetworkManager", "org.freedesktop.UPower", "org.freedesktop.UDisks2", "org.bluez")
+LECTURAS = ("org.freedesktop.DBus.Properties.Get", "org.freedesktop.DBus.Properties.GetAll",
+            "org.freedesktop.DBus.ObjectManager.GetManagedObjects", "org.freedesktop.DBus.Introspectable.Introspect")
+LECTURAS_PROPIAS = {
+    "org.freedesktop.UPower": ("EnumerateDevices", "GetDisplayDevice", "GetCriticalAction"),
+    "org.freedesktop.NetworkManager": ("GetDevices", "GetAllDevices", "GetPermissions",
+                                       "Settings.ListConnections", "Settings.Connection.GetSettings"),
+}
+
+
+def _bus_de_solo_lectura(carpeta):
+    """El proxy del bus del sistema escuchando en `carpeta/bus`, o None si aquí no se puede.
+    Vive mientras viva este proceso: se cierra solo al cerrarse el descriptor que se le pasa."""
+    real = "/run/dbus/system_bus_socket"
+    if not shutil.which("xdg-dbus-proxy") or not os.path.exists(real):
+        return None
+    orden = ["xdg-dbus-proxy", f"unix:path={real}", str(carpeta / "bus"), "--filter"]
+    for servicio in SERVICIOS:
+        orden += [f"--see={servicio}", f"--broadcast={servicio}=*@/*"]
+        propias = [f"{servicio}.{m}" for m in LECTURAS_PROPIAS.get(servicio, ())]
+        orden += [f"--call={servicio}={m}@/*" for m in (*LECTURAS, *propias)]
+    lee, escribe = os.pipe()
+    subprocess.Popen([orden[0], f"--fd={escribe}", *orden[1:]], pass_fds=(escribe,))
+    os.close(escribe)
+    return lee if os.read(lee, 1) else None
+
+
+def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session"),
+                      bus_real=False):
     """En el proceso de fuera: relanza `fichero` dentro de la jaula y sale con su resultado."""
     if os.environ.get("GIGI_JAULA"):
         return
@@ -50,11 +81,18 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
         if binarios.is_dir():
             (casa / ".local/bin").mkdir(parents=True)
             montajes += ["--ro-bind", str(binarios), str(binarios)]
+        if bus_real:
+            proxy = Path(tmp, "bus")
+            proxy.mkdir()
+            if _bus_de_solo_lectura(proxy) is not None:
+                montajes += ["--ro-bind", str(proxy), "/run/bus-real",
+                             "--setenv", "GIGI_BUS_SISTEMA", "unix:path=/run/bus-real/bus"]
         orden = ["bwrap", "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev",
                  "--dev-bind", NODO, NODO, "--proc", "/proc", "--ro-bind", "/sys", "/sys",
                  "--tmpfs", "/run", "--tmpfs", "/tmp", "--tmpfs", "/home",
                  "--bind", str(casa), str(casa_real), "--ro-bind", str(RAIZ), str(RAIZ),
-                 *montajes, "--ro-bind", str(sin_arranque), str(repo / "hypr/gigishell/autostart.lua"), "--clearenv", "--setenv", "GIGI_JAULA", "1", "--setenv", "HOME", str(casa_real),
+                 "--clearenv", *montajes, "--ro-bind", str(sin_arranque), str(repo / "hypr/gigishell/autostart.lua"),
+                 "--setenv", "GIGI_JAULA", "1", "--setenv", "HOME", str(casa_real),
                  "--setenv", "PATH", "/usr/local/bin:/usr/bin", "--setenv", "LANG", "es_ES.UTF-8",
                  "--setenv", "XDG_RUNTIME_DIR", "/run/u",
                  "dbus-run-session", "--", sys.executable, "-B", str(Path(fichero).resolve()), *sys.argv[1:]]
@@ -92,11 +130,15 @@ class Escritorio:
         os.environ["PATH"] = f"{falsos}:{os.environ['PATH']}"
         self.procesos = []
         aqui = Path(__file__).parent
-        # Un bus del sistema propio y vacío: como si NetworkManager, BlueZ, UPower… estuvieran parados.
-        bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address"],
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-        self.procesos.append(bus)
-        os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = bus.stdout.readline().strip()
+        self.bus_real = bool(os.environ.get("GIGI_BUS_SISTEMA"))
+        if self.bus_real:
+            os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = os.environ["GIGI_BUS_SISTEMA"]
+        else:
+            # Un bus del sistema propio y vacío: como si NetworkManager, BlueZ, UPower… estuvieran parados.
+            bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address"],
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            self.procesos.append(bus)
+            os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = bus.stdout.readline().strip()
         # Audio propio y sin tarjeta: el volumen y el micrófono se prueban de verdad.
         for servidor in ("pipewire", "wireplumber", "pipewire-pulse"):
             if shutil.which(servidor):

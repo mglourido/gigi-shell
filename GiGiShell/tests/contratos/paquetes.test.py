@@ -104,7 +104,8 @@ def seguros():
     """(programa, fichero) de las llamadas en las que la palabra es un programa sin ninguna duda."""
     for fichero, texto in fuentes_ags():
         for patron in (r"(?:execAsync|subprocess|Gio\.Subprocess\.new)\(\s*\[\s*[\"'`]([\w.-]+)[\"'`]",
-                       r"find_program_in_path\(\s*[\"'`]([\w.-]+)[\"'`]", r"command -v ([a-z][\w.-]+)"):
+                       r"find_program_in_path\(\s*[\"'`]([\w.-]+)[\"'`]", r"command -v ([a-z][\w.-]+)",
+                       r"\bkitty [^\"'`\n]*? -e ([a-z][\w.-]+)"):  # lo que se abre dentro de una terminal
             for programa in re.findall(patron, texto):
                 yield programa, fichero
 

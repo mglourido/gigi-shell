@@ -185,6 +185,9 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   Temas en esa jaula pulsando sus botones (`_accesibilidad.py`) y falla si el shell registra un error.
   `ajustes-real` hace lo mismo con Ajustes: todas las secciones, abrir y cerrar sin procesos colgados, lo que se guarda
   y los JSON estropeados.
+  `barra-real` abre y cierra cada menú de la barra, pulsa sus iconos y enciende y apaga sus interruptores, sin errores,
+  procesos ni superficies sobrantes; lee red, batería, discos y Bluetooth del equipo con `bus_real=True` (solo lectura,
+  por `xdg-dbus-proxy`; sin él esas pruebas se saltan).
 - Los cambios de interfaz se verifican a mano: `ags/scripts/compilar-css.sh`, `ags quit` y después `ags run ~/.config/ags/app.ts` (`ags run` no recompila el CSS: sin el primer paso ves los estilos viejos).
 - `hyprctl reload` aplica la config de Hyprland sin reiniciar los `exec-once`;
   `hyprctl reload full-reset` los reinicia y vuelve a ejecutar `hypr/gigishell/autostart.lua`.
