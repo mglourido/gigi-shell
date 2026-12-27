@@ -213,11 +213,11 @@ export async function applyLocale(lang: string) {
   const available = (await sh("locale -a 2>/dev/null")).split("\n").map(normalizeLocaleName)
   if (!available.includes(normalizeLocaleName(clean))) {
     const line = `${clean} UTF-8`
-    // Descomenta la línea en locale.gen (o la añade) y regenera.
+    // Descomenta la línea en locale.gen (o la añade) y regenera. Las de glibc acaban en espacios.
     const script =
       `L=${shellQuote(line)}; ` +
-      `if grep -qxF "#$L" /etc/locale.gen; then sed -i "s|^#$L\\$|$L|" /etc/locale.gen; ` +
-      `elif ! grep -qxF "$L" /etc/locale.gen; then printf '%s\\n' "$L" >> /etc/locale.gen; fi; ` +
+      `if grep -qE "^#$L *\\$" /etc/locale.gen; then sed -i -E "s|^#($L) *\\$|\\1|" /etc/locale.gen; ` +
+      `elif ! grep -qE "^$L *\\$" /etc/locale.gen; then printf '%s\\n' "$L" >> /etc/locale.gen; fi; ` +
       `locale-gen`
     await withBusy(() => execAsync(["pkexec", "bash", "-c", script]).catch(e => { console.error("[datetime] locale-gen:", e) }))
   }

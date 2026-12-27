@@ -73,6 +73,9 @@ test("el guion que genera un idioma deja su línea activa en tu locale.gen (sobr
     assert.ok(readFileSync(CATALOGO, "utf8").split("\n").map((l) => l.trim()).includes(`${elegido} UTF-8`),
       `locale-gen no conoce «${elegido} UTF-8». ${rompe}`)
     assert.ok(existsSync(join(dir, "generado")), "no llega a llamar a locale-gen")
+    // Las líneas del locale.gen de glibc acaban en espacios: hay que descomentar esa, no añadir otra.
+    const lineas = readFileSync(copia, "utf8").split("\n").filter((l) => l.replace(/^#/, "").trimEnd() === `${elegido} UTF-8`)
+    assert.equal(lineas.length, 1, `la línea de ${elegido} quedó repetida en locale.gen`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
