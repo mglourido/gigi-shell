@@ -183,6 +183,8 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   `atajos-reales` pulsa cada atajo en un Hyprland sin pantalla, con ventanas y el shell reales, dentro de una jaula
   (`_jaula_hyprland.py`): un atajo nuevo sin caso ni exclusión con motivo lo pone en rojo. `orion-real` maneja Orion y
   Temas en esa jaula pulsando sus botones (`_accesibilidad.py`) y falla si el shell registra un error.
+  `ajustes-real` hace lo mismo con Ajustes: todas las secciones, abrir y cerrar sin procesos colgados, lo que se guarda
+  y los JSON estropeados.
 - Los cambios de interfaz se verifican a mano: `ags/scripts/compilar-css.sh`, `ags quit` y después `ags run ~/.config/ags/app.ts` (`ags run` no recompila el CSS: sin el primer paso ves los estilos viejos).
 - `hyprctl reload` aplica la config de Hyprland sin reiniciar los `exec-once`;
   `hyprctl reload full-reset` los reinicia y vuelve a ejecutar `hypr/gigishell/autostart.lua`.
