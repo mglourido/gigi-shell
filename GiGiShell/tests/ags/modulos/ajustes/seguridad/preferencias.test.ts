@@ -2,6 +2,7 @@
 // apagarse (o se apaga sola) sin error.
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { createState, ficheros, GLib, simular } from "../../../servicios/energia/_falsos.ts"
 
 const RUTA = "/falso/config/gigishell/security.json"
@@ -63,4 +64,60 @@ test("con menos de 1,5 GB no se ofrece el antivirus; si no se sabe, sí", async 
   assert.equal((await cargar(undefined, "MemTotal:  1000000 kB\n")).ramSuficienteAntivirus, false)
   assert.equal((await cargar(undefined, "MemTotal:  8000000 kB\n")).ramSuficienteAntivirus, true)
   assert.equal((await cargar()).ramSuficienteAntivirus, true)
+})
+
+// [setter, argumentos, clave que cambia, lo demás que arrastra]
+const FILAS: [string, unknown[], Record<string, unknown>][] = [
+  ...EVENTOS.map((k): [string, unknown[], Record<string, unknown>] => ["setSecurityEnabled", [k, false], { [k]: false }]),
+  ["setDlPauseEnabled", ["dlPauseInPowerSave", false], { dlPauseInPowerSave: false }],
+  ["setDlPauseEnabled", ["dlPauseOnBattery", true], { dlPauseOnBattery: true }],
+  ["setDlPauseEnabled", ["dlPauseWhileGaming", false], { dlPauseWhileGaming: false }],
+  ["setClamavAutoUpdatePref", [false], { clamavAutoUpdate: false }],
+  ["setDlMaxScanGB", [1], { dlMaxScanGB: 1, dlMaxScanElegido: true }],
+  ["setDlRetryEnabled", [false], { dlRetryEnabled: false }],
+  ["setDlMaxRetries", [0], { dlMaxRetries: 0 }],
+  ["setDlNotifyUnscanned", [false], { dlNotifyUnscanned: false }],
+  ["setAvTandasZip", [false], { avTandasZip: false }],
+  ["setAvAhorroForzados", [false], { avAhorroForzados: false }],
+  ["setDlLinkDownloads", [false], { dlLinkDownloads: false }],
+]
+
+test("cada ajuste tiene su fila: un setter o una clave nuevos ponen esto en rojo", async () => {
+  const m = await cargar()
+  const setters = Object.keys(m).filter((n) => /^set[A-Z]/.test(n))
+  assert.deepEqual(setters.filter((n) => !FILAS.some(([s]) => s === n)), [], "setters sin probar")
+  const cubiertas = new Set(FILAS.flatMap(([, , cambios]) => Object.keys(cambios)))
+  assert.deepEqual(Object.keys(FABRICA).filter((k) => !cubiertas.has(k)), [], "claves sin setter probado")
+  assert.deepEqual(Object.keys(guardar(m)).sort(), Object.keys(FABRICA).sort())
+})
+
+test("cada setter guarda lo suyo, no toca nada más y se relee igual", async () => {
+  for (const [setter, args, cambios] of FILAS) {
+    const m = await cargar()
+    m[setter](...args)
+    const escrito = disco()
+    assert.deepEqual(escrito, { ...FABRICA, ...cambios }, `${setter}(${args})`)
+    assert.deepEqual(guardar(await cargar(escrito)), escrito, `releer ${setter}(${args})`)
+  }
+})
+
+test("cada clave con el tipo cambiado vale lo de fábrica, sin arrastrar a las demás", async () => {
+  for (const malo of [null, "no", [], {}, -1]) {
+    for (const k of Object.keys(FABRICA)) {
+      const m = await cargar({ ssh: false, [k]: malo })
+      assert.deepEqual(guardar(m), { ...FABRICA, ssh: k === "ssh" }, `${k}=${JSON.stringify(malo)}`)
+    }
+  }
+  for (const entero of ["null", "[]", "7", "\"x\"", ""]) assert.deepEqual(guardar(await cargar(entero)), FABRICA, entero)
+})
+
+// eventd ignora en silencio una clave que no conoce: el interruptor dejaría de apagar la vigilancia.
+test("eventd entiende las mismas claves que se guardan aquí", () => {
+  const rust = (f: string) => readFileSync(new URL(`../../../../../eventd/src/${f}`, import.meta.url), "utf8")
+  const claves = [...rust("sistema.rs").match(/pub const CLAVES[^=]*= &\[([^\]]*)\]/)![1].matchAll(/"(\w+)"/g)].map((x) => x[1])
+  assert.deepEqual(claves.sort(), [...EVENTOS].sort())
+  const descargas = rust("descargas.rs")
+  const lee = [...descargas.slice(descargas.indexOf("fn ajustes_de")).split("\n}")[0].matchAll(/"([a-z]+[A-Z]\w*)"/g)].map((x) => x[1])
+  assert.ok(lee.length > 8, "cambió la forma de leer los ajustes en eventd")
+  assert.deepEqual(lee.filter((k) => !(k in FABRICA)), [])
 })

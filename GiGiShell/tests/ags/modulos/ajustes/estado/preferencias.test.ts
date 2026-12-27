@@ -282,3 +282,122 @@ test("la espera de arranque admite número o automático sin bloquear el guardad
     assert.equal(disco().esperaArranqueFondo, despues)
   }
 })
+
+// ── Cada ajuste, por su propio setter ────────────────────────────────────────
+// [setter, argumentos, clave que cambia, valor que queda]. Las filas que quitan algo de una lista
+// parten de la de fábrica o añaden antes (`previos`).
+type Fila = [string, unknown[], string, unknown, [string, ...unknown[]][]?]
+const booleanos: [string, string][] = [
+  ["setWsPreviewEnabled", "workspacePreview"], ["setSpotifyBarEnabled", "spotifyBar"],
+  ["setPortadaSpotifyEnabled", "portadaSpotify"], ["setAuraCaratulaSpotify", "auraCaratulaSpotify"],
+  ["setBatteryBarEnabled", "batteryBar"], ["setNetworkBarEnabled", "networkBar"],
+  ["setMicIndicatorEnabled", "micIndicator"], ["setScreencastIndicatorEnabled", "screencastIndicator"],
+  ["setVolumeOsdEnabled", "volumeOsd"], ["setMicOsdEnabled", "micOsd"], ["setBrightnessOsdEnabled", "brightnessOsd"],
+  ["setStartupVolumeMuted", "startupVolumeMuted"], ["setStartupMicMuted", "startupMicMuted"],
+  ["setStartupBluetoothOff", "startupBluetoothOff"], ["setTrayBarEnabled", "trayBar"],
+  ["setNotificationBarEnabled", "notificationBar"], ["setWorkspacesBarEnabled", "workspacesBar"],
+  ["setTitulosAppsWorkspaceActivos", "titulosAppsWorkspace"], ["setLagartoBarraEnabled", "lagartoBarra"],
+  ["setBarAutoHideEnabled", "barAutoHide"], ["setBarraAvisoBateria", "barraAvisoBateria"],
+  ["setBarraAvisoBateriaUsaUmbralAhorro", "barraAvisoBateriaUsaUmbralAhorro"],
+  ["setAcentoAdaptativoEnabled", "acentoAdaptativo"], ["setAcentoVideos", "acentoVideos"],
+  ["setBatteryMonitorEnabled", "batteryMonitor"], ["setTempMonitorEnabled", "tempMonitor"],
+  ["setRamMonitorEnabled", "ramMonitor"], ["setClipboardHistoryEnabled", "clipboardHistory"],
+  ["setLimpiezaPortapapelesAlIniciar", "limpiezaPortapapelesAlIniciar"], ["setAnclarVentanasRofi", "anclarVentanasRofi"],
+  ["setTraerVentanaUnica", "traerVentanaUnica"], ["setEscanerAppsInicio", "escanerAppsInicio"],
+  ["setAbsorberSuperSinAtajo", "absorberSuperSinAtajo"], ["setSeguirVentanaAlMover", "seguirVentanaAlMover"],
+  ["setSegundaVentanaAlLado", "segundaVentanaAlLado"], ["setOrionEnabled", "orion"],
+  ["setOrionAppsDefault", "orionAppsDefault"], ["setOrionRecordarUltimaSeccion", "orionRecordarUltimaSeccion"],
+  ["setUpdatesMonitorEnabled", "updatesMonitor"], ["setUpdatesPeriodicEnabled", "updatesPeriodic"],
+  ["setRelojBarraSegundos", "relojBarraSegundos"], ["setRelojQsSegundos", "relojQsSegundos"],
+  ["setBotonCuentaAtras", "botonCuentaAtras"], ["setTapaIgnorarConPantallaExterna", "tapaIgnorarConPantallaExterna"],
+  ["setApagadoPreventivo", "apagadoPreventivo"], ["setMedirEsperaArranque", "medirEsperaArranque"],
+  ["setGamingFreezeEnabled", "gamingFreeze"], ["setEscanerJuegos", "escanerJuegos"],
+  ["setPausaLuzNocturnaJuegos", "pausaLuzNocturnaJuegos"],
+]
+const FABRICADO = FABRICA as Record<string, any>
+const silencio = (condicion: string, cambios: object) =>
+  ({ ...FABRICA.silencioAuto, [condicion]: { ...(FABRICA.silencioAuto as any)[condicion], ...cambios } })
+const comando = { ext: "py", comando: "python3", terminal: true }
+const FILAS: Fila[] = [
+  ...booleanos.map(([s, k]): Fila => [s, [!FABRICADO[k]], k, !FABRICADO[k]]),
+  ["setColorBarrasSpotify", ["rgb"], "colorBarrasSpotify", "rgb"],
+  ["alternarAppMicrofonoIgnorada", ["Captura_X"], "microfonoAppsIgnoradas", ["Captura_X"]],
+  ["alternarDispositivoAudioOculto", ["mic:X"], "audioDispositivosOcultos", ["mic:X"]],
+  ["setWorkspaceAppLimit", [1], "workspaceAppLimit", 1],
+  ["setWorkspaceVisibleLimit", [1], "workspaceVisibleLimit", 1],
+  ["setBarraAvisoBateriaPct", [1], "barraAvisoBateriaPct", 1],
+  ["setFpsAnimaciones", [240], "fpsAnimaciones", 240],
+  ["setFpsAnimacionesJuego", [144], "fpsAnimacionesJuego", 144],
+  ["setFondoShell", ["gris"], "fondoShell", "gris"],
+  ["setOpacidadVentanasInactivas", ["desactivado"], "opacidadVentanasInactivas", "desactivado"],
+  ["addOrionNotisApp", [" Chat "], "orionNotisApps", ["whatsapp", "discord", "chat"]],
+  ["removeOrionNotisApp", ["whatsapp"], "orionNotisApps", ["discord"]],
+  ["addOrionRutaEjecutables", ["~/juegos"], "orionRutasEjecutables", ["~/juegos"]],
+  ["removeOrionRutaEjecutables", ["~/juegos"], "orionRutasEjecutables", [], [["addOrionRutaEjecutables", "~/juegos"]]],
+  ["setOrionComandoArchivo", ["py", "python3", true], "orionComandosArchivo", [comando]],
+  ["removeOrionComandoArchivo", ["py"], "orionComandosArchivo", [], [["setOrionComandoArchivo", "py", "python3", true]]],
+  ["setUpdatesIntervalHours", [1], "updatesIntervalHours", 1],
+  ["addUpdatesWatch", [" linux "], "updatesWatchList", ["linux"]],
+  ["removeUpdatesWatch", ["linux"], "updatesWatchList", [], [["addUpdatesWatch", "linux"]]],
+  ["setTimeFormat", ["12h"], "timeFormat", "12h"],
+  ["setModoDaltonismo", ["deuteranopia"], "modoDaltonismo", "deuteranopia"],
+  ["setBotonApagado", ["hibernar"], "botonApagado", "hibernar"],
+  ["setAccionTapa", ["hibernar"], "accionTapa", "hibernar"],
+  ["setApagadoPreventivoAccion", ["hibernar"], "apagadoPreventivoAccion", "hibernar"],
+  ["setTransicionFondo", ["awww"], "transicionFondo", "awww"],
+  ["setEsperaArranqueFondo", [10], "esperaArranqueFondo", 10],
+  ["setApagadoPreventivoPct", [20], "apagadoPreventivoPct", 20],
+  ["setAccionEnergiaOculta", ["hibernate", true], "accionesEnergiaOcultas", ["hibernate"]],
+  ["setModoSilencio", ["juego", "nada"], "silencioAuto", silencio("juego", { modo: "nada" })],
+  ["addAppSilencio", ["apps", " Chat "], "silencioAuto", silencio("apps", { apps: ["chat"] })],
+  ["removeAppSilencio", ["apps", "chat"], "silencioAuto", silencio("apps", { apps: [] }), [["addAppSilencio", "apps", "chat"]]],
+  ["addPopupConversacion", ["Chat"], "popupsConversacion", ["discord", "zapzap", "chat"]],
+  ["removePopupConversacion", ["discord"], "popupsConversacion", ["zapzap"]],
+  ["addAutoDndApp", ["Visor"], "autoDndFullscreenApps", ["visor"]],
+  ["removeAutoDndApp", ["visor"], "autoDndFullscreenApps", [], [["addAutoDndApp", "visor"]]],
+  ["addPausaLuzNocturnaApp", ["Editor"], "pausaLuzNocturnaApps", ["editor"]],
+  ["removePausaLuzNocturnaApp", ["editor"], "pausaLuzNocturnaApps", [], [["addPausaLuzNocturnaApp", "editor"]]],
+  ["setPopupDuracionNormalMs", [1000], "popupDuracionNormalMs", 1000],
+  ["setPopupDuracionSistemaMs", [60000], "popupDuracionSistemaMs", 60000],
+  ["setPopupDuracionAccionesMs", [60001], "popupDuracionAccionesMs", 60000],
+]
+
+test("cada ajuste tiene su fila: un setter o una clave nuevos ponen esto en rojo", async () => {
+  const m = await cargar()
+  const setters = Object.keys(m).filter((n) => /^(set|add|remove|alternar)[A-Z]/.test(n))
+  assert.deepEqual(setters.filter((n) => !FILAS.some(([s]) => s === n)), [], "setters sin probar")
+  assert.deepEqual(Object.keys(FABRICA).filter((k) => !FILAS.some((f) => f[2] === k)), [], "claves sin setter probado")
+  assert.deepEqual(Object.keys(guardar(m)).sort(), Object.keys(FABRICA).sort())
+})
+
+for (const [setter, args, clave, queda, previos = []] of FILAS) {
+  test(`${setter}: guarda ${clave}, no toca nada más y se relee igual`, async () => {
+    const m = await cargar()
+    for (const [s, ...a] of previos) m[s](...a)
+    m[setter](...args)
+    const escrito = disco()
+    assert.deepEqual(escrito, { ...FABRICA, [clave]: queda })
+    // Guardar otra vez desde cero escribe lo que hay en memoria: lo que load() no lea se perdería.
+    assert.deepEqual(guardar(await cargar(escrito)), escrito)
+  })
+}
+
+test("límites de cada número: se acota y lo que no es un número se ignora", async () => {
+  const casos: [string, string, [number, unknown][]][] = [
+    ["setWorkspaceAppLimit", "workspaceAppLimit", [[0, 1], [9, 8], [2.5, 3], [-1e9, 1], [NaN, 4], [Infinity, 4]]],
+    ["setWorkspaceVisibleLimit", "workspaceVisibleLimit", [[0, 1], [10, 9], [NaN, 9], [-Infinity, 9]]],
+    ["setBarraAvisoBateriaPct", "barraAvisoBateriaPct", [[0, 1], [101, 100], [33.4, 33], [NaN, 20]]],
+    ["setApagadoPreventivoPct", "apagadoPreventivoPct", [[0, 3], [2, 3], [21, 20], [NaN, 3]]],
+    ["setUpdatesIntervalHours", "updatesIntervalHours", [[0, 3], [0.9, 3], [-5, 3], [1.9, 1], [NaN, 3], [Infinity, 3]]],
+    ["setPopupDuracionNormalMs", "popupDuracionNormalMs", [[0, 1000], [-1, 1000], [999.6, 1000], [1e9, 60000], [NaN, 5500]]],
+    ["setEsperaArranqueFondo", "esperaArranqueFondo", [[-1, 0], [10.04, 10], [99, 10], [NaN, null], [Infinity, null]]],
+    ["setFpsAnimaciones", "fpsAnimaciones", [[0, 120], [59, 120], [-30, 120], [NaN, 120]]],
+  ]
+  for (const [setter, clave, valores] of casos) {
+    for (const [entra, queda] of valores) {
+      const m = await cargar()
+      m[setter](entra)
+      assert.equal(guardar(m)[clave], queda, `${setter}(${entra})`)
+    }
+  }
+})
