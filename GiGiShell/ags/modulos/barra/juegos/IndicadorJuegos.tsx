@@ -1,5 +1,6 @@
 import AstalHyprland from "gi://AstalHyprland"
 import Gio from "gi://Gio"
+import GLib from "gi://GLib"
 import { For, onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
@@ -108,7 +109,12 @@ export default function IndicadorJuegos({ visibilidad }: { visibilidad: ControlV
         popoverActivo = null
         controlMenu.cerrar()
       }
-      try { popover.unparent() } catch (_) {}
+      // En el siguiente ciclo: GTK activa la acción elegida DESPUÉS de `closed`, y sin padre
+      // el menú ya no encuentra su grupo de acciones (se cerraba sin hacer nada).
+      GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        try { popover.unparent() } catch (_) {}
+        return GLib.SOURCE_REMOVE
+      })
     }
 
     // Menú GTK nativo, como el menuModel de las apps en segundo plano. Así las
@@ -164,6 +170,8 @@ export default function IndicadorJuegos({ visibilidad }: { visibilidad: ControlV
       if (popover) {
         try { popover.popdown() } catch (_) {}
         finalizarPopover(popover)
+        // Al desmontar no queda acción que esperar, y el botón se destruye ya.
+        try { popover.unparent() } catch (_) {}
       }
       controlMenu.cerrar()
       boton = null

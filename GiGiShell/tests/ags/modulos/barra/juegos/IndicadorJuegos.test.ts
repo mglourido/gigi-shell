@@ -2,16 +2,24 @@
 // pantalla completa y cerrar.
 import assert from "node:assert/strict"
 import test from "node:test"
-import { creados, createState, emitir, porClase, pulsar, textos, widget } from "../../../_gtk.ts"
+import { arbol, creados, createState, emitir, porClase, pulsar, textos, universal, widget } from "../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../_tsx.ts"
-import { ejecutados, turno } from "../../../servicios/energia/_falsos.ts"
+import { ejecutados, turno, vencer } from "../../../servicios/energia/_falsos.ts"
 
 const [clientes, ponerClientes] = createState([] as any[])
+
+const menus: any[] = []
+const Gtk = new Proxy(universal("Gtk"), {
+  get: (o, p) => p !== "PopoverMenu" ? o[p] : {
+    new_from_model: () => { menus.push(widget("Gtk.PopoverMenu")); return menus.at(-1) },
+  },
+})
 
 let m: any
 if (!sinAgs) {
   m = await cargarTsx("ags/modulos/barra/juegos/IndicadorJuegos.tsx", {
     dobles: {
+      "ags/gtk4": { Gtk, Gdk: universal("Gdk"), Astal: universal("Astal") },
       "gi://AstalHyprland": { default: { get_default: () => ({ get_clients: () => clientes() }) } },
       "ags/servicios/juegos/registro": { clientesJuego: clientes, iniciarRegistroJuegos: () => {} },
       "ags/servicios/juegos/iconos": {
@@ -64,6 +72,18 @@ test("el menú enfoca sin más o cierra, y la dirección sin 0x se completa", { 
   ejecutados.length = 0
   emitir(accion("close"), "activate")
   assert.deepEqual(ejecutados, [orden("hl.dsp.window.close({window='address:0xabc'})")])
+})
+
+test("al cerrarse el menú no se desparenta antes de que llegue la acción elegida", { skip: sinAgs }, () => {
+  const { boton } = indicador(0)
+  arbol(boton).find((w) => w.tipo === "Gtk.GestureClick")!.props.onPressed()
+  const menu = menus.at(-1)
+  const desparentado = () => menu.llamadas.some(([orden]: [string]) => orden === "unparent")
+  emitir(menu, "closed")
+  // GTK activa la acción DESPUÉS de `closed`: sin padre ya no encuentra su grupo y no hace nada.
+  assert.equal(desparentado(), false)
+  vencer()
+  assert.equal(desparentado(), true)
 })
 
 test("sin juegos el indicador se esconde", { skip: sinAgs }, () => {
