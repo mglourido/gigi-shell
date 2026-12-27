@@ -26,10 +26,10 @@ funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_
     tiene_bateria detectar_perfil_gpu caches_paquetes anotar_caches limpiar_temporales \
     instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
-    configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve
+    configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve generar_locale
 sed -i -e "s|/sys/class/power_supply|$T/energia|g" -e "s|/sys/bus/pci/devices|$T/pci|g" \
     -e "s|/var/lib/pacman/db.lck|$T/db.lck|g" -e "s|/proc/\[0-9\]\*/comm|$T/proc/[0-9]*/comm|" \
-    -e "s|/proc/}|$T/proc/}|" -e "s|/etc/shells|$T/shells|g" "$FUNCIONES"
+    -e "s|/proc/}|$T/proc/}|" -e "s|/etc/shells|$T/shells|g" -e "s|/etc/locale.gen|$T/locale.gen|g" "$FUNCIONES"
 # guion CUERPO → lo ejecuta con las funciones cargadas y las mismas opciones que el instalador.
 guion() {
     limpiar_registro
@@ -74,6 +74,30 @@ falso visudo 'exit 0'
 guion "instalar_sudoers '$T/plantilla' /destino aviso"
 contiene "válida: con modo 440" '^install -Dm440 .* /destino$' "$(registro)"
 contiene "con el usuario real" "^$(id -un) ALL" "$(registro)"
+
+# ── Idioma de las fechas (el LC_TIME de env.lua) ──
+utilidades tee grep sed
+contiene "install.sh genera el idioma que fija env.lua" "^ *generar_locale $(sed -n 's/^hl\.env("LC_TIME", "\(.*\)")$/\1/p' "$RAIZ/hypr/gigishell/env.lua")$" "$(< "$RAIZ/install.sh")"
+falso sudo '"$@"'
+falso locale-gen "echo locale-gen >> '$REG'"
+falso locale 'echo C'
+activas() { grep -c '^es_ES\.UTF-8 UTF-8 *$' "$T/locale.gen"; }
+idioma() { printf '%s\n' "$@" > "$T/locale.gen"; guion 'generar_locale es_ES.UTF-8'; }
+idioma '#es_ES.UTF-8 UTF-8  ' '#es_ES ISO-8859-1  '
+igual "descomenta su línea, con los espacios de glibc, sin duplicarla" "1 2" "$(activas) $(grep -c . "$T/locale.gen")"
+igual "y lo genera" locale-gen "$(registro)"
+idioma '# otra cosa'
+igual "sin línea, la añade" "1" "$(activas)"
+idioma 'es_ES.UTF-8 UTF-8  '
+igual "activa pero sin generar: la genera sin repetirla" "1 locale-gen" "$(activas) $(registro)"
+falso locale 'printf "C\nes_ES.utf8\n"'
+idioma '#es_ES.UTF-8 UTF-8  '
+igual "ya generado: no toca nada ni pide permisos" "0 " "$(activas) $(registro)"
+falso locale 'echo C'
+falso locale-gen 'exit 1'
+printf '#es_ES.UTF-8 UTF-8\n' > "$T/locale.gen"
+guion 'generar_locale es_ES.UTF-8; echo "sigue ${#DEGRADED[@]}"'
+contiene "si falla, avisa y la instalación sigue" '^sigue 1$' "$SALIDA"
 
 # ── Paquetes ──
 ayudante() {   # código de -Syu; el paquete `malo` falla siempre

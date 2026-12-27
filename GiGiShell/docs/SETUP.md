@@ -21,6 +21,7 @@ El instalador:
 - genera los ficheros locales de bash, zsh y fish (`bin/shell-local.sh`; su
   cabecera explica el reparto entre compartido y local), elige los perfiles de Kitty y Firefox y detecta el perfil de GPU;
 - compila el CSS de AGS, prepara el tema de puntero, configura Dolphin y VS Code;
+- genera `es_ES.UTF-8` si falta (con `sudo`): es el `LC_TIME` de las fechas que fija `hypr/gigishell/env.lua`;
 - copia a `/etc` y `/usr/local/bin` (con `sudo`) los ficheros de `system/`, activa SDDM y descarga
   las firmas de ClamAV;
 - valida el resultado con `bin/preflight.sh` y resume al final lo que no pudo hacer.

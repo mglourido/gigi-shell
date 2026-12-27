@@ -773,6 +773,21 @@ venv_sirve() {   # carpeta
   [[ -d "$1/lib/${interprete##*/}/site-packages" ]]
 }
 
+# El idioma que hypr/gigishell/env.lua fija para las fechas (LC_TIME): sin generarlo, las apps caen
+# al formato C sin avisar. Las líneas de locale.gen de glibc acaban en espacios.
+generar_locale() {   # idioma, p. ej. es_ES.UTF-8
+  local linea="$1 UTF-8"
+  locale -a 2>/dev/null | grep -ix "${1%.UTF-8}.utf8" >/dev/null && return 0
+  [[ -f /etc/locale.gen ]] || { warn "No existe /etc/locale.gen; genera $1 a mano."; return 0; }
+  info "Generando el idioma $1 ..."
+  if grep -qE "^#$linea *\$" /etc/locale.gen; then
+    sudo sed -i -E "s|^#($linea) *\$|\1|" /etc/locale.gen
+  elif ! grep -qE "^$linea *\$" /etc/locale.gen; then
+    printf '%s\n' "$linea" | sudo tee -a /etc/locale.gen >/dev/null
+  fi && sudo locale-gen \
+    || warn "No pude generar $1 (las fechas saldrán en formato C): descoméntalo en /etc/locale.gen y ejecuta sudo locale-gen."
+}
+
 # La base de pacman puede estar bloqueada por una actualización en otra terminal o por el
 # monitor de actualizaciones del propio escritorio. Sin esto el fallo salía como un error
 # de pacman a media instalación; comprobarlo antes permite decir qué pasa y no empezar.
@@ -1431,6 +1446,7 @@ configure_default_shell() {
     # precalentado y el primer `sudo install` abriría un prompt de contraseña en mitad del
     # paso. Es idempotente: si ya hay credencial válida, no hace nada.
     sudo_prime
+    generar_locale es_ES.UTF-8
     if sudo install -Dm644 "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" \
          /etc/udev/rules.d/99-gigishell-usb-writeback.rules; then
       sudo udevadm control --reload-rules \
