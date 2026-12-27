@@ -1,5 +1,5 @@
 import app from "ags/gtk4/app"
-import { Gtk } from "ags/gtk4"
+import { Gdk, Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import Barra from "./modulos/barra/Barra"
 import Lagarto from "./modulos/mascotas/Lagarto"
@@ -45,6 +45,7 @@ import { initPresetsDispositivos } from "./servicios/multimedia/presetsDispositi
 import { initTecladoVirtual } from "./servicios/dispositivos/tecladoVirtual"
 import { initGuardian } from "./servicios/seguridad/guardian"
 import { showBrightnessOSD } from "./estado/shell"
+import { seguirMonitores } from "./servicios/pantalla/porMonitor"
 import { atenderRequest } from "./puentes"
 import { iniciarMedicionArranque } from "./modulos/medicion-arranque/MedicionArranque"
 
@@ -76,16 +77,43 @@ app.start({
     // Medición de la espera del fondo al arrancar (Ajustes > Wallpapers): solo construye algo si
     // está pendiente, y va antes que la barra porque mide cuándo el usuario ve la pantalla.
     try { iniciarMedicionArranque() } catch (e) { console.error("[app] iniciarMedicionArranque failed:", e) }
-    app.get_monitors().flatMap(Barra)
-    // Mascota puramente cosmética: se monta siempre (ventana barata, oculta por
-    // `visible`) para que el toggle de Ajustes se aplique en caliente, igual
-    // que spotifyBarEnabled. El try/catch la aísla de las demás ventanas por
-    // si el sprite no carga en una máquina nueva.
-    try { app.get_monitors().map(Lagarto) } catch (e) { console.error("[app] Lagarto failed:", e) }
-    app.get_monitors().map(MenuEnergia)
-    try { app.get_monitors().map(VistaEscritorios) } catch (e) { console.error("[app] VistaEscritorios failed:", e) }
-    try { app.get_monitors().map(CuentaAtras) } catch (e) { console.error("[app] CuentaAtras failed:", e) }
-    app.get_monitors().map(OSD)
+    // Todo lo que hay una vez por pantalla: se monta en las que hay ahora y en las que se
+    // conecten después, y se desmonta con ellas.
+    const conOrion = orionEnabled.get()
+    const montarEnMonitor = (monitor: Gdk.Monitor) => {
+      const montar = (nombre: string, ventana: (m: Gdk.Monitor) => unknown) => {
+        try { ventana(monitor) } catch (e) { console.error(`[app] ${nombre} failed:`, e) }
+      }
+      montar("Barra", Barra)
+      // Mascota puramente cosmética: se monta siempre (ventana barata, oculta por
+      // `visible`) para que el toggle de Ajustes se aplique en caliente, igual
+      // que spotifyBarEnabled. El try/catch la aísla de las demás ventanas por
+      // si el sprite no carga en una máquina nueva.
+      montar("Lagarto", Lagarto)
+      montar("MenuEnergia", MenuEnergia)
+      montar("VistaEscritorios", VistaEscritorios)
+      montar("CuentaAtras", CuentaAtras)
+      montar("OSD", OSD)
+      montar("QuickSettings", QuickSettings)
+      montar("NotificationPopup", NotificationPopup)
+      montar("NotificationPanel", NotificationPanel)
+      // La construcción debe ocurrir dentro de un ámbito reactivo. Si está desactivado no
+      // se crea la ventana, por lo que tampoco puede arrancar el polling ni ningún proceso
+      // auxiliar de Orion.
+      if (conOrion) montar("Orion", Orion)
+      montar("PanelCalendario", PanelCalendario)
+      montar("SettingsPanel", SettingsPanel)
+    }
+    const salidas = { monitores: () => app.get_monitors(), ventanas: () => app.get_windows() }
+    const alDia = [
+      seguirMonitores(salidas, montarEnMonitor),
+      // Protección de archivos: solo en el monitor principal (una pregunta por
+      // pantalla sería contestable dos veces). Oculta mientras no haya tarjetas.
+      seguirMonitores({ ...salidas, monitores: () => app.get_monitors().slice(0, 1) }, VentanaGuardian),
+    ]
+    Gdk.Display.get_default()?.get_monitors().connect("items-changed", () => {
+      for (const sincronizar of alDia) sincronizar()
+    })
     // Resumen inicial simultáneo: cada tarjeta aplica su propia condición (el
     // volumen se omite si arranca silenciado o a cero, y el brillo si ya está al
     // máximo), pero las que procedan aparecen juntas.
@@ -93,23 +121,6 @@ app.start({
       showOSD(true)
       showBrightnessOSD(true)
     }, 1200)
-    app.get_monitors().map(QuickSettings)
-    app.get_monitors().map(NotificationPopup)
-    app.get_monitors().map(NotificationPanel)
-    // La construcción debe ocurrir dentro del contexto reactivo de main(). Si
-    // está desactivado no se crea la ventana, por lo que tampoco puede arrancar
-    // el polling ni ningún proceso auxiliar de Orion.
-    if (orionEnabled.get()) {
-      app.get_monitors().map(Orion)
-    }
-    try { app.get_monitors().map(PanelCalendario) } catch(e) { console.error("[app] PanelCalendario failed:", e) }
-    app.get_monitors().map(SettingsPanel)
-    // Protección de archivos: solo en el monitor principal (una pregunta por
-    // pantalla sería contestable dos veces). Oculta mientras no haya tarjetas.
-    try {
-      const [principal] = app.get_monitors()
-      if (principal) VentanaGuardian(principal)
-    } catch (e) { console.error("[app] VentanaGuardian failed:", e) }
     // Las dos ventanas de ajustes tapan la pantalla entera y no viven en ningún
     // escritorio: se cierran al cambiar de workspace. Va a t=0 (una conexión de
     // señal, coste nulo) para que no queden abiertas si el cambio ocurre pronto.

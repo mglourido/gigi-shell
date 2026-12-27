@@ -7,6 +7,7 @@ import { createState, GLib, relojes, simular, vencer } from "../../../servicios/
 interface Tarjeta { id: number; summary: string; contador: number; cursor: (dentro: boolean) => void }
 let enPantalla: any[] = []
 const contenedor = {
+  get_first_child: () => enPantalla[0] ?? null,
   append: (w: any) => { enPantalla.push(w) },
   remove: (w: any) => { enPantalla = enPantalla.filter((x) => x !== w) },
   insert_child_after: (w: any, anterior: any) => { enPantalla.splice(anterior ? enPantalla.indexOf(anterior) + 1 : 0, 0, w) },
@@ -148,4 +149,14 @@ test("sustituir una tarjeta no deja que la de la cola se cuele en su hueco", () 
   pila.agregarPopup(aviso(111, "editada"))
   assert.deepEqual(visto(), ["110:n110", "111:editada", "112:n112"])
   agotar()
+})
+
+test("al cambiar de monitor las tarjetas a la vista pasan a la pila nueva", () => {
+  let nuevas: any[] = []
+  const otra = { ...contenedor, append: (w: any) => { nuevas.push(w) } }
+  pila.agregarPopup(aviso(90))
+  pila.agregarPopup(aviso(91))
+  pila.configurarPilaPopups(otra as any, { get_geometry: () => ({ height: 1000 }) } as any, 16)
+  assert.deepEqual(enPantalla, [], "no se queda nada en la pila del monitor quitado")
+  assert.deepEqual(nuevas.map((t) => t.id), [90, 91], "en el mismo orden")
 })

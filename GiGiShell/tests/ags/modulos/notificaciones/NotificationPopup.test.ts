@@ -2,7 +2,7 @@
 // lo acumulado al despertar y el hueco que se deja bajo los paneles abiertos.
 import assert from "node:assert/strict"
 import test, { mock } from "node:test"
-import { createState, prop } from "../../_gtk.ts"
+import { createState, limpiezas, prop } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { avanzar, ponerReloj } from "../ajustes-rapidos/_reloj.ts"
 
@@ -28,10 +28,12 @@ const daemon = {
 }
 const nombreNuestro: string[] = []
 
+const salidas: unknown[] = []
+let modulo: any
 let ventana: any
 if (!sinAgs) {
   ponerReloj()
-  const modulo = await cargarTsx("ags/modulos/notificaciones/NotificationPopup.tsx", {
+  modulo = await cargarTsx("ags/modulos/notificaciones/NotificationPopup.tsx", {
     dobles: {
       "ags/gtk4/app": { default: { get_window: (n: string) => ventanas[n] } },
       "gi://AstalNotifd": { default: { get_default: () => daemon } },
@@ -55,7 +57,7 @@ if (!sinAgs) {
         reiniciarPilaPorRafaga: () => { pila.reinicios++ },
         descartarTodosLosPopups: () => { pila.descartes++ },
         actualizarMargenPila: (m: number) => { pila.margen = m },
-        configurarPilaPopups: () => {}, hayPopups,
+        configurarPilaPopups: (c: unknown, m: unknown) => { salidas.push(m) }, hayPopups,
         ANCHO_VENTANA_POPUP: 360, ESPACIADO_VENTANA_POPUP: 8,
       },
     },
@@ -174,4 +176,15 @@ test("abrir el panel de notificaciones descarta los popups", { skip: sinAgs }, (
   assert.equal(pila.descartes, 1)
   ponerPanelNotificaciones(false)
   assert.equal(pila.descartes, 1)
+})
+
+test("al quitarse el monitor de los popups vuelven al que queda", { skip: sinAgs }, () => {
+  limpiezas.length = 0
+  salidas.length = 0
+  const segundo = { id: 2 }
+  modulo.default(segundo)
+  assert.deepEqual(salidas, [segundo])
+  limpiezas.pop()!()
+  assert.equal(salidas.length, 2, "se reconfigura la pila en la salida que queda")
+  assert.notEqual(salidas[1], segundo)
 })

@@ -26,7 +26,9 @@ Pure logic (no GTK imports) is tested from `~/GiGiShell/tests/ags/`, which mirro
 
 ## Architecture
 
-`app.ts` is the entry point. Inside `app.start({ css, main })`, every top-level window is instantiated **once per monitor** via `app.get_monitors().map(Component)` (`Barra` uses `.flatMap`). Adding a new top-level window means importing it in `app.ts` and adding a `.map(...)` line. `PanelCalendario` is wrapped in try/catch as the pattern for windows that may fail to construct.
+`app.ts` is the entry point. Inside `app.start({ css, main })`, every top-level window is instantiated **once per monitor** by `montarEnMonitor`: adding one means importing it in `app.ts` and adding a `montar("Nombre", Componente)` line there, which also isolates its failures from the rest.
+
+**Los monitores se conectan y desconectan con el shell en marcha** (`servicios/pantalla/porMonitor.ts`): cada uno se monta en su ámbito y al irse se desechan sus `onCleanup` y sus ventanas. Con las ventanas creadas solo al arrancar, el monitor nuevo se quedaba sin barra, y al desconectar uno gtk4-layer-shell pasaba sus ventanas al que quedaba: dos barras apiladas y el doble de hueco reservado. Tres consecuencias para una ventana nueva: (1) todo lo que se suscriba a un estado de módulo se da de baja en `onCleanup`, o se acumula con cada reconexión; (2) nada de «la única instancia» en variables de módulo sin contemplar que su monitor se vaya (ver las `salidas` de `NotificationPopup.tsx`); (3) GDK anuncia el monitor antes de conocer su conector y medidas, así que no se monta hasta `notify::geometry`. **Sin arreglar:** varias ventanas no dan de baja todas sus suscripciones y la memoria crece unos 3 MB por conexión (la barra sola no crece).
 
 **Los `init*` de fondo van en un `setTimeout(…, 4000)`, no sueltos en `main()`.** Ninguno se ve
 (son vigilantes y un barrido de limpieza) y corriendo a pelo competían con la construcción de las

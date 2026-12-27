@@ -281,6 +281,14 @@ export function configurarPilaPopups(
   nuevoMonitor: Gdk.Monitor,
   nuevoMargenSuperior: number,
 ): void {
+  // Las tarjetas a la vista se van con la pila: su monitor puede ser el que se acaba de quitar.
+  if (contenedor && contenedor !== nuevoContenedor) {
+    let tarjeta: Gtk.Widget | null
+    while ((tarjeta = contenedor.get_first_child())) {
+      contenedor.remove(tarjeta)
+      nuevoContenedor.append(tarjeta)
+    }
+  }
   contenedor = nuevoContenedor
   monitor = nuevoMonitor
   margenSuperior = nuevoMargenSuperior

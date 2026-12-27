@@ -4,7 +4,7 @@
  * la lógica pura y la pila imperativa viven en módulos independientes.
  */
 
-import { createComputed, createState } from "ags"
+import { createComputed, createState, onCleanup } from "ags"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import app from "ags/gtk4/app"
 import GLib from "gi://GLib"
@@ -58,6 +58,8 @@ const desplazamientoPanel = (): number =>
 const panelesQueDesplazanPopup = [notifPanelVisible, quickSettingsVisible]
 let visibilidadPopup: EstadoVisibilidadBarra | null = null
 let bajaVisibilidadPopup: (() => void) | null = null
+// Una por monitor. Los popups salen en la última conectada y, si se va, en la que quede.
+const salidas: { monitor: Gdk.Monitor; contenedor: Gtk.Box }[] = []
 
 const hayPanelQueDesplazaPopup = (): boolean =>
   panelesQueDesplazanPopup.some((estado) => estado.get())
@@ -173,15 +175,21 @@ function gestionarPopupEntrante(notificacion: StoredNotification): void {
   programarResumenRafaga()
 }
 
+function usarUltimaSalida(): void {
+  bajaVisibilidadPopup?.()
+  bajaVisibilidadPopup = null
+  const salida = salidas.at(-1)
+  visibilidadPopup = salida ? obtenerControlVisibilidadBarra(salida.monitor) : null
+  if (!salida) return
+  bajaVisibilidadPopup = visibilidadPopup!.visible.subscribe(programarActualizacionMargen)
+  const margen = calcularMargen()
+  setMargenPopup(margen)
+  configurarPilaPopups(salida.contenedor, salida.monitor, margen)
+}
+
 export default function NotificationPopup(monitor: Gdk.Monitor) {
   const { TOP, RIGHT } = Astal.WindowAnchor
   const daemonNotificaciones = AstalNotifd.get_default()
-
-  bajaVisibilidadPopup?.()
-  visibilidadPopup = obtenerControlVisibilidadBarra(monitor)
-  bajaVisibilidadPopup = visibilidadPopup.visible.subscribe(programarActualizacionMargen)
-  const margenInicial = calcularMargen()
-  setMargenPopup(margenInicial)
 
   if (!senalNotificacionConectada) {
     senalNotificacionConectada = true
@@ -218,7 +226,13 @@ export default function NotificationPopup(monitor: Gdk.Monitor) {
     />
   ) as Gtk.Box
 
-  configurarPilaPopups(contenedor, monitor, margenInicial)
+  const salida = { monitor, contenedor }
+  salidas.push(salida)
+  usarUltimaSalida()
+  onCleanup(() => {
+    salidas.splice(salidas.indexOf(salida), 1)
+    usarUltimaSalida()
+  })
 
   const ventana = (
     <window
