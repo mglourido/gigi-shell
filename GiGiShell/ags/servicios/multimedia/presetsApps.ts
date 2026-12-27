@@ -61,7 +61,7 @@ const RUTA_PRESETS = `${GLib.get_user_config_dir()}/gigishell/audioPresets.json`
 function cargarPresets(): Record<string, number> {
   try {
     const [ok, contenido] = GLib.file_get_contents(RUTA_PRESETS)
-    if (ok) return JSON.parse(new TextDecoder().decode(contenido))
+    if (ok) return JSON.parse(new TextDecoder().decode(contenido)) ?? {}
   } catch (e) { }
   return {}
 }

@@ -20,7 +20,7 @@ interface CleanupState { btime: number | null }
 function readState(): CleanupState {
   try {
     const [ok, content] = GLib.file_get_contents(MARKER_PATH)
-    if (ok) return JSON.parse(new TextDecoder().decode(content))
+    if (ok) return JSON.parse(new TextDecoder().decode(content)) ?? { btime: null }
   } catch {}
   return { btime: null }
 }

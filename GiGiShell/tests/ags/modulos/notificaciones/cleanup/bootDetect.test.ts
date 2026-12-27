@@ -16,3 +16,9 @@ test("un arranque se reconoce una sola vez, aunque la marca esté rota o no haya
   ficheros.delete("/proc/stat")
   assert.equal(isNewBoot(), false) // sin saber si se ha reiniciado no se borra nada
 })
+
+test("una marca que solo dice null no lanza", () => {
+  ficheros.set("/proc/stat", "btime 300\n")
+  ficheros.set(MARCA, "null")
+  assert.deepEqual([isNewBoot(), isNewBoot()], [true, false])
+})

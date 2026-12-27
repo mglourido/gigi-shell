@@ -33,6 +33,11 @@ test("ausente o corrupto: el valor por defecto, sin lanzar", () => {
   }
 })
 
+test("un fichero que solo dice null cuenta como vacío: quien lo lee accede a sus claves", () => {
+  ficheros.set("/nulo.json", "null")
+  assert.deepEqual(j.cargarJson("/nulo.json", { a: 1 }, "t"), { a: 1 })
+})
+
 test("guardar avisa solo cuando está en disco, y el modo restrictivo se aplica", () => {
   const avisos: boolean[] = []
   j.saveJsonAsync("/secreto.json", { k: 1 }, "t", 0o600, (ok) => avisos.push(ok))

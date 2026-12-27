@@ -26,7 +26,8 @@ export function cargarJson<T>(path: string, fallback: T, label: string): T {
   try {
     const [ok, content] = GLib.file_get_contents(path)
     if (!ok) return fallback
-    return JSON.parse(new TextDecoder().decode(content)) as T
+    // Un `null` suelto es JSON válido y quien lo lee accede a sus claves: tumbaba el arranque.
+    return (JSON.parse(new TextDecoder().decode(content)) as T) ?? fallback
   } catch (e) {
     console.error(`[${label}] load failed:`, e)
     return fallback
