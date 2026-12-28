@@ -4,7 +4,9 @@
 #   tests/ejecutar.sh             todos los de esta carpeta (TypeScript, Python, Bash y Lua)
 #   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta
 #   tests/ejecutar.sh --rust      además, `cargo test` de cada binario (compila: tarda)
+#   tests/ejecutar.sh --sin-jaulas   omite las pruebas que usan jaulas de escritorio
 #   tests/ejecutar.sh --jaulas-en-paralelo   ejecuta hasta dos jaulas de escritorio a la vez
+# Si se combinan ambas opciones de jaulas, prevalece --sin-jaulas.
 #
 # Las pruebas TypeScript de lógica en tests/ags se ejecutan en paralelo. TRABAJOS_TEST=1
 # recupera la ejecución secuencial. Por defecto se lanzan hasta cuatro a la vez,
@@ -16,10 +18,11 @@
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
 
-rust=0 jaulas=0 filtro=""
+rust=0 jaulas=0 sin_jaulas=0 filtro=""
 for a in "$@"; do
   case "$a" in
     --rust) rust=1 ;;
+    --sin-jaulas) sin_jaulas=1 ;;
     --jaulas-en-paralelo) jaulas=1 ;;
     -h|--help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
     -*) echo "Opción desconocida: $a (usa --help)" >&2; exit 2 ;;
@@ -38,7 +41,7 @@ if ! [[ "$trabajos" =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 # En una jaula existente, los tests reutilizan su sesión y dejan de estar aislados.
-if (( trabajos == 1 )) || [[ -n "${GIGI_JAULA:-}" ]]; then jaulas=0; fi
+if (( sin_jaulas || trabajos == 1 )) || [[ -n "${GIGI_JAULA:-}" ]]; then jaulas=0; fi
 if (( jaulas && (BASH_VERSINFO[0] < 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 1)) )); then
   echo "--jaulas-en-paralelo necesita Bash 5.1 o posterior." >&2
   exit 2
@@ -132,18 +135,23 @@ ts=0
 while IFS= read -r t; do
   [[ "$t" == *"$filtro"* ]] || continue
 
-  if (( jaulas )) && command -v python3 >/dev/null; then
-    # Estos ficheros crean su propia jaula. Dispositivos usa un nodo de bloque
-    # real y Fondos lee la instalación anfitriona: se quedan en la cola normal.
-    case "$t" in
-      tests/contratos/ajustes-real.test.py|tests/contratos/atajos-reales.test.py|\
-      tests/contratos/barra-pantalla-real.test.py|tests/contratos/barra-real.test.py|\
-      tests/contratos/orion-real.test.py)
+  case "$t" in
+    tests/contratos/ajustes-real.test.py|tests/contratos/atajos-reales.test.py|\
+    tests/contratos/barra-pantalla-real.test.py|tests/contratos/barra-real.test.py|\
+    tests/contratos/barra-dispositivos-real.test.py|tests/contratos/orion-real.test.py)
+      if (( sin_jaulas )); then
+        esperar_pendientes
+        omitir "$t" "--sin-jaulas"
+        continue
+      fi
+      # Dispositivos usa un nodo de bloque real y se ejecuta en serie.
+      if (( jaulas )) && [[ "$t" != tests/contratos/barra-dispositivos-real.test.py ]] &&
+        command -v python3 >/dev/null; then
         cola_jaulas+=("$t")
         continue
-        ;;
-    esac
-  fi
+      fi
+      ;;
+  esac
 
   # Solo la lógica de AGS, cuya suite no necesita el escritorio real.
   if [[ "$t" == tests/ags/*.test.ts ]] && (( ts )); then
