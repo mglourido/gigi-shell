@@ -15,6 +15,8 @@ type PropiedadesListaAjustes = {
   altoFila?: number
   filasMinimas?: number
   cssClasses?: string[]
+  /** El `ScrolledWindow` recién creado, para quien cargue o suelte cosas según lo que se ve. */
+  alCrearScroll?: (scroll: Gtk.ScrolledWindow) => void
 }
 
 /** Alto mínimo de una lista que llena el espacio (`expandir`): sin suelo, en un panel bajo
@@ -31,7 +33,7 @@ const BORDE_LISTA = 2
  * El buscador y las acciones quedan fuera del scroll.
  * No virtualiza: los catálogos grandes deben entregar solo una página de filas. */
 export default function ListaAjustes({
-  children, cantidad, vacia, alto = 0, expandir = false, altoFila, filasMinimas = 5, cssClasses = [],
+  children, cantidad, vacia, alto = 0, expandir = false, altoFila, filasMinimas = 5, cssClasses = [], alCrearScroll,
 }: PropiedadesListaAjustes) {
   // Toda lista reserva al menos `filasMinimas` filas, aunque tenga menos entradas.
   const minimo = (altoFila ?? ALTO_FILA_COMPACTA) * filasMinimas + BORDE_LISTA
@@ -45,6 +47,7 @@ export default function ListaAjustes({
       {cantidad ? <TextoInformativo cssClasses={["sp-lista-resumen"]}
         label={cantidad((n) => formatearTexto(textos.listas.elementos, { cantidad: n }))} /> : <box />}
       <Gtk.ScrolledWindow
+        $={(self: Gtk.ScrolledWindow) => alCrearScroll?.(self)}
         cssClasses={["sp-lista-scroll", ...cssClasses]}
         hexpand
         vexpand={expandir}

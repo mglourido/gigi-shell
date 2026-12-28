@@ -28,7 +28,9 @@ if (!sinAgs) {
       transicionFondo: transicion, setTransicionFondo: (v: string) => { espia("setTransicionFondo")(v); transicion.poner(v) },
     },
     "ags/servicios/pantalla/controls": { DisplaySelect },
-    "ags/modulos/orion/components/sections/rice/comunes": { miniatura: (ruta: string) => widget("miniatura", { ruta }) },
+    "ags/modulos/ajustes/wallpapers/miniaturasEnVista": {
+      crearMiniaturasEnVista: () => ({ miniatura: (ruta: string) => widget("miniatura", { ruta }), seguir() {} }),
+    },
     "ags/modulos/ajustes/wallpapers/TarjetaArranque": { default: componenteVacio("TarjetaArranque") },
   })
   m = await cargarTsx("ags/modulos/ajustes/wallpapers/SeccionWallpapers.tsx", { dobles: comunes })

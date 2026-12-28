@@ -10,19 +10,21 @@
 // franjas horarias de Ajustes > Pantalla. Reconstruir una lista de cinco filas
 // es gratis; perder el shell no.
 
-import { Gtk } from "ags/gtk4"
+import { type Gdk, Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import { loadThumbnails } from "../../../services/wallpaperThumbs"
 import { normalizarHora } from "../../../data/wallpaperSchedule"
 
-/**
- * Miniatura de UNA imagen.
- *
- * `podar: false` es obligatorio: sin él, pedir una sola miniatura borraría de la
- * caché las de todos los demás fondos (ver el aviso en `wallpaperThumbs.ts`).
- */
-export function miniatura(path: string, ancho: number, alto: number, clase = "rice-chip-img"): Gtk.Overlay {
+export interface MarcoMiniatura {
+  caja: Gtk.Overlay
+  poner(textura: Gdk.Texture): void
+  /** Suelta la imagen y vuelve a enseñar el hueco, del mismo tamaño. */
+  quitar(): void
+}
+
+/** El hueco de tamaño fijo donde va una miniatura, sin cargar nada. */
+export function marcoMiniatura(ancho: number, alto: number, clase = "rice-chip-img"): MarcoMiniatura {
   // `Gtk.Overlay` y no `Gtk.Box`: un `Gtk.Picture` hijo directo aporta su tamaño natural (el de la
   // textura), y las imágenes con otra proporción salían más anchas que las demás. El overlay solo
   // mide su hijo principal (el hueco, de tamaño fijo); la imagen va encima y se recorta a ese tamaño.
@@ -34,16 +36,35 @@ export function miniatura(path: string, ancho: number, alto: number, clase = "ri
   hueco.set_size_request(ancho, alto)
   caja.set_child(hueco)
 
-  loadThumbnails([path], (_p, tex) => {
+  let imagen: Gtk.Picture | null = null
+  const quitar = () => {
+    if (!imagen) return
+    caja.remove_overlay(imagen)
+    imagen = null
+    hueco.set_visible(true)
+  }
+  const poner = (textura: Gdk.Texture) => {
     if (caja.get_child() !== hueco) return
-    const pic = new Gtk.Picture({ cssClasses: [clase] })
-    pic.set_paintable(tex)
-    pic.content_fit = Gtk.ContentFit.COVER
-    caja.add_overlay(pic)
+    quitar()
+    imagen = new Gtk.Picture({ cssClasses: [clase] })
+    imagen.set_paintable(textura)
+    imagen.content_fit = Gtk.ContentFit.COVER
+    caja.add_overlay(imagen)
     hueco.set_visible(false)
-  }, { podar: false })
+  }
+  return { caja, poner, quitar }
+}
 
-  return caja
+/**
+ * Miniatura de UNA imagen.
+ *
+ * `podar: false` es obligatorio: sin él, pedir una sola miniatura borraría de la
+ * caché las de todos los demás fondos (ver el aviso en `wallpaperThumbs.ts`).
+ */
+export function miniatura(path: string, ancho: number, alto: number, clase = "rice-chip-img"): Gtk.Overlay {
+  const marco = marcoMiniatura(ancho, alto, clase)
+  loadThumbnails([path], (_p, tex) => marco.poner(tex), { podar: false })
+  return marco.caja
 }
 
 export function etiqueta(texto: string, clases: string[], xalign = 0): Gtk.Label {

@@ -107,6 +107,17 @@ no recuperes «mostrar todas», que llegaba a construir miles de widgets. En GTK
 los tamaños CSS son mínimos: el alto estable de una lista lo fijan
 `minContentHeight` y `maxContentHeight`, no un supuesto `max-height` CSS.
 
+La lista de fondos de Wallpapers no pagina, pero solo tiene cargadas las imágenes a la vista
+y las de una página por cada lado (`wallpapers/miniaturasEnVista.ts`): con 90 fondos, entre 11 y 16
+en vez de 90. Las filas se quedan construidas. `Gtk.ListView` no lo arreglaría: mantiene unas 200
+filas alrededor de la vista. Quien necesite el scroll de una lista usa `alCrearScroll` de
+`ListaAjustes`, y suelta sus señales en `onCleanup`.
+
+Medido en diciembre de 2026 montando y cerrando las 29 secciones: ninguna retiene widgets. Lo que
+crece al pasar páginas de apps con iconos (~8 MB por cada 130 filas, cada vez menos) no es una fuga:
+son las arenas de malloc de los hilos con los que GTK carga los iconos, y con `MALLOC_ARENA_MAX=1`
+la memoria se queda plana. Antes de buscar una fuga ahí, repite la medida con esa variable.
+
 `DisplaySelect` se monta sobre el `display-select-host` de la sección. La talla
 normal se pide con `compact={false}` y admite buscador para listas extensas. Su
 posición se acota a los viewports visibles; desplazar un contenedor lo cierra.

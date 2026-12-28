@@ -17,7 +17,6 @@ import Interruptor from "../../../componentes/Interruptor"
 import {
   BotonAjustes, FilaAjuste, FilaSelector, ListaAjustes, TarjetaAjustes, TextoInformativo, TituloAjuste,
 } from "../componentes"
-import { miniatura } from "../../orion/components/sections/rice/comunes"
 import {
   avisoPerfil, cancelarCola, cancelarFondo, colaPerfil, desinstalarPerfil, encolarFondos, estadoPerfil,
   instalarPerfil, olvidarFondo, refrescarPerfil, trabajoPerfil, usarPerfil, vaciarCachePerfil,
@@ -27,6 +26,7 @@ import { formatearBytes } from "../../../servicios/disco/formato"
 import { setTransicionFondo, transicionFondo, type TransicionFondo } from "../preferences"
 import { DisplaySelect } from "../../../servicios/pantalla/controls"
 import TarjetaArranque from "./TarjetaArranque"
+import { crearMiniaturasEnVista } from "./miniaturasEnVista"
 import textos from "../../../textos/ajustes/wallpapers.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 
@@ -64,7 +64,7 @@ function textoRam(e: EstadoPerfil | null): string {
   })
 }
 
-function FilaFondo({ inicial }: { inicial: FondoPerfil }) {
+function FilaFondo({ inicial, miniatura }: { inicial: FondoPerfil; miniatura: (ruta: string) => Gtk.Widget }) {
   const ruta = inicial.ruta
   const fondo: Accessor<FondoPerfil> = estadoPerfil((e) => e?.fondos.find((f) => f.ruta === ruta) ?? inicial)
   const preparandoEste = trabajoPerfil((t) => t?.tipo === "preparar" && t.ruta === ruta)
@@ -79,7 +79,7 @@ function FilaFondo({ inicial }: { inicial: FondoPerfil }) {
 
   return (
     <box spacing={10} cssClasses={["dev-row", "sp-fila-compacta"]} valign={Gtk.Align.CENTER}>
-      {miniatura(ruta, MINI_ANCHO, MINI_ALTO, "rice-thumb-img")}
+      {miniatura(ruta)}
       <box orientation={Gtk.Orientation.VERTICAL} spacing={2} hexpand valign={Gtk.Align.CENTER}>
         <TituloAjuste label={GLib.path_get_basename(ruta)} ellipsize={3} maxWidthChars={40} />
         <TextoInformativo label={estado} wrap={false} />
@@ -114,6 +114,7 @@ export default function SeccionWallpapers() {
   refrescarPerfil()
 
   const fondos = estadoPerfil((e) => e?.fondos ?? [])
+  const miniaturas = crearMiniaturasEnVista(() => fondos.get().map((f) => f.ruta), MINI_ANCHO, MINI_ALTO, "rice-thumb-img")
   // Los que aún se pueden encolar: ni preparados, ni esperando, ni en curso.
   const pendientes = createComputed([estadoPerfil, colaPerfil, trabajoPerfil], (e, cola, t) =>
     (e?.fondos ?? [])
@@ -186,9 +187,10 @@ export default function SeccionWallpapers() {
             </BotonAjustes>
           </box>
         }>
-        <ListaAjustes cantidad={fondos((l) => l.length)} vacia={textos.fondos.vacia} expandir altoFila={ALTO_FILA_FONDO}>
+        <ListaAjustes cantidad={fondos((l) => l.length)} vacia={textos.fondos.vacia} expandir altoFila={ALTO_FILA_FONDO}
+          alCrearScroll={miniaturas.seguir}>
           <For each={fondos} id={(f: FondoPerfil) => f.ruta}>
-            {(f: FondoPerfil) => <FilaFondo inicial={f} />}
+            {(f: FondoPerfil) => <FilaFondo inicial={f} miniatura={miniaturas.miniatura} />}
           </For>
         </ListaAjustes>
       </TarjetaAjustes>
