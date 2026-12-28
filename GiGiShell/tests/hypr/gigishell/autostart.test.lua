@@ -84,6 +84,23 @@ T.caso("lo que depende de otra cosa va detrás de ella", function()
   assert(posicion(todo, "esperar-arranque.sh") < posicion(todo, "boot-healthcheck.sh"))
 end)
 
+T.caso("el tope de reservas de memoria sale de Ajustes: 9 (el de fábrica) es sin límite", function()
+  local function tope(prefs)
+    local m = T.nuevo()
+    if prefs then m.prefs(prefs) end
+    m.cargar("autostart")
+    m.emitir("hyprland.start")
+    return table.concat(m.ordenes, "\n"):match("(%S+) ags run ")
+  end
+  T.igual(tope('{"limiteArenasMemoria":1}'), "MALLOC_ARENA_MAX=1")
+  T.igual(tope('{"limiteArenasMemoria":8}'), "MALLOC_ARENA_MAX=8")
+  local SIN = "~/.config/inicializador/desactivar-ahorro.sh;"
+  T.igual(tope(), SIN)
+  for _, valor in ipairs({ '"x"', "9", "0", "-1" }) do
+    T.igual(tope('{"limiteArenasMemoria":' .. valor .. "}"), SIN, valor)
+  end
+end)
+
 T.caso("los monitores arrancan escalonados, nunca dos a la vez", function()
   local m = arrancar()
   local esperas, n = {}, 0

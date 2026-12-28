@@ -49,6 +49,10 @@ import { seguirMonitores } from "./servicios/pantalla/porMonitor"
 import { atenderRequest } from "./puentes"
 import { iniciarMedicionArranque } from "./modulos/medicion-arranque/MedicionArranque"
 
+// El tope de arenas de malloc es solo para este proceso (glibc ya lo leyó al arrancar): que no lo
+// hereden los programas que abra el shell. Se pone en hypr/gigishell/autostart.lua.
+GLib.unsetenv("MALLOC_ARENA_MAX")
+
 // La hoja compilada vive en la caché, no en el repo: la genera
 // scripts/compilar-css.sh antes de cada `ags run`. Se pasa la RUTA, no un
 // import (que la metería en el bundle y exigiría tenerla junto a las fuentes);

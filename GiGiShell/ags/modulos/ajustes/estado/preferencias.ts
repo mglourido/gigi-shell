@@ -346,6 +346,18 @@ export { segundaVentanaAlLado }
 const [seguirVentanaAlMover, _setSeguirVentanaAlMover] = createState(true)
 export { seguirVentanaAlMover }
 
+// Cuántas reservas de memoria («arenas» de glibc) pueden repartirse los hilos del shell. Menos
+// reservas retienen menos memoria ya liberada, pero los hilos se esperan entre sí. El máximo
+// significa «sin límite» y es el de fábrica: con 2 había microtirones al abrir paneles. Lo lee
+// `hypr/gigishell/autostart.lua` al lanzar AGS (`MALLOC_ARENA_MAX`), así que vale desde el
+// siguiente inicio de sesión: glibc no deja cambiarlo con el proceso en marcha.
+export const LIMITE_ARENAS_MIN = 1
+export const LIMITE_ARENAS_SIN_LIMITE = 9
+const [limiteArenasMemoria, _setLimiteArenasMemoria] = createState(LIMITE_ARENAS_SIN_LIMITE)
+export { limiteArenasMemoria }
+const acotarLimiteArenas = (valor: number): number =>
+  Math.max(LIMITE_ARENAS_MIN, Math.min(LIMITE_ARENAS_SIN_LIMITE, Math.round(valor)))
+
 // Absorber SUPER + tecla que no sea un atajo (hypr/gigishell/nop-binds.lua). Hyprland
 // solo se traga una tecla si algún bind la captura, así que sin esto SUPER+C
 // escribe una "c" en la aplicación; `catchall` no sirve porque el compositor
@@ -749,6 +761,9 @@ function load() {
     if (typeof saved.seguirVentanaAlMover === "boolean") {
       _setSeguirVentanaAlMover(saved.seguirVentanaAlMover)
     }
+    if (typeof saved.limiteArenasMemoria === "number" && Number.isFinite(saved.limiteArenasMemoria)) {
+      _setLimiteArenasMemoria(acotarLimiteArenas(saved.limiteArenasMemoria))
+    }
     if (typeof saved.segundaVentanaAlLado === "boolean") {
       _setSegundaVentanaAlLado(saved.segundaVentanaAlLado)
     }
@@ -896,6 +911,7 @@ function save() {
       absorberSuperSinAtajo: absorberSuperSinAtajo.get(),
       opacidadVentanasInactivas: opacidadVentanasInactivas.get(),
       seguirVentanaAlMover: seguirVentanaAlMover.get(),
+      limiteArenasMemoria: limiteArenasMemoria.get(),
       segundaVentanaAlLado: segundaVentanaAlLado.get(),
       orion: orionEnabled.get(),
       orionAppsDefault: orionAppsDefault.get(),
@@ -1207,6 +1223,13 @@ export function setOpacidadVentanasInactivas(modo: ModoOpacidadInactivas) {
 export function setSeguirVentanaAlMover(on: boolean) {
   _setSeguirVentanaAlMover(on)
   save()   // síncrono: el config lo relee del disco en la siguiente pulsación
+}
+export function setLimiteArenasMemoria(valor: number) {
+  if (!Number.isFinite(valor)) return
+  const limite = acotarLimiteArenas(valor)
+  if (limiteArenasMemoria.get() === limite) return
+  _setLimiteArenasMemoria(limite)
+  save()
 }
 export function setSegundaVentanaAlLado(on: boolean) {
   _setSegundaVentanaAlLado(on)

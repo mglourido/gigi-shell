@@ -10,6 +10,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 ESCRITOR = "ags/modulos/ajustes/estado/preferencias.ts"
 
 LECTORES = {
+    "hypr/gigishell/autostart.lua": ["limiteArenasMemoria"],
     "hypr/hyprland.lua": ["orion"],
     "hypr/gigishell/boton-apagado.lua": ["botonApagado", "botonCuentaAtras"],
     "hypr/gigishell/daltonismo.lua": ["modoDaltonismo"],

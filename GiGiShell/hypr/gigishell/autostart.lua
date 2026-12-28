@@ -44,6 +44,8 @@
 -- retrasarse sin abrir una ventana ciega; el escaneo de descargas y el sondeo
 -- SMART sí. Ver eventd/src/main.rs.
 
+local util = require("gigishell.util")
+
 hl.on("hyprland.start", function()
 
   -- ── t=0 · lo que se ve, o lo que no puede perder eventos ───────────────────
@@ -133,7 +135,17 @@ hl.on("hyprland.start", function()
   -- AGS anterior y antes de que el nuevo lea su configuración. Va en la misma
   -- cadena para evitar una carrera entre dos exec_cmd independientes. Recargar
   -- solo AGS conserva el modo; una recarga normal de Hyprland no repite esto.
-  hl.exec_cmd([[~/.config/ags/scripts/compilar-css.sh; timeout 2 ags quit 2>/dev/null; pkill -f "ags\.js$" 2>/dev/null && sleep 0.3; ~/.config/inicializador/desactivar-ahorro.sh; ags run ~/.config/ags/]])
+  --
+  -- `MALLOC_ARENA_MAX` limita las arenas de glibc (por defecto, 8 por hilo de CPU):
+  -- sin tope, los hilos con los que GTK carga iconos retienen memoria ya liberada.
+  -- Medido paginando apps en Ajustes: 254 MB sin tope, 211 con 3 y 195 con 2. De
+  -- fábrica va SIN tope: con 2 hay microtirones al abrir Orion, Ajustes y las
+  -- notificaciones, que el banco a 60 Hz no vio. Sale de Ajustes > Comportamiento
+  -- (`limiteArenasMemoria`; 9 = sin límite). glibc solo lo lee al arrancar el proceso,
+  -- así que va aquí; app.ts lo borra después para que no lo hereden los programas que abra.
+  local arenas = tonumber(util.prefs().limiteArenasMemoria) or 9
+  local tope = arenas >= 1 and arenas < 9 and ("MALLOC_ARENA_MAX=%d "):format(math.floor(arenas)) or ""
+  hl.exec_cmd([[~/.config/ags/scripts/compilar-css.sh; timeout 2 ags quit 2>/dev/null; pkill -f "ags\.js$" 2>/dev/null && sleep 0.3; ~/.config/inicializador/desactivar-ahorro.sh; ]] .. tope .. "ags run ~/.config/ags/")
 
   -- hypridle entra por su script, nunca a pelo: el script traduce los tiempos de
   -- ~/.config/gigishell/inactividad.json a las variables de hypridle.conf (que es

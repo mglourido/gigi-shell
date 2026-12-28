@@ -29,7 +29,7 @@ const INTERRUPTORES: [string, string][] = [
 
 const prefs = ajustes({
   ...Object.fromEntries(INTERRUPTORES.map(([, n]) => [n, false])),
-  barraAvisoBateriaPct: 20, workspaceAppLimit: 3, workspaceVisibleLimit: 5,
+  barraAvisoBateriaPct: 20, workspaceAppLimit: 3, workspaceVisibleLimit: 5, limiteArenasMemoria: 2,
   opacidadVentanasInactivas: "predeterminado",
 })
 const bateria = estado(true)
@@ -41,6 +41,7 @@ if (!sinAgs) {
     "ags/modulos/ajustes/preferences": {
       ...prefs, BARRA_AVISO_BATERIA_MIN: 5, BARRA_AVISO_BATERIA_MAX: 100, WORKSPACE_APP_LIMIT_MIN: 1,
       WORKSPACE_APP_LIMIT_MAX: 6, WORKSPACE_VISIBLE_LIMIT_MIN: 1, WORKSPACE_VISIBLE_LIMIT_MAX: 9,
+      LIMITE_ARENAS_MIN: 1, LIMITE_ARENAS_SIN_LIMITE: 9,
     },
     "ags/servicios/energia/powerState": { bateriaPresente: bateria },
     "ags/utilidades/deslizador": { conectarCambioDeslizador: (d: any, fn: unknown) => { d.cambiar = fn } },
@@ -101,14 +102,15 @@ test("límites de escritorios y umbral: casilla y deslizador guardan y siguen al
   anotado()
   const casillas = deTipo(v, "InlineEditableValue")
   const deslizadores = deTipo(v, "Gtk.Scale")
-  // En orden de pantalla: umbral de batería, apps por escritorio y escritorios visibles.
+  // En orden de pantalla: umbral de batería, apps por escritorio, escritorios visibles y reservas de memoria.
   const esperado = [
     ["setBarraAvisoBateriaPct", "barraAvisoBateriaPct", 5, 100],
     ["setWorkspaceAppLimit", "workspaceAppLimit", 1, 6],
     ["setWorkspaceVisibleLimit", "workspaceVisibleLimit", 1, 9],
+    ["setLimiteArenasMemoria", "limiteArenasMemoria", 1, 9],
   ] as const
-  assert.equal(casillas.length, 3)
-  assert.equal(deslizadores.length, 3)
+  assert.equal(casillas.length, 4)
+  assert.equal(deslizadores.length, 4)
   esperado.forEach(([poner, nombre, min, max], i) => {
     assert.deepEqual([casillas[i].props.min, casillas[i].props.max], [min, max], nombre)
     assert.deepEqual([deslizadores[i].props.adjustment.lower, deslizadores[i].props.adjustment.upper], [min, max], nombre)
@@ -121,6 +123,15 @@ test("límites de escritorios y umbral: casilla y deslizador guardan y siguen al
   desmontar()
   prefs.workspaceAppLimit.poner(6)
   assert.equal(deslizadores[1].props.adjustment.value, 2, "desmontado ya no sigue")
+})
+
+test("el máximo de reservas de memoria se lee como «sin límite»", { skip: sinAgs }, () => {
+  const casilla = deTipo(m.default(), "InlineEditableValue")[3]
+  prefs.limiteArenasMemoria.poner(8)
+  assert.equal(valor(casilla.props.display), "8")
+  prefs.limiteArenasMemoria.poner(9)
+  assert.equal(valor(casilla.props.display), t.memoria.limiteReservas.sinLimite)
+  desmontar()
 })
 
 test("atenuación de ventanas inactivas: el desplegable guarda el modo y marca el actual", { skip: sinAgs }, () => {

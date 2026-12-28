@@ -1,4 +1,13 @@
 {
+  "memoria": {
+    "tarjeta": "Memoria del shell",
+    "limiteReservas": {
+      "titulo": "Máximo de reservas de memoria",
+      "tooltip": "Editar el máximo de reservas",
+      "sinLimite": "Sin límite",
+      "descripcion": "Cuántas reservas se reparten los hilos del shell. Con menos, gasta menos memoria, pero puede dar tirones al abrir paneles. Se aplica al volver a iniciar sesión."
+    }
+  },
   "seccionesNuevas": {
     "barraEscritorios": {
       "titulo": "Barra y escritorios",

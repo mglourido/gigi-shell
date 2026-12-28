@@ -28,6 +28,8 @@ import {
   traerVentanaUnica, setTraerVentanaUnica,
   seguirVentanaAlMover, setSeguirVentanaAlMover,
   escanerAppsInicio, setEscanerAppsInicio,
+  limiteArenasMemoria, setLimiteArenasMemoria,
+  LIMITE_ARENAS_MIN, LIMITE_ARENAS_SIN_LIMITE,
   absorberSuperSinAtajo, setAbsorberSuperSinAtajo,
 } from "../preferences"
 import AjusteOpacidadInactivas from "./AjusteOpacidadInactivas"
@@ -64,7 +66,7 @@ function DeslizadorLimite({ valor, minimo, maximo, alCambiar }: {
   return escala
 }
 
-function LimiteWorkspace({ titulo, descripcion, tooltip, valor, minimo, maximo, alCambiar }: {
+function LimiteNumerico({ titulo, descripcion, tooltip, valor, minimo, maximo, alCambiar, mostrar = String }: {
   titulo: string
   descripcion: string
   tooltip: string
@@ -72,13 +74,14 @@ function LimiteWorkspace({ titulo, descripcion, tooltip, valor, minimo, maximo, 
   minimo: number
   maximo: number
   alCambiar: (valor: number) => void
+  mostrar?: (valor: number) => string
 }) {
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={7} cssClasses={["dev-row"]}>
       <box spacing={8} valign={Gtk.Align.CENTER}>
         <TituloAjuste label={titulo} hexpand halign={Gtk.Align.START} />
         <InlineEditableValue
-          display={valor((limite: number) => `${limite}`)}
+          display={valor((limite: number) => mostrar(limite))}
           getValue={() => valor.get()}
           onCommit={alCambiar}
           min={minimo}
@@ -96,7 +99,7 @@ function LimiteWorkspace({ titulo, descripcion, tooltip, valor, minimo, maximo, 
 
 /** Umbral propio del aviso de batería baja: título + valor editable +
  *  deslizador, pero en tanto por ciento y hasta tres cifras — por eso no
- *  reutiliza `LimiteWorkspace`, que fija `maxLength={1}`. */
+ *  reutiliza `LimiteNumerico`, que fija `maxLength={1}`. */
 function UmbralAvisoBateria({ visible }: { visible: any }) {
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={7} cssClasses={["dev-row"]} visible={visible}>
@@ -174,7 +177,7 @@ export default function SeccionComportamiento() {
 
       <TarjetaAjustes titulo={textosPersonalizacion.seccionesNuevas.barraEscritorios.espacios} icono="󰆾">
         <box orientation={Gtk.Orientation.VERTICAL}>
-          <LimiteWorkspace
+          <LimiteNumerico
             titulo={textosPersonalizacion.barra.workspaces.limiteApps.titulo}
             descripcion={formatearTexto(textosPersonalizacion.barra.workspaces.limiteApps.descripcion, { minimo: WORKSPACE_APP_LIMIT_MIN, maximo: WORKSPACE_APP_LIMIT_MAX })}
             tooltip={textosPersonalizacion.barra.workspaces.limiteApps.tooltip}
@@ -183,7 +186,7 @@ export default function SeccionComportamiento() {
             maximo={WORKSPACE_APP_LIMIT_MAX}
             alCambiar={setWorkspaceAppLimit}
           />
-          <LimiteWorkspace
+          <LimiteNumerico
             titulo={textosPersonalizacion.barra.workspaces.limiteVisibles.titulo}
             descripcion={textosPersonalizacion.barra.workspaces.limiteVisibles.descripcion}
             tooltip={textosPersonalizacion.barra.workspaces.limiteVisibles.tooltip}
@@ -223,6 +226,19 @@ export default function SeccionComportamiento() {
         <AjusteInterruptor titulo={textosPersonalizacion.ventanas.escanerInicio.titulo} informacion={textosPersonalizacion.ventanas.escanerInicio.descripcion} activo={escanerAppsInicio} alAlternar={() => setEscanerAppsInicio(!escanerAppsInicio.get())} />
         <AjusteOpacidadInactivas />
         <AjusteInterruptor titulo={textosPersonalizacion.ventanas.superSordo.titulo} informacion={textosPersonalizacion.ventanas.superSordo.descripcion} activo={absorberSuperSinAtajo} alAlternar={() => setAbsorberSuperSinAtajo(!absorberSuperSinAtajo.get())} />
+      </TarjetaAjustes>
+
+      <TarjetaAjustes titulo={textosPersonalizacion.memoria.tarjeta} icono="󰍛">
+        <LimiteNumerico
+          titulo={textosPersonalizacion.memoria.limiteReservas.titulo}
+          descripcion={textosPersonalizacion.memoria.limiteReservas.descripcion}
+          tooltip={textosPersonalizacion.memoria.limiteReservas.tooltip}
+          valor={limiteArenasMemoria}
+          minimo={LIMITE_ARENAS_MIN}
+          maximo={LIMITE_ARENAS_SIN_LIMITE}
+          alCambiar={setLimiteArenasMemoria}
+          mostrar={(n) => n >= LIMITE_ARENAS_SIN_LIMITE ? textosPersonalizacion.memoria.limiteReservas.sinLimite : `${n}`}
+        />
       </TarjetaAjustes>
 
       <TarjetaSpotify />

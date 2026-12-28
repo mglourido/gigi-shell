@@ -38,7 +38,7 @@ const FABRICA = {
   batteryMonitor: true, tempMonitor: true, ramMonitor: true, clipboardHistory: true,
   limpiezaPortapapelesAlIniciar: false, anclarVentanasRofi: true, traerVentanaUnica: true,
   escanerAppsInicio: false, absorberSuperSinAtajo: true, opacidadVentanasInactivas: "predeterminado",
-  seguirVentanaAlMover: true, segundaVentanaAlLado: true, orion: true, orionAppsDefault: false,
+  seguirVentanaAlMover: true, limiteArenasMemoria: 9, segundaVentanaAlLado: true, orion: true, orionAppsDefault: false,
   orionRecordarUltimaSeccion: false, orionNotisApps: ["whatsapp", "discord"],
   orionRutasEjecutables: [], orionComandosArchivo: [], updatesMonitor: true, updatesPeriodic: true,
   updatesIntervalHours: 3, updatesWatchList: [], gamingFreeze: true, escanerJuegos: true,
@@ -59,7 +59,7 @@ const FABRICA = {
 const PERSONAL: Record<string, unknown> = {
   ...Object.fromEntries(Object.entries(FABRICA).map(([k, v]) => [k, typeof v === "boolean" ? !v : v])),
   colorBarrasSpotify: "rgb", microfonoAppsIgnoradas: ["captura_falsa"],
-  audioDispositivosOcultos: ["spk:alsa_Falso"], workspaceAppLimit: 6, workspaceVisibleLimit: 5,
+  audioDispositivosOcultos: ["spk:alsa_Falso"], workspaceAppLimit: 6, workspaceVisibleLimit: 5, limiteArenasMemoria: 2,
   barraAvisoBateriaPct: 35, fpsAnimaciones: 60, fpsAnimacionesJuego: 20, fondoShell: "grafito",
   opacidadVentanasInactivas: "activado", orionNotisApps: ["mensajes"],
   orionRutasEjecutables: ["/datos/juegos"],
@@ -327,6 +327,7 @@ const FILAS: Fila[] = [
   ["alternarDispositivoAudioOculto", ["mic:X"], "audioDispositivosOcultos", ["mic:X"]],
   ["setWorkspaceAppLimit", [1], "workspaceAppLimit", 1],
   ["setWorkspaceVisibleLimit", [1], "workspaceVisibleLimit", 1],
+  ["setLimiteArenasMemoria", [1], "limiteArenasMemoria", 1],
   ["setBarraAvisoBateriaPct", [1], "barraAvisoBateriaPct", 1],
   ["setFpsAnimaciones", [240], "fpsAnimaciones", 240],
   ["setFpsAnimacionesJuego", [144], "fpsAnimacionesJuego", 144],
@@ -388,6 +389,7 @@ test("límites de cada número: se acota y lo que no es un número se ignora", a
   const casos: [string, string, [number, unknown][]][] = [
     ["setWorkspaceAppLimit", "workspaceAppLimit", [[0, 1], [9, 8], [2.5, 3], [-1e9, 1], [NaN, 4], [Infinity, 4]]],
     ["setWorkspaceVisibleLimit", "workspaceVisibleLimit", [[0, 1], [10, 9], [NaN, 9], [-Infinity, 9]]],
+    ["setLimiteArenasMemoria", "limiteArenasMemoria", [[0, 1], [99, 9], [2.6, 3], [NaN, 9], [Infinity, 9]]],
     ["setBarraAvisoBateriaPct", "barraAvisoBateriaPct", [[0, 1], [101, 100], [33.4, 33], [NaN, 20]]],
     ["setApagadoPreventivoPct", "apagadoPreventivoPct", [[0, 3], [2, 3], [21, 20], [NaN, 3]]],
     ["setUpdatesIntervalHours", "updatesIntervalHours", [[0, 3], [0.9, 3], [-5, 3], [1.9, 1], [NaN, 3], [Infinity, 3]]],
