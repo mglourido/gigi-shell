@@ -2295,7 +2295,11 @@ fi
 # Los de los binarios Rust ya se han pasado al compilarlos.
 if (( DESARROLLO && EJECUTAR_TESTS )) && [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]; then
   info "Ejecutando los tests ..."
-  bash "$GIGISHELL/tests/ejecutar.sh" \
+  # Con la instalación validada, las pruebas aisladas de escritorio pueden solaparse.
+  # Si falla preflight, se pasan en serie para facilitar el diagnóstico.
+  args_tests=()
+  if (( ! preflight_fallo )); then args_tests+=(--jaulas-en-paralelo); fi
+  bash "$GIGISHELL/tests/ejecutar.sh" "${args_tests[@]}" \
     || warn "Algún test falló; el detalle está más arriba. Repítelos con: ~/GiGiShell/tests/ejecutar.sh"
 fi
 echo
