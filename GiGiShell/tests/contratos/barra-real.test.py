@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import re
+import runpy
 import shutil
 import signal
 import subprocess
@@ -23,7 +24,7 @@ import unittest
 from pathlib import Path
 
 from _accesibilidad import Widgets
-from _jaula_hyprland import Escritorio, ejecutar_en_jaula, esperar
+from _jaula_hyprland import Escritorio, ejecutar_en_jaula, esperar, probar_grupos
 from comun import RAIZ, leer, sin_comentarios_ts
 
 # Las ayudas de Ajustes (navegar, hallar un interruptor, contar procesos) son las de su contrato.
@@ -702,6 +703,16 @@ class Desplegables(Caso):
         self.cerrar_funciones()
 
     def test_funciones_suspension_falsa(self):
+        # La caché de tintes es otra tarea. Se precarga para que esta prueba de
+        # bloqueo y desbloqueo no dependa de cuánto tarden en analizarse los fondos.
+        fondos = runpy.run_path(str(RAIZ / "hypr/scripts/fondo-bloqueo.py"))
+        tono, sat = fondos["TINTE_DEFECTO"]
+        cache = fondos["TINTES"]
+        anterior = cache.read_bytes() if cache.exists() else None
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps({ruta: {"mtime": os.stat(ruta).st_mtime, "tono": tono, "sat": sat}
+                                     for ruta in fondos["archivos_disponibles"](fondos["DIRECTORIO"])}))
+        self.addCleanup(lambda: cache.unlink(missing_ok=True) if anterior is None else cache.write_bytes(anterior))
         # El bloqueo de la jaula termina al momento, que es como desbloquear: aquí espera a que se le mate.
         bloqueo, pid = Path(shutil.which("hyprlock")), Path("/tmp/hyprlock.pid")
         original = bloqueo.read_text()
@@ -1403,4 +1414,4 @@ class Reinicios(Caso):
 if __name__ == "__main__":
     ejecutar_en_jaula(__file__, ("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session", "ags", "awww",
                                  "xdg-dbus-proxy"), bus_real=True, exigir=True)
-    unittest.main(verbosity=2)
+    probar_grupos(("Bandeja", "Indicadores", "Escritorios", "Reinicios"))

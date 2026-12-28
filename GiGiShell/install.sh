@@ -1404,6 +1404,17 @@ configure_default_shell() {
       || die "Git sigue sin poder actualizar los archivos; revisa $BACKUP."
     fi
     gigishell branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null 2>&1 || true
+    # La respuesta rápida se retiró. Una copia sin seguimiento puede quedar de una
+    # instalación anterior y sigue entrando en el árbol de fuentes de notificaciones.
+    respuesta_antigua="GiGiShell/ags/modulos/notificaciones/panel/item/Respuesta.tsx"
+    if [[ -f "$HOME/$respuesta_antigua" || -L "$HOME/$respuesta_antigua" ]] &&
+      ! gigishell ls-files --error-unmatch -- "$respuesta_antigua" >/dev/null 2>&1; then
+      reservar_backup
+      mkdir -p "$BACKUP/$(dirname "$respuesta_antigua")"
+      mv -- "$HOME/$respuesta_antigua" "$BACKUP/$respuesta_antigua" \
+        || die "No pude respaldar el fichero obsoleto: $HOME/$respuesta_antigua"
+      info "Copia de seguridad (archivo obsoleto): $BACKUP/$respuesta_antigua"
+    fi
     for carpeta in "${CARPETAS_IMAGENES[@]}"; do
       mkdir -p "$HOME/$carpeta"
       copia="$(copia_imagenes "$carpeta")"

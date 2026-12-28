@@ -75,6 +75,18 @@ class Tlp(unittest.TestCase):
         if not TLP_POR_DEFECTO.is_file():
             self.skipTest("TLP sin instalar")
         conocidas = set(re.findall(r"(?m)^#?([A-Z][A-Z0-9_]+)=", TLP_POR_DEFECTO.read_text()))
+        # Los ajustes sin valor intrínseco, como CPU_MAX_PERF, solo se ven
+        # donde los lee el TLP instalado. No se usa /etc/tlp.conf, que puede
+        # haberse reemplazado ya por uno de los perfiles que se comprueban.
+        carpeta = TLP_POR_DEFECTO.parent
+        for ruta in (carpeta / "tlp-func-base", *carpeta.glob("func.d/*")):
+            if ruta.is_file():
+                conocidas.update(re.findall(r"\$\{?([A-Z][A-Z0-9_]+)\b", ruta.read_text()))
+        # TLP convierte los nombres antiguos al leerlos según su tabla de alias.
+        renombradas = carpeta / "rename.conf"
+        if renombradas.is_file():
+            conocidas.update(re.findall(r"(?m)^([A-Z][A-Z0-9_]+)[ \t]+[A-Z][A-Z0-9_]+[ \t]*$",
+                                        renombradas.read_text()))
         for perfil in ("system/tlp/normal.conf", "system/tlp/ahorro.conf"):
             usadas = set(re.findall(r"(?m)^([A-Z][A-Z0-9_]+)=", leer(perfil)))
             self.assertTrue(usadas)

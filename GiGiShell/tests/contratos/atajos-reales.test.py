@@ -99,7 +99,7 @@ class Ventanas(Caso):
         izquierda, derecha = sorted(("uno", "dos"), key=x)
         for atajo, clase in (("SUPER+left", izquierda), ("SUPER+right", derecha)):
             self.pulsar(atajo)
-            self.hasta(lambda: e.activa()["class"] == clase, f"{atajo}: activa {e.activa().get('class')}")
+            self.hasta(lambda: e.activa().get("class") == clase, lambda: f"{atajo}: activa {e.activa().get('class')}")
         self.pulsar("SUPER+SHIFT+left")
         self.hasta(lambda: x(derecha) < x(izquierda), "SUPER+SHIFT+left no la movió")
         self.pulsar("SUPER+SHIFT+right")
@@ -113,7 +113,7 @@ class Ventanas(Caso):
         arriba, abajo = sorted(("uno", "dos"), key=y)
         for atajo, clase in (("SUPER+up", arriba), ("SUPER+down", abajo)):
             self.pulsar(atajo)
-            self.hasta(lambda: e.activa()["class"] == clase, f"{atajo}: activa {e.activa().get('class')}")
+            self.hasta(lambda: e.activa().get("class") == clase, lambda: f"{atajo}: activa {e.activa().get('class')}")
         self.pulsar("SUPER+SHIFT+up")
         self.hasta(lambda: y(abajo) < y(arriba), "SUPER+SHIFT+up no la movió")
         self.pulsar("SUPER+SHIFT+down")
@@ -122,14 +122,15 @@ class Ventanas(Caso):
     def test_arrastrar_y_redimensionar_con_el_raton(self):
         self.nuevas("uno")
         self.pulsar("SUPER+SHIFT+Q")
-        self.hasta(lambda: e.activa()["floating"], "no flota")
+        self.hasta(lambda: e.activa().get("floating"), "no flota")
         for atajo, campo in (("SUPER+mouse:272", "at"), ("SUPER+mouse:273", "size")):
-            v = e.activa()
+            v = self.por_clase("uno")
             x, y = v["at"][0] + v["size"][0] // 2, v["at"][1] + v["size"][1] // 2
             e.entrada.mover(x + 20, y + 20)
             time.sleep(0.2)
             self.pulsar(atajo, lambda: (e.entrada.mover(x + 220, y + 140), time.sleep(0.3)))
-            self.hasta(lambda: e.activa()[campo] != v[campo], f"{atajo}: {campo} no cambió: {v[campo]}")
+            self.hasta(lambda: (self.por_clase("uno") or {}).get(campo, v[campo]) != v[campo],
+                       f"{atajo}: {campo} no cambió: {v[campo]}")
 
 
 class Escritorios(Caso):

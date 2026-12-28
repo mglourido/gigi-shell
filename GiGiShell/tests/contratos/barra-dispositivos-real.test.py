@@ -84,10 +84,11 @@ def bateria(porcentaje=None, estado="descargando", **otros):
 
 
 def preparar(escritorio):
-    """Antes de arrancar el shell: un /sys de bloques vacío, los falsos en marcha y los ajustes que se prueban."""
+    """Oculta los bloques y la batería del anfitrión antes de arrancar el shell."""
     global FALSOS
-    for carpeta in ("/sys/class/block", "/sys/block"):
-        subprocess.run(["mount", "-t", "tmpfs", "none", carpeta], check=True)
+    for carpeta in ("/sys/class/block", "/sys/block", "/sys/class/power_supply"):
+        if Path(carpeta).is_dir():
+            subprocess.run(["mount", "-t", "tmpfs", "none", carpeta], check=True)
     for nombre, guion in (("lsblk", LSBLK), ("gio", GIO)):
         Path("/tmp/falsos", nombre).write_text(guion)
         Path("/tmp/falsos", nombre).chmod(0o755)

@@ -79,6 +79,14 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
         sin_arranque.write_text("-- sin arranque automático en la jaula\n")
         binarios = casa_real / ".local/bin"  # los instalados, si los hay: transiciones, miniaturas, brillo
         montajes = ["--ro-bind", str(RAIZ), str(repo)] if repo != RAIZ else []
+        # GUdev enumera cámaras desde sysfs aunque /dev no tenga sus nodos.
+        if Path("/sys/class/video4linux").is_dir():
+            montajes += ["--tmpfs", "/sys/class/video4linux"]
+        tlp = "/etc/gigishell/tlp"
+        if Path(tlp).is_dir():
+            tlp_falso = Path(tmp, "tlp")
+            tlp_falso.mkdir()
+            montajes += ["--bind", str(tlp_falso), tlp]
         if binarios.is_dir():
             (casa / ".local/bin").mkdir(parents=True)
             montajes += ["--ro-bind", str(binarios), str(binarios)]
@@ -98,6 +106,29 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
                  "--setenv", "XDG_RUNTIME_DIR", "/run/u", *opciones,
                  "dbus-run-session", "--", *envoltorio, sys.executable, "-B", str(Path(fichero).resolve()), *sys.argv[1:]]
         sys.exit(subprocess.run(orden, stdin=subprocess.DEVNULL).returncode)
+
+
+def probar_grupos(*grupos):
+    """Los grupos eligen clases o casos por nombre; el último reúne los casos restantes."""
+    opciones = [f"--grupo-{numero}" for numero in range(1, len(grupos) + 2)]
+    if len(sys.argv) != 2 or sys.argv[1] not in opciones:
+        unittest.main(verbosity=2)
+        return
+    indice = opciones.index(sys.argv[1])
+
+    def pertenece(caso):
+        nombre = caso.id().split(".", 1)[1]
+        for numero, grupo in enumerate(grupos):
+            if any(nombre == prefijo or nombre.startswith(prefijo + ".") for prefijo in grupo):
+                return numero == indice
+        return indice == len(grupos)
+
+    pruebas = unittest.defaultTestLoader.loadTestsFromModule(sys.modules["__main__"])
+    seleccion = unittest.TestSuite(
+        unittest.TestSuite(caso for caso in grupo if pertenece(caso)) for grupo in pruebas
+    )
+    resultado = unittest.TextTestRunner(verbosity=2).run(seleccion)
+    sys.exit(0 if resultado.wasSuccessful() and resultado.testsRun else 1)
 
 
 def esperar(condicion, limite=10.0, paso=0.1):
@@ -125,6 +156,19 @@ class Escritorio:
         for nombre in APUNTADAS:
             (falsos / nombre).write_text(f'#!/bin/sh\necho "{nombre} $*" >> {self.apuntes}\n')
             (falsos / nombre).chmod(0o755)
+        # Reproduce las anotaciones que lee el shell, sin usar sudo ni TLP reales.
+        (falsos / "sudo").write_text("""#!/bin/sh
+[ "$#" -eq 3 ] && [ "$1" = -n ] && [ "$2" = /usr/local/bin/gigishell-tlp-apply ] || exit 1
+case "$3" in
+    ac|sav) printf '%s\\n' "$3" > /run/gigishell-tlp-perfil ;;
+    auto) rm -f /run/gigishell-tlp-perfil ;;
+    normal|ahorro)
+        printf '%s\\n' "$3" > /etc/gigishell/tlp/active &&
+            rm -f /run/gigishell-tlp-perfil ;;
+    *) exit 1 ;;
+esac
+""")
+        (falsos / "sudo").chmod(0o755)
         if shutil.which("ags"):  # `ags` sí se ejecuta: solo se anota lo que se le pide
             (falsos / "ags").write_text(f'#!/bin/sh\necho "ags $*" >> {self.apuntes}\nexec {shutil.which("ags")} "$@"\n')
             (falsos / "ags").chmod(0o755)
@@ -245,12 +289,15 @@ class Escritorio:
         self.entrada.pulsar(mods, tecla, mientras)
 
     def abrir_ventana(self, clase):
-        antes = len(self.ventanas())
         self._lanzar(["kitty", "--config", "NONE", "-o", "confirm_os_window_close=0", "--class", clase,
                       "sh", "-c", "sleep 600"], clase)
-        if not esperar(lambda: len(self.ventanas()) > antes, 20):
+        ventana = esperar(lambda: next((v for v in self.ventanas() if v["class"] == clase), None), 20)
+        if not ventana:
             raise AssertionError(f"no aparece la ventana {clase}:\n" + self.registro(clase)[-1500:])
-        time.sleep(0.2)
+        direccion = ventana["address"]
+        self.evaluar(f'hl.dispatch(hl.dsp.focus({{ window = "address:{direccion}" }}))')
+        if not esperar(lambda: self.activa().get("address") == direccion):
+            raise AssertionError(f"no se enfocó la ventana {clase}: {self.activa()}")
 
     def vaciar(self):
         """Sin ventanas y en el escritorio 1, para que cada prueba empiece igual."""

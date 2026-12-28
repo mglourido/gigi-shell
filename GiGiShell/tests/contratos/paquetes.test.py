@@ -113,7 +113,7 @@ def seguros():
 def en_cadenas():
     """Las órdenes que AGS escribe dentro de una línea de shell (`bash -c "…"`)."""
     orden = (r"(?:^|[;&|(\"'`{]|\$\(|\bthen\b|\bdo\b|\belse\b|\bif\b|\bexec\b|command -v)[ \t]*([a-z][\w.-]+)"
-             r"(?=[ \t;)|&\"'`]|$)")
+             r"(?![ \t]*=)(?=[ \t;)|&\"'`]|$)")
     for fichero, texto in fuentes_ags():
         for dobles, invertidas in re.findall(r'"((?:[^"\\\n]|\\.)*)"|`([^`]*)`', texto):
             cadena = dobles or invertidas

@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 from _accesibilidad import CAMPO, Widgets
-from _jaula_hyprland import Escritorio, ejecutar_en_jaula, esperar
+from _jaula_hyprland import Escritorio, ejecutar_en_jaula, esperar, probar_grupos
 from comun import RAIZ, leer, sin_comentarios_ts
 
 ERRORES = re.compile(r"JS ERROR|TypeError|ReferenceError|RangeError|SyntaxError|CRITICAL \*\*|-CRITICAL \*\*")
@@ -103,10 +103,11 @@ def setUpModule():
     e.arrancar_fondos()
     poner_espias()
     camara = casa / "gigishell/camara.json"
-    if not camara.exists():  # el destino «Cámara» solo se pinta con una cámara o ajustes de alguna
-        camara.parent.mkdir(parents=True, exist_ok=True)
-        camara.write_text(json.dumps({"version": 1, "preferida": None, "dispositivos": {
-            "ejemplo": {"nombre": "Cámara de ejemplo", "controles": {"brightness": 10}}}}))
+    # Sin acceso a cámaras físicas, una cámara recordada hace visible la sección.
+    camara.parent.mkdir(parents=True, exist_ok=True)
+    camara.unlink(missing_ok=True)
+    camara.write_text(json.dumps({"version": 1, "preferida": None, "dispositivos": {
+        "ejemplo": {"nombre": "Cámara de ejemplo", "controles": {"brightness": 10}}}}))
     shell = e.arrancar_shell()
     w = Widgets("Ajustes", e)
 
@@ -192,9 +193,9 @@ class Caso(unittest.TestCase):
             if self.reiniciado:  # la memoria del shell ya no es la de tus ajustes: se arranca de nuevo
                 parar_shell()
             for nombre in ("gigishell", "power-save"):
+                permitir(casa / nombre)
+                shutil.rmtree(casa / nombre, ignore_errors=True)
                 if (self.copia / nombre).is_dir():
-                    permitir(casa / nombre)
-                    shutil.rmtree(casa / nombre, ignore_errors=True)
                     shutil.copytree(self.copia / nombre, casa / nombre, symlinks=True)
             if self.reiniciado:
                 arrancar_shell()
@@ -333,15 +334,19 @@ class Apertura(Caso):
             self.assertTrue(esperar(lambda: not abierto()), "un clic fuera no la cierra")
 
     def test_abrir_y_cerrar_a_toda_velocidad(self):
+        # Cada respuesta confirma que el shell recibió el cambio sin esperar a
+        # que pinte la ventana. El atajo se comprueba en las demás pruebas.
         for _ in range(21):
-            e.pulsar(ATAJO)
+            respuesta = subprocess.run(["ags", "request", "toggle-settings"], capture_output=True,
+                                       text=True, timeout=10)
+            self.assertEqual((respuesta.returncode, respuesta.stdout.strip()), (0, "ok"), respuesta.stderr)
         self.assertTrue(esperar(abierto, 15), "tras 21 pulsaciones debería quedar abierta")
-        time.sleep(1)
         self.assertTrue(w.hay("Ajustes"))
         self.pintada_la_que_haya()
 
     def pintada_la_que_haya(self):
-        self.assertTrue(any(self.contenido(i) for i in navegacion()[2]), f"abierta y vacía: {w.textos()}")
+        secciones = navegacion()[2]
+        self.hasta(lambda: any(self.contenido(i) for i in secciones), lambda: f"abierta y vacía: {w.textos()}")
 
     def test_el_engranaje_de_ajustes_rapidos_la_abre_y_cierra_el_panel(self):
         e.pulsar("SUPER+M")
@@ -489,14 +494,15 @@ class Guardado(Caso):
         self.preferencias_puestas({"oomKiller": True}, self.SEGURIDAD)
 
     def test_cambiar_de_idioma_llega_hasta_lo_que_abre_hyprland(self):
-        generados = subprocess.run(["locale", "-a"], capture_output=True, text=True, timeout=20).stdout.split()
-        posibles = {"en_US.utf8": ("en_US.UTF-8", "Inglés (US)"), "es_ES.utf8": ("es_ES.UTF-8", "Español (ES)")}
+        lista = subprocess.run(["locale", "-a"], check=True, capture_output=True, text=True, timeout=20).stdout.split()
+        generados = {locale.lower().replace("utf-8", "utf8") for locale in lista}
+        posibles = {"en_us.utf8": ("en_US.UTF-8", "Inglés (US)"), "es_es.utf8": ("es_ES.UTF-8", "Español (ES)")}
         hay = [v for k, v in posibles.items() if k in generados]
         if not hay:
             self.skipTest("ni en_US ni es_ES generados en este equipo")
         idioma, rotulo = hay[0]
-        sin_generar = next((v for k, v in (("fr_FR.utf8", ("fr_FR.UTF-8", "Francés (FR)")),
-                                           ("de_DE.utf8", ("de_DE.UTF-8", "Alemán (DE)"))) if k not in generados), None)
+        sin_generar = next((v for k, v in (("fr_fr.utf8", ("fr_FR.UTF-8", "Francés (FR)")),
+                                           ("de_de.utf8", ("de_DE.UTF-8", "Alemán (DE)"))) if k not in generados), None)
         self.reiniciar(self.de_fabrica)
         self.abrir()
 
@@ -635,4 +641,5 @@ class JsonEstropeado(Caso):
 
 if __name__ == "__main__":
     ejecutar_en_jaula(__file__, ("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session", "ags", "awww"))
-    unittest.main(verbosity=2)
+    probar_grupos(("JsonEstropeado.test_a_medio_escribir", "JsonEstropeado.test_con_huecos_dentro",
+                   "JsonEstropeado.test_de_solo_lectura"), ("JsonEstropeado",))

@@ -5,13 +5,14 @@
 #   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta
 #   tests/ejecutar.sh --rust      además, `cargo test` de cada binario (compila: tarda)
 #   tests/ejecutar.sh --sin-jaulas   omite las pruebas que usan jaulas de escritorio
-#   tests/ejecutar.sh --jaulas-en-paralelo   ejecuta hasta dos jaulas de escritorio a la vez
+#   tests/ejecutar.sh --jaulas-en-paralelo   ejecuta hasta siete jaulas de escritorio a la vez
 # Si se combinan ambas opciones de jaulas, prevalece --sin-jaulas.
 #
 # Las pruebas TypeScript de lógica en tests/ags se ejecutan en paralelo. TRABAJOS_TEST=1
-# recupera la ejecución secuencial. Por defecto se lanzan hasta cuatro a la vez,
-# según las CPU disponibles. Las jaulas de escritorio comparten la GPU, por eso
-# su paralelismo es opcional y se limita a dos. Requiere Bash 5.1 o posterior.
+# recupera la ejecución secuencial. Por defecto se usa una plaza por CPU disponible,
+# hasta 16. JAULAS_TEST permite ajustar el límite de jaulas porque comparten la GPU.
+# Con al menos cuatro plazas, Barra y Ajustes reparten sus casos entre varias jaulas.
+# El número de jaulas también queda limitado por TRABAJOS_TEST. Requiere Bash 5.1 o posterior.
 #
 # Sale con 1 si falla alguno. Lo que no se puede ejecutar aquí (falta node, cargo…) sale como
 # OMITIDO, que no es un fallo pero tampoco una comprobación.
@@ -33,7 +34,7 @@ done
 trabajos="${TRABAJOS_TEST:-}"
 if [[ -z "$trabajos" ]]; then
   trabajos="$(nproc 2>/dev/null || printf '1\n')"
-  if (( trabajos > 4 )); then trabajos=4; fi
+  if (( trabajos > 16 )); then trabajos=16; fi
 fi
 if ! [[ "$trabajos" =~ ^[1-9][0-9]*$ ]]; then
   echo "TRABAJOS_TEST debe ser un entero positivo." >&2
@@ -46,10 +47,27 @@ if (( jaulas && (BASH_VERSINFO[0] < 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO
   echo "--jaulas-en-paralelo necesita Bash 5.1 o posterior." >&2
   exit 2
 fi
+if (( jaulas )); then
+  trabajos_jaulas="${JAULAS_TEST:-7}"
+  if ! [[ "$trabajos_jaulas" =~ ^[1-9][0-9]*$ ]]; then
+    echo "JAULAS_TEST debe ser un entero positivo." >&2
+    exit 2
+  fi
+  if (( trabajos_jaulas > trabajos )); then trabajos_jaulas="$trabajos"; fi
+fi
 
 bien=0 mal=0 omitidos=0
 lanzados=0 recogidos=0
-declare -a pids=() nombres=() plazos=() cola_jaulas=()
+declare -a pids=() nombres=() plazos=() inicios=() cola_jaulas=() grupos_jaulas=()
+# Las suites más lentas arrancan primero para reducir la espera al final.
+declare -A orden_jaulas=(
+  [tests/contratos/barra-real.test.py]="0 4"
+  [tests/contratos/ajustes-real.test.py]="1 5 6"
+  [tests/contratos/barra-pantalla-real.test.py]=2
+  [tests/contratos/orion-real.test.py]=3
+  [tests/contratos/barra-dispositivos-real.test.py]=7
+  [tests/contratos/atajos-reales.test.py]=8
+)
 resultados="$(mktemp -d)" || exit 1
 
 limpiar() {
@@ -67,13 +85,14 @@ trap 'exit 143' TERM
 
 lanzar() {   # $1 nombre; el resto, la orden
   local plazo="${PLAZO_TEST:-300}"
-  case "$1" in *-real.test.py|*-reales.test.py) plazo="${PLAZO_TEST:-900}" ;; esac
+  case "$1" in *-real.test.py*|*-reales.test.py*) plazo="${PLAZO_TEST:-900}" ;; esac
   [[ "$1" != *'(Rust)' ]] || plazo="${PLAZO_TEST:-1200}"
 
   timeout -k 5 "$plazo" "${@:2}" >"$resultados/$lanzados" 2>&1 </dev/null &
   pids[lanzados]=$!
   nombres[lanzados]="$1"
   plazos[lanzados]="$plazo"
+  inicios[lanzados]=$SECONDS
   lanzados=$((lanzados + 1))
 }
 
@@ -82,10 +101,10 @@ informar() {
   unset 'pids[id]'
 
   if (( codigo == 0 )); then
-    printf 'OK       %s\n' "${nombres[id]}"
+    printf 'OK       %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"
     bien=$((bien + 1))
   else
-    printf 'FALLO    %s\n' "${nombres[id]}"
+    printf 'FALLO    %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"
     tail -n 40 -- "$resultados/$id" | sed 's/^/         /'
     if (( codigo == 124 || codigo == 137 )); then
       printf '         No ha terminado en %s s: se ha cortado.\n' "${plazos[id]}"
@@ -96,21 +115,33 @@ informar() {
 }
 
 recoger() {
-  local id="${1:-$recogidos}" codigo=0
+  local id="$1" codigo=0
   wait "${pids[id]}" || codigo=$?
   informar "$id" "$codigo"
 }
 
-recoger_jaula() {
-  local pid id codigo=0
-  # Una jaula larga no debe dejar ocioso el hueco que acaba de liberar la otra.
-  wait -n -p pid "${pids[@]}" 2>/dev/null || codigo=$?
-  for id in "${!pids[@]}"; do
-    if [[ -z "${pid:-}" ]]; then
-      # Si ya habían terminado, wait -n no asigna un PID. Bash aún guarda el estado.
+recoger_cualquiera() {
+  local pid id codigo=0 activos
+  local -a ids=("${!pids[@]}")
+  if (( ${#ids[@]} == 1 || BASH_VERSINFO[0] < 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 1) )); then
+    recoger "${ids[0]}"
+    return
+  fi
+  # wait -n solo espera procesos que siguen activos. Recoge antes los que ya salieron.
+  activos=$'\n'"$(jobs -pr)"$'\n'
+  for id in "${ids[@]}"; do
+    if [[ "$activos" != *$'\n'"${pids[id]}"$'\n'* ]]; then
       recoger "$id"
       return
     fi
+  done
+  wait -n -p pid "${pids[@]}" 2>/dev/null || codigo=$?
+  if [[ -z "${pid:-}" ]]; then
+    # Terminaron entre la consulta y wait -n. Bash aún guarda el estado.
+    recoger "${ids[0]}"
+    return
+  fi
+  for id in "${ids[@]}"; do
     if [[ "${pids[id]}" == "$pid" ]]; then
       informar "$id" "$codigo"
       return
@@ -119,12 +150,12 @@ recoger_jaula() {
 }
 
 esperar_pendientes() {
-  while (( recogidos < lanzados )); do recoger; done
+  while (( recogidos < lanzados )); do recoger_cualquiera; done
 }
 
 probar() {
   lanzar "$@"
-  recoger
+  recoger "$(( lanzados - 1 ))"
 }
 omitir() { printf 'OMITIDO  %s (%s)\n' "$1" "$2"; omitidos=$((omitidos + 1)); }
 
@@ -135,28 +166,29 @@ ts=0
 while IFS= read -r t; do
   [[ "$t" == *"$filtro"* ]] || continue
 
-  case "$t" in
-    tests/contratos/ajustes-real.test.py|tests/contratos/atajos-reales.test.py|\
-    tests/contratos/barra-pantalla-real.test.py|tests/contratos/barra-real.test.py|\
-    tests/contratos/barra-dispositivos-real.test.py|tests/contratos/orion-real.test.py)
-      if (( sin_jaulas )); then
-        esperar_pendientes
-        omitir "$t" "--sin-jaulas"
-        continue
-      fi
-      # Dispositivos usa un nodo de bloque real y se ejecuta en serie.
-      if (( jaulas )) && [[ "$t" != tests/contratos/barra-dispositivos-real.test.py ]] &&
-        command -v python3 >/dev/null; then
-        cola_jaulas+=("$t")
-        continue
-      fi
-      ;;
-  esac
+  if [[ -n "${orden_jaulas[$t]:-}" ]]; then
+    if (( sin_jaulas )); then
+      esperar_pendientes
+      omitir "$t" "--sin-jaulas"
+      continue
+    fi
+    # Cada jaula tiene su propio /dev y espacio de montajes, también la de dispositivos.
+    if (( jaulas )) && command -v python3 >/dev/null; then
+      read -r -a posiciones <<< "${orden_jaulas[$t]}"
+      if (( trabajos_jaulas < 4 )); then posiciones=("${posiciones[0]}"); fi
+      for i in "${!posiciones[@]}"; do
+        orden="${posiciones[i]}"
+        cola_jaulas[orden]="$t"
+        if (( ${#posiciones[@]} > 1 )); then grupos_jaulas[orden]=$(( i + 1 )); fi
+      done
+      continue
+    fi
+  fi
 
   # Solo la lógica de AGS, cuya suite no necesita el escritorio real.
   if [[ "$t" == tests/ags/*.test.ts ]] && (( ts )); then
     lanzar "$t" node --test "$t"
-    if (( lanzados - recogidos >= trabajos )); then recoger; fi
+    if (( lanzados - recogidos >= trabajos )); then recoger_cualquiera; fi
     continue
   fi
 
@@ -172,13 +204,24 @@ done < <(find tests -type f \( -name '*.test.ts' -o -name '*.test.py' -o -name '
 esperar_pendientes
 
 # Las jaulas son la única carga activa durante esta fase.
-if [[ -n "${cola_jaulas[0]:-}" ]]; then
-  printf '\nJaulas de escritorio (hasta dos a la vez)\n'
-  for t in "${cola_jaulas[@]}"; do
-    lanzar "$t" python3 -B "$t"
-    if (( lanzados - recogidos >= 2 )); then recoger_jaula; fi
+lanzar_jaula() {
+  local nombre="$1" fichero="$2"
+  lanzar "$nombre" python3 -B "$fichero" "${@:3}"
+  if (( lanzados - recogidos >= trabajos_jaulas )); then recoger_cualquiera; fi
+}
+
+if (( ${#cola_jaulas[@]} )); then
+  printf '\nJaulas de escritorio (hasta %d a la vez)\n' "$trabajos_jaulas"
+  for orden in "${!cola_jaulas[@]}"; do
+    t="${cola_jaulas[orden]}"
+    grupo="${grupos_jaulas[orden]:-}"
+    if [[ -n "$grupo" ]]; then
+      lanzar_jaula "$t (grupo $grupo)" "$t" "--grupo-$grupo"
+    else
+      lanzar_jaula "$t" "$t"
+    fi
   done
-  while (( recogidos < lanzados )); do recoger_jaula; done
+  esperar_pendientes
 fi
 
 if (( rust )); then
@@ -191,6 +234,7 @@ if (( rust )); then
   done
 fi
 
-printf '\n%d bien, %d con fallos, %d omitidos.\n' "$bien" "$mal" "$omitidos"
+printf '\n%d bien, %d con fallos, %d omitidos. Tiempo total: %d min %02d s.\n' \
+  "$bien" "$mal" "$omitidos" "$(( SECONDS / 60 ))" "$(( SECONDS % 60 ))"
 if (( bien + mal + omitidos == 0 )); then echo "Ningún test coincide con «$filtro»." >&2; exit 2; fi
 (( mal == 0 ))
