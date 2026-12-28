@@ -52,7 +52,7 @@ binarios nativos y tests propone lo que elegiste antes.
 | ¿Preparar la hibernación? | no | Crea un swapfile de varios GiB y modifica el arranque (GRUB). |
 | ¿Instalar los fondos? | sí | Sin ellos se ve un fondo negro ([detalle](#fondos-de-pantalla)). |
 | ¿Instalar las imágenes de fastfetch? | sí | Sin ellas sale el logo ASCII de la distribución ([detalle](#imágenes-de-fastfetch)). |
-| ¿Vas a desarrollar GiGiShell? | no | Añade `~/.github/`, los tests (con `xdg-dbus-proxy`, que usan para leer el bus del sistema) y la orden `gigishell` ([detalle](#desarrollo-y-tests)). |
+| ¿Vas a desarrollar GiGiShell? | no | Añade las herramientas de desarrollo, `~/.github/`, los tests y la orden `gigishell` ([detalle](#desarrollo-y-tests)). |
 | ¿Borrar Rust y cargo tras compilar? | sí; no si ya los tenías | Quita `rustup`, `~/.cargo`, `~/.rustup`. No se pregunta si vas a desarrollar (se conservan) ni si Rust viene de un paquete del sistema. Si algún binario no se compila, se conservan. Al actualizar se descargan de nuevo solo si hay algo que compilar, y se vuelven a borrar. |
 | ¿Instalar la documentación? | sí | Carpeta `docs/` ([detalle](#documentación)). |
 | ¿Binarios optimizados para esta CPU? | no | No funcionarán en otro PC. |
@@ -82,9 +82,9 @@ Sin opciones se hace la instalación completa (o se pregunta, si ya está instal
 
 | Opción o variable | Efecto |
 |---|---|
-| `--actualizar` | Pone al día un equipo ya instalado, sin preguntas de configuración. Se puede juntar con `--sin-paquetes`. |
+| `--actualizar` | Pone al día un equipo ya instalado e instala los paquetes que falten según la elección de desarrollo. Se puede juntar con `--sin-paquetes`. |
 | `--sin-paquetes` | Todo salvo instalar paquetes (otra distro, o dependencias ya puestas). |
-| `--solo-paquetes` | Solo instala las dependencias. |
+| `--solo-paquetes` | Solo instala los paquetes. Añade los de desarrollo si los tests ya están instalados. |
 | `GIGISHELL_BRANCH=<rama>` | Instala otra rama en vez de `main`. |
 | `KITTY_PROFILE`, `FIREFOX_PROFILE` | `auto` (por defecto), `laptop`, `desktop` o `conservar`. Ver [Kitty](kitty-profiles.md) y [Firefox](firefox-profiles.md). |
 | `RUST_NATIVO=1\|0` | Compila los binarios para la CPU de este equipo o genéricos; sin valor, pregunta. |
@@ -160,9 +160,10 @@ No hace falta reiniciar AGS ni desinstalar `dunst`.
 
 ## Desarrollo y tests
 
-El instalador pregunta si vas a desarrollar GiGiShell (de fábrica, no). Si dices que sí, añade `~/.github/`, los tests
-(`~/GiGiShell/tests/`) y el alias `gigishell`. El shell no usa nada de eso. Los tests sirven para comprobar, por
-ejemplo tras una actualización, que la lógica sigue funcionando.
+Si activas el modo de desarrollo, el instalador añade `~/.github/`, los tests
+(`~/GiGiShell/tests/`), el alias `gigishell` y los paquetes `neovim`, `github-cli`,
+`oxipng`, `flac` y `xdg-dbus-proxy`. Los tests sirven para comprobar, por ejemplo tras una
+actualización, que la lógica sigue funcionando.
 
 ```sh
 ~/GiGiShell/tests/ejecutar.sh             # todos (medio minuto); no cambia nada del equipo
@@ -170,8 +171,8 @@ ejemplo tras una actualización, que la lógica sigue funcionando.
 ~/GiGiShell/tests/ejecutar.sh --rust      # también los de los binarios Rust, que compila
 ```
 
-No cubren la interfaz ni la instalación: para esta, `~/GiGiShell/bin/preflight.sh --installed`. Para poner o
-quitar todo esto después, repite el instalador y cambia la respuesta.
+No cubren la interfaz ni la instalación: para esta, `~/GiGiShell/bin/preflight.sh --installed`. Puedes
+cambiar la elección al reinstalar. Los paquetes ya instalados se conservan al desactivar el modo.
 
 ## Documentación
 

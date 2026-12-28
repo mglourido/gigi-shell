@@ -290,17 +290,17 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
     "$fastfetch_previo" || FASTFETCH_IMAGENES=0
 fi
 
-# Lo que solo necesita quien desarrolla: ~/.github/, GiGiShell/tests/ y el alias `gigishell`. El
-# shell no lo usa. La elección vive en el mismo sparse-checkout; bash, zsh y fish definen el
+# El modo de desarrollo añade herramientas, ~/.github/, GiGiShell/tests/ y el alias
+# `gigishell`. La elección vive en el mismo sparse-checkout; bash, zsh y fish definen el
 # alias solo si existe tests/ejecutar.sh. De fábrica no; si los tests ya están, sí. Se mira el
 # fichero y no la carpeta: un __pycache__ olvidado la mantendría viva.
 DESARROLLO=0
-if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
-  desarrollo_previo=no
-  [[ -f "$GIGISHELL/tests/ejecutar.sh" ]] && desarrollo_previo=si
-  if preguntar_eleccion "¿Vas a desarrollar GiGiShell? (añade los tests, ~/.github y la orden 'gigishell'; para usarlo no hace falta)" "$desarrollo_previo"; then
-    DESARROLLO=1
-  fi
+desarrollo_previo=no
+[[ -f "$GIGISHELL/tests/ejecutar.sh" ]] && desarrollo_previo=si
+if [[ "$MODO_INSTALACION" == solo-paquetes ]]; then
+  [[ "$desarrollo_previo" == no ]] || DESARROLLO=1
+elif preguntar_eleccion "¿Vas a desarrollar GiGiShell? (añade herramientas de desarrollo, los tests, ~/.github y la orden 'gigishell')" "$desarrollo_previo"; then
+  DESARROLLO=1
 fi
 
 # Rust solo hace falta para compilar. Quien desarrolla lo conserva y no se le pregunta; tampoco si
@@ -814,7 +814,7 @@ comprobar_pacman_libre() {
 install_packages() {
   local official=(
     git curl python xdg-utils shared-mime-info base-devel util-linux polkit
-    less man-db tar hwinfo openbsd-netcat neovim
+    less man-db tar hwinfo openbsd-netcat
     # Estas cuatro llegaban SIEMPRE como dependencia transitiva de otra cosa, así que
     # nunca se notó que no estaban declaradas. Se declaran porque su ausencia no da
     # error, da un escritorio a medias:
@@ -932,9 +932,16 @@ install_packages() {
     smartmontools lm_sensors pciutils usbutils udisks2 lsof ntfsprogs dosfstools exfatprogs
     alsa-utils inotify-tools dbus kmod
     networkmanager bluez bluez-utils xdg-user-dirs
-    clamav firejail bubblewrap file oxipng flac cups geoclue gamemode
+    clamav firejail bubblewrap file cups geoclue gamemode
     # mesa-utils (glxinfo/eglinfo) y vulkan-tools (vulkaninfo): los gráficos de Ajustes > Sistema.
-    mesa-utils vulkan-tools lshw github-cli
+    mesa-utils vulkan-tools lshw
+  )
+  local -a paquetes_desarrollo=(
+    neovim github-cli
+    # El hook de pre-push optimiza las imágenes PNG y los sonidos Ogg FLAC.
+    oxipng flac
+    # Los contratos de tests/ leen el bus del sistema a través de este proxy.
+    xdg-dbus-proxy
   )
 
   command -v pacman >/dev/null || die "La instalación automática de paquetes solo admite Arch/CachyOS. Usa --sin-paquetes y sigue las instrucciones de docs/SETUP.md."
@@ -962,8 +969,7 @@ install_packages() {
 
   # CachyOS ofrece su perfil Pure de Fish y el actualizador de mirrors. En Arch
   # puro esos paquetes no existen, así que solo se agregan cuando el repositorio
-  # configurado los proporciona. VS Code se instala solo si ningún paquete ya
-  # aporta el comando `code` (por ejemplo visual-studio-code-bin).
+  # configurado los proporciona.
   local optional_official
   for optional_official in cachyos-fish-config cachyos-rate-mirrors; do
     pacman -Si "$optional_official" >/dev/null 2>&1 && official+=("$optional_official")
@@ -972,12 +978,12 @@ install_packages() {
   # bibata-cursor-theme no está en los repos oficiales (vive en chaotic-aur y en AUR);
   # el ayudante lo resuelve desde donde esté.
   official+=(bibata-cursor-theme)
+  # También sirve un paquete alternativo que aporte `code`.
   command -v code >/dev/null 2>&1 || official+=(code)
 
-  # Solo para desarrollar: los contratos de tests/ leen el bus del sistema a través de
-  # xdg-dbus-proxy, que no deja escribir; sin él las pruebas de red, batería, discos y Bluetooth
-  # no pueden correr. Se mira además el fichero porque `solo-paquetes` no pregunta.
-  if (( DESARROLLO )) || [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]; then official+=(xdg-dbus-proxy); fi
+  if (( DESARROLLO )); then
+    official+=("${paquetes_desarrollo[@]}")
+  fi
 
   # TLP solo en portátiles. El paso 9 instala sus perfiles conmutables ÚNICAMENTE si
   # `tlp` ya existe, y nadie lo instalaba nunca: Ajustes > Energía se quedaba sin el
@@ -2135,18 +2141,17 @@ configure_default_shell() {
     fi
 
   # --- 6b. Fijar el almacén de secretos de VS Code ---
-    # VS Code lo instala el paso `paquetes` (official+=(code)), pero NADIE en esta sesión
-    # ofrece el Secret Service `org.freedesktop.secrets`: KWallet/ksecretd está retirado a
-    # propósito (hypr/gigishell/autostart.lua) y gnome-keyring no se instala. Sin esto, toda
-    # instalación limpia recibe un cartel modal pidiendo el llavero del sistema en CADA
-    # arranque de VS Code. El porqué del compromiso, en la cabecera del script.
-    VSCODE_CONFIGURATOR="$GIGISHELL/bin/configurar-vscode.sh"
-    if [ -x "$VSCODE_CONFIGURATOR" ]; then
-    info "Fijando el almacén de secretos de VS Code ..."
-    "$VSCODE_CONFIGURATOR" aplicar \
-      || warn "No se pudo configurar password-store en ~/.vscode/argv.json. Vuelve a intentarlo con: $VSCODE_CONFIGURATOR aplicar"
-    else
-    warn "No encontré $VSCODE_CONFIGURATOR; VS Code pedirá el llavero del sistema en cada arranque."
+    # La sesión no ofrece `org.freedesktop.secrets`, así que VS Code pediría el llavero
+    # en cada arranque. El porqué del ajuste, en la cabecera del script.
+    if command -v code >/dev/null 2>&1; then
+      VSCODE_CONFIGURATOR="$GIGISHELL/bin/configurar-vscode.sh"
+      if [ -x "$VSCODE_CONFIGURATOR" ]; then
+        info "Fijando el almacén de secretos de VS Code ..."
+        "$VSCODE_CONFIGURATOR" aplicar \
+          || warn "No se pudo configurar password-store en ~/.vscode/argv.json. Vuelve a intentarlo con: $VSCODE_CONFIGURATOR aplicar"
+      else
+        warn "No encontré $VSCODE_CONFIGURATOR; VS Code pedirá el llavero del sistema en cada arranque."
+      fi
     fi
 
   # --- 7. Generar el CSS que carga app.ts ---

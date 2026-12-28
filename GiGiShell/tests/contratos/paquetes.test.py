@@ -33,12 +33,12 @@ def sin_comentarios(texto, marcas):
     return "\n".join(l for l in texto.splitlines() if not l.lstrip().startswith(marcas))
 
 
-def declarados():
+def declarados(grupo="official"):
     texto = leer("install.sh")
     cuerpo = texto[texto.index("install_packages() {"):texto.index('paquetes_instalar "${official[@]}"')]
     cuerpo = "\n".join(l.split("#")[0] for l in cuerpo.splitlines())
     nombres = set()
-    for lista in re.findall(r"official\+?=\((.*?)\)", cuerpo, re.S):
+    for lista in re.findall(rf"\b{grupo}\+?=\((.*?)\)", cuerpo, re.S):
         nombres.update(re.findall(r'(?<![\w$"{-])[a-z0-9][a-z0-9+._-]*', lista))
     return nombres
 
@@ -181,7 +181,8 @@ class Declarados(Base):
     def test_lo_que_solo_usan_los_contratos_esta_declarado_e_instalado(self):
         # `_jaula_hyprland.py` lo llama para ver el bus del sistema en solo lectura; no lo llama el shell,
         # así que no lo cubre la prueba de arriba.
-        self.assertIn("xdg-dbus-proxy", declarados(), "install.sh no lo instala a quien desarrolla")
+        self.assertIn("xdg-dbus-proxy", declarados("paquetes_desarrollo"),
+                      "install.sh no lo instala a quien desarrolla")
         self.assertTrue(shutil.which("xdg-dbus-proxy"), "falta xdg-dbus-proxy (install.sh, con desarrollo)")
 
     def test_cada_modulo_de_python_viene_de_un_paquete_declarado(self):

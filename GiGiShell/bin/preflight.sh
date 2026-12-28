@@ -208,8 +208,7 @@ if [[ "$mode" == "--installed" ]]; then
     modprobe:kmod btop:btop kitty:kitty firefox:firefox
     zsh:zsh stty:util-linux fzf:fzf eza:eza bat:bat duf:duf
     pkgfile:pkgfile fastfetch:fastfetch less:less man:man-db whatis:man-db
-    tar:tar expac:expac hwinfo:hwinfo nc:openbsd-netcat nvim:neovim
-    code:code fc-match:fontconfig
+    tar:tar expac:expac hwinfo:hwinfo nc:openbsd-netcat code:code fc-match:fontconfig
     dolphin:dolphin kbuildsycoca6:kservice kwriteconfig6:kconfig qt6ct:qt6ct xdg-open:xdg-utils
     update-mime-database:shared-mime-info
     ark:ark 7z:7zip unrar:unrar elisa:elisa filelight:filelight
@@ -229,6 +228,9 @@ if [[ "$mode" == "--installed" ]]; then
     # elegido: libhyprcursor coge el primer tema con manifest.hl que encuentre.
     hyprcursor-util:hyprcursor xcur2png:xcur2png
   )
+  if [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]; then
+    commands+=(nvim:neovim)
+  fi
   for entry in "${commands[@]}"; do
     command="${entry%%:*}"
     package="${entry#*:}"
@@ -746,7 +748,10 @@ EOF
   fi
   # cava es OPCIONAL a propósito: sin él la onda de Spotify de la barra no falla, cae a su
   # animación procedimental (servicios/multimedia/espectro.ts). No puede ser un `fail`.
-  optional_commands=(nvidia-smi gh lshw glxinfo vulkaninfo sensors smartctl magick cava squeekboard)
+  optional_commands=(nvidia-smi lshw glxinfo vulkaninfo sensors smartctl magick cava squeekboard)
+  if [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]; then
+    optional_commands+=(gh)
+  fi
   for command in "${optional_commands[@]}"; do
     command -v "$command" >/dev/null 2>&1 || warn "comando opcional no disponible: $command"
   done
