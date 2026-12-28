@@ -11,6 +11,7 @@ import acc from "../../../../../ags/textos/ajustes/accesibilidad.json" with { ty
 
 const b = t.barra
 const INTERRUPTORES: [string, string][] = [
+  [t.apariencia.desplazamientoSuave.titulo, "desplazamientoSuaveAjustes"],
   [t.apariencia.acento.titulo, "acentoAdaptativoEnabled"],
   [t.apariencia.acentoVideos.titulo, "acentoVideos"],
   [t.apariencia.auraCaratulaSpotify.titulo, "auraCaratulaSpotify"],

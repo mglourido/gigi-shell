@@ -14,6 +14,7 @@ import {
 import {
   acentoAdaptativoEnabled, setAcentoAdaptativoEnabled,
   acentoVideos, setAcentoVideos,
+  desplazamientoSuaveAjustes, setDesplazamientoSuaveAjustes,
   auraCaratulaSpotify, setAuraCaratulaSpotify,
   spotifyBarEnabled, setSpotifyBarEnabled,
   batteryBarEnabled, setBatteryBarEnabled,
@@ -64,8 +65,7 @@ function FilaAppBandeja({ app }: { app: TrayAppInfo }) {
   )
 }
 
-/** Apariencia visual del shell: qué se ve y cómo, nunca cómo se comporta.
- *  Ver la sección "Reparto de ajustes en Diseño / Comportamiento" de la spec. */
+/** Apariencia visual del shell y animaciones de Ajustes. */
 export default function SeccionDiseno() {
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={14} cssClasses={["sp-section", "dev-section"]} hexpand>
@@ -85,6 +85,12 @@ export default function SeccionDiseno() {
       </TarjetaAjustes>
 
       <TarjetaAjustes titulo={textosPersonalizacion.seccionesNuevas.funcionesShell.apariencia} icono="󰏘">
+        <AjusteInterruptor
+          titulo={textosPersonalizacion.apariencia.desplazamientoSuave.titulo}
+          informacion={textosPersonalizacion.apariencia.desplazamientoSuave.descripcion}
+          activo={desplazamientoSuaveAjustes}
+          alAlternar={() => setDesplazamientoSuaveAjustes(!desplazamientoSuaveAjustes.get())}
+        />
         <SelectorFondoShell />
         <AjusteInterruptor titulo={textosPersonalizacion.apariencia.acento.titulo} informacion={textosPersonalizacion.apariencia.acento.descripcion} activo={acentoAdaptativoEnabled} alAlternar={() => setAcentoAdaptativoEnabled(!acentoAdaptativoEnabled.get())} />
         <AjusteInterruptor titulo={textosPersonalizacion.apariencia.acentoVideos.titulo} informacion={textosPersonalizacion.apariencia.acentoVideos.descripcion} activo={acentoVideos} alAlternar={() => setAcentoVideos(!acentoVideos.get())} visible={acentoAdaptativoEnabled} />

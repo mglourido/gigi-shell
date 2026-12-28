@@ -56,6 +56,7 @@ GiGiShell
 │   ├── Pantalla: resolución, Hz, escala, VRR, fps máximos de animaciones (normal / jugando), luz nocturna, horarios, modos de luz y brillo (se activan en Quick Settings)
 │   ├── Inactividad: apagar pantalla, bloquear, suspender, hibernar
 │   ├── Personalización: diseño, comportamiento (incluye vincular Spotify), acento, daltonismo
+│   ├── Desplazamiento suave con la rueda, activado por defecto y configurable en Diseño → Apariencia
 │   ├── Wallpapers
 │   ├── Ratón, touchpad y teclado (incluye F1–F12 como teclas de función en teclados hid_apple, y teclado virtual con botón en la barra)
 │   ├── Impresoras

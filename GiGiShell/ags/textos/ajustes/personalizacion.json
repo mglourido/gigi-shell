@@ -27,6 +27,10 @@
     "portapapeles": "Portapapeles"
   },
   "apariencia": {
+    "desplazamientoSuave": {
+      "titulo": "Desplazamiento suave",
+      "descripcion": "Anima el desplazamiento con la rueda del ratón en Ajustes."
+    },
     "fondo": {
       "titulo": "Color de fondo global",
       "descripcion": "Cambia el fondo principal del Shell",

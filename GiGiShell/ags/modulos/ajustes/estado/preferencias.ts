@@ -251,6 +251,8 @@ export { acentoAdaptativoEnabled }
 // Default: sí (lo mismo que con una imagen); apagarlo deja los colores de fábrica mientras haya un vídeo.
 const [acentoVideos, _setAcentoVideos] = createState(true)
 export { acentoVideos }
+const [desplazamientoSuaveAjustes, _setDesplazamientoSuaveAjustes] = createState(true)
+export { desplazamientoSuaveAjustes }
 
 // Margen superior efectivo de una superficie anclada arriba (paneles, popups, OSD).
 // Con auto-ocultado el bar vive en exclusivity NORMAL: no reserva nada, así que cada
@@ -725,6 +727,9 @@ function load() {
       _setAcentoAdaptativoEnabled(saved.acentoAdaptativo)
     }
     if (typeof saved.acentoVideos === "boolean") _setAcentoVideos(saved.acentoVideos)
+    if (typeof saved.desplazamientoSuaveAjustes === "boolean") {
+      _setDesplazamientoSuaveAjustes(saved.desplazamientoSuaveAjustes)
+    }
     if (typeof saved.batteryMonitor === "boolean") _setBatteryMonitorEnabled(saved.batteryMonitor)
     if (typeof saved.tempMonitor === "boolean") _setTempMonitorEnabled(saved.tempMonitor)
     if (typeof saved.ramMonitor === "boolean") _setRamMonitorEnabled(saved.ramMonitor)
@@ -879,6 +884,7 @@ function save() {
       fondoShell: fondoShell.get(),
       acentoAdaptativo: acentoAdaptativoEnabled.get(),
       acentoVideos: acentoVideos.get(),
+      desplazamientoSuaveAjustes: desplazamientoSuaveAjustes.get(),
       batteryMonitor: batteryMonitorEnabled.get(),
       tempMonitor: tempMonitorEnabled.get(),
       ramMonitor: ramMonitorEnabled.get(),
@@ -1114,6 +1120,11 @@ export function setAcentoAdaptativoEnabled(on: boolean) {
 export function setAcentoVideos(on: boolean) {
   if (acentoVideos.get() === on) return
   _setAcentoVideos(on)
+  save()
+}
+export function setDesplazamientoSuaveAjustes(activo: boolean) {
+  if (desplazamientoSuaveAjustes.get() === activo) return
+  _setDesplazamientoSuaveAjustes(activo)
   save()
 }
 export function setBatteryMonitorEnabled(on: boolean) {

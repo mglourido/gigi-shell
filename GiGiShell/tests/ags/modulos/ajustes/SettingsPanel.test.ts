@@ -28,7 +28,7 @@ if (!sinAgs) {
         crearContenidoSeccion: (s: string) => { espia("montar")(s); return widget(`seccion-${s}`) },
       },
       "ags/modulos/ajustes/componentes/TituloSeccion": { default: () => widget("titulo") },
-      "ags/modulos/ajustes/preferences": { clasesFondoShell: (c: string) => [c] },
+      "ags/modulos/ajustes/preferences": { clasesFondoShell: (c: string) => [c], desplazamientoSuaveAjustes: estado(true) },
       "ags/servicios/dispositivos/tecladoVirtual": { tecladoEnPantalla: estado(false) },
       "ags/utilidades/tamanoLamina": {
         altoTeclado: () => 0, medidasLamina: () => ({ ancho: 880, alto: 700 }),

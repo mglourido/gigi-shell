@@ -3,6 +3,7 @@ import { Gtk, Gdk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import { espacioDisponible, seguirGeometriaMonitor } from "../../../utilidades/tamanoLamina"
 import { settingsPanelVisible } from "../../../estado/shell"
+import { conectarDesplazamientoSuave } from "./desplazamientoSuave"
 import {
   ITEMS_NAVEGACION, SECCIONES_POR_ID, esGrupo,
   type IdSeccion, type SeccionNavegacion,
@@ -149,6 +150,7 @@ export default function NavegacionAjustes({
         cssClasses={["sp-nav-scroll"]}
         $={(self: Gtk.ScrolledWindow) => {
           lista = self
+          conectarDesplazamientoSuave(self)
           aplicarTecho()
           seguirGeometriaMonitor(gdkmonitor, aplicarTecho)(self)
         }}

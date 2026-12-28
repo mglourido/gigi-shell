@@ -7,12 +7,13 @@
 // ventana. Ojo: tiene que ser UN solo <With>, no dos anidados — ver la nota junto a él.
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
-import { With, createState, createComputed } from "ags"
+import { With, createState, createComputed, onCleanup } from "ags"
 import { blurSuave } from "../../utilidades/blurSuave"
 import {
   settingsPanelVisible, setSettingsPanelVisible, privilegedPromptActive, seccionAjustes, setSeccionAjustes,
 } from "../../estado/shell"
 import NavegacionAjustes from "./panel/NavegacionAjustes.tsx"
+import { conectarDesplazamientoSuave } from "./panel/desplazamientoSuave"
 import { crearContenidoSeccion, SECCIONES_POR_ID, type IdSeccion } from "./panel/secciones.tsx"
 import TituloSeccion from "./componentes/TituloSeccion"
 import { clasesFondoShell } from "./preferences"
@@ -72,6 +73,7 @@ export default function SettingsPanel(gdkmonitor: Gdk.Monitor) {
   // conserva en `seccion` entre aperturas; lo que se tira es el árbol de widgets.
   const vistaActiva = createComputed(() => settingsPanelVisible() ? seccion() : null)
   let contenidoDesplazable: Gtk.ScrolledWindow | undefined
+  let cancelarDesplazamiento: (() => void) | undefined
 
   const actualizarNav = () => {
     const nuevasMedidas = medidasLamina(gdkmonitor, DISENO)
@@ -98,6 +100,7 @@ export default function SettingsPanel(gdkmonitor: Gdk.Monitor) {
         navCompacta={navCompacta}
         seccion={seccion}
         seleccionar={(destino) => {
+          cancelarDesplazamiento?.()
           establecerSeccion(destino)
           contenidoDesplazable?.get_vadjustment().set_value(0)
         }}
@@ -114,6 +117,8 @@ export default function SettingsPanel(gdkmonitor: Gdk.Monitor) {
           $={(self: Gtk.ScrolledWindow) => {
             contenidoDesplazable = self
             desactivarDesplazarAlFoco(self)
+            cancelarDesplazamiento = conectarDesplazamientoSuave(self)
+            onCleanup(seccion.subscribe(cancelarDesplazamiento))
           }}
           hexpand
           vexpand
