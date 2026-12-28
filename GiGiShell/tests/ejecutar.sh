@@ -5,6 +5,10 @@
 #   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta
 #   tests/ejecutar.sh --rust      además, `cargo test` de cada binario (compila: tarda)
 #
+# Las pruebas TypeScript de lógica en tests/ags se ejecutan en paralelo. TRABAJOS_TEST=1
+# recupera la ejecución secuencial. Por defecto se lanzan hasta cuatro a la vez,
+# según las CPU disponibles.
+#
 # Sale con 1 si falla alguno. Lo que no se puede ejecutar aquí (falta node, cargo…) sale como
 # OMITIDO, que no es un fallo pero tampoco una comprobación.
 set -uo pipefail
@@ -20,23 +24,72 @@ for a in "$@"; do
   esac
 done
 
+trabajos="${TRABAJOS_TEST:-}"
+if [[ -z "$trabajos" ]]; then
+  trabajos="$(nproc 2>/dev/null || printf '1\n')"
+  if (( trabajos > 4 )); then trabajos=4; fi
+fi
+if ! [[ "$trabajos" =~ ^[1-9][0-9]*$ ]]; then
+  echo "TRABAJOS_TEST debe ser un entero positivo." >&2
+  exit 2
+fi
+
 bien=0 mal=0 omitidos=0
-# Tope por fichero: un cambio que deja el código en bucle tiene que salir como fallo, no colgarlo
-# todo. `timeout` mata el grupo entero (node lanza un hijo por fichero); a cambio los pone fuera del
-# grupo del terminal, así que Ctrl-C se atiende al acabar el test en curso.
+lanzados=0 recogidos=0
+declare -a pids=() nombres=() plazos=()
+resultados="$(mktemp -d)" || exit 1
+
+limpiar() {
+  local pid
+  while IFS= read -r pid; do
+    # timeout reenvía TERM a su grupo y corta los procesos que sigan vivos.
+    kill -TERM "$pid" 2>/dev/null || :
+  done < <(jobs -p)
+  wait
+  rm -rf -- "$resultados"
+}
+trap limpiar EXIT
 trap 'exit 130' INT
-probar() {   # $1 nombre; el resto, la orden
-  local salida codigo=0 plazo="${PLAZO_TEST:-300}"
-  case "$1" in *-real.test.py|*-reales.test.py) plazo="${PLAZO_TEST:-900}" ;; esac   # un escritorio entero en la jaula
-  [[ "$1" != *'(Rust)' ]] || plazo="${PLAZO_TEST:-1200}"   # incluye compilar
-  salida="$(timeout -k 5 "$plazo" "${@:2}" 2>&1 </dev/null)" || codigo=$?
+trap 'exit 143' TERM
+
+lanzar() {   # $1 nombre; el resto, la orden
+  local plazo="${PLAZO_TEST:-300}"
+  case "$1" in *-real.test.py|*-reales.test.py) plazo="${PLAZO_TEST:-900}" ;; esac
+  [[ "$1" != *'(Rust)' ]] || plazo="${PLAZO_TEST:-1200}"
+
+  timeout -k 5 "$plazo" "${@:2}" >"$resultados/$lanzados" 2>&1 </dev/null &
+  pids[lanzados]=$!
+  nombres[lanzados]="$1"
+  plazos[lanzados]="$plazo"
+  lanzados=$((lanzados + 1))
+}
+
+recoger() {
+  local id="$recogidos" codigo=0
+  wait "${pids[id]}" || codigo=$?
+  unset 'pids[id]'
+
   if (( codigo == 0 )); then
-    printf 'OK       %s\n' "$1"; bien=$((bien + 1))
+    printf 'OK       %s\n' "${nombres[id]}"
+    bien=$((bien + 1))
   else
-    printf 'FALLO    %s\n' "$1"; mal=$((mal + 1))
-    (( codigo != 124 && codigo != 137 )) || salida+=$'\n'"No ha terminado en $plazo s: se ha cortado."
-    printf '%s\n' "$salida" | tail -n 40 | sed 's/^/         /'
+    printf 'FALLO    %s\n' "${nombres[id]}"
+    tail -n 40 -- "$resultados/$id" | sed 's/^/         /'
+    if (( codigo == 124 || codigo == 137 )); then
+      printf '         No ha terminado en %s s: se ha cortado.\n' "${plazos[id]}"
+    fi
+    mal=$((mal + 1))
   fi
+  recogidos=$((recogidos + 1))
+}
+
+esperar_pendientes() {
+  while (( recogidos < lanzados )); do recoger; done
+}
+
+probar() {
+  lanzar "$@"
+  recoger
 }
 omitir() { printf 'OMITIDO  %s (%s)\n' "$1" "$2"; omitidos=$((omitidos + 1)); }
 
@@ -46,6 +99,16 @@ ts=0
 
 while IFS= read -r t; do
   [[ "$t" == *"$filtro"* ]] || continue
+
+  # Solo la lógica de AGS, cuya suite no necesita el escritorio real.
+  if [[ "$t" == tests/ags/*.test.ts ]] && (( ts )); then
+    lanzar "$t" node --test "$t"
+    if (( lanzados - recogidos >= trabajos )); then recoger; fi
+    continue
+  fi
+
+  # Conserva el orden y el acceso exclusivo al entorno para el resto.
+  esperar_pendientes
   case "$t" in
     *.ts) if (( ts )); then probar "$t" node --test "$t"; else omitir "$t" "hace falta node 22.18 o posterior"; fi ;;
     *.py) if command -v python3 >/dev/null; then probar "$t" python3 -B "$t"; else omitir "$t" "falta python3"; fi ;;
@@ -53,6 +116,7 @@ while IFS= read -r t; do
     *.lua) if command -v lua >/dev/null; then probar "$t" lua "$t"; else omitir "$t" "falta lua"; fi ;;
   esac
 done < <(find tests -type f \( -name '*.test.ts' -o -name '*.test.py' -o -name '*.test.sh' -o -name '*.test.lua' \) | sort)
+esperar_pendientes
 
 if (( rust )); then
   [[ -d "$HOME/.cargo/bin" ]] && PATH="$HOME/.cargo/bin:$PATH"
