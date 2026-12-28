@@ -2116,6 +2116,14 @@ configure_default_shell() {
 
   # --- 6. Seleccionar y aplicar el perfil de rendimiento de Firefox ---
     FIREFOX_SELECTOR="$GIGISHELL/bin/firefox-profile.sh"
+    # Al actualizar, la elección sigue siendo la misma aunque cambien los fragmentos
+    # o Firefox haya registrado un directorio de perfil predeterminado distinto.
+    if [[ "$FIREFOX_PROFILE" == conservar && -x "$FIREFOX_SELECTOR" ]] \
+      && (( ! FIREFOX_PROFILE_EXPLICITO && (ACTUALIZAR || ! INTERACTIVE) )) \
+      && ! "$FIREFOX_SELECTOR" status >/dev/null 2>&1; then
+      firefox_config_dir="${FIREFOX_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/firefox}"
+      FIREFOX_PROFILE="$(perfil_actual "$firefox_config_dir/active-profile.js" || printf 'conservar\n')"
+    fi
     if [[ "$FIREFOX_PROFILE" == conservar ]]; then
     info "Se conserva el perfil actual de Firefox."
     elif [ -x "$FIREFOX_SELECTOR" ]; then

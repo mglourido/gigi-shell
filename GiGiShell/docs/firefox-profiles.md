@@ -52,8 +52,10 @@ Un `user.js` real previo se conserva como `user.js.pre-gigishell`.
   `base.js` + perfil y que el `user.js` del perfil real apunta al generado.
 
 `install.sh` lo ejecuta con `FIREFOX_PROFILE` (`auto`, `laptop`, `desktop` o
-`conservar`); ver [SETUP.md](SETUP.md). Firefox lee `user.js` al arrancar: tras
-cambiar de perfil hay que cerrar todos sus procesos y volver a abrirlo.
+`conservar`); ver [SETUP.md](SETUP.md). Si el instalador conserva la elección
+automáticamente, vuelve a aplicar el mismo perfil cuando cambian los fragmentos
+o Firefox empieza a usar otro directorio de perfil. Tras cambiar de perfil,
+cierra todos los procesos de Firefox y vuelve a abrirlo para que lea `user.js`.
 
 ## Diferencias
 

@@ -575,27 +575,25 @@ EOF
   done
 
   kitty_profile=
-  kitty_expected=
   if [[ ! -L "$kitty_selector" ]]; then
     fail "falta el selector local de Kitty: $kitty_selector (ejecutá bin/kitty-profile.sh auto)"
+  elif ! kitty_target="$(readlink -e "$kitty_selector")"; then
+    fail "el selector de Kitty no resuelve a un perfil existente: $kitty_selector"
   else
-    kitty_target="$(readlink -f "$kitty_selector")"
     case "$kitty_target" in
       "$(readlink -f "$kitty_dir/profiles/laptop.conf")")
         kitty_profile=laptop
-        kitty_expected='16,5,1,1,0,2000,0'
         ;;
       "$(readlink -f "$kitty_dir/profiles/desktop.conf")")
         kitty_profile=desktop
-        kitty_expected='2,0,1,1,0,2000,5'
         ;;
       *) fail "el selector de Kitty apunta a un perfil desconocido: $kitty_target" ;;
     esac
   fi
 
   validate_kitty_options() {
-    local path="$1" expected="$2" label="$3" validate_common="${4:-0}"
-    KITTY_VALIDATE_CONFIG="$path" \
+    local path="$1" expected="$2" label="$3" validate_common="${4:-0}" diagnostic
+    if ! diagnostic="$(KITTY_VALIDATE_CONFIG="$path" \
       KITTY_EXPECTED_OPTIONS="$expected" \
       KITTY_VALIDATE_COMMON="$validate_common" \
       kitty +runpy '
@@ -638,14 +636,20 @@ if os.environ["KITTY_VALIDATE_COMMON"] == "1":
     if not common_ok:
         print("las mejoras comunes de Kitty no están activas", file=sys.stderr)
         raise SystemExit(1)
-' >/dev/null 2>&1 || fail "Kitty no cargó correctamente $label"
+' 2>&1 >/dev/null)"; then
+      fail "Kitty no cargó correctamente $label${diagnostic:+: $diagnostic}"
+    fi
   }
 
-  validate_kitty_options "$kitty_dir/profiles/laptop.conf" '16,5,1,1,0,2000,0' "profiles/laptop.conf"
-  validate_kitty_options "$kitty_dir/profiles/desktop.conf" '2,0,1,1,0,2000,5' "profiles/desktop.conf"
-  if [[ -n "$kitty_profile" ]]; then
-    validate_kitty_options "$kitty_config" "$kitty_expected" "kitty.conf con el perfil $kitty_profile" 1
-  fi
+  while IFS='|' read -r kitty_variant kitty_expected; do
+    validate_kitty_options "$kitty_dir/profiles/$kitty_variant.conf" "$kitty_expected" "profiles/$kitty_variant.conf"
+    if [[ "$kitty_profile" == "$kitty_variant" ]]; then
+      validate_kitty_options "$kitty_config" "$kitty_expected" "kitty.conf con el perfil $kitty_profile" 1
+    fi
+  done <<'EOF'
+laptop|16,5,1,1,0,2000,0
+desktop|0,0,1,1,0,2000,5
+EOF
 
   while IFS= read -r kitty_mapping; do
     awk '{$1=$1; print}' "$kitty_config" | grep -Fqx "$kitty_mapping" \
@@ -708,8 +712,9 @@ browser.safebrowsing.downloads.enabled|true
 media.peerconnection.enabled|true
 reader.parse-on-load.enabled|true
 EOF
-  "$GIGISHELL/bin/firefox-profile.sh" status >/dev/null 2>&1 \
-    || fail "el perfil de Firefox no está compuesto o enlazado correctamente"
+  if ! firefox_diagnostic="$("$GIGISHELL/bin/firefox-profile.sh" status 2>&1)"; then
+    fail "perfil de Firefox: ${firefox_diagnostic#ERROR: }"
+  fi
 
   # VS Code sin almacén de secretos fijado = un cartel modal pidiendo el llavero del
   # sistema en cada arranque, porque esta sesión no ofrece org.freedesktop.secrets (ver

@@ -41,12 +41,13 @@ Solo estas opciones cambian entre perfiles:
 
 | Opción | `laptop` | `desktop` |
 | --- | ---: | ---: |
-| `repaint_delay` | 16 ms | 2 ms |
+| `repaint_delay` | 16 ms | 0 ms |
 | `input_delay` | 5 ms | 0 ms |
 | `scrollback_pager_history_size` | 0 | 5 MB |
 
-El perfil de sobremesa reduce las esperas internas y guarda hasta 5 MB de salida
-para el visor del historial (`Ctrl+Shift+H`) sin ampliar las 2000 líneas del
+El perfil de sobremesa reduce las esperas internas, fija `click_interval` en
+0,12 s y guarda hasta 5 MB de salida para el visor del historial
+(`Ctrl+Shift+H`) sin ampliar las 2000 líneas del
 desplazamiento normal. Ambos fijan `sync_to_monitor yes` (evita tearing),
 `cursor_trail 1`, `cursor_blink_interval 0` y `scrollback_lines 2000`; se
 repiten en cada perfil para que `preflight` compruebe el conjunto completo.
