@@ -70,6 +70,7 @@ puede probar `sync_to_monitor no` a costa de posible tearing al desplazar.
 | --- | --- |
 | `Ctrl+Enter`, `Alt+Enter`, `Ctrl+Shift+Z` | secuencias diferenciadas para la edición de línea de Zsh |
 | `Ctrl+Shift+Enter` / `T` / `N` | división / pestaña / ventana en el directorio actual |
+| `PgUp` / `PgDn` | subir / bajar una página en el historial de la terminal |
 | `Ctrl+Alt+Z` / `Ctrl+Alt+X` | prompt anterior / siguiente (`Ctrl+Shift+Z` queda para el redo de Zsh) |
 | `Ctrl+Shift+G` | última salida de comando en el pager |
 | `Ctrl+Shift+H` | todo el scrollback en el pager |
