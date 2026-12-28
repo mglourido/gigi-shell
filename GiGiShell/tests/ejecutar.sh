@@ -4,20 +4,23 @@
 #   tests/ejecutar.sh             todos los de esta carpeta (TypeScript, Python, Bash y Lua)
 #   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta
 #   tests/ejecutar.sh --rust      además, `cargo test` de cada binario (compila: tarda)
+#   tests/ejecutar.sh --jaulas-en-paralelo   ejecuta hasta dos jaulas de escritorio a la vez
 #
 # Las pruebas TypeScript de lógica en tests/ags se ejecutan en paralelo. TRABAJOS_TEST=1
 # recupera la ejecución secuencial. Por defecto se lanzan hasta cuatro a la vez,
-# según las CPU disponibles.
+# según las CPU disponibles. Las jaulas de escritorio comparten la GPU, por eso
+# su paralelismo es opcional y se limita a dos. Requiere Bash 5.1 o posterior.
 #
 # Sale con 1 si falla alguno. Lo que no se puede ejecutar aquí (falta node, cargo…) sale como
 # OMITIDO, que no es un fallo pero tampoco una comprobación.
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
 
-rust=0 filtro=""
+rust=0 jaulas=0 filtro=""
 for a in "$@"; do
   case "$a" in
     --rust) rust=1 ;;
+    --jaulas-en-paralelo) jaulas=1 ;;
     -h|--help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
     -*) echo "Opción desconocida: $a (usa --help)" >&2; exit 2 ;;
     *) filtro="$a" ;;
@@ -34,9 +37,16 @@ if ! [[ "$trabajos" =~ ^[1-9][0-9]*$ ]]; then
   exit 2
 fi
 
+# En una jaula existente, los tests reutilizan su sesión y dejan de estar aislados.
+if (( trabajos == 1 )) || [[ -n "${GIGI_JAULA:-}" ]]; then jaulas=0; fi
+if (( jaulas && (BASH_VERSINFO[0] < 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 1)) )); then
+  echo "--jaulas-en-paralelo necesita Bash 5.1 o posterior." >&2
+  exit 2
+fi
+
 bien=0 mal=0 omitidos=0
 lanzados=0 recogidos=0
-declare -a pids=() nombres=() plazos=()
+declare -a pids=() nombres=() plazos=() cola_jaulas=()
 resultados="$(mktemp -d)" || exit 1
 
 limpiar() {
@@ -64,9 +74,8 @@ lanzar() {   # $1 nombre; el resto, la orden
   lanzados=$((lanzados + 1))
 }
 
-recoger() {
-  local id="$recogidos" codigo=0
-  wait "${pids[id]}" || codigo=$?
+informar() {
+  local id="$1" codigo="$2"
   unset 'pids[id]'
 
   if (( codigo == 0 )); then
@@ -81,6 +90,29 @@ recoger() {
     mal=$((mal + 1))
   fi
   recogidos=$((recogidos + 1))
+}
+
+recoger() {
+  local id="${1:-$recogidos}" codigo=0
+  wait "${pids[id]}" || codigo=$?
+  informar "$id" "$codigo"
+}
+
+recoger_jaula() {
+  local pid id codigo=0
+  # Una jaula larga no debe dejar ocioso el hueco que acaba de liberar la otra.
+  wait -n -p pid "${pids[@]}" 2>/dev/null || codigo=$?
+  for id in "${!pids[@]}"; do
+    if [[ -z "${pid:-}" ]]; then
+      # Si ya habían terminado, wait -n no asigna un PID. Bash aún guarda el estado.
+      recoger "$id"
+      return
+    fi
+    if [[ "${pids[id]}" == "$pid" ]]; then
+      informar "$id" "$codigo"
+      return
+    fi
+  done
 }
 
 esperar_pendientes() {
@@ -100,6 +132,19 @@ ts=0
 while IFS= read -r t; do
   [[ "$t" == *"$filtro"* ]] || continue
 
+  if (( jaulas )) && command -v python3 >/dev/null; then
+    # Estos ficheros crean su propia jaula. Dispositivos usa un nodo de bloque
+    # real y Fondos lee la instalación anfitriona: se quedan en la cola normal.
+    case "$t" in
+      tests/contratos/ajustes-real.test.py|tests/contratos/atajos-reales.test.py|\
+      tests/contratos/barra-pantalla-real.test.py|tests/contratos/barra-real.test.py|\
+      tests/contratos/orion-real.test.py)
+        cola_jaulas+=("$t")
+        continue
+        ;;
+    esac
+  fi
+
   # Solo la lógica de AGS, cuya suite no necesita el escritorio real.
   if [[ "$t" == tests/ags/*.test.ts ]] && (( ts )); then
     lanzar "$t" node --test "$t"
@@ -117,6 +162,16 @@ while IFS= read -r t; do
   esac
 done < <(find tests -type f \( -name '*.test.ts' -o -name '*.test.py' -o -name '*.test.sh' -o -name '*.test.lua' \) | sort)
 esperar_pendientes
+
+# Las jaulas son la única carga activa durante esta fase.
+if [[ -n "${cola_jaulas[0]:-}" ]]; then
+  printf '\nJaulas de escritorio (hasta dos a la vez)\n'
+  for t in "${cola_jaulas[@]}"; do
+    lanzar "$t" python3 -B "$t"
+    if (( lanzados - recogidos >= 2 )); then recoger_jaula; fi
+  done
+  while (( recogidos < lanzados )); do recoger_jaula; done
+fi
 
 if (( rust )); then
   [[ -d "$HOME/.cargo/bin" ]] && PATH="$HOME/.cargo/bin:$PATH"
