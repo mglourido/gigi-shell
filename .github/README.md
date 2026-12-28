@@ -35,7 +35,7 @@ Beyond the documentation, there’s a page of text written by the lead developer
 
 The 6 W ,with minimums of less than 5W,figure is based on battery usage tests I ran myself while simulating the activities I normally do for university work – browsing, coding, light media playback – and is meant to illustrate the typical power draw of the complete stack.
 
-In this test, the memory consumed by the shell was about 191 MiB, with roughly 184 MiB attributed to ags.
+In this test, the memory consumed by the shell was about 191 MiB, with roughly 184 MiB attributed to ags. It is possible to adjust the AGS memory reserves; you can lower them to 150-170 MB, though this will result in less fluid performance during tasks such as opening the notification panel.
 
 ---
 
