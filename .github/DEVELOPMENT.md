@@ -7,6 +7,8 @@ for any specific subsystem, that lives in `GiGiShell/README.md` and
 This file, the tests and the `gigishell` alias are only on disk after a developer install (answer yes to
 "¿Vas a desarrollar GiGiShell?"). `gigishell` is git on the bare repo, so use it wherever you would use `git`.
 
+See the [pre-push checklist](../PRE-PUSH.md) for the checks to run before submitting changes.
+
 ## Tests
 
 The TypeScript, Python and Bash tests live in `GiGiShell/tests/`, mirroring the path of the code they cover.
