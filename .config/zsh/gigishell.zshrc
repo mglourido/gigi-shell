@@ -32,6 +32,9 @@ if [[ -t 1 ]] && command -v fastfetch >/dev/null 2>&1; then
     case "${TERM_PROGRAM:-$TERM}" in
         kitty | xterm-kitty | ghostty | xterm-ghostty | WezTerm | konsole)
             saludo
+            # Separa el primer prompt de la imagen: p10k no pone su línea en blanco en el
+            # primero. Aquí y no en saludo, que a mano ya la recibe de p10k y saldrían dos.
+            print
             ;;
     esac
 fi
