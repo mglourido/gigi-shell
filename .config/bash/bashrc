@@ -17,7 +17,10 @@ if command -v bat >/dev/null 2>&1; then
     export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 fi
 export HISTTIMEFORMAT='%F %T '
-shopt -s histappend checkwinsize cdspell dirspell 2>/dev/null
+# autocd: escribir una carpeta a secas entra en ella.
+shopt -s histappend checkwinsize cdspell dirspell autocd 2>/dev/null
+HISTSIZE=10000
+HISTFILESIZE=10000
 
 # Comandos que NO se guardan en el historial: los triviales (no aportan nada al
 # buscar hacia atras) y todo lo que empiece por espacio, que es la forma de
@@ -34,8 +37,49 @@ HISTIGNORE='&:[[:space:]]*:clear:c:cls:reset:tput reset:bash:zsh:fish:sh:dash:ex
 bind 'set show-all-if-ambiguous on' 2>/dev/null
 bind 'set completion-ignore-case on' 2>/dev/null
 
+# Tab: lista con colores por tipo de archivo y prefijo común resaltado; al repetirlo
+# recorre las opciones (Mayús+Tab, hacia atrás).
+bind 'set colored-stats on' 2>/dev/null
+bind 'set colored-completion-prefix on' 2>/dev/null
+bind 'set menu-complete-display-prefix on' 2>/dev/null
+bind 'set mark-symlinked-directories on' 2>/dev/null
+bind '"\t": menu-complete' 2>/dev/null
+bind '"\e[Z": menu-complete-backward' 2>/dev/null
+
+# Flechas y Ctrl+P/N: solo los comandos del historial que contienen lo ya escrito.
+for _tecla in '\e[A' '\eOA' '\C-p'; do
+    bind "\"$_tecla\": history-substring-search-backward" 2>/dev/null
+done
+for _tecla in '\e[B' '\eOB' '\C-n'; do
+    bind "\"$_tecla\": history-substring-search-forward" 2>/dev/null
+done
+unset _tecla
+
 if [[ -r /usr/share/bash-completion/bash_completion ]]; then
     . /usr/share/bash-completion/bash_completion
+fi
+
+# Ctrl+R (historial), Ctrl+T (archivos) y Alt+C (carpetas) con fzf. Solo los atajos:
+# `fzf --bash` trae además su completado, que se pone por delante del de bash-completion.
+if command -v fzf >/dev/null 2>&1 && [[ -r /usr/share/fzf/key-bindings.bash ]]; then
+    . /usr/share/fzf/key-bindings.bash
+fi
+
+# Ctrl+C limpia la línea sin saltar a otra, como en zsh. El tty lo convierte en SIGINT
+# antes de que readline lo vea: se desactiva al pintar el prompt (_pure_prompt) y se
+# repone en PS0, justo antes de ejecutar. En PS0 y no en el trap DEBUG, que no salta con
+# `( … )` y dejaría ese comando sin poder interrumpirse. PS2 también lo repone: en una
+# orden a medias (un `for` sin cerrar) Ctrl+C tiene que poder cancelarla entera.
+# Primero va al final del historial: si no, borraría la entrada que se está mirando.
+if [[ -t 0 ]]; then
+    bind '"\C-x\C-g\C-f": end-of-history' 2>/dev/null
+    bind '"\C-x\C-g\C-k": kill-whole-line' 2>/dev/null
+    bind '"\C-c": "\C-x\C-g\C-f\C-x\C-g\C-k"' 2>/dev/null
+    bind 'set revert-all-at-newline on' 2>/dev/null
+    PS0='$(stty intr ^C 2>/dev/null </dev/tty)'
+    PS2='$(stty intr ^C 2>/dev/null </dev/tty)> '
+    # Ctrl+D no pasa por PS0: sin esto, la shell desde la que se abrió se queda sin Ctrl+C.
+    trap 'stty intr ^C 2>/dev/null </dev/tty' EXIT
 fi
 
 # Useful aliases from the fish/CachyOS setup.
@@ -169,10 +213,16 @@ _pure_git_branch() {
 
 _pure_prompt() {
     local exit_code=$?
-    local blue='\[\e[34m\]' magenta='\[\e[35m\]' red='\[\e[31m\]' gray='\[\e[90m\]' reset='\[\e[0m\]'
+    local blue='\[\e[34m\]' yellow='\[\e[33m\]' magenta='\[\e[35m\]' red='\[\e[31m\]' gray='\[\e[90m\]' reset='\[\e[0m\]'
     local symbol='❯' symbol_color=$magenta
     (( exit_code != 0 )) && symbol_color=$red
-    PS1="${blue}\w${gray}$(_pure_git_branch)${reset}"$'\n'"${symbol_color}${symbol} ${reset}"
+    # Duración del último comando si tardó 5 s o más, como en zsh.
+    local duracion=''
+    (( ${_lc_duration:-0} >= 5 )) && duracion=" ${yellow}$(_lc_format "$_lc_duration")"
+    # Aquí dentro y no sueltos en PROMPT_COMMAND: el trap DEBUG los tomaría por un comando del usuario.
+    history -a
+    [[ -t 0 ]] && stty intr undef 2>/dev/null
+    PS1="${blue}\w${gray}$(_pure_git_branch)${duracion}${reset}"$'\n'"${symbol_color}${symbol} ${reset}"
 }
 PROMPT_COMMAND="_pure_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 
@@ -204,6 +254,8 @@ if [[ $- == *i* ]]; then
 
     _lc_debug_trap() {
         # Ignorar comandos de nuestros propios hooks
+        # y los atajos `bind -x` (fzf), que se ejecutan con el prompt en pantalla.
+        [[ -n "${READLINE_POINT+x}" ]] && return 0
         [[ "$BASH_COMMAND" == _lc_* || "$BASH_COMMAND" == _pure_prompt* ]] && return 0
         # Capturar solo el primer comando después del prompt
         if (( _lc_fresh == 1 )); then
@@ -217,9 +269,13 @@ if [[ $- == *i* ]]; then
         # $? aquí es el exit code del comando del usuario (ejecutamos primero en PROMPT_COMMAND)
         local exit_code=$? now
         now=$(date +%s)
+        # Desarmar: con Enter en vacío, el trap tomaría por comando lo que siga en PROMPT_COMMAND.
+        _lc_fresh=0
+        _lc_duration=0
 
         if (( _lc_start > 0 )); then
             local duration=$(( now - _lc_start ))
+            _lc_duration=$duration
             if (( duration >= _LC_THRESHOLD )); then
                 local base="${_lc_cmd%% *}"
                 local skip=0
