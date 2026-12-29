@@ -302,8 +302,14 @@ zle -N _fish_open_token
 # El tty convierte ^C en SIGINT antes de consultar bindkey. Antes de mostrar el
 # prompt lo dejamos como carácter para que ZLE ejecute el widget; justo antes de
 # lanzar un comando restauramos SIGINT para no cambiar su comportamiento.
+#
+# Con el prompt instantáneo de p10k, stdin es /dev/null durante la carga y también
+# en el primer precmd (p10k lo repone en el suyo, que siempre va el último); la
+# terminal real queda en $__p9k_fd_0. Mirar solo el 0 dejaba el primer prompt con
+# SIGINT, sin ningún error: Ctrl+C saltaba de línea en vez de limpiarla.
 _fish_ctrl_c_for_zle() {
-    [[ -t 0 ]] && command stty intr undef 2>/dev/null
+    local fd=${__p9k_fd_0:-0}
+    [[ -t $fd ]] && command stty intr undef <&$fd 2>/dev/null
     return 0
 }
 
