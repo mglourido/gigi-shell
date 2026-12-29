@@ -7,7 +7,7 @@
 # Limpia la pantalla y enseña fastfetch con una imagen al azar de images/ y sus
 # subcarpetas; sin ninguna, el logo ASCII de la distribución. El tipo va explícito:
 # con el de config.jsonc (kitty-icat) haría falta que la terminal respondiera a kitten.
-saludo() {
+saludo_fastfetch_gigishell() {
     local img
     img=$(find -L "$HOME/.config/fastfetch/images" -regextype posix-extended -type f \
         -iregex '.*[.](png|jpe?g|webp)' 2>/dev/null | shuf -n1)
@@ -31,9 +31,10 @@ saludo() {
 if [[ -t 1 ]] && command -v fastfetch >/dev/null 2>&1; then
     case "${TERM_PROGRAM:-$TERM}" in
         kitty | xterm-kitty | ghostty | xterm-ghostty | WezTerm | konsole)
-            saludo
+            saludo_fastfetch_gigishell
             # Separa el primer prompt de la imagen: p10k no pone su línea en blanco en el
-            # primero. Aquí y no en saludo, que a mano ya la recibe de p10k y saldrían dos.
+            # primero. Aquí y no dentro de la función: al llamarla a mano, p10k ya la
+            # pone y saldrían dos.
             print
             ;;
     esac

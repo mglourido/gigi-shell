@@ -17,7 +17,7 @@ function fish_greeting
     test -n "$terminal"; or set terminal $TERM
     switch "$terminal"
         case kitty xterm-kitty ghostty xterm-ghostty WezTerm konsole
-            saludo
+            saludo_fastfetch_gigishell
         case '*'
             fastfetch
     end
