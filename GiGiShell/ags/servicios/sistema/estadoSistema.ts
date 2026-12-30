@@ -1,7 +1,7 @@
-import { execAsync } from "ags/process"
 import AstalNetwork from "gi://AstalNetwork"
 import AstalWp from "gi://AstalWp"
 import GLib from "gi://GLib"
+import { fijarRadioWifi } from "../red/accionesWifi"
 import { cargarJson } from "../almacenamiento/json"
 import { leerIntencionBluetooth, vigilarEstadoBluetooth } from "../bluetooth/restauracion"
 
@@ -83,7 +83,7 @@ async function restaurarWifi(guardado: unknown) {
   try {
     const wifi = AstalNetwork.get_default()?.wifi
     if (wifi && wifi.enabled !== guardado) {
-      await execAsync(["nmcli", "radio", "wifi", guardado ? "on" : "off"])
+      await fijarRadioWifi(guardado)
     }
   } catch (error) {
     console.warn("[estadoSistema] No se pudo restaurar el Wi-Fi:", error)

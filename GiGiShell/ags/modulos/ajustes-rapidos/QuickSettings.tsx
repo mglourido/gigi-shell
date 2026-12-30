@@ -1,13 +1,12 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { createState, createBinding, For, With, createComputed, onCleanup } from "ags"
-import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import { bytesPorSegundo, formatearVelocidad, sumarBytesInterfaces } from "../../servicios/red/velocidadRed"
-import { puntosAccesoVisibles, tipoSeguridad } from "./listaWifi"
+import { puntosAccesoVisibles } from "./listaWifi"
 import FichaWifiQs from "./componentes/FichaWifiQs"
 import BarrasSenalWifi from "./componentes/BarrasSenalWifi"
-import { ssidsGuardados, perfilesConSeguridadPara } from "../../servicios/red/perfilesWifi"
+import { ssidsGuardados, perfilesEmpresarialesPara } from "../../servicios/red/perfilesWifi"
 import { iniciarPreparacion, trasPreparacion } from "../../estado/relevoPaneles"
 import ProfileAvatar from "../ajustes/ProfileAvatar"
 import Interruptor from "../../componentes/Interruptor"
@@ -27,7 +26,6 @@ import AstalBluetooth from "gi://AstalBluetooth"
 import AstalNotifd from "gi://AstalNotifd"
 import AstalHyprland from "gi://AstalHyprland"
 import { ticReloj } from "../../servicios/sistema/reloj"
-import Gio from "gi://Gio"
 import Pango from "gi://Pango"
 import {
   quickSettingsVisible,
@@ -41,6 +39,18 @@ import {
   openSettingsPanel,
   brightness,
 } from "../../estado/shell"
+import {
+  abrirEditorRed,
+  abrirPortalCautivo,
+  activarPerfilWifi,
+  comprobarConectividadRed,
+  conectarWifi,
+  conectarWifiConContrasena,
+  escanearWifi,
+  faltaSecretoWifi,
+  fijarRadioWifi,
+} from "../../servicios/red/accionesWifi"
+import { autenticacionWifi, tipoSeguridad } from "../../servicios/red/seguridadWifi"
 import { obtenerMovimientoQuickSettings } from "../../estado/movimientoQuickSettings"
 import { applyBrightness, brightnessSupported } from "../../servicios/pantalla/brightness"
 import { gamemodeAvailable, gamemodeActive, toggleGamemode } from "../../servicios/energia/gamemode"
@@ -97,6 +107,7 @@ import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
 import FilaEthernetQs from "./componentes/FilaEthernetQs"
 import { observarEstadoEthernet, refrescarEstadoEthernet, type EstadoEthernet } from "../../servicios/red/estadoEthernet"
+import { abrirGestorBluetooth, cambiarConexionBluetooth } from "../../servicios/bluetooth/controlDispositivo"
 import { fijarEnergiaBluetooth } from "../../servicios/bluetooth/restauracion"
 import QsCamaraMenu from "./QsCamaraMenu"
 import QsMenuHeader from "./componentes/QsMenuHeader"
@@ -475,7 +486,7 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
           subtitle={netSpeed((s) => `󰇚${s.down} 󰕒${s.up}`)}
           active={netTile((t) => t.active)}
           onToggle={onWifiClick}
-          onRightClick={() => wifi && execAsync(["nmcli", "radio", "wifi", wifi.enabled ? "off" : "on"])
+          onRightClick={() => wifi && fijarRadioWifi(!wifi.enabled)
             .catch((error) => console.error("WiFi Radio Error:", error))}
         />
         <QsTile
@@ -1108,13 +1119,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
           else if (dev.paired) classes.push("known");
           return classes;
         })}
-        onClicked={() => {
-          if (dev.connected) {
-            execAsync(["bluetoothctl", "disconnect", dev.address]).catch(() => {})
-          } else {
-            execAsync(["bluetoothctl", "connect", dev.address]).catch(() => {})
-          }
-        }}
+        onClicked={() => cambiarConexionBluetooth(dev.address, !dev.connected).catch(() => {})}
       >
         <box spacing={8}>
           <QsRowLabel
@@ -1177,7 +1182,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
         <button
           cssClasses={["qs-icon-btn"]}
           visible={btSupported}
-          onClicked={() => execAsync("blueman-manager").catch(() => {})}
+          onClicked={() => abrirGestorBluetooth().catch(() => {})}
         ><label cssClasses={["qs-glifo-ajustes"]} label="󰒓" /></button>
         <button
           cssClasses={escaneandoBt((s) => s ? ["qs-icon-btn", "scanning"] : ["qs-icon-btn"])}
@@ -1276,7 +1281,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
   const estadoWifi = observarEstadoWifi()
   const [scanning, setScanning] = createState(false)
   const abrirEditorConexiones = () => {
-    execAsync("nm-connection-editor").catch((error) => {
+    abrirEditorRed().catch((error) => {
       console.error("No se pudo abrir el editor de conexiones:", error)
     })
   }
@@ -1351,10 +1356,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
     }
   }
 
-  // Solo procesamos señales de red mientras la vista WiFi está visible. Con QS
-  // cerrado (qsView vuelve a "main") o en otra pestaña las ignoramos: antes cada
-  // notify::connectivity lanzaba un pipeline nmcli|grep|cut aunque nadie mirara,
-  // y una conexión dispara varias transiciones seguidas.
+  // Refresca la lista y los avisos solo mientras la vista esté abierta.
   const inWifiView = () => qsView.get() === "wifi"
   const nuevaOperacionWifi = () => ++revisionIntentoWifi
   const operacionWifiVigente = (revision: number) =>
@@ -1376,41 +1378,10 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
   const comprobarConectividad = () => {
     if (comprobacionEnCurso) return
     comprobacionEnCurso = true
-    execAsync(["nmcli", "networking", "connectivity", "check"])
+    comprobarConectividadRed()
       .catch(() => { })
       .finally(() => { comprobacionEnCurso = false })
   }
-
-  // Entrega el secreto por la entrada estándar de nmcli. Así no aparece en argv
-  // ni necesita interpolarse en una orden de shell.
-  const conectarConContrasena = (ssid: string, contrasena: string) => new Promise<void>((resolve, reject) => {
-    try {
-      const banderas = Gio.SubprocessFlags.STDIN_PIPE
-        | Gio.SubprocessFlags.STDOUT_PIPE
-        | Gio.SubprocessFlags.STDERR_PIPE
-      const proceso = Gio.Subprocess.new(
-        ["timeout", "20", "nmcli", "--ask", "device", "wifi", "connect", ssid],
-        banderas,
-      )
-      proceso.communicate_utf8_async(`${contrasena}\n`, null, (subproceso, resultado) => {
-        try {
-          const [, , stderr] = subproceso.communicate_utf8_finish(resultado)
-          if (subproceso.get_successful()) resolve()
-          else reject(new Error((stderr ?? "").trim() || "No se pudo activar la conexión Wi-Fi"))
-        } catch (error) {
-          reject(error)
-        }
-      })
-    } catch (error) {
-      reject(error)
-    }
-  })
-
-  // Los perfiles 802.1X los crea el instalador/usuario en NetworkManager. No
-  // usamos `device wifi connect` para estas redes: ese comando intenta la ruta
-  // PSK y puede terminar mostrando un formulario de contraseña que no aplica.
-  const perfilesEmpresarialesPara = (ssid: string) =>
-    perfilesConSeguridadPara(ssid, ["wpa-eap", "wpa-eap-suite-b-192"])
 
   const conectarPerfilEmpresarial = async (ssid: string, revision: number): Promise<"connected" | "missing" | "ambiguous" | "failed" | "cancelled"> => {
     try {
@@ -1424,7 +1395,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
         avisarSiOperacionVigente(revision, `Hay varios perfiles empresariales para ${ssid}. Revisa las conexiones guardadas en NetworkManager.`)
         return "ambiguous"
       }
-      await execAsync(["timeout", "20", "nmcli", "connection", "up", "uuid", perfiles[0]])
+      await activarPerfilWifi(perfiles[0])
       avisarSiOperacionVigente(revision, "")
       updateSaved()
       comprobarConectividad()
@@ -1473,7 +1444,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
   let lastScan = 0
   const rescan = (force = false) => {
     if (scanning.get()) return
-    if (!wifi.enabled) return   // radio apagada: escanear es imposible y nmcli falla
+    if (!wifi.enabled) return
     const now = Date.now()
     if (!force && now - lastScan < 10000) {
       actualizarPuntosAcceso()
@@ -1482,7 +1453,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
     }
     lastScan = now
     setScanning(true)
-    execAsync(["nmcli", "device", "wifi", "rescan"]).catch((error) => {
+    escanearWifi().catch((error) => {
       console.error("WiFi Rescan Error:", error)
     }).finally(() => {
       setTimeout(() => setScanning(false), 2000)
@@ -1491,9 +1462,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
     })
   }
 
-  // Al entrar en la vista WiFi: refresco inmediato desde la caché de NM + lista de
-  // guardadas + escaneo activo (throttled). Reemplaza el rescan que hacía onWifiClick
-  // y el `nmcli device wifi list` de arranque por monitor; ahora todo es perezoso.
+  // Al entrar se muestran los datos en caché mientras se pide un escaneo.
   onCleanup(qsView.subscribe(() => {
     if (qsView.get() !== "wifi") {
       nuevaOperacionWifi()
@@ -1557,7 +1526,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
     setWifiState({ ...wifiState(), connecting: ssid })
     setPasswordTarget(null)
     setPasswordError(false)
-    const intento = conectarConContrasena(ssid, pass)
+    const intento = conectarWifiConContrasena(ssid, pass)
     setPasswordStr("")
     intento
       .then(() => {
@@ -1658,7 +1627,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
         ><label label="󰑐" /></button>
         <Interruptor
           activo={wifiEnabled}
-          alAlternar={() => execAsync(["nmcli", "radio", "wifi", wifi.enabled ? "off" : "on"])
+          alAlternar={() => fijarRadioWifi(!wifi.enabled)
             .catch((error) => console.error("WiFi Radio Error:", error))}
         />
       </QsMenuHeader>
@@ -1749,7 +1718,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                   onClicked={() => {
                     if (wifiState().ssid === ap.ssid) {
                       if (network.connectivity === AstalNetwork.Connectivity.PORTAL) {
-                        execAsync("xdg-open http://nmcheck.gnome.org/check_network_status.txt")
+                        abrirPortalCautivo()
                           .catch((error) => console.error("No se pudo abrir la página de estado de red:", error))
                       }
                       return
@@ -1762,15 +1731,7 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                     setPasswordStr("")
                     setPasswordError(false)
                     setWifiState({ ...wifiState(), connecting: ap.ssid })
-                    const flagsSeguridad = (ap.wpaFlags ?? 0) | (ap.rsnFlags ?? 0)
-                    // Suite-B-192 (0x2000) puede anunciarse separado del bit 802.1X (0x200).
-                    const admiteEap = (flagsSeguridad & (0x200 | 0x2000)) !== 0
-                    const admitePsk = (flagsSeguridad & 0x100) !== 0
-                    const admiteSae = (flagsSeguridad & 0x400) !== 0
-                    const tieneMetodoClave = (flagsSeguridad & (0x100 | 0x200 | 0x400 | 0x800 | 0x1000 | 0x2000)) !== 0
-                    const admiteWep = ((ap.flags ?? 0) & 0x1) !== 0 && !tieneMetodoClave
-                    // Allowlist de métodos con secreto: OWE/OWE-TM por sí solos no lo requieren.
-                    const admiteCredencial = admitePsk || admiteSae || admiteWep
+                    const { admiteEap, admiteCredencial } = autenticacionWifi(ap.flags, ap.wpaFlags, ap.rsnFlags)
                     let usoRutaPersonal = !admiteEap
                     const intento = admiteEap
                       ? conectarPerfilEmpresarial(ap.ssid, revision).then(async (resultado) => {
@@ -1780,22 +1741,17 @@ function QsWifiMenu({ onBack }: { onBack: () => void }) {
                           if (!operacionWifiVigente(revision)) return
                           usoRutaPersonal = true
                           setWifiNotice("")
-                          await execAsync(["timeout", "15", "nmcli", "device", "wifi", "connect", ap.ssid])
+                          await conectarWifi(ap.ssid)
                           comprobarConectividad()
                         }
                       })
-                      : execAsync(["timeout", "15", "nmcli", "device", "wifi", "connect", ap.ssid])
+                      : conectarWifi(ap.ssid)
                     intento
                       .then(() => {
                         if (!admiteEap) comprobarConectividad()
                       })
                       .catch(e => {
-                        const detalle = e instanceof Error ? e.message : String(e)
-                        const faltaSecreto = /Secrets were required, but not provided|Se necesitan secretos, pero no se han proporcionado/i.test(detalle)
-                          || (/802-11-wireless-security\.psk/i.test(detalle)
-                            && /--ask/i.test(detalle)
-                            && /not (?:given|provided)|no se (?:indica|ha proporcionado|proporciona)/i.test(detalle))
-                        if (faltaSecreto) {
+                        if (faltaSecretoWifi(e)) {
                           console.warn("Wi-Fi requiere una contraseña; se mostrará el formulario.")
                         } else {
                           console.error("WiFi Connect Error:", e)
