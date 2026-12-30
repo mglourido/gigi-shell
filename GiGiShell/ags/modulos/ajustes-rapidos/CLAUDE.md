@@ -40,8 +40,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
      cerrar: hace falta el parámetro `asentado`, que se arma con `BT_SETTLE_MS` (5 s) contados
      **desde que el adaptador aparece**, no desde que arranca AGS — es un dongle USB (RTL8761 aquí)
      y puede tardar en enumerarse, así que una gracia contada desde el shell expiraría antes de que
-     BlueZ llegue a verlo (mismo razonamiento que el gate de audio de `servicios/multimedia/CLAUDE.md`). Mientras no está
-     asentado no se actúa, pero la restauración **sigue viva** y corrige el encendido automático.
+     BlueZ llegue a verlo. Durante esos 5 s la restauración sigue abierta aunque el estado
+     coincida con el objetivo. Si BlueZ enciende la radio durante la espera, se corrige en el acto.
      **Una acción explícita del usuario cierra la restauración en el acto**
      (`finalizarRestauracionBluetooth()` desde `fijarEnergiaBluetooth`): sin eso, encender el BT
      dentro de esos 5 s haría que la restauración se lo volviera a apagar en la cara. Un encendido
