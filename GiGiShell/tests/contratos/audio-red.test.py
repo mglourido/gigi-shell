@@ -10,7 +10,7 @@ import unittest
 from comun import RAIZ, correr, exigir, leer, rompe, salida
 
 VOLUMEN = ("inicializador/init.sh", "hypr/gigishell/keybinds.lua",
-           "ags/modulos/ajustes-rapidos/QuickSettings.tsx")
+           "ags/servicios/multimedia/cambioSalida.ts", "ags/servicios/multimedia/escrituraVolumen.ts")
 
 
 class PipeWire(unittest.TestCase):
@@ -38,6 +38,16 @@ class PipeWire(unittest.TestCase):
         ayuda = correr("wpctl", "--help").stdout
         for orden in ("get-volume", "set-volume", "set-mute", "set-default", "inspect"):
             self.assertIn(orden, ayuda, f"`wpctl {orden}` ya no existe. {rompe(*VOLUMEN)}")
+
+    def test_pw_metadata_da_la_salida_preferida(self):
+        fichero = "ags/servicios/multimedia/cambioSalida.ts"
+        exigir("pw-metadata")
+        texto = salida("pw-metadata", "-n", "default", "0", "default.configured.audio.sink", rompera=(fichero,))
+        if "update:" not in texto:
+            self.skipTest("nadie ha elegido una salida de audio")
+        valor = re.search(r"value:'(.*)' type:", texto)
+        self.assertIsNotNone(valor, "`pw-metadata` cambió de formato. " + rompe(fichero))
+        self.assertIn("name", json.loads(valor[1]), rompe(fichero))
 
     def test_pactl_json_y_listas_cortas(self):
         ficheros = ("ags/servicios/multimedia/origenCapturas.ts", "hypr/scripts/grabar-pantalla.sh",
@@ -103,7 +113,7 @@ class NetworkManager(unittest.TestCase):
                           "nmcli monitor cambió su mensaje. " + rompe(*self.FICHEROS))
 
     def test_opciones(self):
-        ficheros = ("ags/modulos/ajustes-rapidos/QuickSettings.tsx", "inicializador/init.sh")
+        ficheros = ("ags/servicios/red/accionesWifi.ts", "inicializador/init.sh")
         general = correr("nmcli", "--help")
         conectar = correr("nmcli", "device", "wifi", "help")
         radio = correr("nmcli", "radio", "help")
@@ -114,8 +124,8 @@ class NetworkManager(unittest.TestCase):
 
 
 class Bluetooth(unittest.TestCase):
-    FICHEROS = ("hypr/scripts/bt-monitor.sh", "ags/modulos/ajustes-rapidos/QuickSettings.tsx",
-                "inicializador/init.sh")
+    FICHEROS = ("hypr/scripts/bt-monitor.sh", "ags/servicios/bluetooth/controlDispositivo.ts",
+                "ags/servicios/bluetooth/energiaAdaptador.ts", "inicializador/init.sh")
 
     def setUp(self):
         exigir("bluetoothctl", "systemctl")

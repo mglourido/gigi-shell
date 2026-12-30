@@ -57,11 +57,14 @@ const elegir = async (i: number) => {
   await turno()
 }
 
+// Todas las órdenes llevan delante su límite de tiempo.
+const ordenes = () => ejecutados.map((a) => { assert.equal(a[0], "timeout"); return a.slice(2) })
+
 test("elegir un aparato fija la preferencia y mueve lo que ya suena", { skip: sinAgs }, async () => {
-  sistema.responder = (a) => a[1] === "list" ? "41\tx\n57\ty\n" : ""
+  sistema.responder = (a) => a[3] === "list" ? "41\tx\n57\ty\n" : ""
   try {
     await elegir(1)
-    assert.deepEqual(ejecutados, [
+    assert.deepEqual(ordenes(), [
       ["wpctl", "set-default", "2"],
       ["pactl", "list", "short", "sink-inputs"],
       ["pactl", "--", "move-sink-input", "41", "alsa_output.usb-dos"],
@@ -75,12 +78,12 @@ test("elegir un aparato fija la preferencia y mueve lo que ya suena", { skip: si
 
 test("sin node.name se le pregunta a wpctl; si no lo sabe, no se mueve nada", { skip: sinAgs }, async () => {
   sistema.responder = (a) => {
-    if (a[1] === "inspect") return '  * node.name = "alsa_output.tres"\n'
-    return a[1] === "list" ? "41\tx\n" : ""
+    if (a[3] === "inspect") return '  * node.name = "alsa_output.tres"\n'
+    return a[3] === "list" ? "41\tx\n" : ""
   }
   try {
     await elegir(2)
-    assert.deepEqual(ejecutados, [
+    assert.deepEqual(ordenes(), [
       ["wpctl", "set-default", "3"],
       ["wpctl", "inspect", "3"],
       ["pactl", "list", "short", "sink-inputs"],

@@ -2,10 +2,17 @@ import { execAsync } from "ags/process"
 import AstalWp from "gi://AstalWp"
 import GLib from "gi://GLib"
 import { etiquetaEndpoint, esSalidaDigital, esEndpointMuerto, type InfoEndpoint } from "./endpointsAudio"
+import { clasificarCapturas } from "./capturasMicrofono"
 import type { TipoMezcla } from "./presetsApps"
 import { vigilarSalidaTrasSuspension } from "./salidaTrasSuspension"
 
 const AUDIO_SETTLE_MS = 1500
+const LIMITE_ORDEN_S = 3
+
+/** Con límite: las selecciones van en cola y una orden colgada bloquearía todas las siguientes. */
+function ejecutarAudio(argv: string[]): Promise<string> {
+  return execAsync(["timeout", String(LIMITE_ORDEN_S), ...argv])
+}
 
 function propiedadNodo(ep: AstalWp.Endpoint, clave: string): string | null {
   try { return ep.get_pw_property(clave) ?? null } catch { return null }
@@ -17,7 +24,7 @@ async function nombreNodo(ep: AstalWp.Endpoint): Promise<string> {
 
   // Las propiedades del proxy pueden tardar en llegar tras speaker-added.
   try {
-    const salida = await execAsync(["wpctl", "inspect", String(ep.id)])
+    const salida = await ejecutarAudio(["wpctl", "inspect", String(ep.id)])
     return /node\.name\s*=\s*"([^"]+)"/.exec(salida)?.[1] ?? ""
   } catch {
     return ""
@@ -46,11 +53,24 @@ export function infoEndpoint(ep: AstalWp.Endpoint): InfoEndpoint {
 
 /** Guarda la preferencia persistente de WirePlumber (default.configured.audio.*). */
 async function setDefaultEndpoint(id: number) {
-  return execAsync(["wpctl", "set-default", String(id)])
+  return ejecutarAudio(["wpctl", "set-default", String(id)])
+}
+
+async function leerSalidaPreferida(): Promise<string | null> {
+  try {
+    const salida = await ejecutarAudio(["pw-metadata", "-n", "default", "0", "default.configured.audio.sink"])
+    const valor = /value:'(.*)' type:/.exec(salida)?.[1]
+    return valor ? JSON.parse(valor).name ?? "" : ""
+  } catch {
+    return null
+  }
 }
 
 const selecciones = new Map<TipoMezcla, Promise<boolean>>()
-let cancelarRecuperacion = () => {}
+/** Orden de llegada de clics y altas: comprobar un alta puede tardar más que el clic siguiente. */
+let ultimoPedido = 0
+const ultimaEleccion = new Map<TipoMezcla, number>()
+let protegerSalida = (_ep: AstalWp.Endpoint) => {}
 
 function encolarSeleccion(
   tipo: TipoMezcla,
@@ -66,21 +86,31 @@ function encolarSeleccion(
   return seleccion
 }
 
+/** Índices de los flujos que siguen al dispositivo; `desde` los limita a los de una salida. */
+async function flujosDe(tipo: TipoMezcla, desde?: string): Promise<string[]> {
+  if (tipo === "mic") {
+    // Lo que graba el audio del sistema no es un micrófono: moverlo dejaría esa grabación sin él.
+    const capturas = clasificarCapturas(await ejecutarAudio(["pactl", "-f", "json", "list", "source-outputs"]))
+    return [...capturas].filter(([, origen]) => origen === "microfono").map(([id]) => String(id))
+  }
+  const flujos = await ejecutarAudio(["pactl", "list", "short", "sink-inputs"])
+  return [...flujos.matchAll(/^(\d+)\t([^\t\r\n]*)/gm)]
+    .filter(([, , destino]) => desde === undefined || destino === desde).map(([, id]) => id)
+}
+
 async function moverFlujos(tipo: TipoMezcla, nombre: string, vigente: () => boolean, desde?: string) {
-  const lista = tipo === "speaker" ? "sink-inputs" : "source-outputs"
   const mover = tipo === "speaker" ? "move-sink-input" : "move-source-output"
-  const flujos = await execAsync(["pactl", "list", "short", lista])
-  for (const [, id, destino] of flujos.matchAll(/^(\d+)\t([^\t\r\n]*)/gm)) {
+  for (const id of await flujosDe(tipo, desde)) {
     if (!vigente()) return
-    if (desde !== undefined && destino !== desde) continue
     // Un flujo puede desaparecer mientras se cambia de dispositivo.
-    try { await execAsync(["pactl", "--", mover, id, nombre]) } catch {}
+    try { await ejecutarAudio(["pactl", "--", mover, id, nombre]) } catch {}
   }
 }
 
 /** Cambia el predeterminado y mueve los flujos que ya tenían un destino fijado. */
 export async function seleccionarDispositivoAudio(ep: AstalWp.Endpoint, tipo: TipoMezcla): Promise<void> {
-  if (tipo === "speaker") cancelarRecuperacion()
+  ultimaEleccion.set(tipo, ++ultimoPedido)
+  if (tipo === "speaker") protegerSalida(ep)
   await encolarSeleccion(tipo, async vigente => {
     await setDefaultEndpoint(ep.id).catch(() => {})
     if (!vigente()) return false
@@ -95,37 +125,35 @@ export function iniciarCambioSalidaAudio() {
     const wp = AstalWp.get_default()
     const audio = wp?.audio
     if (audio) {
-      const nombreDisponible = (ep: AstalWp.Endpoint) =>
-        esEndpointMuerto(infoEndpoint(ep)) ? null : propiedadNodo(ep, "node.name")
       const recuperacion = vigilarSalidaTrasSuspension(
         audio,
-        nombreDisponible,
-        (ep, previa, pendiente) => encolarSeleccion("speaker", async enTurno => {
+        infoEndpoint,
+        leerSalidaPreferida,
+        (ep, nombre, pendiente) => encolarSeleccion("speaker", async enTurno => {
           const vigente = () => pendiente() && enTurno()
           if (!vigente()) return false
 
           // PipeWire puede estar usando otro destino aunque Astal conserve el anterior.
-          let actual = ""
-          try { actual = (await execAsync(["pactl", "get-default-sink"])).trim() } catch {}
-          if (!vigente()) return false
+          const actual = (await ejecutarAudio(["pactl", "get-default-sink"])).trim()
+          if (!vigente() || !actual) return false
+          // Escribirla aquí convertiría en preferencia una salida que nadie ha elegido.
+          if (actual === nombre) return true
           const presente = audio.get_speakers().some(salida => salida.id === ep.id
-            && nombreDisponible(salida) === previa.nombre)
+            && infoEndpoint(salida).nodeName === nombre && !esEndpointMuerto(infoEndpoint(salida)))
           if (!presente) return false
-          if (actual === previa.nombre && ep.id === previa.id) return true
           await setDefaultEndpoint(ep.id)
-          if (!vigente() || !actual || actual === previa.nombre) return true
 
           // Solo se trasladan los flujos que quedaron en la salida de reserva.
-          const salidas = await execAsync(["pactl", "list", "short", "sinks"]).catch(() => "")
-          const anterior = [...salidas.matchAll(/^(\d+)\t([^\t\r\n]*)/gm)]
-            .find(([, , nombre]) => nombre === actual)?.[1]
-          if (vigente() && anterior !== undefined) {
-            await moverFlujos("speaker", previa.nombre, vigente, anterior).catch(() => {})
+          const salidas = await ejecutarAudio(["pactl", "list", "short", "sinks"]).catch(() => "")
+          const reserva = [...salidas.matchAll(/^(\d+)\t([^\t\r\n]*)/gm)]
+            .find(([, , salida]) => salida === actual)?.[1]
+          if (vigente() && reserva !== undefined) {
+            await moverFlujos("speaker", nombre, vigente, reserva).catch(() => {})
           }
           return true
         }),
       )
-      cancelarRecuperacion = recuperacion.cancelar
+      protegerSalida = recuperacion.proteger
       let settled = false
       let settleTimer: number | null = null
 
@@ -143,36 +171,50 @@ export function iniciarCambioSalidaAudio() {
       armSettle()
 
       // Un solo `set-default` por ráfaga: si entran dos endpoints casi a la vez, dos
-      // execAsync concurrentes pueden resolverse en cualquier orden. Esto los colapsa
-      // y deja ganar al último *pedido*, no al último en terminar.
-      const switchOnConnect = (skipDisplayOutputs: boolean) => {
-        let pending: AstalWp.Endpoint | null = null
+      // procesos concurrentes pueden terminar en cualquier orden. Gana el último *pedido*
+      // que sirva: un HDMI recreado detrás de unos cascos no se los lleva por delante.
+      const switchOnConnect = (tipo: TipoMezcla) => {
+        let rafaga: AstalWp.Endpoint[] = []
         let timer: number | null = null
+
+        // Se descarta antes de encolar: encolar anula la selección que esté en marcha.
+        const elegirUltimo = async (altas: AstalWp.Endpoint[], pedido: number) => {
+          for (const ep of altas.reverse()) {
+            if (tipo === "speaker") {
+              const nombre = await nombreNodo(ep)
+              if (esSalidaDigital(nombre) || recuperacion.esReaparicion(nombre)) continue
+            }
+            if (esEndpointMuerto(infoEndpoint(ep))) continue
+            if (pedido < (ultimaEleccion.get(tipo) ?? 0)) return
+            ultimaEleccion.set(tipo, pedido)
+            if (tipo === "speaker") recuperacion.proteger(ep)
+            await encolarSeleccion(tipo, async () => {
+              await setDefaultEndpoint(ep.id)
+              return true
+            })
+            return
+          }
+        }
+
         return (ep: AstalWp.Endpoint) => {
-          pending = ep
+          rafaga.push(ep)
+          const pedido = ++ultimoPedido
           if (timer !== null) GLib.source_remove(timer)
           timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
             timer = null
-            const target = pending
-            pending = null
-            if (target === null || (skipDisplayOutputs && recuperacion.pendiente())) return GLib.SOURCE_REMOVE
-            void encolarSeleccion(skipDisplayOutputs ? "speaker" : "mic", async vigente => {
-              if (skipDisplayOutputs && esSalidaDigital(await nombreNodo(target))) return false
-              if (!vigente() || (skipDisplayOutputs && recuperacion.pendiente())) return false
-              if (esEndpointMuerto(infoEndpoint(target))) return false
-              await setDefaultEndpoint(target.id)
-              return true
-            })
+            const altas = rafaga
+            rafaga = []
+            void elegirUltimo(altas, pedido)
             return GLib.SOURCE_REMOVE
           })
         }
       }
-      const switchSpeaker = switchOnConnect(true)
-      const switchMic = switchOnConnect(false)
+      const switchSpeaker = switchOnConnect("speaker")
+      const switchMic = switchOnConnect("mic")
 
       audio.connect("speaker-added", (_, speaker) => {
         if (!settled) { armSettle(); return }
-        if (!recuperacion.pendiente()) switchSpeaker(speaker)
+        switchSpeaker(speaker)
       })
       audio.connect("microphone-added", (_, mic) => {
         if (!settled) { armSettle(); return }
