@@ -13,8 +13,8 @@ import {
   showAppContext,
 } from "../../state"
 import { launchApp } from "../../data/launch"
-import { registrarInvalidadorCatalogo } from "../../data/catalogo"
-import { getAppInfos } from "../../data/appsInfo"
+import { registrarInvalidadorCatalogo } from "../../../../servicios/aplicaciones/invalidacionCatalogo"
+import { getAppInfos } from "../../../../servicios/aplicaciones/catalogoInstaladas"
 import { activarDobleClic } from "../shared/dobleClic"
 import { crearIconoApp, construirTileApp } from "../shared/tarjetaApp"
 import { vaciarCaja, vaciarFlowBox } from "../shared/gtkUtils"

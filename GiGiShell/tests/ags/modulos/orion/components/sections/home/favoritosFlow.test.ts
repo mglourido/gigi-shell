@@ -29,7 +29,7 @@ if (!sinAgs) {
       "gi://GObject": { default: { TYPE_STRING: "texto" } },
       "ags/modulos/orion/state": { showAppContext: apunta("ficha"), hidePanel: apunta("cerrar") },
       "ags/modulos/orion/data/historial": { registrarApp: apunta("historial") },
-      "ags/modulos/orion/data/appsInfo": { getAppInfos: () => [] },
+      "ags/servicios/aplicaciones/catalogoInstaladas": { getAppInfos: () => [] },
       "ags/modulos/orion/components/shared/gtkUtils": gtkUtilsDoble,
       "ags/modulos/orion/components/shared/tarjetaApp": {
         crearIconoApp: () => null,

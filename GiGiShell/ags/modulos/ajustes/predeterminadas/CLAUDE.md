@@ -23,6 +23,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     (→ `[Added Associations]`, y la saca de Removed si estaba), ambos sobre **todos** los MIME de la
     categoría. La app por defecto no se puede quitar. Tras cada cambio se lanza `kbuildsycoca6`
     (agrupado a 1,5 s) como seguro para que la caché de KService no enseñe la lista vieja.
+    El refresco y la escritura de `kdeglobals` están en `servicios/aplicaciones/integracionKde.ts`.
+    Ambos son opcionales: GIO y la elección de terminal siguen funcionando si faltan esas herramientas.
   - **El panel de «Abrir con» es un solo marco (`.pred-lista`)**: filas (con la papelera DENTRO de cada
     una, `.pred-quitar`), buscador y sus resultados DEBAJO de él, separados por filetes; sin `ListaAjustes`, que
     reservaba 5 filas y dejaba un hueco vacío con 2 apps. El `Gtk.Entry` sigue fuera de los dos `<For>`

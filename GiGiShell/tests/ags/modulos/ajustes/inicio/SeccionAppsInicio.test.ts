@@ -23,7 +23,7 @@ if (!sinAgs) {
       anadirAppInicio: espia("anadir", (a: any) => a.comando.trim() !== ""),
       fijarEscritorioAppInicio: espia("escritorio"), probarAppInicio: espia("probar"), quitarAppInicio: espia("quitar"),
     },
-    "ags/modulos/ajustes/inicio/catalogoApps": {
+    "ags/modulos/ajustes/catalogoApps": {
       catalogoAppsInstaladas: () => catalogo, iconoDesdeCadena: () => null,
       filtrarAppsInstaladas: (c: any[], q: string, n: number) => c.filter((a) => a.nombre.includes(q)).slice(0, n),
     },

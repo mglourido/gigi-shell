@@ -58,8 +58,8 @@ if (!sinAgs) {
     dobles: {
       ...comunes,
       "ags/modulos/orion/data/launch": { launchApp: apunta("lanzar") },
-      "ags/modulos/orion/data/appsInfo": { getAppInfos: () => instaladas },
-      "ags/modulos/orion/data/catalogo": { registrarInvalidadorCatalogo: (f: () => void) => {
+      "ags/servicios/aplicaciones/catalogoInstaladas": { getAppInfos: () => instaladas },
+      "ags/servicios/aplicaciones/invalidacionCatalogo": { registrarInvalidadorCatalogo: (f: () => void) => {
         invalidar = f; return () => { invalidar = null } } },
     },
   }))

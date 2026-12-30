@@ -9,7 +9,7 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/ajustes/proteccion/Ficher
   exportar: ["resolverEjecutable", "nombreLegible"],
   dobles: {
     "ags/servicios/seguridad/guardian": {},
-    "ags/modulos/orion/data/appsInfo": {
+    "ags/servicios/aplicaciones/catalogoInstaladas": {
       getAppInfos: () => [{ get_executable: () => "/usr/bin/editor", get_name: () => "Editor Inventado" }],
     },
   },

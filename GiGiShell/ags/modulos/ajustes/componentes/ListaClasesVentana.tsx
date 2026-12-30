@@ -1,16 +1,5 @@
-// Lista editable de CLASES DE VENTANA, compartida por las dos preferencias de Ajustes
-// que dejan al usuario apuntar apps a mano: el No molestar automático
-// (`personalizacion/AjusteNoMolestarAutomatico.tsx`) y la pausa de la luz nocturna
-// (`juegos/SeccionJuegos.tsx`). La comparación que luego hacen con estas cadenas es
-// también común: `servicios/ventanas/coincidenciaClases.ts`.
-//
-// El botón "ventana actual" no es un adorno: sin él, añadir una app obliga a salir a una
-// terminal a mirar `hyprctl clients` para averiguar su clase, que es justo el paso que
-// deja la función sin usar.
-import { For } from "ags"
+import { For, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
-import AstalHyprland from "gi://AstalHyprland"
-import { PANTALLA_COMPLETA_REAL } from "../../../servicios/juegos/deteccion"
 import TextoInformativo from "./TextoInformativo"
 import TituloSubseccion from "./TituloSubseccion"
 import ListaAjustes from "./ListaAjustes"
@@ -29,15 +18,12 @@ export interface TextosListaClases {
 }
 
 type PropiedadesListaClasesVentana = {
-  clases: any                              // accessor de string[]
+  clases: Accessor<string[]>
   alAnadir: (clase: string) => void
   alQuitar: (clase: string) => void
   textos: TextosListaClases
-  visible?: any
-  /** Al pulsar "ventana actual", tomar la que esté a pantalla completa antes que la
-   *  enfocada. Lo quiere el No molestar automático, cuya condición ES la pantalla
-   *  completa; para una lista que solo mira "está abierta", la enfocada es la correcta. */
-  preferirPantallaCompleta?: boolean
+  visible?: boolean | Accessor<boolean>
+  leerClaseActual: () => string | null
 }
 
 /** Fila de una clase configurada: el texto + botón de borrar. */
@@ -64,7 +50,7 @@ export default function ListaClasesVentana({
   alQuitar,
   textos,
   visible = true,
-  preferirPantallaCompleta = false,
+  leerClaseActual,
 }: PropiedadesListaClasesVentana) {
   let entrada: Gtk.Entry
 
@@ -76,17 +62,8 @@ export default function ListaClasesVentana({
     entrada.set_text("")
   }
 
-  // Añade la clase de la ventana que interesa, sin salir a buscarla con hyprctl.
   const anadirActual = () => {
-    const hypr = AstalHyprland.get_default()
-    const clientes = hypr.get_clients?.() ?? []
-    // `fullscreen` es un MODO (0 nada, 1 maximizado, 2 pantalla completa), no un bool:
-    // con `!== 0` se cogería cualquier ventana maximizada por delante de la enfocada.
-    const aPantallaCompleta = preferirPantallaCompleta
-      ? clientes.find((c: any) => (c.fullscreen ?? 0) >= PANTALLA_COMPLETA_REAL)
-      : null
-    const objetivo = aPantallaCompleta ?? hypr.focusedClient
-    const clase = (objetivo?.class ?? "").trim()
+    const clase = (leerClaseActual() ?? "").trim()
     if (clase) alAnadir(clase)
   }
 

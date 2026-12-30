@@ -33,9 +33,9 @@
 
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
-import { execAsync } from "ags/process"
 import { cargarJson, rutaConfig, saveJsonAsync } from "../almacenamiento/json"
 import { sanearComando } from "./appsInicioModelo"
+import { programarRefrescoAsociacionesKde, sincronizarTerminalKde } from "./integracionKde"
 
 const ETIQUETA = "apps-predeterminadas"
 const RUTA = rutaConfig("apps-predeterminadas.json")
@@ -283,7 +283,7 @@ export function fijarCategoria(categoria: CategoriaMime, idApp: string): boolean
       const sabe = (Gio.AppInfo.get_all_for_type(mime) as Gio.AppInfo[]).some((a) => a.get_id() === idApp)
       if (sabe) app.set_as_default_for_type(mime)
     }
-    refrescarCacheKde()
+    programarRefrescoAsociacionesKde()
     return true
   } catch (e) {
     console.error(`[${ETIQUETA}] no se pudo fijar ${idApp} para ${categoria.id}:`, e)
@@ -301,20 +301,6 @@ export function fijarCategoria(categoria: CategoriaMime, idApp: string): boolean
 // saca de ahí sin dejar rastro. Las dos operaciones abarcan todos los tipos de
 // la categoría, igual que elegir la predeterminada.
 
-/** KService guarda las asociaciones en su caché (ksycoca). Rehacerla es un
- *  seguro barato para que Dolphin vea el cambio sin reiniciarse; se agrupa
- *  para que quitar tres apps seguidas no lance tres reconstrucciones. */
-let temporizadorSycoca: number | null = null
-function refrescarCacheKde() {
-  if (!GLib.find_program_in_path("kbuildsycoca6")) return
-  if (temporizadorSycoca !== null) GLib.source_remove(temporizadorSycoca)
-  temporizadorSycoca = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
-    temporizadorSycoca = null
-    execAsync(["kbuildsycoca6"]).catch((e) => console.error(`[${ETIQUETA}] kbuildsycoca6 falló:`, e))
-    return GLib.SOURCE_REMOVE
-  })
-}
-
 /** Quita la app de «Abrir con» en los tipos de la categoría donde aparezca. */
 export function quitarDeCategoria(categoria: CategoriaMime, idApp: string): boolean {
   if (actualCategoria(categoria)?.id === idApp) return false
@@ -323,7 +309,7 @@ export function quitarDeCategoria(categoria: CategoriaMime, idApp: string): bool
       const app = (Gio.AppInfo.get_all_for_type(mime) as Gio.AppInfo[]).find((a) => a.get_id() === idApp)
       app?.remove_supports_type(mime)
     }
-    refrescarCacheKde()
+    programarRefrescoAsociacionesKde()
     return true
   } catch (e) {
     console.error(`[${ETIQUETA}] no se pudo quitar ${idApp} de ${categoria.id}:`, e)
@@ -337,7 +323,7 @@ export function anadirACategoria(categoria: CategoriaMime, idApp: string): boole
   if (!app) return false
   try {
     for (const mime of categoria.mimes) app.add_supports_type(mime)
-    refrescarCacheKde()
+    programarRefrescoAsociacionesKde()
     return true
   } catch (e) {
     console.error(`[${ETIQUETA}] no se pudo añadir ${idApp} a ${categoria.id}:`, e)
@@ -433,11 +419,6 @@ export function fijarTerminal(idApp: string): boolean {
   terminalElegida = idApp
   saveJsonAsync(RUTA, { version: VERSION, terminal: { id: idApp, comando } }, ETIQUETA)
   anteponerEnListaTerminales(idApp)
-  if (GLib.find_program_in_path("kwriteconfig6")) {
-    const base = ["kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key"]
-    execAsync([...base, "TerminalApplication", comando])
-      .then(() => execAsync([...base, "TerminalService", idApp]))
-      .catch((e) => console.error(`[${ETIQUETA}] kwriteconfig6 falló:`, e))
-  }
+  void sincronizarTerminalKde(idApp, comando)
   return true
 }

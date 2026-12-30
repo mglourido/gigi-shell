@@ -17,7 +17,7 @@ import {
 import { addFavorite, removeFavorite, isFavorite, favorites } from "../../data/favorites"
 import { rutasDeConfig } from "../../data/appResolver"
 import { olvidarApp } from "../../data/historial"
-import { invalidarCatalogoApps } from "../../data/catalogo"
+import { invalidarCatalogoApps } from "../../../../servicios/aplicaciones/invalidacionCatalogo"
 import { desinstalarApp } from "../../data/uninstall"
 import {
   lanzarComoRoot, comandoDe, execDeApp, mostrarUbicacionFicha, ubicacionDeApp, seEjecuta,

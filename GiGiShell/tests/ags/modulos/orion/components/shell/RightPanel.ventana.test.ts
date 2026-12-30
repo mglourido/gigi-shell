@@ -28,7 +28,7 @@ if (!sinAgs) {
       "ags/modulos/orion/data/favorites": { favorites: createState([])[0], isFavorite: () => false },
       "ags/modulos/orion/data/appResolver": {},
       "ags/modulos/orion/data/historial": {},
-      "ags/modulos/orion/data/catalogo": {},
+      "ags/servicios/aplicaciones/invalidacionCatalogo": {},
       "ags/modulos/orion/data/uninstall": {},
       "ags/modulos/orion/data/ejecutables": {
         lanzarComoRoot: apunta("root"), comandoDe: (r: string) => `'${r}'`, execDeApp: (e: string) => e,

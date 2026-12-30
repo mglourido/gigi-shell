@@ -16,8 +16,8 @@ import { launchApp } from "../../../data/launch"
 import { activarDobleClic } from "../../shared/dobleClic"
 import { crearIconoApp, construirTileApp } from "../../shared/tarjetaApp"
 import { vaciarFlowBox } from "../../shared/gtkUtils"
-import { getAppInfos } from "../../../data/appsInfo"
-import { registrarInvalidadorCatalogo } from "../../../data/catalogo"
+import { getAppInfos } from "../../../../../servicios/aplicaciones/catalogoInstaladas"
+import { registrarInvalidadorCatalogo } from "../../../../../servicios/aplicaciones/invalidacionCatalogo"
 
 // Cache of appId/execName → Gio.Icon for rendering favorites. Se construye
 // sobre la lista ya compartida de `getAppInfos()` en vez de escanear

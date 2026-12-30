@@ -30,7 +30,7 @@ import {
 import {
   catalogoAppsInstaladas, filtrarAppsInstaladas, iconoDesdeCadena,
   type AppInstalada,
-} from "../inicio/catalogoApps"
+} from "../catalogoApps"
 import {
   CATEGORIAS, buscarTiposArchivo, categoriaDeTipo,
   actualCategoria, actualTerminal, anadirACategoria, candidatasCategoria, candidatasTerminal,

@@ -25,6 +25,6 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     dentro no hay nada editable. Las filas guardadas van con `<For id>` y **leen por accessor
     derivado de `appsInicio`**, no del objeto que recibieron: con clave, una fila se construye una
     sola vez y su prop no vuelve a llegar (ver «`<For>` INDEXA POR IDENTIDAD DE OBJETO» en `modulos/barra/CLAUDE.md`).
-  - El catálogo del buscador reutiliza `modulos/orion/data/appsInfo.ts` (la caché compartida de
+  - El catálogo del buscador reutiliza `servicios/aplicaciones/catalogoInstaladas.ts` (la caché compartida de
     `Gio.AppInfo.get_all()`, que se invalida sola al instalar o desinstalar algo) en vez de abrir un
     quinto escaneo de los mismos `.desktop`.

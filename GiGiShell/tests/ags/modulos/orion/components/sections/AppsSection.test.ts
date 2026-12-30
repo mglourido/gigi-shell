@@ -13,7 +13,7 @@ const hecho: unknown[][] = []
 const m = sinAgs ? null : await cargarTsx("ags/modulos/orion/components/sections/AppsSection.tsx", {
   exportar: ["getAllApps", "launchAppDirect"],
   dobles: {
-    "ags/modulos/orion/data/appsInfo": {
+    "ags/servicios/aplicaciones/catalogoInstaladas": {
       getAppInfos: () => [
         info("zeta", "zeta %U"), info("Árbol", "arbol --abrir %f %i", { get_categories: () => "Graphics;Utility;" }),
         info("Sin comando", null), info(null, "anonima"),

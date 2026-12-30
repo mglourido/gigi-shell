@@ -2,6 +2,13 @@
 
 Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md)). Aquí: `SettingsPanel`, `preferences.ts`, atajos de teclado y Sistema.
 
+- Los selectores de apps comparten el escaneo de `.desktop` en
+  [`catalogoInstaladas.ts`](../../servicios/aplicaciones/catalogoInstaladas.ts). Los filtros y los
+  iconos para los selectores de Ajustes están en [`catalogoApps.ts`](catalogoApps.ts).
+- `ListaClasesVentana` recibe una función que devuelve la clase de la ventana al pulsar el botón.
+  Las secciones eligen si necesitan la enfocada o dar prioridad a pantalla completa. La consulta
+  de Hyprland se adapta en [`ventanaActual.ts`](../../servicios/ventanas/ventanaActual.ts).
+
 El desplazamiento suave de Ajustes usa un controlador en fase de burbuja para que las listas
 anidadas puedan consumir la rueda primero. Solo anima los eventos en unidades de rueda, así
 GTK sigue gestionando los gestos de superficie del panel táctil y su inercia. Los fotogramas

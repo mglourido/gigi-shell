@@ -48,7 +48,7 @@ if (!sinAgs) {
         return true
       },
     },
-    "ags/modulos/ajustes/inicio/catalogoApps": {
+    "ags/modulos/ajustes/catalogoApps": {
       catalogoAppsInstaladas: () => [{ id: "nueva", nombre: "Nueva", comando: "n", icono: "" }], iconoDesdeCadena: () => null,
       filtrarAppsInstaladas: (c: any[], q: string) => c.filter((a) => a.nombre.toLowerCase().includes(q.toLowerCase())),
     },

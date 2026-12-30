@@ -1,4 +1,4 @@
-// Catálogo de apps instaladas para «Apps al inicio».
+// Catálogo de apps instaladas para los selectores de Ajustes.
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { simular } from "../../../servicios/energia/_falsos.ts"
@@ -9,14 +9,13 @@ const app = (nombre: string | null, comando: string | null, id: string | null = 
 })
 simular({
   "gi://Gio": { default: { Icon: { new_for_string: (s: string) => { if (s === "malo") throw new Error(); return s } } } },
-  "../../orion/data/appsInfo": { getAppInfos: () => [
+  "../../servicios/aplicaciones/catalogoInstaladas": { getAppInfos: () => [
     app("Zeta Editor", "zeta %F", "zeta.desktop", "ic"), app("Alfa", "alfa --x"),
     app("Sin orden", ""), app(null, "x"), app("Beta Editor", "beta"),
   ] },
-  "../../../servicios/aplicaciones/appsInicio": { sanearComando: (c: string) => c.replace(/ %\w/g, "").trim() },
-  "../../../servicios/aplicaciones/iconos": { esIconoUtilizable: (i: string) => i === "bueno" },
+  "../../servicios/aplicaciones/iconos": { esIconoUtilizable: (i: string) => i === "bueno" },
 })
-const m = await import("../../../../../ags/modulos/ajustes/inicio/catalogoApps.ts")
+const m = await import("../../../../../ags/modulos/ajustes/catalogoApps.ts")
 
 test("solo lo lanzable, ordenado y con el comando limpio", () => {
   const c = m.catalogoAppsInstaladas()

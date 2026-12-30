@@ -21,8 +21,8 @@ import {
   conceder, desproteger, esInterprete, ficheros, fijarCategoria, fijarPermiso, pedirHistorial,
   type EntradaHistorial, type Fichero, type Permiso,
 } from "../../../servicios/seguridad/guardian"
-import { getAppInfos } from "../../orion/data/appsInfo"
-import { catalogoAppsInstaladas, filtrarAppsInstaladas, type AppInstalada } from "../inicio/catalogoApps"
+import { getAppInfos } from "../../../servicios/aplicaciones/catalogoInstaladas"
+import { catalogoAppsInstaladas, filtrarAppsInstaladas, type AppInstalada } from "../catalogoApps"
 import SelectorCategorias from "./SelectorModo"
 import { carpetaCorta, nombreArchivo, nombrePrograma } from "../../guardian/rutas"
 import textos from "../../../textos/ajustes/proteccion.json" with { type: "json" }

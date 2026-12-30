@@ -5,7 +5,6 @@ import { createState, ficheros, GLib, relojes, simular, vencer } from "../../../
 
 let apps = [{ n: "a", should_show: () => true }, { n: "oculta", should_show: () => false }]
 let lecturas = 0, alCambiar: () => void = () => {}
-let invalidador: () => void = () => {}
 const monitores = new Map<string, () => void>()
 const [orionVisible, setVisible] = createState(false)
 const [activeSection, setSeccion] = createState("inicio")
@@ -20,12 +19,11 @@ simular({
     FileMonitorFlags: { NONE: 0 },
     file_new_for_path: (r: string) => ({ monitor: () => ({ connect: (s: string, f: () => void) => { if (s === "changed") monitores.set(r, f) } }) }),
   } },
-  "./catalogo": { registrarInvalidadorCatalogo: (f: () => void) => { invalidador = f }, invalidarCatalogoApps: () => invalidador() },
   "ags/file": { readFile: (r: string) => { const c = ficheros.get(r); if (c === undefined) throw new Error("no"); return c } },
   "./keybinds.parse": { parseKeybindsFrom: (k: string, v: string) => [{ titulo: k, vars: v }], fmtBinding: () => "" },
   "../state": { orionVisible, activeSection },
 })
-const info = await import("../../../../../ags/modulos/orion/data/appsInfo.ts")
+const info = await import("../../../../../ags/servicios/aplicaciones/catalogoInstaladas.ts")
 const teclas = await import("../../../../../ags/modulos/orion/data/keybinds.ts")
 const tic = await import("../../../../../ags/modulos/orion/data/ticInicio.ts")
 

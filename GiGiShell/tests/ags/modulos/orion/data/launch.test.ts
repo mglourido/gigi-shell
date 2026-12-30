@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { simular } from "../../../servicios/energia/_falsos.ts"
 import {
   registrarInvalidadorCatalogo, invalidarCatalogoApps,
-} from "../../../../../ags/modulos/orion/data/catalogo.ts"
+} from "../../../../../ags/servicios/aplicaciones/invalidacionCatalogo.ts"
 
 const lanzados: string[] = []
 const historial: unknown[][] = []

@@ -39,7 +39,7 @@ import textosAccesibilidad from "../../../textos/ajustes/accesibilidad.json" wit
 import textosPersonalizacion from "../../../textos/ajustes/personalizacion.json" with { type: "json" }
 import textosApps from "../../../textos/ajustes/apps.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
-import { iconoDesdeCadena } from "../inicio/catalogoApps"
+import { iconoDesdeCadena } from "../catalogoApps"
 
 function FilaAppBandeja({ app }: { app: TrayAppInfo }) {
   const visible = hiddenTrayApps((ocultas: string[]) => !ocultas.includes(app.id))

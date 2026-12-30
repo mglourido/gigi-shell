@@ -1,25 +1,7 @@
-// Caché compartida de `Gio.AppInfo.get_all()` — la lista cruda de `.desktop`
-// instalados. Antes había hasta CUATRO escaneos independientes del mismo
-// catálogo (el buscador en `search/handlers/apps.ts`, la rejilla de
-// `AppsSection.tsx`, los iconos de favoritos en `favoritosFlow.tsx` y el
-// auto-sanado de `appResolver.ts` — este último sin cachear siquiera, así que
-// repetía el escaneo completo en cada favorito que necesitaba resolverse),
-// cada uno parseando los mismos ~161 ficheros por separado en la misma
-// sesión. Se invalida junto con el resto del catálogo (ver `catalogo.ts`),
-// que es lo que hace que una app recién instalada o desinstalada se refleje
-// sin reiniciar el shell.
-//
-// Quien avisa de la instalación es el `Gio.AppInfoMonitor` de aquí abajo. Sin
-// él, la única invalidación del catálogo salía de desinstalar desde el panel
-// derecho de Orion (`RightPanel.tsx`), o sea del único cambio que Orion
-// provoca él mismo: una app instalada por fuera (pacman, un AppImage, un
-// Flatpak, `~/.local/share/applications/`) no aparecía ni en la rejilla ni en
-// la búsqueda hasta reiniciar el shell, sin dar ningún error — desde fuera se
-// veía como «Orion no encuentra la app que acabo de instalar».
-
+// Lista perezosa de .desktop visibles. Ajustes y Orion comparten el escaneo y el monitor de GIO.
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
-import { registrarInvalidadorCatalogo, invalidarCatalogoApps } from "./catalogo"
+import { registrarInvalidadorCatalogo, invalidarCatalogoApps } from "./invalidacionCatalogo"
 
 let _cache: Gio.AppInfo[] | null = null
 
