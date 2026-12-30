@@ -17,7 +17,7 @@
  * ── Y por qué la conversión vive AQUÍ y no en cada sitio ─────────────────────
  *
  * Porque el precio de no compartirla ya se pagó dos veces. La constante estaba
- * exportada desde `QuickSettings.tsx` (4400 líneas de GTK) y la fórmula iba
+ * exportada desde el propio panel (entonces 4400 líneas de GTK) y la fórmula iba
  * abierta en código en cada consumidor, así que era **posible** —y pasó— que un
  * sitio pintara el valor crudo: la pastilla "Micrófono" de Quick Settings decía
  * **40** con el mismo micro que su propio submenú enseñaba como **100**, porque

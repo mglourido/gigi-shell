@@ -45,8 +45,7 @@
 // otra vía sería abrir una conexión propia a WirePlumber con `gi://Wp` (existe
 // `Wp-0.5.typelib`), pero **medido: `Wp.Core.connect_()` desde gjs mata el
 // proceso** (sale con rc=1 sin ni un mensaje). Eso, dentro del shell, es la
-// barra entera cayéndose. `pactl` es un proceso corto, ya lo usa QuickSettings
-// para los clientes en silencio, y solo se lanza cuando aparece una captura
+// barra entera cayéndose. `pactl` es un proceso corto y solo se lanza cuando aparece una captura
 // que no conocemos (ver `origenCapturas.ts`).
 //
 // Este fichero es lógica pura (sin GTK ni subprocesos, con test); quien lanza
