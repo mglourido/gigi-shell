@@ -8,9 +8,13 @@ import { ejecutados, execAsync, simular, sistema } from "../../servicios/energia
 import { asentar, avanzar, ponerReloj } from "../../_reloj.ts"
 
 const senales = new Map<string, (audio: unknown, ep: unknown) => void>()
-const altavoces: object[] = []
+const altavoces: Array<ReturnType<typeof aparato>> = []
+let prepararSuspension!: (...a: any[]) => void
+const suspender = (durmiendo: boolean) => prepararSuspension(null, null, null, null, null, {
+  deep_unpack: () => [durmiendo],
+})
 const audio = {
-  defaultSpeaker: null,
+  defaultSpeaker: null as ReturnType<typeof aparato> | null,
   get_speakers: () => altavoces,
   connect: (s: string, fn: any) => { senales.set(s, fn) },
 }
@@ -24,6 +28,10 @@ ponerReloj()
 simular({
   "ags/process": { execAsync },
   "gi://GLib": { default: GLib },
+  "gi://Gio": { default: {
+    BusType: {}, DBusSignalFlags: {},
+    bus_get_sync: () => ({ signal_subscribe: (...a: any[]) => { prepararSuspension = a.at(-1) } }),
+  } },
   "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
 })
 const { iniciarCambioSalidaAudio, seleccionarDispositivoAudio } = await import("../../../../ags/servicios/multimedia/cambioSalida.ts")
@@ -43,7 +51,7 @@ test("lo que ya existía al arrancar no cambia la salida, ni aunque tarde en enu
   await avanzar(5000)
   await llega("speaker-added", aparato(2, "alsa_output.usb-inventado"))
   assert.deepEqual(fijados(), [])
-  altavoces.push({})
+  altavoces.push(aparato(1, "alsa_output.usb-inventado"))
   await avanzar(2000)
 })
 
@@ -123,4 +131,101 @@ test("la selección más reciente prevalece aunque la anterior siga moviendo un 
   } finally {
     sistema.responder = () => ""
   }
+})
+
+const usb = "alsa_output.usb-cascos"
+const sustituirSalidas = (...salidas: ReturnType<typeof aparato>[]) => {
+  altavoces.splice(0, altavoces.length, ...salidas)
+  audio.defaultSpeaker = salidas[0] ?? null
+}
+
+test("al despertar recupera la misma salida USB aunque vuelva más tarde con otro id", async () => {
+  sustituirSalidas(aparato(70, usb))
+  suspender(true)
+  const interna = aparato(71, "alsa_output.pci.interna")
+  sustituirSalidas(interna)
+  suspender(false)
+  await llega("speaker-added", interna)
+  await avanzar(1000)
+  assert.deepEqual(fijados(), [])
+  const recuperada = aparato(72, usb)
+  altavoces.push(recuperada)
+  sistema.responder = a => {
+    if (a[1] === "get-default-sink") return interna.get_pw_property()
+    if (a[3] === "sinks") return `4\t${interna.get_pw_property()}\talsa\n`
+    if (a[3] === "sink-inputs") return "7\t4\t1\n8\t6\t1\n"
+    return ""
+  }
+  try {
+    await llega("speaker-added", recuperada)
+    await avanzar(500)
+    assert.deepEqual(fijados(), ["72"])
+    assert.deepEqual(ejecutados.filter(a => a[2] === "move-sink-input"), [
+      ["pactl", "--", "move-sink-input", "7", usb],
+    ], "un flujo dirigido a otra salida se queda donde estaba")
+    await llega("speaker-added", aparato(73, "alsa_output.usb-otro"))
+    assert.deepEqual(fijados(), [], "la última alta de la ráfaga no pisa la restauración")
+    await avanzar(2000)
+  } finally { sistema.responder = () => "" }
+})
+
+test("si la salida no regresa, deja la alternativa del sistema y recupera el cambio automático", async () => {
+  sustituirSalidas(aparato(80, usb))
+  suspender(true)
+  const interna = aparato(81, "alsa_output.pci.interna")
+  sustituirSalidas(interna)
+  suspender(false)
+  await llega("speaker-added", interna)
+  await avanzar(11_000)
+  assert.deepEqual(fijados(), [])
+  await llega("speaker-added", aparato(82, "alsa_output.usb-otro"))
+  assert.deepEqual(fijados(), ["82"])
+})
+
+test("una elección manual cancela la restauración pendiente", async () => {
+  sustituirSalidas(aparato(90, usb))
+  suspender(true)
+  const manual = aparato(91, "alsa_output.pci.interna")
+  sustituirSalidas(manual)
+  suspender(false)
+  await avanzar(400)
+  ejecutados.length = 0
+  await seleccionarDispositivoAudio(manual, "speaker")
+  altavoces.push(aparato(92, usb))
+  await avanzar(11_000)
+  assert.deepEqual(fijados(), ["91"])
+})
+
+test("si sigue el mismo nodo y es el predeterminado real, no mueve las aplicaciones", async () => {
+  sustituirSalidas(aparato(100, usb))
+  suspender(true)
+  suspender(false)
+  ejecutados.length = 0
+  sistema.responder = a => a[1] === "get-default-sink" ? usb : ""
+  try {
+    await avanzar(2000)
+    assert.deepEqual(ejecutados, [["pactl", "get-default-sink"]])
+  } finally { sistema.responder = () => "" }
+})
+
+test("si se recrea durante la consulta, espera al nuevo id antes de seleccionar", async () => {
+  sustituirSalidas(aparato(110, usb))
+  suspender(true)
+  const interna = aparato(111, "alsa_output.pci.interna")
+  sustituirSalidas(interna, aparato(112, usb))
+  suspender(false)
+  ejecutados.length = 0
+  let primeraConsulta = true
+  sistema.responder = a => {
+    if (a[1] !== "get-default-sink") return ""
+    if (primeraConsulta) {
+      primeraConsulta = false
+      sustituirSalidas(interna, aparato(113, usb))
+    }
+    return interna.get_pw_property()
+  }
+  try {
+    await avanzar(3500)
+    assert.deepEqual(fijados(), ["113"])
+  } finally { sistema.responder = () => "" }
 })

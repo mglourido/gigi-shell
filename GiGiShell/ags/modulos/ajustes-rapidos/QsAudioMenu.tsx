@@ -26,6 +26,7 @@ import QsRowLabel from "./componentes/QsRowLabel"
 import conMarcaEnPista from "./componentes/conMarcaEnPista"
 import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import { etiquetarEndpointAudio, infoEndpoint, seleccionarDispositivoAudio } from "../../servicios/multimedia/cambioSalida"
+import { leerPredeterminadoAudio, observarPredeterminadoAudio } from "../../servicios/multimedia/predeterminadoAudio"
 import QsMenuHeader from "./componentes/QsMenuHeader"
 import { clamp, makeScale } from "./componentes/escala"
 
@@ -53,42 +54,9 @@ export default function QsAudioMenu({ kind, onBack }: { kind: TipoMezcla; onBack
   }
 
   const todosLosEndpoints = createBinding(audio, isSpk ? "speakers" : "microphones")
-  const listaViva = () => (isSpk ? audio.get_speakers() : audio.get_microphones())
-
-  // El clic adelanta un único id activo. Las señales is-default de cada endpoint
-  // lo reconcilian con WirePlumber incluso cuando no llega notify::default-speaker.
-  const idPorDefectoReal = (): number | null => {
-    const marcado = listaViva().find((e) => e.isDefault)
-    if (marcado) return marcado.id
-    return (isSpk ? audio.defaultSpeaker?.id : audio.defaultMicrophone?.id) ?? null
-  }
-  const [idActivo, setIdActivo] = createState<number | null>(idPorDefectoReal())
-  const revisarDefault = () => {
-    const id = idPorDefectoReal()
-    if (id !== null) setIdActivo(id)
-  }
-
-  // Hay que reenganchar `notify::is-default` cada vez que cambia la lista: los
-  // endpoints se destruyen y se recrean (perfil de tarjeta, USB reenumerado, el
-  // nodo HDMI al reconfigurar monitores) y los handlers se irían con ellos.
-  const desconectores: Array<() => void> = []
-  const soltarHandlers = () => { while (desconectores.length) desconectores.pop()!() }
-  const engancharDefaults = () => {
-    soltarHandlers()
-    for (const ep of listaViva()) {
-      const h = ep.connect("notify::is-default", revisarDefault)
-      desconectores.push(() => { try { ep.disconnect(h) } catch { } })
-    }
-    revisarDefault()
-  }
-  engancharDefaults()
-  onCleanup(todosLosEndpoints.subscribe(engancharDefaults))
-  const handlerDefaultAudio = audio.connect(
-    isSpk ? "notify::default-speaker" : "notify::default-microphone", revisarDefault)
-  onCleanup(() => {
-    soltarHandlers()
-    try { audio.disconnect(handlerDefaultAudio) } catch { }
-  })
+  // El clic adelanta la selección y el servicio vuelve a sincronizarla con PipeWire.
+  const [idActivo, setIdActivo] = createState<number | null>(leerPredeterminadoAudio(audio, kind)?.id ?? null)
+  onCleanup(observarPredeterminadoAudio(audio, kind, ep => setIdActivo(ep?.id ?? null)))
 
   // ── Reparto en "se ve" / "está apartado" ───────────────────────────────────
   // Fuera lo que el hardware da por muerto (no vuelve por ningún lado) y aparte

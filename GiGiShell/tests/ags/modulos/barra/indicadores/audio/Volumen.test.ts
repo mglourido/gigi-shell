@@ -8,12 +8,15 @@ import { anotado, desmontar, deTipo, emisor, espia } from "../../../_dobles.ts"
 
 mock.timers.enable({ apis: ["setTimeout"] })
 
-const altavoz = (extra = {}) => emisor({ volume: 0.5, mute: false, icon: "audio-card", ...extra })
+let siguienteId = 0
+const altavoz = (extra = {}) => emisor({ id: ++siguienteId, isDefault: false, volume: 0.5, mute: false, icon: "audio-card", ...extra })
 const micro = (extra = {}) => emisor({ mute: false, device: {}, route: null, ...extra })
 const audio = emisor({
   defaultSpeaker: altavoz() as any, defaultMicrophone: micro() as any,
   microphones: [] as any[], recorders: [] as any[],
+  get_speakers: () => salidas,
 })
+let salidas = [audio.defaultSpeaker]
 audio.microphones = [audio.defaultMicrophone]
 const [visible, ponerVisible] = createState(true)
 const [refrescar] = createState(true)
@@ -72,16 +75,18 @@ test("volumen: sigue al nuevo altavoz por defecto y los clics van a él", { skip
   viejo.mute = false
   const w = montarVolumen()
   const nuevo = altavoz({ volume: 0.3 })
-  audio.defaultSpeaker = nuevo
-  audio.avisar("notify::default-speaker")
+  salidas = [nuevo]
+  nuevo.isDefault = true
+  audio.avisar("notify::speakers")
+  assert.equal(audio.defaultSpeaker, viejo, "Astal aún conserva la referencia anterior")
   assert.equal(viejo.escuchas(), 0, "sin señales colgadas del anterior")
   assert.equal(w.titulo(), "30")
   deTipo(w, "Gtk.GestureClick")[0].props.onPressed()
   assert.deepEqual([nuevo.mute, viejo.mute], [true, false])
   nuevo.avisar("notify::mute")
   assert.deepEqual(w.props.cssClasses(), ["volume", "bt-muted"])
-  audio.defaultSpeaker = null
-  audio.avisar("notify::default-speaker")
+  salidas = []
+  audio.avisar("notify::speakers")
   assert.equal(w.titulo(), "Sin dispositivo de salida")
   deTipo(w, "Gtk.GestureClick")[0].props.onPressed()
   deTipo(w, "Gtk.EventControllerScroll")[0].props.onScroll(null, 0, -1)
@@ -89,6 +94,7 @@ test("volumen: sigue al nuevo altavoz por defecto y los clics van a él", { skip
   desmontar()
   assert.deepEqual([audio.escuchas(), nuevo.escuchas()], [0, 0])
   audio.defaultSpeaker = altavoz()
+  salidas = [audio.defaultSpeaker]
 })
 
 test("volumen: desmontar cancela las resincronizaciones diferidas", { skip: sinAgs }, () => {
@@ -135,6 +141,7 @@ test("volumen: lo que cambia mientras la barra baja no se pierde", { skip: sinAg
   const antes = audio.defaultSpeaker
   const s = altavoz()
   audio.defaultSpeaker = s
+  salidas = [s]
   // Al revelarse, la barra enciende `refrescar` y 200 ms después `visible`.
   ponerVisible(false)
   const w = montarVolumen()
@@ -144,4 +151,5 @@ test("volumen: lo que cambia mientras la barra baja no se pierde", { skip: sinAg
   assert.equal(w.titulo(), "80")
   desmontar()
   audio.defaultSpeaker = antes
+  salidas = [antes]
 })

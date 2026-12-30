@@ -1,6 +1,7 @@
 import AstalWp from "gi://AstalWp"
 import { createState } from "ags"
 import { Gtk, Gdk } from "ags/gtk4"
+import { leerPredeterminadoAudio, observarPredeterminadoAudio } from "../../../../servicios/multimedia/predeterminadoAudio"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
 import { auricularSilenciado, iconoVolumen } from "./datosVolumen"
 import type { EstadoVisibilidadBarra } from "../../../../estado/visibilidadBarra"
@@ -27,7 +28,7 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
   if (!wp?.audio) return (<box />)
   const audio = wp.audio
 
-  let speaker: AstalWp.Endpoint | null = audio.defaultSpeaker ?? null
+  let speaker = leerPredeterminadoAudio(audio, "speaker")
 
   const [icon, setIcon]   = createState(iconoVolumen(speaker))
   const [appearance, setAppearance] = createState(
@@ -88,6 +89,7 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
   // siempre (para las interacciones); el render respeta su visibilidad local.
   let desconectarSpeaker: (() => void) | null = null
   const bindSpeaker = (s: AstalWp.Endpoint | null) => {
+    if (s === speaker && desconectarSpeaker) return
     desconectarSpeaker?.()
     speaker = s
     desconectarSpeaker = speaker ? cicloVida.conectarSenales(speaker, [
@@ -99,9 +101,7 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
     ], update) : null
     update()
   }
-  bindSpeaker(speaker)
-
-  cicloVida.conectarSenales(audio, ["notify::default-speaker"], () => bindSpeaker(audio.defaultSpeaker ?? null))
+  cicloVida.registrar(observarPredeterminadoAudio(audio, "speaker", bindSpeaker))
 
   // Al arrancar, WirePlumber puede no haber poblado aún icon/name/description del
   // endpoint, y además la barra puede ocultarse al arrancar (update() se ignora),
