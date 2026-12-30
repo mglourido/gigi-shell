@@ -41,7 +41,7 @@ class PipeWire(unittest.TestCase):
 
     def test_pactl_json_y_listas_cortas(self):
         ficheros = ("ags/servicios/multimedia/origenCapturas.ts", "hypr/scripts/grabar-pantalla.sh",
-                    "ags/modulos/ajustes-rapidos/QuickSettings.tsx")
+                    "ags/servicios/multimedia/cambioSalida.ts")
         exigir("pactl")
         for tipo in ("source-outputs", "sink-inputs"):
             self.assertIsInstance(json.loads(salida("pactl", "-f", "json", "list", tipo, rompera=ficheros)), list,

@@ -123,7 +123,7 @@ export type RepartoEndpoints<T> = {
  *  2. **El activo siempre se ve**, aunque esté marcado como oculto. Esconder
  *     por dónde está saliendo el audio es peor que el problema que se arregla.
  *     La UI ya no deja marcar el activo (ver `alternarOculto` en
- *     `QuickSettings.tsx`), así que esto es la red para una marca **heredada**:
+ *     `QsAudioMenu.tsx`), así que esto es la red para una marca **heredada**:
  *     una clave guardada antes de esa regla, o un dispositivo que se apartó
  *     estando inactivo y que luego vuelve a ser el default por su cuenta.
  *  3. **Y entonces no se cuenta también como oculto**: aparecería a la vez

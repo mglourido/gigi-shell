@@ -26,7 +26,7 @@ simular({
   "gi://GLib": { default: GLib },
   "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
 })
-const { iniciarCambioSalidaAudio } = await import("../../../../ags/servicios/multimedia/cambioSalida.ts")
+const { iniciarCambioSalidaAudio, seleccionarDispositivoAudio } = await import("../../../../ags/servicios/multimedia/cambioSalida.ts")
 iniciarCambioSalidaAudio()
 
 const fijados = () => ejecutados.filter((a) => a[0] === "wpctl" && a[1] === "set-default").map((a) => a[2])
@@ -77,4 +77,50 @@ test("un puerto sin nada enchufado no roba la entrada", async () => {
   await llega("microphone-added", aparato(32, "alsa_input.usb-micro", { route: { available: 0 } }))
   assert.deepEqual(fijados(), ["32"])
   await asentar()
+})
+
+test("la captura usa los flujos de entrada y pasa el nombre del nodo como argumento", async () => {
+  const nodo = '-n "Micrófono USB"'
+  ejecutados.length = 0
+  sistema.responder = (a) => a[1] === "list" ? "7\tx\ninválido\tx\n11\ty\n" : ""
+  try {
+    await seleccionarDispositivoAudio(aparato(60, nodo), "mic")
+    assert.deepEqual(ejecutados, [
+      ["wpctl", "set-default", "60"],
+      ["pactl", "list", "short", "source-outputs"],
+      ["pactl", "--", "move-source-output", "7", nodo],
+      ["pactl", "--", "move-source-output", "11", nodo],
+    ])
+  } finally {
+    sistema.responder = () => ""
+  }
+})
+
+test("la selección más reciente prevalece aunque la anterior siga moviendo un flujo", async () => {
+  ejecutados.length = 0
+  let completarMovimiento!: (texto: string) => void
+  const pendiente = new Promise<string>((resolver) => { completarMovimiento = resolver })
+  sistema.responder = (a) => {
+    if (a[1] === "list") return "7\tx\n11\ty\n"
+    if (a[2] === "move-sink-input" && a[4] === "anterior") return pendiente
+    return ""
+  }
+  try {
+    const primera = seleccionarDispositivoAudio(aparato(61, "anterior"), "speaker")
+    await asentar()
+    const ultima = seleccionarDispositivoAudio(aparato(62, "actual"), "speaker")
+    completarMovimiento("")
+    await Promise.all([primera, ultima])
+    assert.deepEqual(ejecutados, [
+      ["wpctl", "set-default", "61"],
+      ["pactl", "list", "short", "sink-inputs"],
+      ["pactl", "--", "move-sink-input", "7", "anterior"],
+      ["wpctl", "set-default", "62"],
+      ["pactl", "list", "short", "sink-inputs"],
+      ["pactl", "--", "move-sink-input", "7", "actual"],
+      ["pactl", "--", "move-sink-input", "11", "actual"],
+    ])
+  } finally {
+    sistema.responder = () => ""
+  }
 })

@@ -229,7 +229,7 @@ class OpcionesDeHardware(unittest.TestCase):
 
     def test_playerctl(self):
         self.opciones("playerctl", ["--help"], ["--player", "metadata", "play-pause", "previous", "next"],
-                      "hypr/gigishell/keybinds.lua", "ags/modulos/ajustes-rapidos/QuickSettings.tsx")
+                      "hypr/gigishell/keybinds.lua", "ags/servicios/multimedia/controlReproductor.ts")
 
     def test_perfiles_de_energia(self):
         fichero = "ags/servicios/energia/suspensionFalsa/perfilEnergia.ts"

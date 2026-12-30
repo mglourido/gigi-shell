@@ -22,7 +22,7 @@ const notifd: any = { notifications: [], dontDisturb: false, connect: () => 0, d
 
 const deslizadores: ((v: number) => void)[] = []
 const clientes: any[] = []
-let m: any
+let m: any, montarReproductor: any
 if (!sinAgs) {
   const hora = () => ({ format: () => "10:00", get_hour: () => 10 })
   GLib.DateTime = { new_now_local: hora, new_local: hora }
@@ -65,8 +65,9 @@ if (!sinAgs) {
   }
   dobles["ags/modulos/ajustes-rapidos/componentes/QsMenuHeader"] = await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx")
   dobles["ags/componentes/Interruptor"] = await cargarTsx("ags/componentes/Interruptor.tsx", { dobles })
+  montarReproductor = (await cargarTsx("ags/modulos/ajustes-rapidos/QsMedia.tsx", { dobles })).default
   m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsHeader", "QsFooter", "QsDisplayMenu", "QsMedia", "QsTiles"],
+    exportar: ["QsHeader", "QsFooter", "QsDisplayMenu", "QsTiles"],
     dobles,
   })
 }
@@ -224,7 +225,7 @@ test("reproductor: anterior, pausa, siguiente y cambio de reproductor", { skip: 
   ejecutados.length = 0
   relojes.clear()
   // El contenido va encima de la carátula con `add_overlay`, que el doble solo anota.
-  const tarjeta = m.QsMedia()
+  const tarjeta = montarReproductor()
   assert.equal(valor(tarjeta.props.visible), true, "con reproductores la tarjeta se ve")
   const v = arbol(tarjeta).flatMap((n: any) => n?.llamadas?.filter(([f]: [string]) => f === "add_overlay") ?? [])
     .map(([, a]: [string, any[]]) => a[0]).find((c: any) => porClase(c, "qs-media-controls").length)

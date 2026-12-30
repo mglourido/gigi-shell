@@ -36,35 +36,38 @@ if (!sinAgs) {
   GLib.get_user_name = () => "ana"
   GLib.get_host_name = () => "equipo"
   shell = await cargarTsx("ags/estado/shell.tsx")
-  m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    dobles: {
-      "ags/estado/shell": shell,
-      "gi://AstalNotifd": { default: { get_default: () => notifd } },
-      "gi://AstalHyprland": { default: { get_default: () => hypr } },
-      "gi://AstalNetwork": { default: { get_default: () => red, Primary: {}, Connectivity: {}, Internet: {}, DeviceState: {} } },
-      "gi://AstalBluetooth": { default: { get_default: () => bluetooth } },
-      "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
-      "gi://Gio": { default: { bus_get_sync: () => ({ signal_subscribe: () => 0, call: () => {} }), BusType: {}, DBusSignalFlags: {}, DBusCallFlags: {} } },
-      "ags/servicios/red/estadoWifi": { observarEstadoWifi: () => redWifi, refrescarEstadoWifi: () => {} },
-      "ags/servicios/red/estadoEthernet": { observarEstadoEthernet: () => redCable, refrescarEstadoEthernet: () => {} },
-      "ags/servicios/energia/powerState": { forcePowerSave: apagado, setForcePowerSave: () => {}, powerSaveActive: apagado },
-      "ags/servicios/energia/gamemode": { gamemodeAvailable: true, gamemodeActive: apagado, toggleGamemode: () => {} },
-      "ags/servicios/sistema/reloj": { ticReloj: estado(0) },
-      "ags/servicios/sistema/reanudacion": { alReanudar: () => {} },
-      "ags/servicios/multimedia/mpris": {
-        reproductoresMultimedia: estado([]), revisionMultimedia: estado(0), obtenerEstadoReproductor: () => null,
-      },
-      "ags/servicios/multimedia/dispositivoActual": { connectSpotify: estado(null), describirDispositivo: () => null, pedirDispositivo: () => () => {} },
-      "ags/servicios/spotify/vinculacion": { spotifyVinculado: estado(false) },
-      "ags/servicios/pantalla/service": {
-        monitors: estado([]), nightOn: apagado, saveDisplayConfig: () => {}, applyPatch: () => {},
-        acquirePoll: () => {}, releasePoll: () => {}, setManualTemp: () => {}, toggleNightNow: () => {},
-      },
-      "ags/servicios/pantalla/brightness": { applyBrightness: () => {}, brightnessSupported: true },
-      "ags/utilidades/deslizador": { conectarCambioDeslizador: () => {} },
-      "ags/utilidades/inputRegion": { clipWindowInputToContent: () => () => {} },
+  const dobles: Record<string, any> = {
+    "ags/estado/shell": shell,
+    "gi://AstalNotifd": { default: { get_default: () => notifd } },
+    "gi://AstalHyprland": { default: { get_default: () => hypr } },
+    "gi://AstalNetwork": { default: { get_default: () => red, Primary: {}, Connectivity: {}, Internet: {}, DeviceState: {} } },
+    "gi://AstalBluetooth": { default: { get_default: () => bluetooth } },
+    "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
+    "gi://Gio": { default: { bus_get_sync: () => ({ signal_subscribe: () => 0, call: () => {} }), BusType: {}, DBusSignalFlags: {}, DBusCallFlags: {} } },
+    "ags/servicios/red/estadoWifi": { observarEstadoWifi: () => redWifi, refrescarEstadoWifi: () => {} },
+    "ags/servicios/red/estadoEthernet": { observarEstadoEthernet: () => redCable, refrescarEstadoEthernet: () => {} },
+    "ags/servicios/energia/powerState": { forcePowerSave: apagado, setForcePowerSave: () => {}, powerSaveActive: apagado },
+    "ags/servicios/energia/gamemode": { gamemodeAvailable: true, gamemodeActive: apagado, toggleGamemode: () => {} },
+    "ags/servicios/sistema/reloj": { ticReloj: estado(0) },
+    "ags/servicios/sistema/reanudacion": { alReanudar: () => {} },
+    "ags/servicios/multimedia/mpris": {
+      reproductoresMultimedia: estado([]), revisionMultimedia: estado(0), obtenerEstadoReproductor: () => null,
     },
-  })
+    "ags/servicios/multimedia/dispositivoActual": { connectSpotify: estado(null), describirDispositivo: () => null, pedirDispositivo: () => () => {} },
+    "ags/servicios/spotify/vinculacion": { spotifyVinculado: estado(false) },
+    "ags/servicios/pantalla/service": {
+      monitors: estado([]), nightOn: apagado, saveDisplayConfig: () => {}, applyPatch: () => {},
+      acquirePoll: () => {}, releasePoll: () => {}, setManualTemp: () => {}, toggleNightNow: () => {},
+    },
+    "ags/servicios/pantalla/brightness": { applyBrightness: () => {}, brightnessSupported: true },
+    "ags/utilidades/deslizador": { conectarCambioDeslizador: () => {} },
+    "ags/utilidades/inputRegion": { clipWindowInputToContent: () => () => {} },
+  }
+  for (const componente of ["QsAudioMenu", "QsMedia"]) {
+    const ruta = `ags/modulos/ajustes-rapidos/${componente}`
+    dobles[ruta] = await cargarTsx(`${ruta}.tsx`, { dobles })
+  }
+  m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", { dobles })
 }
 
 test("el panel de un monitor que se va no deja suscripciones, señales ni temporizadores", { skip: sinAgs }, () => {

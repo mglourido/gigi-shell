@@ -34,7 +34,7 @@ OBJETOS = {
         ["speaker-added", "microphone-added", "stream-added", "stream-removed"],
         ["speakers", "microphones", "recorders", "streams", "default-speaker", "default-microphone"],
         ["get_speakers", "get_microphones", "get_streams", "get_default_speaker"],
-        "ags/servicios/multimedia/, ags/modulos/ajustes-rapidos/QuickSettings.tsx"),
+        "ags/servicios/multimedia/, ags/modulos/ajustes-rapidos/QsAudioMenu.tsx"),
     "AstalWp.Endpoint": ([], ["volume", "mute", "description", "name", "serial", "id", "route", "routes", "device"],
                          ["get_pw_property"], "ags/servicios/multimedia/, ags/modulos/ajustes-rapidos/"),
     "AstalNotifd.Notifd": (["notified", "resolved"], ["dont-disturb", "notifications"], [],

@@ -28,15 +28,12 @@ if (!sinAgs) {
   const cabecera = await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx", {
     dobles: { "ags/gtk4": gtk4 },
   })
-  const m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsAudioMenuBase"],
+  const m = await cargarTsx("ags/modulos/ajustes-rapidos/QsAudioMenu.tsx", {
     dobles: {
       "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": cabecera,
       "ags/gtk4": gtk4,
       "ags/estado/shell": await cargarTsx("ags/estado/shell.tsx"),
       "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
-      "gi://AstalBluetooth": { default: { get_default: () => null } },
-      "gi://AstalNetwork": { default: { get_default: () => null } },
       "ags/utilidades/deslizador": { conectarCambioDeslizador: () => {} },
       "ags/servicios/multimedia/presentacionApps": {
         presentacionApp: () => ({ nombre: "Reproductor", icono: "audio", gicono: null, glifo: null }),
@@ -53,7 +50,7 @@ if (!sinAgs) {
       },
     },
   })
-  menu = m.QsAudioMenuBase({ kind: "speaker", onBack: espia("volver") })
+  menu = m.default({ kind: "speaker", onBack: espia("volver") })
 }
 
 const filas = () => porClase(menu, "qs-audio-item")
