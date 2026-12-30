@@ -818,7 +818,7 @@ export function initDisplayService() {
   brightnessSupported.subscribe(() => { if (repasarBrillo()) saveDisplayConfig() })   // DDC: ~1 s tarde
 
   // Pausa por juego. NO se llama a `iniciarRegistroJuegos()` desde aquí a propósito:
-  // initDisplayService corre al importar QuickSettings (t=0) y arrancar el registro ahí
+  // initDisplayService corre al arrancar app.ts (t=0) y arrancar el registro ahí
   // metería en el pintado inicial el parseo de los ~161 .desktop del sistema, que es justo
   // lo que app.ts aparta a los 4 s (ver su comentario). Basta con suscribirse: el registro
   // lo arrancan initAutoDnd/initGamingState y su primera publicación llega aquí. El único

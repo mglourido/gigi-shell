@@ -1,48 +1,72 @@
-// Lo que Ajustes rápidos hace con la radio al arrancar y en caliente: repone el Wi-Fi y el Bluetooth
+// Lo que el servicio de estado hace con la radio al arrancar y en caliente: repone el Wi-Fi y el Bluetooth
 // como los dejó el usuario (BlueZ lo enciende solo), y guarda en `system_state.json` únicamente lo que
 // decidió él. Es el fallo silencioso clásico: el «apagado» se pierde en el siguiente arranque.
 import assert from "node:assert/strict"
 import test from "node:test"
-import { cargarTsx, sinAgs } from "../../_tsx.ts"
-import { ejecutados, ficheros, sistema } from "../../servicios/energia/_falsos.ts"
-import { asentar, avanzar, ponerReloj } from "./_reloj.ts"
+import { GLib } from "../../_tsx.ts"
+import { createState, ejecutados, execAsync, ficheros, simular, sistema } from "../../servicios/energia/_falsos.ts"
+import { asentar, avanzar, ponerReloj } from "../../_reloj.ts"
 
 const ESTADO = "/falso/config/gigishell/system_state.json"
 ficheros.set(ESTADO, JSON.stringify({ wifi: false, bluetooth: false, volume: 0.4, mute: true }))
 
 const senales = new Map<string, () => void>()
-const bt: any = {
-  adapter: {} as object | null,
+const adaptador = () => ({ get_property() {} })
+const bt = {
+  adapter: adaptador() as ReturnType<typeof adaptador> | null,
   isPowered: false,
   devices: [],
   connect: (s: string, fn: () => void) => { senales.set(s, fn) },
 }
 const wifi = { enabled: true, connect: () => 0 }
-let alReanudar: () => void
-let alCambiarBlueZ: (...a: any[]) => void
+const senalesBus = new Map<string, (...args: any[]) => void>()
+const alReanudar = () => senalesBus.get("PrepareForSleep")!(null, null, null, null, null, {
+  deep_unpack: () => [false],
+})
+const alCambiarBlueZ = (...args: any[]) => senalesBus.get("PropertiesChanged")!(...args)
 let estadoEnergia = "off"
 const bus = {
-  signal_subscribe: (...a: any[]) => { alCambiarBlueZ = a.at(-1) },
+  signal_subscribe: (...a: any[]) => { senalesBus.set(a[2], a.at(-1)) },
   call: (...a: any[]) => a.at(-1)(bus, {}),
   call_finish: () => ({ get_child_value: () => ({ get_variant: () => ({ get_string: () => [estadoEnergia] }) }) }),
 }
 
-let modulo: any
-if (!sinAgs) {
-  ponerReloj()
-  modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["toggleBluetoothPower"],
-    dobles: {
-      "ags/estado/shell": await cargarTsx("ags/estado/shell.tsx"),
-      "ags/servicios/sistema/reanudacion": { alReanudar: (fn: () => void) => { alReanudar = fn } },
-      "ags/servicios/bluetooth/descubrimiento": { rutaAdaptador: () => "/org/bluez/hci0" },
-      "gi://AstalBluetooth": { default: { get_default: () => bt } },
-      "gi://AstalNetwork": { default: { get_default: () => ({ wifi, connect: () => 0 }) } },
-      "gi://AstalWp": { default: { get_default: () => null } },
-      "gi://Gio": { default: { bus_get_sync: () => bus, BusType: {}, DBusSignalFlags: {}, DBusCallFlags: {} } },
+function altavoz(volume: number, mute: boolean) {
+  let siguienteId = 0
+  const escuchas = new Map<number, () => void>()
+  return {
+    volume, mute, escuchas,
+    connect(_senal: string, fn: () => void) {
+      escuchas.set(++siguienteId, fn)
+      return siguienteId
     },
-  })
+    disconnect(id: number) { escuchas.delete(id) },
+  }
 }
+const primero = altavoz(0.4, true)
+const segundo = altavoz(0.6, false)
+let alCambiarAltavoz: () => void
+const audio = {
+  defaultSpeaker: primero,
+  connect: (_s: string, fn: () => void) => { alCambiarAltavoz = fn },
+}
+
+ponerReloj()
+simular({
+  "ags": { createState },
+  "ags/process": { execAsync },
+  "gi://GLib": { default: GLib },
+  "gi://GObject": { default: {
+    Value: class { init() {} get_string() { return "/org/bluez/hci0" } },
+  } },
+  "gi://AstalBluetooth": { default: { get_default: () => bt } },
+  "gi://AstalNetwork": { default: { get_default: () => ({ wifi }) } },
+  "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
+  "gi://Gio": { default: { bus_get_sync: () => bus, BusType: {}, DBusSignalFlags: {}, DBusCallFlags: {} } },
+})
+const { iniciarEstadoSistema } = await import("../../../../ags/servicios/sistema/estadoSistema.ts")
+const { fijarEnergiaBluetooth } = await import("../../../../ags/servicios/bluetooth/restauracion.ts")
+iniciarEstadoSistema()
 
 const emitirBt = async (senal = "notify::is-powered") => { senales.get(senal)!(); await asentar() }
 const guardado = () => JSON.parse(ficheros.get(ESTADO)!)
@@ -57,13 +81,13 @@ sistema.responder = (a) => {
 /** BlueZ cambia el adaptador y lo anuncia. */
 const blueZ = async (encendido: boolean) => { bt.isPowered = encendido; await emitirBt() }
 
-test("al arrancar apaga el Wi-Fi que el usuario dejó apagado", { skip: sinAgs }, async () => {
+test("al arrancar apaga el Wi-Fi que el usuario dejó apagado", async () => {
   await avanzar(0)
   assert.ok(ordenes().includes("nmcli radio wifi off"))
   assert.ok(!ordenes().includes("nmcli radio wifi on"))
 })
 
-test("el encendido que hace BlueZ solo se corrige, y el fichero sigue diciendo «apagado»", { skip: sinAgs }, async () => {
+test("el encendido que hace BlueZ solo se corrige, y el fichero sigue diciendo «apagado»", async () => {
   ejecutados.length = 0
   await avanzar(1000)
   assert.deepEqual(bluetoothctl(), [], "apagado como se guardó: no hay nada que hacer todavía")
@@ -73,7 +97,7 @@ test("el encendido que hace BlueZ solo se corrige, y el fichero sigue diciendo �
   assert.equal(guardado().bluetooth, false)
 })
 
-test("asentado el adaptador, lo que encienda el usuario por fuera se adopta", { skip: sinAgs }, async () => {
+test("asentado el adaptador, lo que encienda el usuario por fuera se adopta", async () => {
   await avanzar(6000)
   ejecutados.length = 0
   await blueZ(true)
@@ -82,7 +106,7 @@ test("asentado el adaptador, lo que encienda el usuario por fuera se adopta", { 
   assert.equal(guardado().bluetooth, true)
 })
 
-test("un `Powered: false` con `PowerState` aún encendido (dongle reiniciándose) no es un apagado", { skip: sinAgs }, async () => {
+test("un `Powered: false` con `PowerState` aún encendido (dongle reiniciándose) no es un apagado", async () => {
   estadoEnergia = "on"
   await blueZ(false)
   await avanzar(100)
@@ -91,7 +115,7 @@ test("un `Powered: false` con `PowerState` aún encendido (dongle reiniciándose
   await emitirBt("adapter-removed")
   await avanzar(100)
   assert.equal(guardado().bluetooth, true)
-  bt.adapter = {}
+  bt.adapter = adaptador()
   ejecutados.length = 0
   await emitirBt("adapter-added")
   await avanzar(1000)
@@ -99,7 +123,7 @@ test("un `Powered: false` con `PowerState` aún encendido (dongle reiniciándose
   await avanzar(6000)
 })
 
-test("con el apagado confirmado sí se adopta, y al reaparecer se vuelve a apagar", { skip: sinAgs }, async () => {
+test("con el apagado confirmado sí se adopta, y al reaparecer se vuelve a apagar", async () => {
   estadoEnergia = "off"
   await blueZ(false)
   await avanzar(100)
@@ -108,7 +132,7 @@ test("con el apagado confirmado sí se adopta, y al reaparecer se vuelve a apaga
   await emitirBt("adapter-removed")
   await avanzar(3000)
   assert.equal(guardado().bluetooth, false, "sin adaptador se conserva la decisión")
-  bt.adapter = {}
+  bt.adapter = adaptador()
   bt.isPowered = true
   ejecutados.length = 0
   await emitirBt("adapter-added")
@@ -116,7 +140,7 @@ test("con el apagado confirmado sí se adopta, y al reaparecer se vuelve a apaga
   await avanzar(6000)
 })
 
-test("un bloqueo de rfkill y la vuelta de la suspensión reabren la ventana de restauración", { skip: sinAgs }, async () => {
+test("un bloqueo de rfkill y la vuelta de la suspensión reabren la ventana de restauración", async () => {
   for (const reabrir of [
     () => alCambiarBlueZ(null, null, null, null, null, {
       get_child_value: () => ({ lookup_value: () => ({ get_string: () => ["off-blocked"] }) }),
@@ -132,10 +156,10 @@ test("un bloqueo de rfkill y la vuelta de la suspensión reabren la ventana de r
   }
 })
 
-test("el interruptor manda sobre lo guardado, incluso dentro de la ventana de restauración", { skip: sinAgs }, async () => {
+test("el interruptor manda sobre lo guardado, incluso dentro de la ventana de restauración", async () => {
   alReanudar()
   ejecutados.length = 0
-  void modulo.toggleBluetoothPower(bt)
+  void fijarEnergiaBluetooth(!bt.isPowered)
   await avanzar(1000)
   assert.deepEqual(bluetoothctl(), ["rfkill unblock bluetooth", "bluetoothctl power on"])
   await emitirBt()
@@ -144,7 +168,7 @@ test("el interruptor manda sobre lo guardado, incluso dentro de la ventana de re
   assert.equal(guardado().bluetooth, true)
 })
 
-test("si el adaptador no llega a encender, reintenta y avisa una sola vez", { skip: sinAgs }, async () => {
+test("si el adaptador no llega a encender, reintenta y avisa una sola vez", async () => {
   bt.isPowered = false
   const normal = sistema.responder
   sistema.responder = (a) => {
@@ -154,11 +178,27 @@ test("si el adaptador no llega a encender, reintenta y avisa una sola vez", { sk
   }
   ejecutados.length = 0
   let resultado: unknown
-  void modulo.toggleBluetoothPower(bt).then((r: unknown) => { resultado = r })
+  void fijarEnergiaBluetooth(!bt.isPowered).then((r: unknown) => { resultado = r })
   await avanzar(20_000)
   sistema.responder = normal
   assert.equal(resultado, false)
   assert.equal(bluetoothctl().filter((o) => o === "bluetoothctl power on").length, 16)
   assert.deepEqual(ordenes().filter((o) => o.startsWith("notify-send")),
     ["notify-send -a Bluetooth Bluetooth No se pudo encender el adaptador"])
+})
+
+test("las señales del altavoz anterior se retiran al cambiar el predeterminado", async () => {
+  assert.equal(primero.escuchas.size, 2)
+  audio.defaultSpeaker = segundo
+  alCambiarAltavoz!()
+  await avanzar(2000)
+  assert.equal(primero.escuchas.size, 0)
+  assert.equal(segundo.escuchas.size, 2)
+  assert.equal(guardado().volume, 0.6)
+  assert.equal(guardado().mute, false)
+
+  audio.defaultSpeaker = primero
+  alCambiarAltavoz!()
+  assert.equal(primero.escuchas.size, 2)
+  assert.equal(segundo.escuchas.size, 0)
 })

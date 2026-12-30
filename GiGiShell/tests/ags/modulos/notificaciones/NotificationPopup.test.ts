@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import test, { mock } from "node:test"
 import { createState, limpiezas, prop } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
-import { avanzar, ponerReloj } from "../ajustes-rapidos/_reloj.ts"
+import { avanzar, ponerReloj } from "../../_reloj.ts"
 import { sinRestos } from "../_dobles.ts"
 
 mock.timers.enable({ apis: ["Date"], now: 1_000_000 })

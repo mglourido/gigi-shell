@@ -12,7 +12,7 @@
 // pegaba un salto.
 //
 // Y el salto no se quedaba en la sesión: el `notify::volume` del altavoz por defecto alimenta
-// `guardarEstadoSistema` (`QuickSettings.tsx`), que lo copia a `system_state.json`, que es lo
+// `servicios/sistema/estadoSistema.ts`, que lo copia a `system_state.json`, que es lo
 // que `inicializador/init.sh` repone en el arranque siguiente. Síntoma exacto reportado: *"si
 // lo dejo en 50 % cuando vuelvo puede estar en 80 %"*, junto con *"parece solo afectar cuando
 // abro esa sección"*. Silencioso de manual: ningún error, y tres almacenes del mismo número

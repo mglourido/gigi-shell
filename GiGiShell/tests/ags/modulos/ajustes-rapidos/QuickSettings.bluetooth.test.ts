@@ -5,7 +5,7 @@ import test from "node:test"
 import { arbol, createState, porClase, prop, pulsar, textos } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { ejecutados } from "../../servicios/energia/_falsos.ts"
-import { asentar, avanzar, ponerReloj } from "./_reloj.ts"
+import { asentar, avanzar, ponerReloj } from "../../_reloj.ts"
 
 const [escaneando] = createState(false)
 const [volcando] = createState(false)
@@ -43,6 +43,7 @@ if (!sinAgs) {
   const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
     exportar: ["QsBluetoothMenu"],
     dobles: {
+      "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),
       "ags/estado/shell": shell,
       "ags/servicios/bluetooth/descubrimiento": {
         escaneandoBt: escaneando, volcandoCacheBt: volcando,

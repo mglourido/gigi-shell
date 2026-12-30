@@ -1,6 +1,6 @@
 // servicios/sistema/reanudacion.ts
 //
-// Un único punto de escucha para "el equipo acaba de volver de una suspensión".
+// Un único punto de escucha para la suspensión y la vuelta a la sesión.
 //
 // POR QUÉ HACE FALTA
 // ------------------
@@ -14,12 +14,12 @@
 // desfase que no se corrige solo.
 //
 // logind emite `PrepareForSleep` en el bus de SISTEMA: `true` al irse a dormir y
-// `false` al volver, que es el que interesa. Es una difusión sin privilegios —
+// `false` al volver. Es una difusión sin privilegios —
 // hypridle, que corre como usuario, vive de esta misma señal.
 //
 // UNA SOLA SUSCRIPCIÓN PARA TODOS
 // -------------------------------
-// La suscripción se hace **perezosa, en el primer `alReanudar`**, y se comparte:
+// La suscripción se hace **perezosa, al registrar la primera escucha**, y se comparte:
 // varios servicios interesados no abren varias conexiones al bus. Antes esto
 // vivía suelto dentro de `servicios/fondos/planificador.ts` (que fue el primero
 // en necesitarlo, por las franjas horarias de fondos: suspendes de día y
@@ -41,6 +41,7 @@ const ETIQUETA = "reanudacion"
 type Escucha = () => void
 
 const escuchas: Escucha[] = []
+const antesDeDormir: Escucha[] = []
 let suscrito = false
 
 function avisar() {
@@ -49,11 +50,15 @@ function avisar() {
   // el síntoma sería un reloj que se desfasa despacio y una alarma que un día no suena — nada
   // que puedas mirar. Con la traza, `ags.log` dice si el despertar se procesó y a cuántos.
   console.info(`[${ETIQUETA}] reanudado tras suspensión: ${escuchas.length} escucha(s)`)
-  for (const escucha of escuchas) {
+  ejecutarEscuchas(escuchas)
+}
+
+function ejecutarEscuchas(lista: Escucha[]) {
+  for (const escucha of lista) {
     try {
       escucha()
     } catch (e) {
-      console.warn(`[${ETIQUETA}] una escucha de reanudación falló:`, e)
+      console.warn(`[${ETIQUETA}] falló una escucha de suspensión:`, e)
     }
   }
 }
@@ -72,7 +77,8 @@ function suscribir() {
         // `true` = nos vamos a dormir; `false` = ya hemos vuelto, que es cuando el
         // reloj monotónico se ha quedado atrás y hay que recalcular.
         const [durmiendo] = params.deep_unpack() as [boolean]
-        if (!durmiendo) avisar()
+        if (durmiendo) ejecutarEscuchas(antesDeDormir)
+        else avisar()
       },
     )
   } catch (_) {
@@ -89,7 +95,16 @@ function suscribir() {
  * viven lo que vive el shell.
  */
 export function alReanudar(escucha: Escucha): void {
-  escuchas.push(escucha)
+  registrar(escuchas, escucha)
+}
+
+/** Registra una lectura síncrona del estado justo antes de suspender. */
+export function alSuspender(escucha: Escucha): void {
+  registrar(antesDeDormir, escucha)
+}
+
+function registrar(lista: Escucha[], escucha: Escucha) {
+  lista.push(escucha)
   if (!suscrito) {
     suscrito = true
     suscribir()

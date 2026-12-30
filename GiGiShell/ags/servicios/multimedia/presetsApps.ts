@@ -2,7 +2,7 @@
 // presets y —lo que antes no existía— el vigilante que los APLICA a los streams nuevos.
 //
 // **El fallo que lo motiva.** Los presets se guardaban bien en `audioPresets.json`, pero
-// la única línea que los aplicaba vivía dentro del sondeo `pactl` de `QuickSettings.tsx`,
+// la única línea que los aplicaba vivía dentro de un sondeo `pactl` del panel (hoy `QsAudioMenu.tsx`),
 // y ese sondeo **solo corre con el submenú "Aplicaciones" abierto** (refcount ligado a
 // `quickSettingsVisible ∧ qsView ∧ audioMode`). O sea: bajabas Spotify al 57 %, cerrabas
 // el panel, reabrías Spotify y sonaba al volumen que trajera la app. El ajuste no se

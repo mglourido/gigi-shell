@@ -45,6 +45,9 @@ import { initPresetsDispositivos } from "./servicios/multimedia/presetsDispositi
 import { initTecladoVirtual } from "./servicios/dispositivos/tecladoVirtual"
 import { initGuardian } from "./servicios/seguridad/guardian"
 import { showBrightnessOSD } from "./estado/shell"
+import { iniciarCambioSalidaAudio } from "./servicios/multimedia/cambioSalida"
+import { iniciarEstadoSistema } from "./servicios/sistema/estadoSistema"
+import { initDisplayService } from "./servicios/pantalla/service"
 import { seguirMonitores } from "./servicios/pantalla/porMonitor"
 import { atenderRequest } from "./puentes"
 import { iniciarMedicionArranque } from "./modulos/medicion-arranque/MedicionArranque"
@@ -81,6 +84,11 @@ app.start({
     // Medición de la espera del fondo al arrancar (Ajustes > Wallpapers): solo construye algo si
     // está pendiente, y va antes que la barra porque mide cuándo el usuario ve la pantalla.
     try { iniciarMedicionArranque() } catch (e) { console.error("[app] iniciarMedicionArranque failed:", e) }
+    // Restauran el estado de la sesión y observan la enumeración inicial del hardware.
+    iniciarCambioSalidaAudio()
+    try { initDisplayService() } catch (e) { console.error("[app] initDisplayService:", e) }
+    iniciarEstadoSistema()
+
     // Todo lo que hay una vez por pantalla: se monta en las que hay ahora y en las que se
     // conecten después, y se desmonta con ellas.
     const conOrion = orionEnabled.get()

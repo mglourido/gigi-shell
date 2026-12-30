@@ -28,3 +28,8 @@ export function perfilesConSeguridadPara(ssid: string, seguridades: string[]): s
       && seguridades.includes(conexion.get_setting_wireless_security()?.get_key_mgmt() ?? ""))
     .map((conexion) => conexion.get_uuid())
 }
+
+/** UUID de candidatos guardados para una red 802.1X. */
+export function perfilesEmpresarialesPara(ssid: string): string[] {
+  return perfilesConSeguridadPara(ssid, ["wpa-eap", "wpa-eap-suite-b-192"])
+}

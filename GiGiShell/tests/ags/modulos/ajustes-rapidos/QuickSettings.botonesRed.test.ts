@@ -36,11 +36,12 @@ if (!sinAgs) {
   const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
     exportar: ["QsWifiMenu", "QsBluetoothMenu"],
     dobles: {
+      "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),
       "ags/estado/shell": shell,
       "ags/componentes/Interruptor": Interruptor,
       "ags/servicios/red/estadoWifi": { observarEstadoWifi: () => estadoWifi, refrescarEstadoWifi: () => {} },
       "ags/servicios/red/estadoEthernet": { observarEstadoEthernet: () => estadoEthernet, refrescarEstadoEthernet: () => {} },
-      "ags/servicios/red/perfilesWifi": { ssidsGuardados: () => [], perfilesConSeguridadPara: () => [] },
+      "ags/servicios/red/perfilesWifi": { ssidsGuardados: () => [], perfilesEmpresarialesPara: () => [] },
       "gi://AstalNetwork": { default: { get_default: () => ({ wifi, connectivity: 4, connect: () => 0 }), Connectivity: { PORTAL: 2 } } },
       "gi://AstalBluetooth": { default: { get_default: () => bt } },
       "gi://Gio": { default: {

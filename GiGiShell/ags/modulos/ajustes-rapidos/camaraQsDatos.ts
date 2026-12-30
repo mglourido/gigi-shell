@@ -72,7 +72,7 @@ export function componerFilas(claveCamara: string, controles: Control[]): FilaCo
  *  quita trabajo y una fuente conocida de saltos, pero no está demostrado que
  *  fuera la causa del parpadeo que se reportó. El fallo VISIBLE que sí se midió
  *  en esa misma pantalla —y se arregló— era otro: el deslizador se quedaba un
- *  cambio por detrás (ver la suscripción de la escala en `QuickSettings.tsx`). */
+ *  cambio por detrás (ver la suscripción de la escala en `QsCamaraMenu.tsx`). */
 export function mismasFilas(a: FilaControlCamara[], b: FilaControlCamara[]): boolean {
   return a.length === b.length && a.every((fila, i) => fila.clave === b[i].clave)
 }

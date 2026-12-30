@@ -1,6 +1,6 @@
 // Reloj de mentira para los temporizadores de GLib: avanza a mano, respetando los plazos. No es un test.
-import { GLib } from "../../_tsx.ts"
-import { turno } from "../../servicios/energia/_falsos.ts"
+import { GLib } from "./_tsx.ts"
+import { turno } from "./servicios/energia/_falsos.ts"
 
 const pendientes = new Map<number, { cuando: number; cada: number; fn: () => unknown }>()
 let ahora = 0

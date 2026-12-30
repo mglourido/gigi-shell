@@ -42,11 +42,11 @@ class Proc(unittest.TestCase):
 
     def test_red_montajes_y_version(self):
         red = lineas("/proc/net/dev")
-        self.assertIn("Receive", red[0], rompe("ags/modulos/ajustes-rapidos/QuickSettings.tsx"))
+        self.assertIn("Receive", red[0], rompe("ags/servicios/red/velocidadRed.ts"))
         for linea in red[2:]:
             self.assertEqual(len(linea.split(":", 1)[1].split()), 16,
                              "cambiaron las columnas de /proc/net/dev. "
-                             + rompe("ags/modulos/ajustes-rapidos/QuickSettings.tsx"))
+                             + rompe("ags/servicios/red/velocidadRed.ts"))
         montajes = lineas("/proc/self/mountinfo")
         self.assertTrue(montajes and all(" - " in l for l in montajes), rompe("guardian/src/daemon.rs"))
         self.assertRegex(leer_sistema("/proc/sys/kernel/osrelease") or "", r"^\d+\.\d+",

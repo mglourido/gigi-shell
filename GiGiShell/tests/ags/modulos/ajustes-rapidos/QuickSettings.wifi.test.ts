@@ -46,7 +46,7 @@ async function preparar() {
       },
       "ags/servicios/red/perfilesWifi": {
         ssidsGuardados: () => [...guardadas],
-        perfilesConSeguridadPara: (ssid: string) => perfiles[ssid] ?? [],
+        perfilesEmpresarialesPara: (ssid: string) => perfiles[ssid] ?? [],
       },
       "gi://AstalNetwork": { default: { get_default: () => red, Connectivity: { PORTAL } } },
       "gi://Gio": { default: { Subprocess, SubprocessFlags } },
@@ -220,7 +220,7 @@ test("en la red conectada solo el portal cautivo hace algo al pulsar", { skip: s
   assert.deepEqual(ejecutados, [])
   red.connectivity = PORTAL
   pulsar(fila("Hotel"))
-  assert.deepEqual(ejecutados, ["xdg-open http://nmcheck.gnome.org/check_network_status.txt"])
+  assert.deepEqual(ejecutados, [["xdg-open", "http://nmcheck.gnome.org/check_network_status.txt"]])
   red.connectivity = 4
   ponerEstadoWifi({ conectada: false, ssid: "", intensidad: 0 })
 })
