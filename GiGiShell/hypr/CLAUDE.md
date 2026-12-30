@@ -125,7 +125,7 @@ propósito. Lo que no puedes dar por hecho al tocar un `.lua`:
   **sin opts**: `{ drag = true }` se come el primer arrastre de cada sesión (motivo en la cabecera
   de `keybinds.lua`).
 - **La sección «Atajos» de Orion parsea `keybinds.lua` y `variables.lua` como texto**
-  (`ags/modulos/orion/data/keybinds.parse.ts`). Un atajo cuyo bind llama a una función de `GiGiShell`
+  (`ags/servicios/escritorios/keybinds.parse.ts`). Un atajo cuyo bind llama a una función de `GiGiShell`
   necesita su etiqueta en `GIGISHELL_LABELS`, o sale como `GiGiShell: <función>`. El titular de una
   sección va en UNA sola línea, tras una línea en blanco y sin otro comentario debajo: un bloque de
   varias líneas no abre grupo y sus atajos se cuelan en la sección anterior sin error. El parser

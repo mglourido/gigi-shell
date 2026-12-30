@@ -20,9 +20,9 @@ simular({
     Dir: { open: () => { let i = 0; return { read_name: () => dropIns[i++] ?? null, close: () => {} } } },
   } },
   "gi://Gio": { default: Gio },
-  "../../../estado/shell": { withPrivilegedPrompt: <T>(f: () => T) => { privilegiadas++; return f() } },
+  "../../estado/shell": { withPrivilegedPrompt: <T>(f: () => T) => { privilegiadas++; return f() } },
 })
-const m = await import("../../../../../ags/modulos/ajustes/cuenta/autologin.ts")
+const m = await import("../../../../../ags/servicios/sistema/autologin.ts")
 const ini = (user: string, session = "hyprland.desktop") => `[Autologin]\nUser=${user}\nSession=${session}\n`
 function limpio() { ficheros.clear(); dropIns = []; sesiones.clear(); Gio.procesos.vaciar(); privilegiadas = 0 }
 

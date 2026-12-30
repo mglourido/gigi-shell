@@ -8,6 +8,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 ESCRITOR = "ags/modulos/ajustes/estado/preferencias.ts"
+CONTRATO = "ags/servicios/almacenamiento/preferenciasShell.ts"
 
 LECTORES = {
     "hypr/gigishell/autostart.lua": ["limiteArenasMemoria"],
@@ -47,9 +48,15 @@ def sin_comentarios(ruta):
 
 def escritas():
     texto = (RAIZ / ESCRITOR).read_text()
-    fin = texto.index("GLib.file_set_contents(PREFS_PATH")
-    bloque = texto[texto.rindex("const config = {", 0, fin):fin]
-    return set(re.findall(r"(?m)^\s{6}(\w+)(?::|,)", bloque))
+    bloque = re.search(r"const config = \{([^}]+)\}\s*guardarPreferencias\(config\)", texto, re.S)
+    internas = set(re.findall(r"(?m)^\s+(\w+):", bloque[1])) if bloque else set()
+    codigo = (RAIZ / CONTRATO).read_text()
+    tabla = re.search(r"const CLAVES_PLATAFORMA[^=]*= \{([^}]+)\}", codigo, re.S)
+    externas = dict(re.findall(r'(\w+):\s*"([^"]+)"', tabla[1])) if tabla else {}
+    if not externas or not externas.keys() <= internas:
+        raise AssertionError(f"El mapa de {CONTRATO} tiene claves sin valor en {ESCRITOR}")
+    return {externas.get(clave, clave) for clave in internas}
+
 
 
 class Preferencias(unittest.TestCase):

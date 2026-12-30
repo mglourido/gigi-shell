@@ -37,7 +37,7 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { createState } from "ags"
-import { clamavAutoUpdatePref } from "../../modulos/ajustes/seguridad/preferencias"
+import { clamavAutoUpdatePref } from "./preferencias"
 
 const HELPER = "/usr/local/bin/gigishell-clamav-update"
 const DB_DIR = "/var/lib/clamav"

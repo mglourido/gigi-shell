@@ -5,7 +5,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { porClase, pulsar, textos, valor } from "../../../_gtk.ts"
-import { cargarTsx, sinAgs } from "../../../_tsx.ts"
+import { cargarTsx, GLib, sinAgs } from "../../../_tsx.ts"
 import { ejecutados, ficheros } from "../../../servicios/energia/_falsos.ts"
 import { anotado, boton, desmontar, espia } from "../../_dobles.ts"
 import { alternar, cargarComunes, encendido, entrada, estado, interruptor } from "../_comunes.ts"
@@ -21,6 +21,7 @@ const periodico = estado(null as boolean | null)
 
 let m: any, prefs: any
 if (!sinAgs) {
+  GLib.file_test = (ruta: string) => ficheros.has(ruta)
   ficheros.set("/proc/meminfo", "MemTotal:       32000000 kB\n")
   const comunes = await cargarComunes({
     "ags/servicios/seguridad/clamav": {
@@ -32,7 +33,7 @@ if (!sinAgs) {
     "ags/servicios/seguridad/antivirus": { observarAntivirus: espia("observar") },
   })
   m = await cargarTsx("ags/modulos/ajustes/seguridad/SeccionSeguridad.tsx", { dobles: comunes })
-  prefs = await import("../../../../../ags/modulos/ajustes/seguridad/preferencias.ts")
+  prefs = await import("../../../../../ags/servicios/seguridad/preferencias.ts")
 }
 
 test("vigilancia: cada evento tiene su interruptor y apagarlo queda en security.json", { skip: sinAgs }, () => {

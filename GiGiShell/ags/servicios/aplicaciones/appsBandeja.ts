@@ -1,4 +1,4 @@
-// modulos/ajustes/barra/appsBandeja.ts
+// servicios/aplicaciones/appsBandeja.ts
 //
 // Registro + preferencia de visibilidad de las "apps en segundo plano" (los
 // iconos StatusNotifierItem de BandejaSistema, ver

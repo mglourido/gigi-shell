@@ -26,7 +26,7 @@ if (!sinAgs) {
     "ags/modulos/ajustes/ProfileAvatar": { default: () => widget("avatar") },
     "ags/modulos/ajustes/cuenta/avatar": { importarFotoPerfil: async (p: string) => { espia("importar")(p) }, refreshAvatar: espia("refrescar") },
     "ags/modulos/ajustes/cuenta/elegirFotoPerfil": { default: async () => elegida },
-    "ags/modulos/ajustes/cuenta/autologin": {
+    "ags/servicios/sistema/autologin": {
       RUTA_CONFIG_SDDM: "/inventado/sddm.conf", leerAutologin: () => autologin,
       aplicarAutologin: async (v: boolean) => {
         espia("autologin")(v)

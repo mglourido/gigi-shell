@@ -41,7 +41,7 @@ class Opciones(unittest.TestCase):
         self.ofrece(["journalctl", "--help"], ["--vacuum-size"], "system/limpieza/gigishell-limpieza.sh")
 
     def test_las_unidades_de_impresion_y_ubicacion(self):
-        ficheros = ("ags/servicios/dispositivos/printers.ts", "ags/modulos/ajustes/fecha-idioma/fechaHora.ts")
+        ficheros = ("ags/servicios/dispositivos/printers.ts", "ags/servicios/sistema/fechaHoraLinux.ts")
         exigir("systemctl")
         self.assertNotEqual(correr("systemctl", "list-unit-files", "gigishell-no-existe.service").returncode, 0,
                             "una unidad inexistente ya no da error: se intentaría activar. " + rompe(*ficheros))
@@ -56,7 +56,7 @@ class Opciones(unittest.TestCase):
     def test_timedatectl(self):
         self.ofrece(["timedatectl", "--help"], ["show", "set-time", "set-timezone", "set-ntp", "list-timezones",
                                                  "--property", "--value"],
-                    "ags/modulos/ajustes/fecha-idioma/fechaHora.ts")
+                    "ags/servicios/sistema/fechaHoraLinux.ts")
 
     def test_udisksctl(self):
         for orden in ("mount", "unmount", "power-off"):
@@ -91,7 +91,7 @@ class Systemd(unittest.TestCase):
     def test_la_primera_columna_de_list_units_es_la_unidad(self):
         # Sin `--plain` (o si dejara de bastar) delante iría «●» y ese sería el «nombre».
         ficheros = ("eventd/src/sondeos.rs", "hypr/scripts/boot-healthcheck.sh",
-                    "ags/modulos/ajustes/energia/scopesApps.ts")
+                    "ags/servicios/energia/suspensionFalsa/scopesApps.ts")
         for args in (["list-units", "--type=service"], ["--user", "list-units", "--type=scope"], ["--failed"]):
             for linea in self.unidades(*args):
                 if linea.strip():
@@ -99,7 +99,7 @@ class Systemd(unittest.TestCase):
                                      r"device|target|slice|automount)$", rompe(*ficheros))
 
     def test_valores_de_timedatectl(self):
-        fichero = "ags/modulos/ajustes/fecha-idioma/fechaHora.ts"
+        fichero = "ags/servicios/sistema/fechaHoraLinux.ts"
         r = correr("timedatectl", "show", "-p", "NTP", "--value")
         if r.returncode != 0:
             self.skipTest("sin timedated")

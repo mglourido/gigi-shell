@@ -1,11 +1,11 @@
-// Sección "Atajos" de Orion: lista los grupos de `data/keybinds.ts` (parseados
+// Sección "Atajos" de Orion: lista los grupos de `servicios/escritorios/keybinds.ts` (parseados
 // de `gigishell/keybinds.lua`) y los filtra en vivo contra `searchQuery` — la búsqueda
 // es inline aquí (ver `search/handlers/keybinds.ts`, `inlineFor: ["keybinds"]`),
 // no redirige a la sección reactiva.
 
 import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
-import { keybinds } from "../../data/keybinds"
+import { keybinds } from "../../../../servicios/escritorios/keybinds"
 import { searchQuery, orionVisible } from "../../state"
 import { vaciarCaja } from "../shared/gtkUtils"
 

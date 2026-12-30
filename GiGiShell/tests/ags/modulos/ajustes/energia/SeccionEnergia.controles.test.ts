@@ -54,8 +54,7 @@ let m: any
 if (!sinAgs) {
   const RUTA = "ags/modulos/ajustes/energia"
   const comunes = await cargarComunes({
-    "gi://GLib": { default: { file_test: () => true, FileTest: { IS_DIR: 1 } } },
-    "ags/servicios/energia/powerState": { ...ahorro, powerSaveActive: activo, batteryStatusText: estado("87 % · cargando") },
+    "ags/servicios/energia/powerState": { ...ahorro, bateriaPresente: estado(true), powerSaveActive: activo, batteryStatusText: estado("87 % · cargando") },
     "ags/servicios/pantalla/brightness": { brightnessSupported: brillo },
     "ags/servicios/energia/tlp": { tlpAvailable: true, tlpMode: tlp, tlpBusy: tlpOcupado, setTlpMode: espia("tlp") },
     "ags/modulos/ajustes/preferences": {

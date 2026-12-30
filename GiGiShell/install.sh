@@ -1841,7 +1841,7 @@ configure_default_shell() {
     # hay autologin», no «autologin del usuario ''».
     #
     # Y ojo con REINSTALAR: esta misma clave la conmuta Ajustes > Cuenta > Inicio de
-    # sesión (ags/modulos/ajustes/cuenta/autologin.ts). Volver a escribir aquí el valor
+    # sesión (ags/servicios/sistema/autologin.ts). Volver a escribir aquí el valor
     # por defecto le desharía al usuario su decisión en silencio — no da ningún error,
     # simplemente el equipo vuelve a entrar solo (o a pedir contraseña) en el siguiente
     # arranque. Por eso, si SDDM_AUTOLOGIN no se pasó y ya existe nuestro fichero, manda

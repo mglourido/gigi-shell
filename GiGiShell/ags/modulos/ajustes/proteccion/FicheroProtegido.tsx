@@ -15,7 +15,7 @@
 import { For, createComputed, createState, onCleanup, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
-import { execAsync } from "ags/process"
+import { resolverEjecutable } from "../../../servicios/aplicaciones/resolverEjecutable"
 import { BotonAjustes, ListaAjustes, TextoInformativo, TituloAjuste } from "../componentes"
 import {
   conceder, desproteger, esInterprete, ficheros, fijarCategoria, fijarPermiso, pedirHistorial,
@@ -42,19 +42,6 @@ function nombreLegible(exe: string): string {
     if (ejecutable && nombrePrograma(ejecutable) === binario) return app.get_name() ?? binario
   }
   return binario
-}
-
-/** Ruta real del ejecutable de una app (o de lo que se haya tecleado): el daemon
- *  identifica a los programas por `/proc/PID/exe`, que ya viene resuelta. */
-async function resolverEjecutable(comandoORuta: string): Promise<string | null> {
-  const primero = comandoORuta.trim().split(/\s+/)[0] ?? ""
-  const ruta = primero.startsWith("/") ? primero : GLib.find_program_in_path(primero)
-  if (!ruta) return null
-  try {
-    return (await execAsync(["realpath", "-e", ruta])).trim() || null
-  } catch {
-    return null
-  }
 }
 
 function FilaPermiso({ ruta, inicial, permisos }: {

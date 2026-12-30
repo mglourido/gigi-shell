@@ -39,17 +39,8 @@
 import { execAsync } from "ags/process"
 import type { EfectorSuspensionFalsa } from "./efectores"
 import { sfAppsCongeladas } from "../powerState"
-import { scopesACongelar } from "../../../modulos/ajustes/energia/scopesApps"
-
-// El parseo, la resolución nombre→scope y la lista negra viven en
-// `modulos/ajustes/energia/scopesApps.ts` (puro, con test) porque la UI de Ajustes las
-// necesita para ofrecer candidatos y validar lo que se guarda. La dirección del import es
-// inusual —un servicio tirando de un módulo de UI— y se acepta a cambio de lo que evita:
-// dos resoluciones de nombre→scope que puedan divergir. Si divergieran, la app que el
-// usuario metió en la lista sencillamente no se congelaría, sin un solo error en ninguna
-// parte. Aquel fichero no importa nada, así que no arrastra GTK ni cierra ciclos.
-
-const LISTAR = ["systemctl", "--user", "list-units", "--type=scope", "--no-legend", "--plain"]
+import { scopesACongelar } from "./scopesApps"
+import { listarScopesDeSesion } from "./scopesSystemd"
 
 /** Lo que congelamos NOSOTROS. Se usa como refuerzo del deshielo (unión con el allowlist
  *  vivo), no como su única fuente: una app que el usuario quite del allowlist mientras está
@@ -59,7 +50,7 @@ const congelados = new Set<string>()
 
 async function listarScopes(): Promise<string> {
   try {
-    return await execAsync(LISTAR)
+    return await listarScopesDeSesion()
   } catch (error) {
     // Sin systemd de usuario no hay nada que congelar ni que descongelar: no-op limpio.
     console.error("[suspension-falsa] no se pudieron listar los scopes:", error)

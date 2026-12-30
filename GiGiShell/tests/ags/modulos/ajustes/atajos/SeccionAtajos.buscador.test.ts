@@ -11,7 +11,7 @@ const keybinds = estado([] as any[])
 
 let m: any
 if (!sinAgs) {
-  const dobles = await cargarComunes({ "ags/modulos/orion/data/keybinds": { keybinds, refreshKeybinds: () => {} } })
+  const dobles = await cargarComunes({ "ags/servicios/escritorios/keybinds": { keybinds, refreshKeybinds: () => {} } })
   m = await cargarTsx("ags/modulos/ajustes/atajos/SeccionAtajos.tsx", { dobles })
 }
 

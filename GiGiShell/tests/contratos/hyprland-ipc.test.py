@@ -36,7 +36,7 @@ class Base(unittest.TestCase):
 class Consultas(Base):
     def test_version(self):
         self.campos(hyprctl_json("version"), {"version": str, "tag": str, "commit": str},
-                    ["ags/modulos/ajustes/sistema/informacion.ts"])
+                    ["ags/servicios/sistema/informacionLinux.ts"])
 
     def test_monitores(self):
         for orden in (("monitors",), ("monitors", "all")):

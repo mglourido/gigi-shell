@@ -5,7 +5,7 @@ import { cargarTsx, sinAgs } from "../../../_tsx.ts"
 
 const m = sinAgs ? null : await cargarTsx("ags/modulos/ajustes/atajos/SeccionAtajos.tsx", {
   exportar: ["filtrar"],
-  dobles: { "ags/modulos/orion/data/keybinds": {} },
+  dobles: { "ags/servicios/escritorios/keybinds": {} },
 })
 
 const grupos = [

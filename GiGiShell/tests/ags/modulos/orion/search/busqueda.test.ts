@@ -23,7 +23,7 @@ simular({
   "gi://GLib": { default: GLib },
   "../../data/launch": { launchApp: (...a: unknown[]) => { lanzados.push(a) } },
   "../../../../servicios/aplicaciones/catalogoInstaladas": { getAppInfos: () => catalogo },
-  "../../data/keybinds": {
+  "../../../../servicios/escritorios/keybinds": {
     getKeybinds: () => [{ name: "Audio", binds: [{ binding: "Super+V", description: "Abrir portapapeles" }] }],
   },
   "../../data/ejecutables": {

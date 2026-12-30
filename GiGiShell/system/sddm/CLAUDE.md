@@ -33,7 +33,7 @@ ningún error). Cuatro trampas que ya costaron su tiempo:
   cualquier drop-in que ordene después del nuestro y fije una de nuestras claves.
 - **El autologin lo conmuta también Ajustes > Cuenta > Inicio de sesión**, sobre esa misma clave
   (`[Autologin] User=`) de ese mismo fichero — no hay copia del dato en `~/.config/gigishell/`:
-  `ags/modulos/ajustes/cuenta/autologin.ts` lee y escribe el drop-in (por `pkexec`) y surte efecto
+  `ags/servicios/sistema/autologin.ts` lee y escribe el drop-in (por `pkexec`) y surte efecto
   en el siguiente arranque. Dos consecuencias: el paso `sddm` **respeta lo que haya** cuando
   `SDDM_AUTOLOGIN` no se pasa (si no, reinstalar desharía la decisión del usuario sin decir nada), y
   la fila sale **apagada con el motivo escrito** cuando cambiarla no serviría de nada — sin drop-in

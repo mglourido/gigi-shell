@@ -155,3 +155,10 @@ test("sondear no despierta una GPU suspendida si ya hay datos guardados", async 
   await m.sondear()
   assert.equal(ejecutados.filter((a) => /lspci|vulkaninfo|nvidia-smi/.test(a[2])).length, 3)
 })
+
+test("una caché parcialmente incompatible sigue mostrando los sondeos legibles", () => {
+  F(CACHE, JSON.stringify({ __version: "1", hypr: { version: 1 }, ags: "ags version 3", monitors: null }))
+  const previo = m.leerCache()
+  assert.deepEqual(previo, { __version: "1", ags: "ags version 3" })
+  assert.ok(m.construir(previo).groups.flatMap((grupo) => grupo.items).some((item) => item.value === "3"))
+})

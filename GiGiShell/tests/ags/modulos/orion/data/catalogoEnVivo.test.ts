@@ -24,7 +24,7 @@ simular({
   "../state": { orionVisible, activeSection },
 })
 const info = await import("../../../../../ags/servicios/aplicaciones/catalogoInstaladas.ts")
-const teclas = await import("../../../../../ags/modulos/orion/data/keybinds.ts")
+const teclas = await import("../../../../../ags/servicios/escritorios/keybinds.ts")
 const tic = await import("../../../../../ags/modulos/orion/data/ticInicio.ts")
 
 test("el catálogo se cachea y se rehace una sola vez tras una ráfaga de cambios", () => {

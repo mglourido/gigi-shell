@@ -45,7 +45,7 @@ required=(
   ags/servicios/multimedia/mediaProgress.ts
   ags/modulos/notificaciones/daemon/BannerConflicto.tsx ags/modulos/notificaciones/daemon/comprobacion.ts
   ags/modulos/ajustes/ProfileAvatar.tsx
-  ags/modulos/ajustes/seguridad/SeccionSeguridad.tsx ags/modulos/ajustes/seguridad/preferencias.ts
+  ags/modulos/ajustes/seguridad/SeccionSeguridad.tsx ags/servicios/seguridad/preferencias.ts
   ags/modulos/ajustes/accesibilidad/OpcionDaltonismo.tsx ags/modulos/ajustes/accesibilidad/daltonismo.ts
   ags/textos/ajustes/accesibilidad.json
   hypr/hyprland.lua hypr/gigishell/util.lua hypr/gigishell/json.lua hypr/gigishell/variables.lua

@@ -90,7 +90,7 @@ fn version_y_argumentos_erroneos() {
 #[test]
 fn las_claves_de_seguridad_son_las_de_ajustes() {
     let rust = include_str!("../src/sistema.rs");
-    let ajustes = include_str!("../../ags/modulos/ajustes/seguridad/preferencias.ts");
+    let ajustes = include_str!("../../ags/servicios/seguridad/preferencias.ts");
     let claves = |texto: &str, desde: &str, hasta: &str| -> Vec<String> {
         let tramo = &texto[texto.find(desde).expect(desde) + desde.len()..];
         let tramo = &tramo[..tramo.find(hasta).expect(hasta)];

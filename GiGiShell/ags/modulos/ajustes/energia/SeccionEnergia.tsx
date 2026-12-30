@@ -1,7 +1,6 @@
 // modulos/ajustes/energia/SeccionEnergia.tsx
 // Sección de energía: umbral y funciones que se suspenden durante el ahorro.
 import { Gtk } from "ags/gtk4"
-import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import { createComputed, onCleanup } from "ags"
 import { InlineEditableValue } from "../../../componentes/InlineEditableValue"
@@ -10,7 +9,7 @@ import { AjusteInterruptor, TarjetaAjustes, TextoInformativo, TituloAjuste, prot
 import Inactividad from "../pantalla/Inactividad"
 import textos from "../../../textos/ajustes/energia.json" with { type: "json" }
 import {
-  powerSaveThreshold, setPowerSaveThreshold,
+  powerSaveThreshold, setPowerSaveThreshold, bateriaPresente,
   forcePowerSave, setForcePowerSave,
   suspendNotifFilters, setSuspendNotifFilters,
   pauseWsPreviewInPowerSave, setPauseWsPreviewInPowerSave,
@@ -89,7 +88,6 @@ function DeslizadorPorcentaje(
 
 /** Mismo criterio que battery-monitor.sh, que sale sin BAT0: sin batería del sistema no
  *  hay nada que apagar a tiempo (un ratón inalámbrico también publica power_supply). */
-const hayBateria = GLib.file_test("/sys/class/power_supply/BAT0", GLib.FileTest.IS_DIR)
 
 /**
  * Apagado preventivo. Aquí solo se guarda la elección: quien la ejecuta es
@@ -442,7 +440,7 @@ export default function SeccionEnergia() {
       {/* Ternario con `<></>` y no `&&` (ver la nota de TLP, justo debajo).
           Las tarjetas que consultan el sistema al construirse van por `protegido()`: si una
           lanza, sale un aviso en su sitio y el resto de la sección se sigue viendo (#338). */}
-      {hayBateria ? protegido("apagado preventivo", TarjetaApagadoPreventivo) : <></>}
+      {bateriaPresente.get() ? protegido("apagado preventivo", TarjetaApagadoPreventivo) : <></>}
 
       {/* Ternario con `<></>` y no `&&`: ver la nota larga en `SuspensionFalsa.tsx`. Con la
           rama falsa, `&&` deja el booleano `false` como hijo del árbol y el runtime de gnim

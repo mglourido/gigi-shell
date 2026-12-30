@@ -161,7 +161,7 @@ class LoQueSoloSeEjecutaDespues(Base):
 
     def test_las_ordenes_de_configuracion_en_vivo_de_ags(self):
         # Ajustes > Dispositivos arma `hl.config({input=…})` a partir de esta tabla.
-        fichero = "ags/servicios/dispositivos/service.ts"
+        fichero = "ags/servicios/dispositivos/hyprland.ts"
         tabla = re.search(r"const LIVE_LUA_PATHS[^=]*= \{(.*?)^\}", leer(fichero), re.M | re.S)
         self.assertIsNotNone(tabla, "el test ya no encuentra LIVE_LUA_PATHS: actualízalo")
         lineas = []
@@ -178,7 +178,7 @@ class LoQueSoloSeEjecutaDespues(Base):
         for f in self.fuentes("ags/**/*.ts", "ags/**/*.tsx"):
             for orden in re.findall(r"""["'`](?:eval )?(hl\.(?:config|env)\(.*?\))["'`]""",
                                     sin_comentarios_ts(f.read_text())):
-                if "input = ${" in orden:  # la tabla entera: ya cubierta arriba
+                if "${tabla(config)}" in orden:  # la tabla de opciones ya está cubierta arriba
                     continue
                 orden = re.sub(r'\$\{[^{}]*"true"[^{}]*\}', "true", orden)
                 literales.add((re.sub(r"\$\{[^{}]*\}", "1", orden), str(f.relative_to(RAIZ))))

@@ -52,7 +52,7 @@ if (!sinAgs) {
     dobles: { ...comunes, "ags/modulos/orion/data/historial": { registrarAtajo: apunta("atajo") } },
   }))
   ;({ KeybindsSection } = await cargarTsx("ags/modulos/orion/components/sections/KeybindsSection.tsx", {
-    dobles: { ...comunes, "ags/modulos/orion/data/keybinds": { keybinds } },
+    dobles: { ...comunes, "ags/servicios/escritorios/keybinds": { keybinds } },
   }))
   ;({ AppsSection } = await cargarTsx("ags/modulos/orion/components/sections/AppsSection.tsx", {
     dobles: {

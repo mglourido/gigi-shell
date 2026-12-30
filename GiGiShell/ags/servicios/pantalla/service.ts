@@ -4,14 +4,16 @@
 // monitores (poller ref-counted), applyPatch en vivo, persistencia en
 // display.json (monitors + global) y scheduler de luz nocturna por reloj.
 import { createState } from "ags"
-import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
-import { buildMonitorSpecLua, monitorNeedsUpdate } from "./modes"
+import { monitorNeedsUpdate } from "./modes"
+import { aplicarMonitor, configurarTearing, configurarVrr, leerMonitoresDelCompositor, type MonitorActual } from "./hyprland"
+import { escribirDisplayConfig, loadDisplayConfig, type EstadoLuz, type FranjaPendiente, type ModoActivo } from "./persistencia"
 import type { MonitorPref } from "./modes"
-import { dentroDeFranja, normalizeRules, ruleKey, ultimoDisparo, type Channel } from "./schedule"
+import { dentroDeFranja, ruleKey, ultimoDisparo, type Channel } from "./schedule"
 import type { NightRule } from "./schedule"
-import { normalizarModos, type ModoPantalla } from "./modos"
-import { parseModetestCaps, parseEdidHdr } from "./caps"
+import { type ModoPantalla } from "./modos"
+import { detectarCapacidadesDrm, type MonitorCaps } from "./capacidadesDrm"
+import { apagarHyprsunset, iniciarHyprsunset, ajustarTemperatura, ajustarGamma } from "./hyprsunset"
 import { applyBrightness, brightnessSupported, softwareDim } from "./brightness"
 import { DIM_FLOOR } from "./atenuacion"
 import {
@@ -25,112 +27,8 @@ import { ticReloj } from "../sistema/reloj"
 import { algunaVentanaCoincide } from "../ventanas/coincidenciaClases"
 import { pausaLuzNocturnaApps, pausaLuzNocturnaJuegos } from "../../modulos/ajustes/preferences"
 
-const DISPLAY_CONFIG_PATH = `${GLib.get_user_config_dir()}/gigishell/display.json`
-
-export interface GlobalDisplay {
-  vrrMode: number             // 0 off, 1 on, 2 pantalla completa, 3 solo videojuegos (fullscreen_game)
-  allowTearing: boolean
-  nightRulesEnabled: boolean  // ¿programación por horas activada?
-  nightRules: NightRule[]     // reglas hora→{luz nocturna, brillo}
-  modos: ModoPantalla[]       // modos que se activan a mano
-}
-
-/** Estado de la luz nocturna tal como lo escribe un disparo (el mismo que el interruptor). */
-type EstadoLuz = { active: boolean; temp: number }
-
-/** Apunte de una franja en curso, por canal: el estado de justo antes de que empezara y el
- *  que puso ella. NO es configuración del usuario. Vive en disco porque el fin de la franja
- *  **cruza apagados** (una franja 00:00→07:00 se sale casi siempre con el PC apagado) y el
- *  brillo deja residuo físico en el monitor. Ver `dispararFin`. */
-type FranjaPendiente = {
-  temp?: { antes: EstadoLuz; aplicado: EstadoLuz }
-  brightness?: { antes: number; aplicado: number }   // 0..1
-}
-
-/** Modo activo y el estado de antes de activarlo, solo de los canales que toca. En disco: el
- *  modo sigue activo al reiniciar la sesión y al desactivarlo hay que devolver lo de antes. */
-type ModoActivo = { id: string; antes: { temp?: EstadoLuz; brightness?: number } }
-
-interface DisplayConfig {
-  brightness: number
-  nightLightActive: boolean
-  nightLightTemp: number
-  franjasPendientes: Record<string, FranjaPendiente>
-  modoActivo: ModoActivo | null
-  monitors: Record<string, MonitorPref>
-  global: GlobalDisplay
-}
-
-const DEFAULT_GLOBAL: GlobalDisplay = {
-  vrrMode: 0, allowTearing: false,
-  nightRulesEnabled: false, nightRules: [], modos: [],
-}
-
-const esLuz = (v: any): v is EstadoLuz =>
-  !!v && typeof v.active === "boolean" && typeof v.temp === "number"
-const esNum = (v: any): v is number => typeof v === "number" && Number.isFinite(v)
-
-function leerModoActivo(raw: any, modos: ModoPantalla[]): ModoActivo | null {
-  if (!modos.some(m => m.id === raw?.id)) return null
-  const antes: ModoActivo["antes"] = {}
-  if (esLuz(raw.antes?.temp)) antes.temp = raw.antes.temp
-  if (esNum(raw.antes?.brightness)) antes.brightness = raw.antes.brightness
-  return { id: raw.id, antes }
-}
-
-// Apuntes de franjas en curso. Migra el formato anterior (`brightnessWindow`: un único
-// apunte de brillo con clave `inicio-fin|valor`), que sin migrar perdería el brillo previo
-// si la actualización llega con una franja nocturna a medias.
-function leerFranjasPendientes(c: any): Record<string, FranjaPendiente> {
-  const out: Record<string, FranjaPendiente> = {}
-  const raw = c?.franjasPendientes
-  if (raw && typeof raw === "object") {
-    for (const [clave, f] of Object.entries<any>(raw)) {
-      const p: FranjaPendiente = {}
-      if (f?.temp && esLuz(f.temp.antes) && esLuz(f.temp.aplicado)) p.temp = f.temp
-      if (f?.brightness && esNum(f.brightness.antes) && esNum(f.brightness.aplicado)) p.brightness = f.brightness
-      if (p.temp || p.brightness) out[clave] = p
-    }
-  }
-  const w = c?.brightnessWindow
-  if (w && typeof w.key === "string" && esNum(w.before)) {
-    const [clave, valor] = w.key.split("|")
-    const aplicado = Number(valor) / 100
-    if (clave && Number.isFinite(aplicado)) {
-      out[clave] = { ...out[clave], brightness: { antes: w.before, aplicado } }
-    }
-  }
-  return out
-}
-
-export function loadDisplayConfig(): DisplayConfig {
-  try {
-    const [ok, content] = GLib.file_get_contents(DISPLAY_CONFIG_PATH)
-    if (ok) {
-      const c = JSON.parse(new TextDecoder().decode(content))
-      const g = c.global ?? {}
-      const modos = normalizarModos(g.modos)
-      return {
-        brightness: c.brightness ?? 0.5,
-        nightLightActive: c.nightLightActive ?? false,
-        nightLightTemp: c.nightLightTemp ?? 4500,
-        franjasPendientes: leerFranjasPendientes(c),
-        modoActivo: leerModoActivo(c.modoActivo, modos),
-        monitors: c.monitors ?? {},
-        global: {
-          ...DEFAULT_GLOBAL, ...g,
-          nightRulesEnabled: !!g.nightRulesEnabled,
-          nightRules: normalizeRules(g.nightRules),
-          modos,
-        },
-      }
-    }
-  } catch (e) { /* fichero ausente o corrupto → defaults */ }
-  return {
-    brightness: 0.5, nightLightActive: false, nightLightTemp: 4500,
-    franjasPendientes: {}, modoActivo: null, monitors: {}, global: { ...DEFAULT_GLOBAL },
-  }
-}
+export { loadDisplayConfig } from "./persistencia"
+export type { GlobalDisplay } from "./persistencia"
 
 const config = loadDisplayConfig()
 
@@ -158,26 +56,21 @@ export const idModoActivo = modoActivo((m) => m?.id ?? null)
 let saveTimeout: number | null = null
 
 function writeDisplayConfig() {
-  try {
-    const dir = GLib.path_get_dirname(DISPLAY_CONFIG_PATH)
-    if (!GLib.file_test(dir, GLib.FileTest.EXISTS)) execAsync(["mkdir", "-p", dir]).catch(() => {})
-    const out: DisplayConfig = {
-      brightness: brightness.get(),
-      nightLightActive: nightLightActive.get(),
-      nightLightTemp: nightLightTemp.get(),
-      franjasPendientes,
-      modoActivo: modoActivo.get(),
-      monitors: monitorPrefs,
-      global: {
-        vrrMode: globalVrrMode.get(),
-        allowTearing: allowTearing.get(),
-        nightRulesEnabled: nightRulesEnabled.get(),
-        nightRules: nightRules.get(),
-        modos: modosPantalla.get(),
-      },
-    }
-    GLib.file_set_contents(DISPLAY_CONFIG_PATH, JSON.stringify(out))
-  } catch (e) { /* no-op */ }
+  escribirDisplayConfig({
+    brightness: brightness.get(),
+    nightLightActive: nightLightActive.get(),
+    nightLightTemp: nightLightTemp.get(),
+    franjasPendientes,
+    modoActivo: modoActivo.get(),
+    monitors: monitorPrefs,
+    global: {
+      vrrMode: globalVrrMode.get(),
+      allowTearing: allowTearing.get(),
+      nightRulesEnabled: nightRulesEnabled.get(),
+      nightRules: nightRules.get(),
+      modos: modosPantalla.get(),
+    },
+  })
 }
 
 export function saveDisplayConfig() {
@@ -220,7 +113,7 @@ export function saveDisplayConfigNow() {
 // en un chunk (una comilla suelta rompía la config entera).
 export function saveMonitorPref(description: string, pref: MonitorPref) {
   if (!description) return
-  monitorPrefs[description] = pref
+  monitorPrefs[description] = { ...monitorPrefs[description], ...pref }
   setRevisionPrefs(revisionPrefs.get() + 1)
   // Síncrono, no debounced: ver saveDisplayConfigNow().
   saveDisplayConfigNow()
@@ -233,15 +126,14 @@ export function saveMonitorPref(description: string, pref: MonitorPref) {
 export const modoAntesDelAhorro = new Map<string, string>()
 
 // ── Poller de monitores (ref-counted) ────────────────────────────────────────
-export const [monitors, setMonitors] = createState<any[]>([])
+export const [monitors, setMonitors] = createState<MonitorActual[]>([])
 let lastSig = ""
 
 export function refreshMonitors() {
-  execAsync(["hyprctl", "monitors", "all", "-j"]).then(out => {
-    let list: any[] = []
-    try { list = JSON.parse(out) } catch { return }
-    const sig = list.map((m: any) =>
-      `${m.name}|${m.width}x${m.height}@${Math.round(m.refreshRate)}|${m.scale}|${m.vrr}|${m.currentFormat}|${m.disabled}|${m.mirrorOf}|${m.focused}|${m.transform}|${(m.availableModes || []).join(",")}`
+  leerMonitoresDelCompositor().then(list => {
+    if (!list) return
+    const sig = list.map((m) =>
+      `${m.name}|${m.description}|${m.x},${m.y}|${m.colorManagementPreset}|${m.bitdepth}|${m.width}x${m.height}@${Math.round(m.refreshRate)}|${m.scale}|${m.vrr}|${m.currentFormat}|${m.disabled}|${m.mirrorOf}|${m.focused}|${m.transform}|${(m.availableModes || []).join(",")}`
     ).join(";")
     if (sig !== lastSig) { lastSig = sig; setMonitors(list) }
   }).catch(() => {})
@@ -250,40 +142,11 @@ export function refreshMonitors() {
 // ── Capacidades por monitor (para ocultar ajustes no soportados) ──────────────
 // Clave = nombre de conector (eDP-1, HDMI-A-1…). Vacío hasta que detectCaps()
 // termine; los ajustes inciertos se ocultan mientras tanto.
-export interface MonitorCaps { vrr: boolean; bitdepth10: boolean; hdr: boolean }
+export type { MonitorCaps } from "./capacidadesDrm"
 export const [monitorCaps, setMonitorCaps] = createState<Record<string, MonitorCaps>>({})
 
-// Detecta capacidades vía DRM (modetest) + EDID (edid-decode). hyprctl no expone
-// vrr_capable/max bpc/HDR, así que se leen de las propiedades del conector.
 function detectCaps() {
-  // 1) drivers de cada card (i915, nvidia, amdgpu…)
-  execAsync(["bash", "-c",
-    'for c in /sys/class/drm/card[0-9]; do [ -e "$c/device/driver" ] && basename "$(readlink -f "$c/device/driver")"; done | sort -u',
-  ]).then(drvOut => {
-    const drivers = drvOut.split("\n").map(s => s.trim()).filter(Boolean)
-    if (drivers.length === 0) return
-    // 2) modetest por driver (concatenado) → vrr + max bpc
-    // `; true`: si falla el último driver, execAsync rechazaría y se perderían las GPU anteriores.
-    const mtCmd = drivers.map(d => `modetest -M ${d} -c 2>/dev/null`).join("; ") + "; true"
-    execAsync(["bash", "-c", mtCmd]).then(mtOut => {
-      const mt = parseModetestCaps(mtOut)
-      // 3) EDID por conector → HDR
-      execAsync(["bash", "-c",
-        'for e in /sys/class/drm/card*-*/edid; do [ -s "$e" ] || continue; ' +
-        'conn=$(basename "$(dirname "$e")" | sed "s/^card[0-9]*-//"); echo "###EDID $conn"; ' +
-        'edid-decode "$e" 2>/dev/null | grep -iE "HDR Static Metadata|SMPTE ST 2084|BT2020|Hybrid Log-Gamma"; done',
-      ]).then(edOut => {
-        const hdr = parseEdidHdr(edOut)
-        const merged: Record<string, MonitorCaps> = {}
-        for (const name of Object.keys(mt)) merged[name] = { vrr: mt[name].vrr, bitdepth10: mt[name].bitdepth10, hdr: hdr.has(name) }
-        setMonitorCaps(merged)
-      }).catch(() => {
-        const merged: Record<string, MonitorCaps> = {}
-        for (const name of Object.keys(mt)) merged[name] = { vrr: mt[name].vrr, bitdepth10: mt[name].bitdepth10, hdr: false }
-        setMonitorCaps(merged)
-      })
-    }).catch(() => {})
-  }).catch(() => {})
+  void detectarCapacidadesDrm().then((caps) => { if (caps) setMonitorCaps(caps) })
 }
 
 let pollId: number | null = null
@@ -302,13 +165,14 @@ export function releasePoll() {
 
 // Aplica un patch parcial a un monitor: resuelve pref completa, persiste, emite
 // hyprctl y refresca. `position` sale de patch.position o del estado actual.
-export function applyPatch(mon: any, patch: Partial<MonitorPref>) {
+export function applyPatch(mon: MonitorActual, patch: Partial<MonitorPref>) {
   // Un modo elegido a mano durante el ahorro manda: el ahorro deja de tener nada que
   // devolver. Sin modo en el patch (p. ej. cambiar la escala) se persiste el modo NORMAL,
   // no el de ahorro, que si no acabaría en display.json como si lo hubiera elegido el usuario.
   if (patch.mode !== undefined) modoAntesDelAhorro.delete(mon.name)
   const resolved: MonitorPref = {
-    mode: patch.mode ?? modoAntesDelAhorro.get(mon.name) ?? `${mon.width}x${mon.height}@${mon.refreshRate.toFixed(2)}Hz`,
+    mode: patch.mode ?? modoAntesDelAhorro.get(mon.name) ?? (mon.width && mon.height && mon.refreshRate
+      ? `${mon.width}x${mon.height}@${mon.refreshRate.toFixed(2)}Hz` : "preferred"),
     scale: patch.scale ?? mon.scale,
     enabled: patch.enabled ?? !mon.disabled,
     mirrorOf: patch.mirrorOf ?? (mon.mirrorOf ?? "none"),
@@ -330,16 +194,14 @@ export function applyPatch(mon: any, patch: Partial<MonitorPref>) {
   // solo, pero al recargar el config lee display.json sin nadie que la resuelva, y
   // con "auto" un layout multi-monitor se recolocaría solo.
   resolved.position = position
-  const spec = buildMonitorSpecLua({ name: mon.name, position, pref: resolved })
   saveMonitorPref(mon.description, resolved)
-  // Bajo config Lua no existe `hyprctl keyword`: el cambio en vivo va por eval.
-  execAsync(["hyprctl", "eval", `hl.monitor(${spec})`]).catch(() => {})
+  aplicarMonitor(mon.name, position, resolved).catch(() => {})
     .then(() => { GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => { refreshMonitors(); return GLib.SOURCE_REMOVE }) })
 }
 
 // Cambia el modo de un monitor SOLO EN VIVO: como `applyPatch` pero sin `saveMonitorPref`.
 // Lo usa el modo ahorro, cuyo modo no es una preferencia del usuario y no debe llegar a disco.
-export function aplicarModoTemporal(mon: any, modeString: string): Promise<unknown> {
+export function aplicarModoTemporal(mon: MonitorActual, modeString: string): Promise<unknown> {
   const position = `${mon.x}x${mon.y}`
   const pref: MonitorPref = {
     ...monitorPrefs[mon.description],
@@ -350,19 +212,18 @@ export function aplicarModoTemporal(mon: any, modeString: string): Promise<unkno
     transform: mon.transform ?? 0,
     position,
   }
-  const spec = buildMonitorSpecLua({ name: mon.name, position, pref })
-  return execAsync(["hyprctl", "eval", `hl.monitor(${spec})`]).catch(() => {})
+  return aplicarMonitor(mon.name, position, pref).catch(() => {})
     .then(() => { GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => { refreshMonitors(); return GLib.SOURCE_REMOVE }) })
 }
 
 // ── Ajustes globales en vivo ─────────────────────────────────────────────────
 export function applyGlobalVrr(mode: number) {
   setGlobalVrrMode(mode); saveDisplayConfig()
-  execAsync(["hyprctl", "eval", `hl.config({ misc = { vrr = ${mode} } })`]).catch(() => {})
+  configurarVrr(mode).catch(() => {})
 }
 export function applyAllowTearing(on: boolean) {
   setAllowTearing(on); saveDisplayConfig()
-  execAsync(["hyprctl", "eval", `hl.config({ general = { allow_tearing = ${on ? "true" : "false"} } })`]).catch(() => {})
+  configurarTearing(on).catch(() => {})
 }
 
 // ── Luz nocturna + brillo: estado manual + programación horaria por disparos ─
@@ -652,7 +513,7 @@ function applyNight() {
   if (temp == null && gamma >= 100) {
     if (lastAppliedTemp !== -1) {
       lastAppliedTemp = -1; lastAppliedGamma = 100
-      execAsync(["pkill", "-HUP", "-x", "hyprsunset"]).catch(() => {})
+      apagarHyprsunset()
     }
     return
   }
@@ -661,17 +522,10 @@ function applyNight() {
   if (lastAppliedTemp < 0) {
     // off/desconocido → on: el pkill previo deja un único proceso, el nuestro. Arrancar ya con los dos canales, para no pintar un fogonazo a brillo pleno
     // entre el arranque del proceso y el ajuste del gamma.
-    execAsync(["bash", "-c", `pkill -HUP -x hyprsunset; hyprsunset -t ${t} -g ${gamma} &`]).catch(() => {})
+    iniciarHyprsunset(t, gamma)
   } else {
-    // on → on: cada canal se cambia en caliente y solo si de verdad se movió.
-    // argv directo, sin `bash -c`. El `try` cubre el lanzamiento SÍNCRONO de `execAsync` si
-    // faltara el binario: sin él, la excepción saltaría las asignaciones de `lastApplied*`.
-    try {
-      if (t !== lastAppliedTemp) execAsync(["hyprctl", "hyprsunset", "temperature", `${t}`]).catch(() => {})
-      if (gamma !== lastAppliedGamma) execAsync(["hyprctl", "hyprsunset", "gamma", `${gamma}`]).catch(() => {})
-    } catch {
-      // sin hyprctl: igual que antes con bash, la orden se pierde en silencio
-    }
+    if (t !== lastAppliedTemp) ajustarTemperatura(t)
+    if (gamma !== lastAppliedGamma) ajustarGamma(gamma)
   }
   lastAppliedTemp = t
   lastAppliedGamma = gamma
@@ -864,9 +718,8 @@ export function initDisplayService() {
   // delay fijo.
   GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
     if (Object.keys(monitorPrefs).length > 0) {
-      execAsync(["hyprctl", "monitors", "all", "-j"]).then(out => {
-        let list: any[] = []
-        try { list = JSON.parse(out) } catch { return }
+      leerMonitoresDelCompositor().then(list => {
+        if (!list) return
         let backfilled = false
         for (const mon of list) {
           const pref = monitorPrefs[mon.description]
@@ -876,7 +729,7 @@ export function initDisplayService() {
           // recolocaría solo al recargar). La tomamos de la real.
           if (!pref.position) { pref.position = `${mon.x}x${mon.y}`; backfilled = true }
           if (!monitorNeedsUpdate(mon, pref)) continue
-          execAsync(["hyprctl", "eval", `hl.monitor(${buildMonitorSpecLua({ name: mon.name, position: pref.position, pref })})`]).catch(() => {})
+          aplicarMonitor(mon.name, pref.position, pref).catch(() => {})
         }
         // Síncrono: el backfill es justo lo que gigishell/pantalla.lua necesita leer
         // en la próxima recarga, y esa recarga puede llegar antes que el debounce.
@@ -888,8 +741,8 @@ export function initDisplayService() {
 
   // Globales
   const g = config.global
-  if (g.vrrMode !== 0) execAsync(["hyprctl", "eval", `hl.config({ misc = { vrr = ${g.vrrMode} } })`]).catch(() => {})
-  if (g.allowTearing) execAsync(["hyprctl", "eval", "hl.config({ general = { allow_tearing = true } })"]).catch(() => {})
+  if (g.vrrMode !== 0) configurarVrr(g.vrrMode).catch(() => {})
+  if (g.allowTearing) configurarTearing(true).catch(() => {})
 
   // Repaso cada minuto: aplica los disparos del horario que hayan llegado (temp y brillo).
   // Cuelga del tic compartido de `servicios/sistema/reloj.ts` y no de un temporizador

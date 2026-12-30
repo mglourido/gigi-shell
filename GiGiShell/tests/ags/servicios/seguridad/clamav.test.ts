@@ -31,7 +31,7 @@ simular({
     } },
   } },
   "ags": { createState },
-  "../../modulos/ajustes/seguridad/preferencias": { clamavAutoUpdatePref: { get: () => false } },
+  "./preferencias": { clamavAutoUpdatePref: { get: () => false } },
 })
 const c = await import("../../../../ags/servicios/seguridad/clamav.ts")
 const sudo = () => lanzados.filter((a) => a[0] === "sudo")

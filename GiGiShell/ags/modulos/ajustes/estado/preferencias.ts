@@ -11,9 +11,7 @@
 //   4. expón un setter público que mute el estado y llame a save().
 
 import GLib from "gi://GLib"
-import Gio from "gi://Gio"
 import { createComputed, createState } from "ags"
-import { execAsync } from "ags/process"
 import {
   MODOS_SILENCIO,
   type CondicionSilencio, type ModoSilencio, type PoliticaSilencio, type PoliticasSilencio,
@@ -35,14 +33,16 @@ import {
 import {
   normalizarAccionesOcultas,
 } from "../../menu-energia/acciones"
-import { avisarSinGuardar, leerObjetoOApartar } from "../../../utilidades/apartarRoto.ts"
+import { guardarPreferencias, leerPreferencias } from "../../../servicios/almacenamiento/preferenciasShell"
+import { recargarHyprland } from "../../../servicios/escritorios/ordenesHyprland"
+import { aplicarDaltonismo, aplicarOpacidadInactiva } from "../../../servicios/escritorios/preferenciasHyprland"
+import { activarMonitorActualizaciones, activarMonitorCaptura, actualizarMonitorRam, reiniciarMonitorActualizaciones } from "../../../servicios/sistema/monitoresSesion"
+import { activarHistorialPortapapeles } from "../../../servicios/sistema/portapapeles"
 import {
   FONDO_SHELL_PREDETERMINADO,
   normalizarFondoShell,
   type FondoShell,
 } from "../personalizacion/fondoShell"
-
-const PREFS_PATH = `${GLib.get_user_config_dir()}/gigishell/preferences.json`
 
 // ── Estado reactivo ───────────────────────────────────────────────────────────
 // Preview de workspace: miniatura en vivo al hacer clic derecho sobre el número.
@@ -681,7 +681,7 @@ function sanitizeCarpetas(rutas: unknown[]): string[] {
 function load() {
   try {
     // `any`: es lo escrito a mano; cada clave se comprueba antes de usarla.
-    const saved: any = leerObjetoOApartar(PREFS_PATH)
+    const saved: any = leerPreferencias()
     if (!saved) return
     if (typeof saved.workspacePreview === "boolean") _setWsPreviewEnabled(saved.workspacePreview)
     if (typeof saved.spotifyBar === "boolean") _setSpotifyBarEnabled(saved.spotifyBar)
@@ -853,18 +853,8 @@ function load() {
 // Sobre lo que ya hay en disco: hay claves que se ponen a mano y que aquí no se gestionan
 // (`maxVentanasEscritorio`, `repartoVentanas`…).
 
-/** ¿Guardar `nuevo` sobre `escrito` tiraría algo puesto a mano con un tipo que el shell no entiende? */
-function tipoEquivocado(escrito: any, nuevo: any): boolean {
-  const forma = (v: unknown) => v === null ? "null" : Array.isArray(v) ? "lista" : typeof v
-  if (forma(escrito) !== forma(nuevo)) return true
-  return forma(nuevo) === "object"
-    && Object.keys(nuevo).some((k) => k in escrito && tipoEquivocado(escrito[k], nuevo[k]))
-}
-
 function save() {
   try {
-    const dir = GLib.path_get_dirname(PREFS_PATH)
-    if (!GLib.file_test(dir, GLib.FileTest.EXISTS)) GLib.mkdir_with_parents(dir, 0o755)
     const config = {
       workspacePreview: wsPreviewEnabled.get(),
       spotifyBar: spotifyBarEnabled.get(),
@@ -949,16 +939,7 @@ function save() {
       medirEsperaArranque: medirEsperaArranque.get(),
       accionesEnergiaOcultas: accionesEnergiaOcultas.get(),
     }
-    const disco = leerObjetoOApartar(PREFS_PATH)
-    if (!disco) return
-    const rotas = Object.entries(config).filter(([clave, valor]) => {
-      if (!(clave in disco)) return false
-      // La espera de arranque es un número o `null` (automática): las dos formas valen.
-      if (clave === "esperaArranqueFondo") return disco[clave] !== null && typeof disco[clave] !== "number"
-      return tipoEquivocado(disco[clave], valor)
-    }).map(([clave]) => clave)
-    if (rotas.length) return avisarSinGuardar(PREFS_PATH, rotas)
-    GLib.file_set_contents(PREFS_PATH, JSON.stringify({ ...disco, ...config }, null, 2))
+    guardarPreferencias(config)
   } catch (e) { /* no-op: un fallo de escritura no debe romper la UI */ }
 }
 
@@ -1005,12 +986,7 @@ export function setMicIndicatorEnabled(on: boolean) {
 export function setScreencastIndicatorEnabled(on: boolean) {
   _setScreencastIndicatorEnabled(on)
   save()
-  if (on) {
-    execAsync([`${GLib.get_user_config_dir()}/hypr/scripts/screencast-monitor.sh`]).catch(() => {})
-  } else {
-    execAsync(["pkill", "-f", "screencast-monitor.sh"]).catch(() => {})
-    try { Gio.File.new_for_path(`${GLib.get_user_config_dir()}/gigishell/screencast.json`).delete(null) } catch (_) {}
-  }
+  activarMonitorCaptura(on)
 }
 export function setVolumeOsdEnabled(on: boolean) {
   _setVolumeOsdEnabled(on)
@@ -1151,28 +1127,16 @@ export function setTempMonitorEnabled(on: boolean) {
   _setTempMonitorEnabled(on)
   save()
 }
-// Dos pasos y sin shell: un `bash -c "pkill -f …; setsid -f …/ram-monitor.sh"` lleva la
-// ruta del script en su propia línea de órdenes y `pkill -f` lo mataba antes de relanzar
-// (medido). Tampoco vale `pkill -x`: con el shebang `env bash` el proceso se llama `bash`.
-// El `[.]` hace que el patrón no case su propia línea de órdenes. `setsid -f` + stdio a
-// /dev/null por lo mismo que `reinicioHypridle.ts`: un demonio colgado de los pipes de AGS
-// no deja resolver el execAsync o muere por SIGPIPE.
-const SCRIPT_MONITOR_RAM = `${GLib.get_home_dir()}/.config/hypr/scripts/ram-monitor.sh`
 export function setRamMonitorEnabled(on: boolean) {
   if (ramMonitorEnabled.get() === on) return
   _setRamMonitorEnabled(on)
   save()
-  // pkill sale con 1 si no había ninguno: no es un fallo, se relanza igual.
-  execAsync(["pkill", "-f", "hypr/scripts/ram-monitor[.]sh"]).catch(() => {}).then(() => {
-    if (!ramMonitorEnabled.get()) return
-    execAsync(["setsid", "-f", "sh", "-c", 'exec "$0" </dev/null >/dev/null 2>&1', SCRIPT_MONITOR_RAM]).catch(() => {})
-  })
+  actualizarMonitorRam(() => ramMonitorEnabled.get())
 }
 export function setClipboardHistoryEnabled(on: boolean) {
   _setClipboardHistoryEnabled(on)
   save()
-  const action = on ? "start" : "stop"
-  execAsync([`${GLib.get_user_config_dir()}/hypr/scripts/clipboard-history.sh`, action]).catch(() => {})
+  activarHistorialPortapapeles(on)
 }
 export function setLimpiezaPortapapelesAlIniciar(activa: boolean) {
   _setLimpiezaPortapapelesAlIniciar(activa)
@@ -1200,7 +1164,7 @@ export function setEscanerAppsInicio(on: boolean) {
 export function setAbsorberSuperSinAtajo(on: boolean) {
   _setAbsorberSuperSinAtajo(on)
   save()   // síncrono: preferences.json ya está en disco cuando el reload lo relea
-  execAsync(["hyprctl", "reload"]).catch(() => {})
+  void recargarHyprland().catch(() => {})
 }
 // Se aplica EN VIVO, sin `hyprctl reload`: ventanas.lua conmuta las variantes de las
 // reglas de opacidad con `set_enabled`. El fichero se guarda antes (síncrono) porque
@@ -1211,10 +1175,7 @@ export function setOpacidadVentanasInactivas(modo: ModoOpacidadInactivas) {
   if (opacidadVentanasInactivas.get() === siguiente) return
   _setOpacidadVentanasInactivas(siguiente)
   save()
-  execAsync([
-    "hyprctl", "eval",
-    `GiGiShell and GiGiShell.opacidad_inactivas and GiGiShell.opacidad_inactivas("${siguiente}")`,
-  ]).catch(e => console.error("[opacidad-inactivas] hyprctl eval falló:", e))
+  aplicarOpacidadInactiva(siguiente)
 }
 // Mismo trato que setAbsorberSuperSinAtajo, y por el mismo motivo: quien lee
 // esta preferencia es el config de Hyprland, que la cachea en `util.prefs()`
@@ -1234,7 +1195,7 @@ export function setLimiteArenasMemoria(valor: number) {
 export function setSegundaVentanaAlLado(on: boolean) {
   _setSegundaVentanaAlLado(on)
   save()   // síncrono: preferences.json ya está en disco cuando el reload lo relea
-  execAsync(["hyprctl", "reload"]).catch(() => {})
+  void recargarHyprland().catch(() => {})
 }
 export function setOrionEnabled(on: boolean) {
   _setOrionEnabled(on)
@@ -1295,12 +1256,7 @@ export function removeOrionRutaEjecutables(ruta: string) {
 export function setUpdatesMonitorEnabled(on: boolean) {
   _setUpdatesMonitorEnabled(on)
   save()
-  if (on) {
-    execAsync([`${GLib.get_user_config_dir()}/hypr/scripts/updates-monitor.sh`]).catch(() => {})
-  } else {
-    execAsync(["pkill", "-f", "updates-monitor.sh"]).catch(() => {})
-    try { Gio.File.new_for_path(`${GLib.get_user_config_dir()}/gigishell/updates.json`).delete(null) } catch (_) {}
-  }
+  activarMonitorActualizaciones(on)
 }
 export function setUpdatesPeriodicEnabled(on: boolean) {
   _setUpdatesPeriodicEnabled(on)
@@ -1312,26 +1268,17 @@ export function setUpdatesIntervalHours(h: number) {
   _setUpdatesIntervalHours(n)
   save()
 }
-// El script lee la lista una sola vez: se reinicia para que la vea ya (si el maestro
-// está apagado no hay nada que relanzar; la leerá al encenderlo).
-function reiniciarMonitorActualizaciones() {
-  if (!updatesMonitorEnabled.get()) return
-  const script = `${GLib.get_user_config_dir()}/hypr/scripts/updates-monitor.sh`
-  // pkill aparte: dentro de un `bash -c` cuya línea nombra el script se mataría a sí mismo.
-  execAsync(["pkill", "-f", "updates-monitor.sh"]).catch(() => {})
-    .finally(() => execAsync([script]).catch(() => {}))
-}
 export function addUpdatesWatch(nombre: string) {
   const n = nombre.trim()
   if (!n || updatesWatchList.get().includes(n)) return
   _setUpdatesWatchList([...updatesWatchList.get(), n])
   save()
-  reiniciarMonitorActualizaciones()
+  if (updatesMonitorEnabled.get()) reiniciarMonitorActualizaciones()
 }
 export function removeUpdatesWatch(nombre: string) {
   _setUpdatesWatchList(updatesWatchList.get().filter((n) => n !== nombre))
   save()
-  reiniciarMonitorActualizaciones()
+  if (updatesMonitorEnabled.get()) reiniciarMonitorActualizaciones()
 }
 export function setTimeFormat(fmt: TimeFormat) {
   _setTimeFormat(fmt)
@@ -1352,13 +1299,7 @@ export function setModoDaltonismo(modo: ModoDaltonismo) {
   if (modoDaltonismo.get() === siguiente) return
   _setModoDaltonismo(siguiente)
   save()
-  // GiGiShell.daltonismo la define gigishell/daltonismo.lua en la config de Hyprland y
-  // es visible desde eval (comparte el estado Lua del config). El propio config
-  // la re-ejecuta en cada recarga para restaurar el modo guardado; pasárselo aquí
-  // evita releer el JSON en el camino interactivo. Mismos nombres de modo.
-  execAsync(["hyprctl", "eval", `GiGiShell.daltonismo("${siguiente}")`]).catch((error) => {
-    console.error("[accesibilidad] No se pudo aplicar la corrección de color:", error)
-  })
+  aplicarDaltonismo(siguiente)
 }
 // Sin setter maestro y sin recarga de Hyprland: el bind es fijo (siempre llama al
 // mismo script) y el script relee la preferencia en cada pulsación. Basta con

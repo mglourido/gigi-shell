@@ -16,7 +16,7 @@ gate: [`../../deteccion-juegos.md`](../../deteccion-juegos.md).
   de pacman), SMART (`smartctl` despierta cada disco) y unidades (4 forks de `systemctl` cada 120 s). El
   escáner de Descargas tiene su pausa propia (`dlPauseWhileGaming`), que es la más cara (`clamscan`
   recarga ~200 MB de firmas) y por eso viene **activada**; los defaults son por clave en
-  `ags/modulos/ajustes/seguridad/preferencias.ts` (`dlPauseInPowerSave` activada, `dlPauseOnBattery` en
+  `ags/servicios/seguridad/preferencias.ts` (`dlPauseInPowerSave` activada, `dlPauseOnBattery` en
   `false`). `dlPauseInPowerSave` solo pausa con batería y por debajo del umbral, no mira el ahorro forzado.
 - **No se congela**, y no es un olvido: los seguidores de eventos (kernel, sistema, archivos) leen con
   `-n 0` y no recuperan el pasado, así que congelarlos abriría una ventana ciega (un OOM, un `sudo`

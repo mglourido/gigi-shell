@@ -58,7 +58,7 @@ OBJETOS = {
                          "get_executable", "get_categories", "get_filename", "should_show"],
                     "data/appsInfo.ts, search/handlers/apps.ts, AppsSection.tsx"),
     "Gio.AppInfoMonitor": (["changed"], [], "data/appsInfo.ts"),
-    "Gio.FileMonitor": (["changed"], ["cancel"], "data/keybinds.ts, components/sections/RiceSection.tsx"),
+    "Gio.FileMonitor": (["changed"], ["cancel"], "servicios/escritorios/keybinds.ts, components/sections/RiceSection.tsx"),
 }
 # Implementan la interfaz: los métodos viven en el prototipo de estas clases.
 CONCRETAS = {"Gio.AppInfo": "GioUnix.DesktopAppInfo", "Gdk.ContentProvider": "Gdk.ContentProvider"}

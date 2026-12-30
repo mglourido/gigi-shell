@@ -15,9 +15,6 @@ let m: any
 if (!sinAgs) {
   const comunes = await cargarComunes({
     "ags/servicios/energia/powerState": { ...prefs },
-    "ags/modulos/ajustes/energia/scopesApps": {
-      esAppProhibida: (n: string) => n === "terminal", nombresDeScopes: (s: string) => s.split("\n").filter(Boolean),
-    },
   })
   m = await cargarTsx("ags/modulos/ajustes/energia/AppsCongeladas.tsx", { dobles: comunes })
 }
@@ -25,7 +22,7 @@ if (!sinAgs) {
 const apps = t.suspensionFalsa.apps
 
 test("añadir, rechazar, no duplicar, elegir de las abiertas y quitar", { skip: sinAgs }, async () => {
-  sistema.responder = () => "editor\nterminal\n"
+  sistema.responder = () => "app-editor-17.scope loaded active running Editor\napp-dbus-20.scope loaded active running D-Bus\n"
   ejecutados.length = 0
   const v = m.default()
   await turno()
@@ -34,8 +31,8 @@ test("añadir, rechazar, no duplicar, elegir de las abiertas y quitar", { skip: 
   const e = entrada(v, apps.placeholder)
   const anadir = (x: string) => { e.set_text(x); e.props.onActivate(); return anotado() }
   assert.deepEqual(anadir("  "), [])
-  assert.deepEqual(anadir("terminal"), [])
-  const rechazo = () => textos(v).includes(apps.prohibida.replace("{{nombre}}", "terminal"))
+  assert.deepEqual(anadir("dbus"), [])
+  const rechazo = () => textos(v).includes(apps.prohibida.replace("{{nombre}}", "dbus"))
   assert.equal(rechazo(), true)
   assert.deepEqual(anadir(" juego "), [["setSfAppsCongeladas", ["juego"]]])
   assert.equal(rechazo(), false)
@@ -45,7 +42,7 @@ test("añadir, rechazar, no duplicar, elegir de las abiertas y quitar", { skip: 
   const candidato = (nombre: string) => porClase(v, "sp-rule-row")
     .find((f) => textos(f, false).includes(nombre) && textos(f, false).includes("󰐕"))!
   const mas = (nombre: string) => porClase(candidato(nombre), "account-secondary-btn")[0]
-  assert.equal(valor(mas("terminal").props.sensitive), false)
+  assert.equal(valor(mas("dbus").props.sensitive), false)
   assert.equal(valor(mas("editor").props.sensitive), true)
   pulsar(mas("editor"))
   assert.deepEqual(anotado(), [["setSfAppsCongeladas", ["juego", "editor"]]])

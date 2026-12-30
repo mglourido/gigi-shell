@@ -114,9 +114,9 @@ class Discos(unittest.TestCase):
     def test_lsblk_en_pares(self):
         exigir("lsblk")
         casos = [
-            (["-dnb", "-P"], "NAME,MODEL,SIZE,TRAN,ROTA,REV,RM", ("ags/modulos/ajustes/sistema/informacion.ts",)),
+            (["-dnb", "-P"], "NAME,MODEL,SIZE,TRAN,ROTA,REV,RM", ("ags/servicios/sistema/informacionLinux.ts",)),
             (["-P", "-bno"], "NAME,SIZE,FSTYPE,TYPE", ("hypr/scripts/usb-open.sh",)),
-            (["-snP", "-o"], "NAME,TYPE", ("ags/modulos/ajustes/sistema/informacion.ts",)),
+            (["-snP", "-o"], "NAME,TYPE", ("ags/servicios/sistema/informacionLinux.ts",)),
         ]
         for opciones, columnas, ficheros in casos:
             orden = ["lsblk", *opciones]
@@ -130,7 +130,7 @@ class Discos(unittest.TestCase):
     def test_findmnt_de_la_raiz(self):
         exigir("findmnt")
         ficheros = ("system/hibernacion/gigishell-hibernacion-setup.sh",
-                    "ags/modulos/ajustes/sistema/informacion.ts")
+                    "ags/servicios/sistema/informacionLinux.ts")
         for campo in ("SOURCE", "FSTYPE"):
             self.assertTrue(salida("findmnt", "-no", campo, "/", rompera=ficheros).strip(), rompe(*ficheros))
 
@@ -206,7 +206,7 @@ class Paquetes(unittest.TestCase):
         if not marcas:
             self.skipTest("sin actualizaciones recientes en el registro")
         self.assertRegex(marcas[-1], r"^\[\d{4}-\d\d-\d\dT\d\d:\d\d",
-                         rompe("ags/modulos/ajustes/sistema/informacion.ts"))
+                         rompe("ags/servicios/sistema/informacionLinux.ts"))
 
 
 class OpcionesDeHardware(unittest.TestCase):

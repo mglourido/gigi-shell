@@ -57,7 +57,7 @@ class Proc(unittest.TestCase):
 class FichaDelEquipo(unittest.TestCase):
     """Ajustes > Sistema > Información: si un nombre cambia, la fila queda vacía sin error."""
 
-    FICHERO = "ags/modulos/ajustes/sistema/informacion.ts"
+    FICHERO = "ags/servicios/sistema/informacionLinux.ts"
 
     def test_cpuinfo(self):
         texto = leer_sistema("/proc/cpuinfo") or ""
