@@ -4,6 +4,11 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
 
 - `audio/Volumen.tsx` sigue la salida viva mediante [`predeterminadoAudio.ts`](../../../servicios/multimedia/predeterminadoAudio.ts). Si Astal conserva la referencia a un nodo retirado, las señales de la lista permiten reengancharse a la salida vigente.
 
+- `conectividad/Red.tsx` pinta el estado que lee de [`servicios/red/conectividad.ts`](../../../servicios/red/conectividad.ts).
+  NetworkManager puede tardar varios minutos en detectar que se inició sesión en un portal cautivo.
+  Se comprueba cada 10 s en `PORTAL` o `LIMITED` con un único sondeo compartido durante la sesión.
+  Las suscripciones de cada barra se retiran al desmontar su monitor.
+
 - `modulos/barra/indicadores/energia/Bateria.tsx` — el icono de batería. Tres cosas que no se
   deducen del código:
   - **Los dos `createState` de clases llevan `equals` por contenido** (`mismasClases` y

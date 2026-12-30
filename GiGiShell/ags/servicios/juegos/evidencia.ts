@@ -1,6 +1,5 @@
-import GLib from "gi://GLib"
 import { obtenerEntradaEscritorio } from "../aplicaciones/entradasEscritorio"
-import { extraerInicioProceso } from "../aplicaciones/procesos"
+import { leerComandoProceso, leerEjecutableProceso, leerInicioProceso } from "../aplicaciones/procfs"
 import { esJuego, type ClienteJuegoLike, type EvidenciaJuego } from "./deteccion"
 
 export interface ClienteConProceso extends ClienteJuegoLike {
@@ -15,19 +14,6 @@ interface InfoProceso {
 
 const cacheProcesos = new Map<number, InfoProceso>()
 const TOPE_CACHE_PROCESOS = 128
-
-function leerTexto(ruta: string): string | null {
-  try {
-    const [ok, contenido] = GLib.file_get_contents(ruta)
-    return ok ? new TextDecoder().decode(contenido) : null
-  } catch (_) {
-    return null
-  }
-}
-
-function leerInicioProceso(pid: number): string | null {
-  return extraerInicioProceso(leerTexto(`/proc/${pid}/stat`))
-}
 
 function obtenerInfoProceso(pid: number | null | undefined): InfoProceso | null {
   if (!pid || pid <= 0) return null
@@ -47,12 +33,8 @@ function obtenerInfoProceso(pid: number | null | undefined): InfoProceso | null 
     return cacheado
   }
 
-  let ejecutable: string | null = null
-  try {
-    ejecutable = GLib.file_read_link(`/proc/${pid}/exe`).toLowerCase()
-  } catch (_) {}
-
-  const bruto = leerTexto(`/proc/${pid}/cmdline`)
+  const ejecutable = leerEjecutableProceso(pid)?.toLowerCase() ?? null
+  const bruto = leerComandoProceso(pid)
   const comando = bruto ? bruto.replace(/\0/g, " ").trim().toLowerCase() : null
   const info = { inicio, ejecutable, comando }
 

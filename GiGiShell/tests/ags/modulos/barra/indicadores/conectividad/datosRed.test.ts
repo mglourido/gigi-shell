@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { barrasActivas, determinarTipoRed } from "../../../../../../ags/modulos/barra/indicadores/conectividad/datosRed.ts"
+import { barrasActivas } from "../../../../../../ags/modulos/barra/indicadores/conectividad/datosRed.ts"
+import { determinarTipoRed } from "../../../../../../ags/servicios/red/tipoConexion.ts"
 
 test("la red primaria manda si está activa; si no, lo que haya", () => {
   assert.equal(determinarTipoRed("wifi", true, true), "wifi")
