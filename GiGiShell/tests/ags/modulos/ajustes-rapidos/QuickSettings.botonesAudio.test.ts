@@ -6,7 +6,7 @@ import { arbol, createState, porClase, pulsar, textos, tiene, valor } from "../.
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { turno } from "../../servicios/energia/_falsos.ts"
 import { anotado, desmontar, espia } from "../_dobles.ts"
-import { ponerReloj } from "./_reloj.ts"
+import { ponerReloj } from "../../_reloj.ts"
 
 const aparato = (id: number, nodo: string, isDefault = false) => ({
   id, isDefault, volume: 0.4, mute: false, description: `Aparato ${id}`, name: "", route: null, routes: [],
@@ -24,10 +24,15 @@ let respuesta = true
 let menu: any
 if (!sinAgs) {
   ponerReloj()
+  const gtk4 = { Gdk: { BUTTON_PRIMARY: 1, BUTTON_SECONDARY: 3 } }
+  const cabecera = await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx", {
+    dobles: { "ags/gtk4": gtk4 },
+  })
   const m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
     exportar: ["QsAudioMenuBase"],
     dobles: {
-      "ags/gtk4": { Gdk: { BUTTON_PRIMARY: 1, BUTTON_SECONDARY: 3 } },
+      "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": cabecera,
+      "ags/gtk4": gtk4,
       "ags/estado/shell": await cargarTsx("ags/estado/shell.tsx"),
       "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
       "gi://AstalBluetooth": { default: { get_default: () => null } },

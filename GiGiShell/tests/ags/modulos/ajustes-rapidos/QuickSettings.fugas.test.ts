@@ -58,7 +58,7 @@ if (!sinAgs) {
       "ags/servicios/spotify/vinculacion": { spotifyVinculado: estado(false) },
       "ags/servicios/pantalla/service": {
         monitors: estado([]), nightOn: apagado, saveDisplayConfig: () => {}, applyPatch: () => {},
-        acquirePoll: () => {}, releasePoll: () => {}, initDisplayService: () => {}, setManualTemp: () => {}, toggleNightNow: () => {},
+        acquirePoll: () => {}, releasePoll: () => {}, setManualTemp: () => {}, toggleNightNow: () => {},
       },
       "ags/servicios/pantalla/brightness": { applyBrightness: () => {}, brightnessSupported: true },
       "ags/utilidades/deslizador": { conectarCambioDeslizador: () => {} },

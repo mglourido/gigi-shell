@@ -2,7 +2,8 @@
 
 Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md)). Aquí: Wi-Fi, recorte de entrada y Bluetooth.
 
-- `modulos/ajustes-rapidos/QuickSettings.tsx` — panel grande de controles (Wi-Fi, Bluetooth, audio, pantalla). Aquí quedan Wi-Fi, el recorte de entrada y Bluetooth; **el audio** (switch-on-connect, endpoints, presets de volumen, mezcla de aplicaciones) vive en [`servicios/multimedia/CLAUDE.md`](../../servicios/multimedia/CLAUDE.md).
+- `QuickSettings.tsx` monta el panel y sus vistas. `QsCamaraMenu.tsx` contiene los controles que publica cada cámara. La cabecera de los submenús y la escala reactiva viven en `componentes/`.
+- `app.ts` inicia `servicios/sistema/estadoSistema.ts` una vez por sesión. Ese servicio gestiona `system_state.json` y sigue el altavoz predeterminado. `servicios/bluetooth/restauracion.ts` mantiene la intención de Bluetooth. `servicios/bluetooth/energiaAdaptador.ts` encapsula `bluetoothctl`, `rfkill` y el acceso a `PowerState` en BlueZ. El cambio automático de audio vive en [`servicios/multimedia/cambioSalida.ts`](../../servicios/multimedia/cambioSalida.ts).
 
   **El formulario de contraseña Wi-Fi va FIJO fuera del `<For>`, no dentro de la fila.** `QsWifiMenu` lo monta entre la cabecera y la `ScrolledWindow`, gobernado por `passwordTarget` (el SSID, o `null`) vía un `<With>` **metido en su propia `<box>`**. Esa caja es obligatoria: **un `<With>` cuyo valor cambia después de construirse añade su hijo con `append`, es decir, AL FINAL de su contenedor**, no en el hueco donde está escrito (solo el valor inicial sale en orden, porque se vuelca al construir el padre). Colgado a pelo de `qs-wifi-menu`, el formulario aparecía **debajo de la lista**. Envuelto, es el único hijo de su caja y el final es su sitio (medido en una ventana de prueba: cabecera y=0, formulario y=18, lista y=108). Metido dentro del `<For>`, cada refresco de APs lo rompía por dos vías, las dos sin error: (1) `For` hace `fragment.remove(child)` + `append(child)` de **todos** los hijos en cada re-evaluación del `each` para poder reordenar, así que el `Gtk.Entry` se reparentaba y perdía foco/cursor; (2) un `notify::access-points` —que NM emite **solo** al fluctuar la señal, cada pocos segundos, sin que nadie reescanee— cambia las referencias de los AP GObjects afectados y reconstruye esa fila entera, rehaciendo el `Entry`: al re-pedir el foco por código GTK **selecciona todo el texto** (`gtk-entry-select-on-focus`), y el reordenado de la lista lo desplazaba de sitio. Fijo y construido una sola vez (solo se rehace si cambia `passwordTarget`, nunca al teclear: `passwordStr` no entra en el `each`), el campo queda quieto. El `$` del `Entry` hace `grab_focus()` + `set_position(-1)` en un idle para deshacer esa selección total inicial. Y el `Gtk.EventControllerKey` que redirige teclas al buscador **se inhibe mientras `passwordTarget` no sea `null`** (si no, escribir la contraseña filtraba la lista y el foco saltaba al buscador). El `qsView.subscribe` **limpia `passwordTarget`/`passwordStr`/`passwordError` al salir de la vista**: `QsWifiMenu` no se desmonta (solo se oculta con `visible`), así que sin eso un intento de contraseña a medias seguía en pantalla al volver a entrar (y al cerrar el panel, que resetea `qsView` a `main`).
 
@@ -31,7 +32,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
      en la que el adaptador ya existe y sigue apagado, indistinguible de "el usuario lo dejó
      apagado". `resolverRestauracionBluetooth` (`bluetooth/estadoInicio.ts`) daba la restauración
      por terminada ahí mismo, solo porque el estado coincidía con el objetivo; el power-on de BlueZ
-     llegaba justo después, nadie lo corregía, y `guardarEstadoSistema` lo **adoptaba como decisión
+     llegaba justo después, nadie lo corregía, y el guardado lo **adoptaba como decisión
      del usuario** reescribiendo `bluetooth: true` en `system_state.json`. Resultado medido con un
      A/B: con la lógica vieja, arrancar con el BT apagado y guardado como apagado terminaba con
      `Powered: yes` **y el `false` del disco pisado a `true`** — o sea que el apagado no sobrevivía
@@ -42,7 +43,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
      BlueZ llegue a verlo (mismo razonamiento que el gate de audio de `servicios/multimedia/CLAUDE.md`). Mientras no está
      asentado no se actúa, pero la restauración **sigue viva** y corrige el encendido automático.
      **Una acción explícita del usuario cierra la restauración en el acto**
-     (`finalizarRestauracionBluetooth()` desde `toggleBluetoothPower`): sin eso, encender el BT
+     (`finalizarRestauracionBluetooth()` desde `fijarEnergiaBluetooth`): sin eso, encender el BT
      dentro de esos 5 s haría que la restauración se lo volviera a apagar en la cara. Un encendido
      externo *pasada* la ventana sí se adopta y se guarda, como siempre.
   2. **Pero la ventana era de UN SOLO USO, y un dongle USB no es un adaptador estable.** El punto 1
@@ -52,13 +53,13 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
      exit`), BlueZ lo registra **como si acabara de aparecer** y su `AutoEnable` lo enciende otra
      vez — solo que con `restauracionBluetoothCompletada` ya en `true`, así que
      `registrarEstadoBluetoothConfirmado` lo adoptaba como decisión del usuario y
-     `guardarEstadoSistemaAhora` reescribía `bluetooth: true`. En la sesión siguiente ya no quedaba
+     el guardado inmediato reescribía `bluetooth: true`. En la sesión siguiente ya no quedaba
      nada que restaurar: **el apagado no sobrevivía a una suspensión**, que es lo que se veía como
      "casi siempre lo apago y vuelve encendido". Hoy **la ventana se REABRE** con
-     `reabrirVentanaRestauracion` (puro, con test) en las dos rutas que hacen falta y que no se
+     `reabrirVentanaRestauracion` (puro, con test) en las tres rutas que hacen falta y que no se
      cubren entre sí: (a) cuando el adaptador pasa de **ausente a presente** — se sigue con
      `habiaAdaptadorBluetooth`, y por eso `adapter-removed` también está conectado a
-     `sincronizarEstadoBluetooth`: es lo único que baja esa bandera si el adaptador desaparece **ya
+     el vigilante del adaptador: es lo único que baja esa bandera si el adaptador desaparece **ya
      apagado**, porque entonces `is-powered` no cambia y no se emite; y (b) al recibir
      `PrepareForSleep(false)` de logind, porque si el kernel recupera el dongle con `reset_resume`
      el objeto de BlueZ **nunca desaparece** y no hay alta que observar, pero el controlador sí ha

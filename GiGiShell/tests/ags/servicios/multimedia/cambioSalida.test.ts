@@ -1,11 +1,11 @@
-// «Al conectar un aparato de audio pasa a ser el predeterminado», que vive en Ajustes rápidos. Los dos
+// «Al conectar un aparato de audio pasa a ser el predeterminado». Los dos
 // fallos que dejaban el sonido en una pantalla sin altavoces: la ráfaga de enumeración del arranque y
 // el nodo HDMI que se recrea al reconfigurar monitores.
 import assert from "node:assert/strict"
 import test from "node:test"
-import { cargarTsx, sinAgs } from "../../_tsx.ts"
-import { ejecutados, sistema } from "../../servicios/energia/_falsos.ts"
-import { asentar, avanzar, ponerReloj } from "./_reloj.ts"
+import { GLib } from "../../_tsx.ts"
+import { ejecutados, execAsync, simular, sistema } from "../../servicios/energia/_falsos.ts"
+import { asentar, avanzar, ponerReloj } from "../../_reloj.ts"
 
 const senales = new Map<string, (audio: unknown, ep: unknown) => void>()
 const altavoces: object[] = []
@@ -20,17 +20,14 @@ const aparato = (id: number, nodo: string, extra: object = {}) => ({
   id, route: null, routes: [], get_pw_property: () => nodo, ...extra,
 })
 
-if (!sinAgs) {
-  ponerReloj()
-  await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    dobles: {
-      "ags/estado/shell": await cargarTsx("ags/estado/shell.tsx"),
-      "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
-      "gi://AstalBluetooth": { default: { get_default: () => null } },
-      "gi://AstalNetwork": { default: { get_default: () => null } },
-    },
-  })
-}
+ponerReloj()
+simular({
+  "ags/process": { execAsync },
+  "gi://GLib": { default: GLib },
+  "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
+})
+const { iniciarCambioSalidaAudio } = await import("../../../../ags/servicios/multimedia/cambioSalida.ts")
+iniciarCambioSalidaAudio()
 
 const fijados = () => ejecutados.filter((a) => a[0] === "wpctl" && a[1] === "set-default").map((a) => a[2])
 async function llega(senal: "speaker-added" | "microphone-added", ...eps: object[]) {
@@ -39,7 +36,7 @@ async function llega(senal: "speaker-added" | "microphone-added", ...eps: object
   await avanzar(250)
 }
 
-test("lo que ya existía al arrancar no cambia la salida, ni aunque tarde en enumerarse", { skip: sinAgs }, async () => {
+test("lo que ya existía al arrancar no cambia la salida, ni aunque tarde en enumerarse", async () => {
   await llega("speaker-added", aparato(1, "alsa_output.usb-inventado"))
   assert.deepEqual(fijados(), [])
   // La ráfaga rearma la espera: sin endpoints listados se sigue esperando.
@@ -50,12 +47,12 @@ test("lo que ya existía al arrancar no cambia la salida, ni aunque tarde en enu
   await avanzar(2000)
 })
 
-test("enchufar unos cascos los deja por defecto", { skip: sinAgs }, async () => {
+test("enchufar unos cascos los deja por defecto", async () => {
   await llega("speaker-added", aparato(10, "alsa_output.usb-cascos"))
   assert.deepEqual(fijados(), ["10"])
 })
 
-test("una salida de pantalla nunca es destino, aunque el nombre haya que preguntárselo a wpctl", { skip: sinAgs }, async () => {
+test("una salida de pantalla nunca es destino, aunque el nombre haya que preguntárselo a wpctl", async () => {
   for (const nodo of ["alsa_output.pci.hdmi-stereo", "alsa_output.pci.iec958-stereo"]) {
     await llega("speaker-added", aparato(11, nodo))
     assert.deepEqual(fijados(), [], nodo)
@@ -66,12 +63,12 @@ test("una salida de pantalla nunca es destino, aunque el nombre haya que pregunt
   sistema.responder = () => ""
 })
 
-test("una ráfaga deja un solo `set-default`: el del último pedido", { skip: sinAgs }, async () => {
+test("una ráfaga deja un solo `set-default`: el del último pedido", async () => {
   await llega("speaker-added", aparato(20, "alsa_output.usb-a"), aparato(21, "alsa_output.usb-b"))
   assert.deepEqual(fijados(), ["21"])
 })
 
-test("un puerto sin nada enchufado no roba la entrada", { skip: sinAgs }, async () => {
+test("un puerto sin nada enchufado no roba la entrada", async () => {
   await llega("microphone-added", aparato(30, "alsa_input.pci.analog", { route: { available: DISPONIBLE_NO } }))
   assert.deepEqual(fijados(), [])
   await llega("microphone-added", aparato(31, "alsa_input.pci.analog", { routes: [{ available: DISPONIBLE_NO }] }))

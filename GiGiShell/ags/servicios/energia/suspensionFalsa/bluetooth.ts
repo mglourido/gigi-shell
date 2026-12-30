@@ -13,7 +13,7 @@
 // operación neutra que nadie note.
 //
 // ── EL APAGADO SE ESCRIBE EN system_state.json, Y HAY QUE SABERLO ─────────────────────
-// La restauración de arranque de `QuickSettings.tsx` **adopta como intención del usuario**
+// La restauración de arranque de `servicios/bluetooth/restauracion.ts` **adopta como intención del usuario**
 // cualquier cambio de encendido que llegue con su ventana ya cerrada, y lo persiste en
 // `~/.config/gigishell/system_state.json`. O sea que nuestro apagado se guarda como si lo
 // hubiera pedido el usuario, y nuestro encendido lo vuelve a guardar al salir: en un ciclo
@@ -34,7 +34,7 @@ import type { EfectorSuspensionFalsa } from "./efectores"
 import { sfApagarBluetooth } from "../powerState"
 
 /** Reintentos del encendido y espera entre ellos. Los números salen de `setBluetoothPower`
- *  en `QuickSettings.tsx`, que ya midió este dongle: al desbloquear, el kernel arranca por su
+ *  en `servicios/bluetooth/energiaAdaptador.ts`: al desbloquear, el kernel arranca por su
  *  cuenta una transición `off-enabling` durante la cual BlueZ responde `Error.Busy`, y otros
  *  USB desaparecen unos segundos de BlueZ y vuelven ya encendidos. */
 const INTENTOS = 16

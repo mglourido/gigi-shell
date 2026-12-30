@@ -88,7 +88,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     ventana; (2) tocar la luz **a mano** durante la partida levanta la pausa hasta que el juego cierre
     (`pausaJuegoIgnorada`, por sesión, disparada desde `tocarLuzAMano`) — sin eso el interruptor de QS
     y el slider de temperatura no harían nada mientras juegas; y (3) `initDisplayService` **se suscribe a `clientesJuego` pero NO llama a
-    `iniciarRegistroJuegos()`**: corre al importar QuickSettings (t=0) y arrancar ahí el registro metería el
+    `iniciarRegistroJuegos()`**: corre al arrancar `app.ts` (t=0) y arrancar ahí el registro metería el
     parseo de los ~161 `.desktop` en el pintado inicial, que es justo lo que `app.ts` aparta a los 4 s. Con
     `escanerJuegos` apagado la lista está vacía para siempre y la pausa no se dispara nunca, así que su
     tarjeta se retira de Ajustes igual que la de congelar tareas. Se ve en la UI: `luzPausadaPorJuego` pinta

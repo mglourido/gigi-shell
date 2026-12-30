@@ -6,7 +6,7 @@ import { arbol, createState, porClase, pulsar, widget } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { turno } from "../../servicios/energia/_falsos.ts"
 import { anotado, desmontar, espia } from "../_dobles.ts"
-import { asentar, ponerReloj } from "./_reloj.ts"
+import { asentar, ponerReloj } from "../../_reloj.ts"
 
 const camaras = [
   { clave: "c1", nodo: "/dev/video8", nombre: "Frontal inventada" },
@@ -21,13 +21,10 @@ let menu: any
 if (!sinAgs) {
   ponerReloj()
   const shell = await cargarTsx("ags/estado/shell.tsx")
-  const m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsCamaraMenu"],
+  const m = await cargarTsx("ags/modulos/ajustes-rapidos/QsCamaraMenu.tsx", {
     dobles: {
+      "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),
       "ags/estado/shell": shell,
-      "gi://AstalWp": { default: { get_default: () => null } },
-      "gi://AstalBluetooth": { default: { get_default: () => null } },
-      "gi://AstalNetwork": { default: { get_default: () => null } },
       "ags/servicios/pantalla/controls": { DisplaySelect: (p: any) => widget("DisplaySelect", p) },
       "ags/componentes/InlineEditableValue": { InlineEditableValue: (p: any) => widget("Valor", p) },
       "ags/componentes/Interruptor": { default: (p: any) => widget("Interruptor", p) },
@@ -51,7 +48,7 @@ if (!sinAgs) {
       "ags/servicios/camara/vistaPrevia": { abrirVistaPrevia: (c: any) => espia("vista")(c.clave), cerrarVistaPrevia: () => {} },
     },
   })
-  menu = m.QsCamaraMenu({ onBack: espia("volver") })
+  menu = m.default({ onBack: espia("volver") })
   shell.setQuickSettingsVisible(true)
   shell.setQsView("camara")
 }

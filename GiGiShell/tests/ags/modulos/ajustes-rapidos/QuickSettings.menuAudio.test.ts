@@ -9,7 +9,7 @@ import test from "node:test"
 import { arbol, createState, porClase, textos } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { ejecutados, sistema, turno } from "../../servicios/energia/_falsos.ts"
-import { ponerReloj } from "./_reloj.ts"
+import { ponerReloj } from "../../_reloj.ts"
 
 const aparato = (id: number, nodo: string, isDefault = false) => ({
   id, isDefault, volume: 0.5, mute: false, description: `Aparato ${id}`, name: "", route: null, routes: [],

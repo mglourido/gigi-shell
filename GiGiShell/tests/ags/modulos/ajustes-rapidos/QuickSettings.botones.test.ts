@@ -47,7 +47,7 @@ if (!sinAgs) {
     "ags/servicios/spotify/vinculacion": { spotifyVinculado: estado(false) },
     "ags/servicios/pantalla/service": {
       monitors: monitores, nightOn: luz, saveDisplayConfig: espia("guardar"), applyPatch: espia("parche"),
-      acquirePoll: espia("sondear"), releasePoll: espia("soltar"), initDisplayService: () => {},
+      acquirePoll: espia("sondear"), releasePoll: espia("soltar"),
       setManualTemp: espia("temperatura"), toggleNightNow: espia("luz"),
     },
     "ags/servicios/pantalla/brightness": { applyBrightness: espia("brillo"), brightnessSupported: true },
@@ -63,6 +63,7 @@ if (!sinAgs) {
     "gi://AstalWp": { default: { get_default: () => null } },
     "gi://Gio": { default: { bus_get_sync: () => ({ signal_subscribe: () => 0, call: () => {} }), BusType: {}, DBusSignalFlags: {}, DBusCallFlags: {} } },
   }
+  dobles["ags/modulos/ajustes-rapidos/componentes/QsMenuHeader"] = await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx")
   dobles["ags/componentes/Interruptor"] = await cargarTsx("ags/componentes/Interruptor.tsx", { dobles })
   m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
     exportar: ["QsHeader", "QsFooter", "QsDisplayMenu", "QsMedia", "QsTiles"],

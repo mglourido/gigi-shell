@@ -5,7 +5,7 @@ import test from "node:test"
 import { arbol, createState } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { turno } from "../../servicios/energia/_falsos.ts"
-import { asentar, ponerReloj } from "./_reloj.ts"
+import { asentar, ponerReloj } from "../../_reloj.ts"
 
 const camara = { clave: "c1", nodo: "/dev/video9", nombre: "Cámara inventada" }
 const [camaras, ponerCamaras] = createState([camara])
@@ -18,13 +18,9 @@ let menu: any, shell: any
 if (!sinAgs) {
   ponerReloj()
   shell = await cargarTsx("ags/estado/shell.tsx")
-  const m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsCamaraMenu"],
+  const m = await cargarTsx("ags/modulos/ajustes-rapidos/QsCamaraMenu.tsx", {
     dobles: {
       "ags/estado/shell": shell,
-      "gi://AstalWp": { default: { get_default: () => null } },
-      "gi://AstalBluetooth": { default: { get_default: () => null } },
-      "gi://AstalNetwork": { default: { get_default: () => null } },
       "ags/servicios/camara/dispositivos": { camaras, hayCamara: createState(true)[0] },
       "ags/servicios/camara/controles": {
         etiquetaControl: (n: string) => n,
@@ -49,7 +45,7 @@ if (!sinAgs) {
       },
     },
   })
-  menu = m.QsCamaraMenu({ onBack: () => { atras++ } })
+  menu = m.default({ onBack: () => { atras++ } })
 }
 
 const reposar = async () => { for (let i = 0; i < 5; i++) await turno(); await asentar() }

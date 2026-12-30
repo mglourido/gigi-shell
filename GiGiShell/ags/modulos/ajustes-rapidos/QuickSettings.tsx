@@ -1,7 +1,6 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
-import { createState, For, With, createComputed, onCleanup } from "ags"
-import { createBinding } from "ags"
+import { createState, createBinding, For, With, createComputed, onCleanup } from "ags"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import { bytesPorSegundo, formatearVelocidad, sumarBytesInterfaces } from "../../servicios/red/velocidadRed"
@@ -14,20 +13,17 @@ import ProfileAvatar from "../ajustes/ProfileAvatar"
 import Interruptor from "../../componentes/Interruptor"
 import TextoCentradoPorTinta from "../../componentes/TextoCentradoPorTinta"
 import {
-  barTopMargin, clasesFondoShell,
-  audioDispositivosOcultos, alternarDispositivoAudioOculto,
-  formatClock, timeFormat, relojQsSegundos,
+  barTopMargin,
+  clasesFondoShell,
+  audioDispositivosOcultos,
+  alternarDispositivoAudioOculto,
+  formatClock,
+  timeFormat,
+  relojQsSegundos,
 } from "../ajustes/preferences"
 import { msHastaSiguienteTickAscendente } from "../calendario/reloj/tiempos.ts"
-import {
-  porcentajeMic,
-  crudoDesdePorcentajeMic,
-} from "../../servicios/multimedia/volumenMicrofono"
-import {
-  VOLUMEN_MAX,
-  PASO_VOLUMEN,
-  ajustarVolumen,
-} from "../../servicios/multimedia/volumenAmplificado"
+import { porcentajeMic, crudoDesdePorcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
+import { VOLUMEN_MAX, ajustarVolumen } from "../../servicios/multimedia/volumenAmplificado"
 import { fijarVolumenEndpoint } from "../../servicios/multimedia/escrituraVolumen"
 import {
   audioPresets,
@@ -42,26 +38,20 @@ import { claveDispositivo } from "../../servicios/multimedia/presetsDispositivos
 import { fijarPuntoDulce, puntosDulces } from "../../servicios/multimedia/puntosDulces"
 import { pedirConfirmacion } from "../confirmacion/Confirmacion"
 import { presentacionApp } from "../../servicios/multimedia/presentacionApps"
-import {
-  esSalidaDigital,
-  esEndpointMuerto,
-  etiquetaEndpoint,
-  claveEndpoint,
-  repartirEndpoints,
-  type InfoEndpoint,
-} from "../../servicios/multimedia/endpointsAudio"
+import { etiquetaEndpoint, claveEndpoint, repartirEndpoints } from "../../servicios/multimedia/endpointsAudio"
 import AstalWp from "gi://AstalWp"
 import AstalNetwork from "gi://AstalNetwork"
 import AstalBluetooth from "gi://AstalBluetooth"
 import AstalNotifd from "gi://AstalNotifd"
 import AstalHyprland from "gi://AstalHyprland"
 import { ticReloj } from "../../servicios/sistema/reloj"
-import { alReanudar } from "../../servicios/sistema/reanudacion.ts"
 import Gio from "gi://Gio"
 import Pango from "gi://Pango"
 import GdkPixbuf from "gi://GdkPixbuf"
 import {
-  ACENTO_MEDIA_PREDETERMINADO, tonosDeAcento, semillaDeCaratula,
+  ACENTO_MEDIA_PREDETERMINADO,
+  tonosDeAcento,
+  semillaDeCaratula,
 } from "../../servicios/multimedia/colorCaratula"
 import cairo from "gi://cairo"
 import {
@@ -74,8 +64,7 @@ import {
   infoSsid,
   setInfoSsid,
   openSettingsPanel,
-
-  brightness
+  brightness,
 } from "../../estado/shell"
 import { obtenerMovimientoQuickSettings } from "../../estado/movimientoQuickSettings"
 import { applyBrightness, brightnessSupported } from "../../servicios/pantalla/brightness"
@@ -95,28 +84,25 @@ import {
   SCALE_PRESETS,
 } from "../../servicios/pantalla/modes"
 import {
-  monitors, saveDisplayConfig,
-  applyPatch, acquirePoll, releasePoll,
-  initDisplayService, setManualTemp, nightOn, toggleNightNow,
+  monitors,
+  saveDisplayConfig,
+  applyPatch,
+  acquirePoll,
+  releasePoll,
+  setManualTemp,
+  nightOn,
+  toggleNightNow,
 } from "../../servicios/pantalla/service"
 import { DisplaySelect } from "../../servicios/pantalla/controls"
 import { InlineEditableValue } from "../../componentes/InlineEditableValue"
-import { conectarCambioDeslizador } from "../../utilidades/deslizador"
 import { obtenerGlifoAplicacion as getIcon } from "../../servicios/aplicaciones/glifos"
 import { obtenerEntradaEscritorio } from "../../servicios/aplicaciones/entradasEscritorio"
-import {
-  reabrirVentanaRestauracion,
-  resolverRestauracionBluetooth,
-  valorBluetoothParaGuardar,
-} from "../../servicios/bluetooth/estadoInicio"
 import { getBluetoothTileInfo } from "../../servicios/bluetooth/tileState"
-import { apagadoConfirmado } from "../../servicios/bluetooth/estadoAdaptador"
 import {
   escaneandoBt,
   pedirDescubrimiento,
   rearmarDescubrimiento,
   reiniciarDescubrimiento,
-  rutaAdaptador,
   soltarDescubrimiento,
   volcandoCacheBt,
 } from "../../servicios/bluetooth/descubrimiento"
@@ -127,35 +113,16 @@ import {
   reproductoresMultimedia,
   revisionMultimedia,
 } from "../../servicios/multimedia/mpris"
-// Cámara. La capa de servicio (udev, v4l2-ctl, persistencia, vista previa) ya
-// existe entera en `servicios/camara/`; aquí solo se consume.
-import { camaras, hayCamara, type Camara } from "../../servicios/camara/dispositivos"
+import { camaras, hayCamara } from "../../servicios/camara/dispositivos"
+import { estadoCamara } from "../../servicios/camara/persistencia"
+import { usoCamara } from "../../servicios/camara/uso"
 import {
-  etiquetaControl,
-  fijarControl,
-  leerControles,
-  restablecerControles,
-  type Control,
-} from "../../servicios/camara/controles"
-import {
-  estadoCamara,
-  fijarPreferida,
-  olvidarCamara,
-  recordarControl,
-} from "../../servicios/camara/persistencia"
-import { camaraEnUso, descripcionUso, usoCamara } from "../../servicios/camara/uso"
-import {
-  alternarBloqueo, bloqueoDisponible, bloqueoOcupado, camaraBloqueada,
+  alternarBloqueo,
+  bloqueoDisponible,
+  bloqueoOcupado,
+  camaraBloqueada,
 } from "../../servicios/camara/bloqueo"
-import { abrirVistaPrevia, cerrarVistaPrevia } from "../../servicios/camara/vistaPrevia"
-import {
-  componerFilas,
-  geometriaControl,
-  mismasFilas,
-  resolverCamaraVisible,
-  resumenTileCamara,
-  type FilaControlCamara,
-} from "./camaraQsDatos"
+import { resumenTileCamara } from "./camaraQsDatos"
 import { crearCicloVida } from "../../utilidades/cicloVida"
 import { observarEstadoWifi, refrescarEstadoWifi } from "../../servicios/red/estadoWifi"
 import QsTile from "./componentes/QsTile"
@@ -170,6 +137,11 @@ import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
 import FilaEthernetQs from "./componentes/FilaEthernetQs"
 import { observarEstadoEthernet, refrescarEstadoEthernet, type EstadoEthernet } from "../../servicios/red/estadoEthernet"
+import { fijarEnergiaBluetooth } from "../../servicios/bluetooth/restauracion"
+import { infoEndpoint, nodeNameOf, setDefaultEndpoint } from "../../servicios/multimedia/cambioSalida"
+import QsCamaraMenu from "./QsCamaraMenu"
+import QsMenuHeader from "./componentes/QsMenuHeader"
+import { clamp, makeScale } from "./componentes/escala"
 
 function focusSearchAndType(entry: Gtk.Entry, char: string) {
   entry.text = entry.text + char
@@ -208,177 +180,6 @@ function handleSearchSectionKey(controller: Gtk.EventControllerKey, entry: Gtk.E
   return true
 }
 
-// ── Auto-Switch Audio (Switch-on-Connect) ───────────────────────────────────
-// Al conectar un dispositivo de audio pasa a ser la salida/entrada por defecto.
-// `speaker-added` NO significa "alguien acaba de enchufar algo", y creerlo costó
-// dos bugs distintos — los dos dejaban el sonido en el HDMI de la GPU, que aquí no
-// tiene NADA conectado (es una salida interna), y el default así fijado se persiste
-// (`default.configured.audio.sink`), así que el estropicio sobrevivía al reinicio:
-//
-// 1. AstalWp lo emite también por cada endpoint que YA existía al arrancar el shell
-//    (medido: HDMI y analógico, ~8 ms entre medias). Esa ráfaga de enumeración hacía
-//    que se pusiera por defecto CADA sink, en execAsync concurrentes donde ganaba el
-//    último en *terminar* — moneda al aire en cada arranque. → gate de asentamiento.
-//
-// 2. Y lo emite otra vez cada vez que un nodo se RECREA. El HDMI/DP no es un
-//    dispositivo que se enchufe: su nodo se destruye y se recrea al reconfigurar los
-//    monitores (`hyprctl reload`, DPMS, apagar la pantalla), y esa recreación llega
-//    aquí indistinguible de unos cascos recién puestos. → nunca es destino.
-//
-// El gate de (1) no cubre (2) —la recreación llega mucho después de arrancar— ni al
-// revés, así que hacen falta los dos.
-const AUDIO_SETTLE_MS = 1500
-
-// El nombre de nodo es la única señal fiable para reconocer una salida de pantalla:
-// `Endpoint.name` viene a null, y el `icon` es el mismo ("audio-card-analog-pci") en
-// el HDMI que en el analógico. Las claves de `wpctl inspect` no se traducen; la
-// `description` sí, así que buscar "(HDMI)" ahí dependería del locale.
-//
-// El endpoint YA lo lleva en `node.name` (`get_pw_property`), así que el `wpctl
-// inspect` queda solo de red: en el instante de `speaker-added` las propiedades
-// del proxy pueden no estar pobladas todavía, y ahí sí hace falta preguntar fuera.
-const nodeNameOf = async (ep: AstalWp.Endpoint): Promise<string> => {
-  const propio = nodeNameSync(ep)
-  if (propio) return propio
-  const out = await execAsync(["wpctl", "inspect", String(ep.id)]).catch(() => "")
-  return /node\.name\s*=\s*"([^"]+)"/.exec(out)?.[1] ?? ""
-}
-const nodeNameSync = (ep: AstalWp.Endpoint): string => {
-  try { return ep.get_pw_property("node.name") ?? "" } catch { return "" }
-}
-const isDisplayOutput = esSalidaDigital
-
-/** Traduce un `AstalWp.Endpoint` a los cuatro datos que necesita el filtro puro
- * de `servicios/multimedia/endpointsAudio.ts`. Todo va entre try: `route` es un
- * boxed que puede venir a null mientras WirePlumber aún enumera. */
-function infoEndpoint(ep: AstalWp.Endpoint): InfoEndpoint {
-  let disponibilidadRuta: number | null = null
-  let disponibilidadRutas: number[] = []
-  try { disponibilidadRuta = ep.route ? ep.route.available : null } catch { }
-  try { disponibilidadRutas = (ep.routes ?? []).map((r) => r.available) } catch { }
-  return { id: ep.id, nodeName: nodeNameSync(ep), disponibilidadRuta, disponibilidadRutas }
-}
-
-/** Fija el endpoint por defecto de forma PERSISTENTE.
- *
- * ⚠️ Esto NO puede hacerse con `pw-metadata … default.audio.sink`, y era justo
- * lo que hacía: `default.audio.sink` es la clave que dice cuál es el default
- * AHORA, y su dueño es WirePlumber, que la **recalcula entera** en cada rescan
- * (alta o baja de un nodo, cambio de perfil, el nodo HDMI recreándose al
- * reconfigurar monitores…). El resultado era un cambio que se oía al instante y
- * se deshacía solo unos segundos después, sin ningún error por medio: el
- * síntoma reportado de "cambia de repente a la salida digital" y, peor, "al
- * tocar el volumen del analógico vuelve a saltar" — porque tocar el slider
- * dispara este mismo `activate`, que escribía la clave equivocada y provocaba el
- * rescan que lo revertía.
- *
- * La clave de PREFERENCIA es `default.configured.audio.sink|source`, y encima
- * WirePlumber guarda ahí una PILA de todo lo que se ha configurado alguna vez
- * (`~/.local/state/wireplumber/default-nodes`, con sufijos `.0`, `.1`…: ver
- * `/usr/share/wireplumber/scripts/default-nodes/state-default-nodes.lua`). En su
- * selección, estar en la pila suma +20001-posición, o sea que un dispositivo
- * configurado una vez gana a cualquier otro por prioridad de sesión. Como AGS
- * nunca escribía esa clave desde aquí, los cascos USB no llegaban a entrar en la
- * pila y el HDMI —que sí estaba, puesto por el switch-on-connect de arriba, que
- * siempre usó `wpctl`— ganaba cada rescan.
- *
- * `wpctl set-default` escribe exactamente esa clave, y de paso ahorra tener que
- * traducir el id a `node.name` con un `pactl | awk`. */
-const setDefaultEndpoint = (id: number) =>
-  execAsync(["wpctl", "set-default", String(id)])
-
-try {
-  const wp = AstalWp.get_default()
-  const audio = wp?.audio
-  if (audio) {
-    let settled = false
-    let settleTimer: number | null = null
-
-    const armSettle = () => {
-      if (settleTimer !== null) GLib.source_remove(settleTimer)
-      settleTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, AUDIO_SETTLE_MS, () => {
-        settleTimer = null
-        // Sin endpoints todavía, WirePlumber no ha enumerado nada: seguir esperando,
-        // o la ráfaga que está por llegar se tomaría por conexiones reales.
-        if (audio.get_speakers().length === 0) armSettle()
-        else settled = true
-        return GLib.SOURCE_REMOVE
-      })
-    }
-    armSettle()
-
-    // Un solo `set-default` por ráfaga: si entran dos endpoints casi a la vez, dos
-    // execAsync concurrentes pueden resolverse en cualquier orden. Esto los colapsa
-    // y deja ganar al último *pedido*, no al último en terminar.
-    const switchOnConnect = (skipDisplayOutputs: boolean) => {
-      let pending: AstalWp.Endpoint | null = null
-      let timer: number | null = null
-      return (ep: AstalWp.Endpoint) => {
-        pending = ep
-        if (timer !== null) GLib.source_remove(timer)
-        timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-          timer = null
-          const target = pending
-          pending = null
-          if (target === null) return GLib.SOURCE_REMOVE
-          void (async () => {
-            if (skipDisplayOutputs && isDisplayOutput(await nodeNameOf(target))) return
-            // Un endpoint que el hardware da por muerto tampoco es destino, y aquí
-            // el caso NO es teórico: la entrada analógica de la placa (sin nada en
-            // ningún jack) se recrea al cambiar el perfil de la tarjeta y llegaba
-            // como "micrófono recién conectado", robándole la entrada a los cascos.
-            if (esEndpointMuerto(infoEndpoint(target))) return
-            await execAsync(["wpctl", "set-default", String(target.id)])
-          })().catch(() => {})
-          return GLib.SOURCE_REMOVE
-        })
-      }
-    }
-    const switchSpeaker = switchOnConnect(true)
-    const switchMic = switchOnConnect(false)
-
-    audio.connect("speaker-added", (_, speaker) => {
-      if (!settled) { armSettle(); return }
-      switchSpeaker(speaker)
-    })
-    audio.connect("microphone-added", (_, mic) => {
-      if (!settled) { armSettle(); return }
-      switchMic(mic)
-    })
-  }
-} catch (e) {
-  console.error("Failed to init audio switch-on-connect", e)
-}
-
-// ── Presets de volumen por aplicación ─────────────────────────────────────────
-// El almacén y el vigilante que los aplica viven en
-// `servicios/multimedia/presetsApps.ts`: aquí solo queda la UI. Estaban en este fichero
-// y esa era la causa del fallo — la aplicación del preset colgaba del sondeo de abajo,
-// que solo corre con el submenú abierto, así que una app lanzada con Quick Settings
-// cerrado se quedaba con su propio volumen. Ver la cabecera de ese módulo.
-
-// ── Mezcla de aplicaciones: de dónde salen las filas ────────────────────────────
-//
-// **Antes esto era un sondeo `pactl` cada 2 s** (dos subprocesos por vuelta, ~6 ms) que
-// reconstruía la lista entera mientras el submenú estuviera abierto. Se ha ido casi todo:
-// AstalWp ya publica los streams nativamente —`audio.streams` son los `Stream/Output/Audio`
-// (los sink-inputs de Pulse) y `audio.recorders` los de entrada—, con lista reactiva y
-// `notify::volume` por stream. De paso se llevó por delante tres apaños que existían SOLO
-// para sostener el sondeo:
-//   - el `<For>` deliberadamente **sin `id`**, que reconstruía todas las filas cada 2 s
-//     porque era la reconstrucción lo que re-sembraba el volumen mostrado;
-//   - el **congelado de 2,5 s** tras tocar el deslizador, para que la siguiente vuelta del
-//     sondeo no pisara lo que el usuario estaba arrastrando;
-//   - la **firma** `streamsSignature`, que comparaba la lista consigo misma para no
-//     republicar objetos nuevos idénticos.
-// Hoy cada fila se engancha al volumen de SU stream, así que un cambio hecho desde fuera
-// (pavucontrol, `wpctl`, la propia app) se ve al instante en vez de hasta 2 s después.
-//
-// **Las apps abiertas que no suenan NO se listan.** Antes había filas «en silencio» (apps con
-// cliente de Pulse pero sin stream), que salían de `pactl -f json list clients` y pedían un
-// refcount, una petición al abrir y enganches a eventos de Hyprland y AstalWp para mantenerse al
-// día. Se quitó todo: la mezcla es solo la lista reactiva de AstalWp, sin subprocesos. Una app
-// aparece al empezar a sonar y desaparece al dejar de hacerlo.
 /** Una fila de la mezcla: un stream vivo. */
 type FilaApp = { clave: string; props: Record<string, any>; stream: any }
 
@@ -391,465 +192,6 @@ function filasMezcla(streams: any[]): FilaApp[] {
   return streams.map(stream => ({ clave: `s${stream.id}`, props: propsDeStream(stream), stream }))
 }
 
-// Throttle de escritura durante el arrastre: change-value se dispara en cada píxel, así
-// que en vez de un pactl por tick coalescemos a ~60 ms con "trailing" (último valor gana).
-function makeVolThrottle(apply: (v: number) => void) {
-  let lastVol = 0
-  let lastTs = 0
-  let timer: number | null = null
-  return (v: number) => {
-    lastVol = v
-    if (timer !== null) return
-    const wait = Math.max(0, 60 - (Date.now() - lastTs))
-    timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, wait, () => {
-      timer = null
-      lastTs = Date.now()
-      apply(lastVol)
-      return GLib.SOURCE_REMOVE
-    })
-  }
-}
-
-// ── Display config & startup apply ────────────────────────────────────────────
-// Toda la lógica de pantalla (config load/save, prefs por monitor, poller,
-// applyPatch, re-aplicación al arranque, globales y scheduler de luz nocturna)
-// vive en display/service.ts — fuente única compartida con la sección Pantalla
-// de Ajustes. saveDisplayConfig se importa de ahí y sigue sirviendo al brillo y
-// la luz nocturna de este panel.
-initDisplayService()
-
-// Algunos adaptadores USB aparecen en BlueZ pero quedan bloqueados por rfkill
-// (`PowerState: off-blocked`). En ese estado `bluetoothctl power on` falla con
-// org.bluez.Error.Blocked: primero hay que desbloquear la radio y dar tiempo a
-// BlueZ para actualizar/crear el controlador. Los portátiles sin bloqueo siguen
-// la misma ruta; si no tienen `rfkill`, bluetoothctl conserva el fallback normal.
-let bluetoothPowerChanging = false
-
-function bluetoothPowerDelay(ms: number) {
-  return new Promise<void>((resolve) => {
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-      resolve()
-      return GLib.SOURCE_REMOVE
-    })
-  })
-}
-
-function bluetoothPowerError(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
-}
-
-async function setBluetoothPower(powered: boolean, notifyOnError = true) {
-  if (bluetoothPowerChanging) return false
-  if (!AstalBluetooth.get_default()?.adapter) return false
-  bluetoothPowerChanging = true
-
-  try {
-    if (!powered) {
-      await execAsync(["bluetoothctl", "power", "off"])
-      return true
-    }
-
-    // Un dongle puede no estar sujeto a rfkill; no abortamos si el comando no
-    // existe o no encuentra radios porque BlueZ aún puede encender el adaptador.
-    try {
-      await execAsync(["rfkill", "unblock", "bluetooth"])
-    } catch (error) {
-      console.warn(`No se pudo desbloquear Bluetooth con rfkill: ${bluetoothPowerError(error)}`)
-    }
-
-    // Al desbloquear algunos dongles el kernel inicia por sí mismo una transición
-    // `off-enabling`; durante ese intervalo BlueZ responde Error.Busy. Otros USB
-    // desaparecen unos segundos de BlueZ mientras se reenumeran y vuelven ya
-    // encendidos. Dejamos que avance y comprobamos ambas vías en cada intento.
-    await bluetoothPowerDelay(250)
-    let lastError: unknown = new Error("BlueZ no encontró un controlador Bluetooth")
-    for (let attempt = 0; attempt < 16; attempt++) {
-      if (AstalBluetooth.get_default()?.isPowered) return true
-      try {
-        await execAsync(["bluetoothctl", "power", "on"])
-        return true
-      } catch (error) {
-        lastError = error
-        await bluetoothPowerDelay(350)
-      }
-    }
-    if (AstalBluetooth.get_default()?.isPowered) return true
-    throw lastError
-  } catch (error) {
-    console.error(`No se pudo ${powered ? "encender" : "apagar"} Bluetooth: ${bluetoothPowerError(error)}`)
-    if (notifyOnError) {
-      execAsync([
-        "notify-send",
-        "-a", "Bluetooth",
-        "Bluetooth",
-        `No se pudo ${powered ? "encender" : "apagar"} el adaptador`,
-      ]).catch(() => {})
-    }
-    return false
-  } finally {
-    bluetoothPowerChanging = false
-  }
-}
-
-function toggleBluetoothPower(bt: any) {
-  const objetivo = !bt.isPowered
-  // Una acción explícita del usuario cierra la restauración de arranque y pasa a ser la
-  // intención vigente: manda lo que acaba de pedir, no lo que había guardado, y es lo que se
-  // volverá a aplicar la próxima vez que el dongle reaparezca. Sin cerrar la restauración,
-  // encender el BT dentro de la ventana de asentamiento haría que se lo volviera a apagar
-  // en la cara.
-  finalizarRestauracionBluetooth(objetivo)
-  return setBluetoothPower(objetivo)
-}
-
-// ── System State Persistence (Wifi, BT, Vol) ──────────────────────────────────
-const RUTA_ESTADO_SISTEMA = `${GLib.get_user_config_dir()}/gigishell/system_state.json`
-
-function cargarEstadoSistemaGuardado(): Record<string, unknown> {
-  if (!GLib.file_test(RUTA_ESTADO_SISTEMA, GLib.FileTest.EXISTS)) return {}
-
-  try {
-    const [ok, contenido] = GLib.file_get_contents(RUTA_ESTADO_SISTEMA)
-    if (ok) {
-      const estado = JSON.parse(new TextDecoder().decode(contenido))
-      if (estado && typeof estado === "object" && !Array.isArray(estado)) return estado
-    }
-  } catch (error) {
-    console.warn(`No se pudo leer el estado del sistema: ${bluetoothPowerError(error)}`)
-  }
-  return {}
-}
-
-const estadoSistemaGuardado = cargarEstadoSistemaGuardado()
-
-// Intención Bluetooth del usuario: nace del disco, la fija su pulsación del interruptor y la
-// adopta cualquier cambio externo hecho con la restauración ya cerrada y el adaptador presente.
-// Es a la vez el OBJETIVO de la restauración y el valor que se persiste. Antes eran dos
-// variables —`objetivoBluetoothInicial`, congelada en el arranque, y
-// `ultimoEstadoBluetoothConfirmado`, la que se guardaba— y en cuanto la restauración se reabre a
-// mitad de sesión (ver `reabrirVentanaRestauracion`) podían decir cosas distintas: la ventana
-// nueva habría restaurado el valor del arranque en vez del último que pidió el usuario.
-let intencionBluetooth: boolean | null = typeof estadoSistemaGuardado.bluetooth === "boolean"
-  ? estadoSistemaGuardado.bluetooth
-  : null
-let restauracionBluetoothCompletada = intencionBluetooth === null
-let restauracionBluetoothEnCurso = false
-
-// Ventana de asentamiento del adaptador. BlueZ registra el adaptador y solo DESPUÉS lo
-// enciende por su cuenta (`AutoEnable`); entre las dos cosas el adaptador existe y está
-// apagado, que es indistinguible de "el usuario lo dejó apagado". Sin esta espera la
-// restauración se cerraba ahí y el power-on posterior de BlueZ se guardaba como decisión
-// del usuario: el "apagado" se perdía en cada arranque. Ver `resolverRestauracionBluetooth`.
-// Se cuenta desde que el adaptador APARECE, no desde que arranca AGS —igual que el gate de
-// audio de arriba—: es un dongle USB y puede tardar en enumerarse, así que una gracia
-// contada desde el arranque del shell expiraría antes de que BlueZ llegue siquiera a verlo.
-const BT_SETTLE_MS = 5000
-let bluetoothAsentado = false
-let temporizadorAsentadoBt: number | null = null
-/** Última generación vista del adaptador; su alta reabre la ventana de restauración. */
-let habiaAdaptadorBluetooth = false
-
-function armarAsentadoBluetooth() {
-  if (bluetoothAsentado || temporizadorAsentadoBt !== null) return
-  if (!AstalBluetooth.get_default()?.adapter) return
-  temporizadorAsentadoBt = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BT_SETTLE_MS, () => {
-    temporizadorAsentadoBt = null
-    bluetoothAsentado = true
-    // Reevalúa: si el estado ya coincidía y solo faltaba asentarse, esto la cierra.
-    void restaurarEstadoInicialBluetooth()
-    return GLib.SOURCE_REMOVE
-  })
-}
-
-function finalizarRestauracionBluetooth(intencion?: boolean) {
-  bluetoothAsentado = true
-  if (temporizadorAsentadoBt !== null) {
-    GLib.source_remove(temporizadorAsentadoBt)
-    temporizadorAsentadoBt = null
-  }
-  restauracionBluetoothCompletada = true
-  if (intencion !== undefined) intencionBluetooth = intencion
-}
-
-/**
- * Reabre la ventana de restauración: el adaptador que tenemos delante es NUEVO para BlueZ, así
- * que su `AutoEnable` va a encenderlo igual que en el arranque y hay que volver a corregirlo.
- * Ver `reabrirVentanaRestauracion` para el porqué; aquí solo se aplica el estado que devuelve.
- */
-function rearmarRestauracionBluetooth() {
-  const ventana = reabrirVentanaRestauracion(intencionBluetooth)
-  if (temporizadorAsentadoBt !== null) {
-    GLib.source_remove(temporizadorAsentadoBt)
-    temporizadorAsentadoBt = null
-  }
-  restauracionBluetoothCompletada = ventana.completada
-  bluetoothAsentado = ventana.asentado
-  // Con intención nula las dos llamadas son no-ops: la ventana nace ya cerrada.
-  armarAsentadoBluetooth()
-  void restaurarEstadoInicialBluetooth()
-}
-
-/**
- * Reabre la ventana también AL DESPERTAR, y no sobra con el alta del adaptador.
- *
- * Que el dongle se reenumere al volver de una suspensión depende del hardware y del modo de
- * suspensión: si el kernel lo recupera con `reset_resume` el objeto de BlueZ nunca desaparece,
- * así que no hay alta que observar — pero el controlador sí ha pasado por un reinicio y BlueZ
- * puede volver a encenderlo. Esto cubre ese caso; cuando sí hay reenumeración las dos rutas se
- * solapan y la segunda reapertura es idempotente.
- *
- * Fail-open: sin logind no hay señal y se degrada al comportamiento de antes.
- */
-function vigilarSuspensionBluetooth() {
-  // La suscripción al `PrepareForSleep` de logind es común a todo el shell y vive en
-  // `servicios/sistema/reanudacion.ts`: aquí había una segunda conexión al bus de sistema
-  // haciendo exactamente lo mismo que la de los fondos. El fail-open (sin logind no hay señal
-  // y se degrada al comportamiento de antes) está ahora dentro del servicio.
-  alReanudar(rearmarRestauracionBluetooth)
-}
-
-/**
- * Y la reabre también cuando la radio pasa por un BLOQUEO de rfkill.
- *
- * Tercera vía por la que BlueZ enciende el controlador sin que lo pida nadie, y la única que se
- * reproduce sin privilegios: `rfkill block bluetooth` deja el adaptador en `PowerState:
- * off-blocked` **sin darlo de baja** (el objeto de `org.bluez` sigue ahí), así que no hay alta que
- * observar; al desbloquear, BlueZ lo enciende él solo. Medido en esta máquina con la restauración
- * ya cerrada y `bluetooth: false` en disco: block + unblock terminaba con `Powered: yes` y el
- * fichero reescrito a `true` — el mismo borrado del "apagado" del usuario que los otros dos casos.
- *
- * Se engancha a `off-blocked` (la entrada al bloqueo) y no al encendido posterior, porque es lo
- * único que distingue este encendido de uno que el usuario haya pedido a mano con `bluetoothctl` o
- * blueman: esos **sí** se adoptan, y pelearse con ellos sería peor que el bug. `on-disabling` y
- * `off-enabling`, que son los estados por los que pasa un apagado/encendido normal, se ignoran a
- * propósito.
- */
-function vigilarBloqueoRadioBluetooth() {
-  try {
-    const bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, null)
-    bus.signal_subscribe(
-      "org.bluez",
-      "org.freedesktop.DBus.Properties",
-      "PropertiesChanged",
-      null,
-      "org.bluez.Adapter1",
-      Gio.DBusSignalFlags.NONE,
-      (_c, _s, _p, _i, _sig, params) => {
-        // `lookup_value` de la clave suelta, no `recursiveUnpack()` del `a{sv}` entero: el mismo
-        // criterio que la ingesta de notificaciones.
-        const estado = params
-          .get_child_value(1)
-          .lookup_value("PowerState", GLib.VariantType.new("s"))
-        if (estado?.get_string()[0] === "off-blocked") rearmarRestauracionBluetooth()
-      },
-    )
-  } catch (error) {
-    console.warn(`No se pudo vigilar el bloqueo de radio Bluetooth: ${bluetoothPowerError(error)}`)
-  }
-}
-
-let temporizadorGuardadoSistema: number | null = null
-function programarGuardadoEstadoSistema(demora: number) {
-  if (temporizadorGuardadoSistema !== null) GLib.source_remove(temporizadorGuardadoSistema)
-  temporizadorGuardadoSistema = GLib.timeout_add(GLib.PRIORITY_DEFAULT, demora, () => {
-    try {
-      const directorio = GLib.path_get_dirname(RUTA_ESTADO_SISTEMA)
-      if (!GLib.file_test(directorio, GLib.FileTest.EXISTS)) GLib.mkdir_with_parents(directorio, 0o755)
-      
-      const wp = AstalWp.get_default()
-      const altavoz = wp?.audio?.defaultSpeaker
-      const red = AstalNetwork.get_default()
-      const bluetooth = AstalBluetooth.get_default()
-      
-      const configuracion = {
-        wifi: red?.wifi?.enabled ?? true,
-        bluetooth: valorBluetoothParaGuardar(
-          intencionBluetooth,
-          restauracionBluetoothCompletada,
-          !!bluetooth?.adapter,
-          bluetooth?.isPowered ?? false,
-        ),
-        volume: altavoz?.volume ?? 0.5,
-        mute: altavoz?.mute ?? false
-      }
-      GLib.file_set_contents(RUTA_ESTADO_SISTEMA, JSON.stringify(configuracion))
-    } catch (error) {
-      console.warn(`No se pudo guardar el estado del sistema: ${bluetoothPowerError(error)}`)
-    }
-    temporizadorGuardadoSistema = null
-    return GLib.SOURCE_REMOVE
-  })
-}
-
-function guardarEstadoSistema() {
-  programarGuardadoEstadoSistema(2000)
-}
-
-function guardarEstadoSistemaAhora() {
-  programarGuardadoEstadoSistema(0)
-}
-
-/**
- * Lee el `PowerState` del adaptador de forma asíncrona: la cadena, `null` si este BlueZ no publica
- * la propiedad, o `undefined` si la lectura falla por otro motivo (el objeto ya no existe).
- */
-function leerEstadoEnergiaAdaptador(ruta: string): Promise<string | null | undefined> {
-  return new Promise((resolver) => {
-    try {
-      Gio.bus_get_sync(Gio.BusType.SYSTEM, null).call(
-        "org.bluez", ruta, "org.freedesktop.DBus.Properties", "Get",
-        new GLib.Variant("(ss)", ["org.bluez.Adapter1", "PowerState"]),
-        GLib.VariantType.new("(v)"), Gio.DBusCallFlags.NONE, 2000, null,
-        (conexion, resultado) => {
-          try {
-            const valor = conexion!.call_finish(resultado).get_child_value(0).get_variant()
-            resolver(valor.get_string()[0])
-          } catch (error) {
-            const mensaje = bluetoothPowerError(error)
-            resolver(/InvalidArgs|UnknownProperty/.test(mensaje) ? null : undefined)
-          }
-        },
-      )
-    } catch {
-      resolver(undefined)
-    }
-  })
-}
-
-// Invalida las lecturas de `PowerState` en vuelo cuando llega un cambio posterior.
-let turnoApagadoBluetooth = 0
-
-function registrarEstadoBluetoothConfirmado() {
-  const bluetooth = AstalBluetooth.get_default()
-  const adaptador = bluetooth?.adapter
-  if (!restauracionBluetoothCompletada || !adaptador) return
-  const turno = ++turnoApagadoBluetooth
-  if (bluetooth.isPowered) {
-    intencionBluetooth = true
-    return
-  }
-  // Un `Powered: false` no basta para adoptar «apagado» como decisión del usuario: cuando el
-  // dongle se cuelga y el kernel lo reinicia por USB, BlueZ lo emite con el adaptador aún
-  // registrado (y `PowerState` todavía en `on`) justo antes de darlo de baja. Adoptarlo escribía
-  // `bluetooth: false` y, al reaparecer el dongle, la restauración apagaba el BT que BlueZ acababa
-  // de encender. Solo se adopta si BlueZ confirma el apagado. Ver `apagadoConfirmado`.
-  void leerEstadoEnergiaAdaptador(rutaAdaptador(adaptador)).then((estado) => {
-    const actual = AstalBluetooth.get_default()
-    if (turno !== turnoApagadoBluetooth || !restauracionBluetoothCompletada) return
-    if (actual?.adapter !== adaptador || actual.isPowered || !apagadoConfirmado(estado)) return
-    intencionBluetooth = false
-    guardarEstadoSistemaAhora()
-  })
-}
-
-async function restaurarEstadoInicialBluetooth() {
-  if (restauracionBluetoothCompletada || restauracionBluetoothEnCurso) return
-
-  const bluetooth = AstalBluetooth.get_default()
-  const estado = resolverRestauracionBluetooth(
-    intencionBluetooth,
-    !!bluetooth?.adapter,
-    bluetooth?.isPowered ?? false,
-    bluetoothAsentado,
-  )
-  if (estado.completada) {
-    restauracionBluetoothCompletada = true
-    return
-  }
-  if (estado.accion === null) return
-
-  restauracionBluetoothEnCurso = true
-  try {
-    await setBluetoothPower(estado.accion, false)
-  } finally {
-    restauracionBluetoothEnCurso = false
-    const bluetoothActual = AstalBluetooth.get_default()
-    const estadoActual = resolverRestauracionBluetooth(
-      intencionBluetooth,
-      !!bluetoothActual?.adapter,
-      bluetoothActual?.isPowered ?? false,
-      bluetoothAsentado,
-    )
-    if (estadoActual.completada) {
-      restauracionBluetoothCompletada = true
-      registrarEstadoBluetoothConfirmado()
-      guardarEstadoSistemaAhora()
-    }
-  }
-}
-
-try {
-  const wp = AstalWp.get_default()
-  const network = AstalNetwork.get_default()
-  const bt = AstalBluetooth.get_default()
-  
-  if (network?.wifi) network.wifi.connect("notify::enabled", guardarEstadoSistema)
-  if (bt) {
-    const sincronizarEstadoBluetooth = () => {
-      // Un adaptador que pasa de ausente a presente es una GENERACIÓN NUEVA para BlueZ, no el
-      // mismo de antes: al volver de una suspensión el dongle USB se reenumera y su AutoEnable
-      // lo enciende otra vez. Reabrir aquí la ventana de restauración es lo que impide que ese
-      // encendido se adopte como decisión del usuario y borre su "apagado" del disco.
-      const hayAdaptador = !!bt.adapter
-      if (hayAdaptador !== habiaAdaptadorBluetooth) {
-        habiaAdaptadorBluetooth = hayAdaptador
-        if (hayAdaptador) rearmarRestauracionBluetooth()
-      }
-      armarAsentadoBluetooth()
-      void restaurarEstadoInicialBluetooth()
-      registrarEstadoBluetoothConfirmado()
-      guardarEstadoSistemaAhora()
-    }
-    bt.connect("notify::is-powered", sincronizarEstadoBluetooth)
-    bt.connect("notify::adapter", sincronizarEstadoBluetooth)
-    bt.connect("adapter-added", sincronizarEstadoBluetooth)
-    // `adapter-removed` también, y no es simetría gratuita: es lo único que baja
-    // `habiaAdaptadorBluetooth` cuando el adaptador desaparece ya apagado (ahí AstalBluetooth
-    // no emite `notify::is-powered`, porque su valor no cambia), y sin esa bajada la vuelta del
-    // dongle no se vería como generación nueva.
-    bt.connect("adapter-removed", sincronizarEstadoBluetooth)
-    vigilarSuspensionBluetooth()
-    vigilarBloqueoRadioBluetooth()
-  }
-  if (wp?.audio) {
-    wp.audio.connect("notify::default-speaker", () => {
-      const spk = wp.audio?.defaultSpeaker
-      if (spk) {
-        spk.connect("notify::volume", guardarEstadoSistema)
-        spk.connect("notify::mute", guardarEstadoSistema)
-      }
-      guardarEstadoSistema()
-    })
-    if (wp.audio.defaultSpeaker) {
-      wp.audio.defaultSpeaker.connect("notify::volume", guardarEstadoSistema)
-      wp.audio.defaultSpeaker.connect("notify::mute", guardarEstadoSistema)
-    }
-  }
-} catch(e) {}
-
-// AstalBluetooth enumera los adaptadores de forma asíncrona. El primer idle cubre
-// los ya disponibles y las señales de arriba reintentan cuando BlueZ registra uno;
-// hasta entonces las demás escrituras conservan el valor Bluetooth leído del disco.
-GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-  // Siembra la generación vista: el adaptador que ya esté aquí no es un alta, su ventana de
-  // restauración es la del arranque y ya está abierta. Sin sembrarlo, la primera señal la
-  // contaría como generación nueva y reiniciaría el asentamiento sin motivo.
-  habiaAdaptadorBluetooth = !!AstalBluetooth.get_default()?.adapter
-  armarAsentadoBluetooth()
-  void restaurarEstadoInicialBluetooth()
-  registrarEstadoBluetoothConfirmado()
-  try {
-    const network = AstalNetwork.get_default()
-    if (network?.wifi) {
-      if (estadoSistemaGuardado.wifi === false && network.wifi.enabled)
-        execAsync(["nmcli", "radio", "wifi", "off"]).catch(() => {})
-      else if (estadoSistemaGuardado.wifi === true && !network.wifi.enabled)
-        execAsync(["nmcli", "radio", "wifi", "on"]).catch(() => {})
-    }
-  } catch(e) {}
-  return GLib.SOURCE_REMOVE
-})
-
 // ── Utilities ──────────────────────────────────────────────────────────────────
 
 // GLib puede devolver nombres en inglés aunque la sesión esté configurada en español.
@@ -857,15 +199,6 @@ const formatoFecha = new Intl.DateTimeFormat("es-ES", {
   weekday: "long", day: "numeric", month: "long",
 })
 function obtenerFecha() { return formatoFecha.format(new Date()) }
-function clamp(v: number, lo = 0, hi = 1) { return Math.max(lo, Math.min(hi, v)) }
-
-function toDb(v: number) {
-  if (v <= 0.0001) return "-∞"
-  // PulseAudio/Pipewire use a cubic curve for perceived volume
-  // dB = 20 * log10(v^3) = 60 * log10(v)
-  return (60 * Math.log10(v)).toFixed(0)
-}
-
 /** Etiqueta de un endpoint, en dos líneas: aparato arriba, perfil abajo.
  * La regla vive en `servicios/multimedia/endpointsAudio.ts` (pura y con test);
  * aquí solo se leen las propiedades de PipeWire. */
@@ -877,82 +210,6 @@ function endpointLabel(e: AstalWp.Endpoint): { titulo: string; subtitulo: string
     perfil: prop("device.profile.description"),
     nombre: e.name,
   })
-}
-
-/** Create a Gtk.Scale (0..1) that stays in sync with a reactive value. */
-function makeScale(
-  classes: string[],
-  getValue: () => number,
-  setValue: (v: number) => void,
-  subscribe?: (cb: () => void) => void,
-  layout: {
-    hexpand?: boolean; heightRequest?: number; widthRequest?: number; max?: number
-    /** Redondeo/imantado del valor antes de escribirlo (ver `volumenAmplificado.ts`).
-     * Los deslizadores de volumen pasan `ajustarVolumen`; el resto no ajusta nada. */
-    ajustar?: (v: number) => number
-    /** Pinta el deslizador de naranja mientras el valor pasa del 100 %
-     * (amplificación por software). Solo para los de volumen. */
-    marcarAmplificado?: boolean
-  } = {},
-): Gtk.Scale {
-  const max = layout.max ?? 1
-  const ajustar = layout.ajustar ?? ((v: number) => v)
-  const adj = new Gtk.Adjustment({
-    lower: 0, upper: max,
-    stepIncrement: PASO_VOLUMEN, pageIncrement: PASO_VOLUMEN * 5,
-  })
-  adj.value = clamp(getValue(), 0, max)
-  // La clase se recalcula desde el VALOR, no desde quién lo cambió: así también
-  // se pinta cuando el volumen lo sube otra herramienta (pavucontrol, `wpctl`).
-  const marcarAmplificado = (v: number) => {
-    if (!layout.marcarAmplificado) return
-    const debe = v > 1
-    // Se añade/quita SOLO esta clase: reasignar `cssClasses` borraría las que otros ponen
-    // después (`silenciado`, que la fila de aparato conmuta desde el mute del endpoint).
-    if (scale.cssClasses.includes("amplificado") === debe) return
-    if (debe) scale.add_css_class("amplificado")
-    else scale.remove_css_class("amplificado")
-  }
-  const scale = new Gtk.Scale({
-    orientation: Gtk.Orientation.HORIZONTAL,
-    adjustment: adj,
-    drawValue: false,
-    hexpand: layout.hexpand ?? true,
-    valign: Gtk.Align.CENTER,
-  })
-  if (layout.heightRequest !== undefined) scale.heightRequest = layout.heightRequest
-  if (layout.widthRequest !== undefined) scale.widthRequest = layout.widthRequest
-  scale.cssClasses = classes
-  marcarAmplificado(adj.value)
-  // Se suscribe DESPUÉS de construir la escala: `marcarAmplificado` la toca.
-  if (subscribe) {
-    subscribe(() => {
-      const v = clamp(getValue(), 0, max)
-      adj.value = v
-      marcarAmplificado(v)
-    })
-  }
-
-  // El imán tiene que VERSE, y no basta con escribir el valor imantado: el
-  // manejador de `change-value` corre ANTES del predeterminado de GTK, que
-  // después pone en el ajuste el valor crudo del ratón — o sea que el relleno se
-  // quedaría en el 98,3 % mientras por debajo se escribe el 100 %. Se corrige en
-  // un `idle`, ya con GTK fuera; mientras arrastras lo pisa el siguiente evento
-  // de movimiento (el tirador sigue al ratón, como debe) y al parar, encaja.
-  let correccionPendiente = false
-  conectarCambioDeslizador(scale, (val) => {
-    const v = ajustar(clamp(val, 0, max))
-    setValue(v)
-    marcarAmplificado(v)
-    if (v === val || correccionPendiente) return
-    correccionPendiente = true
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      correccionPendiente = false
-      adj.value = clamp(ajustar(adj.value), 0, max)
-      return GLib.SOURCE_REMOVE
-    })
-  })
-  return scale
 }
 
 // ── Section 1: Header ─────────────────────────────────────────────────────────
@@ -1139,22 +396,6 @@ quickSettingsVisible.subscribe(() => {
   }
 })
 
-// Header "← título [acciones]" compartido por los submenús (Volumen, Micrófono,
-// Pantalla, Bluetooth, Wi-Fi). `children` es el slot de acciones a la derecha
-// (buscador, botón de ajustes, scan, toggle...), que cada submenú compone a
-// mano porque varía bastante entre ellos.
-function QsMenuHeader({ title, onBack, titleHexpand = true, children }: {
-  title: any, onBack: () => void, titleHexpand?: boolean, children?: any
-}) {
-  return (
-    <box spacing={6} cssClasses={["qs-wifi-header"]} valign={Gtk.Align.CENTER}>
-      <button cssClasses={["qs-icon-btn"]} onClicked={onBack}><label label="󰅁" /></button>
-      <label cssClasses={["qs-section-label"]} label={title} hexpand={titleHexpand} halign={Gtk.Align.START} />
-      {children}
-    </box>
-  )
-}
-
 function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, onMicClick, onCamaraClick }: {
   onWifiClick: () => void,
   onBluetoothClick: () => void,
@@ -1327,7 +568,7 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
           subtitle={btInfoState((i) => i.label)}
           active={btInfoState((i) => i.active)}
           onToggle={onBluetoothClick}
-          onRightClick={() => { void toggleBluetoothPower(bt) }}
+          onRightClick={() => { void fijarEnergiaBluetooth(!bt.isPowered) }}
         />
         <QsTile
           icon={micMute ? micMute((m) => m ? "󰍭" : "󰍬") : "󰍬"}
@@ -2366,20 +1607,8 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
   const todosLosEndpoints = createBinding(wp.audio, isSpk ? "speakers" : "microphones")
   const listaViva = () => (isSpk ? wp.audio.get_speakers() : wp.audio.get_microphones())
 
-  // ── UN SOLO id activo, y por qué antes salían DOS filas en azul ─────────────
-  // El resaltado se calculaba con `isDefault() || localDefaultId() === ep.id`, o
-  // sea dos fuentes de verdad para el mismo hecho, y `localDefaultId` solo se
-  // ponía (al pulsar) pero **no se quitaba nunca**: su corrector era
-  // `notify::default-speaker`, que esta versión de AstalWp no emite. Bastaba con
-  // que el cambio pedido no cuajara —y no cuajaba, por lo de la clave de
-  // metadata que documenta `setDefaultEndpoint`— para que el optimista se
-  // quedara clavado en el analógico mientras `isDefault` se iba al digital: las
-  // dos filas marcadas a la vez, exactamente el síntoma reportado.
-  //
-  // Ahora hay un único estado. Se siembra y se corrige leyendo `is-default` de
-  // los endpoints (esa señal SÍ llega), y al pulsar se adelanta el valor para
-  // tener respuesta inmediata; en cuanto WirePlumber confirma —o desmiente— la
-  // lectura real lo pisa. Contradecirse es imposible: solo puede haber un id.
+  // El clic adelanta un único id activo. Las señales is-default de cada endpoint
+  // lo reconcilian con WirePlumber incluso cuando no llega notify::default-speaker.
   const idPorDefectoReal = (): number | null => {
     const marcado = listaViva().find((e) => e.isDefault)
     if (marcado) return marcado.id
@@ -2453,8 +1682,6 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
         <button
           cssClasses={["qs-icon-btn"]}
           onClicked={() => {
-            // setAudioMode dispara syncRefresh (suscrito a audioMode), que arranca o
-            // detiene el sondeo según corresponda.
             setAudioMode(audioMode.get() === "devices" ? "apps" : "devices")
           }}
         ><label label={audioMode((m) => m === "devices" ? "󰓃" : "󰋎")} /></button>
@@ -2570,7 +1797,7 @@ function QsAudioMenuBase({ kind, onBack }: { kind: QsAudioKind; onBack: () => vo
                     // Arrastrar además lo que YA está sonando: WirePlumber solo
                     // reasigna los streams que siguen al default, y quien tenga un
                     // destino fijado se quedaría en el dispositivo viejo.
-                    const name = nodeNameSync(ep) || (await nodeNameOf(ep))
+                    const name = await nodeNameOf(ep)
                     if (!name) return
                     execAsync(["bash", "-c",
                       isSpk
@@ -3177,475 +2404,6 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
   )
 }
 
-// ── Section 5b: Cámara ────────────────────────────────────────────────────────
-//
-// Hermano de `QsDisplayMenu`: cabecera + `qs-section`, y los mismos mandos
-// (`makeScale`, `InlineEditableValue`, `Interruptor`, `DisplaySelect`).
-//
-// Lo que NO se parece a los demás submenús: aquí la lista de mandos se GENERA
-// de lo que publica el aparato. El juego de controles lo decide el firmware —
-// una C920 publica ~15 y una webcam integrada barata dos—, así que una lista
-// fija de sliders estaría medio muerta en la mitad de las máquinas sin dar
-// ningún error. Ver la cabecera de `servicios/camara/controlesDatos.ts`.
-
-function QsCamaraMenu({ onBack }: { onBack: () => void }) {
-  const ciclo = crearCicloVida()
-  const [claveSel, setClaveSel] = createState<string>("")
-  // La ESTRUCTURA (qué mandos hay) y los VALORES van por separado, porque
-  // cambian a ritmos distintos: la primera casi nunca (otra cámara, un hotplug,
-  // un desbloqueo) y los segundos en cada escritura. Publicar los valores en la
-  // misma lista hacía que el `<For>` desparentara y volviera a parentar sus
-  // filas en cada lectura aunque los mandos fueran los mismos (ver
-  // `mismasFilas`), y en GTK4 desparentar es desmapear y desrealizar. Con
-  // `equals` por claves, `filas` solo emite cuando de verdad cambia la lista de
-  // mandos; lo que se mueve a cada rato es `controles`, al que se suscribe cada
-  // fila sin tocar la jerarquía de widgets.
-  const [controles, setControles] = createState<Control[]>([])
-  const [filas, setFilas] = createState<FilaControlCamara[]>([], { equals: mismasFilas })
-  const [cargando, setCargando] = createState(false)
-
-  /** Publica una lectura: primero los valores, para que una fila recién
-   *  construida por el `<For>` ya nazca con los buenos. */
-  const publicar = (claveCamara: string, lista: Control[]) => {
-    setControles(lista)
-    setFilas(componerFilas(claveCamara, lista))
-  }
-
-  // Las tres dependencias en la forma de ARRAY, no un `() => a() && b()`:
-  // `createComputed` con función solo se suscribe a lo que llegó a LEER en la
-  // primera pasada, así que un `&&` que cortocircuite deja fuera para siempre a
-  // la dependencia que no se evaluó (comentario largo en
-  // `modulos/barra/indicadores/audio/Microfono.tsx`).
-  const camaraSel = createComputed(
-    [camaras, claveSel, estadoCamara],
-    (lista, clave, estado) => resolverCamaraVisible(lista, clave, estado.preferida),
-  )
-
-  // Una lectura en vuelo puede terminar DESPUÉS de que la cámara haya cambiado
-  // (un hotplug, o el usuario tocando el selector): publicar esa lista tardía
-  // dejaría los mandos con los valores y los rangos de OTRO aparato, sin un solo
-  // error por medio. El contador descarta lo que llega fuera de tiempo.
-  let generacion = 0
-
-  const recargar = async () => {
-    const camara = camaraSel.get()
-    const gen = ++generacion
-    if (!camara) {
-      publicar("", [])
-      setCargando(false)
-      return
-    }
-    setCargando(true)
-    const lista = await leerControles(camara.nodo)
-    if (gen !== generacion) return
-    publicar(camara.clave, lista)
-    setCargando(false)
-  }
-
-  // Escritura "de una vez" (interruptor, desplegable, número tecleado).
-  //
-  // RELEER después no es opcional: encender o apagar un automático cambia el
-  // `inactive` de los controles que gobierna —`white_balance_temperature` mientras
-  // `white_balance_automatic` está puesto, `exposure_time_absolute` mientras
-  // `auto_exposure` es automático— y V4L2 no emite nada al respecto. Sin la
-  // relectura, el mando dependiente se queda deshabilitado (o habilitado)
-  // MINTIENDO hasta que se cierra y se reabre el panel.
-  const escribir = (nombre: string, valor: number) => {
-    const camara = camaraSel.get()
-    if (!camara) return
-    void fijarControl(camara.nodo, nombre, valor).then((ok) => {
-      if (!ok) return
-      recordarControl(camara, nombre, valor)
-      return recargar()
-    })
-  }
-
-  // Igual que el menú de Pantalla adquiere y suelta su poller: aquí no hay
-  // sondeo, pero sí procesos (`v4l2-ctl`) y una ventana de mpv que no pueden
-  // quedarse vivos con el panel cerrado.
-  let vistaActiva = false
-  const evaluarVista = () => {
-    const ahora = quickSettingsVisible.get() && qsView.get() === "camara"
-    if (ahora === vistaActiva) return
-    vistaActiva = ahora
-    // Al ENTRAR se relee siempre. Los controles no viven en la cámara sino en el
-    // driver, y pueden haber cambiado por fuera mientras el panel estaba cerrado
-    // (otra app, `v4l2-ctl` a mano, un desenchufe que los devolvió a fábrica);
-    // no existe ninguna señal que avise de eso.
-    if (ahora) void recargar()
-    else cerrarVistaPrevia()
-  }
-  ciclo.suscribir(quickSettingsVisible, evaluarVista)
-  ciclo.suscribir(qsView, evaluarVista)
-  // Y al desmontarse el panel, por si se destruye sin pasar por "main".
-  ciclo.registrar(() => cerrarVistaPrevia())
-
-  // Bloquear o desbloquear cambia lo que `v4l2-ctl` puede LEER, no solo lo que las apps pueden
-  // abrir: con la cámara bloqueada los nodos quedan en modo 000 y `--list-ctrls-menus` falla por
-  // permisos. Sin releer aquí, desbloquear dejaría la vista con el cartel de "bloqueada" y sin un
-  // solo mando hasta salir y volver a entrar.
-  ciclo.suscribir(camaraBloqueada, () => { if (vistaActiva) void recargar() })
-
-  // Hotplug. `camaras` cambia en caliente con los `uevent` de udev.
-  ciclo.suscribir(camaras, (lista) => {
-    if (!lista.length) {
-      // La última cámara se ha ido: el tile ya se ha ocultado solo y quedarse
-      // aquí sería una vista sin nada que ajustar y con sliders apuntando a un
-      // `/dev/videoN` que ya no existe (escribir ahí falla en un `execAsync` que
-      // nadie mira, o sea sin más síntoma que "no hace nada").
-      generacion++
-      publicar("", [])
-      setCargando(false)
-      cerrarVistaPrevia()
-      if (qsView.get() === "camara") onBack()
-      return
-    }
-    const elegida = resolverCamaraVisible(lista, claveSel.get(), estadoCamara.get().preferida)
-    if (elegida && elegida.clave !== claveSel.get()) setClaveSel(elegida.clave)
-    // Se relee aunque la clave no cambie: reenchufar la misma cámara la renumera
-    // (`/dev/video2` → `/dev/video0`) y el nodo capturado sería el viejo.
-    if (vistaActiva) void recargar()
-  })
-
-  const seleccionar = (clave: string) => {
-    setClaveSel(clave)
-    // Se recuerda como preferida, que en este shell significa "la que nombra el
-    // tile y la que abre la vista previa" — y NADA más: en Linux no existe una
-    // cámara por defecto del sistema (ver `camaraPreferida` en `persistencia.ts`).
-    fijarPreferida(clave)
-    void recargar()
-  }
-
-  const restablecer = () => {
-    const camara = camaraSel.get()
-    if (!camara) return
-    const gen = ++generacion
-    setCargando(true)
-    void restablecerControles(camara.nodo).then((lista) => {
-      // Las DOS cosas. Devolver el aparato a los valores de fábrica sin olvidar
-      // lo guardado haría que el siguiente arranque (`restaurarControles`)
-      // volviera a imponer los viejos, y el botón parecería no haber servido de
-      // nada un rato después, ya sin nadie mirando.
-      olvidarCamara(camara.clave)
-      if (gen !== generacion) return
-      publicar(camara.clave, lista)
-      setCargando(false)
-    })
-  }
-
-  // ── Una fila por control ──────────────────────────────────────────────────
-  //
-  // El `<For>` va indexado por `fila.clave`, que lleva la cámara delante del
-  // nombre del control: la fila se construye UNA vez y su geometría (min, max,
-  // step) se congela ahí, así que reutilizarla para otra cámara dejaría el
-  // deslizador con la escala equivocada. Todo lo que sí cambia —valor, inactivo,
-  // opciones— se lee del accessor `vivo`, nunca del objeto capturado.
-  const FilaControl = (fila: FilaControlCamara) => {
-    const cicloFila = crearCicloVida()
-    const nombre = fila.control.nombre
-    const vivo = createComputed(
-      [controles],
-      (lista) => lista.find((c) => c.nombre === nombre) ?? fila.control,
-    )
-    // `inactivo` = encadenado a un automático encendido. Escribir en él NO da
-    // error y NO hace nada (`v4l2-ctl` devuelve 0 tan contento), así que el mando
-    // tiene que quedarse muerto en vez de dejar arrastrar algo que no mueve la
-    // imagen. Un contenedor insensible arrastra a sus hijos en GTK4.
-    const sensible = vivo((c) => !c.inactivo)
-
-    const cabecera = (clases: string[]) => (
-      <box spacing={6} hexpand>
-        <TextoAcotadoQs
-          cssClasses={clases}
-          label={etiquetaControl(nombre)}
-        />
-        {/* Por qué está apagado, dicho donde se ve. Sin esto el mando parece roto. */}
-        <label
-          cssClasses={["qs-camara-inactivo"]}
-          label="automático"
-          visible={vivo((c) => c.inactivo)}
-        />
-      </box>
-    )
-
-    if (fila.control.tipo === "int") {
-      const geo = geometriaControl(fila.control)
-      // Valor local mientras se arrastra: sin él, la relectura que llega al
-      // soltar (o la que dispara un control vecino) reescribiría `adj.value` en
-      // mitad del gesto y daría un tirón al deslizador.
-      let pendiente: number | null = null
-      let temporizador: number | null = null
-
-      // `v4l2-ctl` es un PROCESO por llamada y `change-value` se dispara en cada
-      // píxel del arrastre: sin estrangular, medio segundo de gesto son decenas
-      // de procesos. Mismo throttle que el volumen (60 ms, último valor gana).
-      const aplicar = makeVolThrottle((valor: number) => {
-        const camara = camaraSel.get()
-        if (camara) void fijarControl(camara.nodo, nombre, valor)
-      })
-
-      // Persistir y releer SOLO al soltar. `conectarCambioDeslizador` no expone
-      // un evento de soltado —`change-value` es lo único que llega, y llega
-      // igual con el ratón que con las flechas—, así que "soltar" se aproxima
-      // con 300 ms de silencio. Escribir el JSON y lanzar otro `v4l2-ctl` por
-      // píxel no aporta nada y despierta a cualquiera que vigile el fichero.
-      const asentar = (valor: number) => {
-        if (temporizador !== null) GLib.source_remove(temporizador)
-        temporizador = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
-          temporizador = null
-          const camara = camaraSel.get()
-          if (camara) recordarControl(camara, nombre, valor)
-          void recargar().then(() => {
-            pendiente = null
-            // La relectura ya publicó `filas` con `pendiente` todavía puesto, así
-            // que el deslizador no se enteró: se encaja aquí con lo que el
-            // aparato dice de verdad (que puede no ser lo pedido — `v4l2-ctl`
-            // acota en silencio).
-            escala.adjustment.value = geo.aPosicion(vivo.get().valor)
-          })
-          return GLib.SOURCE_REMOVE
-        })
-      }
-      cicloFila.registrar(() => {
-        if (temporizador !== null) GLib.source_remove(temporizador)
-      })
-
-      const escala = makeScale(
-        ["qs-slider", "qs-camara-slider"],
-        () => pendiente ?? geo.aPosicion(vivo.get().valor),
-        (posicion) => {
-          pendiente = posicion
-          const valor = geo.aValor(posicion)
-          aplicar(valor)
-          asentar(valor)
-        },
-        // ⚠️ SE ESCUCHA LO QUE SE LEE: `vivo`, no el estado del que deriva. Esta
-        // suscripción iba al estado (antes `filas`, hoy sería `controles`) y el
-        // deslizador se quedaba **un cambio por detrás para siempre**: al
-        // restablecer, las etiquetas pasaban a 0 y 32 y el relleno de la barra
-        // seguía clavado en 40 y 10 (medido en píxeles sobre la captura del
-        // panel), sin ningún error de por medio. No lo trajo el reparto
-        // estructura/valores de arriba: estaba desde antes, con `filas`.
-        //
-        // La causa está en `DEPRECATED_createComputedArgs` (`gnim/jsx/state.ts`)
-        // y hacen falta las dos mitades: (1) el derivado solo refresca su caché
-        // de dependencias DENTRO de su propia suscripción al origen, así que un
-        // suscriptor del origen registrado antes que él —y este lo estaba: se
-        // engancha al construir la fila, antes de que ningún binding del JSX
-        // toque `vivo`— corre primero; y (2) su `get()` de reserva
-        // (`value !== nil ? value : compute()`) solo vuelve a `peek()` una
-        // dependencia **si su hueco de caché está vacío**, y `makeScale` lo
-        // llena al sembrar `adj.value` en la construcción. Reproducido con la
-        // propia librería bajo node: suscrito al origen lee el valor viejo,
-        // suscrito al derivado lee el nuevo.
-        (cb) => { cicloFila.suscribir(vivo, () => cb()) },
-        // El deslizador se mueve en PASOS, no en el valor crudo: hay controles
-        // con `step=16` o `step=64` y escribir fuera de esa rejilla se redondea
-        // en silencio. Ver `geometriaControl`.
-        { max: geo.pasos, ajustar: (p: number) => Math.round(p) },
-      )
-
-      return (
-        <box
-          cssClasses={["qs-camara-control"]}
-          orientation={Gtk.Orientation.VERTICAL}
-          spacing={0}
-          sensitive={sensible}
-        >
-          <box spacing={6}>
-            {cabecera(["qs-section-label"])}
-            <InlineEditableValue
-              display={vivo((c) => `${c.valor}`)}
-              getValue={() => vivo.get().valor}
-              onCommit={(valor: number) => {
-                // El componente ya acota a min..max; falta imantar al `step` del
-                // aparato, o el número tecleado no sería el que acaba puesto.
-                pendiente = null
-                escribir(nombre, geo.aValor(geo.aPosicion(valor)))
-              }}
-              min={fila.control.min}
-              max={fila.control.max}
-              labelClass="qs-section-pct"
-              maxLength={5}
-              widthRequest={40}
-            />
-          </box>
-          {escala}
-        </box>
-      )
-    }
-
-    if (fila.control.tipo === "bool") {
-      return (
-        <box cssClasses={["qs-camara-control"]} spacing={6} sensitive={sensible}>
-          {cabecera(["qs-section-label"])}
-          <Interruptor
-            activo={vivo((c) => c.valor !== 0)}
-            sensible={sensible}
-            alAlternar={() => escribir(nombre, vivo.get().valor !== 0 ? 0 : 1)}
-          />
-        </box>
-      )
-    }
-
-    // `menu`: las opciones las publica el aparato (`--list-ctrls-menus`), no una
-    // tabla nuestra — "50 Hz"/"60 Hz" en `power_line_frequency`, los cuatro modos
-    // de `auto_exposure`…
-    return (
-      <box
-        cssClasses={["qs-camara-control", "qs-display-compact-field"]}
-        orientation={Gtk.Orientation.VERTICAL}
-        spacing={0}
-        sensitive={sensible}
-      >
-        {cabecera(["qs-dropdown-header"])}
-        <DisplaySelect
-          compact
-          current={vivo((c) => c.opciones.find((o) => o.valor === c.valor)?.etiqueta ?? String(c.valor))}
-          options={vivo((c) => c.opciones.map((o) => ({
-            label: o.etiqueta,
-            value: String(o.valor),
-            active: o.valor === c.valor,
-          })))}
-          onSelect={(value: string) => escribir(nombre, Number(value))}
-        />
-      </box>
-    )
-  }
-
-  return (
-    // El overlay con `display-select-host` es obligatorio: es donde `DisplaySelect`
-    // cuelga su lista desplegada (no usa un Gtk.Popover para no robarle el foco al
-    // panel). Sin él, los desplegables de menú no se abren y no avisan.
-    <overlay cssClasses={["display-select-host"]} hexpand>
-    <box cssClasses={["qs-camara-menu"]} orientation={Gtk.Orientation.VERTICAL} spacing={5} hexpand>
-      <QsMenuHeader title="Cámara" onBack={onBack} />
-
-      {/* Aviso discreto de privacidad: quién la tiene abierta. */}
-      <box cssClasses={["qs-camara-aviso"]} spacing={6} visible={camaraEnUso}>
-        <label cssClasses={["qs-camara-aviso-icono"]} label="󰄉" />
-        <TextoAcotadoQs
-          cssClasses={["qs-camara-aviso-texto"]}
-          label={usoCamara((u) => descripcionUso(u))}
-        />
-      </box>
-
-      {/* Killswitch. `visible` atado a `bloqueoDisponible`: en un equipo donde el paso
-          `sistema` del instalador no llegó a correr no existe el helper root-owned, y un
-          interruptor que fallara con "command not found" al pulsarlo es peor que no tenerlo.
-          El resto de esta vista no depende de él.
-
-          Insensible mientras hay una orden en vuelo: `udevadm settle` tarda un instante y dos
-          pulsaciones seguidas se pisarían, dejando el interruptor y el sistema en desacuerdo. */}
-      <box
-        cssClasses={["qs-section", "qs-camara-bloqueo"]}
-        spacing={8}
-        visible={bloqueoDisponible}
-      >
-        <label
-          cssClasses={camaraBloqueada((b) =>
-            b ? ["qs-section-icon", "bloqueada"] : ["qs-section-icon"])}
-          label={camaraBloqueada((b) => (b ? "󰄚" : "󰄀"))}
-        />
-        <box orientation={Gtk.Orientation.VERTICAL} hexpand halign={Gtk.Align.START}>
-          <label cssClasses={["qs-section-label"]} label="Cámara bloqueada" halign={Gtk.Align.START} />
-          {/* Lo que el interruptor NO hace, dicho donde se decide. Bloquear impide ABRIR la
-              cámara; no cierra un descriptor ya abierto, así que una videollamada en curso
-              sigue viendo imagen hasta que suelte el dispositivo. Callarlo dejaría al usuario
-              creyendo que ha cortado algo que sigue emitiendo. */}
-          <label
-            cssClasses={["qs-camara-bloqueo-nota"]}
-            label={createComputed([camaraBloqueada, camaraEnUso], (bloqueada, enUso) =>
-              bloqueada && enUso
-                ? "Una app la tenía abierta: seguirá viéndola hasta que la cierre"
-                : "Impide que las apps la abran")}
-            wrap
-            halign={Gtk.Align.START}
-          />
-        </box>
-        <Interruptor
-          activo={camaraBloqueada}
-          alAlternar={alternarBloqueo}
-          sensible={bloqueoOcupado((ocupado) => !ocupado)}
-        />
-      </box>
-
-      {/* Selector — no se pinta con una sola cámara, igual que el de monitores. */}
-      <box
-        cssClasses={["qs-section", "qs-camara-selector"]}
-        orientation={Gtk.Orientation.VERTICAL}
-        spacing={0}
-        visible={createComputed([camaras], (lista) => lista.length > 1)}
-      >
-        <label cssClasses={["qs-dropdown-header"]} label="CÁMARA" halign={Gtk.Align.START} />
-        <DisplaySelect
-          compact
-          current={camaraSel((c: Camara | null) => c?.nombre ?? "—")}
-          options={createComputed([camaras, camaraSel], (lista, actual) =>
-            lista.map((c) => ({ label: c.nombre, value: c.clave, active: c.clave === actual?.clave })))}
-          onSelect={seleccionar}
-        />
-      </box>
-
-      <box cssClasses={["qs-section", "qs-camara-panel"]} orientation={Gtk.Orientation.VERTICAL} spacing={4}>
-        {/* Ni sección vacía ni sliders muertos: lo que hay es lo que se dice. */}
-        {/* Con la cámara BLOQUEADA, `v4l2-ctl` falla por permisos y la lista sale vacía: el
-            texto de "no expone controles" sería falso y mandaría a buscar un problema en el
-            aparato. La causa se dice tal cual. */}
-        <label
-          cssClasses={["qs-camara-vacio"]}
-          label={camaraBloqueada((b) => b
-            ? "Cámara bloqueada: desbloquéala para ajustarla"
-            : "Esta cámara no expone controles ajustables")}
-          wrap
-          halign={Gtk.Align.CENTER}
-          visible={createComputed([filas, cargando], (lista, ocupado) => !ocupado && lista.length === 0)}
-        />
-        <Gtk.ScrolledWindow
-          cssClasses={["qs-camara-scroll"]}
-          hscrollbarPolicy={Gtk.PolicyType.NEVER}
-          vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
-          propagateNaturalHeight
-          maxContentHeight={340}
-        >
-          <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
-            <For each={filas} id={(fila: FilaControlCamara) => fila.clave}>
-              {(fila: FilaControlCamara) => FilaControl(fila)}
-            </For>
-          </box>
-        </Gtk.ScrolledWindow>
-      </box>
-
-      <box cssClasses={["qs-camara-acciones"]} spacing={6} homogeneous>
-        <button
-          cssClasses={["qs-camara-btn"]}
-          sensitive={hayCamara}
-          onClicked={() => {
-            const camara = camaraSel.get()
-            if (camara) abrirVistaPrevia(camara)
-          }}
-        >
-          <box spacing={6} halign={Gtk.Align.CENTER}>
-            <label cssClasses={["qs-camara-btn-icono"]} label="󰄀" />
-            <label label="Probar" />
-          </box>
-        </button>
-        <button
-          cssClasses={["qs-camara-btn", "restablecer"]}
-          sensitive={hayCamara}
-          onClicked={restablecer}
-        >
-          <box spacing={6} halign={Gtk.Align.CENTER}>
-            <label cssClasses={["qs-camara-btn-icono"]} label="󰑐" />
-            <label label="Restablecer" />
-          </box>
-        </button>
-      </box>
-    </box>
-    </overlay>
-  )
-}
-
 // ── Section 6: Footer ─────────────────────────────────────────────────────────
 
 function QsFooter() {
@@ -4016,7 +2774,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
           activo={btPowered}
           clasesAdicionales={["qs-header-toggle"]}
           visible={btSupported}
-          alAlternar={() => { void toggleBluetoothPower(bt) }}
+          alAlternar={() => { void fijarEnergiaBluetooth(!bt.isPowered) }}
         />
       </QsMenuHeader>
 

@@ -36,6 +36,7 @@ if (!sinAgs) {
   const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
     exportar: ["QsWifiMenu", "QsBluetoothMenu"],
     dobles: {
+      "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),
       "ags/estado/shell": shell,
       "ags/componentes/Interruptor": Interruptor,
       "ags/servicios/red/estadoWifi": { observarEstadoWifi: () => estadoWifi, refrescarEstadoWifi: () => {} },

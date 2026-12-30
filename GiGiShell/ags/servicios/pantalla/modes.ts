@@ -1,5 +1,5 @@
 // Lógica pura de gestión de pantallas — SIN imports GTK/GLib para que corra bajo
-// `node --test`. La cola reactiva (poller, UI, persistencia) vive en QuickSettings.tsx.
+// `node --test`. El sondeo y la persistencia viven en service.ts.
 
 export interface RefreshRate {
   hz: number        // redondeado, para la etiqueta ("144")
