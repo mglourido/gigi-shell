@@ -174,9 +174,31 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 
 **Pruebas y desarrollo.**
 - **Los tests van en `tests/`**, en la misma ruta que su código (`ags/x/y.ts` → `tests/ags/x/y.test.ts`), y sobre
-  lógica pura, sin imports de GTK. **`tests/ejecutar.sh`** los pasa todos (`--rust` añade los de los binarios; un
-  texto filtra por ruta): pásalo antes de dar por bueno un cambio que tengan cubierto.
-  Uno suelto: `node --test tests/…/archivo.test.ts`, `python3 tests/…/archivo.test.py` o `cargo test` en el crate.
+  lógica pura, sin imports de GTK. Los de Rust viven en su crate.
+- **Suite completa del shell.** Antes de dar por bueno un cambio cubierto por la suite, ejecútala desde
+  `GiGiShell/` en un equipo con el escritorio instalado, fuera de cualquier jaula y con Bash 5.1 o posterior.
+
+  ```sh
+  bash bin/preflight.sh --installed && bash tests/ejecutar.sh --jaulas-en-paralelo
+  ```
+
+  El ejecutor paraleliza la lógica TypeScript de AGS con `TRABAJOS_TEST` (una plaza por CPU disponible, hasta
+  16 por defecto). Luego ejecuta las jaulas con `JAULAS_TEST` (7 por defecto, limitado por `TRABAJOS_TEST`).
+  Con al menos cuatro plazas efectivas para jaulas, Barra y Ajustes reparten sus casos en varios grupos.
+  Si siete jaulas saturan la GPU o la RAM, prueba `JAULAS_TEST=4 bash tests/ejecutar.sh --jaulas-en-paralelo`.
+  `TRABAJOS_TEST=1` o ejecutar dentro de una jaula (`GIGI_JAULA`) desactiva el paralelismo de las jaulas.
+- **Comprueba el objetivo de 10 minutos.** Usa el `Tiempo total` del resumen y, si lo supera, revisa las
+  duraciones por prueba o grupo. Compara el mismo conjunto de pruebas en el mismo equipo. Revisa los
+  fallos, los `OMITIDO` y los saltos de los contratos antes de dar la suite por validada. `PLAZO_TEST`
+  cambia el límite por prueba o grupo.
+- **Iteración y diagnóstico.** Pasa un texto para filtrar por ruta. Por ejemplo,
+  `bash tests/ejecutar.sh --jaulas-en-paralelo tests/contratos/barra-real.test.py` repite solo esa suite.
+  Usa `TRABAJOS_TEST=1` con ese filtro si necesitas reproducir un fallo en serie.
+  En un entorno sin escritorio, `bash tests/ejecutar.sh --sin-jaulas ags/` permite comprobar la lógica de AGS
+  (Node 22.18 o posterior para TypeScript). `--sin-jaulas` prevalece si se combina con `--jaulas-en-paralelo`.
+  Los demás contratos del sistema siguen necesitando sus dependencias. Para un cambio en Rust, ejecuta
+  `cargo test` desde el crate afectado. Usa `--rust` para añadir todos los crates a la suite completa y
+  cuenta su tiempo de compilación aparte al comparar con el objetivo del shell.
 - **`tests/contratos/` es la excepción:** no refleja un fichero de código ni es hermético. Comprueba en solo
   lectura lo que el shell da por hecho del sistema real (Hyprland, comandos, `/sys`, D-Bus, `gi`) y valida el
   config con tus ajustes reales copiados a un `HOME` temporal. Un rojo tras actualizar paquetes es la señal buscada.
