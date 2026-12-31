@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import {
   actualizarMemoriaPosiciones, ordenarClientesEscritorio, recordarEscritorioReciente,
   seleccionarEscritoriosRecientes, type MemoriaPosiciones,
-} from "../../../../../ags/modulos/barra/escritorios/orden.ts"
+} from "../../../../../ags/servicios/escritorios/orden.ts"
 
 const v = (address: string, x: number | null, y: number | null, fullscreen = 0) => ({ address, x, y, fullscreen })
 const orden = (clientes: ReturnType<typeof v>[], memoria?: MemoriaPosiciones) =>

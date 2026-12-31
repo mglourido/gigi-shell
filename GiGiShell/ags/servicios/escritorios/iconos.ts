@@ -1,14 +1,14 @@
-import tamanosPersonalizados from "../../../config/tamanos_iconos.json" with { type: "json" }
-import { candidatosIdentificadorAplicacion } from "../../../servicios/aplicaciones/identificadores"
-import { obtenerEntradaEscritorio } from "../../../servicios/aplicaciones/entradasEscritorio"
-import { obtenerGlifoAplicacion } from "../../../servicios/aplicaciones/glifos"
+import tamanosPersonalizados from "../../config/tamanos_iconos.json" with { type: "json" }
+import { candidatosIdentificadorAplicacion } from "../aplicaciones/identificadores"
+import { obtenerEntradaEscritorio } from "../aplicaciones/entradasEscritorio"
+import { obtenerGlifoAplicacion } from "../aplicaciones/glifos"
 import {
   obtenerIconoGenericoAplicacion,
   obtenerIconoOriginalAplicacion,
   obtenerNombreIconoAplicacion,
-} from "../../../servicios/aplicaciones/iconos"
-import { esClienteJuego } from "../../../servicios/juegos/evidencia"
-import { describirJuego, GLIFO_JUEGO } from "../../../servicios/juegos/iconos"
+} from "../aplicaciones/iconos"
+import { esClienteJuego } from "../juegos/evidencia"
+import { describirJuego, GLIFO_JUEGO } from "../juegos/iconos"
 import { construirDescripcionEscritorio } from "./descripcion"
 import type { ClienteEscritorio, IconoClienteEscritorio } from "./modelo"
 

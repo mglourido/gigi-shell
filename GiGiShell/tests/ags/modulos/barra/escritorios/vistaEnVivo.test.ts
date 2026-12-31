@@ -44,7 +44,7 @@ if (!sinAgs) {
     "ags/gtk4": { Gtk: universal("Gtk") },
   }
   vista = await cargarTsx("ags/modulos/barra/escritorios/vistaEnVivo.ts", { dobles })
-  fondo = await cargarTsx("ags/modulos/barra/escritorios/fondoMiniatura.ts", { dobles })
+  fondo = await cargarTsx("ags/servicios/escritorios/fondoMiniatura.ts", { dobles })
   sistema.responder = () => consulta
 }
 

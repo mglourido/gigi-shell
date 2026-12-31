@@ -68,7 +68,7 @@ if (!sinAgs) {
         avisarVentanas = f; f(); return () => { avisarVentanas = null } } },
       "ags/servicios/ventanas/emergentesX11": { filtrarVentanasDeUsuario: (v: any[]) => v },
       "ags/servicios/aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: (c: any) => ({ nombre: c.class.toUpperCase() }) },
-      "ags/modulos/barra/escritorios/iconos": { obtenerIconosClientesEscritorio: (cs: any[]) =>
+      "ags/servicios/escritorios/iconos": { obtenerIconosClientesEscritorio: (cs: any[]) =>
         cs.map((c) => ({ direccion: c.address, icono: c.class, esGlifo: false, iconoGio: null })) },
       "ags/utilidades/fpsRecorrido": { escalaDeWidget: () => 1, hzDeWidget: () => 60, intervaloPorPixel: () => 16 },
       "ags/servicios/juegos/registro": { clientesJuego, clienteJuegoEnFoco: juegoEnFoco },

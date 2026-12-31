@@ -33,8 +33,8 @@ simular({
   },
   "ags/gtk4/app": { default: {} }, "ags/process": { execAsync },
   "../componentes/anclaBarra": { margenBajoBarra: () => ({ get: () => 41, subscribe: () => () => {} }) },
-  "./areaUtilSalida": { obtenerAreaUtilSalida: () => new Promise((r) => pendientes.push(() => r(null))) },
-  "./fondoMiniatura": { cargarFondoMiniatura: () => () => vivos.push("fuera fondo") },
+  "../../../servicios/escritorios/areaUtilSalida": { obtenerAreaUtilSalida: () => new Promise((r) => pendientes.push(() => r(null))) },
+  "../../../servicios/escritorios/fondoMiniatura": { cargarFondoMiniatura: () => () => vivos.push("fuera fondo") },
   "./vistaEnVivo": { iniciarVistaEnVivo: (n: string) => (vivos.push(`vivo ${n}`), () => vivos.push(`fin ${n}`)) },
 })
 const { crearGestorVistaPreviaEscritorios } = await import("../../../../../ags/modulos/barra/escritorios/gestorVistaPrevia.ts")

@@ -5,8 +5,8 @@ import app from "ags/gtk4/app"
 import { adquirirRepintadoCaptura } from "../../../servicios/escritorios/repintadoCapturas"
 
 import { margenBajoBarra } from "../componentes/anclaBarra"
-import { type AreaUtilSalida, obtenerAreaUtilSalida } from "./areaUtilSalida"
-import { cargarFondoMiniatura } from "./fondoMiniatura"
+import { type AreaUtilSalida, obtenerAreaUtilSalida } from "../../../servicios/escritorios/areaUtilSalida"
+import { cargarFondoMiniatura } from "../../../servicios/escritorios/fondoMiniatura"
 import { iniciarVistaEnVivo } from "./vistaEnVivo"
 
 const ANCHO_VISTA_PREVIA = 280
