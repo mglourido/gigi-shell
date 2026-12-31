@@ -34,7 +34,6 @@ import {
   hideTrayApp, showTrayApp, forgetTrayApp, setTrayOverflowAt,
   type TrayAppInfo,
 } from "../trayApps"
-import textos from "../../../textos/ajustes/general.json" with { type: "json" }
 import textosAccesibilidad from "../../../textos/ajustes/accesibilidad.json" with { type: "json" }
 import textosPersonalizacion from "../../../textos/ajustes/personalizacion.json" with { type: "json" }
 import textosApps from "../../../textos/ajustes/apps.json" with { type: "json" }

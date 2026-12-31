@@ -1,32 +1,5 @@
-// modulos/ajustes/inicio/SeccionAppsInicio.tsx — Ajustes > Apps al inicio.
-//
-// La mitad de escritura de `servicios/aplicaciones/appsInicio.ts`: un buscador
-// para añadir apps instaladas, un campo libre para lo que no tenga `.desktop`,
-// y la lista de lo que ya se abre al entrar. Quien EJECUTA la lista es
-// `inicializador/apps-inicio.sh` desde el autostart de Hyprland; aquí no se
-// lanza nada salvo el botón «probar», que es una acción explícita del usuario.
-//
-// ── El catálogo se lee UNA vez, al construir la sección ───────────────────────
-// `catalogoAppsInstaladas()` corre en el cuerpo del componente, no dentro del
-// filtro. La sección se construye al abrirla y se desmonta al cerrar Ajustes
-// (ver el <With> único de SettingsPanel.tsx), así que ese "una vez" es una vez
-// por visita — y rehacerlo en cada pulsación de tecla habría metido un
-// `Gio.AppInfo.get_all()` en el camino de escribir.
-//
-// ── Dónde vive el foco, que aquí no es un detalle de estilo ───────────────────
-// Los tres `Gtk.Entry` (el buscador y los dos del comando manual) están FUERA
-// de toda lista que se reconstruya. Es la misma precaución que documenta
-// `disco/RutasPersonalizadas.tsx`: reconstruir una lista que contiene el widget
-// con el foco es lo que en este repositorio acaba en SIGSEGV, no en un warning.
-// Los resultados del buscador sí se rehacen a cada tecla, y por eso dentro de
-// ellos no hay nada editable — solo una etiqueta y un botón.
-//
-// ── Las filas guardadas van con `<For id>` y leen por accessor ────────────────
-// Con clave, una fila se construye UNA vez y su objeto no vuelve a llegar (ver
-// la auditoría del <For> en ags/modulos/barra/CLAUDE.md). Así que cada fila deriva su propio
-// accessor de `appsInicio` en vez de leer del objeto que recibió: sin eso,
-// pulsar el interruptor cambiaría el JSON y la fila seguiría pintando el valor
-// viejo, sin un solo error.
+// El catálogo se lee una vez por visita. Conserva los campos editables fuera de
+// las listas, y los accessors por fila estable. Ver CLAUDE.md de Apps al inicio.
 
 import { For, createState, onCleanup, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"

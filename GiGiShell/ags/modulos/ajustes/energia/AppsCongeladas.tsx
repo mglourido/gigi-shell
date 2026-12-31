@@ -31,30 +31,13 @@
 
 import { For, createState } from "ags"
 import { Gtk } from "ags/gtk4"
+import FilaTextoEliminable from "../componentes/FilaTextoEliminable"
 import { BotonAjustes, EntradaTextoAjustes, ListaAjustes, TarjetaAjustes, TextoInformativo, TituloSubseccion } from "../componentes"
 import { esAppProhibida } from "../../../servicios/energia/suspensionFalsa/scopesApps"
 import { leerAppsConScope } from "../../../servicios/energia/suspensionFalsa/scopesSystemd"
 import { sfAppsCongeladas, setSfAppsCongeladas } from "../../../servicios/energia/powerState.ts"
 import textos from "../../../textos/ajustes/energia.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
-
-/** Fila de una app ya guardada: el nombre y el botón de quitar. */
-function FilaApp({ nombre }: { nombre: string }) {
-  return (
-    <box spacing={5} valign={Gtk.Align.CENTER} cssClasses={["sp-rule-row"]}>
-      <label cssClasses={["sp-clase-nombre"]} label={nombre} halign={Gtk.Align.START} ellipsize={3} />
-      <box hexpand />
-      <button
-        cssClasses={["sp-rule-del"]}
-        valign={Gtk.Align.CENTER}
-        tooltipText={textos.suspensionFalsa.apps.quitar}
-        onClicked={() => setSfAppsCongeladas(sfAppsCongeladas.get().filter((a) => a !== nombre))}
-      >
-        <label label="󰅖" />
-      </button>
-    </box>
-  )
-}
 
 export default function AppsCongeladas() {
   const [candidatos, fijarCandidatos] = createState<string[]>([])
@@ -109,7 +92,8 @@ export default function AppsCongeladas() {
               (el setter deduplica), así que es la clave natural y quitar una entrada no
               reconstruye las demás. */}
           <For each={sfAppsCongeladas} id={(nombre: string) => nombre}>
-            {(nombre: string) => <FilaApp nombre={nombre} />}
+            {(nombre: string) => <FilaTextoEliminable texto={nombre} quitar={textos.suspensionFalsa.apps.quitar}
+              alQuitar={() => setSfAppsCongeladas(sfAppsCongeladas.get().filter((a) => a !== nombre))} />}
           </For>
         </ListaAjustes>
 

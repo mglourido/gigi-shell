@@ -1,19 +1,5 @@
-// modulos/ajustes/disco/SeccionAlmacenamiento.tsx — Ajustes > Almacenamiento.
-//
-// Dos destinos de la navegación, un solo componente (mismo patrón que `SeccionSistema` y
-// `SeccionSeguridad`): «Almacenamiento» enseña qué ocupa el disco y «Liberar espacio» decide qué
-// se borra y cuándo.
-//
-// ── Se pinta LLENO en el primer frame ────────────────────────────────────────
-// El análisis obliga a recorrer el sistema de ficheros y tarda segundos. Se construye con el
-// análisis anterior leído de `~/.cache/gigishell/almacenamiento.json` (síncrono, ~1 ms) y el nuevo
-// entra por detrás cuando llega, igual que Ajustes > Sistema. Sin caché previa —primera vez en un
-// equipo— sí se ve el spinner, que es cuando de verdad no hay nada que enseñar.
-//
-// ── El directorio se llama `disco/` y el servicio `servicios/disco/` ─────────
-// NO `almacenamiento/`: ese nombre ya está cogido por `servicios/almacenamiento/`, que es la
-// lectura y escritura de los JSON del shell — nada que ver con el espacio en disco. Dos cosas con
-// el mismo nombre a dos niveles distintos del árbol es una trampa para el siguiente que grepee.
+// Almacenamiento y Liberar espacio muestran el último análisis mientras llega
+// el nuevo. Ver la guía de Disco para el ciclo de vida de la caché.
 import { Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import GLib from "gi://GLib"
@@ -57,6 +43,16 @@ type VistaAlmacenamiento = "uso" | "limpieza"
 // coste de reconstruir está cubierto por la caché de disco. El porqué completo, allí.
 
 // ── Piezas ───────────────────────────────────────────────────────────────────
+
+function AvisoResultadoLimpieza({ resultado }: { resultado: Accessor<ResultadoLimpieza | null> }) {
+  return (
+    <With value={resultado}>
+      {(r: ResultadoLimpieza | null) =>
+        r ? <TextoInformativo cssClasses={["alm-resultado", r.estado]} label={textoResultado(r)} wrap xalign={0} maxWidthChars={60} />
+          : <box />}
+    </With>
+  )
+}
 
 function BarraDisco({ disco }: { disco: Disco }) {
   const severidad = severidadUso(disco.porcentaje)
@@ -154,11 +150,7 @@ function FilaCategoriaVista({ fila, limpiezas, columnas }: {
       {fila.nota
         ? <TextoInformativo cssClasses={["alm-nota"]} label={fila.nota} wrap xalign={0} maxWidthChars={60} />
         : <box />}
-      <With value={resultado}>
-        {(r: ResultadoLimpieza | null) =>
-          r ? <TextoInformativo cssClasses={["alm-resultado", r.estado]} label={textoResultado(r)} wrap xalign={0} maxWidthChars={60} />
-            : <box />}
-      </With>
+      <AvisoResultadoLimpieza resultado={resultado} />
     </box>
   )
 }
@@ -419,11 +411,7 @@ function AccionManual({ id, limpiezas, botones }: { id: IdAccion; limpiezas: Lim
           <label label={ocupado((esta: boolean) => esta ? textos.estados.limpiando : meta.boton)} />
         </BotonAjustes>
       </box>
-      <With value={resultado}>
-        {(r: ResultadoLimpieza | null) =>
-          r ? <TextoInformativo cssClasses={["alm-resultado", r.estado]} label={textoResultado(r)} wrap xalign={0} maxWidthChars={60} />
-            : <box />}
-      </With>
+      <AvisoResultadoLimpieza resultado={resultado} />
     </box>
   )
 }

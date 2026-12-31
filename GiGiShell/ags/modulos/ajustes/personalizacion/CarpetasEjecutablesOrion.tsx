@@ -1,11 +1,8 @@
-// Carpetas extra donde Orion busca archivos por extensión (.pdf, .AppImage,
-// .jar…). Misma forma que `AppsNotificacionesOrion.tsx` (filas con borrar + campo
-// para añadir). Sin botón de examinar a propósito: esta ventana es una
-// layer-shell OVERLAY y un diálogo de ficheros saldría por debajo, invisible
-// (ver `sonido/CampoRutaAudio.ts`). Las carpetas fijas no salen en la lista: no
-// se pueden quitar, y el texto de ayuda las nombra.
+// El panel OVERLAY taparía un diálogo normal de archivos. Las carpetas fijas
+// se enumeran en la ayuda y las personalizadas se editan por ruta.
 import { For, createState } from "ags"
 import { Gtk } from "ags/gtk4"
+import FilaTextoEliminable from "../componentes/FilaTextoEliminable"
 import GLib from "gi://GLib"
 import TextoInformativo from "../componentes/TextoInformativo"
 import TituloSubseccion from "../componentes/TituloSubseccion"
@@ -17,23 +14,6 @@ import { expandirCarpeta } from "../../orion/data/ejecutables.modelo"
 import textos from "../../../textos/ajustes/personalizacion.json" with { type: "json" }
 
 const t = textos.orion.ejecutables
-
-function FilaCarpeta({ ruta }: { ruta: string }) {
-  return (
-    <box spacing={5} valign={Gtk.Align.CENTER} cssClasses={["sp-rule-row"]}>
-      <label cssClasses={["sp-clase-nombre"]} label={ruta} halign={Gtk.Align.START} ellipsize={2} tooltipText={ruta} />
-      <box hexpand />
-      <button
-        cssClasses={["sp-rule-del"]}
-        onClicked={() => removeOrionRutaEjecutables(ruta)}
-        valign={Gtk.Align.CENTER}
-        tooltipText={t.quitar}
-      >
-        <label label="󰅖" />
-      </button>
-    </box>
-  )
-}
 
 export default function CarpetasEjecutablesOrion() {
   let entrada: Gtk.Entry
@@ -63,7 +43,7 @@ export default function CarpetasEjecutablesOrion() {
         cssClasses={["orion-notis-lista"]}
       >
         <For each={orionRutasEjecutables}>
-          {(ruta: string) => <FilaCarpeta ruta={ruta} />}
+          {(ruta: string) => <FilaTextoEliminable texto={ruta} alQuitar={() => removeOrionRutaEjecutables(ruta)} quitar={t.quitar} ruta />}
         </For>
       </ListaAjustes>
 

@@ -1,11 +1,7 @@
-// Qué apps salen en la página "Notificaciones" de Inicio de Orion. Misma forma que
-// `componentes/ListaClasesVentana.tsx` (filas con borrar + campo para añadir), pero
-// sin el botón de "ventana actual": aquí lo que se compara es el NOMBRE DE APP de
-// la notificación, que no tiene por qué coincidir con la clase de ninguna ventana.
-// Su equivalente útil son las sugerencias: las apps que ya han mandado algo y aún
-// no están en la lista, para añadirlas con un clic sin adivinar cómo se anuncian.
+// La lista usa el nombre con el que se anuncia la app en sus notificaciones.
 import { For, createComputed } from "ags"
 import { Gtk } from "ags/gtk4"
+import FilaTextoEliminable from "../componentes/FilaTextoEliminable"
 import TextoInformativo from "../componentes/TextoInformativo"
 import TituloSubseccion from "../componentes/TituloSubseccion"
 import { ListaAjustes, EntradaTextoAjustes, BotonAjustes } from "../componentes"
@@ -14,23 +10,6 @@ import { notifications } from "../../notificaciones/store"
 import textos from "../../../textos/ajustes/personalizacion.json" with { type: "json" }
 
 const t = textos.orion.notificaciones
-
-function FilaApp({ app }: { app: string }) {
-  return (
-    <box spacing={5} valign={Gtk.Align.CENTER} cssClasses={["sp-rule-row"]}>
-      <label cssClasses={["sp-clase-nombre"]} label={app} halign={Gtk.Align.START} ellipsize={3} />
-      <box hexpand />
-      <button
-        cssClasses={["sp-rule-del"]}
-        onClicked={() => removeOrionNotisApp(app)}
-        valign={Gtk.Align.CENTER}
-        tooltipText={t.quitar}
-      >
-        <label label="󰅖" />
-      </button>
-    </box>
-  )
-}
 
 export default function AppsNotificacionesOrion() {
   let entrada: Gtk.Entry
@@ -68,7 +47,7 @@ export default function AppsNotificacionesOrion() {
         cssClasses={["orion-notis-lista"]}
       >
         <For each={orionNotisApps}>
-          {(app: string) => <FilaApp app={app} />}
+          {(app: string) => <FilaTextoEliminable texto={app} alQuitar={() => removeOrionNotisApp(app)} quitar={t.quitar} />}
         </For>
       </ListaAjustes>
 
