@@ -31,7 +31,6 @@ import {
   quickSettingsVisible,
   closeAllPanels,
   alternarPanelNotificaciones,
-  nightLightTemp,
   qsView,
   setQsView,
   infoSsid,
@@ -69,7 +68,6 @@ import {
   applyPatch,
   acquirePoll,
   releasePoll,
-  setManualTemp,
   nightOn,
   toggleNightNow,
 } from "../../servicios/pantalla/service"
@@ -102,6 +100,7 @@ import ContenedorAnchoQs from "./componentes/ContenedorAnchoQs"
 import QsRowLabel from "./componentes/QsRowLabel"
 import conMarcaEnPista from "../../componentes/conMarcaEnPista"
 import { DIM_FLOOR } from "../../servicios/pantalla/atenuacion"
+import LuzNocturnaQs from "./componentes/LuzNocturnaQs"
 import ModosPantallaQs from "./componentes/ModosPantallaQs"
 import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
@@ -503,7 +502,7 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
           subtitle={monitor}
           active={nightOn}
           onToggle={onDisplayClick}
-          onRightClick={() => toggleNightNow()}
+          onRightClick={toggleNightNow}
         />
       </box>
       <box orientation={Gtk.Orientation.VERTICAL} spacing={6} hexpand>
@@ -606,14 +605,6 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
     },
     (cb) => onCleanup(brightness.subscribe(cb)),
   )
-
-  const tempScale = makeScale(
-    ["qs-slider", "temperature"],
-    () => (nightLightTemp.get() - 1500) / 4500,
-    (v) => setManualTemp(Math.round(v * 4500 + 1500)),
-    (cb) => onCleanup(nightLightTemp.subscribe(cb)),
-  )
-  onCleanup(nightLightTemp.subscribe(() => { tempScale.adjustment.value = (nightLightTemp.get() - 1500) / 4500 }))
 
   return (
     <overlay cssClasses={["display-select-host"]} hexpand>
@@ -803,26 +794,7 @@ function QsDisplayMenu({ onBack }: { onBack: () => void }) {
           {conMarcaEnPista(brightScale, DIM_FLOOR, { desfaseY: 2 })}
         </box>
 
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={2} cssClasses={["qs-night-light-block"]}>
-          <box spacing={7}>
-            <label cssClasses={["qs-section-icon"]} label="󰌾" />
-            <label cssClasses={["qs-section-label"]} label="Luz nocturna" hexpand halign={Gtk.Align.START} />
-            <InlineEditableValue
-              display={nightLightTemp((t) => `${t}K`)}
-              getValue={() => nightLightTemp.get()}
-              onCommit={(value) => setManualTemp(value)}
-              min={1500} max={6000}
-              maxLength={4}
-              labelClass="qs-section-pct"
-              tooltip=""
-              widthRequest={40}
-              centrado
-            />
-            <Interruptor activo={nightOn} alAlternar={() => toggleNightNow()} />
-          </box>
-          {tempScale}
-        </box>
-
+        <LuzNocturnaQs />
         <ModosPantallaQs />
       </box>
     </box>

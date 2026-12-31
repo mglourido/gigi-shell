@@ -41,11 +41,11 @@ if (!sinAgs) {
     setNightRulesEnabled: espia("programacion"), luzPausadaPorJuego: pausada, idModoActivo: modoActivo,
     modosPantalla: modos, anadirModo: espia("anadirModo"), borrarModo: espia("borrarModo"),
     editarModo: espia("editarModo"), saveDisplayConfig: espia("guardar"), setManualTemp: espia("temperatura"),
-    setNightLightManual: espia("luz"),
+    setNightLightManual: espia("luz"), nightLightActive: luzActiva, nightLightTemp: temperatura,
   }
   const comunes = await cargarComunes({
     "ags/servicios/pantalla/service": servicio,
-    "ags/estado/shell": { settingsPanelVisible: panel, brightness: brillo, nightLightActive: luzActiva, nightLightTemp: temperatura },
+    "ags/estado/shell": { settingsPanelVisible: panel, brightness: brillo },
     "ags/servicios/pantalla/brightness": { brightnessSupported: true, applyBrightness: espia("brillo") },
     "ags/utilidades/deslizador": { conectarCambioDeslizador: (d: any, fn: unknown) => { d.cambiar = fn } },
     "ags/modulos/ajustes/preferences": {

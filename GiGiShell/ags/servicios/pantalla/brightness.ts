@@ -32,10 +32,8 @@ export const [brightness, setBrightness] = createState(0.5)
  *  constante — los sliders se enganchan a él con `visible={brightnessSupported}`. */
 export const [brightnessSupported, setBrightnessSupported] = createState(false)
 
-/** Factor de gamma pedido por el tramo software del slider (1 = sin atenuar). Publicado
- *  aquí pero APLICADO en `service.ts`, que es el único dueño del proceso `hyprsunset`:
- *  la luz nocturna y esto comparten la misma CTM, y dos escritores del mismo proceso se
- *  pisarían. `service.ts` se suscribe y reconcilia temperatura + gamma de una vez. */
+/** Factor de gamma pedido por el tramo software (1 = sin atenuar).
+ *  `service.ts` lo envía a hyprsunset junto con la temperatura. */
 export const [softwareDim, setSoftwareDim] = createState(1)
 
 let _backend: BrightnessBackend = "none"
