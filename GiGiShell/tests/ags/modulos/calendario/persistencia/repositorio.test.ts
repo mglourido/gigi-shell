@@ -1,9 +1,10 @@
 // Carga y migración con un disco en memoria: nada de esto toca $HOME.
 import { test, beforeEach } from "node:test"
 import assert from "node:assert/strict"
-import { simular, GLib, ficheros } from "../../../servicios/energia/_falsos.ts"
+import { simular, GLib, ficheros, relojes, turno, vencer } from "../../../servicios/energia/_falsos.ts"
 
 let falloAlEscribir = false
+const escrituras: { titulo?: string; terminar: (ok: boolean) => void }[] = []
 const texto = (v: string | Uint8Array) => typeof v === "string" ? v : new TextDecoder().decode(v)
 simular({
   "gi://GLib": {
@@ -23,11 +24,12 @@ simular({
     cargarJsonCrudo: (r: string) => {
       try { return JSON.parse(ficheros.get(r)!) } catch { return null }
     },
-    saveJsonAsync: () => {},
-    crearGuardadoJsonProgramado: () => () => {},
+    saveJsonAsync: (_r: string, datos: any, _etiqueta: string, _modo: unknown, terminar: (ok: boolean) => void) => {
+      escrituras.push({ titulo: datos.eventos[0]?.titulo, terminar })
+    },
   },
 })
-const { cargarCalendario, RUTA_CALENDARIO, RUTA_ANTIGUA, RUTA_SYNC } =
+const { cargarCalendario, crearGuardadoCalendario, RUTA_CALENDARIO, RUTA_ANTIGUA, RUTA_SYNC } =
   await import("../../../../../ags/modulos/calendario/persistencia/repositorio.ts")
 
 const evento = { id: "e1", titulo: "Cita", todoElDia: true, inicio: { fecha: "2026-03-10" }, fin: { fecha: "2026-03-10" } }
@@ -36,6 +38,8 @@ const copias = () => [...ficheros.keys()].filter((r) => r.startsWith(`${RUTA_CAL
 beforeEach(() => {
   ficheros.clear()
   falloAlEscribir = false
+  escrituras.length = 0
+  relojes.clear()
 })
 
 test("un fichero sano se carga sin copias ni reiniciar la sincronización", () => {
@@ -86,4 +90,26 @@ test("un original antiguo ilegible se deja intacto", () => {
   ficheros.set(RUTA_ANTIGUA, "[{")
   assert.deepEqual(cargarCalendario().eventos, [])
   assert.equal(ficheros.get(RUTA_ANTIGUA), "[{")
+})
+
+
+test("la escritura de una sincronización espera al guardado anterior y cancela el pendiente", async () => {
+  ficheros.set(RUTA_CALENDARIO, JSON.stringify({ version: 1, eventos: [evento] }))
+  const archivo = cargarCalendario()
+  const { programar, guardarAhora } = crearGuardadoCalendario(() => archivo)
+
+  programar()
+  vencer()
+  await turno()
+  archivo.eventos = [{ ...archivo.eventos[0], titulo: "Sincronizada" }]
+  programar()
+  const resultado = guardarAhora()
+  assert.equal(relojes.size, 0)
+  assert.deepEqual(escrituras.map((e) => e.titulo), ["Cita"])
+
+  escrituras[0].terminar(true)
+  await turno()
+  assert.deepEqual(escrituras.map((e) => e.titulo), ["Cita", "Sincronizada"])
+  escrituras[1].terminar(true)
+  assert.equal(await resultado, true)
 })

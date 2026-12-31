@@ -84,11 +84,25 @@ export const [edicion, establecerEdicion] = createState<EdicionEvento | null>(nu
 /** Evento pendiente de confirmar borrado. `null` = no hay confirmación en curso. */
 export const [borradoPendiente, establecerBorradoPendiente] = createState<string | null>(null)
 
-const guardar = crearGuardadoCalendario(() => ({
-  version: 1,
-  eventos: eventos.get(),
-  configuracion: configuracion.get(),
-}))
+function archivoActual(): ArchivoCalendario {
+  return { version: 1, eventos: eventos.get(), configuracion: configuracion.get() }
+}
+
+const { programar: guardar, guardarAhora: persistirEventos } = crearGuardadoCalendario(archivoActual)
+export { persistirEventos }
+
+const [revisionLocal, establecerRevisionLocal] = createState(0)
+
+/** Toda mutación nueva en cola pasa por aquí, copias de conflicto incluidas: sin el aviso no sube
+ *  hasta la siguiente pasada. */
+export function avisarMutacionLocal(): void {
+  establecerRevisionLocal(revisionLocal.get() + 1)
+}
+
+/** Señala cambios propios que dejan una mutación pendiente de subir. */
+export function observarMutacionesLocales(alCambiar: () => void): () => void {
+  return revisionLocal.subscribe(alCambiar)
+}
 
 eventos.subscribe(guardar)
 configuracion.subscribe(guardar)
@@ -234,6 +248,7 @@ export function actualizarEvento(id: string, borrador: BorradorEvento, base?: Ev
     // Sin nada tecleado, o tecleado lo mismo que llegó, no hay dos versiones que conservar.
     if (mismoContenido(editado, base) || (actual && mismoContenido(editado, actual))) return false
     establecerEventos([...eventos.get(), copiaDeConflicto(editado, generarId())])
+    avisarMutacionLocal()
     return true
   }
 
@@ -252,6 +267,7 @@ export function actualizarEvento(id: string, borrador: BorradorEvento, base?: Ev
         : e,
     ),
   )
+  if (actual?.origen === "google") avisarMutacionLocal()
   return false
 }
 
@@ -265,6 +281,7 @@ export function eliminarEvento(id: string) {
         e.id === id ? { ...e, sincronizacion: { ...e.sincronizacion, pendiente: "eliminar" } } : e,
       ),
     )
+    avisarMutacionLocal()
   } else {
     establecerEventos(eventos.get().filter((e) => e.id !== id))
   }

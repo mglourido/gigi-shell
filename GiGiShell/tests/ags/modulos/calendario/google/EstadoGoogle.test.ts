@@ -26,13 +26,17 @@ if (!sinAgs) {
         File: { new_for_path: () => ({ monitor_file: () => ({ connect: (senal: string, fn: any) => { if (senal === "changed") alCambiarCredenciales = fn } }) }) },
       } },
       "ags/utilidades/abrirTerminal": { abrirEnTerminal: async (ruta: string) => { espia("terminal")(ruta) } },
+      "ags/estado/shell": { calendarVisible: estado(false) },
+      "ags/modulos/calendario/estado": { observarMutacionesLocales: () => () => {} },
       "ags/modulos/calendario/google/autenticacion": { RUTA_CREDENCIALES: "/inventado/cred.json", hayCuentaConfigurada: () => hayCuenta },
       "ags/modulos/calendario/google/sincronizacion": {
         estadoSync: sync, establecerEstadoSync: (e: any) => { espia("fase")(e.fase) },
-        sincronizar: async (o: object) => { espia("sincronizar")(o) }, textoEstado: () => "",
+        sincronizar: async (o: object) => { espia("sincronizar")(o) }, sincronizarTrasEdicion: async () => {},
       },
     },
   })
+  const { iniciarGoogleCalendar } = await import("../../../../../ags/modulos/calendario/google/controlador.ts")
+  iniciarGoogleCalendar()
 }
 
 test("con cuenta sincroniza; sin ella abre el asistente una sola vez por pulsación doble", { skip: sinAgs }, async () => {
@@ -56,8 +60,10 @@ test("al escribirse las credenciales sincroniza; el chip refleja cada fase", { s
   const boton = m.EstadoGoogle()
   hayCuenta = true
   anotado()
+  hayCuenta = false
   alCambiarCredenciales(null, null, null, 2)
-  assert.deepEqual(anotado(), [], "borrarlas no sincroniza")
+  assert.deepEqual(anotado(), [["fase", "sin-configurar"]])
+  hayCuenta = true
   alCambiarCredenciales(null, null, null, 3)
   assert.deepEqual(anotado(), [["sincronizar", { manual: true }]])
   const vistos = new Set<string>()

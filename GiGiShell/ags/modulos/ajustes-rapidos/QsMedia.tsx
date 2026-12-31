@@ -24,7 +24,7 @@ import {
 import { findMediaClient } from "../../servicios/multimedia/mediaClient"
 import { obtenerEstadoReproductor, reproductoresMultimedia, revisionMultimedia } from "../../servicios/multimedia/mpris"
 import { pintarOndasProgreso } from "./componentes/ondasProgreso"
-import { cambiarPista, leerDuracionPublicada, prepararDuracionFirefox } from "../../servicios/multimedia/controlReproductor"
+import { alternarReproduccion, cambiarPista, leerDuracionPublicada, prepararDuracionFirefox } from "../../servicios/multimedia/controlReproductor"
 import { enfocarVentana } from "../../servicios/ventanas/acciones"
 
 export default function QsMedia() {
@@ -852,10 +852,7 @@ export default function QsMedia() {
             }}>
               <label label="󰒮" />
             </button>
-            <button cssClasses={["qs-media-btn"]} onClicked={() => {
-              const p = reproductoresMultimedia.get()[playerIndex.get()]
-              if (p) p.play_pause()
-            }}>
+            <button cssClasses={["qs-media-btn"]} onClicked={() => alternarReproduccion(reproductoresMultimedia.get()[playerIndex.get()])}>
               <label label={isPlaying((v) => v ? "󰏤" : "󰐊")} />
             </button>
             <button cssClasses={["qs-media-btn"]} onClicked={() => {

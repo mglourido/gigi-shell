@@ -21,6 +21,8 @@ simular({
 })
 const s = await import("../../../../ags/servicios/spotify/SpotifyService.ts")
 
+const { releerCredenciales } = await import("../../../../ags/servicios/spotify/autenticacion.ts")
+
 const ID = "0123456789abcdefABCDEF"
 let api: (url: string, argv: string[]) => string = () => "\n200"
 let tokens: string = JSON.stringify({ access_token: "nuevo", expires_in: 3600 })
@@ -59,6 +61,29 @@ test("el token se pide una vez, se reutiliza y se renueva al caducar o si la cac
   ficheros.set(TOKEN, "a medias {")
   assert.equal(await s.getAccessToken(), "nuevo")
   assert.equal(peticiones("accounts.").length, 3)
+})
+
+test("las consultas simultáneas comparten la renovación de Spotify", async () => {
+  assert.deepEqual(await Promise.all([s.getAccessToken(), s.getAccessToken()]), ["nuevo", "nuevo"])
+  assert.equal(peticiones("accounts.").length, 1)
+  assert.equal(releerCredenciales(), true)
+  assert.equal(await s.getAccessToken(), "nuevo")
+  assert.equal(peticiones("accounts.").length, 1, "releer las mismas claves conserva el token")
+})
+
+test("una renovación en vuelo no guarda un token de la cuenta anterior", async () => {
+  let responderAnterior!: (valor: string) => void
+  const anterior = new Promise<string>((resolver) => { responderAnterior = resolver })
+  sistema.responder = () => anterior
+  const resultadoAnterior = s.getAccessToken()
+
+  ficheros.set(CREDS, JSON.stringify({ client_id: "c", client_secret: "s", refresh_token: "r2" }))
+  assert.equal(releerCredenciales(), true)
+  sistema.responder = () => JSON.stringify({ access_token: "segunda-cuenta", expires_in: 3600 })
+  assert.equal(await s.getAccessToken(), "segunda-cuenta")
+  responderAnterior(JSON.stringify({ access_token: "primera-cuenta", expires_in: 3600 }))
+  assert.equal(await resultadoAnterior, null)
+  assert.equal(await s.getAccessToken(), "segunda-cuenta")
 })
 
 test("un rechazo o una respuesta que no es JSON al refrescar no dan token", async () => {
@@ -111,6 +136,7 @@ test("traer el audio elige este equipo por nombre antes que otro ordenador", asy
   )
   assert.equal(await transferencia(lista), "ok")
   assert.match(ejecutados.at(-1)!.at(-1)!, /"yo"/)
+  assert.ok(peticiones("/me/player").every((a) => a.includes("-m")), "sin límite, una red colgada bloquea el clic")
 })
 
 test("traer el audio: ya aquí, sin este equipo, cuenta free y fallos", async () => {

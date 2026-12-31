@@ -7,7 +7,7 @@
 // el calendario se desconectó— no puede vaciar la lista.
 
 import type { EventoCalendario } from "../dominio/tipos.ts"
-import { esLocal } from "./mapeo.ts"
+import { CALENDARIO_LOCAL } from "../dominio/tipos.ts"
 
 export interface EntradaFusion {
   /** Eventos que Google ha devuelto en esta pasada. */
@@ -44,11 +44,6 @@ export interface ResultadoFusion {
 export function fusionar(locales: EventoCalendario[], entrada: EntradaFusion): ResultadoFusion {
   const { remotos, eliminados, calendarioId, completa } = entrada
 
-  const porRemoto = new Map<string, EventoCalendario>()
-  for (const ev of locales) {
-    if (ev.remotoId && ev.calendarioId === calendarioId) porRemoto.set(ev.remotoId, ev)
-  }
-
   const eliminadosSet = new Set(eliminados)
   const remotosPorId = new Map(remotos.map((e) => [e.remotoId!, e]))
 
@@ -60,7 +55,7 @@ export function fusionar(locales: EventoCalendario[], entrada: EntradaFusion): R
 
   for (const ev of locales) {
     // (1) Lo local pasa intacto.
-    if (esLocal(ev) || ev.calendarioId !== calendarioId) {
+    if (ev.origen === "local" || ev.calendarioId === CALENDARIO_LOCAL || ev.calendarioId !== calendarioId) {
       salida.push(ev)
       continue
     }

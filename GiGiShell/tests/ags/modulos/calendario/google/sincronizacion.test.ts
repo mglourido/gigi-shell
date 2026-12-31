@@ -6,15 +6,19 @@ import { simular, createState, GLib, execAsync, sistema, ejecutados } from "../.
 
 const [eventos, establecer] = createState<any[]>([])
 const disco = new Map<string, any>()
-const [calendarVisible] = createState(false)
+let guardadoCorrecto = true
+const guardados: string[] = []
 let ids = 0
+let mutacionesAvisadas = 0
 
 simular({
   "gi://GLib": { default: GLib },
   "ags": { createState },
   "ags/process": { execAsync },
-  "../../../estado/shell": { calendarVisible },
-  "../estado.ts": { eventos, reemplazarEventos: establecer },
+  "../estado.ts": {
+    eventos, reemplazarEventos: establecer, avisarMutacionLocal: () => { mutacionesAvisadas++ },
+    persistirEventos: async () => { guardados.push("eventos"); return guardadoCorrecto },
+  },
   "../persistencia/repositorio.ts": { RUTA_SYNC: "sync", generarId: () => `nuevo-${++ids}` },
   "./autenticacion.ts": {
     hayCuentaConfigurada: () => true,
@@ -23,10 +27,14 @@ simular({
   },
   "../../../servicios/almacenamiento/json.ts": {
     cargarJsonCrudo: (ruta: string) => disco.get(ruta) ?? null,
-    saveJsonAsync: (ruta: string, datos: unknown) => void disco.set(ruta, structuredClone(datos)),
+    saveJsonAsync: (ruta: string, datos: unknown, _etiqueta: string, _modo: unknown, terminar: (ok: boolean) => void) => {
+      guardados.push(ruta)
+      disco.set(ruta, structuredClone(datos))
+      terminar(true)
+    },
   },
 })
-const { sincronizar, estadoSync } = await import("../../../../../ags/modulos/calendario/google/sincronizacion.ts")
+const { sincronizar, sincronizarTrasEdicion, estadoSync } = await import("../../../../../ags/modulos/calendario/google/sincronizacion.ts")
 
 interface Peticion { metodo: string; ruta: string; q: URLSearchParams; siCoincide?: string }
 const peticiones: Peticion[] = []
@@ -59,6 +67,9 @@ const titulos = () => eventos.get().map((e) => e.titulo)
 beforeEach(() => {
   establecer([])
   disco.clear()
+  guardados.length = 0
+  guardadoCorrecto = true
+  mutacionesAvisadas = 0
   peticiones.length = 0
   ejecutados.length = 0
 })
@@ -78,8 +89,33 @@ test("primera pasada: recorre las páginas y guarda el syncToken de la última",
     : [200, { items: [remoto("uno")], nextPageToken: "p2" }]
   await sincronizar({ manual: true })
   assert.deepEqual(titulos(), ["uno", "dos"])
+  assert.deepEqual(guardados, ["eventos", "sync"])
   assert.deepEqual(disco.get("sync"), { a: "s1" })
   assert.equal(estadoSync.get().fase, "actualizado")
+})
+
+test("una descarga que alcanza el límite de páginas conserva la copia y el cursor", async () => {
+  establecer([local("existente")])
+  disco.set("sync", { a: "cursor-anterior" })
+  let paginas = 0
+  google = ({ ruta }) => ruta === "/users/me/calendarList" ? CALENDARIOS
+    : [200, { items: [remoto("parcial")], nextPageToken: String(++paginas) }]
+  await sincronizar({ forzarCompleta: true })
+  assert.equal(paginas, 40)
+  assert.deepEqual(titulos(), ["existente"])
+  assert.deepEqual(disco.get("sync"), { a: "cursor-anterior" })
+  assert.equal(estadoSync.get().fase, "error")
+})
+
+test("si falla el guardado de eventos, el cursor no avanza", async () => {
+  disco.set("sync", { a: "cursor-anterior" })
+  guardadoCorrecto = false
+  google = ({ ruta }) => ruta === "/users/me/calendarList" ? CALENDARIOS
+    : [200, { items: [remoto("nuevo")], nextSyncToken: "cursor-nuevo" }]
+  await sincronizar({ manual: true })
+  assert.deepEqual(guardados, ["eventos"])
+  assert.deepEqual(disco.get("sync"), { a: "cursor-anterior" })
+  assert.equal(estadoSync.get().fase, "error")
 })
 
 test("410: rehace la pasada completa sin token, sin duplicar ni perder lo local", async () => {
@@ -131,6 +167,35 @@ test("editar de nuevo mientras sube no pierde la segunda edición", async () => 
   assert.equal(eventos.get()[0].sincronizacion.pendiente, "editar")
 })
 
+test("una edición con otra pasada en curso vuelve a subir con el etag nuevo", async () => {
+  disco.set("sync", { a: "s" })
+  establecer([pendiente("x", "editar")])
+  let siguiente: Promise<void> | undefined
+  let version = "v1"
+  let titulo = "x"
+  google = ({ metodo, ruta }) => {
+    if (metodo === "PATCH") {
+      if (version === "v1") {
+        establecer(eventos.get().map((e) => ({ ...e, titulo: "segunda" })))
+        siguiente = sincronizarTrasEdicion()
+        version = "v2"
+      } else {
+        titulo = "segunda"
+        version = "v3"
+      }
+      return [200, remoto("x", titulo, version)]
+    }
+    return ruta === "/users/me/calendarList" ? CALENDARIOS
+      : [200, { items: [remoto("x", titulo, version)], nextSyncToken: "s" }]
+  }
+
+  await sincronizar({ manual: true })
+  assert.ok(siguiente)
+  await siguiente
+  assert.deepEqual(escrituras(), [["PATCH", "v1"], ["PATCH", "v2"]])
+  assert.deepEqual(estados(), [["segunda", undefined, "v3"]])
+})
+
 /** Google con un solo evento, `alla` (`null` = ya no está): exige su etag para escribirlo. */
 function conEvento(alla: ReturnType<typeof remoto> | null) {
   disco.set("sync", { a: "s" })
@@ -165,11 +230,13 @@ test("cambiado también en Google: gana Google y lo de aquí queda como copia, u
   conEvento(remoto("x", "del móvil", "v2"))
   await sincronizar({ manual: true })
   assert.deepEqual(estados(), [["del móvil", undefined, "v2"], ["mío (copia)", "crear", undefined]])
+  assert.equal(mutacionesAvisadas, 1, "la copia pide otra pasada")
   assert.equal(eventos.get()[0].id, "l-x")
   assert.equal(avisos(), 1)
   await sincronizar({ manual: true })
   await sincronizar({ manual: true })
   assert.deepEqual(estados(), [["del móvil", undefined, "v2"], ["mío (copia)", undefined, "c1"]])
+  assert.equal(mutacionesAvisadas, 1)
   assert.equal(avisos(), 1)
 })
 
