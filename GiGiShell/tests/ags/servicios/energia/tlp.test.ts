@@ -36,25 +36,25 @@ test("solo se ofrece con tlp, el helper instalado y batería", async () => {
     quitar()
     const m = await cargar()
     assert.equal(m.tlpAvailable, false)
-    m.setTlpMode("ahorro"); m.aplicarPerfilTlp("sav", () => {})
+    m.aplicarConfiguracionTlp("ahorro", () => {}); m.aplicarPerfilTlp("sav", () => {})
     assert.deepEqual(helper(), [])
   }
 })
 
-test("el estado inicial es lo anotado por el helper; ausente o raro es normal/auto", async () => {
+test("el estado inicial es lo anotado por el helper; sin anotación válida, la configuración es desconocida", async () => {
   const puesto = await cargar({ modo: "ahorro\n", perfil: "sav\n" })
   assert.deepEqual([puesto.tlpMode.get(), puesto.tlpPerfil.get()], ["ahorro", "sav"])
   const raro = await cargar({ modo: "otra", perfil: "turbo" })
-  assert.deepEqual([raro.tlpMode.get(), raro.tlpPerfil.get()], ["normal", "auto"])
+  assert.deepEqual([raro.tlpMode.get(), raro.tlpPerfil.get()], [null, "auto"])
   const vacio = await cargar()
-  assert.deepEqual([vacio.tlpMode.get(), vacio.tlpPerfil.get()], ["normal", "auto"])
+  assert.deepEqual([vacio.tlpMode.get(), vacio.tlpPerfil.get()], [null, "auto"])
 })
 
 test("cambiar de modo: sudo -n sin más argumentos, y no publica hasta que sale bien", async () => {
-  const m = await cargar({ perfil: "sav" })
-  m.setTlpMode("normal") // ya está
-  m.setTlpMode("ahorro")
-  m.setTlpMode("ahorro") // ocupado
+  const m = await cargar({ modo: "normal", perfil: "sav" })
+  m.aplicarConfiguracionTlp("normal", () => {}) // ya está
+  m.aplicarConfiguracionTlp("ahorro", () => {})
+  m.aplicarConfiguracionTlp("ahorro", () => {}) // ocupado
   m.aplicarPerfilTlp("ac", () => {})
   assert.deepEqual(helper(), [["sudo", "-n", HELPER, "ahorro"]])
   assert.deepEqual([m.tlpBusy.get(), m.tlpMode.get()], [true, "normal"])
@@ -68,7 +68,7 @@ test("cambiar de modo: sudo -n sin más argumentos, y no publica hasta que sale 
 
 test("si el helper falla, se relee la verdad y se avisa con el porqué", async () => {
   const m = await cargar({ modo: "normal" })
-  m.setTlpMode("ahorro")
+  m.aplicarConfiguracionTlp("ahorro", () => {})
   Gio.procesos.ultimo().terminar({ ok: false, stderr: "sudo: se requiere una contraseña\n" })
   assert.deepEqual([m.tlpBusy.get(), m.tlpMode.get()], [false, "normal"])
   const [aviso] = avisos()
@@ -89,9 +89,20 @@ test("perfil: publica el puesto, y al fallar avisa a quien lo pidió", async () 
 })
 
 test("si sudo no se puede lanzar, no se queda ocupado", async () => {
-  const m = await cargar()
+  const m = await cargar({ modo: "normal" })
   Gio.procesos.fallaAlLanzar = (a) => a[0] === "sudo"
-  m.setTlpMode("ahorro")
+  m.aplicarConfiguracionTlp("ahorro", () => {})
   assert.deepEqual([m.tlpBusy.get(), m.tlpMode.get()], [false, "normal"])
   assert.equal(avisos().length, 1)
+})
+
+test("se puede instalar Normal si faltaba la anotación", async () => {
+  const m = await cargar()
+  const resultados: boolean[] = []
+  m.aplicarConfiguracionTlp("normal", (ok: boolean) => resultados.push(ok))
+  assert.deepEqual(helper().at(-1), ["sudo", "-n", HELPER, "normal"])
+  assert.equal(m.tlpMode.get(), null)
+  Gio.procesos.ultimo().terminar()
+  assert.equal(m.tlpMode.get(), "normal")
+  assert.deepEqual(resultados, [true])
 })

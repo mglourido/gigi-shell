@@ -9,8 +9,9 @@
 // vive en ~/GiGiShell/system/tlp/; las de confianza en /etc/gigishell/tlp/, root-owned.
 // Ver docs/hyprland-modulos/energia/tlp.md para el porqué de esta separación.
 //
-// Estado inicial = lo que el helper dejó anotado en /etc/gigishell/tlp/active (ausente =
-// "normal") y en /run/gigishell-tlp-perfil (ausente = "auto"), ambos legibles sin sudo.
+// El ayudante anota la configuración en /etc/gigishell/tlp/active y el perfil impuesto en
+// /run/gigishell-tlp-perfil. Sin esas anotaciones la configuración es desconocida y GiGiShell
+// no tiene registrado ningún perfil impuesto.
 
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
@@ -58,8 +59,9 @@ function leerAnotacion(ruta: string): string {
   return ""
 }
 
-function readActiveMode(): TlpMode {
-  return leerAnotacion(ACTIVE_FILE) === "ahorro" ? "ahorro" : "normal"
+function readActiveMode(): TlpMode | null {
+  const modo = leerAnotacion(ACTIVE_FILE)
+  return modo === "normal" || modo === "ahorro" ? modo : null
 }
 
 function leerPerfil(): PerfilTlp {
@@ -67,7 +69,7 @@ function leerPerfil(): PerfilTlp {
   return v === "sav" || v === "ac" ? v : "auto"
 }
 
-export const [tlpMode, _setTlpMode] = createState<TlpMode>(readActiveMode())
+export const [tlpMode, _setTlpMode] = createState<TlpMode | null>(readActiveMode())
 export const [tlpPerfil, _setTlpPerfil] = createState<PerfilTlp>(leerPerfil())
 // Mientras el helper corre, la UI no debe permitir otro cambio (evita carreras
 // entre dos órdenes a TLP).
@@ -95,8 +97,8 @@ function notify(urgency: string, body: string): void {
 function ejecutarHelper(orden: TlpMode | PerfilTlp, alTerminar: (ok: boolean, err: string) => void): void {
   _setTlpBusy(true)
   const terminar = (ok: boolean, err: string) => {
-    alTerminar(ok, err)
-    _setTlpBusy(false)
+    try { alTerminar(ok, err) }
+    finally { _setTlpBusy(false) }
   }
 
   let proc: Gio.Subprocess
@@ -124,16 +126,20 @@ function ejecutarHelper(orden: TlpMode | PerfilTlp, alTerminar: (ok: boolean, er
 }
 
 /** Cambia la configuración activa; `tlpMode` solo la publica si el helper sale con éxito. */
-export function setTlpMode(mode: TlpMode): void {
+export function aplicarConfiguracionTlp(mode: TlpMode, alTerminar: (ok: boolean) => void): void {
   if (!tlpAvailable) return
   if (tlpBusy.get()) return
-  if (mode === tlpMode.get()) return
+  if (mode === tlpMode.get()) {
+    alTerminar(true)
+    return
+  }
 
   ejecutarHelper(mode, (ok, err) => {
-    // Si falla, /etc/tlp.conf y el modo activo no han cambiado; releemos por si acaso.
+    // Ante un fallo, conservamos lo que confirme la anotación del ayudante.
     _setTlpMode(ok ? mode : readActiveMode())
     // El `tlp start` del helper deshace el perfil impuesto, haya salido bien o no.
     _setTlpPerfil(leerPerfil())
+    alTerminar(ok)
     if (!ok) {
       notify("critical", `No se pudo aplicar el perfil «${mode}»: ${err ? `${err}. ` : ""}${AVISO_REINSTALAR}`)
     }

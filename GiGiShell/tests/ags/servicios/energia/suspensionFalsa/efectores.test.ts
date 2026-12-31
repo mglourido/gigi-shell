@@ -7,9 +7,7 @@ import {
 } from "../_falsos.ts"
 
 // Estado del "equipo" falso.
-const [tlpMode, ponerTlp] = createState<"normal" | "ahorro">("normal")
-const [tlpBusy, ocupado] = createState(false)
-const ordenesTlp: string[] = []
+const ordenesTlp: (string | null)[] = []
 const altavoz = { mute: false }
 const bt = { adapter: {}, isPowered: true }
 const notifd = {
@@ -39,12 +37,8 @@ simular({
   "gi://AstalNotifd": { default: { get_default: () => notifd } },
   "ags/process": { execAsync },
   "../powerState": config,
-  "../tlp": {
-    tlpAvailable: true, tlpBusy, tlpMode,
-    setTlpMode: (m: "normal" | "ahorro") => {
-      if (tlpBusy.get() || m === tlpMode.get()) return
-      ordenesTlp.push(m); ponerTlp(m)
-    },
+  "../tlpAuto": {
+    fijarModoTlpSuspensionFalsa: (modo: string | null) => ordenesTlp.push(modo),
   },
 })
 const raiz = "../../../../../ags/servicios/energia/suspensionFalsa"
@@ -81,34 +75,12 @@ test("LEDs: apaga solo los encendidos apagables y repone su valor exacto", async
 })
 
 // ── TLP ──────────────────────────────────────────────────────────────────────
-test("TLP: impone y revierte; si el usuario lo cambió a mano, no lo toca", async () => {
-  ponerTlp("normal")
+test("TLP comunica el motivo elegido al entrar y lo retira al salir", async () => {
   await efectorTlp.aplicar()
   await efectorTlp.restaurar()
-  assert.deepEqual(ordenesTlp, ["ahorro", "normal"])
-  ordenesTlp.length = 0
+  ajustes.sfTlp[1]("no-tocar")
   await efectorTlp.aplicar()
-  ponerTlp("normal")
-  await efectorTlp.restaurar()
-  assert.deepEqual(ordenesTlp, ["ahorro"])
-})
-
-test("TLP ocupado al entrar: no se atribuye el cambio que estaba haciendo otro", async () => {
-  ponerTlp("normal"); ocupado(true)          // el ahorro está aplicando "ahorro"
-  const p = efectorTlp.aplicar()
-  ponerTlp("ahorro"); ocupado(false)
-  await bombear(p)
-  await efectorTlp.restaurar()
-  assert.equal(tlpMode.get(), "ahorro")
-  assert.deepEqual(ordenesTlp, [])
-})
-
-test("TLP que no se libera: no apunta un cambio que no llegó a hacer", async () => {
-  ponerTlp("normal"); ocupado(true)
-  await bombear(efectorTlp.aplicar())
-  ponerTlp("ahorro"); ocupado(false)         // lo termina otro, después
-  await efectorTlp.restaurar()
-  assert.deepEqual(ordenesTlp, [])
+  assert.deepEqual(ordenesTlp, ["ahorro", null, null])
 })
 
 // ── power-profiles-daemon ────────────────────────────────────────────────────

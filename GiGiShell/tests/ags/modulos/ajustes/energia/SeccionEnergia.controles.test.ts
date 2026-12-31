@@ -46,7 +46,8 @@ const brillo = estado(true)
 const hibernable = estado(true)
 const teclaCedida = estado(true as boolean | null)
 const tapaCedida = estado(true as boolean | null)
-const tlp = estado("normal")
+const tlp = estado<string | null>("normal")
+const tlpPerfil = estado("auto")
 const tlpOcupado = estado(false)
 let sondeos = 0
 
@@ -56,7 +57,8 @@ if (!sinAgs) {
   const comunes = await cargarComunes({
     "ags/servicios/energia/powerState": { ...ahorro, bateriaPresente: estado(true), powerSaveActive: activo, batteryStatusText: estado("87 % · cargando") },
     "ags/servicios/pantalla/brightness": { brightnessSupported: brillo },
-    "ags/servicios/energia/tlp": { tlpAvailable: true, tlpMode: tlp, tlpBusy: tlpOcupado, setTlpMode: espia("tlp") },
+    "ags/servicios/energia/tlp": { tlpAvailable: true, tlpMode: tlp, tlpBusy: tlpOcupado, tlpPerfil },
+    "ags/servicios/energia/tlpAuto": { seleccionarModoTlp: espia("tlp") },
     "ags/modulos/ajustes/preferences": {
       ...prefs, accionesEnergiaOcultas: ocultas, APAGADO_PREVENTIVO_MIN: 3, APAGADO_PREVENTIVO_MAX: 20,
       setAccionEnergiaOculta: (clase: string, oculta: boolean) => {
@@ -202,4 +204,18 @@ test("menú de energía: ocultar acciones, pero nunca la última", { skip: sinAg
   ocultas.poner([])
   assert.notEqual(valor(interruptor(v, primera.etiqueta).props.sensitive), false)
   desmontar()
+})
+
+test("si falta la configuración registrada, se puede seleccionar Normal y se ve aparte el perfil impuesto", { skip: sinAgs }, () => {
+  tlp.poner(null)
+  tlpPerfil.poner("sav")
+  const v = m.default()
+  assert.equal(visible(v, t.tlp.sinRegistrar), true)
+  assert.equal(visible(v, t.tlp.impuesto.sav), true)
+  anotado()
+  pulsar(boton(v, t.tlp.normal))
+  assert.deepEqual(anotado(), [["tlp", "normal"]])
+  desmontar()
+  tlp.poner("normal")
+  tlpPerfil.poner("auto")
 })

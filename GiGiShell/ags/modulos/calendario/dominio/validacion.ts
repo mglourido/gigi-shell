@@ -56,9 +56,6 @@ export function validarEvento(borrador: BorradorEvento): ErrorValidacion[] {
   return errores
 }
 
-export function esBorradorValido(borrador: BorradorEvento): boolean {
-  return validarEvento(borrador).length === 0
-}
 
 /** Primer error de un campo, para pintarlo debajo del control. */
 export function errorDeCampo(errores: ErrorValidacion[], campo: CampoEvento): string | null {

@@ -162,3 +162,25 @@ test("encender, apagar y reiniciar van por pkexec (piden contraseña) y releen e
   await g.activar()
   assert.equal(g.ultimoError.get(), null, "cancelar el diálogo no es un error que enseñar")
 })
+
+test("dar de baja una petición no entrega su respuesta al siguiente historial", async () => {
+  sistema.responder = () => "active\n"
+  await reconectar()
+  const recibido: unknown[] = []
+  const ruta = "/falso/a"
+  g.pedirHistorial(ruta, 5, () => assert.fail("vista desmontada"))()
+  g.pedirHistorial(ruta, 5, (e) => recibido.push(e))
+  avisa({ ev: "historial", ruta, entradas: [{ pid: 1 }] })
+  avisa({ ev: "historial", ruta, entradas: [{ pid: 2 }] })
+  assert.deepEqual(recibido, [[{ pid: 2 }]])
+})
+
+test("un error de historial no consume la siguiente respuesta", () => {
+  const ruta = "/falso/a"
+  const recibido: unknown[] = []
+  g.pedirHistorial(ruta, 5, () => assert.fail("petición fallida"))
+  g.pedirHistorial(ruta, 5, (e) => recibido.push(e))
+  avisa({ ev: "error", op: "historial", motivo: "falló la lectura" })
+  avisa({ ev: "historial", ruta, entradas: [{ pid: 3 }] })
+  assert.deepEqual(recibido, [[{ pid: 3 }]])
+})

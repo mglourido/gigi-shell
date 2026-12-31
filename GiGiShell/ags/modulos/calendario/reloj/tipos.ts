@@ -51,9 +51,6 @@ export interface ArchivoReloj {
   alarmas: Alarma[]
 }
 
-export function archivoRelojVacio(): ArchivoReloj {
-  return { version: VERSION_RELOJ, alarmas: [] }
-}
 
 // ── Temporizador ─────────────────────────────────────────────────────────────
 

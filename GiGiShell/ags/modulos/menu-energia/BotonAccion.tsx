@@ -6,12 +6,12 @@ export default function BotonAccion({
   ejecutar,
 }: {
   accion: AccionEnergia
-  ejecutar: (comando: string) => void
+  ejecutar: (accion: AccionEnergia["claseCss"]) => void
 }) {
   return (
     <button
       cssClasses={["power-button", accion.claseCss]}
-      onClicked={() => ejecutar(accion.comando)}
+      onClicked={() => ejecutar(accion.claseCss)}
       focusable={false}
     >
       <box

@@ -1,8 +1,8 @@
 // Punto único de entrada para las notificaciones recibidas.
 // Single entry point for incoming notifications: classify via rules → apply on-receive cleanup
 // (suppress, dedup) → store → schedule dynamic conditions. Lo llaman solo el handler de "notified"
-// (`NotificationPopup.tsx`, en vivo) y `drenado.ts` (lo que guardó el respaldo con AGS caído).
-import AstalNotifd from "gi://AstalNotifd"
+// (`procesamiento/recepcion.ts`, en vivo) y `drenado.ts` (lo que guardó el respaldo con AGS caído).
+import { noMolestarActivo } from "../daemon/astal.ts"
 import type { NotifEntrante } from "./entrante.ts"
 import { notifications, setNotifications, removeNotification, scheduleStoreSave, appSettings, NOTIF_CAP, type StoredNotification } from "../store.ts"
 import { ruleIndex } from "../rules/rulesStore.ts"
@@ -15,7 +15,6 @@ import type { NotifInput } from "../rules/types.ts"
 import { recordNotification } from "../history/historyStore.ts"
 import { reproducirSonidoNotificacion } from "../sonido/reproductor.ts"
 import { notificacionPermitida } from "../autoDnd/watcher.ts"
-import { esPopupDuplicado } from "../popup/pila.ts"
 import { cerrarCopiaAstalAlTerminar } from "../daemon/copiaAstal.ts"
 import { liberarId } from "./pendientes.ts"
 import { HINT_ARCHIVO, accionesConUbicacion, rutaArchivoDeHint } from "./ubicacionArchivo.ts"
@@ -26,13 +25,6 @@ import { HINT_ARCHIVO, accionesConUbicacion, rutaArchivoDeHint } from "./ubicaci
 // compilar: deja un `undefined` en el sitio menos esperado, en tiempo de ejecución.
 import { silencioDeSuspensionFalsa } from "../../../servicios/energia/suspensionFalsa/dnd.ts"
 import { sfSilenciarNotificaciones, sfSilenciarReloj } from "../../../servicios/energia/powerState.ts"
-
-/** No molestar, leído del daemon en el momento. No se cachea: el auto-DND lo cambia solo. */
-function noMolestarActivo(): boolean {
-  try {
-    return AstalNotifd.get_default().dontDisturb === true
-  } catch (_) { return false }
-}
 
 /** Ejecuta un paso SECUNDARIO de la ingesta. La notificación ya está guardada cuando corren
  *  (historial, condiciones, sonido): si uno falla se registra y se sigue, en vez de perder el
@@ -87,8 +79,11 @@ function scheduleConditions(stored: StoredNotification): void {
  * para que el popup la enseñe, o null si se suprimió, no debe verse o es diferida (esas van solo
  * al panel, sin popup ni sonido).
  */
-export function ingest(n: NotifEntrante): StoredNotification | null {
-  // Bridge: honor existing per-app mute (appSettings) until Phase 3 migrates it to rules.
+export function ingest(
+  n: NotifEntrante,
+  esPopupDuplicado?: (notificacion: StoredNotification) => boolean,
+): StoredNotification | null {
+  // Compatibilidad con el silencio por aplicación de las preferencias antiguas.
   // Lo que no llega al almacén (app silenciada, regla `suppress`) no tiene tarjeta desde la que
   // usar su copia de Astal: se cierra ya, o se quedaría en dconf para siempre.
   if (appSettings.get()[n.appName || "Sistema"]?.muted) { cerrarCopiaAstalAlTerminar(n.id); return null }
@@ -182,7 +177,7 @@ export function ingest(n: NotifEntrante): StoredNotification | null {
   // notificación suprimida (`suppress`) o deduplicada ya salió por arriba sin llegar aquí. Suena
   // aunque `dontShow` la oculte del popup — «no la enseñes» no es «no me avises».
   // Una idéntica que ya está en pantalla no da aviso nuevo, tampoco por el altavoz.
-  pasoSecundario("sonido", () => { if (!esPopupDuplicado(stored)) reproducirSonidoNotificacion({
+  pasoSecundario("sonido", () => { if (!esPopupDuplicado?.(stored)) reproducirSonidoNotificacion({
     soundName: n.hint("sound-name"),
     soundFile: n.hint("sound-file"),
     suppressSound: n.hintBool("suppress-sound"),

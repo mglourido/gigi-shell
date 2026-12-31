@@ -8,7 +8,7 @@
 // quedarse sin responder: `ags request` esperaría sin límite (medido). Quien tenga una
 // reserva debe llamar por hypr/scripts/pedir-ags.sh, porque esas respuestas salen con
 // código 0.
-import { execAsync } from "ags/process"
+import { solicitarSuspension } from "./servicios/energia/accionesSesion"
 import { abrirDesdeFuera, cerrarDesdeFuera } from "./modulos/cuenta-atras/puente"
 import { showOSD } from "./modulos/osd/OSD"
 import { showMicOSD } from "./modulos/osd/MicOSD"
@@ -16,7 +16,6 @@ import { togglePanel as alternarPanelOrion } from "./modulos/orion/state"
 import { toggleGamemode } from "./servicios/energia/gamemode"
 import { fijarBloquearApagado } from "./servicios/energia/mantenerDespierto"
 import { alternarSuspensionFalsa, entrarSuspensionFalsa } from "./servicios/energia/suspensionFalsa"
-import { sfSustituirReal } from "./servicios/energia/powerState"
 import { alternarBarPorTecla, alternarMenuEnergia, alternarPanelAjustes, alternarPanelNotificaciones, alternarQuickSettings, showBrightnessOSD, stepBrightness, toggleCalendar } from "./estado/shell"
 import { avisarVistaEscritorios } from "./modulos/vista-escritorios/estado"
 import { mostrarPopupsTrasCaptura, ocultarPopupsParaCaptura } from "./modulos/notificaciones/popup/ocultacionCaptura"
@@ -50,22 +49,7 @@ const PUENTES = new Map<string, Atender>([
   // se quiere una tecla. La respuesta dice en qué estado queda.
   ["toggle-gamemode", () => (toggleGamemode() ? "on" : "off")],
 
-  // "Suspender" de todo el sistema pasa por aquí —el menú de energía y el botón físico de
-  // encendido— en vez de llamar a `systemctl suspend` cada uno por su cuenta. El motivo es
-  // el ajuste «sustituir la suspensión real por la falsa»: sin un punto único, encenderlo
-  // arreglaría la inactividad y dejaría el botón de encendido suspendiendo de verdad, que
-  // es exactamente el caso que el usuario quiere evitar y encima el más fácil de pulsar sin
-  // pensar. Quien llama tiene un `|| systemctl suspend` de reserva por si AGS no responde:
-  // sin AGS no hay nadie que pueda hacer una suspensión falsa, así que la real es la
-  // degradación correcta (misma REGLA DE ORO que idle-action.sh).
-  ["suspend", () => {
-    if (sfSustituirReal.get()) {
-      entrarSuspensionFalsa().catch((e) => console.error("[suspend] suspensión falsa falló:", e))
-      return "falsa"
-    }
-    execAsync(["sh", "-c", "~/.config/hypr/scripts/accion-energia.sh suspend"]).catch((e) => console.error("[suspend] falló:", e))
-    return "real"
-  }],
+  ["suspend", solicitarSuspension],
   // Lo pide apagado-preventivo.sh con la batería en el límite. Solo quita «Bloquear
   // apagado»: el Wake up sigue.
   ["desbloquear-apagado", sinRespuesta(() => fijarBloquearApagado(false))],
@@ -78,11 +62,6 @@ const PUENTES = new Map<string, Atender>([
   // real, y aquí la ha pedido por su nombre.
   ["suspension-falsa-entrar", sinRespuesta(() =>
     entrarSuspensionFalsa().catch((e) => console.error("[suspension-falsa] entrada falló:", e)))],
-  // Se expone como request y no solo como botón porque es el punto de entrada que necesitan
-  // las otras superficies: el atajo de teclado (que además tiene que ser `locked = true`
-  // para existir con hyprlock delante), el menú de energía —cuyas acciones son COMANDOS de
-  // shell, `comando: string`, y no admiten una llamada interna sin cambiar el tipo— y
-  // cualquier automatismo del usuario.
   ["toggle-suspension-falsa", () => (alternarSuspensionFalsa() ? "on" : "off")],
 
   ["toggle-orion", sinRespuesta(alternarPanelOrion)],

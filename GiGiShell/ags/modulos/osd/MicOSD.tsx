@@ -1,13 +1,11 @@
 import { Gtk } from "ags/gtk4"
 import { createComputed, createState, onCleanup } from "ags"
-import { crearCicloVida } from "../../utilidades/cicloVida"
-import AstalWp from "gi://AstalWp"
 import { micOsdVisible, setMicOsdVisible } from "../../estado/shell"
 import { micOsdEnabled } from "../ajustes/preferences"
 import { fraccionMostradaMic, porcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
-import { claveDispositivo } from "../../servicios/multimedia/presetsDispositivos"
+import { observarEstadoAudioPredeterminado, type EstadoAudioPredeterminado } from "../../servicios/multimedia/estadoAudioPredeterminado"
 import { puntosDulces } from "../../servicios/multimedia/puntosDulces"
-import conMarcaEnPista from "../ajustes-rapidos/componentes/conMarcaEnPista"
+import conMarcaEnPista from "../../componentes/conMarcaEnPista"
 
 let micOsdTimeout: number | null = null
 let micOsdReady = false
@@ -50,68 +48,18 @@ export function TarjetaMicrofonoOSD({
 }: {
     onSetup?: (self: Gtk.Box) => void
 } = {}) {
-    const wp = AstalWp.get_default()
-    const audio = wp?.audio
-    let microphone: AstalWp.Endpoint | null = audio?.defaultMicrophone ?? null
+    const [microfono, setMicrofono] = createState<EstadoAudioPredeterminado | null>(null)
+    onCleanup(observarEstadoAudioPredeterminado("mic", setMicrofono))
 
-    // El progreso/porcentaje se enseña relativo a MIC_SAFE_MAX, no al 0-1 crudo
-    // de PipeWire — si no, un mismo volumen real mostraría "40%" aquí y "100%" en
-    // QuickSettings. La conversión NO se reimplementa aquí: vive en
-    // `servicios/multimedia/volumenMicrofono.ts`, que es lo que garantiza que las
-    // tres vistas (pastilla, submenú y este OSD) digan el mismo número.
-    const micFraction = fraccionMostradaMic
-
-    const [icon, setIcon] = createState(microphone ? getMicOsdIcon(microphone.volume, microphone.mute) : "󰍭")
-    const [vol, setVol] = createState(micFraction(microphone?.volume ?? 0))
-    const [percent, setPercent] = createState(microphone ? `${porcentajeMic(microphone.volume)}` : "—")
-    const [muted, setMuted] = createState(microphone?.mute ?? true)
-
-    // Raya del punto dulce; `micOsdVisible` está por lo mismo que en `OSD.tsx`.
+    const icon = microfono((e) => getMicOsdIcon(e?.volumen ?? 0, e?.silenciado ?? true))
+    const vol = microfono((e) => fraccionMostradaMic(e?.volumen ?? 0))
+    const percent = microfono((e) => e ? `${porcentajeMic(e.volumen)}` : "—")
+    const muted = microfono((e) => !e || e.silenciado || e.volumen === 0)
     const marcaDulce = createComputed(() => {
-        micOsdVisible()
-        const marcas = puntosDulces()
-        const marca = microphone ? marcas[claveDispositivo("mic", microphone)] : undefined
-        return marca === undefined ? null : micFraction(marca)
+        const clave = microfono()?.clave
+        const marca = clave ? puntosDulces()[clave] : undefined
+        return marca === undefined ? null : fraccionMostradaMic(marca)
     })
-
-    const updateVars = () => {
-        if (!microphone) {
-            setIcon("󰍭")
-            setVol(0)
-            setPercent("—")
-            setMuted(true)
-            return
-        }
-        setIcon(getMicOsdIcon(microphone.volume, microphone.mute))
-        setVol(micFraction(microphone.volume))
-        setPercent(`${porcentajeMic(microphone.volume)}`)
-        setMuted(microphone.mute || microphone.volume === 0)
-    }
-
-    let volumeId = 0
-    let muteId = 0
-    const soltarMicrofono = () => {
-        if (microphone && volumeId) microphone.disconnect(volumeId)
-        if (microphone && muteId) microphone.disconnect(muteId)
-    }
-    const bindMicrophone = (next: AstalWp.Endpoint | null) => {
-        soltarMicrofono()
-        microphone = next
-        volumeId = muteId = 0
-        if (microphone) {
-            volumeId = microphone.connect("notify::volume", () => {
-                updateVars()
-            })
-            muteId = microphone.connect("notify::mute", () => {
-                updateVars()
-            })
-        }
-        updateVars()
-    }
-    bindMicrophone(microphone)
-    // El audio vive toda la sesión y la tarjeta lo que dure su monitor.
-    if (audio) crearCicloVida().conectarSenales(audio, ["notify::default-microphone"], () => bindMicrophone(audio.defaultMicrophone ?? null))
-    onCleanup(soltarMicrofono)
 
     return (
         <box
