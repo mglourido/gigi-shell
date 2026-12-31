@@ -45,7 +45,7 @@ simular({
     disconnect: () => oyentes.clear(),
   } }) } },
   "../../../../../componentes/TextoCentradoPorTinta": { default: () => ({ texto: "" }) },
-  "../../../../ajustes-rapidos/componentes/conMarcaEnPista": { default: (w: unknown) => w },
+  "../../../../../componentes/conMarcaEnPista": { default: (w: unknown) => w },
   "../../../state": { orionVisible },
   "../../../../../utilidades/vaciarWidget": { vaciarArbol: (w: unknown) => vaciados.push(w) },
   "../../../../../servicios/multimedia/presetsApps": {

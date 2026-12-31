@@ -11,7 +11,7 @@
 import { onCleanup } from "ags"
 import { Gtk, Gdk } from "ags/gtk4"
 import TextoCentradoPorTinta from "../../../../../componentes/TextoCentradoPorTinta"
-import conMarcaEnPista from "../../../../ajustes-rapidos/componentes/conMarcaEnPista"
+import conMarcaEnPista from "../../../../../componentes/conMarcaEnPista"
 import GLib from "gi://GLib"
 import AstalWp from "gi://AstalWp"
 import { orionVisible } from "../../../state"

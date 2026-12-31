@@ -1,6 +1,6 @@
 /**
  * Popups temporales en la esquina superior derecha.
- * Mantiene la integración con el daemon, los paneles y la ventana; el elemento visual,
+ * Coordina los paneles y la ventana; el elemento visual,
  * la lógica pura y la pila imperativa viven en módulos independientes.
  */
 
@@ -8,7 +8,6 @@ import { createComputed, createState, onCleanup } from "ags"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import app from "ags/gtk4/app"
 import GLib from "gi://GLib"
-import AstalNotifd from "gi://AstalNotifd"
 import { clipWindowInputToContent } from "../../utilidades/inputRegion"
 import { quickSettingsVisible } from "../../estado/shell"
 import {
@@ -16,16 +15,9 @@ import {
   type EstadoVisibilidadBarra,
 } from "../../estado/visibilidadBarra"
 import { barAutoHideEnabled, clasesFondoShell } from "../ajustes/preferences"
-import { ingest } from "./procesamiento/ingesta.ts"
-import { desdeAstal } from "./procesamiento/desdeAstal.ts"
-import { drenarPendientes } from "./procesamiento/drenado.ts"
-import { alSerNuestroElNombre } from "./daemon/comprobacion.ts"
-import { purgarCopiasHuerfanas } from "./daemon/copiaAstal.ts"
 import {
   crearResumenRafaga, crearResumenReanudacion, PRIORIDAD_CRITICA, prioridadPopup,
 } from "./popup/logica.ts"
-import { notificacionPermitida } from "./autoDnd/watcher.ts"
-import { alReanudar } from "../../servicios/sistema/reanudacion"
 import { PopupBurstGuard } from "./popup/rafaga.ts"
 import {
   agregarPopup,
@@ -117,7 +109,6 @@ barAutoHideEnabled.subscribe(programarActualizacionMargen)
 const protectorRafaga = new PopupBurstGuard(UMBRAL_RAFAGA, VENTANA_RAFAGA_MS)
 let temporizadorResumenRafaga: number | null = null
 let siguienteIdSintetico = -1
-let senalNotificacionConectada = false
 
 function programarResumenRafaga(): void {
   if (temporizadorResumenRafaga !== null) GLib.source_remove(temporizadorResumenRafaga)
@@ -141,7 +132,7 @@ function programarResumenRafaga(): void {
 const VENTANA_REANUDACION_MS = 10000
 let tragadasReanudacion: StoredNotification[] | null = null
 
-function abrirVentanaReanudacion(): void {
+export function abrirVentanaReanudacion(): void {
   if (tragadasReanudacion) return
   tragadasReanudacion = []
   GLib.timeout_add(GLib.PRIORITY_DEFAULT, VENTANA_REANUDACION_MS, () => {
@@ -153,7 +144,7 @@ function abrirVentanaReanudacion(): void {
   })
 }
 
-function gestionarPopupEntrante(notificacion: StoredNotification): void {
+export function gestionarPopupEntrante(notificacion: StoredNotification): void {
   const prioridad = prioridadPopup(notificacion)
   // Una crítica no espera a ningún resumen.
   if (prioridad >= PRIORIDAD_CRITICA) {
@@ -189,34 +180,6 @@ function usarUltimaSalida(): void {
 
 export default function NotificationPopup(monitor: Gdk.Monitor) {
   const { TOP, RIGHT } = Astal.WindowAnchor
-  const daemonNotificaciones = AstalNotifd.get_default()
-
-  if (!senalNotificacionConectada) {
-    senalNotificacionConectada = true
-    alReanudar(abrirVentanaReanudacion)
-    // Lo que guardó `notif-respaldo/` con AGS caído entra por la misma ingesta en cuanto el nombre
-    // D-Bus vuelve a ser nuestro. Sin popup ni sonido: ver `procesamiento/drenado.ts`.
-    alSerNuestroElNombre(drenarPendientes)
-    // Y Astal suelta las copias que el almacén ya no tiene (ver `daemon/copiaAstal.ts`). Con el nombre
-    // en otras manos AstalNotifd sería cliente de otro daemon: cerrarlas sería tocar las suyas.
-    alSerNuestroElNombre(purgarCopiasHuerfanas)
-    // Barrera de todo el camino de entrada: lo que llegue por D-Bus lo manda cualquier proceso
-    // de la sesión, y un fallo con UNA notificación no puede dejar el handler a medias.
-    daemonNotificaciones.connect("notified", (_daemon, id, reemplaza) => {
-      try {
-        const notificacionActiva = daemonNotificaciones.get_notification(id)
-        if (!notificacionActiva) return
-
-        const notificacion = ingest(desdeAstal(notificacionActiva, reemplaza))
-        if (!notificacion || daemonNotificaciones.dontDisturb) return
-        if (!notificacionPermitida(notificacion)) return
-        gestionarPopupEntrante(notificacion)
-      } catch (e) {
-        console.error(`[notif] no se pudo procesar la notificación ${id}:`, e)
-      }
-    })
-  }
-
   const contenedor = (
     <box
       orientation={Gtk.Orientation.VERTICAL}

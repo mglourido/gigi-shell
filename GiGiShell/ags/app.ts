@@ -8,7 +8,10 @@ import VistaEscritorios from "./modulos/vista-escritorios/VistaEscritorios"
 import CuentaAtras from "./modulos/cuenta-atras/CuentaAtras"
 import OSD, { showOSD } from "./modulos/osd/OSD"
 import QuickSettings from "./modulos/ajustes-rapidos/QuickSettings"
-import NotificationPopup from "./modulos/notificaciones/NotificationPopup"
+import NotificationPopup, { abrirVentanaReanudacion, gestionarPopupEntrante } from "./modulos/notificaciones/NotificationPopup"
+import { iniciarRecepcionNotificaciones } from "./modulos/notificaciones/procesamiento/recepcion"
+import { esPopupDuplicado } from "./modulos/notificaciones/popup/pila"
+import { alReanudar } from "./servicios/sistema/reanudacion"
 import NotificationPanel from "./modulos/notificaciones/NotificationPanel"
 import PanelCalendario from "./modulos/calendario/PanelCalendario"
 import SettingsPanel from "./modulos/ajustes/SettingsPanel"
@@ -120,6 +123,12 @@ app.start({
       montar("SettingsPanel", SettingsPanel)
     }
     iniciarRepintadoCapturas()
+    try {
+      iniciarRecepcionNotificaciones(gestionarPopupEntrante, esPopupDuplicado)
+      alReanudar(abrirVentanaReanudacion)
+    } catch (e) {
+      console.error("[app] iniciarRecepcionNotificaciones:", e)
+    }
     const salidas = { monitores: () => app.get_monitors(), ventanas: () => app.get_windows() }
     const alDia = [
       seguirMonitores(salidas, montarEnMonitor),
@@ -195,7 +204,7 @@ app.start({
       initTrayApps()
       initGamingState()
       initCierreRofiJuego()
-      // Después de NotificationPopup: es quien construye el AstalNotifd que reclama el nombre.
+      // La recepción ya creó el AstalNotifd que reclama el nombre.
       initNotifDaemonCheck()
       // Engancha las alarmas al tic global del minuto. Va aquí y no a t=0 porque NO siembra de
       // eventos: lee la lista del disco, que no cambia mientras espera, y las alarmas puntuales
@@ -209,11 +218,6 @@ app.start({
       // autostart de Hyprland, y este solo vigila el próximo cambio de franja
       // contra el reloj de pared — cuatro segundos no pueden perderle ninguno.
       initPlanificadorFondos()
-      // Mismo apartado y mismo criterio: el shell ya está pintado con el azul de
-      // reserva del tema —un tema completo, no un estado a medias— y esto solo lo
-      // tiñe cuando el extractor conteste. Además lanza un `python3`, que es justo
-      // lo que no debe competir con la construcción de las ventanas.
-      // (Movido al inicio de main(): ver allí.)
       // Las tres medidas de ahorro que actúan sobre el SISTEMA (brillo del panel, perfil
       // de TLP y tiempos de hypridle). Van aquí por el mismo criterio: siembran del
       // ESTADO —`powerSaveActive` ya está resuelto y sus apuntes están en disco—, no de

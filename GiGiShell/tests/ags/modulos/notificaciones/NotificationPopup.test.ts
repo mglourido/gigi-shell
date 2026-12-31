@@ -43,7 +43,6 @@ if (!sinAgs) {
       "ags/modulos/ajustes/preferences": { barAutoHideEnabled: autoOcultar, clasesFondoShell: (c: string) => [c] },
       "ags/modulos/notificaciones/store": { notifPanelVisible: panelNotificaciones },
       "ags/utilidades/inputRegion": { clipWindowInputToContent: () => {} },
-      "ags/servicios/sistema/reanudacion": { alReanudar: (fn: () => void) => { despertar = fn } },
       "ags/modulos/notificaciones/procesamiento/desdeAstal": { desdeAstal: (n: any) => n },
       "ags/modulos/notificaciones/procesamiento/ingesta": { ingest: (n: any) => (n.descartar ? null : n) },
       "ags/modulos/notificaciones/procesamiento/drenado": { drenarPendientes: function drenar() {} },
@@ -63,6 +62,12 @@ if (!sinAgs) {
       },
     },
   })
+  const { iniciarRecepcionNotificaciones } = await import(
+    "../../../../ags/modulos/notificaciones/procesamiento/recepcion.ts"
+  )
+  iniciarRecepcionNotificaciones(modulo.gestionarPopupEntrante, () => false)
+  iniciarRecepcionNotificaciones(modulo.gestionarPopupEntrante, () => false)
+  despertar = modulo.abrirVentanaReanudacion
   ventana = modulo.default({})
 }
 
@@ -84,7 +89,7 @@ async function limpiar() {
 }
 const margen = () => prop(ventana, "marginTop")
 
-test("al montar se engancha el drenado y la purga para cuando el nombre D-Bus sea nuestro", { skip: sinAgs }, () => {
+test("al iniciar la recepción se engancha el drenado y la purga para cuando el nombre D-Bus sea nuestro", { skip: sinAgs }, () => {
   assert.deepEqual(nombreNuestro, ["drenar", "purgar"])
 })
 

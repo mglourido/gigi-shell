@@ -22,7 +22,11 @@ function emisor(datos: object) {
 }
 const altavoz = emisor({ volume: 0.5, mute: false })
 const micro = emisor({ volume: 0.25, mute: false })
-const audio = emisor({ defaultSpeaker: altavoz, defaultMicrophone: micro })
+const audio = emisor({
+  defaultSpeaker: altavoz, defaultMicrophone: micro,
+  get_speakers: () => audio.defaultSpeaker ? [audio.defaultSpeaker] : [],
+  get_microphones: () => audio.defaultMicrophone ? [audio.defaultMicrophone] : [],
+})
 
 const [osdVisible, setOsdVisible] = createState(false)
 const [micOsdVisible, setMicOsdVisible] = createState(false)
@@ -44,7 +48,7 @@ if (!sinAgs) {
     },
     "ags/servicios/multimedia/presetsDispositivos": { claveDispositivo: () => "x" },
     "ags/servicios/multimedia/puntosDulces": { puntosDulces: createState({})[0] },
-    "ags/modulos/ajustes-rapidos/componentes/conMarcaEnPista": { default: (pista: unknown) => pista },
+    "ags/componentes/conMarcaEnPista": { default: (pista: unknown) => pista },
     "ags/utilidades/inputRegion": { clipWindowInputToContent: () => () => {} },
     "ags/estado/visibilidadBarra": { obtenerControlVisibilidadBarra: () => ({ visible: apagado }) },
   }
@@ -98,13 +102,13 @@ test("la tarjeta del micrófono sigue sus señales y cambia de dispositivo sin d
   assert.deepEqual(t.ver(), [["󰍭", "50"], "osd-muted"])
   const otro = emisor({ volume: 0.4, mute: false })
   audio.defaultMicrophone = otro
-  audio.avisar("notify::default-microphone")
+  audio.avisar("notify::microphones")
   assert.equal(micro.escuchas(), 0)
   assert.deepEqual(t.ver(), [["󰍬", "80"], "osd-active"])
   otro.volume = 0; otro.avisar("notify::volume")
   assert.deepEqual(t.ver(), [["󰍭", "0"], "osd-muted"])
   audio.defaultMicrophone = null
-  audio.avisar("notify::default-microphone")
+  audio.avisar("notify::microphones")
   assert.deepEqual(t.ver(), [["󰍭", "—"], "osd-muted"])
 })
 
@@ -117,7 +121,7 @@ test("la ventana enseña el volumen y el brillo vigentes y sigue al altavoz por 
   assert.ok(textos(de((c) => c.includes("osd-brightness")), false).includes("80"))
   const otro = emisor({ volume: 0.3, mute: false })
   audio.defaultSpeaker = otro
-  audio.avisar("notify::default-speaker")
+  audio.avisar("notify::speakers")
   assert.equal(altavoz.escuchas(), 0)
   assert.ok(textos(volumen, false).includes("30"))
   otro.volume = 0.9; otro.avisar("notify::volume")
