@@ -42,9 +42,9 @@
 # Si `udevadm` no está o su stream muere, se cae al bucle de sondeo de siempre
 # (poll_loop): degradar a polling es peor, pero quedarse sin monitor es mucho peor.
 
+SUMINISTROS=/sys/class/power_supply
 # shellcheck source=lib/bateria.sh
 source "$HOME/.config/hypr/scripts/lib/bateria.sh"
-buscar_bateria /sys/class/power_supply
 POWER_SAVE_CONFIG="$HOME/.config/power-save/config.json"
 AGS_PREFS_CONFIG="$HOME/.config/gigishell/preferences.json"
 LOW_THRESHOLDS=(10 8 6 4 2 0)
@@ -85,7 +85,7 @@ prev_status=""
 power_save_threshold=$DEFAULT_POWER_SAVE_THRESHOLD
 
 # Sin batería (sobremesa) no hay nada que vigilar.
-[[ -d "$BATTERY" ]] || exit 0
+buscar_baterias || exit 0
 
 # Ajuste "Monitor de batería" en Personalización (ags). Se lee UNA sola vez
 # aquí al arrancar — nada de polling — así que activar/desactivar el ajuste
@@ -117,37 +117,6 @@ DEFAULT_APAGADO_PCT=3
 apagado_lanzado=false
 apagado_pct=0               # 0 = desactivado; lo fija leer_apagado
 apagado_accion=apagar       # apagar | hibernar; lo fija leer_apagado
-
-# [A] Read every sysfs value once per tick with bash built-in redirects —
-#     no subprocess forks; get_capacity and get_time_label use these globals.
-read_battery() {
-    # energy_* (µWh, µW) o, en las baterías que solo publican carga, charge_* (µAh, µA): los
-    # cocientes de abajo salen igual con cualquiera de las dos familias.
-    local unidad=energy flujo=power_now
-    [[ -e "$BATTERY/energy_now" ]] || { unidad=charge; flujo=current_now; }
-    read -r energy_now  < "$BATTERY/${unidad}_now"  2>/dev/null || energy_now=""
-    read -r energy_full < "$BATTERY/${unidad}_full" 2>/dev/null || energy_full=""
-    # Sin las dos cifras no hay cociente: decide `capacity` (get_capacity).
-    [[ -n "$energy_now" && -n "$energy_full" ]] || { energy_now=0; energy_full=0; }
-    read -r power_now   < "$BATTERY/$flujo"      2>/dev/null || power_now=0
-    power_now=${power_now#-}   # hay drivers que la dan negativa al descargar
-    read -r status      < "$BATTERY/status"      2>/dev/null || status=Unknown
-}
-
-# Porcentaje redondeado AL MÁS CERCANO con los globales de read_battery, igual que AGS
-# (`Math.round(percentage * 100)` en powerState.ts y Bateria.tsx). Antes era techo con un
-# comentario que decía «matching AGS»: el icono pasaba a «baja» y a parpadear hasta medio
-# punto antes de que saliera el aviso, y el apagado preventivo saltaba medio punto después
-# de lo que mostraba el icono.
-# Sets global $capacity — no echo/command-substitution, no subshell fork.
-# -1 = ilegible. No es un 0 %: con un 0 inventado saltaría el apagado preventivo.
-get_capacity() {
-    if (( energy_full <= 0 )); then
-        read -r capacity < "$BATTERY/capacity" 2>/dev/null || capacity=-1
-        return
-    fi
-    capacity=$(( (energy_now * 100 + energy_full / 2) / energy_full ))
-}
 
 # Human-readable time estimate using globals from read_battery (no I/O, no fork).
 # Sets global $time_label.

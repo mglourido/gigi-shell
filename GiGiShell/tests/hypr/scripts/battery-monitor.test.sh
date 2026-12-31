@@ -6,14 +6,14 @@ source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
 utilidades cat jq rm sed grep
 anotar notify-send setsid
 
-BAT=$T/bat
-mkdir -p "$BAT"
-copiar battery-monitor.sh 'buscar_bateria /sys/class/power_supply' "BATTERY=$BAT"
+BAT=$T/ps/BAT0
+mkdir -p "$BAT"; echo Battery > "$BAT/type"
+copiar battery-monitor.sh 'SUMINISTROS=/sys/class/power_supply' "SUMINISTROS=$T/ps"
 cortar_en 'command -v udevadm >/dev/null 2>&1 || poll_loop'
 
 cat > "$T/comun.sh" <<FIN
 # bateria ARCHIVO=VALOR…  (de cero)    poner ARCHIVO=VALOR…  (cambia)
-bateria() { rm -f '${BAT:?}'/*; poner "\$@"; }
+bateria() { rm -f '${BAT:?}'/*; poner type=Battery "\$@"; }
 poner() { local p; for p in "\$@"; do printf '%s\n' "\${p#*=}" > '$BAT'/"\${p%%=*}"; done; }
 apunta() { echo "\$*" >> '$REG'; }
 paso() { apunta "== \$1"; }
@@ -114,4 +114,12 @@ al_dos '{"apagadoPreventivo":false}'
 no_contiene "apagado preventivo desactivado" 'setsid' "$(registro)"
 al_dos '{roto'
 contiene "JSON roto: protege con los valores de fábrica" 'setsid .* 2 apagar' "$(registro)"
+
+# Dos baterías: la primera agotada no apaga el equipo si a la otra le queda carga.
+mkdir -p "$T/ps/BAT1"
+otra() { printf '%s\n' Battery > "$T/ps/BAT1/type"; echo "$1" > "$T/ps/BAT1/energy_now"; echo 100 > "$T/ps/BAT1/energy_full"; echo Unknown > "$T/ps/BAT1/status"; }
+otra 90; al_dos '{}'
+igual "una al 2 % y otra al 90 %: ni avisos ni apagado" "" "$(registro)"
+otra 2; al_dos '{}'
+contiene "las dos al 2 %: se apaga" 'setsid .* 2 apagar' "$(registro)"
 fin

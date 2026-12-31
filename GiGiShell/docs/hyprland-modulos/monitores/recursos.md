@@ -8,7 +8,7 @@ surtiría efecto).
 
 ## `battery-monitor.sh`
 
-Vigila la batería del equipo (`lib/bateria.sh`, se llame `BAT0` o no; con dos, solo la primera) **por eventos**: el reloj es `udevadm monitor --subsystem-match=power_supply` (uevent `change` por cada cambio de
+Vigila la batería del equipo (`lib/bateria.sh`: se llame `BAT0` o no, y con dos las suma, como UPower) **por eventos**: el reloj es `udevadm monitor --subsystem-match=power_supply` (uevent `change` por cada cambio de
 estado o capacidad), con 2 s para agrupar la ráfaga de un enchufe y una **red de seguridad** por si el firmware se salta uevents
 (`SAFETY_CRITICO` 45 s a pocos puntos del apagado preventivo, `SAFETY_ACTIVE` 180 s cerca de un umbral, `SAFETY_IDLE` 600 s
 descargando con margen, `SAFETY_CHARGING` 900 s cargando). Sin `udevadm`, o si su stream muere, cae al sondeo antiguo. Los

@@ -6,10 +6,10 @@ source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
 utilidades cat rm flock jq grep touch
 anotar notify-send sync
 
-BAT=$T/bat HELPER=$T/gigishell-hibernacion
-mkdir -p "$BAT"
+BAT=$T/ps/BAT0 HELPER=$T/gigishell-hibernacion
+mkdir -p "$BAT"; echo Battery > "$BAT/type"
 copiar apagado-preventivo.sh \
-    'buscar_bateria /sys/class/power_supply' "BATTERY=$BAT" \
+    'SUMINISTROS=/sys/class/power_supply' "SUMINISTROS=$T/ps" \
     'local helper=/usr/local/bin/gigishell-hibernacion' "local helper=$HELPER"
 
 # pedir-ags.sh falso: con $T/ags-vivo, la cuenta atrás la «pinta» el overlay.
@@ -85,4 +85,11 @@ no_contiene "hibernación fallida + apagado bloqueado: no cierra ventanas" "$CER
 preparar
 ( exec 8>"$RUN/apagado-preventivo.lock"; flock 8; correr apagar )
 igual "segunda instancia: nada" "" "$(registro)"
+
+# La batería en reposo no es un cargador enchufado.
+mkdir -p "$T/ps/BAT1"; echo Battery > "$T/ps/BAT1/type"; echo "Not charging" > "$T/ps/BAT1/status"
+preparar; correr apagar
+contiene "dos baterías, una en reposo: apaga igual" '^systemctl poweroff$' "$(registro)"
+preparar; echo "echo Charging > '$T/ps/BAT0/status'" > "$T/en-sleep.5"; correr apagar
+no_contiene "dos baterías y cargador puesto: cancela" "$CERRAR|systemctl" "$(registro)"
 fin
