@@ -49,6 +49,7 @@ import { showBrightnessOSD } from "./estado/shell"
 import { iniciarCambioSalidaAudio } from "./servicios/multimedia/cambioSalida"
 import { iniciarEstadoSistema } from "./servicios/sistema/estadoSistema"
 import { initDisplayService } from "./servicios/pantalla/service"
+import { iniciarRepintadoCapturas } from "./servicios/escritorios/repintadoCapturas"
 import { seguirMonitores } from "./servicios/pantalla/porMonitor"
 import { atenderRequest } from "./puentes"
 import { iniciarMedicionArranque } from "./modulos/medicion-arranque/MedicionArranque"
@@ -118,6 +119,7 @@ app.start({
       montar("PanelCalendario", PanelCalendario)
       montar("SettingsPanel", SettingsPanel)
     }
+    iniciarRepintadoCapturas()
     const salidas = { monitores: () => app.get_monitors(), ventanas: () => app.get_windows() }
     const alDia = [
       seguirMonitores(salidas, montarEnMonitor),

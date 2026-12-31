@@ -40,9 +40,9 @@ if (!sinAgs) {
       "ags/gtk4/app": { default: {} },
       "ags/process": { execAsync: async (argv: string[]) => { espia("lua")(argv[2]) } },
       system: { default: { gc() {} } },
-      "ags/modulos/barra/escritorios/areaUtilSalida": { mismaArea: () => true, obtenerAreaUtilSalida: async () => null },
-      "ags/modulos/barra/escritorios/fondoMiniatura": { cargarFondoMiniatura: () => () => {} },
-      "ags/modulos/barra/escritorios/iconos": { obtenerIconosClientesEscritorio: (cs: any[]) => cs.map((c) => ({ esGlifo: true, icono: c.class })) },
+      "ags/servicios/escritorios/areaUtilSalida": { mismaArea: () => true, obtenerAreaUtilSalida: async () => null },
+      "ags/servicios/escritorios/fondoMiniatura": { cargarFondoMiniatura: () => () => {} },
+      "ags/servicios/escritorios/iconos": { obtenerIconosClientesEscritorio: (cs: any[]) => cs.map((c) => ({ esGlifo: true, icono: c.class })) },
       "ags/servicios/energia/powerState": { wsPreviewSuspended: estado(false) },
       "ags/servicios/escritorios/controlador": {
         obtenerHyprland: () => ({

@@ -2,11 +2,11 @@ import Gdk from "gi://Gdk"
 import Graphene from "gi://Graphene"
 import { Astal, Gtk } from "ags/gtk4"
 import app from "ags/gtk4/app"
-import { execAsync } from "ags/process"
+import { adquirirRepintadoCaptura } from "../../../servicios/escritorios/repintadoCapturas"
 
 import { margenBajoBarra } from "../componentes/anclaBarra"
-import { type AreaUtilSalida, obtenerAreaUtilSalida } from "./areaUtilSalida"
-import { cargarFondoMiniatura } from "./fondoMiniatura"
+import { type AreaUtilSalida, obtenerAreaUtilSalida } from "../../../servicios/escritorios/areaUtilSalida"
+import { cargarFondoMiniatura } from "../../../servicios/escritorios/fondoMiniatura"
 import { iniciarVistaEnVivo } from "./vistaEnVivo"
 
 const ANCHO_VISTA_PREVIA = 280
@@ -20,11 +20,6 @@ function crearVistaPreviaVacia(idEscritorio: number): Gtk.Label {
   etiqueta.set_hexpand(true)
   etiqueta.set_vexpand(true)
   return etiqueta
-}
-
-/** Sin esto las apps de un escritorio oculto no pintan: ver `hypr/gigishell/vista-en-vivo.lua`. */
-const llamarVistaEnVivo = (llamada: string) => {
-  void execAsync(["hyprctl", "eval", `GiGiShell.${llamada}`]).catch(() => {})
 }
 
 /** Gestiona un único popover por barra, sin referencias compartidas entre monitores. */
@@ -55,9 +50,6 @@ export function crearGestorVistaPreviaEscritorios(
   let eliminado = false
   // Invalida la apertura que aún espera a `hyprctl` si entretanto se cierra o se abre otra.
   let secuenciaApertura = 0
-
-  // Un AGS caído con una miniatura abierta dejaría esas apps pintando a 30 fps.
-  llamarVistaEnVivo("vista_en_vivo_limpiar()")
 
   const actualizarMargenSuperior = () => ventana.set_margin_top(margenSuperior.get())
   actualizarMargenSuperior()
@@ -122,9 +114,9 @@ export function crearGestorVistaPreviaEscritorios(
       // El fondo taparía la etiqueta «Escritorio N», que es lo único que queda por enseñar.
       alNoDisponible: () => fondo.set_visible(false),
     })
-    llamarVistaEnVivo(`vista_en_vivo(${idEscritorio}, true)`)
+    const liberarRepintado = adquirirRepintadoCaptura(idEscritorio)
     detenerVista = () => {
-      llamarVistaEnVivo(`vista_en_vivo(${idEscritorio}, false)`)
+      liberarRepintado()
       cancelarFondo()
       detenerAyudante()
     }

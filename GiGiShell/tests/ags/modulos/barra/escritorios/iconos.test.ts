@@ -7,17 +7,17 @@ import { simular } from "../../../servicios/energia/_falsos.ts"
 let lecturasDescripcion = 0
 const original = { to_string: () => "ruta-original" }
 simular({
-  "../../../servicios/aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: () => { lecturasDescripcion++; return null } },
-  "../../../servicios/aplicaciones/glifos": { obtenerGlifoAplicacion: (c: string) => (c === "con-glifo" ? "G" : null) },
-  "../../../servicios/aplicaciones/iconos": {
+  "../aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: () => { lecturasDescripcion++; return null } },
+  "../aplicaciones/glifos": { obtenerGlifoAplicacion: (c: string) => (c === "con-glifo" ? "G" : null) },
+  "../aplicaciones/iconos": {
     obtenerIconoOriginalAplicacion: (c: any) => (c.class === "con-original" ? original : null),
     obtenerNombreIconoAplicacion: (c: any) => (c.class === "en-tema" ? "en-tema" : null),
     obtenerIconoGenericoAplicacion: () => "generico",
   },
-  "../../../servicios/juegos/evidencia": { esClienteJuego: (c: any) => c.class === "juego" },
-  "../../../servicios/juegos/iconos": { describirJuego: () => ({ nombre: "Mi juego" }), GLIFO_JUEGO: "J" },
+  "../juegos/evidencia": { esClienteJuego: (c: any) => c.class === "juego" },
+  "../juegos/iconos": { describirJuego: () => ({ nombre: "Mi juego" }), GLIFO_JUEGO: "J" },
 })
-const { obtenerIconosClientesEscritorio: iconos } = await import("../../../../../ags/modulos/barra/escritorios/iconos.ts")
+const { obtenerIconosClientesEscritorio: iconos } = await import("../../../../../ags/servicios/escritorios/iconos.ts")
 
 test("prioridad de iconos y ventanas sin clase fuera", () => {
   const r = iconos(["con-glifo", "con-original", "en-tema", "juego", "otra", ""].map((c, i) => ({ address: `${i}`, class: c, floating: i === 0 })))

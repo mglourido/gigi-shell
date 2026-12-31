@@ -1,5 +1,5 @@
 import GLib from "gi://GLib"
-import { extraerInicioProceso } from "./procesos"
+import { extraerDatosProceso, extraerInicioProceso } from "./procesos"
 
 function leerTexto(ruta: string): string | null {
   try {
@@ -26,4 +26,10 @@ export function leerEjecutableProceso(pid: number): string | null {
 export function leerSegundosDesdeArranque(): number | null {
   const segundos = Number.parseFloat(leerTexto("/proc/uptime")?.split(" ")[0] ?? "")
   return Number.isFinite(segundos) ? segundos : null
+}
+
+
+export function leerDatosProceso(pid: number | "self") {
+  const stat = leerTexto(`/proc/${pid}/stat`)
+  return stat === null ? null : extraerDatosProceso(stat)
 }

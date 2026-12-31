@@ -44,7 +44,7 @@ simular({
   } },
 })
 const base = "../../../../../ags/modulos/barra/escritorios"
-const { cargarFondoMiniatura } = await import(`${base}/fondoMiniatura.ts`)
+const { cargarFondoMiniatura } = await import(`../../../../../ags/servicios/escritorios/fondoMiniatura.ts`)
 const { iniciarVistaEnVivo } = await import(`${base}/vistaEnVivo.ts`)
 const eventos = { alFotograma: (t: unknown) => texturas.push(t), alNoDisponible: () => texturas.push("no") }
 beforeEach(() => { ejecutados.length = 0; leidas.length = 0; texturas.length = 0; lanzados.length = 0; trozos = []; disponibles = 0; fallaLanzar = false })

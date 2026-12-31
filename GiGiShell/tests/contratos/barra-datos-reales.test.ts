@@ -12,7 +12,7 @@ import { interpretarActualizaciones } from "../../ags/servicios/sistema/actualiz
 import { interpretarCaptura, tooltipCaptura } from "../../ags/servicios/pantalla/capturaDatos.ts"
 
 simular({ "ags/process": { execAsync } })
-const { calcularAreaUtil } = await import("../../ags/modulos/barra/escritorios/areaUtilSalida.ts")
+const { calcularAreaUtil } = await import("../../ags/servicios/escritorios/areaUtilSalida.ts")
 
 const raiz = join(import.meta.dirname, "../..")
 const leer = (ruta: string) => readFileSync(join(raiz, ruta), "utf8")
@@ -36,7 +36,7 @@ test("la zona útil de cada monitor real sale dentro de su tamaño", (t: TestCon
   if (!process.env.HYPRLAND_INSTANCE_SIGNATURE) return t.skip("sin sesión de Hyprland")
   const texto = salida("hyprctl", ["-j", "monitors"])
   if (texto === null) return t.skip("sin hyprctl")
-  const aviso = rompe("ags/modulos/barra/escritorios/areaUtilSalida.ts")
+  const aviso = rompe("ags/servicios/escritorios/areaUtilSalida.ts")
   for (const monitor of JSON.parse(texto)) {
     assert.ok(Array.isArray(monitor.reserved) && monitor.reserved.length === 4, `reserved. ${aviso}`)
     assert.ok(Number.isInteger(monitor.transform) && monitor.scale > 0, aviso)
@@ -104,9 +104,10 @@ test("las funciones GiGiShell.* que llama la barra existen en la config de Hyprl
   const lua = readdirSync(join(raiz, "hypr/gigishell"), { recursive: true, encoding: "utf8" })
     .filter((f) => f.endsWith(".lua") && !f.endsWith(".test.lua"))
     .map((f) => leer(`hypr/gigishell/${f}`)).join("\n")
-  // `GiGiShell.nombre(` escrito, o `llamarVistaEnVivo("nombre(…")`, que antepone el prefijo.
-  const llamadas = fuentesBarra().flatMap(([fichero, texto]) =>
-    [...texto.matchAll(/(?:GiGiShell\.|llamarVistaEnVivo\([`"])([a-z_]+)\(/g)].map((c) => [c[1], fichero]))
+  // El adaptador de capturas añade el prefijo al agrupar las llamadas en Hyprland.
+  const adaptador = "ags/servicios/escritorios/repintadoCapturas.ts"
+  const llamadas = [...fuentesBarra(), [adaptador, leer(adaptador)]].flatMap(([fichero, texto]) =>
+    [...texto.matchAll(/(?:GiGiShell\.|encolar\([`"])([a-z_]+)\(/g)].map((c) => [c[1], fichero]))
   assert.ok(llamadas.length >= 3, "el test ya no encuentra las llamadas: actualízalo")
   for (const [nombre, fichero] of llamadas) {
     assert.match(lua, new RegExp(`function GiGiShell\\.${nombre}\\b|GiGiShell\\.${nombre}\\s*=`),

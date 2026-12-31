@@ -9,15 +9,16 @@ simular({ "gi://GLib": { default: { ...GLib, Dir: { open: () => {
   let i = 0
   return { read_name: () => procesos![i++] ?? null, close: () => {} }
 } } } } })
+const { extraerDatosProceso } = await import("../../../../ags/servicios/aplicaciones/procesos.ts")
 const m = await import("../../../../ags/modulos/medicion-arranque/edadHyprland.ts")
 /** Línea de stat: pid (nombre) estado ppid … con el inicio en el campo 22. */
 const stat = (nombre: string, padre: number, inicio: number) => `1 (${nombre}) S ${padre} ${"0 ".repeat(17)}${inicio} 0`
 beforeEach(() => { ficheros.clear(); procesos = []; ficheros.set("/proc/uptime", "100.50 3.0") })
 
 test("el nombre puede llevar paréntesis y espacios", () => {
-  assert.deepEqual(m.leerStat(stat("mi (raro) x", 4, 77)), { nombre: "mi (raro) x", padre: 4, inicioTics: 77 })
-  assert.equal(m.leerStat("basura"), null)
-  assert.equal(m.leerStat("1 (x) S"), null)
+  assert.deepEqual(extraerDatosProceso(stat("mi (raro) x", 4, 77)), { nombre: "mi (raro) x", padre: 4, inicioTics: 77 })
+  assert.equal(extraerDatosProceso("basura"), null)
+  assert.equal(extraerDatosProceso("1 (x) S"), null)
 })
 
 test("sube por los padres hasta Hyprland", () => {

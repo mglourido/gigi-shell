@@ -5,7 +5,7 @@ import { ejecutados, execAsync, simular } from "../../servicios/energia/_falsos.
 
 const abiertas: any[] = [], cerradas: string[] = []
 let valida = true
-simular({ "ags/process": { execAsync }, "./CuentaAtras": {
+simular({ "ags/process": { execAsync }, "./controlador": {
   mostrarCuentaAtras: (o: unknown) => (abiertas.push(o), valida), cerrarCuentaAtras: (id: string) => cerradas.push(id),
 } })
 const m = await import("../../../../ags/modulos/cuenta-atras/puente.ts")

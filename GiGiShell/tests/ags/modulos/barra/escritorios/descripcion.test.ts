@@ -1,7 +1,7 @@
 // El rótulo de un icono de ventana a partir del título que publica cada app.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { construirDescripcionEscritorio as d } from "../../../../../ags/modulos/barra/escritorios/descripcion.ts"
+import { construirDescripcionEscritorio as d } from "../../../../../ags/servicios/escritorios/descripcion.ts"
 
 test("quita el nombre de la app de los extremos del título", () => {
   assert.equal(d({ nombreAplicacion: "Firefox", titulo: "Una página — Firefox" }), "Firefox\nUna página")

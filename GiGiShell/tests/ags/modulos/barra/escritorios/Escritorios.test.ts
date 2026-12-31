@@ -56,7 +56,7 @@ if (!sinAgs) {
     "ags/servicios/escritorios/especiales": { esEscritorioEspecial: (id: number) => id < 0 },
     "ags/servicios/ventanas/emergentesX11": { esVentanaEmergenteX11: (c: any) => !!c.emergente },
     "ags/modulos/barra/componentes/tituloBarra": { tituloBarra: (w: any, f: unknown) => { w.titulo = f } },
-    "ags/modulos/barra/escritorios/iconos": {
+    "ags/servicios/escritorios/iconos": {
       TAMANO_IMAGEN: 16,
       obtenerIconosClientesEscritorio: (cs: any[]) => cs.map((c) => ({
         direccion: c.address, esGlifo: true, icono: "G", tamano: 16, claseAplicacion: "x",

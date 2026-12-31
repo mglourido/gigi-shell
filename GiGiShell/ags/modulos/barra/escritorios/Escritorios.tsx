@@ -1,3 +1,4 @@
+import { resolverMonitorHyprland } from "../../../servicios/escritorios/monitor"
 import Gdk from "gi://Gdk"
 import { createState, For, onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
@@ -20,18 +21,18 @@ import {
   ordenarClientesEscritorio,
   recordarEscritorioReciente,
   seleccionarEscritoriosRecientes,
-} from "./orden"
+} from "../../../servicios/escritorios/orden"
 import BotonEscritorio, {
   type InteraccionesBotonEscritorio,
 } from "./BotonEscritorio"
-import { obtenerIconosClientesEscritorio } from "./iconos"
-import { sonEscritoriosEquivalentes } from "./modelo"
+import { obtenerIconosClientesEscritorio } from "../../../servicios/escritorios/iconos"
+import { sonEscritoriosEquivalentes } from "../../../servicios/escritorios/modelo"
 import { esEscritorioEspecial } from "../../../servicios/escritorios/especiales"
 import type {
   ClienteEscritorio,
   EscritorioVisible,
   IconoClienteEscritorio,
-} from "./modelo"
+} from "../../../servicios/escritorios/modelo"
 import { crearGestorVistaPreviaEscritorios } from "./gestorVistaPrevia"
 import { vaciarArbol } from "../../../utilidades/vaciarWidget"
 import { esVentanaEmergenteX11 } from "../../../servicios/ventanas/emergentesX11"
@@ -64,16 +65,7 @@ export default function Escritorios(
   interaccion: InteraccionEscritorios = INTERACCION_NULA,
 ) {
   const hyprland = obtenerHyprland()
-  const nombreSalida = monitorGdk.get_connector() ?? ""
-  const geometria = monitorGdk.get_geometry()
-  const obtenerMonitorHyprland = () => {
-    if (nombreSalida) return hyprland.get_monitor_by_name(nombreSalida)
-    // En ciertos backends/versiones GDK no expone connector. La posición lógica
-    // sigue identificando la misma salida que Hyprland sin mezclar monitores.
-    return hyprland.get_monitors().find((monitor) =>
-      monitor.x === geometria.x && monitor.y === geometria.y
-    ) ?? null
-  }
+  const obtenerMonitorHyprland = () => resolverMonitorHyprland(monitorGdk, hyprland)
   const obtenerIdEscritorioActivo = () =>
     obtenerMonitorHyprland()?.activeWorkspace?.id ?? -1
 
