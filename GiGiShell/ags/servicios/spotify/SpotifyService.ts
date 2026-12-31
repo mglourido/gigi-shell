@@ -18,7 +18,7 @@ function trackUri(trackId: string): string {
   return `spotify%3Atrack%3A${trackId}`
 }
 
-/** `denied` (401/403) = ocultar el corazón; `unavailable` (red/parseo) = dejarlo como está. */
+/** `denied` (401/403) = ocultar el corazón hasta volver a vincular; `unavailable` (red/parseo) = solo en esta pista. */
 export type LikeState = "liked" | "unliked" | "denied" | "unavailable"
 
 /** Consulta si el track está en la biblioteca. Nunca lanza. */
