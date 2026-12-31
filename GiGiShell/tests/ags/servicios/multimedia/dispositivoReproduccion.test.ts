@@ -1,8 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  resolverDispositivo, parsearDispositivoConnect, casaConSalidaLocal, NOMBRE_ESTE_PC, GLIFOS_DISPOSITIVO,
+  resolverDispositivo, casaConSalidaLocal, NOMBRE_ESTE_PC, GLIFOS_DISPOSITIVO,
 } from "../../../../ags/servicios/multimedia/dispositivoReproduccion.ts"
+import { parsearDispositivoConnect } from "../../../../ags/servicios/spotify/dispositivoConnect.ts"
 
 const base = { salidasLocales: ["SIMGOT EW300 DSP", "SIMGOT EW300 DSP Estéreo analógico"], hostname: "arch-pc" }
 
