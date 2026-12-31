@@ -19,7 +19,6 @@ import {
 import { nombreLocale } from "./nombresLocales"
 import textos from "../../../textos/ajustes/fecha-idioma.json" with { type: "json" }
 import textosGenerales from "../../../textos/ajustes/general.json" with { type: "json" }
-import { formatearTexto } from "../../../textos/formatear"
 
 // Control segmentado (2+ opciones exclusivas) para elecciones binarias.
 function Segmented({ options, current, onSelect }: {

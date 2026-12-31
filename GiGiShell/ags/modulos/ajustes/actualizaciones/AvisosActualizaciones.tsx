@@ -1,6 +1,7 @@
 // Qué vigila el monitor de fondo (hypr/scripts/updates-monitor.sh) para los iconos de la barra.
 import { createComputed, For } from "ags"
 import { Gtk } from "ags/gtk4"
+import FilaTextoEliminable from "../componentes/FilaTextoEliminable"
 import {
   AjusteInterruptor, EntradaTextoAjustes, ListaAjustes, TarjetaAjustes, TextoInformativo, TituloAjuste, TituloSubseccion,
 } from "../componentes"
@@ -28,15 +29,8 @@ function PaquetesVigilados() {
       <TextoInformativo label={t.ayuda} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
       <ListaAjustes cantidad={updatesWatchList((lista: string[]) => lista.length)} vacia={t.vacia}>
         <For each={updatesWatchList}>
-          {(nombre: string) => (
-            <box spacing={5} valign={Gtk.Align.CENTER} cssClasses={["sp-rule-row"]}>
-              <label cssClasses={["sp-clase-nombre"]} label={nombre} halign={Gtk.Align.START} ellipsize={3} />
-              <box hexpand />
-              <button cssClasses={["sp-rule-del"]} onClicked={() => removeUpdatesWatch(nombre)} valign={Gtk.Align.CENTER} tooltipText={t.quitar}>
-                <label label="󰅖" />
-              </button>
-            </box>
-          )}
+          {(nombre: string) =>
+            <FilaTextoEliminable texto={nombre} alQuitar={() => removeUpdatesWatch(nombre)} quitar={t.quitar} />}
         </For>
       </ListaAjustes>
       <box spacing={6} valign={Gtk.Align.CENTER}>

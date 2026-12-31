@@ -14,7 +14,7 @@ export async function cargarComunes(dobles: Record<string, Record<string, unknow
     `${BASE}/TituloSeccion`, `${BASE}/EncabezadoAjuste`, `${BASE}/FilaAjuste`, `${BASE}/AjusteInterruptor`,
     `${BASE}/BotonAjustes`, `${BASE}/BotonConfirmar`, `${BASE}/FilaSelector`, `${BASE}/EntradaTextoAjustes`,
     `${BASE}/ListaAjustes`, `${BASE}/PaginacionAjustes`, `${BASE}/TarjetaAjustes`, `${BASE}/protegido`,
-    `${BASE}/ListaClasesVentana`,
+    `${BASE}/FilaTextoEliminable`, `${BASE}/ListaClasesVentana`,
   ]) {
     if (!hechos[ruta]) hechos[ruta] = await cargarTsx(`${ruta}.tsx`, { dobles: hechos })
   }

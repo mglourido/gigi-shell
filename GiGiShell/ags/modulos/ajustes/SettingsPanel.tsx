@@ -135,24 +135,8 @@ export default function SettingsPanel(gdkmonitor: Gdk.Monitor) {
               — en una sección corta el desplegable se quedaba en ~40 px. Ojo: NO toca el
               tamaño del panel, que sigue sin propagar ni mínimo ni natural (ver arriba). */}
           <box orientation={Gtk.Orientation.VERTICAL} hexpand vexpand>
-            {/* UN SOLO <With>, sobre `vistaActiva` (= sección, o null con el panel cerrado).
-                Gatea por VISIBILIDAD, no solo por sección: sin eso la sección por defecto
-                (Cuenta) se construía al arrancar el shell —una vez por monitor— y seguía
-                montada toda la sesión sin haber abierto Ajustes nunca, porque `panel` se
-                evalúa en el cuerpo de la función que app.ts invoca con .map() al arrancar y
-                <With> renderiza con `immediate: true`. Cerrar solo cambiaba `visible` de la
-                ventana y no desmontaba nada.
-
-                NO se puede hacer con dos <With> anidados (visibilidad → sección), que es lo
-                primero que sale: <With> devuelve un Fragment y `Fragment.append` lanza
-                "nesting Fragments are not yet supported". El error se traga en el efecto, así
-                que el panel se queda SIN CONTENIDO y además el fragment externo nunca llega a
-                tener hijos → su scope no se dispone jamás y no corre ni un onCleanup: pierdes
-                justo lo que venías a arreglar, en silencio. Medido.
-
-                Por lo mismo el caso cerrado devuelve un <box/> vacío y no `null`: <With> no
-                añade nada al fragment ante null/undefined/false/"", y el ciclo de disposición
-                cuelga de iterar los hijos del fragment. Sin hijo no hay dispose. */}
+            {/* Un solo With y un hijo incluso al cerrar. Así gnim dispone el ámbito
+                de cada sección. Ver SettingsPanel en CLAUDE.md. */}
             <With value={vistaActiva}>
               {(s: IdSeccion | null) => {
                 if (s === null) return <box />

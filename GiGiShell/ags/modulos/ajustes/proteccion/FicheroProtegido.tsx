@@ -10,7 +10,7 @@
 //
 // El campo de «Dar permiso a un programa…» está FUERA de toda lista que se
 // reconstruya: reconstruir una lista que contiene el widget con el foco es lo
-// que en este repositorio acaba en SIGSEGV (ver SeccionAppsInicio.tsx).
+// que en este repositorio acaba en SIGSEGV (ver inicio/CLAUDE.md).
 
 import { For, createComputed, createState, onCleanup, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"

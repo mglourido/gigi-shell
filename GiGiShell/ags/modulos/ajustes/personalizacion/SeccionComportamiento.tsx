@@ -35,7 +35,6 @@ import {
 import AjusteOpacidadInactivas from "./AjusteOpacidadInactivas"
 import TarjetaSpotify from "./TarjetaSpotify"
 import { bateriaPresente } from "../../../servicios/energia/powerState"
-import textos from "../../../textos/ajustes/general.json" with { type: "json" }
 import textosPersonalizacion from "../../../textos/ajustes/personalizacion.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 

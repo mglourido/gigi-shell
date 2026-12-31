@@ -10,7 +10,7 @@
 //
 // Lo que sí es propio de aquí es el buscador: Orion filtra contra su `searchQuery` global,
 // que en Ajustes no existe. El `<entry>` vive FUERA de la lista y nunca se reconstruye
-// (misma precaución que `RutasPersonalizadas.tsx`: reconstruir el contenedor del widget con
+// (misma precaución que en `inicio/CLAUDE.md`: reconstruir el contenedor del widget con
 // el foco mientras se escribe es el camino corto al SIGSEGV de GTK4).
 import { Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
