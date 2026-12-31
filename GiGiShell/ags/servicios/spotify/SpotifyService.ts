@@ -107,7 +107,7 @@ export async function transferToThisDevice(): Promise<TransferResult> {
   const token = await getAccessToken()
   if (!token) return "unavailable"
   try {
-    const list = await execAsync(["curl", "-s", "-w", "\n%{http_code}",
+    const list = await execAsync(["curl", "-s", "-m", "10", "-w", "\n%{http_code}",
       "https://api.spotify.com/v1/me/player/devices",
       "-H", `Authorization: Bearer ${token}`,
     ])
@@ -123,7 +123,7 @@ export async function transferToThisDevice(): Promise<TransferResult> {
     if (!self) return "no-device"
     if (self.is_active) return "ok"  // ya está aquí: nada que transferir
 
-    const put = await execAsync(["curl", "-s", "-w", "\n%{http_code}",
+    const put = await execAsync(["curl", "-s", "-m", "10", "-w", "\n%{http_code}",
       "-X", "PUT", "https://api.spotify.com/v1/me/player",
       "-H", `Authorization: Bearer ${token}`,
       "-H", "Content-Type: application/json",

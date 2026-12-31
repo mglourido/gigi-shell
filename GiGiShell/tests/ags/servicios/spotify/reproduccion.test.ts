@@ -8,13 +8,14 @@ const reproductor = {
   play_pause: () => llamadas.push("pausa"),
   open_uri: () => llamadas.push("abrir"),
 }
+let transferir = async (): Promise<string> => "denied"
 const [estadoSpotify, poner] = createState({ reproductor, reproduciendo: true })
 simular({
   "gi://GLib": { default: GLib },
   "gi://AstalHyprland": { default: { get_default: () => ({ get_clients: () => [] }) } },
   "ags/process": { execAsync },
   "../multimedia/mpris": { estadoSpotify },
-  "./SpotifyService": { transferToThisDevice: async () => { llamadas.push("transferir"); return "denied" } },
+  "./SpotifyService": { transferToThisDevice: () => { llamadas.push("transferir"); return transferir() } },
 })
 const { crearAccionesReproduccionSpotify } = await import("../../../../ags/servicios/spotify/reproduccion.ts")
 
@@ -26,6 +27,7 @@ beforeEach(() => {
   llamadas.length = 0
   ejecutados.length = 0
   relojes.clear()
+  transferir = async () => "denied"
   poner({ reproductor, reproduciendo: true })
 })
 
@@ -56,4 +58,23 @@ test("al desmontar durante la espera se cancela la acción pendiente", async () 
   await resultado
   assert.equal(relojes.size, 0)
   assert.deepEqual(llamadas, [])
+})
+
+test("con una transferencia sin responder se puede reanudar, y su fallo tardío no reabre la pista", async () => {
+  sistema.responder = () => "[]"
+  let responder!: (r: string) => void
+  transferir = () => new Promise((r) => { responder = r })
+  const acciones = crearAccionesReproduccionSpotify()
+  const resultado = acciones.alternar()
+  await turno()
+  vencer()
+  await turno()
+  await acciones.alternar()
+  assert.deepEqual(llamadas, ["transferir"], "sonando fuera, otro clic no repite la transferencia")
+  poner({ reproductor, reproduciendo: false })
+  await acciones.alternar()
+  assert.deepEqual(llamadas, ["transferir", "pausa"])
+  responder("unavailable")
+  await resultado
+  assert.deepEqual(llamadas, ["transferir", "pausa"])
 })

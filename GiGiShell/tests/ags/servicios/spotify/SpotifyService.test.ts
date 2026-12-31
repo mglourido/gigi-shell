@@ -136,6 +136,7 @@ test("traer el audio elige este equipo por nombre antes que otro ordenador", asy
   )
   assert.equal(await transferencia(lista), "ok")
   assert.match(ejecutados.at(-1)!.at(-1)!, /"yo"/)
+  assert.ok(peticiones("/me/player").every((a) => a.includes("-m")), "sin límite, una red colgada bloquea el clic")
 })
 
 test("traer el audio: ya aquí, sin este equipo, cuenta free y fallos", async () => {

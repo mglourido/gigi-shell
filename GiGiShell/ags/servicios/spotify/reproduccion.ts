@@ -11,6 +11,7 @@ export function crearAccionesReproduccionSpotify() {
   const esperas = new Map<number, () => void>()
   let cerrado = false
   let enCurso = false
+  let reanudado = false
 
   const esperar = (ms: number) => new Promise<void>((resolver) => {
     const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -23,13 +24,17 @@ export function crearAccionesReproduccionSpotify() {
 
   async function alternar(): Promise<void> {
     const reproductor = reproductorActual()
-    if (!reproductor || cerrado || enCurso) return
+    if (!reproductor || cerrado) return
     if (estadoSpotify.get()?.reproduciendo !== true) {
+      // Reanudar no espera a una transferencia en vuelo, y la releva: su plan B reabriría la pista.
+      reanudado = true
       reproductor.play_pause()
       return
     }
 
+    if (enCurso) return
     enCurso = true
+    reanudado = false
     try {
       const identidad = {
         entry: reproductor.entry,
@@ -42,14 +47,14 @@ export function crearAccionesReproduccionSpotify() {
         await esperar(350)
         if (!cerrado) local = await suenaStreamLocal(identidad)
       }
-      if (cerrado || reproductorActual() !== reproductor) return
+      if (cerrado || reanudado || reproductorActual() !== reproductor) return
       if (local) {
         reproductor.play_pause()
         return
       }
 
       const resultado = await transferToThisDevice()
-      if (cerrado || reproductorActual() !== reproductor || resultado === "ok") return
+      if (cerrado || reanudado || reproductorActual() !== reproductor || resultado === "ok") return
       if (resultado === "denied" || resultado === "unavailable") {
         const id = parseTrackId(reproductor.trackid || "")
         if (id && reproductor.can_control) {
