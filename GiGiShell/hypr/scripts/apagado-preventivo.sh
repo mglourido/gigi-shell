@@ -42,7 +42,9 @@
 # Una sola instancia (flock): battery-monitor ya latchea el disparo, pero un
 # relanzado del monitor durante la cuenta atrás lo dispararía otra vez.
 
-BATTERY=/sys/class/power_supply/BAT0
+# shellcheck source=lib/bateria.sh
+source "$HOME/.config/hypr/scripts/lib/bateria.sh"
+buscar_bateria /sys/class/power_supply
 CUENTA_SECS=60
 CIERRE_SECS=20
 

@@ -86,9 +86,6 @@ function DeslizadorPorcentaje(
   return scale
 }
 
-/** Mismo criterio que battery-monitor.sh, que sale sin BAT0: sin batería del sistema no
- *  hay nada que apagar a tiempo (un ratón inalámbrico también publica power_supply). */
-
 /**
  * Apagado preventivo. Aquí solo se guarda la elección: quien la ejecuta es
  * `hypr/scripts/battery-monitor.sh`, que relee las dos claves en vivo por debajo del

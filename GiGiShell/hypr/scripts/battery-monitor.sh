@@ -42,7 +42,9 @@
 # Si `udevadm` no está o su stream muere, se cae al bucle de sondeo de siempre
 # (poll_loop): degradar a polling es peor, pero quedarse sin monitor es mucho peor.
 
-BATTERY=/sys/class/power_supply/BAT0
+# shellcheck source=lib/bateria.sh
+source "$HOME/.config/hypr/scripts/lib/bateria.sh"
+buscar_bateria /sys/class/power_supply
 POWER_SAVE_CONFIG="$HOME/.config/power-save/config.json"
 AGS_PREFS_CONFIG="$HOME/.config/gigishell/preferences.json"
 LOW_THRESHOLDS=(10 8 6 4 2 0)

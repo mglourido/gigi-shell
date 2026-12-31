@@ -8,7 +8,7 @@ surtiría efecto).
 
 ## `battery-monitor.sh`
 
-Vigila `BAT0` **por eventos**: el reloj es `udevadm monitor --subsystem-match=power_supply` (uevent `change` por cada cambio de
+Vigila la batería del equipo (`lib/bateria.sh`, se llame `BAT0` o no; con dos, solo la primera) **por eventos**: el reloj es `udevadm monitor --subsystem-match=power_supply` (uevent `change` por cada cambio de
 estado o capacidad), con 2 s para agrupar la ráfaga de un enchufe y una **red de seguridad** por si el firmware se salta uevents
 (`SAFETY_CRITICO` 45 s a pocos puntos del apagado preventivo, `SAFETY_ACTIVE` 180 s cerca de un umbral, `SAFETY_IDLE` 600 s
 descargando con margen, `SAFETY_CHARGING` 900 s cargando). Sin `udevadm`, o si su stream muere, cae al sondeo antiguo. Los
@@ -47,7 +47,7 @@ un 0 %: con él no se avisa ni se apaga.
     apagado ordenado). **`systemctl hibernate` devuelve 0 al DESPERTAR**: tras él el script sale (seguir apagaría el equipo recién
     restaurado). Ajustes deja elegir «Hibernar» aunque no esté disponible, con el motivo escrito debajo, en vez de bloquear el botón.
   - **El interruptor «Monitor de batería» NO mata el script**, solo silencia sus avisos (colgar el apagado de él dejaría el equipo sin
-    apagado preventivo por haber quitado notificaciones). Sin `BAT0` (sobremesa) sí sale.
+    apagado preventivo por haber quitado notificaciones). Sin batería (sobremesa) sí sale.
   - **El mínimo es 3 % por UPower**: su `PercentageAction` (2 % de fábrica, `/etc/UPower/UPower.conf`) es un corte sin aviso y con un
     umbral igual o menor actuaría primero. El máximo (20 %) es `APAGADO_TECHO` (= `PREVENTIVO_MAX` de `preferencias.ts`): por encima
     ni se lee la preferencia; si se sube uno hay que subir el otro.

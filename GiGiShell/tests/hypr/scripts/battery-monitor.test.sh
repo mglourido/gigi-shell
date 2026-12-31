@@ -8,7 +8,7 @@ anotar notify-send setsid
 
 BAT=$T/bat
 mkdir -p "$BAT"
-copiar battery-monitor.sh 'BATTERY=/sys/class/power_supply/BAT0' "BATTERY=$BAT"
+copiar battery-monitor.sh 'buscar_bateria /sys/class/power_supply' "BATTERY=$BAT"
 cortar_en 'command -v udevadm >/dev/null 2>&1 || poll_loop'
 
 cat > "$T/comun.sh" <<FIN

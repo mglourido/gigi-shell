@@ -9,7 +9,7 @@ anotar notify-send sync
 BAT=$T/bat HELPER=$T/gigishell-hibernacion
 mkdir -p "$BAT"
 copiar apagado-preventivo.sh \
-    'BATTERY=/sys/class/power_supply/BAT0' "BATTERY=$BAT" \
+    'buscar_bateria /sys/class/power_supply' "BATTERY=$BAT" \
     'local helper=/usr/local/bin/gigishell-hibernacion' "local helper=$HELPER"
 
 # pedir-ags.sh falso: con $T/ags-vivo, la cuenta atrás la «pinta» el overlay.
