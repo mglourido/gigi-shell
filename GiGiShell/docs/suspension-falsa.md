@@ -277,12 +277,11 @@ está también en la cabecera de `brilloAhorro.ts`.
 
 ## Perfiles de energía
 
-**TLP: un selector, no un segundo interruptor.** `tlpAuto` responde a «¿bajar a ahorro con la batería
-baja?»; la suspensión falsa pregunta «¿y mientras estoy fuera?», así que no se reutiliza. Son tres
-valores porque `tlp.ts` solo conoce dos perfiles: `"no-tocar"` (no impone nada, no restaura nada),
-`"ahorro"` y `"normal"`, que se aplican al entrar y se restauran al salir **solo si sigue puesto el que
-pusimos** (la disciplina de `ultimoAplicado`). La tarjeta se oculta donde `tlpAvailable` es falso
-(hace falta `tlp`, el helper y una batería real).
+**TLP:** el selector ofrece `no-tocar`, `ahorro` y `normal`. Con un modo explícito, `tlpAuto.ts` le da
+prioridad temporal sobre el ahorro de batería. Al salir vuelve a evaluar el ahorro y restaura la
+configuración anterior cuando ya no queda ningún motivo activo. Una selección manual confirmada
+tiene prioridad durante todo el intervalo automático. La tarjeta depende de `tlpAvailable` (TLP, el
+ayudante y una batería del sistema).
 
 **El perfil de energía del sistema (PPD) es el efector que más vatios mueve.** En un sobremesa
 `tlpAvailable` es falso, así que sin él la suspensión falsa se quedaba sin un solo control de energía de

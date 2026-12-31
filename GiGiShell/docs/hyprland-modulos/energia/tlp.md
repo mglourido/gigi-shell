@@ -19,7 +19,8 @@ que se separa **fuente versionada** de **copia de confianza root-owned**:
 `/etc/gigishell/tlp/active` (world-readable: AGS lo relee al arrancar sin sudo). Si `tlp start` falla,
 restaura el `/etc/tlp.conf` anterior, intenta reaplicarlo y no actualiza `active`. **`install.sh` no toca
 `/etc/tlp.conf`**: lo hace el helper la primera vez que se elige un perfil; si tenías un `tlp.conf` afinado,
-pégalo en `system/tlp/normal.conf` antes de reinstalar.
+pégalo en `system/tlp/normal.conf` antes de reinstalar. El ayudante bloquea las escrituras con
+`flock` en `/run/gigishell-tlp.lock` durante toda la operación, incluida la restauración.
 
 **Por qué es seguro:** todo lo que `sudo` toca es root-owned y la regla casa el comando **exacto con argumento
 fijo** (`normal`/`ahorro`/`sav`/`ac`/`auto`), no un script de `~/.config`. Editar el repo no cambia lo que
@@ -48,8 +49,13 @@ corre como root hasta reinstalar con `sudo` a propósito. El `-n` evita colgarse
 ## Lado AGS
 
 - `tlpAvailable` exige `tlp` + helper + batería (la tarjeta se oculta entera si falta algo). El estado inicial
-  sale de `/etc/gigishell/tlp/active`. `tlpBusy` bloquea el selector mientras el helper corre (evita dos `tlp
-  start` a la vez). Es un selector **manual e independiente** de «Forzar modo ahorro» y del umbral de batería.
+  sale de `/etc/gigishell/tlp/active`. Sin anotación válida, Ajustes permite seleccionar Normal o Ahorro y
+  las transiciones automáticas conservan el `tlp.conf` que haya. El panel informa aparte del perfil impuesto
+  registrado por el ayudante. `tlpBusy` bloquea el selector mientras el ayudante corre.
+- `tlpAuto.ts` coordina ambos cambios temporales de configuración. Una suspensión falsa con modo explícito
+  tiene prioridad durante su duración. Al salir, el ahorro por batería sigue aplicándose si corresponde.
+  El modo anterior se conserva hasta que se restaura con éxito o se confirma una selección manual.
+  Si falla el ayudante, el siguiente cambio de motivo permite reintentar sin generar un bucle.
 - **Forzar modo ahorro** (`forcePowerSave` en `~/.config/power-save/config.json`) hace `powerSaveActive`
   verdadero ignorando nivel/carga/batería (también en sobremesa). Lo desactiva
   `inicializador/desactivar-ahorro.sh` desde el autostart, tras detener el AGS anterior y antes de lanzar el

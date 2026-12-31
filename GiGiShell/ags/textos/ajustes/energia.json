@@ -38,6 +38,12 @@
     "normal": "Normal",
     "ahorro": "Ahorro",
     "aplicando": "Aplicando…",
+    "sinRegistrar": "GiGiShell no tiene una configuración TLP registrada. Selecciona Normal o Ahorro para aplicarla.",
+    "impuesto": {
+      "auto": "GiGiShell no tiene registrado un perfil impuesto.",
+      "sav": "Perfil registrado por GiGiShell: Ahorro de energía (SAV).",
+      "ac": "Perfil registrado por GiGiShell: Corriente (AC)."
+    },
     "automatico": {
       "titulo": "Usar el perfil «Ahorro» durante el modo ahorro",
       "descripcion": "Al entrar en modo ahorro aplica el perfil «Ahorro» y devuelve el anterior al salir. Es el mayor ahorro después del brillo: TLP baja de golpe la política de energía de la CPU, el PCIe, los discos, el wifi y el USB. Si cambias el perfil a mano durante el ahorro, se respeta tu elección y no se restaura nada."
