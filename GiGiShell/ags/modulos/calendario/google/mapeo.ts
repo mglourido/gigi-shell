@@ -12,7 +12,7 @@
 // 3. **`status: "cancelled"` es la forma de anunciar un borrado**, incluido en las respuestas
 //    incrementales. No es un evento que no se pinta: es la instrucción de quitarlo.
 
-import { CALENDARIO_LOCAL, COLOR_POR_DEFECTO } from "../dominio/tipos.ts"
+import { COLOR_POR_DEFECTO } from "../dominio/tipos.ts"
 import type { ColorEvento, EventoCalendario, PermisoEvento } from "../dominio/tipos.ts"
 import { aFechaISO, esFechaValida, minutosAHora, sumarDias } from "../dominio/fechas.ts"
 import { sanearAviso } from "../dominio/avisos.ts"
@@ -261,9 +261,4 @@ export function calendarioDesdeGoogle(crudo: unknown): CalendarioGoogle | null {
     principal: b.primary === true,
     avisoPorDefecto: avisoDesdeRecordatorios(b.defaultReminders),
   }
-}
-
-/** ¿Este evento nuestro es local puro? Los locales no viajan a Google ni se borran al sincronizar. */
-export function esLocal(evento: EventoCalendario): boolean {
-  return evento.origen === "local" || evento.calendarioId === CALENDARIO_LOCAL
 }
