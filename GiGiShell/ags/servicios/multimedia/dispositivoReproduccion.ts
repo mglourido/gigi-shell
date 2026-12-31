@@ -1,32 +1,4 @@
-// Dónde está sonando lo que enseña un reproductor (Quick Settings y «Sonando» de
-// Orion). Lógica PURA, sin GTK ni GLib, para probarla con `node --test`; la parte
-// con efectos (consultar la Web API, leer la salida de audio) está en
-// `dispositivoActual.ts`.
-//
-// Reglas (issue #330):
-//   - Un reproductor MPRIS que no es Spotify suena en ESTE equipo: MPRIS es un bus
-//     local, así que lo que lo publica corre aquí.
-//   - Spotify puede estar mandando a OTRO aparato por Spotify Connect con el cliente
-//     de escritorio de aquí reflejando la pista (su MPRIS sigue diciendo "Playing").
-//     La autoridad es el dispositivo activo de la Web API:
-//       · el cliente de este PC (su nombre es el hostname) → «Este PC»;
-//       · un nombre que coincide con la salida de audio de este PC (unos cascos
-//         Bluetooth que Spotify anuncia por su nombre) → «Este PC» también;
-//       · cualquier otro → externo, con su nombre y el icono de su tipo.
-//   - Spotify sin credenciales, o sin nada activo en la API → «Este PC» (es lo único
-//     que se sabe: su MPRIS es local). Con credenciales y la respuesta aún en
-//     camino → nada (`null`): pintar «Este PC» para cambiarlo a «iPhone» 200 ms
-//     después sería un parpadeo que miente.
-
-import type { DispositivoConnect } from "../spotify/dispositivoConnect"
-
-/**
- * Lo que sabe el lado con efectos sobre Spotify Connect:
- *   - `undefined`: aún sin respuesta (con credenciales);
- *   - `null`: no hay credenciales, la API no responde o no hay nada activo;
- *   - un dispositivo: el activo.
- */
-export type EstadoConnect = DispositivoConnect | null | undefined
+// Presentación del dispositivo activo con los datos que reúne dispositivoActual.ts.
 
 export interface DispositivoReproduccion {
   /** Texto visible: «Este PC» o el nombre del aparato externo. */
@@ -102,12 +74,11 @@ function estePC(): DispositivoReproduccion {
 
 /**
  * Dónde suena un reproductor.
- * @param salidasLocales nombres de la salida de audio por defecto de este PC (nick,
- *   descripción…), el primero el más legible: va al tooltip.
+ * Connect usa `undefined` mientras espera respuesta y `null` si se recurre a la salida local.
  */
 export function resolverDispositivo(opciones: {
   esSpotify: boolean
-  connect: EstadoConnect
+  connect: { nombre: string, tipo: string } | null | undefined
   salidasLocales: string[]
   hostname: string
 }): DispositivoReproduccion | null {

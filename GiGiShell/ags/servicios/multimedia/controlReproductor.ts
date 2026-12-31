@@ -21,6 +21,15 @@ export async function leerDuracionPublicada(bus: string): Promise<string> {
   return nombre ? execAsync(["playerctl", "-p", nombre, "metadata", "mpris:length"]) : ""
 }
 
+export function fijarPosicion(reproductor: { position: number }, segundos: number): boolean {
+  try {
+    reproductor.position = segundos
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Firefox puede anunciar la pista sin duración. Pause seguido de Play fuerza su publicación. */
 export function prepararDuracionFirefox(bus: string): boolean {
   try {

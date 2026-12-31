@@ -53,7 +53,7 @@ if (!sinAgs) {
     "ags/servicios/multimedia/mpris": {
       reproductoresMultimedia: estado([]), revisionMultimedia: estado(0), obtenerEstadoReproductor: () => null,
     },
-    "ags/servicios/multimedia/dispositivoActual": { connectSpotify: estado(null), describirDispositivo: () => null, pedirDispositivo: () => () => {} },
+    "ags/servicios/multimedia/dispositivoActual": { cambiosDispositivo: estado(null), describirDispositivo: () => null, pedirDispositivo: () => () => {} },
     "ags/servicios/spotify/vinculacion": { spotifyVinculado: estado(false) },
     "ags/servicios/pantalla/service": {
       monitors: estado([]), nightOn: apagado, saveDisplayConfig: () => {}, applyPatch: () => {},

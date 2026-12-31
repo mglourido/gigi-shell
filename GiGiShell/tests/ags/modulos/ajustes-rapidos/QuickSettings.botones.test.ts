@@ -18,6 +18,7 @@ const luz = estado(false)
 const temperatura = estado(3000)
 const brillo = estado(0.5)
 const juego = estado(false)
+const spotifyVinculado = estado(false)
 const notifd: any = { notifications: [], dontDisturb: false, connect: () => 0, disconnect: () => {} }
 
 const deslizadores: ((v: number) => void)[] = []
@@ -40,11 +41,15 @@ if (!sinAgs) {
     "ags/servicios/sistema/reanudacion": { alReanudar: () => {} },
     "ags/servicios/multimedia/mpris": {
       reproductoresMultimedia: reproductores, revisionMultimedia: estado(0),
-      obtenerEstadoReproductor: (p: any) => ({ trackIdCrudo: "", esAnuncio: false, esSpotify: false, titulo: p.identity, artista: "x", reproduciendo: false }),
+      obtenerEstadoReproductor: (p: any) => p ? {
+        trackIdCrudo: p.trackid, esAnuncio: false, esSpotify: p.identity === "spotify",
+        titulo: p.identity, artista: "x", reproduciendo: false,
+      } : null,
     },
     "ags/servicios/aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: () => null, obtenerEntradaEscritorioPorCandidatos: () => null, observarCambiosAplicaciones: () => () => {} },
-    "ags/servicios/multimedia/dispositivoActual": { connectSpotify: estado(null), describirDispositivo: () => null, pedirDispositivo: () => () => {} },
-    "ags/servicios/spotify/vinculacion": { spotifyVinculado: estado(false) },
+    "ags/servicios/multimedia/dispositivoActual": { cambiosDispositivo: estado(null), describirDispositivo: () => null, pedirDispositivo: () => () => {} },
+    "ags/servicios/spotify/vinculacion": { spotifyVinculado },
+    "ags/servicios/spotify/SpotifyService": { isLiked: async () => "unliked" },
     "ags/servicios/pantalla/service": {
       monitors: monitores, nightOn: luz, saveDisplayConfig: espia("guardar"), applyPatch: espia("parche"),
       acquirePoll: espia("sondear"), releasePoll: espia("soltar"),
@@ -57,7 +62,6 @@ if (!sinAgs) {
     "ags/componentes/InlineEditableValue": { InlineEditableValue: (p: any) => widget("Valor", p) },
     "gi://AstalNotifd": { default: { get_default: () => notifd } },
     "gi://AstalHyprland": { default: { get_default: () => ({ get_clients: () => clientes, get_focused_monitor: () => null, connect: () => 0 }) } },
-    "ags/servicios/multimedia/mediaClient": { findMediaClient: (p: any, cs: any[]) => cs.find((c) => c.class === p?.identity) ?? null },
     "gi://AstalNetwork": { default: { get_default: () => ({ wifi: null, wired: null, connect: () => 0, client: { connect: () => 0, get_primary_connection: () => null } }), Primary: {}, Connectivity: {}, Internet: {}, DeviceState: {} } },
     "gi://AstalBluetooth": { default: { get_default: () => ({ adapter: null, devices: [], get_devices: () => [], connect: () => 0 }) } },
     "gi://AstalWp": { default: { get_default: () => null } },
@@ -221,7 +225,9 @@ test("reproductor: anterior, pausa, siguiente y cambio de reproductor", { skip: 
     playback_status: 0, position: 0, length: 10, cover_art: "", art_url: "", trackid: "",
     play_pause: espia(`pausa-${nombre}`), get_meta: () => null, metadata: null,
   })
-  reproductores.poner([reproductor("uno"), reproductor("dos")])
+  reproductores.poner([
+    reproductor("uno"), { ...reproductor("spotify"), trackid: `spotify:track:${"A".repeat(22)}` },
+  ])
   ejecutados.length = 0
   relojes.clear()
   // El contenido va encima de la carátula con `add_overlay`, que el doble solo anota.
@@ -230,6 +236,8 @@ test("reproductor: anterior, pausa, siguiente y cambio de reproductor", { skip: 
   const v = arbol(tarjeta).flatMap((n: any) => n?.llamadas?.filter(([f]: [string]) => f === "add_overlay") ?? [])
     .map(([, a]: [string, any[]]) => a[0]).find((c: any) => porClase(c, "qs-media-controls").length)
   assert.ok(v, "contenido del reproductor")
+  const [corazon] = porClase(v, "qs-media-like")
+  assert.equal(valor(corazon.props.visible), false)
   anotado()
   const playerctl = () => ejecutados.splice(0).filter((a) => a[0] === "playerctl")
   const botones = () => {
@@ -247,9 +255,13 @@ test("reproductor: anterior, pausa, siguiente y cambio de reproductor", { skip: 
   }
   paso("󰅂")
   botones()
-  assert.deepEqual(playerctl().map((a) => a[2]), ["dos", "dos"])
-  assert.deepEqual(anotado().map((a) => a[0]), ["pausa-dos"])
+  assert.deepEqual(playerctl().map((a) => a[2]), ["spotify", "spotify"])
+  assert.deepEqual(anotado().map((a) => a[0]), ["pausa-spotify"])
+  assert.equal(valor(corazon.props.visible), false, "Spotify sin vincular usa los mismos controles")
+  spotifyVinculado.poner(true)
+  assert.equal(valor(corazon.props.visible), true)
   paso("󰅁")
+  assert.equal(valor(corazon.props.visible), false, "el reproductor MPRIS general solo usa los controles comunes")
   botones()
   assert.deepEqual(playerctl().map((a) => a[2]), ["uno", "uno"])
   anotado()
@@ -260,13 +272,14 @@ test("reproductor: anterior, pausa, siguiente y cambio de reproductor", { skip: 
   assert.equal(rueda.props.onScroll(rueda, 0, 1), true)
   for (let i = 0; i < 6; i++) vencer()
   botones()
-  assert.deepEqual(playerctl().map((a) => a[2]), ["dos", "dos"])
+  assert.deepEqual(playerctl().map((a) => a[2]), ["spotify", "spotify"])
   anotado()
-  clientes.push({ address: "abc123", class: "dos", initialClass: "dos", title: "dos", initialTitle: "dos" })
+  clientes.push({ address: "abc123", class: "spotify", initialClass: "spotify", title: "spotify", initialTitle: "spotify" })
   deTipo(tarjeta, "Gtk.GestureClick")[0].props.onReleased()
   assert.equal(anotado()[0]?.[0], "cerrarTodo")
   assert.ok(ejecutados.splice(0).some((a) => a[0] === "hyprctl" && a[2].includes("address:0xabc123")))
   desmontar()
+  spotifyVinculado.poner(false)
 })
 
 test("mosaicos: cada uno abre su vista", { skip: sinAgs }, () => {

@@ -37,10 +37,6 @@ export function hayCredenciales(): boolean {
   return credencialesActuales() !== null
 }
 
-export async function isConfigured(): Promise<boolean> {
-  return hayCredenciales()
-}
-
 export function credencialesCambiaron(): void {
   credsCache = undefined
   enVuelo = null

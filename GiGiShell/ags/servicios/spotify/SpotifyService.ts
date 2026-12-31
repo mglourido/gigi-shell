@@ -3,8 +3,7 @@ import { execAsync } from "ags/process"
 import { parsearDispositivoConnect, type DispositivoConnect } from "./dispositivoConnect"
 import { getAccessToken } from "./autenticacion"
 
-export { credencialesCambiaron, getAccessToken, hayCredenciales, isConfigured } from "./autenticacion"
-export { parseTrackId, isAd } from "./parse"
+export { credencialesCambiaron, getAccessToken, hayCredenciales } from "./autenticacion"
 
 /**
  * Biblioteca ("Me gusta"). `/me/tracks` y `/me/tracks/contains` están **deprecados** y
@@ -27,7 +26,7 @@ export async function isLiked(trackId: string): Promise<LikeState> {
   const token = await getAccessToken()
   if (!token) return "unavailable"
   try {
-    const out = await execAsync(["curl", "-s", "-w", "\n%{http_code}",
+    const out = await execAsync(["curl", "-s", "--max-time", "10", "-w", "\n%{http_code}",
       `${LIBRARY}/contains?uris=${trackUri(trackId)}`,
       "-H", `Authorization: Bearer ${token}`,
     ])
@@ -44,7 +43,7 @@ export async function setLiked(trackId: string, liked: boolean): Promise<boolean
   const token = await getAccessToken()
   if (!token) return false
   try {
-    const out = await execAsync(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+    const out = await execAsync(["curl", "-s", "--max-time", "10", "-o", "/dev/null", "-w", "%{http_code}",
       "-X", liked ? "PUT" : "DELETE",
       `${LIBRARY}?uris=${trackUri(trackId)}`,
       "-H", `Authorization: Bearer ${token}`,

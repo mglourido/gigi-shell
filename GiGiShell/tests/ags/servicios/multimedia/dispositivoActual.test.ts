@@ -15,10 +15,13 @@ simular({
   "gi://GLib": { default: { ...GLib, get_monotonic_time: () => us, get_host_name: () => "equipo-falso" } },
   "gi://AstalWp": { default: { get_default: () => ({ audio: { defaultSpeaker: altavoz } }) } },
   ags: { createState },
-  "./mpris": { estadoSpotify },
-  "../spotify/SpotifyService": {
-    isConfigured: async () => configurado,
-    leerDispositivoActivo: () => { consultas++; return respuesta() },
+  "../multimedia/mpris": { estadoSpotify },
+  "./SpotifyService": {
+    leerDispositivoActivo: async () => {
+      if (!configurado) return null
+      consultas++
+      return respuesta()
+    },
   },
   "./dispositivoReproduccion": { resolverDispositivo: (x: unknown) => { resueltos.push(x); return "resuelto" } },
 })
@@ -35,7 +38,7 @@ test("sin nadie mirando no se pregunta, cambie lo que cambie", async () => {
 test("al hacerse visible pregunta, y con cambios de pista una vez por ráfaga", async () => {
   const soltar = m.pedirDispositivo(); await atender()
   assert.equal(consultas, 1)
-  assert.deepEqual(m.connectSpotify.get(), { nombre: "Altavoz salón", tipo: "Speaker" })
+  assert.deepEqual(m.cambiosDispositivo.get(), { nombre: "Altavoz salón", tipo: "Speaker" })
   ponerEstado(pista("3")); ponerEstado(pista("4"))
   assert.equal(relojes.size, 1)
   await atender()
@@ -59,14 +62,14 @@ test("una respuesta reciente no se repite", async () => {
 test("sin cuenta o con error, null; sin Spotify, desconocido", async () => {
   let soltar = m.pedirDispositivo()
   configurado = false; await atender()
-  assert.equal(m.connectSpotify.get(), null)
+  assert.equal(m.cambiosDispositivo.get(), null)
   soltar(); us += 10_000_000
   configurado = true; respuesta = async () => { throw new Error("429") }
   soltar = m.pedirDispositivo(); await atender()
-  assert.equal(m.connectSpotify.get(), null)
+  assert.equal(m.cambiosDispositivo.get(), null)
   soltar()
   ponerEstado(null)
-  assert.equal(m.connectSpotify.get(), undefined)
+  assert.equal(m.cambiosDispositivo.get(), undefined)
 })
 
 test("describe con los nombres de la salida local, el más legible primero", () => {
