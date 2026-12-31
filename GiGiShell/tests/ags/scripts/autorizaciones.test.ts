@@ -36,7 +36,7 @@ test("Spotify: autoriza, canjea el código y guarda las credenciales con 600", (
   assert.equal(modo(spotify.casa, SP), 0o600)
   assert.equal(orden(spotify, "xdg-open")[1], "https://accounts.spotify.com/authorize?client_id=id-falso&response_type=code"
     + "&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback"
-    + "&scope=user-library-read%20user-library-modify%20user-read-playback-state%20user-modify-playback-state")
+    + "&scope=user-library-read%20user-library-modify%20user-read-playback-state")
   const curl = orden(spotify, "curl")
   for (const dato of ["grant_type=authorization_code", "code=COD", "https://accounts.spotify.com/api/token"]) assert.ok(curl.includes(dato), dato)
 })

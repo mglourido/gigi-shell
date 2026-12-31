@@ -488,7 +488,7 @@ class Spotify(Aparato):
         self.hasta(lambda: ["PlayPause"] in self.llamadas(), f"sonando aquí, el clic no pausa. {ficheros}")
         self.matar(musica)
         self.hasta(lambda: not b.procesos_con("cava"), f"en pausa y cava sigue. {ficheros}", 15)
-        # Suena en otro equipo y sin credenciales de Spotify: se pausa allí por MPRIS.
+        # Suena en otro equipo: se pausa allí por MPRIS, sin traer el audio.
         self.sonar("Playing")
         time.sleep(1)
         falso("olvidar")

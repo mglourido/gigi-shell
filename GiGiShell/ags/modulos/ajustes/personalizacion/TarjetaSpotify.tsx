@@ -1,7 +1,7 @@
 // modulos/ajustes/personalizacion/TarjetaSpotify.tsx
 //
 // Ajustes > Comportamiento > Spotify: vincular, volver a vincular y desvincular la cuenta
-// que usan el corazón «Me gusta» y «que suene aquí». La lógica (lanzar
+// que usan el corazón «Me gusta» y el nombre del dispositivo donde suena. La lógica (lanzar
 // `scripts/spotify-auth.sh`, cancelar, borrar las credenciales) vive en
 // `servicios/spotify/vinculacion.ts`; esta tarjeta solo la pinta.
 //

@@ -1,7 +1,8 @@
-import { createComputed, onCleanup } from "ags"
+import { createComputed } from "ags"
 import { Gdk, Gtk } from "ags/gtk4"
 import { estadoSpotify } from "../../../../servicios/multimedia/mpris"
-import { crearAccionesReproduccionSpotify } from "../../../../servicios/spotify/reproduccion"
+import { alternarReproduccion } from "../../../../servicios/multimedia/controlReproductor"
+import { enfocarVentanaReproductor } from "../../../../servicios/multimedia/ventanaReproductor"
 import CaratulaCompacta from "./CaratulaCompacta"
 import { crearAuraCaratulaSpotify } from "./AuraCaratulaSpotify"
 import OndaSpotify from "./OndaSpotify"
@@ -10,8 +11,7 @@ import { colorBarrasSpotify, portadaSpotifyEnabled } from "../../../ajustes/pref
 
 /** Reproductor mínimo de Spotify para el centro de la barra. */
 export default function ReproduccionSpotify({ visibilidad }: { visibilidad: EstadoVisibilidadBarra }) {
-  const { alternar, enfocar, cerrar } = crearAccionesReproduccionSpotify()
-  onCleanup(cerrar)
+  const reproductorActual = () => estadoSpotify.get()?.reproductor ?? null
 
   const visible = estadoSpotify((estado) => Boolean(estado && (
     estado.esAnuncio || estado.reproductor.title || estado.reproductor.artist
@@ -69,9 +69,9 @@ export default function ReproduccionSpotify({ visibilidad }: { visibilidad: Esta
             <OndaSpotify visibilidad={visibilidad} alAnimar={aura.animar} />
             <Gtk.GestureClick
               button={1}
-              onReleased={() => { void alternar() }}
+              onReleased={() => alternarReproduccion(reproductorActual())}
             />
-            <Gtk.GestureClick button={Gdk.BUTTON_SECONDARY} onReleased={enfocar} />
+            <Gtk.GestureClick button={Gdk.BUTTON_SECONDARY} onReleased={() => enfocarVentanaReproductor(reproductorActual())} />
           </box>
         ) as Gtk.Widget
         overlay.add_overlay(contenido)

@@ -1,16 +1,14 @@
-// El reproductor de la barra: clic pausa o trae el audio a este equipo, clic derecho enfoca Spotify,
-// y al desmontar no queda ninguna espera pendiente.
+// El reproductor de la barra: clic reanuda o pausa donde suene, clic derecho enfoca Spotify.
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createState, textos, widget } from "../../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../../_tsx.ts"
-import { ejecutados, relojes, sistema, turno, vencer } from "../../../../servicios/energia/_falsos.ts"
+import { ejecutados } from "../../../../servicios/energia/_falsos.ts"
 import { anotado, desmontar, deTipo, espia } from "../../../_dobles.ts"
 
 const reproductor: any = { title: "Canción", artist: "Grupo", trackid: "abc", can_control: true,
   play_pause: espia("play_pause"), open_uri: espia("open_uri") }
 const [estado, poner] = createState(null as any)
-let resultado = "ok"
 let cliente: { address: string } | null = { address: "55aa" }
 
 const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/multimedia/spotify/ReproduccionSpotify.tsx", {
@@ -19,7 +17,6 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/multimedia/spotify/
     "gi://AstalHyprland": { default: { get_default: () => ({ get_clients: () => [] }) } },
     "ags/servicios/multimedia/mediaClient": { findMediaClient: () => cliente },
     "ags/servicios/multimedia/mpris": { estadoSpotify: estado },
-    "ags/servicios/spotify/SpotifyService": { transferToThisDevice: espia("traer", () => Promise.resolve(resultado)) },
     "ags/modulos/barra/multimedia/spotify/AuraCaratulaSpotify": {
       crearAuraCaratulaSpotify: () => ({ widget: widget("aura"), animar() {} }),
     },
@@ -29,15 +26,7 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/multimedia/spotify/
 
 const sonando = (reproduciendo = true) =>
   ({ reproductor, reproduciendo, titulo: "Canción", artista: "Grupo", caratula: "", esAnuncio: false })
-const audio = (local: boolean) => {
-  sistema.responder = (argv) => argv[0] === "pw-dump"
-    ? JSON.stringify(local ? [{ info: { state: "running", props: { "media.class": "Stream/Output/Audio", "application.name": "spotify" } } }] : [])
-    : ""
-}
-const asentar = async () => { for (let i = 0; i < 12; i++) { await turno(); vencer() } }
-
 function montar() {
-  relojes.clear()
   ejecutados.length = 0
   const w = m.default({ visibilidad: {} })
   const contenido = w.llamadas.find(([n]: [string]) => n === "add_overlay")![1][0]
@@ -58,28 +47,14 @@ test("solo se ve con algo sonando y enseña título y artista", { skip: sinAgs }
   desmontar()
 })
 
-test("clic: en pausa reanuda; sonando aquí, pausa", { skip: sinAgs }, async () => {
-  poner(sonando(false))
+test("clic: play/pausa por MPRIS, sin mirar dónde suena ni mover el audio", { skip: sinAgs }, () => {
   const t = montar()
-  t.clic()
-  assert.deepEqual(hechos(), ["play_pause"])
-  poner(sonando())
-  audio(true)
-  t.clic()
-  await asentar()
-  assert.deepEqual(hechos(), ["play_pause"])
-  desmontar()
-})
-
-test("clic sonando en otro equipo trae el audio; si la API no puede, lo pausa donde suene", { skip: sinAgs }, async () => {
-  poner(sonando())
-  audio(false)
-  const t = montar()
-  const pulsar = async (r: string) => { resultado = r; ejecutados.length = 0; t.clic(); await asentar(); return hechos() }
-  assert.deepEqual(await pulsar("ok"), ["traer"])
-  for (const fallo of ["denied", "unavailable", "no-device"]) {
-    assert.deepEqual(await pulsar(fallo), ["traer", "play_pause"], fallo)
+  for (const reproduciendo of [false, true]) {
+    poner(sonando(reproduciendo))
+    t.clic()
+    assert.deepEqual(hechos(), ["play_pause"])
   }
+  assert.deepEqual(ejecutados, [], "ni pw-dump ni la API de Spotify")
   desmontar()
 })
 
@@ -94,17 +69,4 @@ test("clic derecho enfoca la ventana de Spotify, y sin ventana no hace nada", { 
   assert.deepEqual(ejecutados, [])
   cliente = { address: "55aa" }
   desmontar()
-})
-
-test("desmontar con una comprobación a medias no toca el reproductor", { skip: sinAgs }, async () => {
-  poner(sonando())
-  audio(false)
-  const t = montar()
-  t.clic()
-  for (let i = 0; i < 4; i++) await turno()
-  assert.equal(relojes.size, 1, "espera antes de volver a mirar")
-  desmontar()
-  assert.equal(relojes.size, 0)
-  await asentar()
-  assert.deepEqual(hechos(), [])
 })

@@ -11,7 +11,6 @@ simular({
       ...GLib,
       getenv: () => "/falso/run",
       get_user_runtime_dir: () => "/falso/run",
-      get_host_name: () => "equipo-prueba",
       unlink: (r: string) => (ficheros.delete(r) ? 0 : -1),
     },
   },
@@ -121,34 +120,6 @@ test("dispositivo activo: 204 o error es «nada»", async () => {
   assert.equal(await s.leerDispositivoActivo(), null)
   api = () => { throw new Error("sin red") }
   assert.equal(await s.leerDispositivoActivo(), null)
-})
-
-const equipos = (...devices: unknown[]) => `${JSON.stringify({ devices })}\n200`
-const transferencia = (lista: string, put = "\n204") => {
-  api = (url) => (url.endsWith("/devices") ? lista : put)
-  return s.transferToThisDevice()
-}
-
-test("traer el audio elige este equipo por nombre antes que otro ordenador", async () => {
-  const lista = equipos(
-    { id: "otro", name: "sobremesa", type: "Computer", is_active: true },
-    { id: "yo", name: "Equipo-Prueba", type: "Computer", is_active: false },
-  )
-  assert.equal(await transferencia(lista), "ok")
-  assert.match(ejecutados.at(-1)!.at(-1)!, /"yo"/)
-  assert.ok(peticiones("/me/player").every((a) => a.includes("-m")), "sin límite, una red colgada bloquea el clic")
-})
-
-test("traer el audio: ya aquí, sin este equipo, cuenta free y fallos", async () => {
-  assert.equal(await transferencia(equipos({ id: "yo", name: "equipo-prueba", is_active: true })), "ok")
-  assert.equal(peticiones("PUT").length, 0)
-  assert.equal(await transferencia(equipos({ id: "m", name: "Móvil", type: "Smartphone" })), "no-device")
-  assert.equal(await transferencia("{}\n200"), "no-device")
-  const aqui = equipos({ id: "yo", name: "equipo-prueba", is_active: false })
-  assert.equal(await transferencia(aqui, "{}\n403"), "denied")
-  assert.equal(await transferencia(aqui, "{}\n500"), "unavailable")
-  assert.equal(await transferencia("{}\n403"), "denied")
-  assert.equal(await transferencia("basura\n200"), "unavailable")
 })
 
 test("al refrescar, el secreto y el refresh token entran por stdin y no como argumentos", async () => {

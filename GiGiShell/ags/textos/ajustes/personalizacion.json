@@ -401,7 +401,7 @@
       "sinVincular": "Sin vincular",
       "esperando": "Esperando la autorización en el navegador…"
     },
-    "instrucciones": "Crea una app en developer.spotify.com/dashboard, añádele este Redirect URI exacto y pega aquí su Client ID y su Client Secret. Sin cuenta vinculada no funcionan el corazón «Me gusta» ni «que suene aquí».",
+    "instrucciones": "Crea una app en developer.spotify.com/dashboard, añádele este Redirect URI exacto y pega aquí su Client ID y su Client Secret. Sin cuenta vinculada no funciona el corazón «Me gusta» ni se sabe en qué dispositivo suena.",
     "redirect": "Redirect URI",
     "clientId": { "titulo": "Client ID", "placeholder": "Client ID de tu app" },
     "clientSecret": { "titulo": "Client Secret", "placeholder": "Client Secret de tu app" },
