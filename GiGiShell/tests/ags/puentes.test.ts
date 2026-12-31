@@ -3,13 +3,14 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync, readdirSync } from "node:fs"
-import { RAIZ, execAsync, simular } from "./servicios/energia/_falsos.ts"
+import { RAIZ, ejecutados, execAsync, GLib, simular } from "./servicios/energia/_falsos.ts"
 
 const nada = () => {}
 let explota = false
 let real = false
 simular({
   "ags/process": { execAsync },
+  "gi://GLib": { default: GLib },
   "./modulos/cuenta-atras/puente": { abrirDesdeFuera: (a: string[]) => a.join("|"), cerrarDesdeFuera: () => "ok" },
   "./modulos/osd/OSD": { showOSD: () => { if (explota) throw new Error("rota") } },
   "./modulos/osd/MicOSD": { showMicOSD: nada },
@@ -17,7 +18,8 @@ simular({
   "./servicios/energia/gamemode": { toggleGamemode: () => true },
   "./servicios/energia/mantenerDespierto": { fijarBloquearApagado: nada },
   "./servicios/energia/suspensionFalsa": { alternarSuspensionFalsa: () => false, entrarSuspensionFalsa: () => Promise.resolve() },
-  "./servicios/energia/powerState": { sfSustituirReal: { get: () => !real } },
+  "./powerState": { sfSustituirReal: { get: () => !real } },
+  "./suspensionFalsa": { alternarSuspensionFalsa: () => false, entrarSuspensionFalsa: async () => {} },
   "./estado/shell": Object.fromEntries(["alternarBarPorTecla", "alternarMenuEnergia", "alternarPanelAjustes",
     "alternarPanelNotificaciones", "alternarQuickSettings", "showBrightnessOSD", "stepBrightness", "toggleCalendar"].map((n) => [n, nada])),
   "./modulos/vista-escritorios/estado": { avisarVistaEscritorios: nada },
@@ -50,4 +52,14 @@ test("desconocido, argumentos y errores: siempre hay respuesta", () => {
   assert.equal(pedir("cuenta-atras", "a", "b"), "a|b")
   explota = true
   assert.match(pedir("volume-osd"), /^error: /)
+})
+
+test("el IPC conserva la decisión entre suspensión falsa y real", () => {
+  ejecutados.length = 0
+  assert.equal(pedir("suspend"), "falsa")
+  assert.deepEqual(ejecutados, [])
+  real = true
+  assert.equal(pedir("suspend"), "real")
+  assert.match(ejecutados.at(-1)![0], /\/hypr\/scripts\/accion-energia\.sh$/)
+  assert.equal(ejecutados.at(-1)![1], "suspend")
 })

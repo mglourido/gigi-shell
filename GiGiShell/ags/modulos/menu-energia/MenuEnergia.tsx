@@ -1,7 +1,7 @@
 import { For, createState } from "ags"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import app from "ags/gtk4/app"
-import { execAsync } from "ags/process"
+import { ejecutarAccionEnergia } from "../../servicios/energia/accionesSesion"
 import { closeAllPanels, panelAutoClose, powerMenuVisible } from "../../estado/shell"
 import { blurSuave } from "../../utilidades/blurSuave"
 import { crearCicloVida } from "../../utilidades/cicloVida"
@@ -27,8 +27,8 @@ export default function MenuEnergia(monitorGdk: Gdk.Monitor) {
     establecerTecladoActivo(true)
   }
 
-  const ejecutarAccion = (comando: string) => {
-    execAsync(comando).catch((error) =>
+  const ejecutarAccion = (accion: AccionEnergia["claseCss"]) => {
+    void ejecutarAccionEnergia(accion).catch((error) =>
       console.error(`Error en acción de energía: ${error}`)
     )
     closeAllPanels()

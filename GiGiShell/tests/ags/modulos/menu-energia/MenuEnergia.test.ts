@@ -1,12 +1,10 @@
 // El menú de energía: cada botón lanza SU orden y cierra; Escape y el clic fuera cierran sin ejecutar
 // nada; y lo que se oculta en Ajustes desaparece del menú.
 import assert from "node:assert/strict"
-import { existsSync } from "node:fs"
-import { join } from "node:path"
 import test from "node:test"
 import { createState, pulsar, textos, widget } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
-import { RAIZ, ejecutados } from "../../servicios/energia/_falsos.ts"
+import { ejecutados } from "../../servicios/energia/_falsos.ts"
 import { anotado, boton, deTipo, espia, sinRestos } from "../_dobles.ts"
 
 const [visible] = createState(false)
@@ -19,6 +17,10 @@ if (!sinAgs) {
     "ags/estado/shell": {
       closeAllPanels: espia("cerrar"), powerMenuVisible: visible, openPowerMenu: espia("abrirMenu"),
       panelAutoClose: () => ({ onEnter() {}, onLeave() {} }),
+    },
+    "ags/servicios/energia/powerState": { sfSustituirReal: { get: () => false } },
+    "ags/servicios/energia/suspensionFalsa": {
+      alternarSuspensionFalsa: espia("suspensionFalsa"), entrarSuspensionFalsa: async () => {},
     },
     "ags/utilidades/blurSuave": { blurSuave() {} },
     "ags/modulos/ajustes/preferences": { accionesEnergiaOcultas: ocultas },
@@ -37,20 +39,23 @@ const etiquetas = ["Bloquear", "Salir", "Suspender", "Suspensión falsa", "Apaga
 test("cada botón del menú lanza su orden y cierra los paneles", { skip: sinAgs }, () => {
   const v = m.default({})
   const esperado: Record<string, RegExp> = {
-    Bloquear: /bloquear\.sh/, Salir: /hl\.dsp\.exit\(\)/, Suspender: /pedir-ags\.sh suspend \|\| systemctl suspend/,
-    "Suspensión falsa": /^ags request toggle-suspension-falsa$/, Apagar: /accion-energia\.sh poweroff/,
-    Hibernar: /accion-energia\.sh hibernate/, Reiniciar: /accion-energia\.sh reboot/,
+    Bloquear: /bloquear\.sh/, Salir: /hl\.dsp\.exit\(\)/, Suspender: /accion-energia\.sh,suspend/,
+    Apagar: /accion-energia\.sh,poweroff/,
+    Hibernar: /accion-energia\.sh,hibernate/, Reiniciar: /accion-energia\.sh,reboot/,
   }
   for (const etiqueta of etiquetas) {
     ejecutados.length = 0
     anotado()
     pulsar(boton(v, etiqueta))
+    if (etiqueta === "Suspensión falsa") {
+      assert.deepEqual(anotado(), [["suspensionFalsa"], ["cerrar"]])
+      assert.deepEqual(ejecutados, [])
+      continue
+    }
     assert.equal(ejecutados.length, 1, etiqueta)
     assert.match(String(ejecutados[0]), esperado[etiqueta], etiqueta)
     assert.deepEqual(anotado(), [["cerrar"]], etiqueta)
-    // El script que se nombra existe en el repo: un renombrado dejaría el botón sin efecto.
-    const script = String(ejecutados[0]).match(/~\/\.config\/(hypr\/scripts\/[\w.-]+\.sh)/)?.[1]
-    if (script) assert.ok(existsSync(join(RAIZ, script)), script)
+
   }
 })
 

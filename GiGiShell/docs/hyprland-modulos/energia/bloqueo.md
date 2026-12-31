@@ -2,7 +2,7 @@
 
 **`hyprlock` no se llama nunca directamente.** Los cinco sitios que bloquean la sesión entran por
 `hypr/scripts/bloquear.sh`: `lock_cmd` de `hypridle.conf`, `lock_screen()` de `idle-action.sh`, la
-acción `bloquear` de `gigishell/boton-apagado.lua`, el botón de `ags/modulos/menu-energia/acciones.ts`
+acción `bloquear` de `gigishell/boton-apagado.lua`, el menú de energía (`ags/servicios/energia/accionesSesion.ts`)
 y la [suspensión falsa](../../suspension-falsa.md). El script avanza la cola de fondos y hace
 `exec hyprlock`.
 
@@ -27,9 +27,9 @@ y la [suspensión falsa](../../suspension-falsa.md). El script avanza la cola de
   evita abrir el menú de energía por debajo del bloqueo.
 - **El `exec` final es necesario**: si el script se quedara de padre, `pidof hyprlock` no vería nada y
   la guarda dejaría de proteger la siguiente llamada.
-- **AGS no ejecuta con shell**: `execAsync` parte la cadena con `GLib.shell_parse_argv`, que no
-  expande `~`. La acción del menú de energía va envuelta en `sh -c '…'`; sin él el botón no bloquearía
-  nada. `hypridle.conf` sí pasa por shell y lleva la `~` pelada.
+- **AGS no ejecuta con shell**, así que `~` no se expande: `accionesSesion.ts` construye la ruta con
+  `GLib.get_home_dir()`; con la `~` pelada el botón no bloquearía nada. `hypridle.conf` sí pasa por
+  shell y la lleva.
 
 ## Tarjeta del tiempo
 

@@ -25,6 +25,7 @@ PROFILE_DIR=/etc/gigishell/tlp
 TARGET=/etc/tlp.conf
 ACTIVE_FILE="$PROFILE_DIR/active"
 MARCA=/run/gigishell-tlp-perfil
+BLOQUEO=/run/gigishell-tlp.lock
 
 usage() { echo "uso: $0 {normal|ahorro|sav|ac|auto|status}" >&2; exit 2; }
 
@@ -35,6 +36,20 @@ if [[ "$mode" == "status" ]]; then
   if [[ -r "$ACTIVE_FILE" ]]; then cat "$ACTIVE_FILE"; else echo "desconocido"; fi
   exit 0
 fi
+
+case "$mode" in
+  normal|ahorro|sav|ac|auto) ;;
+  *) usage ;;
+esac
+
+# El acceso privilegiado puede venir de dos procesos AGS o de la consola.
+# El bloqueo cubre el cambio, su anotación y cualquier restauración.
+# Solo root puede abrirlo: `flock` se conforma con lectura y otro usuario podría retenerlo.
+umask_previa=$(umask)
+umask 077
+exec 9>"$BLOQUEO"
+umask "$umask_previa"
+flock -x -w 10 9 || { echo "TLP está ocupado; no se pudo adquirir el bloqueo" >&2; exit 1; }
 
 case "$mode" in
   sav|ac|auto)
@@ -53,8 +68,6 @@ case "$mode" in
     echo "$mode"
     exit 0
     ;;
-  normal|ahorro) ;;
-  *) usage ;;
 esac
 
 src="$PROFILE_DIR/$mode.conf"

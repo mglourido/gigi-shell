@@ -33,7 +33,8 @@ import { brightnessSupported } from "../../../servicios/pantalla/brightness.ts"
 import InactividadAhorro from "./InactividadAhorro"
 import Segmentado from "./Segmentado"
 import SuspensionFalsa from "./SuspensionFalsa"
-import { tlpAvailable, tlpMode, tlpBusy, setTlpMode } from "../../../servicios/energia/tlp.ts"
+import { tlpAvailable, tlpMode, tlpBusy, tlpPerfil } from "../../../servicios/energia/tlp.ts"
+import { seleccionarModoTlp } from "../../../servicios/energia/tlpAuto"
 import {
   accionesEnergiaOcultas, botonApagado, setAccionEnergiaOculta, setBotonApagado,
   botonCuentaAtras, setBotonCuentaAtras,
@@ -452,7 +453,7 @@ export default function SeccionEnergia() {
               <Segmentado
                 current={tlpMode}
                 disabled={tlpBusy}
-                onSelect={(v) => setTlpMode(v as any)}
+                onSelect={(v) => { if (v === "normal" || v === "ahorro") seleccionarModoTlp(v) }}
                 options={[
                   { value: "normal", label: textos.tlp.normal },
                   { value: "ahorro", label: textos.tlp.ahorro },
@@ -463,6 +464,12 @@ export default function SeccionEnergia() {
               label={tlpBusy((b) => b ? textos.tlp.aplicando : textos.tlp.descripcion)}
               halign={Gtk.Align.START} wrap
             />
+            <TextoInformativo
+              visible={tlpMode((modo) => modo === null)}
+              label={textos.tlp.sinRegistrar}
+              halign={Gtk.Align.START} wrap
+            />
+            <TextoInformativo label={tlpPerfil((perfil) => textos.tlp.impuesto[perfil])} />
           </box>
           <AjusteInterruptor
             titulo={textos.tlp.automatico.titulo}

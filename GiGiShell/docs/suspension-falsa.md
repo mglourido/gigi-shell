@@ -29,8 +29,8 @@ escritorio queda tan quieto y tan barato como se pueda.
 
 - La función de la barra, junto a «Wake up» (`FUNCIONES_BARRA` en `modulos/barra/funciones/registro.ts`).
   Su chip enseña el tiempo que queda para suspender de verdad, o «sin suspender (Wake up)».
-- `SUPER + SHIFT + D`, o `ags request toggle-suspension-falsa` desde un script. El menú de energía usa
-  ese mismo comando.
+- `SUPER + SHIFT + D`, o `ags request toggle-suspension-falsa` desde un script. El menú de energía llama
+  a la misma función sin pasar por el IPC.
 - Cerrar la tapa del portátil, si Ajustes > Energía lo tiene como acción de la tapa.
 - Desde el Wake up, con su opción «al vencer la inactividad, entrar en suspensión falsa».
 - Sola, ante cualquier suspensión, si se activa el sustituto (ver «Sustituir la suspensión real»).
@@ -277,12 +277,12 @@ está también en la cabecera de `brilloAhorro.ts`.
 
 ## Perfiles de energía
 
-**TLP: un selector, no un segundo interruptor.** `tlpAuto` responde a «¿bajar a ahorro con la batería
-baja?»; la suspensión falsa pregunta «¿y mientras estoy fuera?», así que no se reutiliza. Son tres
-valores porque `tlp.ts` solo conoce dos perfiles: `"no-tocar"` (no impone nada, no restaura nada),
-`"ahorro"` y `"normal"`, que se aplican al entrar y se restauran al salir **solo si sigue puesto el que
-pusimos** (la disciplina de `ultimoAplicado`). La tarjeta se oculta donde `tlpAvailable` es falso
-(hace falta `tlp`, el helper y una batería real).
+**TLP:** el selector ofrece `no-tocar`, `ahorro` y `normal`. Con un modo explícito, `tlpAuto.ts` le da
+prioridad temporal sobre el ahorro de batería. Al salir vuelve a evaluar el ahorro y restaura la
+configuración anterior cuando ya no queda ningún motivo activo. Manda también
+sobre una selección manual hecha durante el ahorro, y la devuelve al salir. Si la selección se hace con la
+suspensión falsa ya puesta, se queda. La tarjeta depende de `tlpAvailable` (TLP, el
+ayudante y una batería del sistema).
 
 **El perfil de energía del sistema (PPD) es el efector que más vatios mueve.** En un sobremesa
 `tlpAvailable` es falso, así que sin él la suspensión falsa se quedaba sin un solo control de energía de
@@ -317,11 +317,11 @@ porque el usuario creería estar protegido. Cubre cuatro:
 | Camino | Cómo se sustituye |
 |---|---|
 | Inactividad (`hypridle` → `idle-action.sh suspend`) | `sustituye_suspension()` veta y el aviso del veto hace que AGS entre en suspensión falsa |
-| Menú de energía → «Suspender» | su comando pasa a `sh -c 'ags request suspend \|\| systemctl suspend'` |
-| Botón físico de encendido y tapa del portátil (`gigishell/boton-apagado.lua`, `gigishell/tapa.lua`) | el mismo comando; la tapa reutiliza las acciones del botón |
+| Menú de energía → «Suspender» | `solicitarSuspension()` (`servicios/energia/accionesSesion.ts`) decide entre la real y la falsa |
+| Botón físico de encendido y tapa del portátil (`gigishell/boton-apagado.lua`, `gigishell/tapa.lua`) | `pedir-ags.sh suspend \|\| systemctl suspend`, que llega a la misma función por IPC; la tapa reutiliza las acciones del botón |
 | El plazo de la propia suspensión falsa (`thenSuspend`) | deja de existir |
 
-Todos van a `ags request suspend`, el **punto único** que conoce el ajuste: sin él, encender el
+El menú y `ags request suspend` acaban en `solicitarSuspension()`, el **punto único** que conoce el ajuste: sin él, encender el
 sustituto arreglaría la inactividad y dejaría el botón de encendido suspendiendo de verdad.
 
 El `|| systemctl suspend` de reserva no es cosmético: sin AGS no hay quien haga una suspensión falsa y
@@ -383,7 +383,7 @@ el fichero al cambiarlo.
 | Los doce ajustes `sf*` (carga, validación, persistencia) y el OR con las suspensiones del shell | `ags/servicios/energia/powerState.ts` |
 | Puente «Wake up → suspensión falsa al vencer» | `ags/servicios/energia/wakeUpSuspensionFalsa.ts` |
 | Veto, aviso del veto y sustituto | `hypr/scripts/idle-action.sh` (`alcance_vigente`, `sustituye_suspension`, `blocked`, `SIGNAL_VETO`) |
-| «Suspender» del sistema con el sustituto aplicado | `ags/app.ts` → `ags request suspend`; lo llaman `menu-energia/acciones.ts`, `boton-apagado.lua` y `tapa.lua` |
+| «Suspender» del sistema con el sustituto aplicado | `solicitarSuspension()` en `servicios/energia/accionesSesion.ts`; la usan el menú de energía y `ags request suspend`, que llaman `boton-apagado.lua` y `tapa.lua` |
 | Atajo `SUPER + SHIFT + D`, con `locked = true` | `hypr/gigishell/keybinds.lua` |
 | UI: función de la barra y sus opciones | `ags/modulos/barra/funciones/{registro.ts,OpcionesSuspensionFalsa.tsx}` |
 | UI: Ajustes > Energía | `ags/modulos/ajustes/energia/{SuspensionFalsa,AppsCongeladas}.tsx` |
