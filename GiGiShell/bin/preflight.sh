@@ -28,7 +28,7 @@ warn() { printf 'AVISO   %s\n' "$*"; warnings=$((warnings + 1)); }
 # La comprobación de coherencia de más abajo impide que vuelva a colarse una ruta
 # ignorada en esta lista.
 required=(
-  install.sh bin/link.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh
+  install.sh bin/link.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh bin/lib/perfiles.sh
   bin/configurar-dolphin.sh bin/configurar-vscode.sh bin/generar-hyprcursor.sh
   bin/rust-al-dia.sh
   ags/app.ts ags/estilos/style.scss
@@ -150,6 +150,8 @@ for script in \
   bash -n "$script" || fail "sintaxis Bash: ${script#"$GIGISHELL"/}"
   [[ -x "$script" ]] || fail "no es ejecutable: ${script#"$GIGISHELL"/}"
 done
+
+bash -n "$GIGISHELL/bin/lib/perfiles.sh" || fail "sintaxis Bash: bin/lib/perfiles.sh"
 
 # Los scripts de Python no los cubría nada. Un error de sintaxis aquí no es
 # ruidoso: `wallpaper.sh` se repliega a su sorteo plano y el anclaje de ventanas
@@ -569,29 +571,15 @@ EOF
   done
   kitty_dir="${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}"
   kitty_config="$kitty_dir/kitty.conf"
-  kitty_selector="$kitty_dir/active-profile.conf"
-  for kitty_file in \
-    "$kitty_config" "$kitty_dir/base.conf" "$kitty_dir/theme.conf" \
-    "$kitty_dir/profiles/laptop.conf" "$kitty_dir/profiles/desktop.conf"; do
+  kitty_script="$GIGISHELL/bin/kitty-profile.sh"
+  for kitty_file in "$kitty_config" "$kitty_dir/base.conf" "$kitty_dir/theme.conf"; do
     [[ -f "$kitty_file" ]] || fail "falta configuración Kitty: $kitty_file"
   done
 
-  kitty_profile=
-  if [[ ! -L "$kitty_selector" ]]; then
-    fail "falta el selector local de Kitty: $kitty_selector (ejecutá bin/kitty-profile.sh auto)"
-  elif ! kitty_target="$(readlink -e "$kitty_selector")"; then
-    fail "el selector de Kitty no resuelve a un perfil existente: $kitty_selector"
-  else
-    case "$kitty_target" in
-      "$(readlink -f "$kitty_dir/profiles/laptop.conf")")
-        kitty_profile=laptop
-        ;;
-      "$(readlink -f "$kitty_dir/profiles/desktop.conf")")
-        kitty_profile=desktop
-        ;;
-      *) fail "el selector de Kitty apunta a un perfil desconocido: $kitty_target" ;;
-    esac
-  fi
+  kitty_profile="$("$kitty_script" current)" \
+    || fail "falta un perfil activo válido de Kitty (ejecutá bin/kitty-profile.sh auto)"
+  kitty_variantes="$("$kitty_script" list)"
+  [[ -n "$kitty_variantes" ]] || fail "no hay perfiles en $kitty_dir/profiles"
 
   validate_kitty_options() {
     local path="$1" expected="$2" label="$3" validate_common="${4:-0}" diagnostic
@@ -612,19 +600,20 @@ if bad_lines:
     for bad_line in bad_lines:
         print(bad_line, file=sys.stderr)
     raise SystemExit(1)
-expected = tuple(int(value) for value in os.environ["KITTY_EXPECTED_OPTIONS"].split(","))
-actual = (
-    int(options.repaint_delay),
-    int(options.input_delay),
-    int(options.sync_to_monitor),
-    int(options.cursor_trail),
-    int(options.cursor_blink_interval[0]),
-    int(options.scrollback_lines),
-    int(options.scrollback_pager_history_size // (1024 * 1024)),
-)
-if actual != expected:
-    print(f"valores efectivos {actual}; esperados {expected}", file=sys.stderr)
-    raise SystemExit(1)
+if raw_expected := os.environ["KITTY_EXPECTED_OPTIONS"]:
+    expected = tuple(int(value) for value in raw_expected.split(","))
+    actual = (
+        int(options.repaint_delay),
+        int(options.input_delay),
+        int(options.sync_to_monitor),
+        int(options.cursor_trail),
+        int(options.cursor_blink_interval[0]),
+        int(options.scrollback_lines),
+        int(options.scrollback_pager_history_size // (1024 * 1024)),
+    )
+    if actual != expected:
+        print(f"valores efectivos {actual}; esperados {expected}", file=sys.stderr)
+        raise SystemExit(1)
 if os.environ["KITTY_VALIDATE_COMMON"] == "1":
     common_ok = (
         options.shell_integration == frozenset({"enabled"})
@@ -643,15 +632,18 @@ if os.environ["KITTY_VALIDATE_COMMON"] == "1":
     fi
   }
 
-  while IFS='|' read -r kitty_variant kitty_expected; do
+  while IFS= read -r kitty_variant; do
+    [[ -n "$kitty_variant" ]] || continue
+    case "$kitty_variant" in
+      laptop) kitty_expected=16,5,1,1,0,2000,0 ;;
+      desktop) kitty_expected=0,0,1,1,0,2000,5 ;;
+      *) kitty_expected= ;;
+    esac
     validate_kitty_options "$kitty_dir/profiles/$kitty_variant.conf" "$kitty_expected" "profiles/$kitty_variant.conf"
     if [[ "$kitty_profile" == "$kitty_variant" ]]; then
       validate_kitty_options "$kitty_config" "$kitty_expected" "kitty.conf con el perfil $kitty_profile" 1
     fi
-  done <<'EOF'
-laptop|16,5,1,1,0,2000,0
-desktop|0,0,1,1,0,2000,5
-EOF
+  done <<< "$kitty_variantes"
 
   while IFS= read -r kitty_mapping; do
     awk '{$1=$1; print}' "$kitty_config" | grep -Fqx "$kitty_mapping" \
@@ -671,14 +663,8 @@ map ctrl+shift+e open_url_with_hints
 map ctrl+alt+l clear_terminal last_command active
 EOF
   firefox_dir="${FIREFOX_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/firefox}"
-  for firefox_file in \
-    "$firefox_dir/base.js" \
-    "$firefox_dir/profiles/laptop.js" \
-    "$firefox_dir/profiles/desktop.js"; do
-    [[ -f "$firefox_file" ]] || fail "falta configuración Firefox: $firefox_file"
-  done
-
   while IFS='|' read -r firefox_file firefox_pref firefox_value; do
+    [[ -f "$firefox_dir/$firefox_file" ]] || continue
     grep -Fqx "user_pref(\"$firefox_pref\", $firefox_value);" "$firefox_dir/$firefox_file" \
       || fail "Firefox no tiene $firefox_pref=$firefox_value en $firefox_file"
   done <<'EOF'

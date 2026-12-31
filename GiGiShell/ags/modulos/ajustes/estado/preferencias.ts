@@ -2,7 +2,7 @@
 //
 // Hub de preferencias persistentes de las secciones propias del shell. A diferencia de
 // modulos/barra/funciones/estado.ts (que vive SOLO en RAM), estas preferencias se
-// persisten en config/preferences.json para sobrevivir a reinicios.
+// persisten en ~/.config/gigishell/preferences.json para sobrevivir a reinicios.
 //
 // Para añadir una preferencia nueva:
 //   1. crea su createState (default = valor de fábrica),

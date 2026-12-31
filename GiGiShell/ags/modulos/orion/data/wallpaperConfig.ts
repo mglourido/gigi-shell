@@ -29,26 +29,26 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { createState } from "ags"
-import { execAsync } from "ags/process"
 import {
   aHora, horaParaTramoNuevo,
   normalizar, entidades, sinRuta, sinFranjasDe, conAjusteDe, normalizarAcentosFondo,
   rutasMovidas, rutasDeConfig, conRutasMovidas, nuevoId, aMinutos, minutosDe, CONFIG_VACIA, FRANJAS_POR_DEFECTO,
   type WallpapersConfig, type Grupo, type Entidad, type Franja,
 } from "./wallpaperSchedule"
-import { RAIZ_REPO } from "../../../utilidades/rutas"
 import {
   listWallpapers, huellasDe, alCambiarFondos, sincronizarVigilancia,
 } from "../../../servicios/fondos/carpetasFondos"
+import {
+  alTerminarAplicacionFondo, aplicacionFondoEnCurso, ejecutarWallpaper, moverPerfilFondo, reevaluar,
+} from "../../../servicios/fondos/ordenesFondo"
 import { ACENTOS } from "../../../servicios/fondos/acentoCss"
 import { firmaImagen, type GrupoAjustes } from "../../../servicios/fondos/ajustesFondo"
 import { avisarSinGuardar, leerObjetoOApartar } from "../../../utilidades/apartarRoto.ts"
 import { perderiaAlgo } from "../../notificaciones/estado/saneado.ts"
 
-export { listWallpapers }
+export { listWallpapers, reevaluar }
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
 const CONFIG_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpapers.json`
-const WALLPAPER_SH = `${GLib.get_user_config_dir()}/hypr/scripts/wallpaper.sh`
 
 
 // ── Estado reactivo ───────────────────────────────────────────────────────────
@@ -78,7 +78,7 @@ function escribirSincrono(path: string, datos: unknown) {
 function cargarEstado() {
   // Una aplicación anterior puede publicar mientras ya se está preparando la
   // última selección. La cola relee al terminar, sin deshacer su resaltado/acento.
-  if (aplicacionEnCurso !== null) return
+  if (aplicacionFondoEnCurso()) return
   const cfg = leerJson(ESTADO_PATH)
   if (cfg === null || typeof cfg !== "object") return
   if (typeof cfg.randomOnStart === "boolean") _setRandomOnStart(cfg.randomOnStart)
@@ -87,6 +87,9 @@ function cargarEstado() {
   _setCurrentWallpaper(cfg.current)
   _setCurrentGroup(typeof cfg.currentGroup === "string" ? cfg.currentGroup : "")
 }
+
+// Cubre también un aviso del FileMonitor que se haya perdido durante la aplicación.
+alTerminarAplicacionFondo(cargarEstado)
 
 /** Relee `wallpaper.json` ahora. Para quien necesite el fondo REAL en un momento
  * concreto sin fiarse de que el monitor no haya perdido un aviso. */
@@ -170,45 +173,6 @@ export function firmaImagenDe(path: string): string {
 
 // ── Acciones sobre el fondo ───────────────────────────────────────────────────
 
-let argumentosPendientes: string[] | null = null
-let aplicacionEnCurso: Promise<void> | null = null
-
-/**
- * Ejecuta una sola aplicación cada vez y, AL TERMINAR, relee el estado.
- *
- * Antes cada clic lanzaba otro proceso: uno antiguo podía terminar el último y
- * publicar su fondo sobre la selección nueva. Si no tenía paleta, se perdía la
- * enfatización aunque el extractor de la selección nueva hubiera ido bien.
- * Solo se retiene la última petición pendiente para no encadenar transiciones y
- * extracciones de fondos que el usuario ya ha descartado. El planificador usa
- * esta misma cola a través de `reevaluar()`.
- *
- * Releer al final cubre también un aviso perdido del FileMonitor. Si ya trajo el
- * fondo correcto, `createState` no notifica el mismo valor ni repite el cálculo.
- */
-function ejecutarWallpaper(args: string[]): Promise<void> {
-  argumentosPendientes = args
-  if (aplicacionEnCurso !== null) return aplicacionEnCurso
-
-  aplicacionEnCurso = Promise.resolve().then(async () => {
-    try {
-      while (argumentosPendientes !== null) {
-        const argumentos = argumentosPendientes
-        argumentosPendientes = null
-        try {
-          await execAsync([WALLPAPER_SH, ...argumentos])
-        } catch (error) {
-          console.error("[fondos] No se pudo aplicar el fondo:", error)
-        }
-      }
-    } finally {
-      aplicacionEnCurso = null
-      cargarEstado()
-    }
-  })
-  return aplicacionEnCurso
-}
-
 export function setRandomOnStart(on: boolean) {
   _setRandomOnStart(on)
   guardarRandomOnStart(on)
@@ -238,15 +202,6 @@ export function applyEntidad(e: Entidad) {
 
 export function applyRandom() {
   ejecutarWallpaper(["--random"])
-}
-
-/**
- * Relee la franja actual y aplica lo que toque. Se llama tras editar franjas o
- * grupos, para que el efecto de lo que acabas de tocar se vea en el acto en vez
- * de en el próximo límite horario.
- */
-export function reevaluar() {
-  return ejecutarWallpaper(["--auto"])
 }
 
 // ── Acciones sobre las franjas globales ───────────────────────────────────────
@@ -514,14 +469,11 @@ function seguirMovidos() {
   // Con `wallpaper.sh` en marcha el estado es suyo: escribirá él el fondo que esté poniendo.
   const nueva = mapa.get(actual)
   const estado = leerJson(ESTADO_PATH)
-  if (nueva && aplicacionEnCurso === null && estado?.current === actual) {
+  if (nueva && !aplicacionFondoEnCurso() && estado?.current === actual) {
     escribirSincrono(ESTADO_PATH, { ...estado, current: nueva })
     cargarEstado()
   }
-  try {
-    execAsync(["python3", `${RAIZ_REPO}/transicion-fondo/perfil.py`, "mover", ...[...mapa].flat()])
-      .catch(e => console.error("[fondos] No se pudo trasladar lo de «perfil»:", e))
-  } catch (_) { /* sin python3 tampoco hay mapas */ }
+  moverPerfilFondo(mapa)
 }
 
 let reboteMovidos = 0

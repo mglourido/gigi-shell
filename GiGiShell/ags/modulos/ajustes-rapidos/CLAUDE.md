@@ -3,6 +3,8 @@
 Parte de la guía de [`ags/`](../../CLAUDE.md). Incluye el reproductor, Wi-Fi, el recorte de entrada y Bluetooth.
 
 - `QuickSettings.tsx` monta el panel y sus vistas. `QsCamaraMenu.tsx` contiene los controles que publica cada cámara, `QsAudioMenu.tsx` reúne los controles de altavoces y micrófonos y `QsMedia.tsx` contiene la tarjeta de reproducción. La cabecera de los submenús y la escala reactiva viven en `componentes/`.
+- Los mosaicos de altavoz y micrófono comparten el observador de dispositivo predeterminado del OSD. El clic derecho resuelve de nuevo el dispositivo para aplicar el silencio al que esté activo en ese momento.
+- El panel controla cuándo comienza y termina el muestreo de red. `servicios/red/muestreoVelocidad.ts` lee los contadores de Linux y vuelve a tomar la muestra inicial al reabrir el panel.
 - El estado persistente de la sesión se inicia en `app.ts` y se guarda en `servicios/sistema/estadoSistema.ts`.
 - Las órdenes de Wi-Fi, los tiempos límite y la contraseña por stdin se adaptan en [`accionesWifi.ts`](../../servicios/red/accionesWifi.ts). Los perfiles de libnm viven en [`perfilesWifi.ts`](../../servicios/red/perfilesWifi.ts) y sus banderas de seguridad en [`seguridadWifi.ts`](../../servicios/red/seguridadWifi.ts).
 - Los comandos de conexión de dispositivos Bluetooth viven en [`controlDispositivo.ts`](../../servicios/bluetooth/controlDispositivo.ts). El encendido, `rfkill` y `PowerState` se adaptan en [`energiaAdaptador.ts`](../../servicios/bluetooth/energiaAdaptador.ts) y la restauración de la preferencia del usuario vive en [`restauracion.ts`](../../servicios/bluetooth/restauracion.ts).

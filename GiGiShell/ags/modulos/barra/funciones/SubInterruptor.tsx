@@ -1,5 +1,4 @@
 import { With, type Accessor } from "ags"
-import { Gtk } from "ags/gtk4"
 
 // Interruptor de una subopción de los desplegables del menú del logo Arch. El estado se
 // enseña como un chip ON/OFF que se rellena con el acento al encenderse, igual que la

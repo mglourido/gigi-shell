@@ -22,7 +22,7 @@ funcion() {
         printf '%s\n' "$def" >> "$FUNCIONES"
     done
 }
-funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_perfil \
+funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_perfil aplicar_perfil \
     tiene_bateria detectar_perfil_gpu caches_paquetes anotar_caches limpiar_temporales \
     instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
@@ -163,19 +163,34 @@ no_contiene "sin ejecutar la orden" '^hecho$' "$SALIDA"
 
 # ── Perfil ya elegido ──
 utilidades readlink ln touch cut mv
-mkdir -p "$T/perfiles"; touch "$T/perfiles/"{laptop,desktop,otro}.conf
-for par in laptop:laptop desktop:desktop otro:ninguno ausente:ninguno; do
+mkdir -p "$T/perfiles"; touch "$T/perfiles/"{laptop,desktop,laptop-silencioso}.conf
+leer_perfil() {
+    guion "perfil_actual '$1' '$T/perfiles' conf || echo ninguno"
+}
+for par in laptop:laptop desktop:desktop laptop-silencioso:laptop-silencioso ausente:ninguno; do
     ln -sfn "$T/perfiles/${par%:*}.conf" "$T/activo.conf"
-    guion "perfil_actual '$T/activo.conf' || echo ninguno"
+    leer_perfil "$T/activo.conf"
     igual "perfil que apunta a ${par%:*}" "${par#*:}" "$SALIDA"
 done
-# Cuenta el nombre del fichero, no la ruta: un HOME con «laptop» dentro no convierte nada en laptop.
 mkdir -p "$T/mi-laptop"; touch "$T/mi-laptop/desktop.conf"
 ln -sfn "$T/mi-laptop/desktop.conf" "$T/activo.conf"
-guion "perfil_actual '$T/activo.conf' || echo ninguno"
-igual "desktop dentro de una carpeta que dice laptop" desktop "$SALIDA"
-guion "perfil_actual '$T/perfiles/laptop.conf' || echo ninguno"
+leer_perfil "$T/activo.conf"
+igual "un destino fuera del catálogo no cuenta" ninguno "$SALIDA"
+leer_perfil "$T/perfiles/laptop.conf"
 igual "un fichero suelto no es una elección" ninguno "$SALIDA"
+
+falso selector 'case "$1" in current|status) exit 1 ;; *) echo "seleccionado: $1" ;; esac'
+guion "ACTUALIZAR=1 INTERACTIVE=0; KITTY_PROFILE=conservar
+aplicar_perfil Kitty '$BIN/selector' KITTY_PROFILE 0"
+contiene "si al actualizar falta la variante activa, intenta auto" '^seleccionado: auto$' "$SALIDA"
+guion "ACTUALIZAR=1 INTERACTIVE=0; KITTY_PROFILE=conservar
+aplicar_perfil Kitty '$BIN/selector' KITTY_PROFILE 1"
+no_contiene "conservar explícito respeta incluso un selector desaparecido" '^seleccionado:' "$SALIDA"
+
+falso selector 'case "$1" in current) echo laptop-silencioso ;; status) exit 1 ;; *) echo "seleccionado: $1" ;; esac'
+guion "ACTUALIZAR=1 INTERACTIVE=0; FIREFOX_PROFILE=conservar
+aplicar_perfil Firefox '$BIN/selector' FIREFOX_PROFILE 0"
+contiene "repara la configuración efectiva conservando la variante" '^seleccionado: laptop-silencioso$' "$SALIDA"
 
 # ── ¿Ya instalado? ──
 instalado() {   # qué quitar

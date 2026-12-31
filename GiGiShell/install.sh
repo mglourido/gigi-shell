@@ -24,8 +24,8 @@
 # Variables:
 #   GIGISHELL_REPO   URL del repositorio (por defecto, HTTPS público)
 #   GIGISHELL_BRANCH rama a instalar (por defecto: main)
-#   KITTY_PROFILE    auto, laptop, desktop o conservar
-#   FIREFOX_PROFILE  auto, laptop, desktop o conservar
+#   KITTY_PROFILE    auto, conservar o un nombre de profiles/
+#   FIREFOX_PROFILE  auto, conservar o un nombre de profiles/
 #   INSTALL_HIBERNATION 1 prepara hibernación (por defecto: 0; también se pregunta)
 #   RUST_NATIVO      1 compila los binarios Rust para la CPU de este equipo
 #                    (target-cpu=native), 0 genéricos; sin ella se pregunta
@@ -160,45 +160,84 @@ preguntar_eleccion() {
   preguntar_si_no "$@"
 }
 
+# Compatibilidad con los selectores instalados antes de los subcomandos list/current.
 perfil_actual() {
-  local selector="$1" destino
+  local selector="$1" directorio="$2" extension="$3" destino nombre
   [[ -L "$selector" ]] || return 1
-  destino="$(readlink -e "$selector" 2>/dev/null)" || return 1
-  case "${destino##*/}" in
-    *laptop*) printf 'laptop\n' ;;
-    *desktop*) printf 'desktop\n' ;;
-    *) return 1 ;;
-  esac
+  destino="$(readlink -e -- "$selector")" && [[ -f "$destino" ]] || return 1
+  nombre=${destino##*/}
+  [[ "$nombre" == *."$extension" && ! "$nombre" =~ ^(auto|conservar|list|current|status)\."$extension"$ ]] || return 1
+  [[ "${nombre%.*}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || return 1
+  [[ "$destino" == "$(readlink -e -- "$directorio/$nombre")" ]] || return 1
+  printf '%s\n' "${nombre%.*}"
 }
 
 elegir_perfil() {
-  local aplicacion="$1" actual="$2" respuesta
+  local aplicacion="$1" actual="$2" respuesta i
+  shift 2
+  local -a opciones=(auto "$@")
+  if [[ -n "$actual" ]]; then
+    opciones=(conservar "${opciones[@]}")
+  fi
   if (( ACTUALIZAR || ! INTERACTIVE )); then
-    [[ -n "$actual" ]] && printf 'conservar\n' || printf 'auto\n'
+    printf '%s\n' "${opciones[0]}"
     return
   fi
-  if [[ -n "$actual" ]]; then
-    printf 'Perfil actual de %s: %s. Elige [1] conservar, [2] auto, [3] laptop, [4] desktop (Intro conserva): ' "$aplicacion" "$actual" >/dev/tty
-  else
-    printf 'Elige el perfil de %s: [1] auto, [2] laptop, [3] desktop (Intro usa auto): ' "$aplicacion" >/dev/tty
-  fi
+  {
+    printf 'Perfil de %s' "$aplicacion"
+    [[ -z "$actual" ]] || printf ' (actual: %s)' "$actual"
+    printf '. Elige'
+    for i in "${!opciones[@]}"; do
+      printf ' [%d] %s' "$((i + 1))" "${opciones[i]}"
+    done
+    printf ' (Intro elige %s): ' "${opciones[0]}"
+  } >/dev/tty
   read -r respuesta </dev/tty || respuesta=
-  if [[ -n "$actual" ]]; then
-    case "$respuesta" in
-      ''|1) printf 'conservar\n' ;;
-      2) printf 'auto\n' ;;
-      3) printf 'laptop\n' ;;
-      4) printf 'desktop\n' ;;
-      *) die "Opción de perfil no válida para $aplicacion." ;;
-    esac
+  respuesta="${respuesta:-1}"
+  [[ "$respuesta" =~ ^[1-9][0-9]{0,5}$ ]] && (( respuesta <= ${#opciones[@]} )) \
+    || die "Opción de perfil no válida para $aplicacion."
+  printf '%s\n' "${opciones[respuesta - 1]}"
+}
+
+preguntar_perfil() {
+  local aplicacion="$1" directorio="$2" extension="$3" selector="$4" actual listado
+  local -a opciones
+  if [[ -x "$selector" ]] && listado="$("$selector" list 2>/dev/null)" && [[ -n "$listado" ]]; then
+    mapfile -t opciones <<< "$listado"
+    actual="$("$selector" current 2>/dev/null)" || actual=
   else
-    case "$respuesta" in
-      ''|1) printf 'auto\n' ;;
-      2) printf 'laptop\n' ;;
-      3) printf 'desktop\n' ;;
-      *) die "Opción de perfil no válida para $aplicacion." ;;
-    esac
+    # El instalador también se ejecuta por pipe, antes de descargar los dotfiles.
+    opciones=(laptop desktop)
+    actual="$(perfil_actual "$directorio/active-profile.$extension" "$directorio/profiles" "$extension")" || actual=
   fi
+  elegir_perfil "$aplicacion" "$actual" "${opciones[@]}"
+}
+
+aplicar_perfil() {
+  local aplicacion="$1" selector="$2" explicito="$4" anterior
+  local -n opcion="$3"
+  if [[ "$opcion" == conservar ]] && (( explicito )); then
+    info "Se conserva el perfil actual de $aplicacion."
+    return
+  fi
+  if [[ ! -x "$selector" ]]; then
+    warn "No encontré $selector."
+    return
+  fi
+  if [[ "$opcion" == conservar ]]; then
+    if ! anterior="$("$selector" current)"; then
+      warn "El perfil activo de $aplicacion ya no está disponible. Se intentará la selección automática."
+      opcion=auto
+    elif (( ACTUALIZAR || ! INTERACTIVE )) && ! "$selector" status >/dev/null 2>&1; then
+      opcion="$anterior"
+    else
+      info "Se conserva el perfil actual de $aplicacion."
+      return
+    fi
+  fi
+  info "Seleccionando el perfil de $aplicacion ($opcion) ..."
+  "$selector" "$opcion" \
+    || warn "No se pudo aplicar el perfil de $aplicacion '$opcion'. Reintenta con: $selector $opcion"
 }
 
 # Instalado = hay repo y los enlaces llegaron a crearse. Lo que una instalación a medias dejara
@@ -246,15 +285,14 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   if (( ACTUALIZAR )); then relanzar_instalador_nuevo; fi
 fi
 
-# En una reinstalación, conservar por defecto la elección local que ya está activa.
-# Una instalación nueva sigue usando `auto`; KITTY_PROFILE/FIREFOX_PROFILE permiten forzarla.
+KITTY_SELECTOR="$GIGISHELL/bin/kitty-profile.sh"
+FIREFOX_SELECTOR="$GIGISHELL/bin/firefox-profile.sh"
+# Las preguntas se resuelven antes de modificar el equipo.
 if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! KITTY_PROFILE_EXPLICITO )); then
-  perfil_guardado="$(perfil_actual "${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}/active-profile.conf" || true)"
-  KITTY_PROFILE="$(elegir_perfil Kitty "$perfil_guardado")"
+  KITTY_PROFILE="$(preguntar_perfil Kitty "${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}" conf "$KITTY_SELECTOR")"
 fi
 if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! FIREFOX_PROFILE_EXPLICITO )); then
-  perfil_guardado="$(perfil_actual "${FIREFOX_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/firefox}/active-profile.js" || true)"
-  FIREFOX_PROFILE="$(elegir_perfil Firefox "$perfil_guardado")"
+  FIREFOX_PROFILE="$(preguntar_perfil Firefox "${FIREFOX_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/firefox}" js "$FIREFOX_SELECTOR")"
 fi
 
 # La hibernación crea un swapfile de varios GiB y modifica el arranque; solo se prepara
@@ -359,14 +397,10 @@ fi
 
 case "$ASSUME_YES" in 0|1) ;; *) die "ASSUME_YES debe valer 0 o 1; recibido: '$ASSUME_YES'." ;; esac
 case "$SDDM_AUTOLOGIN" in 0|1) ;; *) die "SDDM_AUTOLOGIN debe valer 1 (entrar solo) o 0 (pedir contraseña); recibido: '$SDDM_AUTOLOGIN'." ;; esac
-case "$KITTY_PROFILE" in
-  auto|laptop|desktop|conservar) ;;
-  *) die "KITTY_PROFILE debe ser auto, laptop, desktop o conservar; recibido: '$KITTY_PROFILE'." ;;
-esac
-case "$FIREFOX_PROFILE" in
-  auto|laptop|desktop|conservar) ;;
-  *) die "FIREFOX_PROFILE debe ser auto, laptop, desktop o conservar; recibido: '$FIREFOX_PROFILE'." ;;
-esac
+for variable_perfil in KITTY_PROFILE FIREFOX_PROFILE; do
+  [[ "${!variable_perfil}" =~ ^[a-z0-9][a-z0-9_-]*$ && ! "${!variable_perfil}" =~ ^(list|current|status)$ ]] \
+    || die "$variable_perfil debe ser auto, conservar o un nombre de perfil; recibido: '${!variable_perfil}'."
+done
 case "$INSTALL_HIBERNATION" in 0|1) ;; *) die "INSTALL_HIBERNATION debe valer 0 o 1." ;; esac
 case "$TLP_SELECCION" in auto|si|no) ;; *) die "TLP_SELECCION debe ser auto, si o no." ;; esac
 (( EUID != 0 )) || die "No ejecutes este instalador como root; usa tu usuario normal (sudo se pedirá cuando haga falta)."
@@ -2109,37 +2143,9 @@ configure_default_shell() {
     warn "No encontré $DOLPHIN_CONFIGURATOR; Dolphin se queda con sus ajustes de fábrica."
     fi
 
-  # --- 5. Seleccionar el perfil de rendimiento de Kitty ---
-    KITTY_SELECTOR="$GIGISHELL/bin/kitty-profile.sh"
-    if [[ "$KITTY_PROFILE" == conservar ]]; then
-    info "Se conserva el perfil actual de Kitty."
-    elif [ -x "$KITTY_SELECTOR" ]; then
-    info "Seleccionando el perfil de Kitty ($KITTY_PROFILE) ..."
-    "$KITTY_SELECTOR" "$KITTY_PROFILE" \
-      || warn "No se pudo activar el perfil de Kitty '$KITTY_PROFILE'. Vuelve a intentarlo con: $KITTY_SELECTOR $KITTY_PROFILE"
-    else
-    warn "No encontré $KITTY_SELECTOR; Kitty arrancará sin perfil de rendimiento."
-    fi
-
-  # --- 6. Seleccionar y aplicar el perfil de rendimiento de Firefox ---
-    FIREFOX_SELECTOR="$GIGISHELL/bin/firefox-profile.sh"
-    # Al actualizar, la elección sigue siendo la misma aunque cambien los fragmentos
-    # o Firefox haya registrado un directorio de perfil predeterminado distinto.
-    if [[ "$FIREFOX_PROFILE" == conservar && -x "$FIREFOX_SELECTOR" ]] \
-      && (( ! FIREFOX_PROFILE_EXPLICITO && (ACTUALIZAR || ! INTERACTIVE) )) \
-      && ! "$FIREFOX_SELECTOR" status >/dev/null 2>&1; then
-      firefox_config_dir="${FIREFOX_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/firefox}"
-      FIREFOX_PROFILE="$(perfil_actual "$firefox_config_dir/active-profile.js" || printf 'conservar\n')"
-    fi
-    if [[ "$FIREFOX_PROFILE" == conservar ]]; then
-    info "Se conserva el perfil actual de Firefox."
-    elif [ -x "$FIREFOX_SELECTOR" ]; then
-    info "Seleccionando el perfil de Firefox ($FIREFOX_PROFILE) ..."
-    "$FIREFOX_SELECTOR" "$FIREFOX_PROFILE" \
-      || warn "No se pudo activar el perfil de Firefox '$FIREFOX_PROFILE'. Vuelve a intentarlo con: $FIREFOX_SELECTOR $FIREFOX_PROFILE"
-    else
-    warn "No encontré $FIREFOX_SELECTOR; Firefox arrancará sin perfil de rendimiento."
-    fi
+  # --- 5. Aplicar los perfiles de rendimiento ---
+    aplicar_perfil Kitty "$KITTY_SELECTOR" KITTY_PROFILE "$KITTY_PROFILE_EXPLICITO"
+    aplicar_perfil Firefox "$FIREFOX_SELECTOR" FIREFOX_PROFILE "$FIREFOX_PROFILE_EXPLICITO"
 
   # --- 6b. Fijar el almacén de secretos de VS Code ---
     # La sesión no ofrece `org.freedesktop.secrets`, así que VS Code pediría el llavero

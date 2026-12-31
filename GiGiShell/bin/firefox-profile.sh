@@ -14,6 +14,8 @@ GENERATED="$CONFIG_DIR/user.js"
 SUMINISTROS=/sys/class/power_supply
 # shellcheck source=../hypr/scripts/lib/bateria.sh
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../hypr/scripts/lib/bateria.sh"
+# shellcheck source=lib/perfiles.sh
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/lib/perfiles.sh"
 
 TX_COMMIT=0
 TX_SELECTOR_PREVIOUS=
@@ -33,34 +35,13 @@ TX_SELECTOR_TEMP=
 TX_PROFILE_TEMP=
 
 usage() {
-  cat <<'EOF'
-uso: firefox-profile.sh [auto|laptop|desktop|status]
-
-  auto     usa laptop si existe una batería real; desktop en caso contrario
-  laptop   reduce memoria, procesos y actividad en segundo plano
-  desktop  prioriza respuesta, precarga y cachés más amplias
-  status   muestra el perfil y el user.js de Firefox que están activos
-EOF
+  printf '%s\n' 'uso: firefox-profile.sh [auto|<perfil>|list|current|status]'
+  printf '%s\n' 'auto elige según la batería. list enumera los perfiles y current devuelve el nombre activo.'
 }
 
 die() {
   printf 'ERROR: %s\n' "$*" >&2
   exit 1
-}
-
-profile_from_selector() {
-  local target laptop_path desktop_path
-  [[ -L "$SELECTOR" ]] || return 1
-  target="$(readlink -f "$SELECTOR")" || return 1
-  laptop_path="$(readlink -f "$PROFILES_DIR/laptop.js")" || return 1
-  desktop_path="$(readlink -f "$PROFILES_DIR/desktop.js")" || return 1
-  if [[ "$target" == "$laptop_path" ]]; then
-    printf 'laptop\n'
-  elif [[ "$target" == "$desktop_path" ]]; then
-    printf 'desktop\n'
-  else
-    return 1
-  fi
 }
 
 validate_fragment() {
@@ -75,9 +56,11 @@ validate_fragment() {
 validate_sources() {
   local variant duplicates
   validate_fragment "$BASE"
-  validate_fragment "$PROFILES_DIR/laptop.js"
-  validate_fragment "$PROFILES_DIR/desktop.js"
-  for variant in laptop desktop; do
+  local -a variantes
+  mapfile -t variantes < <(listar_perfiles "$PROFILES_DIR" js)
+  (( ${#variantes[@]} )) || die "no hay perfiles en $PROFILES_DIR"
+  for variant in "${variantes[@]}"; do
+    validate_fragment "$PROFILES_DIR/$variant.js"
     duplicates="$({
       sed -n 's/^[[:space:]]*user_pref("\([^"]*\)".*/\1/p' "$BASE"
       sed -n 's/^[[:space:]]*user_pref("\([^"]*\)".*/\1/p' "$PROFILES_DIR/$variant.js"
@@ -302,10 +285,18 @@ case "$action" in
     usage
     exit 0
     ;;
+  list)
+    listar_perfiles "$PROFILES_DIR" js
+    exit
+    ;;
+  current)
+    perfil_del_selector "$SELECTOR" "$PROFILES_DIR" js
+    exit
+    ;;
   status)
-    profile="$(profile_from_selector)" \
+    profile="$(perfil_del_selector "$SELECTOR" "$PROFILES_DIR" js)" \
       || die "no hay un perfil de Firefox válido activo en $SELECTOR"
-    validate_sources "$profile"
+    validate_sources
     [[ -f "$GENERATED" ]] || die "falta el user.js generado: $GENERATED"
     cmp -s <(compose_user_js "$profile") "$GENERATED" \
       || die "$GENERATED no coincide con base.js + profiles/$profile.js"
@@ -321,18 +312,17 @@ case "$action" in
     exit 0
     ;;
   auto)
-    if buscar_baterias; then profile=laptop; else profile=desktop; fi
-    ;;
-  laptop|desktop)
-    profile="$action"
+    profile="$(perfil_automatico "$PROFILES_DIR" js)" \
+      || die "no hay un perfil automático para $PROFILES_DIR; consulta list y elige uno"
     ;;
   *)
-    usage >&2
-    die "perfil desconocido: $action"
+    nombre_perfil_valido "$action" && [[ -f "$PROFILES_DIR/$action.js" ]] \
+      || die "perfil desconocido: $action (consulta list)"
+    profile="$action"
     ;;
 esac
 
-validate_sources "$profile"
+validate_sources
 if [[ -e "$SELECTOR" && ! -L "$SELECTOR" ]]; then
   die "$SELECTOR existe y no es un symlink; no lo sobrescribo"
 fi

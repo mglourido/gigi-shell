@@ -86,7 +86,7 @@ Sin opciones se hace la instalación completa (o se pregunta, si ya está instal
 | `--sin-paquetes` | Todo salvo instalar paquetes (otra distro, o dependencias ya puestas). |
 | `--solo-paquetes` | Solo instala los paquetes. Añade los de desarrollo si los tests ya están instalados. |
 | `GIGISHELL_BRANCH=<rama>` | Instala otra rama en vez de `main`. |
-| `KITTY_PROFILE`, `FIREFOX_PROFILE` | `auto` (por defecto), `laptop`, `desktop` o `conservar`. Ver [Kitty](kitty-profiles.md) y [Firefox](firefox-profiles.md). |
+| `KITTY_PROFILE`, `FIREFOX_PROFILE` | `auto` (por defecto), `conservar` o un nombre de `profiles/` de esa aplicación. Ver [Kitty](kitty-profiles.md) y [Firefox](firefox-profiles.md). |
 | `RUST_NATIVO=1\|0` | Compila los binarios para la CPU de este equipo o genéricos; sin valor, pregunta. |
 | `INSTALL_HIBERNATION=1` | Prepara la hibernación (swapfile y `resume=`); requiere reiniciar. |
 | `SDDM_AUTOLOGIN=0` | SDDM pide contraseña en vez de entrar solo. |

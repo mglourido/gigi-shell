@@ -2,8 +2,10 @@
 # firefox-profile.sh: en qué perfil de Firefox acaba el user.js y qué pasa si algo falla.
 source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
-utilidades grep sed sort uniq cat chmod mktemp rm ln mv cmp readlink mkdir rmdir head awk date find
+utilidades dirname grep sed sort uniq cat chmod mktemp rm ln mv cmp readlink mkdir rmdir head awk date find
 anotar firefox
+mkdir -p "$T/guion/lib"
+ln -s "$GUIONES/lib/perfiles.sh" "$T/guion/lib/perfiles.sh"
 # shellcheck disable=SC2016
 copiar firefox-profile.sh '$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../hypr/scripts/lib' "$LIB"
 CONF=$CASA/.config/firefox
@@ -72,7 +74,7 @@ igual "falla" 1 "$rc"
 igual "user.js anterior intacto" "$antes" "$(cat "$CONF/user.js")"
 contiene "selector anterior intacto" 'desktop' "$(readlink "$CONF/active-profile.js")"
 igual "sin restos" "" "$(find "$CONF" "$STORE" -name '.*' -type f -o -name '.firefox-profile-rollback.*')"
-utilidades mv
+utilidades dirname mv
 
 montar; de_fabrica
 echo 'user_pref("c.texto", "hola");' >> "$CONF/base.js"
@@ -82,9 +84,25 @@ igual "fragmento que el validador no admite: no toca nada" "1 no" "$rc $(enlazad
 # Los fragmentos versionados tienen que pasar el validador.
 montar
 cp "$RAIZ/../.config/firefox/base.js" "$CONF/base.js"
-cp "$RAIZ"/../.config/firefox/profiles/{laptop,desktop}.js "$CONF/profiles/"
-for p in laptop desktop; do
+cp "$RAIZ"/../.config/firefox/profiles/*.js "$CONF/profiles/"
+correr list
+igual "hay fragmentos versionados" 0 "$rc"
+while IFS= read -r p; do
     correr "$p"
     igual "fragmentos del repo válidos ($p)" "0" "$rc"
-done
+done <<< "$SALIDA"
+
+montar; de_fabrica
+correr laptop
+rm "$CONF/profiles/desktop.js"
+correr status
+igual "retirar un perfil inactivo no invalida el activo" 0 "$rc"
+mv "$CONF/profiles/laptop.js" "$CONF/profiles/laptop-silencioso.js"
+correr current
+igual "current rechaza el enlace al perfil retirado" 1 "$rc"
+correr laptop-silencioso
+igual "se puede aplicar un perfil con nombre nuevo" 0 "$rc"
+correr status
+igual "status comprueba el nuevo user.js" 0 "$rc"
+contiene "status reconoce el nombre completo" 'activo: laptop-silencioso' "$SALIDA"
 fin

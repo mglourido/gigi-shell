@@ -38,21 +38,23 @@ Un `user.js` real previo se conserva como `user.js.pre-gigishell`.
 
 ## Elegir el perfil
 
-`bin/firefox-profile.sh [auto|laptop|desktop|status]`:
+`bin/firefox-profile.sh [auto|<perfil>|list|current|status]`:
 
 - `auto` elige `laptop` si hay una batería del sistema y `desktop` si no
-  (las baterías de periféricos, `scope=Device`, se ignoran).
+  (las baterías de periféricos se ignoran). Si falta la variante preferida,
+  usa la otra clásica o la única disponible.
 - Valida la sintaxis de `base.js` y del perfil (solo `user_pref` con valores
   booleanos o enteros) y rechaza preferencias repetidas entre ambos.
 - Prepara todos los archivos temporales antes de activar ninguno y, si un paso
   falla o llega una señal, deshace los cambios. No es atómico entre
   directorios: un corte de corriente o `SIGKILL` entre renombrados podría dejar
   cambios parciales.
+- `list` enumera las variantes de `profiles/` y `current` devuelve el
+  nombre del perfil activo.
 - `status` comprueba que el selector es válido, que `user.js` coincide con
   `base.js` + perfil y que el `user.js` del perfil real apunta al generado.
 
-`install.sh` lo ejecuta con `FIREFOX_PROFILE` (`auto`, `laptop`, `desktop` o
-`conservar`); ver [SETUP.md](SETUP.md). Si el instalador conserva la elección
+`install.sh` lo ejecuta con `FIREFOX_PROFILE` (`auto`, `conservar` o un nombre del catálogo); ver [SETUP.md](SETUP.md). Si el instalador conserva la elección
 automáticamente, vuelve a aplicar el mismo perfil cuando cambian los fragmentos
 o Firefox empieza a usar otro directorio de perfil. Tras cambiar de perfil,
 cierra todos los procesos de Firefox y vuelve a abrirlo para que lea `user.js`.
@@ -107,6 +109,6 @@ navegador abierto.
 
 En `about:support`, **Directorio del perfil** debe coincidir con el que muestra
 el selector; **Gráficos** y **Multimedia** indican si WebRender y la
-decodificación por hardware están activos. `preflight` valida los dos perfiles
+decodificación por hardware están activos. `preflight` valida las variantes del catálogo
 (valores representativos y ausencia de preferencias inseguras o aceleración
 forzada) y ejecuta `status`.

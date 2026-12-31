@@ -2,7 +2,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { createState, createBinding, For, With, createComputed, onCleanup } from "ags"
 import GLib from "gi://GLib"
-import { bytesPorSegundo, formatearVelocidad, sumarBytesInterfaces } from "../../servicios/red/velocidadRed"
+import { observarVelocidadRed } from "../../servicios/red/muestreoVelocidad"
 import { puntosAccesoVisibles } from "./listaWifi"
 import FichaWifiQs from "./componentes/FichaWifiQs"
 import BarrasSenalWifi from "./componentes/BarrasSenalWifi"
@@ -20,7 +20,7 @@ import {
 } from "../ajustes/preferences"
 import { msHastaSiguienteTickAscendente } from "../calendario/reloj/tiempos.ts"
 import { porcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
-import AstalWp from "gi://AstalWp"
+import { alternarSilencioPredeterminado, observarEstadoAudioPredeterminado, type EstadoAudioPredeterminado } from "../../servicios/multimedia/estadoAudioPredeterminado"
 import AstalNetwork from "gi://AstalNetwork"
 import AstalBluetooth from "gi://AstalBluetooth"
 import AstalNotifd from "gi://AstalNotifd"
@@ -291,52 +291,16 @@ function QsHeader() {
 
 // ── Section 2: Tiles ──────────────────────────────────────────────────────────
 
-// ── Network Speed Logic (Global) ──────────────────────────────────────────────
 const [netSpeed, setNetSpeed] = createState({ up: "0B", down: "0B" })
-let lastBytes = { up: 0, down: 0, time: 0 }
+let dejarVelocidadRed: (() => void) | null = null
 
-// Lee /proc/net/dev en el propio proceso: es un fichero de kernel diminuto y
-// leerlo cuesta microsegundos, frente al `bash -c cat` que se lanzaba cada
-// segundo con el panel abierto.
-const sampleNetSpeed = () => {
-  try {
-    const [ok, contenido] = GLib.file_get_contents("/proc/net/dev")
-    if (!ok) return
-    const total = sumarBytesInterfaces(new TextDecoder().decode(contenido))
-    const now = Date.now()
-    if (lastBytes.time > 0) {
-      const segundos = (now - lastBytes.time) / 1000
-      const down = formatearVelocidad(bytesPorSegundo(lastBytes.down, total.bajada, segundos))
-      const up = formatearVelocidad(bytesPorSegundo(lastBytes.up, total.subida, segundos))
-      // Con la red en reposo el texto no cambia: sin emitir no se reevalúa el tile ni cada fila.
-      const actual = netSpeed.get()
-      if (actual.down !== down || actual.up !== up) setNetSpeed({ down, up })
-    }
-    lastBytes = { down: total.bajada, up: total.subida, time: now }
-  } catch (error) {
-    console.warn("No se pudo leer la velocidad de red:", error)
-  }
-}
-
-// El muestreo de velocidad solo corre mientras QS está abierto (se abre poco):
-// arranca al abrir y se detiene al cerrar, en vez de un timer eterno gateado que
-// despertaba la CPU 1×/s siempre. Al abrir se resiembra lastBytes para que el
-// primer tick no calcule un pico sobre todo el tiempo que estuvo cerrado.
-let netSpeedTimer: number | null = null
-// OJO: el callback de subscribe en gnim se invoca SIN argumentos, hay que leer
-// .get() dentro (no `subscribe((v) => …)`, que daría v === undefined siempre).
+// Un muestreador para todos los monitores, activo mientras se ve el panel.
 quickSettingsVisible.subscribe(() => {
   if (quickSettingsVisible.get()) {
-    if (netSpeedTimer !== null) return
-    lastBytes = { up: 0, down: 0, time: 0 }
-    sampleNetSpeed()
-    netSpeedTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
-      sampleNetSpeed()
-      return GLib.SOURCE_CONTINUE
-    })
-  } else if (netSpeedTimer !== null) {
-    GLib.source_remove(netSpeedTimer)
-    netSpeedTimer = null
+    dejarVelocidadRed ??= observarVelocidadRed(setNetSpeed)
+  } else if (dejarVelocidadRed) {
+    dejarVelocidadRed()
+    dejarVelocidadRed = null
     setNetSpeed({ up: "0B", down: "0B" })
   }
 })
@@ -437,14 +401,10 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
   ciclo.conectarSenales(hypr, ["notify::focused-monitor"], syncMonitor)
   onCleanup(quickSettingsVisible.subscribe(() => { if (quickSettingsVisible.get()) syncMonitor() }))
 
-  const wp = AstalWp.get_default()
-  const speaker = wp?.audio?.defaultSpeaker
-  const mic = wp?.audio?.defaultMicrophone
-
-  const speakerVol = speaker ? createBinding(speaker, "volume") : null
-  const speakerMute = speaker ? createBinding(speaker, "mute") : null
-  const micVol = mic ? createBinding(mic, "volume") : null
-  const micMute = mic ? createBinding(mic, "mute") : null
+  const [speaker, setSpeaker] = createState<EstadoAudioPredeterminado | null>(null)
+  const [mic, setMic] = createState<EstadoAudioPredeterminado | null>(null)
+  onCleanup(observarEstadoAudioPredeterminado("speaker", setSpeaker))
+  onCleanup(observarEstadoAudioPredeterminado("mic", setMic))
 
   // Icono, subtítulo y resaltado del tile de cámara, del MISMO objeto y el mismo
   // cómputo (la lección del tile de Bluetooth). Las cuatro dependencias van en la
@@ -490,12 +450,12 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
             .catch((error) => console.error("WiFi Radio Error:", error))}
         />
         <QsTile
-          icon={speakerVol && speakerMute ? speakerVol((v) => volIcon(v, speakerMute())) : "󰕾"}
+          icon={speaker((s) => s ? volIcon(s.volumen, s.silenciado) : "󰕾")}
           label="Volumen"
-          subtitle={speakerVol ? speakerVol((v) => `${Math.round(v * 100)}`) : "—"}
-          active={speakerMute ? speakerMute((m) => !m) : true}
+          subtitle={speaker((s) => s ? `${Math.round(s.volumen * 100)}` : "—")}
+          active={speaker((s) => !s?.silenciado)}
           onToggle={onAudioClick}
-          onRightClick={() => { if (speaker) speaker.mute = !speaker.mute }}
+          onRightClick={() => alternarSilencioPredeterminado("speaker")}
         />
         <QsTile
           icon="󰍹"
@@ -516,15 +476,15 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
           onRightClick={() => { void fijarEnergiaBluetooth(!bt.isPowered) }}
         />
         <QsTile
-          icon={micMute ? micMute((m) => m ? "󰍭" : "󰍬") : "󰍬"}
+          icon={mic((m) => m?.silenciado ? "󰍭" : "󰍬")}
           label="Micrófono"
           // `porcentajeMic`, NO `v * 100`: la entrada tiene su propia escala (ver
           // `servicios/multimedia/volumenMicrofono.ts`). Con el crudo, esta
           // pastilla decía 40 mientras su propio submenú decía 100.
-          subtitle={micVol ? micVol((v) => `${porcentajeMic(v)}`) : "—"}
-          active={micMute ? micMute((m) => !m) : true}
+          subtitle={mic((m) => m ? `${porcentajeMic(m.volumen)}` : "—")}
+          active={mic((m) => !m?.silenciado)}
           onToggle={onMicClick}
-          onRightClick={() => { if (mic) mic.mute = !mic.mute }}
+          onRightClick={() => alternarSilencioPredeterminado("mic")}
         />
         {/* Cámara. `visible` atado a `hayCamara`: en un sobremesa sin webcam el
             tile NO existe (GTK no asigna ni reserva espacio a un hijo invisible,
