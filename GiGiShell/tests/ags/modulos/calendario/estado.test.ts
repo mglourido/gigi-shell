@@ -15,7 +15,7 @@ simular({
   ags: { createState, createComputed: (fn: () => unknown) => ({ get: fn }) },
   "../../servicios/sistema/reloj.ts": { ticReloj },
   "./persistencia/repositorio.ts": {
-    cargarCalendario: () => archivoVacio(), crearGuardadoCalendario: () => () => {}, generarId: () => `ev-${++id}`,
+    cargarCalendario: () => archivoVacio(), crearGuardadoCalendario: () => ({ programar: () => {}, guardarAhora: async () => true }), generarId: () => `ev-${++id}`,
   },
 })
 const estado = await import("../../../../ags/modulos/calendario/estado.ts")
