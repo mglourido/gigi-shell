@@ -84,11 +84,19 @@ export const [edicion, establecerEdicion] = createState<EdicionEvento | null>(nu
 /** Evento pendiente de confirmar borrado. `null` = no hay confirmación en curso. */
 export const [borradoPendiente, establecerBorradoPendiente] = createState<string | null>(null)
 
-const guardar = crearGuardadoCalendario(() => ({
-  version: 1,
-  eventos: eventos.get(),
-  configuracion: configuracion.get(),
-}))
+function archivoActual(): ArchivoCalendario {
+  return { version: 1, eventos: eventos.get(), configuracion: configuracion.get() }
+}
+
+const { programar: guardar, guardarAhora: persistirEventos } = crearGuardadoCalendario(archivoActual)
+export { persistirEventos }
+
+const [revisionLocal, establecerRevisionLocal] = createState(0)
+
+/** Señala cambios propios que dejan una mutación pendiente de subir. */
+export function observarMutacionesLocales(alCambiar: () => void): () => void {
+  return revisionLocal.subscribe(alCambiar)
+}
 
 eventos.subscribe(guardar)
 configuracion.subscribe(guardar)
@@ -252,6 +260,7 @@ export function actualizarEvento(id: string, borrador: BorradorEvento, base?: Ev
         : e,
     ),
   )
+  if (actual?.origen === "google") establecerRevisionLocal(revisionLocal.get() + 1)
   return false
 }
 
@@ -265,6 +274,7 @@ export function eliminarEvento(id: string) {
         e.id === id ? { ...e, sincronizacion: { ...e.sincronizacion, pendiente: "eliminar" } } : e,
       ),
     )
+    establecerRevisionLocal(revisionLocal.get() + 1)
   } else {
     establecerEventos(eventos.get().filter((e) => e.id !== id))
   }
