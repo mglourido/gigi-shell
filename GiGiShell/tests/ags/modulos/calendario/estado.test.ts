@@ -90,11 +90,16 @@ test("un formulario abierto antes de una sincronización no pisa lo de Google", 
   }
   const resultado = () => estado.eventos.get().map((e) => [e.titulo, e.sincronizacion?.pendiente])
 
+  let avisos = 0
+  const soltar = estado.observarMutacionesLocales(() => avisos++)
   assert.equal(guardar([delMovil], "mío"), true)
+  assert.equal(avisos, 1, "la copia pide subir")
   assert.deepEqual(resultado(), [["del móvil", undefined], ["mío (copia)", "crear"]])
   assert.equal(guardar([], "mío"), true, "borrado allí")
   assert.deepEqual(resultado(), [["mío (copia)", "crear"]])
   assert.equal(guardar([delMovil], "cita"), false, "no se tecleó nada")
+  assert.equal(avisos, 2, "sin copia no hay nada que subir")
+  soltar()
   assert.deepEqual(resultado(), [["del móvil", undefined]])
   assert.equal(guardar([delMovil], "del móvil"), false, "coincide")
   assert.deepEqual(resultado(), [["del móvil", undefined]])

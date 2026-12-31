@@ -9,13 +9,14 @@ const disco = new Map<string, any>()
 let guardadoCorrecto = true
 const guardados: string[] = []
 let ids = 0
+let mutacionesAvisadas = 0
 
 simular({
   "gi://GLib": { default: GLib },
   "ags": { createState },
   "ags/process": { execAsync },
   "../estado.ts": {
-    eventos, reemplazarEventos: establecer,
+    eventos, reemplazarEventos: establecer, avisarMutacionLocal: () => { mutacionesAvisadas++ },
     persistirEventos: async () => { guardados.push("eventos"); return guardadoCorrecto },
   },
   "../persistencia/repositorio.ts": { RUTA_SYNC: "sync", generarId: () => `nuevo-${++ids}` },
@@ -68,6 +69,7 @@ beforeEach(() => {
   disco.clear()
   guardados.length = 0
   guardadoCorrecto = true
+  mutacionesAvisadas = 0
   peticiones.length = 0
   ejecutados.length = 0
 })
@@ -228,11 +230,13 @@ test("cambiado también en Google: gana Google y lo de aquí queda como copia, u
   conEvento(remoto("x", "del móvil", "v2"))
   await sincronizar({ manual: true })
   assert.deepEqual(estados(), [["del móvil", undefined, "v2"], ["mío (copia)", "crear", undefined]])
+  assert.equal(mutacionesAvisadas, 1, "la copia pide otra pasada")
   assert.equal(eventos.get()[0].id, "l-x")
   assert.equal(avisos(), 1)
   await sincronizar({ manual: true })
   await sincronizar({ manual: true })
   assert.deepEqual(estados(), [["del móvil", undefined, "v2"], ["mío (copia)", undefined, "c1"]])
+  assert.equal(mutacionesAvisadas, 1)
   assert.equal(avisos(), 1)
 })
 

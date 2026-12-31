@@ -1,6 +1,6 @@
 import { createState } from "ags"
 import type { EventoCalendario } from "../dominio/tipos.ts"
-import { eventos, persistirEventos, reemplazarEventos } from "../estado.ts"
+import { avisarMutacionLocal, eventos, persistirEventos, reemplazarEventos } from "../estado.ts"
 import { hayCuentaConfigurada } from "./autenticacion.ts"
 import { listarCalendarios } from "./cliente.ts"
 import { fusionar } from "./fusion.ts"
@@ -74,7 +74,14 @@ async function sincronizarAhora(opciones: Opciones): Promise<void> {
     // Con los calendarios ya listados (la subida usa su aviso por defecto) y antes de bajar los
     // eventos: así la bajada trae ya el resultado de lo subido.
     const cambios = await subirPendientes(eventos.get(), calendarios)
-    if (cambios.length) reemplazarEventos(cambios.reduce((lista, cambio) => cambio(lista), eventos.get()))
+    if (cambios.length) {
+      const idsPrevios = new Set(eventos.get().map((e) => e.id))
+      const lista = cambios.reduce((parcial, cambio) => cambio(parcial), eventos.get())
+      reemplazarEventos(lista)
+      // Una copia de conflicto recién creada necesita otra pasada. Solo avisa la nueva: si su subida
+      // falla, espera al siguiente refresco en vez de reintentar en bucle.
+      if (lista.some((e) => e.sincronizacion?.pendiente === "crear" && !idsPrevios.has(e.id))) avisarMutacionLocal()
+    }
 
     const tokens = leerSyncTokens()
     let huboError = false
