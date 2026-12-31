@@ -61,7 +61,7 @@ export async function setLiked(trackId: string, liked: boolean): Promise<boolean
  * - `ok`         — ya suena aquí, o se ha transferido.
  * - `denied`     — la API dice que no: cuenta **free** (los comandos de player son
  *                  solo Premium) o el refresh_token no trae los scopes de playback.
- *                  El llamante debe recurrir al plan B por MPRIS.
+ *                  El llamante pausa por MPRIS.
  * - `unavailable`— sin credenciales / sin red / respuesta inesperada.
  * - `no-device`  — la API responde pero este equipo no sale como dispositivo Connect
  *                  (Spotify de escritorio cerrado, o sin sesión iniciada).
@@ -99,9 +99,8 @@ export async function leerDispositivoActivo(): Promise<DispositivoConnect | null
 /**
  * Lleva la reproducción a este ordenador (el caso "estaba sonando en el móvil").
  * Es la vía correcta y la única fiable, pero **exige Premium**: en cuentas free
- * `/me/player/*` responde 403 sin excepción. Por eso devuelve `denied` en vez de un
- * booleano: el widget necesita distinguir "no se puede por la API" (→ plan B) de
- * "ha fallado" (→ avisar).
+ * `/me/player/*` responde 403 sin excepción. Con cualquier resultado que no sea `ok`, el widget
+ * pausa por MPRIS.
  */
 export async function transferToThisDevice(): Promise<TransferResult> {
   const token = await getAccessToken()

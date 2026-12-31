@@ -4,7 +4,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../../CLA
 
 - `ReproduccionSpotify.tsx` muestra carátula, título y onda. Delega los clics en `servicios/spotify/reproduccion.ts`: el derecho enfoca la ventana, y el izquierdo reanuda, pausa o trae la reproducción a este equipo.
   - MPRIS puede decir `Playing` con el audio en otro equipo. `servicios/multimedia/streamLocal.ts` comprueba si el stream de este reproductor está `running` en PipeWire. La acción vuelve a comprobar tras 350 ms si el nodo todavía no aparece y, ante un fallo de PipeWire, intenta play/pausa local.
-  - `SpotifyService.ts` transfiere el audio por Spotify Connect con los scopes de reproducción. Ante rechazo o fallo de la API, la acción intenta abrir la pista por MPRIS desde el principio. Si tampoco puede, muestra un aviso.
+  - `SpotifyService.ts` transfiere el audio por Spotify Connect con los scopes de reproducción. Si no se puede (sin cuenta vinculada, sin Premium, sin red o sin este equipo en Connect), el clic pausa por MPRIS allí donde suene, igual que el reproductor de Ajustes rápidos. **No volver a `open_uri` como respaldo**: no detiene lo que suena en el móvil.
   **Spotify ocioso**: Spotify se registra en MPRIS en cuanto se abre, aunque no haya ninguna lista
   ni pista seleccionada — se queda en `Stopped` con los metadatos vacíos y dejaba una tarjeta muerta
   en el reproductor de Quick Settings, ocupando además un hueco del carrusel. `esSpotifyOcioso()`

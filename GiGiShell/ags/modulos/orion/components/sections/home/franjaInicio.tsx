@@ -57,6 +57,7 @@ import { ticInicio } from "../../../data/ticInicio"
 import {
   reproductoresMultimedia, revisionMultimedia, obtenerEstadoReproductor, type EstadoReproductor,
 } from "../../../../../servicios/multimedia/mpris"
+import { alternarReproduccion } from "../../../../../servicios/multimedia/controlReproductor"
 import { findMediaClient } from "../../../../../servicios/multimedia/mediaClient"
 import { resolveMediaLengthSeconds, safeMediaPosition, formatMediaTime } from "../../../../../servicios/multimedia/mediaProgress"
 import {
@@ -1280,7 +1281,7 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
     controles.append(botonControl(
       e.reproduciendo ? "media-playback-pause-symbolic" : "media-playback-start-symbolic",
       !!r.can_control,
-      () => { try { r.play_pause() } catch (_) {} }, ["principal"],
+      () => alternarReproduccion(r), ["principal"],
     ))
     controles.append(botonControl("media-skip-forward-symbolic", !!r.can_go_next, () => { try { r.next() } catch (_) {} }))
     filaControles.append(controles)

@@ -19,7 +19,6 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/multimedia/spotify/
     "gi://AstalHyprland": { default: { get_default: () => ({ get_clients: () => [] }) } },
     "ags/servicios/multimedia/mediaClient": { findMediaClient: () => cliente },
     "ags/servicios/multimedia/mpris": { estadoSpotify: estado },
-    "ags/servicios/spotify/parse": { parseTrackId: (s: string) => s },
     "ags/servicios/spotify/SpotifyService": { transferToThisDevice: espia("traer", () => Promise.resolve(resultado)) },
     "ags/modulos/barra/multimedia/spotify/AuraCaratulaSpotify": {
       crearAuraCaratulaSpotify: () => ({ widget: widget("aura"), animar() {} }),
@@ -72,17 +71,15 @@ test("clic: en pausa reanuda; sonando aquí, pausa", { skip: sinAgs }, async () 
   desmontar()
 })
 
-test("clic sonando en otro equipo trae el audio; si la API no puede, abre la pista o avisa", { skip: sinAgs }, async () => {
+test("clic sonando en otro equipo trae el audio; si la API no puede, lo pausa donde suene", { skip: sinAgs }, async () => {
   poner(sonando())
   audio(false)
   const t = montar()
   const pulsar = async (r: string) => { resultado = r; ejecutados.length = 0; t.clic(); await asentar(); return hechos() }
   assert.deepEqual(await pulsar("ok"), ["traer"])
-  assert.deepEqual(await pulsar("denied"), ["traer", "open_uri"])
-  assert.equal(ejecutados.filter((a) => a[0] === "notify-send").length, 0)
-  assert.deepEqual(await pulsar("no-device"), ["traer"])
-  const aviso = ejecutados.find((a) => a[0] === "notify-send")!
-  assert.match(aviso.at(-1)!, /no aparece como dispositivo/)
+  for (const fallo of ["denied", "unavailable", "no-device"]) {
+    assert.deepEqual(await pulsar(fallo), ["traer", "play_pause"], fallo)
+  }
   desmontar()
 })
 
