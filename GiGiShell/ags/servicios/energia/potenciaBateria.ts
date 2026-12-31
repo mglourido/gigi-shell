@@ -1,28 +1,50 @@
-import AstalBattery from "gi://AstalBattery"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 
 type ConsumidorPotencia = (vatios: number | null) => void
 
+const SUMINISTROS = "/sys/class/power_supply"
 const INTERVALO_LECTURA_MS = 4000
 const consumidores = new Set<ConsumidorPotencia>()
 const decodificador = new TextDecoder()
 let temporizador: number | null = null
 let potenciaInstantanea: number | null = null
 let lecturaEnCurso = false
-// La ruta no cambia mientras la batería siga ahí: se resuelve una vez y no se vuelve a
-// comprobar en cada vuelta. Solo se guarda si existe, así que una batería que aparezca
-// después (o un fallo transitorio) se reintenta en la siguiente lectura.
+// Se resuelve al empezar a mirar, no en cada vuelta. Solo se guarda si existe, así que un fallo
+// transitorio se reintenta en la siguiente lectura.
 let rutaPotencia: string | null = null
 
+function atributo(ruta: string): string {
+  try {
+    return decodificador.decode(GLib.file_get_contents(ruta)[1]).trim()
+  } catch (_) {
+    return ""
+  }
+}
+
+/** Las baterías del equipo, con el criterio de `hypr/scripts/lib/bateria.sh`. */
+function bateriasDelEquipo(): string[] {
+  const baterias: string[] = []
+  try {
+    const hijos = Gio.File.new_for_path(SUMINISTROS)
+      .enumerate_children("standard::name", Gio.FileQueryInfoFlags.NONE, null)
+    for (let info = hijos.next_file(null); info; info = hijos.next_file(null)) {
+      const ruta = `${SUMINISTROS}/${info.get_name()}`
+      if (atributo(`${ruta}/type`) === "Battery" && atributo(`${ruta}/scope`) !== "Device"
+        && atributo(`${ruta}/present`) !== "0") baterias.push(ruta)
+    }
+    hijos.close(null)
+  } catch (_) {}
+  return baterias
+}
+
+/** Solo con UNA batería: con dos, la cifra de una engañaría y quien consume tira de
+ *  `energyRate`, que UPower ya suma. */
 function obtenerRutaPotencia(): string | null {
   if (rutaPotencia) return rutaPotencia
-  const bateria = AstalBattery.get_default()
-  const candidatas = [
-    bateria?.nativePath ? `${bateria.nativePath}/power_now` : "",
-    "/sys/class/power_supply/BAT0/power_now",
-  ]
-  rutaPotencia = candidatas.find((ruta) => ruta && GLib.file_test(ruta, GLib.FileTest.EXISTS)) ?? null
+  const baterias = bateriasDelEquipo()
+  const ruta = baterias.length === 1 ? `${baterias[0]}/power_now` : ""
+  rutaPotencia = ruta && GLib.file_test(ruta, GLib.FileTest.EXISTS) ? ruta : null
   return rutaPotencia
 }
 
@@ -91,6 +113,7 @@ function detenerTemporizador() {
 
 function iniciarTemporizador() {
   if (temporizador !== null || consumidores.size === 0) return
+  rutaPotencia = null // la extraíble pudo ponerse o quitarse desde la última vez
   actualizarPotencia()
   try {
     temporizador = GLib.timeout_add(GLib.PRIORITY_DEFAULT, INTERVALO_LECTURA_MS, () => {
