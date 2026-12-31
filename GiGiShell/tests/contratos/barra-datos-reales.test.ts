@@ -104,9 +104,10 @@ test("las funciones GiGiShell.* que llama la barra existen en la config de Hyprl
   const lua = readdirSync(join(raiz, "hypr/gigishell"), { recursive: true, encoding: "utf8" })
     .filter((f) => f.endsWith(".lua") && !f.endsWith(".test.lua"))
     .map((f) => leer(`hypr/gigishell/${f}`)).join("\n")
-  // `GiGiShell.nombre(` escrito, o `llamarVistaEnVivo("nombre(…")`, que antepone el prefijo.
-  const llamadas = fuentesBarra().flatMap(([fichero, texto]) =>
-    [...texto.matchAll(/(?:GiGiShell\.|llamarVistaEnVivo\([`"])([a-z_]+)\(/g)].map((c) => [c[1], fichero]))
+  // El adaptador de capturas añade el prefijo al agrupar las llamadas en Hyprland.
+  const adaptador = "ags/servicios/escritorios/repintadoCapturas.ts"
+  const llamadas = [...fuentesBarra(), [adaptador, leer(adaptador)]].flatMap(([fichero, texto]) =>
+    [...texto.matchAll(/(?:GiGiShell\.|encolar\([`"])([a-z_]+)\(/g)].map((c) => [c[1], fichero]))
   assert.ok(llamadas.length >= 3, "el test ya no encuentra las llamadas: actualízalo")
   for (const [nombre, fichero] of llamadas) {
     assert.match(lua, new RegExp(`function GiGiShell\\.${nombre}\\b|GiGiShell\\.${nombre}\\s*=`),
