@@ -60,7 +60,7 @@ required=(
   ags/modulos/barra/indicadores/sistema/Gestos.tsx ags/modulos/ajustes/camara/TarjetaGestos.tsx
   ags/estilos/_gestos.scss
   hypr/scripts/run-untrusted.sh hypr/scripts/jaula-wayland.py hypr/scripts/desinstalar-app.sh
-  hypr/scripts/wallpaper.sh hypr/scripts/wallpaper-select.py hypr/scripts/lib/seleccion_fondos.py
+  hypr/scripts/wallpaper.sh hypr/scripts/wallpaper-select.py hypr/scripts/lib/seleccion_fondos.py hypr/scripts/lib/bateria.sh
   system/modules-load.d/i2c-dev.conf system/udev/99-gigishell-usb-writeback.rules
   system/logind.conf.d/99-gigishell-powerkey.conf
   system/sddm/zz-gigishell.conf.in
@@ -915,32 +915,19 @@ EOF
   # instalado y la unidad NO activada — el selector de Ajustes > Energía sigue
   # funcionando (el helper hace `tlp start` en caliente) y por eso nadie lo nota, pero
   # cada arranque empieza sin gestión de energía y el portátil consume de más.
-  if compgen -G '/sys/class/power_supply/*/type' >/dev/null; then
-    tiene_bateria_sistema=0
-    for tipo_fichero in /sys/class/power_supply/*/type; do
-      [[ -r "$tipo_fichero" ]] || continue
-      IFS= read -r tipo < "$tipo_fichero" || continue
-      [[ "$tipo" == Battery ]] || continue
-      alimentacion="${tipo_fichero%/type}"
-      if [[ -r "$alimentacion/scope" ]]; then
-        IFS= read -r alcance < "$alimentacion/scope" || continue
-        [[ "$alcance" == Device ]] && continue
-      fi
-      tiene_bateria_sistema=1
-      break
-    done
-    if ((tiene_bateria_sistema)); then
-      if ! command -v tlp >/dev/null 2>&1; then
-        fail "falta 'tlp' en un equipo con batería (sudo pacman -S --needed tlp tlp-rdw)"
-      elif ! systemctl is-enabled --quiet tlp.service 2>/dev/null; then
-        fail "tlp.service no está activado: cada arranque empieza sin gestión de energía (sudo systemctl enable --now tlp.service)"
-      else
-        ok "TLP activo (perfiles Normal/Ahorro de Ajustes > Energía)"
-      fi
-      if systemctl is-enabled --quiet power-profiles-daemon.service 2>/dev/null ||
-         systemctl is-active --quiet power-profiles-daemon.service 2>/dev/null; then
-        warn "power-profiles-daemon compite con TLP por los mismos ajustes (sudo systemctl disable --now power-profiles-daemon.service)"
-      fi
+  SUMINISTROS=/sys/class/power_supply
+  # shellcheck source=../hypr/scripts/lib/bateria.sh
+  if source "$GIGISHELL/hypr/scripts/lib/bateria.sh" 2>/dev/null && buscar_baterias; then
+    if ! command -v tlp >/dev/null 2>&1; then
+      fail "falta 'tlp' en un equipo con batería (sudo pacman -S --needed tlp tlp-rdw)"
+    elif ! systemctl is-enabled --quiet tlp.service 2>/dev/null; then
+      fail "tlp.service no está activado: cada arranque empieza sin gestión de energía (sudo systemctl enable --now tlp.service)"
+    else
+      ok "TLP activo (perfiles Normal/Ahorro de Ajustes > Energía)"
+    fi
+    if systemctl is-enabled --quiet power-profiles-daemon.service 2>/dev/null ||
+       systemctl is-active --quiet power-profiles-daemon.service 2>/dev/null; then
+      warn "power-profiles-daemon compite con TLP por los mismos ajustes (sudo systemctl disable --now power-profiles-daemon.service)"
     fi
   fi
 

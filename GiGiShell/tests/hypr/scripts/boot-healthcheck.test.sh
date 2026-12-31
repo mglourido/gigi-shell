@@ -45,7 +45,7 @@ sano() {
     printf '%s\n' '1: lo: <LOOPBACK,UP> state UNKNOWN' '2: enp0falso: <BROADCAST,UP> state UP' > "$S/ip"
 }
 revisar() { limpiar_registro; aislado "$BASH_REAL" "$COPIA" > "$T/sal" 2>&1; }
-bateria() { mkdir -p "$S/ps/BAT0"; echo "$1" > "$S/ps/BAT0/energy_full"; echo 100 > "$S/ps/BAT0/energy_full_design"; }
+bateria() { mkdir -p "$S/ps/BAT0"; echo Battery > "$S/ps/BAT0/type"; echo "$1" > "$S/ps/BAT0/energy_full"; echo 100 > "$S/ps/BAT0/energy_full_design"; }
 
 sano; revisar
 igual "equipo sano: rc 0 sin ruido por la salida" "0:" "$?:$(cat "$T/sal")"

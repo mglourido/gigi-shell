@@ -371,9 +371,9 @@ case "$INSTALL_HIBERNATION" in 0|1) ;; *) die "INSTALL_HIBERNATION debe valer 0 
 case "$TLP_SELECCION" in auto|si|no) ;; *) die "TLP_SELECCION debe ser auto, si o no." ;; esac
 (( EUID != 0 )) || die "No ejecutes este instalador como root; usa tu usuario normal (sudo se pedirá cuando haga falta)."
 
-# Una batería del sistema es lo que distingue un portátil, igual que en
-# bin/kitty-profile.sh: los periféricos (ratones, mandos) también publican type=Battery,
-# pero con scope=Device. Aquí decide si se instala TLP.
+# Una batería del sistema es lo que distingue un portátil: los periféricos (ratones, mandos)
+# también publican type=Battery, pero con scope=Device. Aquí decide si se instala TLP. Es el
+# criterio de hypr/scripts/lib/bateria.sh, copiado porque esto corre antes de clonar el repo.
 tiene_bateria() {
   local type_file type supply scope
   for type_file in /sys/class/power_supply/*/type; do
@@ -385,6 +385,7 @@ tiene_bateria() {
       IFS= read -r scope < "$supply/scope" || continue
       [[ "$scope" == Device ]] && continue
     fi
+    [[ -r "$supply/present" && "$(<"$supply/present")" != 1 ]] && continue
     return 0
   done
   return 1

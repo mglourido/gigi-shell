@@ -29,5 +29,5 @@ de la sesión). El nodo VA-API es el `renderD*` de la GPU con `boot_vga=1` que n
 numeración de `/dev/dri` cambia entre arranques). **Desenchufar a mitad no cambia el codificador**: parar, relanzar y unir
 trozos dejaría un hueco de imagen y audio.
 
-La pila de un ratón o teclado inalámbrico sale en `/sys/class/power_supply` como `Battery` con `scope=Device`: no
+Qué es batería del equipo lo decide `hypr/scripts/lib/bateria.sh`: la pila de un ratón o teclado inalámbrico no
 cuenta, o un sobremesa se creería desenchufado.

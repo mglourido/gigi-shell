@@ -1,6 +1,11 @@
 # shellcheck shell=bash
-# Lectura de la batería del equipo, para battery-monitor.sh y apagado-preventivo.sh (no se
-# ejecuta: se SOURCEA). Quien sourcea define antes SUMINISTROS=/sys/class/power_supply.
+# Lectura de la batería del equipo: la única para los scripts de shell (no se ejecuta: se
+# SOURCEA). Quien sourcea define antes SUMINISTROS=/sys/class/power_supply. Repiten el criterio,
+# porque no pueden usarlo: install.sh (corre antes de clonar el repo), potenciaBateria.ts y eventd
+# (descargas.rs).
+#
+# No hay caché propia a propósito: el driver ACPI ya guarda cada lectura un segundo
+# (`battery.cache_time`) y UPower es la caché de AGS; un proceso más solo sumaría consumo.
 #
 # No siempre se llama BAT0, y Ajustes > Energía enseña el apagado preventivo con cualquier
 # batería que vea UPower: un nombre fijo dejaría el ajuste puesto y sin efecto. Con dos se SUMAN,

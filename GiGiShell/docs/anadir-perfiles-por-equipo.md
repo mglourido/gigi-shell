@@ -65,10 +65,10 @@ allí el archivo generado; ese nombre nunca se versiona.
 
 1. Valida la base y ambos perfiles antes de modificar nada, y rechaza valores
    desconocidos y archivos locales que no sean symlinks.
-2. Con `auto`, usa `laptop` solo si hay una batería del sistema. Copia
-   `has_battery` de `kitty-profile.sh`: exige `type=Battery`, descarta
-   `scope=Device` (ratones, mandos) y `present≠1`; mirar solo
-   `/sys/class/power_supply/*` no basta.
+2. Con `auto`, usa `laptop` solo si hay una batería del sistema. Sourcea
+   `hypr/scripts/lib/bateria.sh` y llama a `buscar_baterias`, como
+   `kitty-profile.sh`: descarta la pila de ratones y mandos y las bahías vacías;
+   mirar solo `/sys/class/power_supply/*` no basta.
 3. Crea el archivo o symlink temporal y lo activa con `mv -Tf`; si un paso
    falla, restaura el estado anterior.
 4. Valida la configuración efectiva con la propia aplicación si existe un

@@ -11,6 +11,10 @@ PROFILES_DIR="$CONFIG_DIR/profiles"
 SELECTOR="$CONFIG_DIR/active-profile.js"
 GENERATED="$CONFIG_DIR/user.js"
 
+SUMINISTROS=/sys/class/power_supply
+# shellcheck source=../hypr/scripts/lib/bateria.sh
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../hypr/scripts/lib/bateria.sh"
+
 TX_COMMIT=0
 TX_SELECTOR_PREVIOUS=
 TX_SELECTOR_EXISTED=0
@@ -42,25 +46,6 @@ EOF
 die() {
   printf 'ERROR: %s\n' "$*" >&2
   exit 1
-}
-
-has_battery() {
-  local supply type_file type scope
-  for type_file in /sys/class/power_supply/*/type; do
-    [[ -r "$type_file" ]] || continue
-    IFS= read -r type < "$type_file" || continue
-    [[ "$type" == Battery ]] || continue
-    supply="${type_file%/type}"
-    if [[ -r "$supply/scope" ]]; then
-      IFS= read -r scope < "$supply/scope" || continue
-      [[ "$scope" == Device ]] && continue
-    fi
-    if [[ -r "$supply/present" ]] && [[ "$(<"$supply/present")" != 1 ]]; then
-      continue
-    fi
-    return 0
-  done
-  return 1
 }
 
 profile_from_selector() {
@@ -336,7 +321,7 @@ case "$action" in
     exit 0
     ;;
   auto)
-    if has_battery; then profile=laptop; else profile=desktop; fi
+    if buscar_baterias; then profile=laptop; else profile=desktop; fi
     ;;
   laptop|desktop)
     profile="$action"

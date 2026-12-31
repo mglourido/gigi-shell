@@ -176,26 +176,21 @@ ruta_grabacion="$directorio_grabaciones/${prefijo_archivo}_$(date +%Y%m%d_%H%M%S
 # marcha, y hacerlo a mano (parar, relanzar y unir los trozos) deja un hueco de
 # imagen y audio en el vídeo; eso es peor que el consumo extra de una grabación.
 
-# ¿Sin corriente? Solo si hay batería y ninguna fuente de red o USB-C entrega
-# energía: un sobremesa (sin batería) cuenta como enchufado. La pila de un ratón o
-# teclado inalámbrico también sale en power_supply (`scope=Device`) y no cuenta.
+# ¿Sin corriente? Solo si hay batería del equipo y ninguna fuente de red o USB-C entrega
+# energía: un sobremesa (sin batería) cuenta como enchufado.
+SUMINISTROS=/sys/class/power_supply
+# shellcheck source=lib/bateria.sh
+source "$HOME/.config/hypr/scripts/lib/bateria.sh" 2>/dev/null
 en_bateria() {
-    local fuente tipo alcance conectada hay_bateria=false
-    for fuente in /sys/class/power_supply/*; do
+    local fuente tipo conectada
+    buscar_baterias || return 1
+    for fuente in "$SUMINISTROS"/*; do
         IFS= read -r tipo < "$fuente/type" 2>/dev/null || continue
-        case "$tipo" in
-            Battery)
-                alcance=""
-                [[ -r "$fuente/scope" ]] && IFS= read -r alcance < "$fuente/scope"
-                [[ "$alcance" == Device ]] || hay_bateria=true
-                ;;
-            Mains|USB*)
-                IFS= read -r conectada < "$fuente/online" 2>/dev/null || continue
-                [[ "$conectada" == 1 ]] && return 1
-                ;;
-        esac
+        [[ "$tipo" == Mains || "$tipo" == USB* ]] || continue
+        IFS= read -r conectada < "$fuente/online" 2>/dev/null || continue
+        [[ "$conectada" == 1 ]] && return 1
     done
-    [[ "$hay_bateria" == true ]]
+    return 0
 }
 
 # Nodo de render para VA-API: el de la GPU arrancada como primaria (boot_vga,

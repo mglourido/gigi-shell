@@ -122,7 +122,9 @@ HAS_NETWORK=false
 HAS_USB=false
 
 # Battery
-ls /sys/class/power_supply/ 2>/dev/null | grep -qi "bat" \
+SUMINISTROS=/sys/class/power_supply
+# shellcheck source=lib/bateria.sh
+source "$HOME/.config/hypr/scripts/lib/bateria.sh" 2>/dev/null && buscar_baterias \
     && HAS_BATTERY=true
 
 # NVIDIA GPU (check PCI hardware, not loaded module). Por sysfs, nunca con
@@ -359,8 +361,7 @@ fi
 
 # ── Battery health ───────────────────────────────────────────────────────────
 if $HAS_BATTERY; then
-    for bat_path in /sys/class/power_supply/BAT*; do
-        [[ -d "$bat_path" ]] || continue
+    for bat_path in "${BATERIAS[@]}"; do
         bat=$(basename "$bat_path")
         full=$(cat "$bat_path/energy_full"        2>/dev/null \
             || cat "$bat_path/charge_full"        2>/dev/null)
