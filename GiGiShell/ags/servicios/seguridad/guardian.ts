@@ -24,7 +24,7 @@
 // conectar. Con el servicio apagado (el valor por defecto) este módulo no deja
 // nada corriendo.
 
-import Gio from "gi://Gio"
+import { crearConexionGuardian } from "./guardian/conexion"
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
@@ -86,7 +86,6 @@ export interface EntradaHistorial {
   resultado: ResultadoHistorial
 }
 
-const SOCKET = "/run/gigishell-guardian.sock"
 const BINARIO = "/usr/local/bin/gigishell-guardian"
 const SERVICIO = "gigishell-guardian.service"
 const RECONEXION_MS = 3000
@@ -103,13 +102,9 @@ export const [resumen, setResumen] = createState(0)
 export const [denegadosSemana, setDenegadosSemana] = createState(0)
 export const [ultimoError, setUltimoError] = createState<string | null>(null)
 
-let conexion: Gio.SocketConnection | null = null
-let entrada: Gio.DataInputStream | null = null
-let cancelable: Gio.Cancellable | null = null
-let conectando = false
 let temporizador: ReturnType<typeof setTimeout> | null = null
 let siguienteClave = 1
-const historialesPedidos = new Map<string, (entradas: EntradaHistorial[]) => void>()
+const historialesPedidos = new Map<string, Array<{ recibir: ((entradas: EntradaHistorial[]) => void) | null }>>()
 
 // Espejo de `proceso::es_interprete` (guardian/src/proceso.rs): a estos nunca se
 // les ofrece «siempre». El daemon lo impone igualmente; aquí es para no pintar
@@ -159,16 +154,16 @@ export async function refrescarEstado(conectarYa = true): Promise<void> {
   }
   setEstadoServicio(estado)
   if (estado === "activo") {
-    if (!conexion && !conectando && conectarYa) conectar()
+    if (!conectado.get() && conectarYa) transporte.conectar()
     // Ya conectado (p.ej. al abrir la sección de Ajustes): se refrescan los
     // datos, que el contador de la semana avanza sin que llegue ningún `cambio`.
-    else if (conexion && conectarYa) {
+    else if (conectado.get() && conectarYa) {
       enviar({ op: "estado" })
       enviar({ op: "lista" })
     }
   } else {
     cancelarReconexion()
-    cerrar()
+    transporte.cerrar()
   }
 }
 
@@ -180,93 +175,30 @@ function cancelarReconexion() {
 }
 
 function programarReconexion() {
-  if (temporizador !== null || conexion || estadoServicio.get() !== "activo") return
+  if (temporizador !== null || conectado.get() || estadoServicio.get() !== "activo") return
   temporizador = setTimeout(() => {
     temporizador = null
     refrescarEstado()
   }, RECONEXION_MS)
 }
 
-function conectar() {
-  conectando = true
-  cancelable = new Gio.Cancellable()
-  const cliente = new Gio.SocketClient()
-  cliente.connect_async(Gio.UnixSocketAddress.new(SOCKET), cancelable, (_c, res) => {
-    conectando = false
-    try {
-      conexion = cliente.connect_finish(res)
-    } catch {
-      // El daemon aún no ha creado el socket (recién encendido) o nos ha
-      // rechazado: se reintenta mientras el servicio siga activo.
-      programarReconexion()
-      return
-    }
-    entrada = new Gio.DataInputStream({ base_stream: conexion.get_input_stream(), close_base_stream: false })
+const transporte = crearConexionGuardian({
+  conectado() {
     setConectado(true)
     setUltimoError(null)
-    leerLinea()
     enviar({ op: "estado" })
     enviar({ op: "lista" })
-  })
-}
-
-function leerLinea() {
-  const flujo = entrada
-  if (!flujo) return
-  flujo.read_line_async(GLib.PRIORITY_DEFAULT, cancelable, (_f, res) => {
-    let linea: string | null
-    try {
-      ;[linea] = flujo.read_line_finish_utf8(res)
-    } catch {
-      perdida()
-      return
-    }
-    if (linea === null) {
-      perdida()
-      return
-    }
-    try {
-      procesar(JSON.parse(linea))
-    } catch (e) {
-      console.error("[guardian] aviso no válido:", e)
-    }
-    leerLinea()
-  })
-}
-
-function cerrar() {
-  cancelable?.cancel()
-  cancelable = null
-  try { conexion?.close(null) } catch { /* ya estaba cerrada */ }
-  conexion = null
-  entrada = null
-  conectando = false
-  historialesPedidos.clear()
-  if (conectado.get()) setConectado(false)
-  // Las preguntas abiertas mueren con la conexión: el daemon las deniega al
-  // vernos marchar, y contestarlas ya no llegaría a ningún sitio.
-  if (preguntas.get().length > 0) setPreguntas([])
-}
-
-/** Se cayó la conexión (el daemon se paró, se cayó o nos cortó). */
-function perdida() {
-  if (!conexion) return
-  cerrar()
-  refrescarEstado(false).then(programarReconexion)
-}
-
-function enviar(orden: Record<string, unknown>): boolean {
-  if (!conexion) return false
-  try {
-    const bytes = new TextEncoder().encode(JSON.stringify(orden) + "\n")
-    conexion.get_output_stream().write_all(bytes, null)
-    return true
-  } catch (e) {
-    console.error("[guardian] escribiendo en el socket:", e)
-    perdida()
-    return false
-  }
-}
+  },
+  cerrado() {
+    historialesPedidos.clear()
+    if (conectado.get()) setConectado(false)
+    if (preguntas.get().length > 0) setPreguntas([])
+  },
+  reintentar: programarReconexion,
+  perdido() { void refrescarEstado(false).then(programarReconexion) },
+  aviso: procesar,
+})
+const enviar = transporte.enviar
 
 function procesar(aviso: any) {
   switch (aviso.ev) {
@@ -279,9 +211,10 @@ function procesar(aviso: any) {
       setProgramasCategoria(aviso.categorias ?? {})
       break
     case "historial": {
-      const cb = historialesPedidos.get(aviso.ruta)
-      historialesPedidos.delete(aviso.ruta)
-      cb?.(aviso.entradas ?? [])
+      const cola = historialesPedidos.get(aviso.ruta)
+      const peticion = cola?.shift()
+      if (!cola?.length) historialesPedidos.delete(aviso.ruta)
+      peticion?.recibir?.(aviso.entradas ?? [])
       break
     }
     case "pregunta": {
@@ -359,8 +292,13 @@ export function fijarCategoria(ruta: string | null, nombre: string, valor: ModoC
 
 /** Pide las `limite` entradas más recientes del historial de `ruta`. */
 export function pedirHistorial(ruta: string, limite: number, cb: (entradas: EntradaHistorial[]) => void) {
-  historialesPedidos.set(ruta, cb)
+  const peticion = { recibir: cb as typeof cb | null }
+  const cola = historialesPedidos.get(ruta) ?? []
+  historialesPedidos.set(ruta, cola)
+  cola.push(peticion)
   if (!enviar({ op: "historial", ruta, limite })) historialesPedidos.delete(ruta)
+  // El daemon responde por ruta y en orden. Conservamos el turno, sin retener la vista.
+  return () => { peticion.recibir = null }
 }
 
 export function descartarDenegado(clave: number) {

@@ -76,7 +76,7 @@ ticReloj.subscribe(() => establecerHoyReactivo(hoyISO()))
 export { hoyReactivo }
 
 export const [eventos, establecerEventos] = createState<EventoCalendario[]>(inicial.eventos)
-export const [configuracion, establecerConfiguracion] = createState(inicial.configuracion)
+export const [configuracion] = createState(inicial.configuracion)
 export const [seccionActiva, establecerSeccionActiva] = createState<SeccionPanel>("calendario")
 export const [mesVisible, establecerMesVisible] = createState({ anio: partesHoy.anio, mes: partesHoy.mes })
 export const [fechaSeleccionada, establecerFechaSeleccionada] = createState(hoy)
