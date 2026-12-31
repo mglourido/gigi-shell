@@ -8,6 +8,10 @@ PROFILES_DIR="$KITTY_DIR/profiles"
 SELECTOR="$KITTY_DIR/active-profile.conf"
 CONFIG="$KITTY_DIR/kitty.conf"
 
+SUMINISTROS=/sys/class/power_supply
+# shellcheck source=../hypr/scripts/lib/bateria.sh
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../hypr/scripts/lib/bateria.sh"
+
 usage() {
   cat <<'EOF'
 uso: kitty-profile.sh [auto|laptop|desktop|status]
@@ -39,27 +43,6 @@ profile_from_selector() {
   fi
 }
 
-has_battery() {
-  local supply type_file type scope
-  for type_file in /sys/class/power_supply/*/type; do
-    [[ -r "$type_file" ]] || continue
-    IFS= read -r type < "$type_file" || continue
-    [[ "$type" == Battery ]] || continue
-    supply="${type_file%/type}"
-    # Ratones, mandos y otros periféricos también aparecen como Battery, pero
-    # su scope es Device. Solo una batería del sistema define un portátil.
-    if [[ -r "$supply/scope" ]]; then
-      IFS= read -r scope < "$supply/scope" || continue
-      [[ "$scope" == Device ]] && continue
-    fi
-    if [[ -r "$supply/present" ]] && [[ "$(<"$supply/present")" != 1 ]]; then
-      continue
-    fi
-    return 0
-  done
-  return 1
-}
-
 validate_config() {
   command -v kitty >/dev/null 2>&1 || die "falta el comando kitty"
   KITTY_VALIDATE_CONFIG="$CONFIG" kitty +runpy '
@@ -89,7 +72,7 @@ case "$action" in
     die "no hay un perfil de Kitty válido activo en $SELECTOR"
     ;;
   auto)
-    if has_battery; then
+    if buscar_baterias; then
       profile=laptop
     else
       profile=desktop

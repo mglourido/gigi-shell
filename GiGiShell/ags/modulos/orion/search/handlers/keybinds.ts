@@ -2,7 +2,7 @@
 // esa sección (filtra en sitio, ver `KeybindsSection.tsx`); fuera de ella
 // sus resultados navegan allí en vez de ejecutar nada directamente.
 
-import { getKeybinds } from "../../data/keybinds"
+import { getKeybinds } from "../../../../servicios/escritorios/keybinds"
 import { MAX_RESULTADOS } from "../engine"
 import type { HandlerMatch, SearchHandler, SearchResult } from "../types"
 

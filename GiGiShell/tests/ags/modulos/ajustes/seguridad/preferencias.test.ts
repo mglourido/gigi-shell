@@ -3,16 +3,17 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { createState, ficheros, GLib, simular } from "../../../servicios/energia/_falsos.ts"
+import { createState, execAsync, ficheros, GLib, simular } from "../../../servicios/energia/_falsos.ts"
 
 const RUTA = "/falso/config/gigishell/security.json"
-simular({ "gi://GLib": { default: GLib }, ags: { createState } })
+simular({ "gi://GLib": { default: { ...GLib, file_test: (ruta: string) => ficheros.has(ruta) } },
+  "ags/process": { execAsync }, ags: { createState } })
 let n = 0
 async function cargar(disco?: unknown, meminfo?: string): Promise<any> {
   ficheros.clear()
   if (disco !== undefined) ficheros.set(RUTA, typeof disco === "string" ? disco : JSON.stringify(disco))
   if (meminfo !== undefined) ficheros.set("/proc/meminfo", meminfo)
-  return import(`../../../../../ags/modulos/ajustes/seguridad/preferencias.ts?${++n}`)
+  return import(`../../../../../ags/servicios/seguridad/preferencias.ts?${++n}`)
 }
 const disco = () => JSON.parse(ficheros.get(RUTA)!)
 const guardar = (m: any) => { m.setDlLinkDownloads(m.dlLinkDownloads.get()); return disco() }
@@ -120,4 +121,12 @@ test("eventd entiende las mismas claves que se guardan aquí", () => {
   const lee = [...descargas.slice(descargas.indexOf("fn ajustes_de")).split("\n}")[0].matchAll(/"([a-z]+[A-Z]\w*)"/g)].map((x) => x[1])
   assert.ok(lee.length > 8, "cambió la forma de leer los ajustes en eventd")
   assert.deepEqual(lee.filter((k) => !(k in FABRICA)), [])
+})
+
+
+test("cambiar un ajuste existente conserva lo que añadió una versión más nueva de eventd", async () => {
+  const m = await cargar({ oomKiller: true, sensorNuevo: { activo: false } })
+  m.setSecurityEnabled("oomKiller", false)
+  assert.equal(disco().oomKiller, false)
+  assert.deepEqual(disco().sensorNuevo, { activo: false })
 })

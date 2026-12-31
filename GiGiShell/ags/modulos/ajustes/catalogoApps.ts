@@ -1,23 +1,9 @@
-// modulos/ajustes/inicio/catalogoApps.ts — el catálogo de apps instaladas que
-// alimenta el buscador de «Añadir app» de Ajustes > Apps al inicio.
-//
-// Se apoya en `modulos/orion/data/appsInfo.ts`, que es la caché compartida de
-// `Gio.AppInfo.get_all()` y se invalida sola cuando se instala o desinstala
-// algo (ver su cabecera). Volver a escanear los ~161 `.desktop` desde aquí
-// habría sido el quinto escaneo independiente del mismo catálogo, que es
-// justamente lo que aquel módulo vino a quitar.
-//
-// El icono se guarda como la cadena de `Gio.Icon.to_string()` y no como un
-// nombre de tema: un `.desktop` puede traer tanto un nombre (`spotify-client`)
-// como una ruta absoluta a un PNG, y `to_string()`/`new_for_string()` cubren
-// los dos casos y hacen ida y vuelta. Quedarse con el nombre de tema dejaría
-// sin icono justo a las apps instaladas a mano, que son las que más falta hace
-// reconocer en una lista.
-
+// Búsqueda e iconos de las aplicaciones que ofrecen varias secciones de Ajustes.
+// Se conserva Gio.Icon.to_string() para que funcionen tanto iconos de tema como rutas.
 import Gio from "gi://Gio"
-import { getAppInfos } from "../../orion/data/appsInfo"
-import { sanearComando } from "../../../servicios/aplicaciones/appsInicio"
-import { esIconoUtilizable } from "../../../servicios/aplicaciones/iconos"
+import { getAppInfos } from "../../servicios/aplicaciones/catalogoInstaladas"
+import { sanearComando } from "../../servicios/aplicaciones/appsInicioModelo"
+import { esIconoUtilizable } from "../../servicios/aplicaciones/iconos"
 
 export interface AppInstalada {
   /** Id del `.desktop`; solo se usa como clave del <For> del buscador. */

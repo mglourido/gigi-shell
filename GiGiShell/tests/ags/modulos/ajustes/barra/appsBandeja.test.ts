@@ -17,7 +17,7 @@ ficheros.set(RUTA, JSON.stringify({
   known: [{ id: "viejo" }, { id: "" }, null, { id: "chat", title: "Chat", iconName: "c" }],
   hidden: ["chat", 4], overflowAt: 1,
 }))
-const m = await import("../../../../../ags/modulos/ajustes/barra/appsBandeja.ts")
+const m = await import("../../../../../ags/servicios/aplicaciones/appsBandeja.ts")
 const disco = () => JSON.parse(ficheros.get(RUTA)!)
 
 test("carga saneando", () => {

@@ -6,7 +6,7 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import { parseKeybindsFrom, fmtBinding } from "../../../../../ags/modulos/orion/data/keybinds.parse.ts"
+import { parseKeybindsFrom, fmtBinding } from "../../../../../ags/servicios/escritorios/keybinds.parse.ts"
 
 const VARIABLES = `return {
   mainMod = "SUPER",

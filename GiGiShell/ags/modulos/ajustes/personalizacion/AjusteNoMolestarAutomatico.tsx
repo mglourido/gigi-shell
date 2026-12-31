@@ -4,6 +4,7 @@
 // La lógica vive en modulos/notificaciones/autoDnd/; aquí sólo persiste preferencias.
 import { Gtk } from "ags/gtk4"
 import { EncabezadoAjuste, ListaClasesVentana } from "../componentes"
+import { leerClaseVentanaCompletaOEnfocada, leerClaseVentanaEnfocada } from "../../../servicios/ventanas/ventanaActual"
 import textos from "../../../textos/ajustes/personalizacion.json" with { type: "json" }
 import {
   CONDICIONES_SILENCIO, MODOS_SILENCIO, type CondicionSilencio,
@@ -31,6 +32,7 @@ function BloqueCondicion({ condicion }: { condicion: CondicionSilencio }) {
         ))}
       </box>
       <ListaClasesVentana
+        leerClaseActual={leerClaseVentanaEnfocada}
         clases={politica((p) => p.apps)}
         alAnadir={(app: string) => addAppSilencio(condicion, app)}
         alQuitar={(app: string) => removeAppSilencio(condicion, app)}
@@ -55,7 +57,7 @@ export default function AutoDndSetting() {
         clases={autoDndFullscreenApps}
         alAnadir={addAutoDndApp}
         alQuitar={removeAutoDndApp}
-        preferirPantallaCompleta
+        leerClaseActual={leerClaseVentanaCompletaOEnfocada}
         textos={t.lista}
       />
     </box>

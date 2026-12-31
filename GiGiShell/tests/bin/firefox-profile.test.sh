@@ -4,7 +4,8 @@ source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
 utilidades grep sed sort uniq cat chmod mktemp rm ln mv cmp readlink mkdir rmdir head awk date find
 anotar firefox
-copiar firefox-profile.sh
+# shellcheck disable=SC2016
+copiar firefox-profile.sh '$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../hypr/scripts/lib' "$LIB"
 CONF=$CASA/.config/firefox
 STORE=$CASA/.config/mozilla/firefox
 montar() {

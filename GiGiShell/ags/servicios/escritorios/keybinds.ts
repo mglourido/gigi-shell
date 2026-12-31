@@ -1,4 +1,4 @@
-// Envoltorio con IO y estado reactivo de la sección "Atajos" de Orion: lee
+// Fuente de atajos de Hyprland para Ajustes y Orion: lee
 // `~/.config/hypr/gigishell/keybinds.lua` (+ `gigishell/variables.lua`) y delega el
 // parseo en `keybinds.parse.ts`, que es puro y está cubierto por node.
 // Se re-parsea solo (con `Gio.FileMonitor`) cuando esos ficheros cambian en

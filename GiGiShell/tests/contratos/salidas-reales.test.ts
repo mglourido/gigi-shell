@@ -14,7 +14,7 @@ import { interpretarMuestraCpu, interpretarRamUsadaGiB, elegirProcesosTop, calcu
 import { clasificarCapturas } from "../../ags/servicios/multimedia/capturasMicrofono.ts"
 import { parseAvailableModes, buildMonitorSpecLua, modoMasCercanoAHz } from "../../ags/servicios/pantalla/modes.ts"
 import { parseModetestCaps } from "../../ags/servicios/pantalla/caps.ts"
-import { scopesVivos } from "../../ags/modulos/ajustes/energia/scopesApps.ts"
+import { scopesVivos } from "../../ags/servicios/energia/suspensionFalsa/scopesApps.ts"
 import { parsearMonitores } from "../../ags/modulos/ajustes/sistema/monitores.ts"
 import { parseBtime } from "../../ags/modulos/notificaciones/cleanup/btime.ts"
 import { extraerInicioProceso, extraerPadreProceso } from "../../ags/servicios/aplicaciones/procesos.ts"
@@ -181,7 +181,7 @@ test("los scopes de las apps se reconocen en la salida de systemctl", (t) => {
   const unidades = r.stdout.split("\n").map((l) => l.trim().split(/\s+/)[0]).filter((u) => u.startsWith("app-"))
   if (!unidades.length) return t.skip("sin apps en scopes")
   const vivos = scopesVivos(r.stdout)
-  const aviso = rompe("ags/modulos/ajustes/energia/scopesApps.ts", "ags/servicios/energia/suspensionFalsa/congelarApps.ts")
+  const aviso = rompe("ags/servicios/energia/suspensionFalsa/scopesApps.ts", "ags/servicios/energia/suspensionFalsa/congelarApps.ts")
   // Sin volcar en el fallo qué aplicaciones hay abiertas.
   assert.equal(vivos.length, unidades.length, aviso)
   assert.ok(vivos.every((v) => unidades.includes(v.unidad)), aviso)

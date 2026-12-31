@@ -1,7 +1,7 @@
 // Protección del sistema: vigilancia continua y un único destino para escaneos y aislamiento.
 import { createState } from "ags"
 import { Gtk } from "ags/gtk4"
-import { execAsync } from "ags/process"
+import { escanearDescargas, escanearArchivo, abrirArchivoAislado } from "../../../servicios/seguridad/accionesEscaneo"
 import GLib from "gi://GLib"
 import {
   AjusteInterruptor, BotonConfirmar, TarjetaAjustes, protegido, TextoInformativo,
@@ -17,7 +17,7 @@ import {
   avTandasZip, setAvTandasZip,
   ramSuficienteAntivirus,
   clamavAutoUpdatePref, setClamavAutoUpdatePref,
-} from "./preferencias"
+} from "../../../servicios/seguridad/preferencias"
 import {
   clamavPresent, clamavHelperInstalled, clamavPurgeDisponible, clamavDbEpoch, clamavServicioPeriodico,
   clamavBusy, refreshClamavState, updateClamavDb, borrarFirmasClamav,
@@ -73,9 +73,6 @@ function RecursosDescargas() {
     const valor = parseFloat((entradaGb?.get_text() ?? "").trim().replace(",", "."))
     if (Number.isFinite(valor) && valor > 0) setDlMaxScanGB(valor)
     entradaGb.set_text(String(dlMaxScanGB.get()))
-  }
-  const escanearDescargas = () => {
-    execAsync([`${GLib.get_user_config_dir()}/hypr/scripts/scan-downloads.sh`]).catch(() => {})
   }
   return (
     <box orientation={Gtk.Orientation.VERTICAL} visible={securityEnabled("downloadScan")}>
@@ -187,19 +184,19 @@ function Descargas() {
   )
 }
 
-function AccionArchivo({ titulo, descripcion, placeholder, etiquetaBoton, script, visible }: {
+function AccionArchivo({ titulo, descripcion, placeholder, etiquetaBoton, actuar, visible }: {
   titulo: string
   descripcion: string
   placeholder: string
   etiquetaBoton: string
-  script: string
+  actuar: (ruta: string) => void
   visible?: any
 }) {
   let entrada: Gtk.Entry
   const ejecutar = () => {
     const ruta = entrada?.get_text().trim()
     if (!ruta) return
-    execAsync([`${GLib.get_user_config_dir()}/hypr/scripts/${script}`, ruta]).catch(() => {})
+    actuar(ruta)
     entrada.set_text("")
   }
   const propiedadesVisibilidad = visible === undefined ? {} : { visible }
@@ -225,7 +222,7 @@ function Herramientas() {
         descripcion={textos.lanzamientoAislado.descripcion}
         placeholder={textos.lanzamientoAislado.placeholder}
         etiquetaBoton={textos.lanzamientoAislado.boton}
-        script="run-untrusted.sh"
+        actuar={abrirArchivoAislado}
         visible={securityEnabled("sandboxLaunch")}
       />
       <AccionArchivo
@@ -233,7 +230,7 @@ function Herramientas() {
         descripcion={textos.analisisManual.descripcion}
         placeholder={textos.analisisManual.placeholder}
         etiquetaBoton={textos.analisisManual.boton}
-        script="scan-file.sh"
+        actuar={escanearArchivo}
       />
     </TarjetaAjustes>
   )

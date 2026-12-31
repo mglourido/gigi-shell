@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   esAppProhibida, nombreCasaConScope, nombreDeScope, nombresDeScopes, scopesACongelar,
-} from "../../../../../ags/modulos/ajustes/energia/scopesApps.ts"
+} from "../../../../../ags/servicios/energia/suspensionFalsa/scopesApps.ts"
 
 // Forma de `systemctl --user list-units --type=scope --no-legend --plain`.
 const SALIDA = `app-discord-17743.scope                      loaded active running Discord

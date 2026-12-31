@@ -28,8 +28,7 @@
 // nada editable dentro que pueda tener el foco cuando la lista cambia.
 import { Gtk } from "ags/gtk4"
 import { With, createState, onCleanup, type Accessor } from "ags"
-import GLib from "gi://GLib"
-import { execAsync } from "ags/process"
+import { validarRutaLimpieza, validarRutaProtegida } from "../../../servicios/disco/limpieza"
 import { BotonAjustes, EntradaTextoAjustes, ListaAjustes, TextoInformativo } from "../componentes"
 import {
   anadirRutaPersonalizada, quitarRutaPersonalizada, rutasPersonalizadas,
@@ -37,8 +36,6 @@ import {
 } from "../../../servicios/disco/preferencias"
 import textos from "../../../textos/ajustes/almacenamiento.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
-
-const BINARIO = `${GLib.get_home_dir()}/.local/bin/gigishell-almacenamiento`
 
 type TextosLista = {
   titulo: string
@@ -53,8 +50,7 @@ type TextosLista = {
 
 type Editor = {
   t: TextosLista
-  /** Modo de `gigishell-almacenamiento limpiar` que valida y canonicaliza. */
-  validador: "--validar-ruta" | "--validar-protegida"
+  validar: (ruta: string) => Promise<string>
   rutas: Accessor<string[]>
   anadir: (ruta: string) => boolean
   quitar: (ruta: string) => void
@@ -67,7 +63,7 @@ export default function RutasPersonalizadas() {
   return (
     <EditorDeRutas
       t={textos.auto.rutas}
-      validador="--validar-ruta"
+      validar={validarRutaLimpieza}
       rutas={rutasPersonalizadas}
       anadir={anadirRutaPersonalizada}
       quitar={quitarRutaPersonalizada}
@@ -81,7 +77,7 @@ export function RutasProtegidas() {
   return (
     <EditorDeRutas
       t={textos.auto.protegidas}
-      validador="--validar-protegida"
+      validar={validarRutaProtegida}
       rutas={rutasProtegidas}
       anadir={anadirRutaProtegida}
       quitar={quitarRutaProtegida}
@@ -90,7 +86,7 @@ export function RutasProtegidas() {
   )
 }
 
-function EditorDeRutas({ t, validador, rutas, anadir: guardar, quitar, claseAviso }: Editor) {
+function EditorDeRutas({ t, validar, rutas, anadir: guardar, quitar, claseAviso }: Editor) {
   const [error, setError] = createState("")
   let campo: Gtk.Entry | null = null
 
@@ -102,7 +98,7 @@ function EditorDeRutas({ t, validador, rutas, anadir: guardar, quitar, claseAvis
   const anadir = () => {
     const escrito = campo?.get_text().trim() ?? ""
     if (!escrito) return
-    execAsync([BINARIO, "limpiar", validador, escrito])
+    validar(escrito)
       .then(canonica => {
         if (!vivo) return
         // Se guarda la ruta CANÓNICA, no lo tecleado: así la lista no puede tener dos entradas que

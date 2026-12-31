@@ -27,7 +27,7 @@ function instaladas(): any[] | null {
       env: { ...process.env, XDG_CACHE_HOME: cache },
     })
     if (r.error) return null
-    assert.equal(r.status, 0, `gjs ya no lee el catálogo de apps (data/appsInfo.ts): ${r.stderr.slice(-500)}`)
+    assert.equal(r.status, 0, `gjs ya no lee el catálogo de apps (servicios/aplicaciones/catalogoInstaladas.ts): ${r.stderr.slice(-500)}`)
     return JSON.parse(r.stdout.trim().split("\n").at(-1)!)
   } finally {
     rmSync(cache, { recursive: true, force: true })
@@ -47,7 +47,7 @@ const comoAppInfo = (a: any) => ({
 simular({
   "gi://GLib": { default: GLib },
   "../../data/launch": { launchApp: (orden: string) => { lanzadas.push(orden) } },
-  "../../data/appsInfo": { getAppInfos: () => (reales ?? []).map(comoAppInfo) },
+  "../../../../servicios/aplicaciones/catalogoInstaladas": { getAppInfos: () => (reales ?? []).map(comoAppInfo) },
 })
 
 const { appsHandler } = await import("../../ags/modulos/orion/search/handlers/apps.ts")

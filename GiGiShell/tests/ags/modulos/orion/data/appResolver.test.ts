@@ -10,7 +10,7 @@ const app = (name: string, commandline: string | null) =>
 /** Los `.desktop` instalados, por id: su `Exec` tal cual. */
 const escritorio = new Map<string, string>()
 simular({
-  "gi://GLib": { default: GLib }, "./appsInfo": { getAppInfos: () => catalogo },
+  "gi://GLib": { default: GLib }, "../../../servicios/aplicaciones/catalogoInstaladas": { getAppInfos: () => catalogo },
   "gi://GioUnix": {
     default: { DesktopAppInfo: { new: (id: string) => {
       const exec = escritorio.get(id)

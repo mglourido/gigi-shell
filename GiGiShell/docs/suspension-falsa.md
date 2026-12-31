@@ -201,7 +201,7 @@ La lista es un **allowlist explícito que nace vacío**, y no es prudencia decor
 - **Nada por clase o heurística.** El usuario elige por nombre; equivocarse se paga en datos perdidos.
 
 El scope lleva el PID en el nombre, así que la lista guarda el **nombre de app** y el scope se resuelve
-al momento (`ags/modulos/ajustes/energia/scopesApps.ts`, una sola resolución que comparten UI y efector).
+al momento (`ags/servicios/energia/suspensionFalsa/scopesApps.ts`, una sola resolución que comparten UI y efector).
 
 **Deshielo incondicional al arrancar el shell.** Un AGS que muere con apps congeladas las deja así
 para siempre: el freezer es del cgroup, no del proceso que lo pidió, y la app «no responde» sin error

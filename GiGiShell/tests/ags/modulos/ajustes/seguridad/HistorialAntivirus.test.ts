@@ -43,7 +43,7 @@ if (!sinAgs) {
       virustotalActivo: activo, comprobandoClave: comprobando, errorClave, sincronizarVirustotal: espia("sincronizar"),
       guardarClave: async (c: string) => { espia("guardarClave")(c); return claveValida }, quitarClave: espia("quitarClave"),
     },
-    [`${RUTA}/preferencias`]: { ...prefs },
+    "ags/servicios/seguridad/preferencias": { ...prefs },
     "ags/utilidades/iconoFichero": { iconoFichero: () => null },
   })
   const cargar = (n: string) => cargarTsx(`${RUTA}/${n}.tsx`, { dobles: comunes })

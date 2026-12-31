@@ -31,24 +31,31 @@ const Gio = {
 }
 
 let m: any
+let guionCuenta = ""
 if (!sinAgs) {
   const { GLib } = await import("../../../_tsx.ts")
   GLib.get_user_name = () => "ana"
   GLib.get_host_name = () => "equipo"
   m = await cargarTsx("ags/modulos/ajustes/cuenta/SeccionCuenta.tsx", {
-    exportar: ["GUION_CUENTA"],
     dobles: {
       "gi://Gio": { default: Gio },
       "ags/estado/shell": { withPrivilegedPrompt: (f: () => unknown) => f() },
       "ags/modulos/ajustes/cuenta/avatar": {},
       "ags/modulos/ajustes/cuenta/elegirFotoPerfil": {},
-      "ags/modulos/ajustes/cuenta/autologin": {
+      "ags/servicios/sistema/autologin": {
         RUTA_CONFIG_SDDM: "/etc/sddm.conf.d/inventado.conf", leerAutologin: () => autologin,
       },
       "ags/modulos/ajustes/componentes": Object.fromEntries(["AjusteInterruptor", "BotonAjustes",
         "EntradaTextoAjustes", "FilaAjuste", "TarjetaAjustes", "TextoInformativo"].map((n) => [n, componenteVacio(n)])),
     },
   })
+  const { actualizarCuenta } = await import("../../../../../ags/servicios/sistema/cuentaLinux.ts")
+  const peticion = actualizarCuenta({ usuario: "ana", nombre: "", login: "ana", contrasena: "", contrasenaRoot: "", actualizarAutologin: false })
+  guionCuenta = procesos.ultimo().argv[3]
+  procesos.ultimo().terminar()
+  await peticion
+  procesos.vaciar()
+
 }
 
 // ── El guion que se ejecuta como root ────────────────────────────────────────
@@ -64,7 +71,7 @@ function guion(argumentos: string[], stdin = "") {
   const registro = join(consola!.casa, "ordenes.log")
   execFileSync("rm", ["-f", registro, join(consola!.casa, "claves")])
   consola!.falso("chpasswd", `IFS= read -r l; printf '%s\\n' "$l" >> '${consola!.casa}/claves'`)
-  const salida = execFileSync(buscar("bash"), ["--norc", "-c", m.GUION_CUENTA, "bash", ...argumentos],
+  const salida = execFileSync(buscar("bash"), ["--norc", "-c", guionCuenta, "bash", ...argumentos],
     { env: { PATH: join(consola!.casa, "bin") }, input: stdin, encoding: "utf8" })
   const leer = (r: string) => { try { return readFileSync(r, "utf8").trim().split("\n") } catch { return [] } }
   return { salida: salida.trim(), ordenes: leer(registro), claves: leer(join(consola!.casa, "claves")) }
@@ -153,7 +160,7 @@ test("una sola escalada con pkexec: argumentos aparte y contraseña por stdin", 
   await s.aplicar()
   assert.equal(procesos.hijos.length, 1)
   const [pkexec, bash, c, guionPasado, cero, ...args] = procesos.ultimo().argv
-  assert.deepEqual([pkexec, bash, c, guionPasado, cero], ["pkexec", "bash", "-c", m.GUION_CUENTA, "bash"])
+  assert.deepEqual([pkexec, bash, c, guionPasado, cero], ["pkexec", "bash", "-c", guionCuenta, "bash"])
   assert.deepEqual(args, ["ana", "Eva Inventada", "eva", "1", "0", "/etc/sddm.conf.d/inventado.conf"])
   assert.equal(entrada, "1234\n")
   procesos.ultimo().terminar()

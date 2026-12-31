@@ -3,7 +3,9 @@
 source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
 utilidades mkdir ln mv rm readlink cat
-copiar kitty-profile.sh '/sys/class/power_supply/*/type' "$T/energia/*/type"
+# shellcheck disable=SC2016
+copiar kitty-profile.sh '/sys/class/power_supply' "$T/energia" \
+    '$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../hypr/scripts/lib' "$LIB"
 K=$CASA/.config/kitty
 mkdir -p "$K/profiles"; touch "$K/kitty.conf" "$K/profiles/laptop.conf" "$K/profiles/desktop.conf"
 falso kitty 'exit 0'

@@ -1,4 +1,4 @@
-// modulos/ajustes/cuenta/autologin.ts
+// servicios/sistema/autologin.ts
 //
 // Entrar solo a Hyprland sin pasar por el saludador. El dato NO es de GiGiShell: vive
 // en la configuración de SDDM, en `[Autologin] User=` de
@@ -29,9 +29,9 @@
 
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
-import { withPrivilegedPrompt } from "../../../estado/shell"
-import textos from "../../../textos/ajustes/cuenta.json" with { type: "json" }
-import { formatearTexto } from "../../../textos/formatear"
+import { withPrivilegedPrompt } from "../../estado/shell"
+import textos from "../../textos/ajustes/cuenta.json" with { type: "json" }
+import { formatearTexto } from "../../textos/formatear"
 
 const DIRECTORIO_SDDM = "/etc/sddm.conf.d"
 /** El drop-in de GiGiShell. Lo exporta para que SeccionCuenta pueda arrastrar el

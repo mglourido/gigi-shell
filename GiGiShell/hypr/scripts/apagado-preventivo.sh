@@ -42,7 +42,9 @@
 # Una sola instancia (flock): battery-monitor ya latchea el disparo, pero un
 # relanzado del monitor durante la cuenta atrás lo dispararía otra vez.
 
-BATTERY=/sys/class/power_supply/BAT0
+SUMINISTROS=/sys/class/power_supply
+# shellcheck source=lib/bateria.sh
+source "$HOME/.config/hypr/scripts/lib/bateria.sh"
 CUENTA_SECS=60
 CIERRE_SECS=20
 
@@ -62,8 +64,7 @@ if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
 fi
 
 cargando() {
-    local status
-    read -r status < "$BATTERY/status" 2>/dev/null || return 1
+    read_battery || return 1   # ilegible no es «cargando»
     [[ "$status" != "Discharging" ]]
 }
 
@@ -108,7 +109,8 @@ esperar_desbloqueo() {
         sleep 10
         cargando && exit 0
     done
-    read -r pct < "$BATTERY/capacity" 2>/dev/null
+    read_battery; get_capacity
+    (( capacity < 0 )) || pct=$capacity
 }
 
 if [[ "$accion" == hibernar ]]; then esperar_desbloqueo sleep; else esperar_desbloqueo shutdown; fi

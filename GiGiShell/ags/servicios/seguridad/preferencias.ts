@@ -1,4 +1,4 @@
-// modulos/ajustes/seguridad/preferencias.ts
+// servicios/seguridad/preferencias.ts
 //
 // Preferencias de la sección "Protección" del panel de ajustes general
 // (modulos/ajustes/SettingsPanel.tsx). Cada clave activa/desactiva un tipo de evento que
@@ -12,7 +12,8 @@
 
 import GLib from "gi://GLib"
 import { createState } from "ags"
-import textos from "../../../textos/ajustes/seguridad.json" with { type: "json" }
+import { leerObjetoOApartar } from "../../utilidades/apartarRoto"
+import textos from "../../textos/ajustes/seguridad.json" with { type: "json" }
 
 const SEC_PATH = `${GLib.get_user_config_dir()}/gigishell/security.json`
 
@@ -174,9 +175,8 @@ export const avAhorroForzados = avAhorroForzadosState
 // ── Carga inicial ─────────────────────────────────────────────────────────────
 function load() {
   try {
-    const [ok, content] = GLib.file_get_contents(SEC_PATH)
-    if (!ok) return
-    const saved = JSON.parse(new TextDecoder().decode(content))
+    const saved = leerObjetoOApartar(SEC_PATH)
+    if (!saved) return
     for (const k of KEYS) {
       if (typeof saved[k] === "boolean") states[k][1](saved[k])
     }
@@ -191,7 +191,7 @@ function load() {
     if (typeof saved.avAhorroForzados === "boolean") _setAvAhorroForzados(saved.avAhorroForzados)
     if (typeof saved.clamavAutoUpdate === "boolean") _setClamavAutoUpdatePref(saved.clamavAutoUpdate)
     if (typeof saved.dlRetryEnabled === "boolean") _setDlRetryEnabled(saved.dlRetryEnabled)
-    if (Number.isInteger(saved.dlMaxRetries) && saved.dlMaxRetries >= 0) _setDlMaxRetries(saved.dlMaxRetries)
+    if (typeof saved.dlMaxRetries === "number" && Number.isInteger(saved.dlMaxRetries) && saved.dlMaxRetries >= 0) _setDlMaxRetries(saved.dlMaxRetries)
     if (typeof saved.dlNotifyUnscanned === "boolean") _setDlNotifyUnscanned(saved.dlNotifyUnscanned)
     if (typeof saved.dlLinkDownloads === "boolean") _setDlLinkDownloads(saved.dlLinkDownloads)
   } catch (_) { /* ausente o corrupto → nos quedamos con los defaults (todo ON) */ }
@@ -214,7 +214,8 @@ function save() {
     config.dlMaxRetries = dlMaxRetriesState.get()
     config.dlNotifyUnscanned = dlNotifyUnscannedState.get()
     config.dlLinkDownloads = dlLinkDownloadsState.get()
-    GLib.file_set_contents(SEC_PATH, JSON.stringify(config, null, 2))
+    const anterior = leerObjetoOApartar(SEC_PATH)
+    if (anterior) GLib.file_set_contents(SEC_PATH, JSON.stringify({ ...anterior, ...config }, null, 2))
   } catch (_) { /* un fallo de escritura no debe romper la UI */ }
 }
 

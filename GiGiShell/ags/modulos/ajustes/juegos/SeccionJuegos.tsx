@@ -6,6 +6,7 @@ import {
   TextoInformativo,
 } from "../componentes"
 import { allowTearing, applyAllowTearing } from "../../../servicios/pantalla/service"
+import { leerClaseVentanaEnfocada } from "../../../servicios/ventanas/ventanaActual"
 import {
   addPausaLuzNocturnaApp,
   escanerJuegos,
@@ -79,6 +80,7 @@ export default function SeccionJuegos() {
         </box>
         <box cssClasses={["dev-row"]} visible={pausaLuzNocturnaJuegos((activo: boolean) => activo)}>
           <ListaClasesVentana
+            leerClaseActual={leerClaseVentanaEnfocada}
             clases={pausaLuzNocturnaApps}
             alAnadir={addPausaLuzNocturnaApp}
             alQuitar={removePausaLuzNocturnaApp}

@@ -6,7 +6,7 @@ import type Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import GioUnix from "gi://GioUnix"
 import type { FavoriteApp } from "./favorites"
-import { getAppInfos } from "./appsInfo"
+import { getAppInfos } from "../../../servicios/aplicaciones/catalogoInstaladas"
 import { limpiarExec } from "./ejecutables.modelo.ts"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

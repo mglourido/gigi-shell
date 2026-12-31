@@ -39,7 +39,7 @@ end)
 -- Los defaults de Lua son una copia a mano de los de AGS: si divergen, una clave
 -- ausente se ve de una forma en Ajustes y se aplica de otra.
 T.caso("los valores de fábrica son los de DEFAULT_DEVICE_SETTINGS", function()
-  local f = assert(io.open(T.RAIZ .. "/ags/servicios/dispositivos/service.ts"))
+  local f = assert(io.open(T.RAIZ .. "/ags/servicios/dispositivos/configuracion.ts"))
   local bloque = f:read("*a"):match("DEFAULT_DEVICE_SETTINGS: DeviceSettings = (%b{})")
   f:close()
   assert(bloque, "no encuentro DEFAULT_DEVICE_SETTINGS: actualiza el test")

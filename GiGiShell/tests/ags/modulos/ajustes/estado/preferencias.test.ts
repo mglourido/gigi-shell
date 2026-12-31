@@ -405,3 +405,11 @@ test("límites de cada número: se acota y lo que no es un número se ignora", a
     }
   }
 })
+
+test("una versión anterior conserva campos nuevos a la vez que actualiza una lista conocida", async () => {
+  const m = await cargar({ silencioAuto: { juego: { modo: "apps", apps: ["anterior"], porMonitor: true },
+    llamada: { modo: "nada" } } })
+  m.removeAppSilencio("juego", "anterior")
+  assert.deepEqual(disco().silencioAuto.juego, { modo: "apps", apps: [], porMonitor: true })
+  assert.deepEqual(disco().silencioAuto.llamada, { modo: "nada" })
+})

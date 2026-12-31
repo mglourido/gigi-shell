@@ -33,7 +33,7 @@ def ofrecidas():
     tsx = leer("ags/modulos/ajustes/dispositivos/SeccionDispositivos.tsx")
     fila = re.search(r'setting="kbLayout".*', tsx).group(0)
     distribuciones = re.findall(r'value: "([a-z]+)"', fila)
-    ts = leer("ags/servicios/dispositivos/service.ts")
+    ts = leer("ags/servicios/dispositivos/configuracion.ts")
     tabla = ts[ts.index("VARIANTES_POR_DISTRIBUCION"):ts.index("export function varianteValida")]
     variantes = {d: re.findall(r'"([\w-]+)"', v) for d, v in re.findall(r"^\s*(\w+): \[(.*?)\]", tabla, re.M)}
     return [(d, v) for d in distribuciones for v in ["", *variantes.get(d, [])]]
@@ -50,7 +50,7 @@ class Teclado(unittest.TestCase):
         self.assertGreater(len(combinaciones), 12, "no se lee lo que ofrece Ajustes")
         fallan = [f"{d} {v}" for d, v in combinaciones if not self.compila(d, v)]
         self.assertEqual(fallan, [], "xkeyboard-config ya no las tiene: Hyprland las rechaza y deja un aviso "
-                         "en pantalla. " + rompe("ags/servicios/dispositivos/service.ts"))
+                         "en pantalla. " + rompe("ags/servicios/dispositivos/configuracion.ts"))
 
     def test_la_tuya_compila(self):
         exigir("xkbcli")

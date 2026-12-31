@@ -1,30 +1,4 @@
-// modulos/ajustes/energia/scopesApps.ts
-//
-// Lo PURO del allowlist de «apps que se congelan» de la suspensión falsa: leer la salida de
-// `systemctl --user list-units --type=scope` y decidir qué nombres no se pueden meter en la
-// lista. Sin un solo import, para que `node --test` pueda cubrirlo (ver
-// `scopesApps.test.ts`); quien lanza el subproceso es `AppsCongeladas.tsx`.
-//
-// ── Por qué los candidatos salen de systemd y no de las ventanas de Hyprland ───────────
-// Lo que se congela es un CGROUP (`systemctl --user freeze <unidad>`), no una ventana ni un
-// pid: es la única primitiva que para el árbol entero de forma atómica y lo descongela
-// limpio. Una app lanzada desde una terminal no tiene scope propio y no se puede congelar
-// por este camino aunque su ventana esté ahí delante — ofrecer su clase de ventana habría
-// dejado en la lista una entrada que nunca hace nada, sin un solo error.
-//
-// ── EL PID VA EN EL NOMBRE DE LA UNIDAD, Y POR ESO NO SE GUARDA LA UNIDAD ──────────────
-// Los scopes se llaman `app-discord-17743.scope` / `app-org.chromium.Chromium-4948.scope`:
-// el número es el pid del proceso que lo abrió y cambia en cada arranque de la app.
-// Guardar la unidad entera sería guardar una lista que caduca al cerrar la app. Se guarda
-// el NOMBRE (`discord`, `org.chromium.Chromium`) y el scope se resuelve en el momento de
-// congelar. De ahí que enumerar sea solo SUGERIR: lo guardado no depende de que la app esté
-// abierta ahora.
-//
-// ── El desescapado no es cosmético ────────────────────────────────────────────────────
-// systemd escapa lo que no cabe en un nombre de unidad, y lo primero de la lista es el
-// propio guion (`\x2d`) — justo el separador con el que aquí se recorta el pid. Sin
-// desescapar, una app con guion en el nombre se guardaría con la secuencia cruda y no
-// casaría nunca con su scope al ir a congelarla.
+// Modelo de los scopes de aplicaciones de systemd. La selección y la descongelación lo comparten.
 
 /** `app-<nombre>-<pid>.scope`. El nombre es PEREZOSO para que gane el `-<pid>` final: con
  *  `(.+)` codicioso, `app-org.chromium.Chromium-4948.scope` se partía bien de casualidad,
@@ -96,7 +70,7 @@ export function esAppProhibida(nombre: string): boolean {
 }
 
 // ── El otro consumidor: el EFECTOR que congela de verdad ──────────────────────────────
-// `servicios/energia/suspensionFalsa/congelarApps.ts` tiene que resolver nombre → scope
+// `congelarApps.ts` tiene que resolver nombre → scope
 // EXACTAMENTE igual que la UI, porque la UI guarda el nombre y el efector busca el scope. Si
 // las dos resoluciones divergen, la app que el usuario metió en la lista simplemente no se
 // congela y no hay error en ninguna parte: el fallo es mudo por construcción. De ahí que la

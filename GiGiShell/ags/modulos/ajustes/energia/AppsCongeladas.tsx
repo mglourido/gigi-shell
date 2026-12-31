@@ -31,9 +31,9 @@
 
 import { For, createState } from "ags"
 import { Gtk } from "ags/gtk4"
-import { execAsync } from "ags/process"
 import { BotonAjustes, EntradaTextoAjustes, ListaAjustes, TarjetaAjustes, TextoInformativo, TituloSubseccion } from "../componentes"
-import { esAppProhibida, nombresDeScopes } from "./scopesApps"
+import { esAppProhibida } from "../../../servicios/energia/suspensionFalsa/scopesApps"
+import { leerAppsConScope } from "../../../servicios/energia/suspensionFalsa/scopesSystemd"
 import { sfAppsCongeladas, setSfAppsCongeladas } from "../../../servicios/energia/powerState.ts"
 import textos from "../../../textos/ajustes/energia.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
@@ -64,14 +64,7 @@ export default function AppsCongeladas() {
   let entrada: Gtk.Entry
 
   const refrescar = () => {
-    execAsync([
-      "systemctl", "--user", "list-units", "--type=scope",
-      "--no-legend", "--plain", "--no-pager",
-    ])
-      .then((salida) => fijarCandidatos(nombresDeScopes(salida)))
-      // Sin systemctl (o con la sesión sin scopes) la lista se queda vacía y el campo de
-      // texto libre sigue funcionando: sugerir es un extra, no el camino.
-      .catch(() => fijarCandidatos([]))
+    void leerAppsConScope().then(fijarCandidatos)
   }
   refrescar()
 

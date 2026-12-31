@@ -52,14 +52,14 @@ if (!sinAgs) {
     dobles: { ...comunes, "ags/modulos/orion/data/historial": { registrarAtajo: apunta("atajo") } },
   }))
   ;({ KeybindsSection } = await cargarTsx("ags/modulos/orion/components/sections/KeybindsSection.tsx", {
-    dobles: { ...comunes, "ags/modulos/orion/data/keybinds": { keybinds } },
+    dobles: { ...comunes, "ags/servicios/escritorios/keybinds": { keybinds } },
   }))
   ;({ AppsSection } = await cargarTsx("ags/modulos/orion/components/sections/AppsSection.tsx", {
     dobles: {
       ...comunes,
       "ags/modulos/orion/data/launch": { launchApp: apunta("lanzar") },
-      "ags/modulos/orion/data/appsInfo": { getAppInfos: () => instaladas },
-      "ags/modulos/orion/data/catalogo": { registrarInvalidadorCatalogo: (f: () => void) => {
+      "ags/servicios/aplicaciones/catalogoInstaladas": { getAppInfos: () => instaladas },
+      "ags/servicios/aplicaciones/invalidacionCatalogo": { registrarInvalidadorCatalogo: (f: () => void) => {
         invalidar = f; return () => { invalidar = null } } },
     },
   }))

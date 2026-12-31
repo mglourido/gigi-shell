@@ -9,7 +9,8 @@ import { GLib, RAIZ, createState, ejecutados, execAsync, ficheros, simular } fro
 const RUTA = "/falso/config/gigishell/devices.json"
 ficheros.set(RUTA, JSON.stringify({
   kbLayout: " us ", kbVariant: "nodeadkeys", repeatRate: 999, repeatDelay: "x", sensitivity: -7,
-  temaCursor: "../malo", warpCambioMonitor: 1, accelProfile: "rara",
+  temaCursor: "../malo", warpCambioMonitor: 1, accelProfile: "rara", tapToClick: "false",
+  tapToClick: "false",
 }))
 simular({
   "gi://GLib": { default: { ...GLib, get_user_data_dir: () => "/falso/datos", get_system_data_dirs: () => [], getenv: () => null } },
@@ -24,6 +25,8 @@ test("un devices.json editado a mano se acota antes de usarlo", () => {
     [d.kbLayout, d.kbVariant, d.repeatRate, d.repeatDelay, d.sensitivity, d.temaCursor, d.warpCambioMonitor, d.accelProfile],
     ["us", "", 100, 600, -1, "", 0, "adaptive"],
   )
+  assert.equal(d.tapToClick, true, "un literal de otro tipo no llega a Hyprland")
+  assert.equal(d.tapToClick, true, "un literal JSON de otro tipo no llega a Hyprland")
 })
 
 test("cambiar la distribución descarta una variante que no existe y la manda junto a ella", () => {
@@ -51,12 +54,11 @@ test("contrato con dispositivos.lua: mismas opciones y mismos valores", { skip: 
   const cambios = {
     kbLayout: "latam", kbVariant: "colemak", repeatRate: 40, repeatDelay: 300, numlock: false, followMouse: 2,
     sensitivity: 0.5, accelProfile: "flat", forceNoAccel: true, leftHanded: true, mouseNaturalScroll: true,
-    mouseScrollFactor: 2, touchpadNaturalScroll: false, touchpadScrollFactor: 1.5, tapToClick: false,
+    mouseScrollFactor: 2, touchpadNaturalScroll: false, touchpadScrollFactor: 1.5, tapToClick: false, warpCambioMonitor: 2,
     tapButtonMap: "lmr", disableWhileTyping: false, clickfinger: true, middleEmulation: true, dragLock: true,
   } as const
   s.updateDeviceSettings(cambios)
   const enCaliente = ultimoEval()!
-  s.updateDeviceSettings({ warpCambioMonitor: 2 })
   const json = Object.entries(JSON.parse(ficheros.get(RUTA)!))
     .map(([k, v]) => `[${JSON.stringify(k)}]=${JSON.stringify(v)}`).join(",")
   writeFileSync(join(dir, "prueba.lua"), `
@@ -75,12 +77,8 @@ dofile(${JSON.stringify(join(RAIZ, "hypr/gigishell/dispositivos.lua"))})
 local arranque = plano(visto, "", {})
 ${enCaliente}
 local caliente = plano(visto, "", {})
-${ultimoEval()}
-for _, l in ipairs(plano(visto, "", caliente)) do caliente[l] = true end
-local hay = {}
-for _, l in ipairs(arranque) do hay[l] = true end
-for _, l in ipairs(caliente) do if not hay[l] then print("solo en caliente: " .. l) end end
-if #arranque ~= #caliente then print("arranque " .. #arranque .. " caliente " .. #caliente) end
+assert(table.concat(arranque, "\\n") == table.concat(caliente, "\\n"),
+  "\\narranque:\\n" .. table.concat(arranque, "\\n") .. "\\nen caliente:\\n" .. table.concat(caliente, "\\n"))
 `)
   assert.equal(execFileSync("lua", [join(dir, "prueba.lua")], { encoding: "utf8" }), "")
 })
@@ -95,4 +93,15 @@ test("una variante solo vale para su distribución; sin lista conocida no se des
   assert.equal(s.varianteValida("es", ""), true)
   assert.equal(s.varianteValida("es", "colemak"), false)
   assert.equal(s.varianteValida("distribucion-rara", "x"), true)
+})
+
+test("un lote de cambios afecta al cursor y a la entrada y conserva claves futuras", () => {
+  const existente = JSON.parse(ficheros.get(RUTA)!)
+  ficheros.set(RUTA, JSON.stringify({ ...existente, opcionPosterior: { activa: true } }))
+  const llamadas = ejecutados.length
+  s.updateDeviceSettings({ warpCambioMonitor: 2, sensitivity: 0.2 })
+  assert.equal(ejecutados.length, llamadas + 1)
+  assert.equal(ultimoEval(), "hl.config({ input = { sensitivity = 0.2 }, cursor = { warp_on_monitor_change = 2 } })")
+  s.resetDeviceSettings()
+  assert.deepEqual(JSON.parse(ficheros.get(RUTA)!), { ...s.DEFAULT_DEVICE_SETTINGS, opcionPosterior: { activa: true } })
 })

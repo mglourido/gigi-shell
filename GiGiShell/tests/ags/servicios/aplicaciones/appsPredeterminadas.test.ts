@@ -2,7 +2,7 @@
 // asociaciones van por Gio. Todo con un sistema de ficheros y un catálogo de apps falsos.
 import { beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
-import { ejecutados, execAsync, ficheros, GLib, simular, sistema, vencer } from "../energia/_falsos.ts"
+import { ejecutados, execAsync, ficheros, GLib, simular, sistema, turno, vencer } from "../energia/_falsos.ts"
 
 interface Datos { visible?: boolean; tipos?: string[]; cat?: string; cmd?: string; claves?: Record<string, string> }
 const hechos: string[] = []
@@ -27,6 +27,7 @@ function app(id: string, nombre: string, d: Datos = {}) {
 let instaladas: ReturnType<typeof app>[] = []
 let porDefecto: ReturnType<typeof app> | null = null
 const json: Record<string, unknown>[] = []
+let fallaArranqueKde = false
 
 simular({
   "gi://GLib": {
@@ -48,7 +49,12 @@ simular({
       },
     },
   },
-  "ags/process": { execAsync },
+  "ags/process": {
+    execAsync: (argv: string[]) => {
+      if (fallaArranqueKde && argv[0] === "kwriteconfig6") throw new Error("binario ausente")
+      return execAsync(argv)
+    },
+  },
   "../almacenamiento/json": {
     rutaConfig: (n: string) => `/falso/config/gigishell/${n}`,
     cargarJson: () => ({}),
@@ -118,6 +124,33 @@ test("terminal: kitty de reserva, argumentos de su .desktop y persistencia al el
   assert.deepEqual(p.lanzadorTerminal(), { argv: ["alfa"], argExec: "--", argHold: "--hold" })
   assert.deepEqual(json.at(-1), { version: 1, terminal: { id: "alfa.desktop", comando: "alfa" } })
   assert.equal(ficheros.get("/falso/config/xdg-terminals.list"), "alfa.desktop\nkitty.desktop\n")
+  assert.deepEqual(ejecutados, [], "la selección funciona sin herramientas KDE")
+})
+
+test("KDE recibe las dos claves y su fallo al arrancar no impide elegir el terminal", async () => {
+  instaladas = [app("terminal.desktop", "Terminal", { cat: "TerminalEmulator;", cmd: "terminal --perfil" })]
+  sistema.programas.add("kwriteconfig6")
+  assert.equal(p.fijarTerminal("terminal.desktop"), true)
+  await turno()
+  const base = ["kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key"]
+  assert.deepEqual(ejecutados, [
+    [...base, "TerminalApplication", "terminal --perfil"],
+    [...base, "TerminalService", "terminal.desktop"],
+  ])
+  const logs: unknown[][] = []
+  const registrar = console.error
+  console.error = (...args) => { logs.push(args) }
+  fallaArranqueKde = true
+  try {
+    assert.equal(p.fijarTerminal("terminal.desktop"), true)
+    assert.deepEqual(json.at(-1), {
+      version: 1, terminal: { id: "terminal.desktop", comando: "terminal --perfil" },
+    })
+    assert.match(String(logs[0]?.[0]), /kwriteconfig6 falló/)
+  } finally {
+    fallaArranqueKde = false
+    console.error = registrar
+  }
 })
 
 test("lo actual de una categoría es lo que diga Gio, y un tipo suelto es su propia categoría", () => {

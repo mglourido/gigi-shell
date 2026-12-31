@@ -44,7 +44,7 @@ import {
 import {
   catalogoAppsInstaladas, filtrarAppsInstaladas, iconoDesdeCadena,
   type AppInstalada,
-} from "./catalogoApps"
+} from "../catalogoApps"
 import textos from "../../../textos/ajustes/inicio.json" with { type: "json" }
 
 // Alto de una fila de app (nombre + comando en dos líneas): las listas reservan 5.

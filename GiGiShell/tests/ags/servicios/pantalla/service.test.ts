@@ -407,3 +407,45 @@ test("un arrastre escribe display.json una sola vez, al asentarse; «ya» no esp
   vencer()
   assert.equal(guardado(), "intacto", "la espera pendiente quedó cancelada")
 })
+
+test("una respuesta incompatible conserva los monitores; los campos opcionales pueden faltar", async () => {
+  const s = await arrancar({ disco: {} })
+  const monitor = { name: "DP-8", width: 1920, height: 1080, refreshRate: 120, availableModes: [null, "1920x1080@120Hz"] }
+  const sondear = async (salida: unknown) => {
+    sistema.responder = () => JSON.stringify(salida)
+    s.refreshMonitors()
+    await turno()
+  }
+  await sondear([monitor])
+  const anterior = s.monitors.get()
+  assert.equal(anterior[0].scale, 1)
+  assert.deepEqual(anterior[0].availableModes, ["1920x1080@120Hz"])
+  await sondear({ monitores: [monitor] })
+  await sondear([{ name: "DP-8", refreshRate: "120Hz" }])
+  assert.equal(s.monitors.get(), anterior)
+  await sondear([])
+  assert.deepEqual(s.monitors.get(), [])
+})
+
+test("guardar display.json migra el apunte antiguo y conserva extensiones desconocidas", async () => {
+  const s = await arrancar({ disco: {
+    brightnessWindow: { key: "20:00-21:00|25", before: 0.6 },
+    extension: true,
+    global: { vrrMode: "antiguo", allowTearing: "no", opcionPosterior: 4 },
+    monitors: { Panel: { mode: 10, scale: 1.5, futura: "xyz" } },
+  } })
+  const config = s.loadDisplayConfig()
+  assert.deepEqual(config.franjasPendientes, {
+    "20:00-21:00": { brightness: { antes: 0.6, aplicado: 0.25 } },
+  })
+  assert.deepEqual(config.monitors.Panel, { scale: 1.5 })
+  assert.equal(config.global.vrrMode, 0)
+  assert.equal(config.global.allowTearing, false)
+  s.saveMonitorPref("Panel", { scale: 1.25 })
+  const guardado = JSON.parse(ficheros.get(DISPLAY)!)
+  assert.equal(guardado.extension, true)
+  assert.equal(guardado.global.opcionPosterior, 4)
+  assert.equal(guardado.monitors.Panel.futura, "xyz")
+  assert.equal(guardado.monitors.Panel.scale, 1.25)
+  assert.equal("brightnessWindow" in guardado, false)
+})

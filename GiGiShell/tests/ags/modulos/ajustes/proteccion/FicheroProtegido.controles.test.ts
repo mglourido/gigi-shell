@@ -28,8 +28,8 @@ if (!sinAgs) {
       fijarPermiso: espia("permiso"), esInterprete: (e: string) => e.includes("python"),
       pedirHistorial: (_r: string, _n: number, poner: (h: unknown[]) => void) => { espia("historial")(); poner(historial) },
     },
-    "ags/modulos/orion/data/appsInfo": { getAppInfos: () => [] },
-    "ags/modulos/ajustes/inicio/catalogoApps": {
+    "ags/servicios/aplicaciones/catalogoInstaladas": { getAppInfos: () => [] },
+    "ags/modulos/ajustes/catalogoApps": {
       catalogoAppsInstaladas: () => [{ id: "a", nombre: "Visor Inventado", comando: "visor %F" }],
       filtrarAppsInstaladas: (c: any[], q: string) => c.filter((a) => a.nombre.toLowerCase().includes(q.trim().toLowerCase())),
     },

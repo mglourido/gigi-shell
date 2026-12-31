@@ -32,7 +32,7 @@ if (!sinAgs) {
       },
       "ags/modulos/orion/data/appResolver": { rutasDeConfig: () => ["/falso/no-esta", "/falso/casa/.config/editor"] },
       "ags/modulos/orion/data/historial": { olvidarApp: apunta("olvidar") },
-      "ags/modulos/orion/data/catalogo": { invalidarCatalogoApps: apunta("invalidar") },
+      "ags/servicios/aplicaciones/invalidacionCatalogo": { invalidarCatalogoApps: apunta("invalidar") },
       "ags/modulos/orion/data/uninstall": { desinstalarApp: async () => resultado },
       "ags/modulos/orion/data/ejecutables": {
         lanzarComoRoot: apunta("root"), comandoDe: (r: string) => `'${r}'`, execDeApp: (e: string) => e,

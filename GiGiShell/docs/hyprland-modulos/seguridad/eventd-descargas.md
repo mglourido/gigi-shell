@@ -65,8 +65,8 @@ defecto; un 1 guardado sin `dlMaxScanElegido` es el valor de fábrica antiguo, n
 **`/sys/class/power_supply/` no lista solo la batería del equipo.** Un ratón inalámbrico aparece ahí (`hidpp_battery_0`)
 y reporta `Discharging` siempre: un sobremesa se creería «a batería» y `dlPauseOnBattery` pausaría el escáner
 para siempre y sin pista en la UI. La batería del equipo es `scope=System` o **no trae `scope`**; fuera
-`scope=Device` y fuera `type != Battery`. `boot-healthcheck.sh` tiene un patrón parecido en `HAS_BATTERY`
-(inofensivo ahí porque el bucle que sigue busca `BAT*`).
+`scope=Device`, `present=0` y `type != Battery`. Con dos, el umbral de ahorro usa el porcentaje del conjunto
+(la misma regla que `hypr/scripts/lib/bateria.sh`).
 
 ## VirusTotal antes que ClamAV (`virustotal.rs`)
 

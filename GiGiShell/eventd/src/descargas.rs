@@ -309,6 +309,30 @@ pub fn es_bateria_del_sistema(scope: Option<&str>, tipo: Option<&str>) -> bool {
     scope != Some("Device") && tipo.is_none_or(|t| t.is_empty() || t == "Battery")
 }
 
+/// Lo leído de una batería: `(unidad, ahora, llena)` en energía o en carga, y `capacity`.
+pub struct Bateria {
+    pub cifras: Option<(&'static str, u64, u64)>,
+    pub capacidad: Option<u64>,
+}
+
+/// Porcentaje del conjunto, como `hypr/scripts/lib/bateria.sh`: con dos o más se suman sus cifras
+/// (si todas las dan en la misma unidad) o se promedia `capacity`; con una, su `capacity`.
+pub fn porcentaje_conjunto(baterias: &[Bateria]) -> Option<u64> {
+    if let [primera, _, ..] = baterias {
+        let cifras: Option<Vec<_>> = baterias
+            .iter()
+            .map(|b| b.cifras.filter(|c| primera.cifras.is_some_and(|p| p.0 == c.0)))
+            .collect();
+        let (ahora, llena) = cifras.iter().flatten().fold((0, 0), |(a, l), c| (a + c.1, l + c.2));
+        if llena > 0 {
+            return Some((ahora * 100 + llena / 2) / llena);
+        }
+    }
+    let pct: Vec<u64> = baterias.iter().filter_map(|b| b.capacidad).collect();
+    let n = pct.len() as u64;
+    (n > 0).then(|| (pct.iter().sum::<u64>() + n / 2) / n)
+}
+
 /// Avisos de malware del lote: misma deduplicación, recorte a 300 caracteres y tope de
 /// entradas de la agrupación.
 pub fn items_malware(detecciones: &[String]) -> (Vec<(String, usize)>, usize) {
@@ -334,6 +358,7 @@ fn baterias_del_sistema() -> Vec<PathBuf> {
         .filter(|p| {
             let leer = |f: &str| fs::read_to_string(p.join(f)).map(|s| s.trim().to_string()).ok();
             es_bateria_del_sistema(leer("scope").as_deref(), leer("type").as_deref())
+                && leer("present").is_none_or(|x| x != "0")
         })
         .collect();
     v.sort();
@@ -346,11 +371,17 @@ fn con_bateria() -> bool {
         .any(|p| fs::read_to_string(p.join("status")).is_ok_and(|s| s.trim() == "Discharging"))
 }
 
+fn leer_bateria(p: &Path) -> Bateria {
+    let numero = |f: String| fs::read_to_string(p.join(f)).ok()?.trim().parse::<u64>().ok();
+    let cifras = ["energy", "charge"]
+        .into_iter()
+        .find_map(|u| Some((u, numero(format!("{u}_now"))?, numero(format!("{u}_full"))?)));
+    Bateria { cifras, capacidad: numero("capacity".into()) }
+}
+
 fn porcentaje_bateria() -> u64 {
-    baterias_del_sistema()
-        .iter()
-        .find_map(|p| fs::read_to_string(p.join("capacity")).ok()?.trim().parse().ok())
-        .unwrap_or(100)
+    let baterias: Vec<Bateria> = baterias_del_sistema().iter().map(|p| leer_bateria(p)).collect();
+    porcentaje_conjunto(&baterias).unwrap_or(100)
 }
 
 /// Un campo de `/proc/meminfo` en bytes (`MemTotal:  16314464 kB`).
@@ -1447,6 +1478,18 @@ mod tests {
         assert!(es_bateria_del_sistema(Some("System"), Some("Battery")));
         assert!(!es_bateria_del_sistema(Some("Device"), Some("Battery")));
         assert!(!es_bateria_del_sistema(None, Some("Mains")));
+    }
+
+    #[test]
+    fn dos_baterias_suman() {
+        let b = |cifras, pct| Bateria { cifras, capacidad: Some(pct) };
+        let e = |ahora, llena, pct| b(Some(("energy", ahora, llena)), pct);
+        assert_eq!(porcentaje_conjunto(&[]), None);
+        assert_eq!(porcentaje_conjunto(&[e(10, 100, 12)]), Some(12), "con una manda capacity");
+        assert_eq!(porcentaje_conjunto(&[e(1, 20, 5), e(70, 80, 88)]), Some(71), "pesa lo que cabe");
+        let mezcla = [e(1, 20, 5), b(Some(("charge", 70, 80)), 88)];
+        assert_eq!(porcentaje_conjunto(&mezcla), Some(47), "unidades distintas: media");
+        assert_eq!(porcentaje_conjunto(&[e(1, 20, 5), b(None, 88)]), Some(47));
     }
 
     #[test]

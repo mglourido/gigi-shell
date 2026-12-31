@@ -57,7 +57,7 @@ class Proc(unittest.TestCase):
 class FichaDelEquipo(unittest.TestCase):
     """Ajustes > Sistema > Información: si un nombre cambia, la fila queda vacía sin error."""
 
-    FICHERO = "ags/modulos/ajustes/sistema/informacion.ts"
+    FICHERO = "ags/servicios/sistema/informacionLinux.ts"
 
     def test_cpuinfo(self):
         texto = leer_sistema("/proc/cpuinfo") or ""
@@ -96,10 +96,9 @@ class Bateria(unittest.TestCase):
                       if leer_sistema(d / "type") == "Battery" and leer_sistema(d / "scope") != "Device"]
         if not del_equipo:
             self.skipTest("sin batería")
-        ficheros = ("hypr/scripts/battery-monitor.sh", "ags/servicios/energia/potenciaBateria.ts",
-                    "ags/modulos/ajustes/energia/SeccionEnergia.tsx")
-        self.assertIn("BAT0", del_equipo, f"la batería se llama {del_equipo}, no BAT0. {rompe(*ficheros)}")
-        bat = base / "BAT0"
+        ficheros = ("hypr/scripts/lib/bateria.sh", "hypr/scripts/battery-monitor.sh",
+                    "ags/servicios/energia/potenciaBateria.ts")
+        bat = base / sorted(del_equipo)[0]
         self.assertIn(leer_sistema(bat / "status"),
                       ("Charging", "Discharging", "Full", "Not charging", "Unknown"), rompe(*ficheros))
         self.assertTrue((bat / "capacity").exists()

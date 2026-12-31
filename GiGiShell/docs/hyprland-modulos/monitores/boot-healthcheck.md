@@ -43,8 +43,7 @@ que no la tiene.
   contiene la cadena «nowatchdog» y daría un falso positivo.
 - **Salud de batería**: `energy_full` contra `energy_full_design` (o su par `charge_*`), la degradación real de la celda;
   avisa por debajo del 80 % de la capacidad de diseño.
-- Sobre `/sys/class/power_supply/` y la batería «del equipo» (un ratón inalámbrico aparece ahí): ver
-  [eventd-descargas.md](../seguridad/eventd-descargas.md#pausas-tope-y-recursos); aquí el bucle posterior busca `BAT*`,
-  así que el `grep -i bat` de `HAS_BATTERY` es inofensivo.
+- Qué cuenta como batería del equipo (un ratón inalámbrico también sale en `/sys/class/power_supply/`) lo decide
+  `hypr/scripts/lib/bateria.sh`; la salud se mira en cada una.
 
 `systemctl --failed` sin `--plain` antepone «●» a cada unidad y ese sería su nombre en el aviso.

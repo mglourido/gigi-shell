@@ -58,7 +58,7 @@ if (!sinAgs) {
       hideTrayApp: espia("ocultar"), showTrayApp: espia("mostrar"), forgetTrayApp: espia("olvidar"),
     },
     "ags/modulos/ajustes/estado/preferencias": { ...prefs },
-    "ags/modulos/ajustes/inicio/catalogoApps": { iconoDesdeCadena: (n: string) => n ? { n } : null },
+    "ags/modulos/ajustes/catalogoApps": { iconoDesdeCadena: (n: string) => n ? { n } : null },
     "ags/servicios/multimedia/capturasMicrofono": {
       CAPTURAS_IGNORADAS_SIEMPRE: ["Siempre"], claveCaptura: (c: any) => c.clave, detalleCaptura: (c: any) => c.detalle,
     },

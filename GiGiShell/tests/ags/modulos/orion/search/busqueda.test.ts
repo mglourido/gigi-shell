@@ -22,8 +22,8 @@ const fichero = (ruta: string, ejecutable = false, mtime = 0) => {
 simular({
   "gi://GLib": { default: GLib },
   "../../data/launch": { launchApp: (...a: unknown[]) => { lanzados.push(a) } },
-  "../../data/appsInfo": { getAppInfos: () => catalogo },
-  "../../data/keybinds": {
+  "../../../../servicios/aplicaciones/catalogoInstaladas": { getAppInfos: () => catalogo },
+  "../../../../servicios/escritorios/keybinds": {
     getKeybinds: () => [{ name: "Audio", binds: [{ binding: "Super+V", description: "Abrir portapapeles" }] }],
   },
   "../../data/ejecutables": {

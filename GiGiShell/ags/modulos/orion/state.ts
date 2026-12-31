@@ -147,9 +147,8 @@ export function reanudarPanel(opciones: { soltarApp?: boolean; consulta?: string
     setRightPanelVisible(foto.panelDerecho)
   } else if ((opciones.consulta ?? foto.consulta).trim()) {
     // La app ya no existe, así que unos resultados congelados la seguirían
-    // listando y al pulsarla no pasaría nada — el mismo fantasma que evita
-    // `data/catalogo.ts` en la rejilla. Se repite la consulta, que con el
-    // catálogo ya invalidado devuelve la lista sin ella (y reabre el panel
+    // listando y al pulsarla no pasaría nada. Se repite la consulta, que con el
+    // catálogo invalidado devuelve la lista sin ella (y reabre el panel
     // derecho sobre el primer resultado, como en cualquier búsqueda).
     // Tras renombrar o borrar desde el explorador de rutas la consulta puede
     // apuntar a una ruta que ya no existe: quien llama pasa la corregida.

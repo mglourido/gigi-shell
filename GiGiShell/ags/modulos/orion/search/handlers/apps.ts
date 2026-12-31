@@ -6,7 +6,7 @@ import type Gio from "gi://Gio"
 import { MAX_RESULTADOS } from "../engine"
 import type { HandlerMatch, SearchHandler, SearchResult } from "../types"
 import { launchApp } from "../../data/launch"
-import { getAppInfos } from "../../data/appsInfo"
+import { getAppInfos } from "../../../../servicios/aplicaciones/catalogoInstaladas"
 import { separarConsulta } from "../../data/ejecutables.modelo"
 import { fuzzy } from "../fuzzy"
 

@@ -45,7 +45,7 @@ echo '[{"name":"DP-9","focused":false,"activeWorkspace":{"id":2}},{"name":"DP-1"
 printf '1\tsalida_falsa.monitor\tPipeWire\n' > "$T/fuentes"
 
 # shellcheck disable=SC2016
-copiar grabar-pantalla.sh '/sys/class/power_supply/*' "$T/ps/*" '/sys/class/drm/renderD*' "$T/drm/renderD*"
+copiar grabar-pantalla.sh 'SUMINISTROS=/sys/class/power_supply' "SUMINISTROS=$T/ps" '/sys/class/drm/renderD*' "$T/drm/renderD*"
 
 gpu() {   # nodo fabricante boot_vga
     mkdir -p "$T/drm/$1/device"; echo "$2" > "$T/drm/$1/device/vendor"; echo "$3" > "$T/drm/$1/device/boot_vga"

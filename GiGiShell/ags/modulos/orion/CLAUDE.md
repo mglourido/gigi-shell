@@ -55,7 +55,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
        recién desinstalada dejaría una ficha fantasma con un «Abrir» que no abre nada. Y si había una
        búsqueda escrita, **se repite la consulta** en vez de reponer los resultados congelados — con
        el catálogo ya invalidado devuelve la lista sin ella, el mismo fantasma que evita
-       `data/catalogo.ts` en la rejilla. Tras `cancelado`/`error` se repone todo tal cual.
+       `servicios/aplicaciones/invalidacionCatalogo.ts` en la rejilla. Tras `cancelado`/`error` se repone todo tal cual.
     3. **`externo` llama a `descartarSuspension()`, no se limita a no reanudar.** Una foto olvidada
        deja `finalizarCierrePanel` cortocircuitado **para siempre** y Orion no volvería a limpiar su
        estado en ningún cierre posterior. `descartarSuspension()` la tira y aplica la limpieza que se
@@ -78,22 +78,12 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     `.desktop`. El guardado fue un día solo el nombre del binario, y un Flatpak se lanzaba como
     `flatpak` a secas y «Desinstalar» sobre un juego de Steam apuntaba a Steam: **no volver a
     reducir un `Exec` a su primera palabra** para lanzar, ejecutar como root o desinstalar.
-  - **`data/catalogo.ts` existe porque había hasta CUATRO cachés de `.desktop` que no caducaban**:
-    `_appCache` en `AppsSection.tsx`, `_cache` en `search/handlers/apps.ts`, `_iconCache` en
-    `favoritosFlow.tsx` y (esta sin cachear siquiera) el escaneo de `appResolver.findInGioApps`. Se
-    poblaron pensando en un catálogo que solo cambia entre sesiones, cosa que dejó de ser cierta al
-    poder desinstalar: sin invalidarlas, la app recién borrada seguía en la rejilla y en la búsqueda
-    hasta reiniciar el shell y, al pulsarla, no se abría nada **sin dar ningún error**. Es solo el
-    punto de encuentro (y no importa GTK a propósito): así `RightPanel` avisa sin depender de la
-    sección ni del buscador, que es lo que habría creado un ciclo de imports entre los tres.
-    **`data/appsInfo.ts` es la caché compartida de la lista CRUDA de `Gio.AppInfo.get_all()`** (con
-    su propio invalidador registrado aquí): los cuatro sitios de arriba la consumen en vez de
-    escanear cada uno por su cuenta, y cada uno sigue quedándose con su propia transformación
-    derivada (tiles de `AppEntry`, filas puntuadas, mapa de iconos) porque esas sí son distintas
-    entre consumidores. La sección **no fuerza su carga perezosa** al invalidar: repintar una
-    sección que el usuario aún no ha abierto pagaría el parseo
-    de los ~161 `.desktop` para nada. Un consumidor nuevo del catálogo debe registrarse aquí.
-  - **Quien avisa de una INSTALACIÓN es el `Gio.AppInfoMonitor` de `appsInfo.ts`, y sin él el único
+  - **Orion y Ajustes comparten las entradas visibles de `Gio.AppInfo.get_all()`** a través de
+    `servicios/aplicaciones/catalogoInstaladas.ts`. La rejilla, el buscador y los favoritos mantienen
+    sus transformaciones del catálogo y pueden invalidarlas con `invalidacionCatalogo.ts`. El
+    panel lateral emite el aviso al desinstalar, sin importar la rejilla ni el buscador. Si la
+    sección nunca se abrió, la invalidación conserva su carga perezosa.
+  - **Quien avisa de una INSTALACIÓN es el `Gio.AppInfoMonitor` de `catalogoInstaladas.ts`, y sin él el único
     disparador era desinstalar**: o sea, el único cambio de catálogo que Orion provoca él mismo.
     Una app instalada por fuera (pacman, Flatpak, un `.desktop` en
     `~/.local/share/applications/`) no aparecía en la rejilla ni en la búsqueda hasta reiniciar el

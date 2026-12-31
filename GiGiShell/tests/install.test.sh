@@ -136,6 +136,19 @@ for p in laptop-hibrida sobremesa-nvidia sobremesa-amd integrada; do
     [[ -f $RAIZ/hypr/gigishell/gpu/$p.lua ]] || fallo "perfil detectable sin módulo: $p"
 done
 
+# Copia de lib/bateria.sh (esto corre antes de clonar): tienen que decidir lo mismo.
+source "$RAIZ/hypr/scripts/lib/bateria.sh"
+for caso in 'Battery System 1' 'Battery - -' 'Battery Device 1' 'Battery - 0' 'Mains - -'; do
+    read -r tipo alcance presente <<< "$caso"
+    rm -rf "${T:?}/energia"; mkdir -p "$T/energia/X"
+    echo "$tipo" > "$T/energia/X/type"
+    [[ $alcance == - ]] || echo "$alcance" > "$T/energia/X/scope"
+    [[ $presente == - ]] || echo "$presente" > "$T/energia/X/present"
+    guion 'tiene_bateria && echo si || echo no'
+    SUMINISTROS=$T/energia
+    igual "batería como en la librería: $caso" "$(buscar_baterias && echo si || echo no)" "$SALIDA"
+done
+
 # ── Actualizar no pregunta ──
 guion 'INTERACTIVE=1 ACTUALIZAR=1; preguntar_eleccion x no || echo no; preguntar_eleccion x si && echo si
 elegir_perfil Kitty laptop; elegir_perfil Kitty ""'

@@ -11,10 +11,14 @@
 // `servicios/dispositivos/printers.ts` y `modulos/ajustes/fecha-idioma/fechaHora.ts`.
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
+import { ejecutar } from "../../utilidades/ejecutar"
 import { withPrivilegedPrompt } from "../../estado/shell"
 import { accion, type IdAccion } from "./catalogo"
 
 const BINARIO = `${GLib.get_home_dir()}/.local/bin/gigishell-almacenamiento`
+
+export const validarRutaLimpieza = (ruta: string) => ejecutar([BINARIO, "limpiar", "--validar-ruta", ruta])
+export const validarRutaProtegida = (ruta: string) => ejecutar([BINARIO, "limpiar", "--validar-protegida", ruta])
 
 export type EstadoLimpieza = "ok" | "omitida" | "cancelado" | "sin-permisos" | "error"
 

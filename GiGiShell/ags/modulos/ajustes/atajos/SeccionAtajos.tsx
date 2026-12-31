@@ -3,7 +3,7 @@
 // desactivado: sin este destino los atajos solo se podían consultar abriendo el launcher.
 //
 // La fuente de datos NO se duplica: se reutiliza el estado reactivo `keybinds` de
-// `modulos/orion/data/keybinds.ts`, que parsea `hypr/gigishell/keybinds.lua` y se re-parsea
+// `servicios/escritorios/keybinds.ts`, que parsea `hypr/gigishell/keybinds.lua` y se re-parsea
 // solo cuando ese fichero cambia en disco. Ese módulo ya se carga al arrancar el shell
 // (`app.ts` importa Orion siempre, y su buscador usa `getKeybinds`), así que este destino
 // no añade ni un `Gio.FileMonitor` más ni depende de que Orion esté activado.
@@ -16,7 +16,7 @@ import { Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import { For, createComputed, createState } from "ags"
 import { EntradaTextoAjustes, ListaAjustes, TarjetaAjustes, TextoInformativo } from "../componentes"
-import { keybinds, type KeybindGroup } from "../../orion/data/keybinds"
+import { keybinds, type KeybindGroup } from "../../../servicios/escritorios/keybinds"
 import textos from "../../../textos/ajustes/atajos.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 

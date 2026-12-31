@@ -24,22 +24,18 @@
 // "WEBRTC VoiceEngine" (el micro) y "discord_capture" (la salida de un juego o
 // de Spotify)— y apartar la app entera dejaría el micro de Discord sin aviso.
 
-import { For, createBinding, createComputed, type Accessor } from "ags"
+import { For, createComputed, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
-import AstalWp from "gi://AstalWp"
 import Interruptor from "../../../componentes/Interruptor"
 import { FilaAjuste, ListaAjustes, TextoInformativo } from "../componentes"
 import {
   CAPTURAS_IGNORADAS_SIEMPRE, claveCaptura, detalleCaptura,
   type CapturaAudio, type OrigenCaptura,
 } from "../../../servicios/multimedia/capturasMicrofono"
-import { origenCapturas, sincronizarOrigenes } from "../../../servicios/multimedia/origenCapturas"
+import { origenCapturas } from "../../../servicios/multimedia/origenCapturas"
+import { observarCapturasWp } from "../../../servicios/multimedia/fuenteCapturasWp"
 import { microfonoAppsIgnoradas, alternarAppMicrofonoIgnorada } from "../preferences"
 import textos from "../../../textos/ajustes/microfono.json" with { type: "json" }
-
-const audioWp = (() => {
-  try { return AstalWp.get_default()?.audio ?? null } catch { return null }
-})()
 
 type FilaCaptura = {
   clave: string
@@ -81,18 +77,13 @@ function FilaCapturaMicrofono({ inicial, filas }: {
 }
 
 export default function CapturasMicrofono() {
-  // Sin WirePlumber no hay nada que listar y el indicador tampoco se enciende.
-  if (!audioWp) return <box visible={false} />
-
-  // Abrir Ajustes no genera ningún evento de WirePlumber, así que sin esto la
-  // lista heredaría la clasificación de la última captura que hubo — o ninguna.
-  // Si la barra ya las conoce todas, esto no lanza nada.
-  sincronizarOrigenes(audioWp.recorders as unknown as CapturaAudio[])
+  const capturas = observarCapturasWp()
+  if (!capturas) return <box visible={false} />
 
   const filas = createComputed(
-    [createBinding(audioWp, "recorders"), microfonoAppsIgnoradas, origenCapturas],
+    [capturas, microfonoAppsIgnoradas, origenCapturas],
     (
-      vivos: AstalWp.Endpoint[],
+      vivos: CapturaAudio[],
       ignoradas: string[],
       origenes: Map<number, OrigenCaptura>,
     ): FilaCaptura[] => {

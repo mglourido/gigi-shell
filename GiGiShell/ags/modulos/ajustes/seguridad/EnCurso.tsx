@@ -3,7 +3,7 @@
 import { For, createComputed, createState, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
 import { AjusteInterruptor, BotonAjustes, TarjetaAjustes, TextoInformativo, TituloSubseccion } from "../componentes"
-import { avAhorroForzados, setAvAhorroForzados } from "./preferencias"
+import { avAhorroForzados, setAvAhorroForzados } from "../../../servicios/seguridad/preferencias"
 import ArbolCarpeta from "./ArbolCarpeta"
 import FilaArchivo from "./FilaArchivo"
 import { ahora, cancelarAnalisis, ordenRechazada, vivo } from "../../../servicios/seguridad/antivirus"

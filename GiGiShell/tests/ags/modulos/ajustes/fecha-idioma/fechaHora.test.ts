@@ -6,7 +6,7 @@ import { createState, ejecutados, execAsync, ficheros, GLib, simular, sistema, t
 
 const RUTA = "/falso/config/gigishell/datetime.json"
 simular({
-  "gi://GLib": { default: { ...GLib, getenv: (v: string) => (v === "LANG" ? "en_US.UTF-8" : null) } },
+  "gi://GLib": { default: { ...GLib, file_test: (ruta: string) => ficheros.has(ruta), getenv: (v: string) => (v === "LANG" ? "en_US.UTF-8" : null) } },
   ags: { createState }, "ags/process": { execAsync },
   "../../../estado/shell": { withPrivilegedPrompt: <T>(f: () => T) => f() },
 })
@@ -149,4 +149,23 @@ test("buscar una ciudad con apóstrofo no pasa por el shell", async () => {
   assert.equal(ciudad.name, "L'Aquila, Italia")
   assert.equal(ejecutados[0][0], "curl")
   assert.equal(new URL(ejecutados[0].at(-1)!).searchParams.get("name"), "L'Aquila")
+})
+
+test("al bloquear la ubicación se descarta una respuesta que ya venía de camino", async () => {
+  const m = await cargar({ location: { ...VACIA, proveedorFuturo: "dns" }, versionFutura: 2 })
+  const responder = sistema.responder
+  let completar!: (salida: string) => void
+  sistema.responder = (orden) => orden.includes("https://ipapi.co/json/")
+    ? new Promise<string>(resolve => { completar = resolve }) : responder(orden)
+  try {
+    const consulta = m.refreshAutoLocation()
+    await m.setLocationBlocked(true)
+    completar(JSON.stringify({ city: "Madrid", timezone: "Europe/Madrid" }))
+    assert.equal(await consulta, null)
+    assert.deepEqual(disco().location, { ...VACIA, proveedorFuturo: "dns" })
+    assert.equal(disco().versionFutura, 2)
+    assert.equal(disco().locationAllowed, false)
+  } finally {
+    sistema.responder = responder
+  }
 })
