@@ -1,5 +1,6 @@
 // El catálogo se lee una vez por visita. Conserva los campos editables fuera de
-// las listas, y los accessors por fila estable. Ver CLAUDE.md de Apps al inicio.
+// las listas (rehacer una con el foco dentro acaba en SIGSEGV), y los accessors
+// por fila estable. Ver CLAUDE.md de Apps al inicio.
 
 import { For, createState, onCleanup, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"

@@ -25,9 +25,8 @@
 // poco: para lo que cambia, está el botón.
 //
 // ── El Gtk.Entry vive FUERA de cualquier lista que se reconstruya ──────────────────────
-// Misma precaución que documentan `inicio/SeccionAppsInicio.tsx` y
-// `disco/RutasPersonalizadas.tsx`: en este repositorio, reconstruir una lista que contiene
-// el widget con el foco acaba en SIGSEGV, no en un warning.
+// Misma precaución que en Apps al inicio (`inicio/CLAUDE.md`): en este repositorio,
+// reconstruir una lista que contiene el widget con el foco acaba en SIGSEGV, no en un warning.
 
 import { For, createState } from "ags"
 import { Gtk } from "ags/gtk4"

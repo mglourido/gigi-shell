@@ -1,5 +1,6 @@
-// Los dos editores usan el mismo validador que la limpieza real. El campo
-// queda fuera de la lista reconstruida para conservar el foco. Ver CLAUDE.md de Disco.
+// Los dos editores usan el mismo validador que la limpieza real. El campo queda
+// fuera de la lista reconstruida: rehacerla con el foco dentro acaba en SIGSEGV.
+// Ver CLAUDE.md de Disco.
 import { Gtk } from "ags/gtk4"
 import { With, createState, onCleanup, type Accessor } from "ags"
 import { validarRutaLimpieza, validarRutaProtegida } from "../../../servicios/disco/limpieza"
