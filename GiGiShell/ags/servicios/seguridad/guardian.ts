@@ -104,7 +104,12 @@ export const [ultimoError, setUltimoError] = createState<string | null>(null)
 
 let temporizador: ReturnType<typeof setTimeout> | null = null
 let siguienteClave = 1
-const historialesPedidos = new Map<string, Array<{ recibir: ((entradas: EntradaHistorial[]) => void) | null }>>()
+interface PeticionHistorial {
+  ruta: string
+  recibir: ((entradas: EntradaHistorial[]) => void) | null
+}
+
+const historialesPedidos: PeticionHistorial[] = []
 
 // Espejo de `proceso::es_interprete` (guardian/src/proceso.rs): a estos nunca se
 // les ofrece «siempre». El daemon lo impone igualmente; aquí es para no pintar
@@ -190,7 +195,7 @@ const transporte = crearConexionGuardian({
     enviar({ op: "lista" })
   },
   cerrado() {
-    historialesPedidos.clear()
+    historialesPedidos.length = 0
     if (conectado.get()) setConectado(false)
     if (preguntas.get().length > 0) setPreguntas([])
   },
@@ -211,10 +216,11 @@ function procesar(aviso: any) {
       setProgramasCategoria(aviso.categorias ?? {})
       break
     case "historial": {
-      const cola = historialesPedidos.get(aviso.ruta)
-      const peticion = cola?.shift()
-      if (!cola?.length) historialesPedidos.delete(aviso.ruta)
-      peticion?.recibir?.(aviso.entradas ?? [])
+      const indice = historialesPedidos.findIndex(({ ruta }) => ruta === aviso.ruta)
+      if (indice >= 0) {
+        const [peticion] = historialesPedidos.splice(indice, 1)
+        peticion.recibir?.(aviso.entradas ?? [])
+      }
       break
     }
     case "pregunta": {
@@ -244,6 +250,7 @@ function procesar(aviso: any) {
       setResumen((aviso.denegados ?? []).length)
       break
     case "error":
+      if (aviso.op === "historial") historialesPedidos.shift()
       setUltimoError(aviso.motivo ?? "error desconocido")
       console.error(`[guardian] ${aviso.op}: ${aviso.motivo}`)
       break
@@ -292,12 +299,9 @@ export function fijarCategoria(ruta: string | null, nombre: string, valor: ModoC
 
 /** Pide las `limite` entradas más recientes del historial de `ruta`. */
 export function pedirHistorial(ruta: string, limite: number, cb: (entradas: EntradaHistorial[]) => void) {
-  const peticion = { recibir: cb as typeof cb | null }
-  const cola = historialesPedidos.get(ruta) ?? []
-  historialesPedidos.set(ruta, cola)
-  cola.push(peticion)
-  if (!enviar({ op: "historial", ruta, limite })) historialesPedidos.delete(ruta)
-  // El daemon responde por ruta y en orden. Conservamos el turno, sin retener la vista.
+  const peticion: PeticionHistorial = { ruta, recibir: cb }
+  if (enviar({ op: "historial", ruta, limite })) historialesPedidos.push(peticion)
+  // El daemon responde en orden. Conservamos el turno, sin retener la vista.
   return () => { peticion.recibir = null }
 }
 
