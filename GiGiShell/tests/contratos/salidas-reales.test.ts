@@ -89,8 +89,8 @@ test("las capturas de audio de pactl se clasifican", (t) => {
 test("el fondo de awww se sigue localizando por salida", (t) => {
   const r = spawnSync("awww", ["query"], { encoding: "utf8", timeout: 10_000 })
   if (r.status !== 0 || !r.stdout.trim()) return t.skip("sin awww-daemon")
-  const ruta = funcionDe("ags/modulos/barra/escritorios/fondoMiniatura.ts", "rutaFondoDeSalida")
-  const aviso = `\`awww query\` cambió de formato. ${rompe("ags/modulos/barra/escritorios/fondoMiniatura.ts",
+  const ruta = funcionDe("ags/servicios/escritorios/fondoMiniatura.ts", "rutaFondoDeSalida")
+  const aviso = `\`awww query\` cambió de formato. ${rompe("ags/servicios/escritorios/fondoMiniatura.ts",
     "transicion-fondo/src/awww.rs", "hypr/scripts/wallpaper.sh")}`
   for (const linea of r.stdout.trim().split("\n")) {
     const partes = /^: (\S+): \d+x\d+, scale: [\d.]+, currently displaying: (image|color): .+$/.exec(linea)

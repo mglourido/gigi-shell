@@ -12,7 +12,7 @@ import { interpretarActualizaciones } from "../../ags/servicios/sistema/actualiz
 import { interpretarCaptura, tooltipCaptura } from "../../ags/servicios/pantalla/capturaDatos.ts"
 
 simular({ "ags/process": { execAsync } })
-const { calcularAreaUtil } = await import("../../ags/modulos/barra/escritorios/areaUtilSalida.ts")
+const { calcularAreaUtil } = await import("../../ags/servicios/escritorios/areaUtilSalida.ts")
 
 const raiz = join(import.meta.dirname, "../..")
 const leer = (ruta: string) => readFileSync(join(raiz, ruta), "utf8")
@@ -36,7 +36,7 @@ test("la zona útil de cada monitor real sale dentro de su tamaño", (t: TestCon
   if (!process.env.HYPRLAND_INSTANCE_SIGNATURE) return t.skip("sin sesión de Hyprland")
   const texto = salida("hyprctl", ["-j", "monitors"])
   if (texto === null) return t.skip("sin hyprctl")
-  const aviso = rompe("ags/modulos/barra/escritorios/areaUtilSalida.ts")
+  const aviso = rompe("ags/servicios/escritorios/areaUtilSalida.ts")
   for (const monitor of JSON.parse(texto)) {
     assert.ok(Array.isArray(monitor.reserved) && monitor.reserved.length === 4, `reserved. ${aviso}`)
     assert.ok(Number.isInteger(monitor.transform) && monitor.scale > 0, aviso)
