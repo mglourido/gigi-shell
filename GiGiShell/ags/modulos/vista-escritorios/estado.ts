@@ -1,5 +1,5 @@
 import { createState } from "ags"
-import { execAsync } from "ags/process"
+import { restablecerSubmapaHyprland } from "../../servicios/escritorios/ordenesHyprland"
 import { closeAllPanels, setCalendarVisible } from "../../estado/shell"
 import { suspensionFalsaActiva } from "../../servicios/energia/suspensionFalsa"
 import { transicion, type EstadoCierre, type EventoCierre } from "./cierre"
@@ -71,5 +71,5 @@ export function cerrarVistaEscritorios() {
 
 /** Con el menú fijado o cerrado por clic, el submap puede seguir puesto si SUPER sigue abajo. */
 function salirDelSubmap() {
-  return execAsync(["hyprctl", "dispatch", "hl.dsp.submap('reset')"]).catch(() => {})
+  return restablecerSubmapaHyprland().catch(() => {})
 }

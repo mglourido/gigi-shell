@@ -148,7 +148,7 @@ export { workspacesBarEnabled }
 
 // Mascota lagarto: cuando está activo se pasea por debajo de la barra
 // mientras el escritorio activo no tenga clientes o no haya ninguno enfocado
-// (ver modulos/mascotas/estado/disparador.ts). Puramente cosmético, así que
+// (ver modulos/mascotas/estado/monitorActividad.ts). Puramente cosmético, así que
 // nace DESACTIVADO — a diferencia del resto de indicadores de la barra, aquí
 // no hay comportamiento previo que conservar.
 const [lagartoBarraEnabled, _setLagartoBarraEnabled] = createState(false)

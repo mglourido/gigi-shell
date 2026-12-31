@@ -1,6 +1,6 @@
 import type Gio from "gi://Gio"
 
-import { esEscritorioEspecial } from "../../../servicios/escritorios/especiales.ts"
+import { esEscritorioEspecial } from "./especiales.ts"
 
 /** Forma estructural de AstalHyprland.Client usada por los escritorios. Los nombres de
  * propiedades ingleses pertenecen a la API externa y se conservan como contrato. */

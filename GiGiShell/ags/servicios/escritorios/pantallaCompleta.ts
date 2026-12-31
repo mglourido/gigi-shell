@@ -1,3 +1,4 @@
+import { resolverMonitorHyprland } from "./monitor"
 import type { Gdk } from "ags/gtk4"
 import { obtenerHyprland, suscribirDatosEscritorios } from "./controlador"
 import { PANTALLA_COMPLETA_REAL } from "../juegos/deteccion"
@@ -15,29 +16,8 @@ import { PANTALLA_COMPLETA_REAL } from "../juegos/deteccion"
  * tampoco tapa nada mientras estás en el 1.
  */
 
-type Hyprland = ReturnType<typeof obtenerHyprland>
-type MonitorHyprland = ReturnType<Hyprland["get_monitors"]>[number]
-
-/** Resuelve la salida de Hyprland que corresponde a un `Gdk.Monitor`.
- *
- * Mismo repliegue que `Escritorios.tsx`: hay backends/versiones de GDK que no
- * exponen `connector`, y ahí la posición lógica sigue identificando la salida sin
- * mezclar monitores. */
-function resolverMonitor(monitorGdk: Gdk.Monitor): MonitorHyprland | undefined {
-  const hyprland = obtenerHyprland()
-  const nombreSalida = monitorGdk.get_connector() ?? ""
-  if (nombreSalida) {
-    const porNombre = hyprland.get_monitor_by_name(nombreSalida)
-    if (porNombre) return porNombre
-  }
-  const geometria = monitorGdk.get_geometry()
-  return hyprland.get_monitors().find(
-    (monitor) => monitor.x === geometria.x && monitor.y === geometria.y,
-  )
-}
-
 export function hayPantallaCompleta(monitorGdk: Gdk.Monitor): boolean {
-  const monitor = resolverMonitor(monitorGdk)
+  const monitor = resolverMonitorHyprland(monitorGdk)
   const idEscritorio = monitor?.activeWorkspace?.id
   if (idEscritorio == null) return false
 

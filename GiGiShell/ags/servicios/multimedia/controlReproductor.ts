@@ -5,6 +5,12 @@ function nombrePlayerctl(bus: string): string {
   return bus.replace(/^org\.mpris\.MediaPlayer2\./, "")
 }
 
+/** Único play/pausa de los reproductores de la barra, Ajustes rápidos y Orion. Va por MPRIS, así
+ *  que en Spotify Connect también actúa sobre lo que suena en otro equipo. */
+export function alternarReproduccion(reproductor: { play_pause(): void } | null | undefined): void {
+  try { reproductor?.play_pause() } catch { /* el reproductor se ha cerrado */ }
+}
+
 export async function cambiarPista(bus: string, direccion: "previous" | "next"): Promise<void> {
   const nombre = nombrePlayerctl(bus)
   if (nombre) await execAsync(["playerctl", "-p", nombre, direccion])

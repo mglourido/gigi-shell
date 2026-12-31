@@ -32,9 +32,9 @@ simular({
   "gi://GLib": { default: { ...GLib, unlink: (r: string) => borrados.push(r) } },
   "gi://Gio": { default: { SubprocessFlags: { STDERR_PIPE: 1, STDOUT_SILENCE: 2 }, SubprocessLauncher } },
   ags: { createState },
-  "./SpotifyService": {
+  "./autenticacion": {
     CREDS_FILE: "/falso/config/gigishell/spotify-creds.json",
-    credencialesCambiaron: () => cambios++, hayCredenciales: () => hay,
+    releerCredenciales: () => { cambios++; return hay }, hayCredenciales: () => hay,
   },
 })
 const m = await import("../../../../ags/servicios/spotify/vinculacion.ts")
@@ -85,7 +85,7 @@ test("desvincular borra las credenciales y avisa al servicio", () => {
   assert.equal(m.spotifyVinculado.get(), false)
 })
 
-test("al volver a mirar se olvida la cuenta anterior y se publica si hay claves", () => {
+test("al volver a mirar se publica si hay claves", () => {
   hay = true
   m.sincronizarVinculacion()
   assert.deepEqual([cambios, m.spotifyVinculado.get()], [1, true])

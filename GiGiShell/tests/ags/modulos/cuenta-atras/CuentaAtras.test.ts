@@ -16,6 +16,7 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/cuenta-atras/CuentaAtras.
   },
 })
 
+const controlador = sinAgs ? null : await import("../../../../ags/modulos/cuenta-atras/controlador.ts")
 const ventana = m?.default({ get_connector: () => "DP-1" })
 const otra = m?.default({ get_connector: () => "HDMI-A-1" })
 const visible = () => prop(ventana, "visible")
@@ -24,12 +25,12 @@ const fraccion = () => prop(arbol(ventana).find((n) => n.clases.has("cuenta-atra
 const asentar = () => new Promise<void>((r) => setImmediate(r))
 
 let cancelaciones = 0
-const abrir = (extra: object = {}) => m.mostrarCuentaAtras({
+const abrir = (extra: object = {}) => controlador!.mostrarCuentaAtras({
   accion: "apagar", segundos: 5, id: "boton", ayuda: "Vuelve a pulsar", cancelar: () => { cancelaciones++ }, ...extra,
 })
 
 test("una acción desconocida o unos segundos imposibles no abren nada", { skip: sinAgs }, () => {
-  for (const extra of [{ accion: "formatear" }, { segundos: 0 }, { segundos: -1 }, { segundos: NaN }]) {
+  for (const extra of [{ accion: "formatear" }, { accion: "constructor" }, { segundos: 0 }, { segundos: -1 }, { segundos: NaN }]) {
     assert.equal(abrir(extra), false)
   }
   assert.equal(visible(), false)
@@ -44,14 +45,14 @@ test("muestra la acción y descuenta con el reloj, no contando ticks", { skip: s
   mock.timers.tick(2500)
   assert.equal(texto("cuenta-atras-numero"), "3")
   assert.equal(fraccion(), 0.5)
-  m.cerrarCuentaAtras("boton")
+  controlador!.cerrarCuentaAtras("boton")
 })
 
 test("el teclado solo lo coge la ventana del monitor enfocado", { skip: sinAgs }, () => {
   abrir()
   assert.equal(prop(ventana, "keymode"), "exclusivo")
   assert.equal(prop(otra, "keymode"), "nada")
-  m.cerrarCuentaAtras("boton")
+  controlador!.cerrarCuentaAtras("boton")
   assert.equal(prop(ventana, "keymode"), "nada")
 })
 
@@ -59,11 +60,11 @@ test("de dos cuentas se ve la que acaba más tarde, y cada dueño solo cierra la
   abrir({ id: "bateria", segundos: 60, accion: "hibernar" })
   assert.equal(abrir({ id: "boton", segundos: 5 }), true)
   assert.equal(texto("cuenta-atras-numero"), "60")
-  m.cerrarCuentaAtras("boton")
+  controlador!.cerrarCuentaAtras("boton")
   assert.equal(visible(), true)
   abrir({ id: "otro", segundos: 120, accion: "suspender" })
   assert.equal(texto("cuenta-atras-titulo"), "Suspendiendo el equipo en")
-  m.cerrarCuentaAtras("otro")
+  controlador!.cerrarCuentaAtras("otro")
   assert.equal(visible(), false)
 })
 
@@ -81,7 +82,7 @@ test("Cancelar y Esc piden la cancelación y solo cierran si se acepta", { skip:
   pulsar(porClase(ventana, "cuenta-atras-cancelar")[0])
   await asentar()
   assert.equal(visible(), true, "la acción va a ocurrir: el aviso se queda")
-  m.cerrarCuentaAtras("boton")
+  controlador!.cerrarCuentaAtras("boton")
 
   cancelaciones = 0
   abrir()
@@ -95,4 +96,23 @@ test("Cancelar y Esc piden la cancelación y solo cierran si se acepta", { skip:
 
 test("la tarjeta de un monitor que se va no deja suscripciones ni temporizadores", { skip: sinAgs }, () => {
   sinRestos(() => m.default({ get_connector: () => "DP-1" }))
+})
+
+test("una cancelación pendiente no se repite ni oculta una cuenta nueva del mismo dueño", { skip: sinAgs }, async () => {
+  let completar!: () => void
+  let peticiones = 0
+  abrir({ cancelar: () => {
+    peticiones++
+    return new Promise<void>((resolver) => { completar = resolver })
+  } })
+  const boton = porClase(ventana, "cuenta-atras-cancelar")[0]
+  pulsar(boton)
+  pulsar(boton)
+  assert.equal(peticiones, 1)
+  abrir({ segundos: 60 })
+  completar()
+  await asentar()
+  assert.equal(visible(), true)
+  assert.equal(texto("cuenta-atras-numero"), "60")
+  controlador!.cerrarCuentaAtras("boton")
 })

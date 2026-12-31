@@ -18,11 +18,7 @@
 //     camino → nada (`null`): pintar «Este PC» para cambiarlo a «iPhone» 200 ms
 //     después sería un parpadeo que miente.
 
-/** Dispositivo activo según `GET /me/player` (solo lo que se usa). */
-export interface DispositivoConnect {
-  nombre: string
-  tipo: string
-}
+import type { DispositivoConnect } from "../spotify/dispositivoConnect"
 
 /**
  * Lo que sabe el lado con efectos sobre Spotify Connect:
@@ -133,20 +129,5 @@ export function resolverDispositivo(opciones: {
     nombre: nombre || conocido?.detalle || "Otro dispositivo",
     glifo,
     local: false,
-  }
-}
-
-/**
- * Cuerpo de `GET /me/player` → dispositivo activo. `null` si no hay reproducción
- * (204, cuerpo vacío) o si no se entiende: mejor «Este PC» que un nombre inventado.
- */
-export function parsearDispositivoConnect(cuerpo: string): DispositivoConnect | null {
-  if (!cuerpo.trim()) return null
-  try {
-    const d = JSON.parse(cuerpo)?.device
-    if (!d || typeof d.name !== "string") return null
-    return { nombre: d.name, tipo: typeof d.type === "string" ? d.type : "" }
-  } catch (_) {
-    return null
   }
 }

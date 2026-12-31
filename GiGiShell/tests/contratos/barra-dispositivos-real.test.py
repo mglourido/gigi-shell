@@ -488,12 +488,12 @@ class Spotify(Aparato):
         self.hasta(lambda: ["PlayPause"] in self.llamadas(), f"sonando aquí, el clic no pausa. {ficheros}")
         self.matar(musica)
         self.hasta(lambda: not b.procesos_con("cava"), f"en pausa y cava sigue. {ficheros}", 15)
-        # Suena en otro equipo y sin credenciales de Spotify: plan B, abrir la pista aquí.
+        # Suena en otro equipo: se pausa allí por MPRIS, sin traer el audio.
         self.sonar("Playing")
         time.sleep(1)
         falso("olvidar")
         self.pulsar()
-        self.hasta(lambda: self.llamadas() == [["OpenUri", f"spotify:track:{PISTA}"]],
+        self.hasta(lambda: self.llamadas() == [["PlayPause"]],
                    lambda: f"sonando en otro equipo, el clic manda {self.llamadas() or 'nada'}. {ficheros}", 12)
 
     def test_anuncios_y_textos_limite(self):

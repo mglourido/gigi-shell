@@ -12,7 +12,7 @@
 // conoce («unknown flag»). El comando de cancelar lo ejecuta AGS con `sh -c`: no da ningún
 // privilegio nuevo, porque el request solo lo puede mandar el mismo usuario.
 import { execAsync } from "ags/process"
-import { cerrarCuentaAtras, mostrarCuentaAtras } from "./CuentaAtras"
+import { cerrarCuentaAtras, mostrarCuentaAtras } from "./controlador"
 
 function leerOpciones(args: string[]): Map<string, string> {
   const opciones = new Map<string, string>()

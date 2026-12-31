@@ -2,7 +2,7 @@
 // si incluye de más, se reconstruyen todos los botones a cada cruce del ratón.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { claseAplicacionCssSegura, etiquetaEscritorio, sonEscritoriosEquivalentes } from "../../../../../ags/modulos/barra/escritorios/modelo.ts"
+import { claseAplicacionCssSegura, etiquetaEscritorio, sonEscritoriosEquivalentes } from "../../../../../ags/servicios/escritorios/modelo.ts"
 
 const cliente = () => ({ direccion: "a", claseAplicacion: "app", icono: "x", iconoGio: null, esGlifo: true, tamano: 18, flotante: false, descripcion: () => "" })
 const lista = (cambios: object = {}, nombre = "1") => [{ id: 1, nombre, enfocar: () => {}, clientes: [{ ...cliente(), ...cambios }] }]

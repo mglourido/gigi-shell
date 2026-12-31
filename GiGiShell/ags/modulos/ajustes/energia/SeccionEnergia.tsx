@@ -66,7 +66,7 @@ import { monitors, acquirePoll, releasePoll } from "../../../servicios/pantalla/
 import { formatearTexto } from "../../../textos/formatear.ts"
 
 /** Deslizador de porcentaje entero atado a un estado. Lo comparten el umbral de batería,
- *  el brillo del ahorro y el apagado preventivo. Lo comparten el umbral de batería
+ *  el brillo del ahorro y el apagado preventivo.
  *  `minimo` existe porque el brillo no puede llegar a 0 (dejaría la pantalla apagada sin
  *  nada visible con lo que volver a subirla), mientras que en el umbral el 0 significa
  *  "desactivado" y sí es un valor legítimo. */

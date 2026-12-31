@@ -35,8 +35,8 @@ required=(
   mimeapps.list menus/applications.menu kdeglobals qt6ct/qt6ct.conf
   mime/packages/text-x-xresources.xml mime/packages/text-x-codigo.xml
   ags/servicios/juegos/evidencia.ts ags/servicios/juegos/iconos.ts
-  ags/modulos/barra/escritorios/orden.ts
-  ags/modulos/barra/escritorios/descripcion.ts
+  ags/servicios/escritorios/orden.ts
+  ags/servicios/escritorios/descripcion.ts
   ags/servicios/energia/tiempoMantenerDespierto.ts
   ags/servicios/bluetooth/estadoInicio.ts
   ags/servicios/bluetooth/tileState.ts

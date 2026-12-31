@@ -11,7 +11,7 @@ from pathlib import Path
 from comun import (RAIZ, correr, exigir, exigir_sesion, hyprctl_json, leer, rompe, salida)
 
 PANTALLA = ("ags/servicios/pantalla/service.ts", "ags/servicios/pantalla/modes.ts",
-            "ags/servicios/energia/refrescoAhorro.ts", "ags/modulos/barra/escritorios/areaUtilSalida.ts",
+            "ags/servicios/energia/refrescoAhorro.ts", "ags/servicios/escritorios/areaUtilSalida.ts",
             "hypr/scripts/gestos/hypr.py", "hypr/scripts/grabar-pantalla.sh")
 VENTANAS = ("ags/servicios/escritorios/operaciones.ts", "hypr/scripts/anclaje.py",
             "hypr/scripts/gestos/gestos.py", "hypr/scripts/grabar-pantalla.sh",

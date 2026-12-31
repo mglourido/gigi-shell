@@ -1,20 +1,20 @@
 import Gdk from "gi://Gdk"
 import { Astal, Gtk } from "ags/gtk4"
 import app from "ags/gtk4/app"
-import { execAsync } from "ags/process"
+import { adquirirRepintadoCaptura, FPS_CAPTURA_NORMAL } from "../../servicios/escritorios/repintadoCapturas"
 import { onCleanup } from "ags"
 import System from "system"
-import { type AreaUtilSalida, mismaArea, obtenerAreaUtilSalida } from "../barra/escritorios/areaUtilSalida"
-import { cargarFondoMiniatura } from "../barra/escritorios/fondoMiniatura"
+import { type AreaUtilSalida, mismaArea, obtenerAreaUtilSalida } from "../../servicios/escritorios/areaUtilSalida"
+import { cargarFondoMiniatura } from "../../servicios/escritorios/fondoMiniatura"
 import { wsPreviewSuspended } from "../../servicios/energia/powerState"
 import { obtenerHyprland, suscribirDatosEscritorios } from "../../servicios/escritorios/controlador"
 import { esEscritorioEspecial } from "../../servicios/escritorios/especiales"
 import { enfocarEscritorio } from "../../servicios/escritorios/operaciones"
 import { blurSuave } from "../../utilidades/blurSuave"
 import { filtrarVentanasDeUsuario } from "../../servicios/ventanas/emergentesX11"
-import { obtenerIconosClientesEscritorio } from "../barra/escritorios/iconos"
-import type { ClienteEscritorio, IconoClienteEscritorio } from "../barra/escritorios/modelo"
-import { ordenarClientesEscritorio } from "../barra/escritorios/orden"
+import { obtenerIconosClientesEscritorio } from "../../servicios/escritorios/iconos"
+import type { ClienteEscritorio, IconoClienteEscritorio } from "../../servicios/escritorios/modelo"
+import { ordenarClientesEscritorio } from "../../servicios/escritorios/orden"
 import { iniciarCapturaEscritorios } from "./capturaEscritorios"
 import {
   maximoIconos, repartirFilas, SEPARACION_ICONOS, TAMANO_ICONO, tamanoMiniatura, tamanoVistaGrande, valorFilaSiguiente,
@@ -29,34 +29,13 @@ const BUFERES_GRANDE = 2
 const INTERVALO_MINIATURAS_MS = 33
 const INTERVALO_GRANDE_MS = 16
 const INTERVALO_GRANDE_RESPALDO_MS = 33
-const FPS_MINIATURAS = 30
 const FPS_GRANDE = 60
 const REFRESCO_PARA_60_FPS = 59
 /** Lo más que se retrasa la aparición del menú esperando al blur suave. */
 const ESPERA_MAX_BLUR_MS = 100
 
-let colaVistaEnVivo: Promise<unknown> = Promise.resolve()
-let llamadasPendientes: string[] = []
-
-/** En cola y no en paralelo: dos `hyprctl` lanzados a la vez pueden llegar al revés, y un «fps 30»
- * tardío dejaría la vista grande a 30, o un «desactivar» tardío congelaría una miniatura recién
- * abierta. Las llamadas que se juntan mientras espera la anterior van en UN solo `hyprctl eval`, en
- * orden: abrir con 9 escritorios eran 10 procesos en fila, y el último escritorio no despertaba
- * hasta acabar todos. Cada una en su `pcall`, para que un fallo no se lleve las siguientes. Un fallo
- * aquí no rompe nada: la app oculta solo deja de pintar. */
-const vistaEnVivo = (llamada: string) => {
-  llamadasPendientes.push(`pcall(function() GiGiShell.${llamada} end)`)
-  if (llamadasPendientes.length > 1) return
-  colaVistaEnVivo = colaVistaEnVivo
-    .then(() => {
-      const lote = llamadasPendientes
-      llamadasPendientes = []
-      return execAsync(["hyprctl", "eval", lote.join("; ")])
-    })
-    .catch(() => {})
-}
-
 interface Miniatura {
+  liberarRepintado?: () => void
   raiz: Gtk.Widget
   imagen: Gtk.Picture
   fondo: Gtk.Picture
@@ -281,12 +260,6 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
       if (hijo) contenedorGrande.remove(hijo)
     }
 
-    const cerrarGrande = () => {
-      if (idGrande === null) return
-      soltarGrande()
-      vistaEnVivo(`vista_en_vivo_fps(${FPS_MINIATURAS})`)
-    }
-
     const abrirGrande = (id: number) => {
       soltarGrande()
       idGrande = id
@@ -306,14 +279,13 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
       marco.add_overlay(imagen)
       alPulsar(marco, (boton) => {
         if (boton === Gdk.BUTTON_PRIMARY) irA(id)
-        else if (boton === Gdk.BUTTON_SECONDARY) cerrarGrande()
+        else if (boton === Gdk.BUTTON_SECONDARY) soltarGrande()
       })
       contenedorGrande.append(marco)
       contenedorGrande.set_visible(true)
 
       const refresco = hyprland.get_focused_monitor()?.refresh_rate ?? 60
       const a60 = refresco >= REFRESCO_PARA_60_FPS
-      vistaEnVivo(`vista_en_vivo_fps(${a60 ? FPS_GRANDE : FPS_MINIATURAS})`)
       // `detener()` puede dejar un último fotograma en camino.
       let grandeVigente = true
       const capturaGrande = iniciarCapturaEscritorios({
@@ -330,8 +302,11 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
         },
       })
       capturaGrande.anadir(id, nombres.get(id) ?? String(id))
+      const liberarRepintado = imagenFija ? undefined :
+        adquirirRepintadoCaptura(id, a60 ? FPS_GRANDE : FPS_CAPTURA_NORMAL)
       detenerGrande = () => {
         grandeVigente = false
+        liberarRepintado?.()
         capturaGrande.detener()
       }
     }
@@ -393,9 +368,9 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
       for (const id of [...miniaturas.keys()]) {
         if (!ids.includes(id)) {
           captura.quitar(id)
-          vistaEnVivo(`vista_en_vivo(${id}, false)`)
+          miniaturas.get(id)?.liberarRepintado?.()
           miniaturas.delete(id)
-          if (idGrande === id) cerrarGrande()
+          if (idGrande === id) soltarGrande()
         }
       }
       for (const id of ids) {
@@ -403,13 +378,13 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
         const miniatura = crearMiniatura(id, ancho, alto, (boton) => {
           if (boton === Gdk.BUTTON_PRIMARY) irA(id)
           else if (boton === Gdk.BUTTON_SECONDARY) {
-            if (idGrande === id) cerrarGrande()
+            if (idGrande === id) soltarGrande()
             else abrirGrande(id)
           }
         })
         if (texturaFondo) miniatura.fondo.set_paintable(texturaFondo)
         miniaturas.set(id, miniatura)
-        if (!imagenFija) vistaEnVivo(`vista_en_vivo(${id}, true)`)
+        if (!imagenFija) miniatura.liberarRepintado = adquirirRepintadoCaptura(id)
         captura.anadir(id, nombres.get(id) ?? String(id))
       }
       for (let hijo = cuadricula.get_first_child(); hijo; hijo = cuadricula.get_first_child()) {
@@ -432,9 +407,9 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
       liberar = () => {}
       dejarDatos()
       cancelarFondo()
-      cerrarGrande()
+      soltarGrande()
       captura.detener()
-      for (const id of miniaturas.keys()) vistaEnVivo(`vista_en_vivo(${id}, false)`)
+      for (const miniatura of miniaturas.values()) miniatura.liberarRepintado?.()
       blurSuave("escritorios", false)
       miniaturas.clear()
       for (let hijo = cuadricula.get_first_child(); hijo; hijo = cuadricula.get_first_child()) cuadricula.remove(hijo)
@@ -458,7 +433,6 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
       blurSuave("escritorios", true),
       new Promise<void>((resolver) => setTimeout(resolver, ESPERA_MAX_BLUR_MS)),
     ])
-    vistaEnVivo(`vista_en_vivo_fps(${FPS_MINIATURAS})`)
     dejarDatos = suscribirDatosEscritorios(actualizar)
     return blurPuesto
   }

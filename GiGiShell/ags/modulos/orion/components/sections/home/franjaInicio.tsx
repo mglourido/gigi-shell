@@ -39,6 +39,7 @@ import { ticInicio } from "../../../data/ticInicio"
 import {
   reproductoresMultimedia, revisionMultimedia, obtenerEstadoReproductor, type EstadoReproductor,
 } from "../../../../../servicios/multimedia/mpris"
+import { alternarReproduccion } from "../../../../../servicios/multimedia/controlReproductor"
 import { findMediaClient } from "../../../../../servicios/multimedia/mediaClient"
 import { resolveMediaLengthSeconds, safeMediaPosition, formatMediaTime } from "../../../../../servicios/multimedia/mediaProgress"
 import {
@@ -52,8 +53,8 @@ import { suscribirDatosEscritorios } from "../../../../../servicios/escritorios/
 import { enfocarVentana } from "../../../../../servicios/ventanas/acciones"
 import { filtrarVentanasDeUsuario } from "../../../../../servicios/ventanas/emergentesX11"
 import { obtenerEntradaEscritorio } from "../../../../../servicios/aplicaciones/entradasEscritorio"
-import { obtenerIconosClientesEscritorio } from "../../../../barra/escritorios/iconos"
-import type { IconoClienteEscritorio } from "../../../../barra/escritorios/modelo"
+import { obtenerIconosClientesEscritorio } from "../../../../../servicios/escritorios/iconos"
+import type { IconoClienteEscritorio } from "../../../../../servicios/escritorios/modelo"
 import { streamEsDeReproductor, streamEsDeJuego, type IdentidadJuego } from "../../../../../servicios/multimedia/streamDeReproductor"
 import { propsDeStream } from "../../../../../servicios/multimedia/presetsApps"
 import { crearVolumenApp } from "./volumenApp"
@@ -1255,7 +1256,7 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
     controles.append(botonControl(
       e.reproduciendo ? "media-playback-pause-symbolic" : "media-playback-start-symbolic",
       !!r.can_control,
-      () => { try { r.play_pause() } catch (_) {} }, ["principal"],
+      () => alternarReproduccion(r), ["principal"],
     ))
     controles.append(botonControl("media-skip-forward-symbolic", !!r.can_go_next, () => { try { r.next() } catch (_) {} }))
     filaControles.append(controles)

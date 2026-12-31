@@ -37,6 +37,7 @@ import { initOpacidadVentanas } from "./servicios/energia/opacidadVentanas"
 import { initFondoShellVar } from "./servicios/apariencia/fondoShellVar"
 import { iniciarCierreAjustesAlCambiarEscritorio } from "./servicios/escritorios/cierreAlCambiarEscritorio"
 import { inicializarReloj } from "./modulos/calendario/reloj/estadoReloj"
+import { iniciarGoogleCalendar } from "./modulos/calendario/google/controlador"
 import { inicializarAvisosCalendario } from "./modulos/calendario/avisos"
 import { initPlanificadorFondos } from "./servicios/fondos/planificador"
 import { initAcentoAdaptativo } from "./servicios/fondos/acento"
@@ -48,6 +49,7 @@ import { showBrightnessOSD } from "./estado/shell"
 import { iniciarCambioSalidaAudio } from "./servicios/multimedia/cambioSalida"
 import { iniciarEstadoSistema } from "./servicios/sistema/estadoSistema"
 import { initDisplayService } from "./servicios/pantalla/service"
+import { iniciarRepintadoCapturas } from "./servicios/escritorios/repintadoCapturas"
 import { seguirMonitores } from "./servicios/pantalla/porMonitor"
 import { atenderRequest } from "./puentes"
 import { iniciarMedicionArranque } from "./modulos/medicion-arranque/MedicionArranque"
@@ -68,6 +70,7 @@ app.start({
   css: CSS,
   requestHandler: atenderRequest,
   main() {
+    iniciarGoogleCalendar()
     // Cursor de texto FIJO en todo el shell. En GTK4 el parpadeo es un fundido
     // animado con el reloj de frames: mientras parpadea, la ventana se redibuja a
     // la frecuencia del monitor, y dura `cursor-blink-timeout` (10 s) tras enfocar
@@ -116,6 +119,7 @@ app.start({
       montar("PanelCalendario", PanelCalendario)
       montar("SettingsPanel", SettingsPanel)
     }
+    iniciarRepintadoCapturas()
     const salidas = { monitores: () => app.get_monitors(), ventanas: () => app.get_windows() }
     const alDia = [
       seguirMonitores(salidas, montarEnMonitor),

@@ -1,5 +1,6 @@
 import { For, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
+import FilaTextoEliminable from "./FilaTextoEliminable"
 import TextoInformativo from "./TextoInformativo"
 import TituloSubseccion from "./TituloSubseccion"
 import ListaAjustes from "./ListaAjustes"
@@ -24,24 +25,6 @@ type PropiedadesListaClasesVentana = {
   textos: TextosListaClases
   visible?: boolean | Accessor<boolean>
   leerClaseActual: () => string | null
-}
-
-/** Fila de una clase configurada: el texto + botón de borrar. */
-function FilaClase({ clase, alQuitar, quitar }: { clase: string; alQuitar: (c: string) => void; quitar: string }) {
-  return (
-    <box spacing={5} valign={Gtk.Align.CENTER} cssClasses={["sp-rule-row"]}>
-      <label cssClasses={["sp-clase-nombre"]} label={clase} halign={Gtk.Align.START} ellipsize={3} />
-      <box hexpand />
-      <button
-        cssClasses={["sp-rule-del"]}
-        onClicked={() => alQuitar(clase)}
-        valign={Gtk.Align.CENTER}
-        tooltipText={quitar}
-      >
-        <label label="󰅖" />
-      </button>
-    </box>
-  )
 }
 
 export default function ListaClasesVentana({
@@ -74,7 +57,7 @@ export default function ListaClasesVentana({
 
       <ListaAjustes cantidad={clases((lista: string[]) => lista.length)} vacia={textos.vacia}>
         <For each={clases}>
-          {(clase: string) => <FilaClase clase={clase} alQuitar={alQuitar} quitar={textos.quitar} />}
+          {(clase: string) => <FilaTextoEliminable texto={clase} alQuitar={() => alQuitar(clase)} quitar={textos.quitar} />}
         </For>
       </ListaAjustes>
 

@@ -1,9 +1,9 @@
 -- gigishell/vista-en-vivo.lua — que las apps de un escritorio oculto sigan pintando
--- solo mientras su miniatura de la barra está abierta.
+-- solo mientras hay una miniatura suya abierta (barra o vista de escritorios).
 --
 -- Hyprland no manda `frame callback` a una ventana oculta, así que la app deja de
 -- dibujar y la captura repite su último fotograma. `render_unfocused` hace que se
--- los mande. Lo abre y lo cierra AGS (modulos/barra/escritorios/gestorVistaPrevia.ts).
+-- los mande. Lo abre y lo cierra AGS (ags/servicios/escritorios/repintadoCapturas.ts).
 --
 -- Medido con un kitty animado en un escritorio oculto y captura a 30 fps, en
 -- fotogramas distintos por segundo: 0,2 sin nada, 30,4 con esto.

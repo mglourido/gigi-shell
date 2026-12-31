@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { execAsync, simular, sistema } from "../../../servicios/energia/_falsos.ts"
 
 simular({ "ags/process": { execAsync } })
-const a = await import("../../../../../ags/modulos/barra/escritorios/areaUtilSalida.ts")
+const a = await import("../../../../../ags/servicios/escritorios/areaUtilSalida.ts")
 const monitor = { name: "DP-1", width: 2560, height: 1440, scale: 1.25, transform: 0, reserved: [0, 38, 0, 0] }
 const pedir = (datos: string, salida = "DP-1") => { sistema.responder = () => datos; return a.obtenerAreaUtilSalida(salida) }
 

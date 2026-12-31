@@ -1,31 +1,6 @@
-// modulos/ajustes/disco/RutasPersonalizadas.tsx — los dos editores de rutas de «Liberar espacio»:
-// las que el usuario quiere BORRAR y las que quiere SALVAR.
-//
-// Son el mismo widget con distinto verbo (`EditorDeRutas`), y comparten fichero a propósito: el
-// único sitio donde de verdad se diferencian es el validador al que llaman y el texto, así que
-// separarlos habría duplicado el componente entero para cambiar dos parámetros — con la garantía de
-// que al retocar uno el otro se quedara atrás. La lista de protegidas es la respuesta a «no borres
-// esto» sin tener que renunciar a limpiar la carpeta que lo contiene: el filtro desciende dentro de
-// lo protegido en vez de saltárselo entero (ver almacenamiento/src/rutas.rs).
-//
-// Es la única parte de Ajustes > Liberar espacio donde el usuario escribe el OBJETIVO de un borrado
-// en vez de marcar una casilla, así que tiene dos particularidades que no comparte con el resto de
-// la sección.
-//
-// ── 1. Valida llamando al binario, no con una copia de las reglas en TypeScript ──────────────
-// `gigishell-almacenamiento limpiar --validar-ruta` / `--validar-protegida` usan exactamente las
-// mismas reglas (almacenamiento/src/rutas.rs) que después gobiernan el borrado. Reimplementar el filtro aquí «para avisar antes» habría creado
-// dos criterios que acaban discrepando, y discrepar aquí significa borrar algo que esta pantalla
-// había dado por rechazado. El precio es un proceso por pulsación de «Añadir», que es un gesto
-// deliberado y poco frecuente.
-//
-// ── 2. NO usa `<For>`, y la lista se reconstruye entera ─────────────────────
-// `<For>` indexa por identidad de objeto y aquí los elementos son strings, así que técnicamente
-// serviría; el motivo es otro. El patrón que mata en este repositorio es **reconstruir una lista
-// que contiene el widget con el foco** (ver `servicios/pantalla/` y su SIGSEGV al editar franjas
-// horarias). Aquí eso se evita por diseño y no por cuidado: el `Gtk.Entry` donde se escribe vive
-// FUERA de la lista y nunca se reconstruye, y las filas son solo una etiqueta y un botón — no hay
-// nada editable dentro que pueda tener el foco cuando la lista cambia.
+// Los dos editores usan el mismo validador que la limpieza real. El campo queda
+// fuera de la lista reconstruida: rehacerla con el foco dentro acaba en SIGSEGV.
+// Ver CLAUDE.md de Disco.
 import { Gtk } from "ags/gtk4"
 import { With, createState, onCleanup, type Accessor } from "ags"
 import { validarRutaLimpieza, validarRutaProtegida } from "../../../servicios/disco/limpieza"

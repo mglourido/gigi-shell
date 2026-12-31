@@ -8,7 +8,6 @@
 import GLib from "gi://GLib"
 import {
   cargarJsonCrudo,
-  crearGuardadoJsonProgramado,
   rutaConfig,
   saveJsonAsync,
 } from "../../../servicios/almacenamiento/json.ts"
@@ -114,17 +113,39 @@ function migrarDesdeRutaAntigua(): ArchivoCalendario | null {
   return archivo
 }
 
-/**
- * Guardado con retardo. Se comparte un único programador para todo el módulo: cada llamada
- * reprograma la anterior, así que teclear un título no produce una escritura por letra.
- */
-export function crearGuardadoCalendario(obtener: () => ArchivoCalendario): () => void {
-  return crearGuardadoJsonProgramado(RUTA_CALENDARIO, ETIQUETA, DEMORA_GUARDADO_MS, () =>
-    escribirArchivo(obtener()),
-  )
+/** Agrupa cambios en ráfaga. Una sincronización también puede guardar de inmediato. */
+export function crearGuardadoCalendario(obtener: () => ArchivoCalendario) {
+  let temporizador = 0
+
+  const cancelarProgramado = () => {
+    if (!temporizador) return
+    GLib.source_remove(temporizador)
+    temporizador = 0
+  }
+
+  return {
+    programar: () => {
+      cancelarProgramado()
+      temporizador = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DEMORA_GUARDADO_MS, () => {
+        temporizador = 0
+        void guardarCalendarioYa(obtener())
+        return GLib.SOURCE_REMOVE
+      })
+    },
+    guardarAhora: () => {
+      cancelarProgramado()
+      return guardarCalendarioYa(obtener())
+    },
+  }
 }
 
-/** Escritura inmediata (asíncrona). Para el cierre de sesión o acciones que no admiten demora. */
-export function guardarCalendarioYa(archivo: ArchivoCalendario): void {
-  saveJsonAsync(RUTA_CALENDARIO, escribirArchivo(archivo), ETIQUETA)
+// Los guardados diferidos e inmediatos comparten el orden de escritura.
+let ultimoGuardado = Promise.resolve(true)
+
+function guardarCalendarioYa(archivo: ArchivoCalendario): Promise<boolean> {
+  const datos = escribirArchivo(archivo)
+  ultimoGuardado = ultimoGuardado.then(() =>
+    new Promise<boolean>((resolver) => saveJsonAsync(RUTA_CALENDARIO, datos, ETIQUETA, undefined, resolver)),
+  )
+  return ultimoGuardado
 }
