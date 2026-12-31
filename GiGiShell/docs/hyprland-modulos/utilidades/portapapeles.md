@@ -8,23 +8,23 @@ límite antiguo sin perder el historial (`stop` no vale: también hace `cliphist
 
 ## Selector (`picker`, SUPER+V)
 
-Es un toggle de Rofi: una segunda pulsación lo cierra; con el historial desactivado no abre nada. **Con OTRO rofi abierto
-(SUPER+SPACE, emojis) no se limita a cerrarlo: lo cambia por el portapapeles**, y `rofi-launch.py` y `emoji-picker.sh`
-hacen lo mismo hacia el suyo. Cada selector se reconoce por su línea de comando (`rofi -dmenu -display-columns 2` /
-`rofi -show drun`, y el tema `emoji-grid.rasi` para emojis, cuya línea arma rofimoji): **esos argumentos y ese nombre son
-contrato**. Hay que **esperar a que el rofi anterior salga** antes de lanzar el nuevo: rofi guarda un pidfile con cerrojo y
-con otro vivo se niega («Rofi already running?») y sale con 1.
+Una segunda pulsación cierra el selector. Con el historial desactivado, no se abre. Al desactivarlo desde
+Ajustes, `stop` cierra solo el selector del historial, detiene el watcher y borra la base de cliphist.
+La preferencia se lee de `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json`, igual que en AGS.
 
-Con Orion (issue #342): abrir el lanzador de apps cierra Orion y viceversa (lo hace AGS en `ags/modulos/orion/state.ts`);
-el portapapeles convive con él (sirve para pegar en su buscador). Con un rofi abierto Orion no recibe clics (rofi pide el
-teclado en exclusiva); se deja así. El AWK que arma la lista distingue imágenes binarias (miniatura vía
-`miniatura-portapapeles.sh`), rutas de imagen en texto (decodificando `file://` con sus `%XX`) y texto, conservando el ID
-de `cliphist` en una columna oculta. Cancelar (Esc) sale con 0 sin tocar el portapapeles (un `wl-copy` vacío pisaría lo
-copiado).
+`rofi-control.sh` identifica el lanzador de apps, el historial y los emojis mediante los argumentos de Rofi.
+Los tres selectores comparten la espera a que el proceso anterior libere el pidfile cuando se cambia de selector.
+Orion consulta ese mismo control para relevarse con el lanzador de apps. El historial y los emojis pueden abrirse
+sobre Orion para insertar texto en su buscador. Rofi pide el teclado en exclusiva mientras está abierto.
 
-**rofi mete `{input}` en `--preview-cmd` sin escapar**: una ruta con comillas, `\` o caracteres de control no se ofrece
-como miniatura, o un texto copiado elegiría dónde escribe ImageMagick. Y solo se decodifica una selección que sea una
-entrada de la lista (`id<tab>…`): lo tecleado a mano vaciaría el portapapeles.
+`lib/filas-portapapeles.awk` adapta la salida de `cliphist list` al formato de Rofi. Conserva el ID en una columna
+oculta y distingue imágenes binarias, rutas de imagen y texto. Trabaja por bytes al decodificar las rutas
+`file://` y omite las miniaturas de rutas que puedan alterar cómo Rofi interpreta `--preview-cmd`.
+`lib/portapapeles.rasi` define la disposición de la fila y el placeholder.
+
+El selector admite entradas del historial. Cancelar deja intacta la selección activa. Al elegir una entrada,
+`lib/portapapeles.sh` guarda la salida binaria de `cliphist decode` en un fichero temporal privado y solo llama a
+`wl-copy` cuando la decodificación termina correctamente.
 
 ## Pegar tras cerrar la app que copió (`persistir`, `wl-clip-persist`)
 

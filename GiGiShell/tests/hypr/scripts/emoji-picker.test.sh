@@ -3,7 +3,7 @@
 # el suyo; si falta una pieza avisa sin cerrar nada.
 # shellcheck source=_aislado.sh
 source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
-utilidades grep sleep cat rm
+utilidades grep sleep cat rm dirname
 anotar notify-send rofi wl-copy wl-paste wtype
 falso rofimoji "printf '%s\n' \"\$@\" > '$T/rofimoji'"
 # pgrep -f/-x y pkill sobre una lista de procesos inventada, con los patrones de verdad.

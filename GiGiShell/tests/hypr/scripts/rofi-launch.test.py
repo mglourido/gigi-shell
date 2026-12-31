@@ -1,11 +1,11 @@
 """El selector de apps de rofi: toggle, relevo de otro rofi y cómo se le pasa el lanzador.
 
-`rofi`, `pgrep` y `pkill` son falsos: el PATH no tiene otra cosa."""
+`rofi`, `pgrep` y `pkill` son falsos."""
 
 import json
 import os
-import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,17 +32,19 @@ if nombre in ("pgrep", "pkill"):
 
 
 class Pruebas(unittest.TestCase):
-    def correr(self, abierto=None):
+    def correr(self, abierto=None, comando=None, estado=0):
         temporal = tempfile.TemporaryDirectory()
         self.addCleanup(temporal.cleanup)
         d = Path(temporal.name)
         for nombre in ("rofi", "pgrep", "pkill"):
             (d / nombre).write_text(FALSO.format(python=sys.executable))
             (d / nombre).chmod(0o755)
+        (d / "bash").symlink_to(shutil.which("bash"))
         if abierto:
             (d / "abierto").write_text(abierto)
-        subprocess.run([sys.executable, "-B", str(SCRIPT)], check=True, timeout=30,
-                       env={"PATH": str(d), "HOME": str(d), "BASE": str(d)})
+        r = subprocess.run(comando or [sys.executable, "-B", str(SCRIPT)], timeout=30,
+                           env={"PATH": str(d), "HOME": str(d), "BASE": str(d)})
+        self.assertEqual(r.returncode, estado)
         llamadas = [json.loads(l) for l in (d / "llamadas").read_text().splitlines()]
         return llamadas, [l for l in llamadas if l[0] == "rofi"]
 
@@ -64,10 +66,13 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(opciones["-run-command"], f"{lanzador} --argv {{cmd}}")
         self.assertEqual(opciones["-run-shell-command"], f"{lanzador} --argv {{terminal}} -e {{cmd}}")
         self.assertIn("configuration { drun { gio-launch: false; } }", rofi)
-        # Orion cierra este rofi buscándolo por el mismo patrón, que depende del orden de los argumentos.
-        patron = re.search(r'PATRON_ROFI_APPS = "(.*)"', (RAIZ / "ags/modulos/orion/state.ts").read_text())[1]
-        self.assertIn(f'PATRON_ROFI_APPS = "{patron}"', SCRIPT.read_text())
-        self.assertRegex(" ".join(rofi), patron)
+        self.assertEqual(rofi[:3], ["rofi", "-show", "drun"])
+
+    def test_control_reconoce_solo_el_lanzador_para_orion(self):
+        for linea, estado in (("/usr/bin/rofi -show drun", 0), ("rofi -dmenu -display-columns 2", 1)):
+            with self.subTest(linea=linea):
+                self.correr(abierto=linea, comando=[str(SCRIPT.with_name("rofi-control.sh")), "abierto", "apps"],
+                            estado=estado)
 
 
 if __name__ == "__main__":

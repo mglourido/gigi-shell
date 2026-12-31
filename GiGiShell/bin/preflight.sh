@@ -68,6 +68,8 @@ required=(
   system/sddm/tema/Backgrounds/jake_the_dog.mp4 system/sddm/tema/Backgrounds/jake_the_dog.png
   system/sddm/tema/Fonts/Thunderman.ttf
   rofi/config.rasi rofi/emoji-grid.rasi
+  hypr/scripts/rofi-control.sh hypr/scripts/lib/portapapeles.sh
+  hypr/scripts/lib/filas-portapapeles.awk hypr/scripts/lib/portapapeles.rasi
 )
 for path in "${required[@]}"; do
   [[ -f "$GIGISHELL/$path" ]] || fail "falta $path"

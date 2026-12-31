@@ -2,22 +2,13 @@
 #
 # Limpia la selección activa de Wayland y el historial persistente de cliphist.
 # AGS lo invoca directamente y Hyprland usa `al-iniciar`, que respeta la
-# preferencia limpiezaPortapapelesAlIniciar de ~/.config/gigishell/preferences.json.
+# preferencia limpiezaPortapapelesAlIniciar del archivo gigishell/preferences.json de la sesión.
 
 set -u
 
-preferencias="$HOME/.config/gigishell/preferences.json"
-
-limpieza_automatica_activa() {
-    [[ -f "$preferencias" ]] || return 1
-
-    if command -v jq >/dev/null 2>&1; then
-        [[ "$(jq -r '.limpiezaPortapapelesAlIniciar' "$preferencias" 2>/dev/null)" == "true" ]]
-        return
-    fi
-
-    grep -Eq '"limpiezaPortapapelesAlIniciar"[[:space:]]*:[[:space:]]*true' "$preferencias"
-}
+scripts="$(dirname -- "${BASH_SOURCE[0]}")"
+# shellcheck source=lib/portapapeles.sh
+source "$scripts/lib/portapapeles.sh" || exit 1
 
 limpiar_portapapeles() {
     local estado=0
@@ -46,7 +37,7 @@ case "${1:-}" in
         limpiar_portapapeles
         ;;
     al-iniciar)
-        limpieza_automatica_activa || exit 0
+        preferencia_portapapeles_es limpiezaPortapapelesAlIniciar true || exit 0
         limpiar_portapapeles
         ;;
     *)
