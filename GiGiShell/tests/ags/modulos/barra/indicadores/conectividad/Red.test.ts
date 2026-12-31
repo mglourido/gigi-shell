@@ -8,21 +8,28 @@ import { cargarTsx, GLib, sinAgs } from "../../../../_tsx.ts"
 import { relojes, vencer } from "../../../../servicios/energia/_falsos.ts"
 import { desmontar, emisor } from "../../../_dobles.ts"
 
-const C = { NONE: 1, PORTAL: 2, LIMITED: 3, FULL: 4 }
+const C = { UNKNOWN: 0, NONE: 1, PORTAL: 2, LIMITED: 3, FULL: 4 }
 const esperas: number[] = []
 const real = GLib.timeout_add_seconds
 GLib.timeout_add_seconds = (p: number, s: number, fn: () => unknown) => (esperas.push(s), real(p, s, fn))
 
 const Primary = { UNKNOWN: 0, WIRED: 1, WIFI: 2 }
 const DeviceState = { DISCONNECTED: 30, ACTIVATED: 100 }
+const pendientes: ((c: unknown, r: unknown) => void)[] = []
+let fallar = false
 const redFalsa = emisor({
   primary: Primary.UNKNOWN, connectivity: C.FULL, wired: null as any,
-  client: { check_connectivity_async() {}, check_connectivity_finish() {} },
+  client: {
+    check_connectivity_async: (_c: unknown, fn: (c: unknown, r: unknown) => void) => {
+      if (fallar) throw new Error("NM no responde")
+      pendientes.push(fn)
+    },
+    check_connectivity_finish: () => { throw new Error("cancelada") },
+  },
 })
 const [wifi, ponerWifi] = createState({ conectada: false, ssid: "", intensidad: 0 })
 
 const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/indicadores/conectividad/Red.tsx", {
-  exportar: ["vigilarPortal"],
   dobles: {
     "gi://AstalNetwork": {
       default: { Connectivity: C, Primary, DeviceState, get_default: () => redFalsa },
@@ -35,28 +42,17 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/indicadores/conecti
 const [visible, ponerVisible] = createState(true)
 const [refrescar, ponerRefrescar] = createState(true)
 const montar = () => m.default({ visibilidad: { visible, refrescar } })
+const conectividad = (valor: number) => {
+  redFalsa.connectivity = valor
+  redFalsa.avisar("notify::connectivity")
+}
 
-test("sondea cada diez segundos solo con portal, y una recomprobación cada vez", { skip: sinAgs }, () => {
-  let cambiar = () => {}
-  const pendientes: ((c: unknown, r: unknown) => void)[] = []
-  let fallar = false
-  const red = {
-    connectivity: C.FULL,
-    connect: (senal: string, fn: () => void) => { assert.equal(senal, "notify::connectivity"); cambiar = fn },
-    client: {
-      check_connectivity_async: (_c: unknown, fn: any) => {
-        if (fallar) throw new Error("NM no responde")
-        pendientes.push(fn)
-      },
-      check_connectivity_finish: () => { throw new Error("cancelada") },
-    },
-  }
-  const conectividad = (v: number) => { red.connectivity = v; cambiar() }
+test("dos barras comparten un sondeo cada diez segundos y una recomprobación cada vez", { skip: sinAgs }, () => {
   const avisar = console.warn
   console.warn = () => {}
   try {
-    m.vigilarPortal(red)
-    m.vigilarPortal(red)
+    montar()
+    montar()
     assert.equal(relojes.size, 0)
     conectividad(C.PORTAL)
     conectividad(C.LIMITED)
@@ -71,14 +67,38 @@ test("sondea cada diez segundos solo con portal, y una recomprobación cada vez"
     vencer()
     assert.equal(pendientes.length, 3, "y si ni arranca, tampoco se queda atascada")
     conectividad(C.FULL)
+    pendientes[2](null, {})
     assert.equal(relojes.size, 0)
     conectividad(C.PORTAL)
-    red.connectivity = C.FULL; vencer()
+    redFalsa.connectivity = C.FULL
+    vencer()
     assert.equal(relojes.size, 0, "sin señal, el propio tic lo nota y se retira")
     conectividad(C.LIMITED)
     assert.equal(relojes.size, 1)
   } finally {
     console.warn = avisar
+    conectividad(C.FULL)
+    pendientes.length = 0
+    desmontar()
+  }
+})
+
+test("con enlace activo y conectividad desconocida, se comprueba una sola vez por sesión", { skip: sinAgs }, () => {
+  conectividad(C.UNKNOWN)
+  try {
+    montar()
+    montar()
+    assert.equal(pendientes.length, 0)
+    ponerWifi({ conectada: true, ssid: "a", intensidad: 70 })
+    assert.equal(pendientes.length, 1)
+    desmontar()
+    montar()
+    assert.equal(pendientes.length, 1)
+  } finally {
+    conectividad(C.FULL)
+    ponerWifi({ conectada: false, ssid: "", intensidad: 0 })
+    pendientes.length = 0
+    desmontar()
   }
 })
 
@@ -96,7 +116,7 @@ test("sin cable ni Wi-Fi se esconde; el cable enchufado en caliente aparece", { 
   cable.avisar("notify::state")
   assert.equal(w.props.visible(), false)
   desmontar()
-  assert.deepEqual([redFalsa.escuchas(), cable.escuchas()], [0, 0])
+  assert.deepEqual([redFalsa.escuchas(), cable.escuchas()], [1, 0], "solo queda la vigilancia de la sesión")
 })
 
 test("Wi-Fi sin Internet o con portal lo dice; sin nombre de red no queda en blanco", { skip: sinAgs }, () => {

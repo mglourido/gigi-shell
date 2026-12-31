@@ -1,5 +1,5 @@
-// Lógica pura de la página "Jugando ahora" del carrusel de Inicio (sin GLib,
-// para `node --test`). La lectura de /proc vive en `jugando.ts`.
+// Lógica pura de la tarjeta «Jugando ahora». Las lecturas de /proc están en
+// `servicios/aplicaciones/procfs.ts`.
 
 /**
  * Los ticks de /proc/<pid>/stat van en USER_HZ, que el kernel fija en 100 para

@@ -142,7 +142,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   viewport como las métricas: arriba **Sonando** y **Jugando ahora** (tarjetas separadas, el piso solo
   existe si hay reproductor o juego; **Jugando ahora** sola ocupa el ancho entero, pero **Sonando**
   nunca pasa de la mitad: si va sola, la otra mitad es un `hueco` vacío reservado) y abajo **Tema
-  actual** + el carrusel (hoy solo **Reciente**). Lo que no se deduce del código:
+  actual** + el carrusel (**Notificaciones**, **Reciente** y **Abiertas**, según los datos disponibles).
   - **Todo tiene TAMAÑO FIJO, y no es estética.** Las filas son homogéneas (cada mitad pide el
     natural de la más ancha) y una `Gtk.Picture` pide de natural el tamaño de su textura aunque tenga
     `set_size_request`: sin las cajas fijas, un nombre de fondo largo ensanchaba y alargaba la layer
@@ -163,8 +163,9 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     acaba en nada no deja rastro.
   - **Jugando ahora** sale del registro de `servicios/juegos/` sin llamar a
     `iniciarRegistroJuegos()` (ya lo arranca `gamingState` a los 4 s), y la duración es la edad del
-    PROCESO (`/proc/<pid>/stat`), no desde que AGS vio la ventana: si no, reiniciar el shell pondría
-    a cero una partida de dos horas. **Sonando** sale del servicio MPRIS compartido y se muestra
+    proceso (vía `servicios/aplicaciones/procfs.ts`), de modo que sobrevive a reiniciar el shell.
+    Las tarjetas usan `servicios/ventanas/acciones.ts` para enfocar y deciden en Orion cuándo cerrarlo.
+    **Sonando** sale del servicio MPRIS compartido y se muestra
     también en pausa: ocultarlo al pausar lo haría desaparecer bajo el cursor.
   - **Sonando (issue #330) es carátula + UNA columna**: cabecera (estado · app · dónde suena, y
     ‹1/N› a la derecha), título, artista, progreso y, debajo, controles con el volumen en la misma

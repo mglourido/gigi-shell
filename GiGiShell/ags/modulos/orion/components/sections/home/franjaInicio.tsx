@@ -1,26 +1,9 @@
-// Franja fija de Inicio, entre los favoritos y las métricas, en dos pisos:
-//   arriba — lo que está pasando AHORA: Sonando y Jugando ahora, cada uno en su
-//            tarjeta. Solo aparece si hay algo; si no, sus píxeles vuelven a las apps.
-//   abajo  — el TEMA puesto (fondo suelto o colección) y un CARRUSEL de páginas
-//            pequeñas, que hoy tiene una sola: lo último que hiciste en Orion.
-//
-// Vive fuera del viewport desplazable por lo mismo que `estadisticasSistema.tsx`
-// (ver NavSections.tsx): se monta en Orion.tsx y su alto se descuenta del
-// viewport de Inicio con `alturaFranjaInicio`, que cambia cuando aparece o se
-// va el piso de arriba (Sonando / Jugando ahora).
-//
-// Todo es GTK imperativo y sin `<For>`, como la sección Temas: son tres filas y
-// una tarjeta que se reconstruyen enteras. Ninguna tiene nada enfocable que
-// pudiera destruirse con el foco dentro.
-//
-// COSTE EN REPOSO: CERO. Ni temporizadores ni sondeos. Se reconstruye cuando
-// cambia el dato (fondo, grupo, config, historial) y al abrir Orion — que es lo
-// que refresca los "hace 5 min" y la variante vigente de la colección. Y solo si
-// la franja ya se ha mostrado alguna vez: `NavSections` monta Inicio en cada
-// monitor al arrancar el shell, aunque Orion no se abra nunca.
+// Franja de Inicio, fuera del viewport desplazable. NavSections descuenta
+// `alturaFranjaInicio` cuando aparece o se retira el piso de reproducción y juegos.
+// Ver «La franja de Inicio» en el CLAUDE.md de Orion.
 
 import { Gtk, Gdk } from "ags/gtk4"
-import Gio from "gi://Gio"
+import type Gio from "gi://Gio"
 import GioUnix from "gi://GioUnix?version=2.0"
 import GLib from "gi://GLib"
 import { topeFps } from "../../../../../servicios/pantalla/fps"
@@ -47,11 +30,10 @@ import { crearIconoApp } from "../../shared/tarjetaApp"
 import { activarDobleClic } from "../../shared/dobleClic"
 import { vaciarCaja } from "../../shared/gtkUtils"
 import { mostrarEnBusqueda } from "../../shell/SearchBar"
-import { execAsync } from "ags/process"
 import { escalaDeWidget, hzDeWidget, intervaloPorPixel } from "../../../../../utilidades/fpsRecorrido"
 import { clientesJuego, clienteJuegoEnFoco } from "../../../../../servicios/juegos/registro"
 import { describirJuego, GLIFO_JUEGO } from "../../../../../servicios/juegos/iconos"
-import { extraerInicioProceso } from "../../../../../servicios/aplicaciones/procesos"
+import { leerInicioProceso, leerSegundosDesdeArranque } from "../../../../../servicios/aplicaciones/procfs"
 import { msVivo, duracionSesion, normalizarDireccion } from "../../../data/jugando.modelo"
 import { ticInicio } from "../../../data/ticInicio"
 import {
@@ -67,6 +49,7 @@ import {
 } from "../../../../../servicios/multimedia/dispositivoActual"
 import AstalHyprland from "gi://AstalHyprland"
 import { suscribirDatosEscritorios } from "../../../../../servicios/escritorios/controlador"
+import { enfocarVentana } from "../../../../../servicios/ventanas/acciones"
 import { filtrarVentanasDeUsuario } from "../../../../../servicios/ventanas/emergentesX11"
 import { obtenerEntradaEscritorio } from "../../../../../servicios/aplicaciones/entradasEscritorio"
 import { obtenerIconosClientesEscritorio } from "../../../../barra/escritorios/iconos"
@@ -687,25 +670,12 @@ function PaginaAbiertas(): Gtk.Widget {
 // el parseo de los `.desktop` en la construcción de Orion. Con "Detectar juegos"
 // apagado la lista está siempre vacía y la tarjeta, oculta.
 
-function leerTexto(ruta: string): string | null {
-  try {
-    const [ok, contenido] = GLib.file_get_contents(ruta)
-    return ok ? new TextDecoder().decode(contenido) : null
-  } catch (_) { return null }
-}
-
 /** Cuánto lleva abierto el juego: la edad de SU proceso, no desde que AGS lo vio. */
 function tiempoDeJuego(pid: number | null | undefined): string | null {
   if (!pid || pid <= 0) return null
-  const uptime = Number.parseFloat(leerTexto("/proc/uptime")?.split(" ")[0] ?? "")
-  const ms = msVivo(extraerInicioProceso(leerTexto(`/proc/${pid}/stat`)), Number.isFinite(uptime) ? uptime : null)
+  const segundosDesdeArranque = leerSegundosDesdeArranque()
+  const ms = msVivo(leerInicioProceso(pid), segundosDesdeArranque)
   return ms === null ? null : duracionSesion(ms)
-}
-
-function enfocarVentana(direccion: string, ocultarOrion = true) {
-  const dir = direccion.startsWith("0x") ? direccion : `0x${direccion}`
-  if (ocultarOrion) hidePanel()
-  execAsync(["hyprctl", "dispatch", `hl.dsp.focus({window='address:${dir}'})`]).catch(() => {})
 }
 
 // Hasta cuántos juegos se dibujan como círculos sobre el índice.
@@ -849,7 +819,12 @@ function TarjetaJugando(): Gtk.Widget {
   }
 
   let direccionActual = ""
-  boton.connect("clicked", () => { if (direccionActual) enfocarVentana(direccionActual) })
+  boton.connect("clicked", () => {
+    const direccion = direccionActual
+    if (!direccion) return
+    hidePanel()
+    enfocarVentana(direccion)
+  })
 
   const rueda = new Gtk.EventControllerScroll({
     flags: Gtk.EventControllerScrollFlags.BOTH_AXES | Gtk.EventControllerScrollFlags.DISCRETE,
@@ -1200,7 +1175,7 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
     // la app sin perder el lanzador (a diferencia de "Jugando ahora").
     const irALaApp = () => {
       const c = cliente()
-      if (c?.address) { enfocarVentana(String(c.address), false); return }
+      if (c?.address) { enfocarVentana(String(c.address)); return }
       if (!r.can_raise) return
       try { r.raise() } catch (_) {}
     }
