@@ -19,15 +19,15 @@ simular({
     if (id === 9) throw new Error("daemon caído")
     return id === 1 ? { invoke: (a: string) => invocadas.push([id, a]) } : null
   } }) } },
-  "../../procesamiento/ubicacionArchivo": { ACCION_MOSTRAR_UBICACION: "gigishell-ubicacion" },
-  "../../../../utilidades/mostrarUbicacion": { mostrarUbicacion: (r: string) => mostradas.push(r) },
+  "./procesamiento/ubicacionArchivo": { ACCION_MOSTRAR_UBICACION: "gigishell-ubicacion" },
+  "../../utilidades/mostrarUbicacion": { mostrarUbicacion: (r: string) => mostradas.push(r) },
   "gi://AstalBattery": { default: { get_default: () => "bateria-falsa" } },
   "./condiciones/index.ts": { condicion: (n: string) => (n === "x" ? { vigilar: (...a: unknown[]) => (vigiladas.push(a), () => "baja") } : undefined) },
 })
 const base = "../../../../../../ags/modulos/notificaciones"
 const util = await import(`${base}/panel/item/utilidades.ts`)
 const estado = await import(`${base}/panel/item/estado.ts`)
-const acciones = await import(`${base}/panel/item/acciones.ts`)
+const acciones = await import(`${base}/acciones.ts`)
 const condiciones = await import(`${base}/rules/conditions.ts`)
 
 test("solo se ofrece expandir lo que no cabe", () => {

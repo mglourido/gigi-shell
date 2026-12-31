@@ -1,6 +1,6 @@
 import type { Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
-import { invocarAccion } from "./acciones"
+import { invocarAccion } from "../../acciones"
 import { obtenerAccionesVisibles } from "../../popup/logica"
 import { markRead, type StoredNotification } from "../../store"
 

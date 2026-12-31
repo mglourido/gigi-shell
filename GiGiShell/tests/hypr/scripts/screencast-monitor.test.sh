@@ -8,13 +8,16 @@ SALIDA=$CASA/.config/gigishell/screencast.json
 PREFS=$CASA/.config/gigishell/preferences.json
 anotar pkill
 falso pw-dump "[[ -r '$T/dump' ]] && cat '$T/dump'"
-# Como `pgrep -af`: aplica el patrón de verdad al argv de una lista de procesos inventada.
-falso pgrep "while read -r pid argv; do grep -Eq -- \"\$2\" <<< \"\$argv\" && echo \"\$pid \$argv\"; done < '$T/procesos'; :"
+# Los candidatos pueden contener coincidencias por argumentos. Usar cmdline NUL como /proc.
+falso pgrep "while read -r pid argv; do grep -Eq -- \"\$2\" <<< \"\$argv\" && echo \"\$pid\"; done < '$T/procesos'; :"
 : > "$T/procesos"
 copiar screencast-monitor.sh
+mkdir -p "$T/guion/lib"
+ln -s "$GUIONES/lib/screencast-estado.sh" "$GUIONES/lib/screencast-pipewire.sh" "$T/guion/lib/"
+sed "s@/proc/\$pid/cmdline@$T/proc/\$pid/cmdline@" "$GUIONES/lib/screencast-procesos.sh" > "$T/guion/lib/screencast-procesos.sh"
 cortar_en '# ── Coordinador'
 # Las funciones del monitor, sin su bucle.
-con() { aislado "$BASH_REAL" -c 'source "$1"; eval "$2"' x "$COPIA" "$1" 2>&1; }
+con() { aislado "$BASH_REAL" -c 'source "$1"; programa=$2; shift 2; eval "$programa"' x "$COPIA" "$@" 2>&1; }
 portal() { printf '%s' "$1" > "$T/dump"; con fuentes_portal; }
 
 # ── Portal ────────────────────────────────────────────────────────────────────
@@ -36,12 +39,22 @@ igual "pw-dump vacío" "" "$(portal "")"
 igual "pw-dump cortado" "" "$(portal '[{"type":' | grep -v '^jq:')"
 
 # ── Grabadores ────────────────────────────────────────────────────────────────
-grabadores() { printf '%s\n' "$@" > "$T/procesos"; con 'fuentes_grabadores; printf %s "$estado_grabadores"'; }
+grabadores() {
+    local linea pid argv
+    printf '%s\n' "$@" > "$T/procesos"
+    for linea in "$@"; do
+        [[ -n "$linea" ]] || continue
+        read -r pid argv <<< "$linea"
+        mkdir -p "$T/proc/$pid"
+        printf '%s\0' "${argv%% *}" > "$T/proc/$pid/cmdline"
+    done
+    con 'fuentes_grabadores; printf %s "$estado_grabadores"'
+}
 igual "nombre corto, ruta completa y nombre de más de 15 letras" \
     $'record\twf-recorder\nrecord\tgpu-screen-recorder\nrecord\tobs' \
     "$(grabadores '10 /usr/bin/wf-recorder -f a.mp4' '11 gpu-screen-recorder -w x' '12 obs' '13 /opt/obs')"
 igual "parecidos que no graban" "" \
-    "$(grabadores '20 /usr/bin/obsidian' '21 bash /x/grabar-pantalla.sh' '22 nvim notas-obs' '23 wf-recorder-gui')"
+    "$(grabadores '20 /usr/bin/obsidian' '21 bash /x/grabar-pantalla.sh' '22 nvim notas-obs' '23 wf-recorder-gui' '24 editor /usr/bin/wf-recorder' '25 editor /usr/bin/obs')"
 igual "nada en marcha" "" "$(grabadores '')"
 : > "$T/procesos"
 
@@ -54,6 +67,16 @@ salida=$(con 'estado_portal=$'\''share\tMi "app" \\ rara'\''; estado_grabadores=
 igual "sin cambios no reescribe" igual "$salida"
 igual "nombres escapados y ambas fuentes" 'true share:Mi "app" \ rara record:obs' \
     "$(jq -r '[(.active|tostring), (.sources[]|"\(.kind):\(.app)")]|join(" ")' "$SALIDA")"
+
+mkdir -p "$T/config/gigishell"
+resultado=$(con 'estado_portal=$'\''share\tCharla'\''; SALIDA="$1/config/gigishell/estado.json";
+    mv() { return 1; }; emitir; primero=$?; unset -f mv; emitir; echo "$primero $(jq -r .active "$SALIDA")"' "$T")
+igual "un fallo al publicar vuelve a intentarse" "1 true" "$resultado"
+XDG_ALT="$T/config"
+echo '{"screencastIndicator":false}' > "$XDG_ALT/gigishell/preferences.json"
+echo obsoleto > "$XDG_ALT/gigishell/screencast.json"
+aislado XDG_CONFIG_HOME="$XDG_ALT" "$BASH_REAL" "$COPIA"
+igual "preferencias y estado usan el directorio XDG" no "$([[ -e $XDG_ALT/gigishell/screencast.json ]] && echo si || echo no)"
 
 echo '{"screencastIndicator":false}' > "$PREFS"
 con 'echo sigue' > "$T/sal"

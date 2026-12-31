@@ -8,7 +8,7 @@ import {
   resolveNotifColor,
   type StoredNotification,
 } from "../store"
-import { invocarAccion } from "../panel/item/acciones"
+import { invocarAccion } from "../acciones"
 import IconoAppNotificacion from "../panel/item/IconoAplicacion"
 import { aMarcadoPango, aplanarParrafos, limpiarMarcado } from "../marcado"
 import { resolverAccionesPopup } from "./logica.ts"

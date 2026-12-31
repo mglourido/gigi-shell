@@ -27,6 +27,8 @@ bind(mod .. " + Q", hl.dsp.exec_cmd("~/x/abrir-terminal.sh || " .. vars.terminal
 bind(mod .. " + Z", hl.dsp.exec_cmd("~/x/captura-pantalla.sh region "
   .. vars.ruta))
 
+bind(mod .. " + SHIFT + P", hl.dsp.exec_cmd("~/x/grabar-pantalla.sh region"))
+
 -- movimiento
 
 for _, d in ipairs({ "left", "right" }) do
@@ -59,6 +61,7 @@ test("concatenaciones, llamadas en varias líneas, grupos y combinaciones repeti
     ["Ventanas", "Super+W", "Maximizar ventana"],
     ["Ventanas", "Super+Q", "Abrir terminal"],
     ["Ventanas", "Super+Z", "Captura de región"],
+    ["Ventanas", "Super+Shift+P", "Grabar región de pantalla"],
     ["Movimiento", "Super+←", "Mover foco ←"],
     ["Movimiento", "Super+→", "Mover foco →"],
     ["Movimiento", "Mute", "Silenciar/activar audio"],

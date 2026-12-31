@@ -1,28 +1,17 @@
 #!/usr/bin/env bash
-# Monitor de captura de pantalla (compartir + grabar).
-#
-# Escribe ~/.config/gigishell/screencast.json; `CapturaPantalla` en la barra lo
-# observa con un FileMonitor y muestra un icono rojo
-# mientras algo esté capturando. Mismo patrón que updates-monitor.sh.
-#
-# Un único coordinador conserva por separado los dos estados:
-#   - portal: `pw-mon` filtra eventos de vídeo, agrupa cada ráfaga y solo entonces
-#             ejecuta `pw-dump`; los cambios de audio no provocan consultas.
-#   - grabadores: sondea únicamente `pgrep` cada 3 s; cubre los que usan
-#                 wlr-screencopy (wf-recorder y cía.) y NO tocan PipeWire.
-# El coordinador combina ambos estados en memoria, sin archivos temporales ni
-# carreras entre subprocesos.
-#
-# Preferencia (preferences.json), leída UNA sola vez al arrancar — patrón
-# updatesMonitor: el setter maestro de AGS aplica el cambio en caliente vía
-# pkill + relanzar.
-#   screencastIndicator (bool, ausente=true)  maestro; false => borra json y sale
+# Combina las sesiones del portal y los grabadores locales para el indicador de AGS.
+directorio_guion=$(dirname -- "${BASH_SOURCE[0]}")
+# shellcheck source=lib/screencast-pipewire.sh
+source "$directorio_guion/lib/screencast-pipewire.sh" || exit 1
+# shellcheck source=lib/screencast-procesos.sh
+source "$directorio_guion/lib/screencast-procesos.sh" || exit 1
+# shellcheck source=lib/screencast-estado.sh
+source "$directorio_guion/lib/screencast-estado.sh" || exit 1
 
-PREFERENCIAS="$HOME/.config/gigishell/preferences.json"
-SALIDA="$HOME/.config/gigishell/screencast.json"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell"
+PREFERENCIAS="$config/preferences.json"
+SALIDA="$config/screencast.json"
 
-# Grabadores locales (no pasan por el portal): se detectan por proceso.
-GRABADORES=(wf-recorder gpu-screen-recorder wl-screenrec obs)
 INTERVALO=3       # segundos entre sondeos de grabadores
 ESPERA_EVENTOS=0.3 # calma tras un evento de PipeWire antes de recalcular
 
@@ -69,185 +58,8 @@ trap _al_terminar TERM INT
 # ── Estado: quién está capturando ─────────────────────────────────────────────
 # Imprime una línea `kind<TAB>app` por captura activa. Sin capturas, no imprime nada.
 
-# Screencasts del portal. Un cast activo = nodo PipeWire Video/Source creado por
-# xdg-desktop-portal-* que esté `running` O tenga un link `active` hacia un
-# consumidor. Exigir actividad es importante: Discord/Electron puede dejar un
-# nodo `idle` huérfano al cerrar la sesión y su mera existencia no significa que
-# siga capturando. Se excluyen las cámaras (v4l2/libcamera) para que la webcam no
-# encienda el icono. Cuando se puede, se resuelve la app consumidora siguiendo el
-# link hasta su nodo Stream/Input/Video; si no, la etiqueta cae a "Pantalla".
-# Patrones fijados con datos reales en la Task 1 (Discord compartiendo):
-#   nodo del portal   -> media.class=Video/Source, node.name="xdg-desktop-portal-hyprland"
-#   webcam (a excluir)-> media.class=Video/Source, node.name="v4l2_input.*"
-#   consumidor        -> media.class=Stream/Input/Video, node.name="Discord"
-#                        (application.name viene VACÍO: el nombre está en node.name)
-#   enlace            -> link.output.node=<portal> / link.input.node=<consumidor>, NÚMEROS
-fuentes_portal() {
-    pw-dump 2>/dev/null | jq -r '
-      ([ .[]
-         | select(.type == "PipeWire:Interface:Node")
-         | (.info.props // {}) as $props
-         | select(($props["media.class"] // "") == "Video/Source")
-         | select((($props["node.name"] // "") | test("^v4l2_|^libcamera"; "i")) | not)
-         | select(($props["node.name"] // "") | test("xdg-desktop-portal|xdpw"; "i"))
-         | { id: ($props["object.id"] // empty),
-             running: ((.info.state // "") == "running") } ]) as $sources
-      | ($sources | map(.id)) as $source_ids
-      | if ($sources | length) == 0 then empty else
-          # id del nodo consumidor -> nombre a mostrar
-          ([ .[]
-             | select(.type == "PipeWire:Interface:Node")
-             | (.info.props // {}) as $props
-             | select(($props["media.class"] // "") | test("Stream/Input/Video"))
-             | { key: (($props["object.id"] // 0) | tostring),
-                 value: ([$props["application.name"], $props["node.name"], $props["application.process.binary"]]
-                         | map(select(type == "string" and length > 0))
-                         | .[0] // "Pantalla") } ]
-           | from_entries) as $consumers
-          | ([ .[]
-               | select(.type == "PipeWire:Interface:Link")
-               | select((.info.state // "") == "active")
-               | (.info.props // {}) as $props
-               | select(($source_ids | index($props["link.output.node"])) != null)
-               | ($consumers[($props["link.input.node"] | tostring)] // "Pantalla") ]
-             | unique) as $apps
-          | (if ($apps | length) > 0 then $apps
-             elif ($sources | any(.running)) then ["Pantalla"]
-             else [] end)
-          | .[]
-          | "share\t" + .
-        end'
-}
-
-# Grabadores locales, por proceso.
-# `comm` está limitado a 15 caracteres: `pgrep -x gpu-screen-recorder` nunca
-# casa. El argv completo con límites de ejecutable cubre nombres cortos y largos
-# sin confundir argumentos de otros procesos.
-# UN solo pgrep con todos los nombres en alternancia, no uno por grabador: este
-# sondeo corre cada INTERVALO segundos toda la sesión, y eran cuatro forks y
-# cuatro barridos de /proc cada 3 s para responder casi siempre «ninguno». Qué
-# grabador casó se decide después, en bash, sobre las pocas líneas devueltas.
-# Deja el resultado en el global $estado_grabadores en vez de imprimirlo: llamada
-# como `$(fuentes_grabadores)` costaba un fork de bash más en cada vuelta, aparte
-# del de pgrep.
-PATRON_GRABADORES="(^|/)($(IFS='|'; printf '%s' "${GRABADORES[*]}"))([[:space:]]|$)"
-fuentes_grabadores() {
-    local lineas linea grabador
-    estado_grabadores=""
-    lineas=$(pgrep -af "$PATRON_GRABADORES" 2>/dev/null) || return 0
-    for grabador in "${GRABADORES[@]}"; do
-        while IFS= read -r linea; do
-            # `pgrep -a` antepone «PID »; el patrón se aplica al argv, como antes.
-            if [[ "${linea#* }" =~ (^|/)"$grabador"([[:space:]]|$) ]]; then
-                [[ -n "$estado_grabadores" ]] && estado_grabadores+=$'\n'
-                estado_grabadores+="record"$'\t'"$grabador"
-                break
-            fi
-        done <<< "$lineas"
-    done
-}
-
-# ── Escritura atómica, solo si cambió ─────────────────────────────────────────
-# Se compara el conjunto de fuentes (no el JSON entero: checkedAt siempre difiere),
-# así una sesión de 2 h compartiendo no reescribe el fichero ni despierta al widget.
-# El memo arranca con un centinela que NO puede ser un conjunto de fuentes válido:
-# si arrancara vacío, el primer emitir() con nada capturando se compararía consigo
-# mismo, decidiría "no ha cambiado" y NO escribiría — dejando en pie un
-# screencast.json rancio de la sesión anterior (p. ej. un "Discord compartiendo"
-# que sobrevive a un reboot). El icono se quedaba encendido para siempre.
 estado_portal=""
 estado_grabadores=""
-ultimo="__unset__"
-emitir() {
-    local fuentes="$estado_portal"
-    if [[ -n "$estado_grabadores" ]]; then
-        [[ -n "$fuentes" ]] && fuentes+=$'\n'
-        fuentes+="$estado_grabadores"
-    fi
-    [[ "$fuentes" == "$ultimo" ]] && return 0
-    ultimo="$fuentes"
-
-    local temporal="$SALIDA.tmp.$$"
-    if [[ -z "$fuentes" ]]; then
-        jq -n --argjson t "$(date +%s)" '{active:false, checkedAt:$t, sources:[]}' > "$temporal" || { rm -f "$temporal"; return 1; }
-    else
-        printf '%s\n' "$fuentes" | jq -R -s --argjson t "$(date +%s)" '
-          split("\n") | map(select(length > 0) | split("\t") | {kind: .[0], app: .[1]})
-          | {active: (length > 0), checkedAt: $t, sources: .}' > "$temporal" || { rm -f "$temporal"; return 1; }
-    fi
-    mv -f "$temporal" "$SALIDA"
-}
-
-# ── Eventos relevantes de PipeWire ───────────────────────────────────────────
-# `pw-mon -p` separa cada evento con una línea vacía. awk conserva los ids de los
-# nodos de screencast y sus links para reconocer también eventos parciales y
-# eliminaciones, que ya no traen todas las propiedades. Solo emite una señal por
-# cambio de ese subgrafo; volumen, micrófono y el resto del audio se ignoran.
-eventos_video_pipewire() {
-    LC_ALL=C pw-mon -N -a -p 2>/dev/null | awk '
-      BEGIN { RS = ""; ORS = "" }
-
-      function object_id(block, lines, count, i, line) {
-        count = split(block, lines, "\n")
-        for (i = 1; i <= count; i++) {
-          line = lines[i]
-          if (line ~ /^[[:space:]]*id:[[:space:]]*[0-9]+/) {
-            sub(/^[[:space:]]*id:[[:space:]]*/, "", line)
-            sub(/[^0-9].*$/, "", line)
-            return line + 0
-          }
-        }
-        return -1
-      }
-
-      function property_id(block, key, lines, count, i, line, pos, value) {
-        count = split(block, lines, "\n")
-        for (i = 1; i <= count; i++) {
-          line = lines[i]
-          pos = index(line, key " = ")
-          if (pos > 0) {
-            value = substr(line, pos + length(key) + 3)
-            gsub(/["[:space:]]/, "", value)
-            if (value ~ /^[0-9]+$/)
-              return value + 0
-          }
-        }
-        return -1
-      }
-
-      {
-        block = $0
-        id = object_id(block)
-        is_node = block ~ /type: PipeWire:Interface:Node/
-        is_link = block ~ /type: PipeWire:Interface:Link/
-        is_removed = block ~ /(^|\n)removed:/
-
-        if (is_node &&
-            ((block ~ /media.class = "Stream\/Input\/Video"/) ||
-             (block ~ /media.class = "Video\/Source"/ &&
-              block ~ /node.name = "(xdg-desktop-portal|xdpw)/)))
-          video_nodes[id] = 1
-
-        if (is_link) {
-          output_node = property_id(block, "link.output.node")
-          input_node = property_id(block, "link.input.node")
-          if ((output_node in video_nodes) || (input_node in video_nodes))
-            video_links[id] = 1
-        }
-
-        relevant = (id in video_nodes) || (id in video_links)
-        if (is_removed) {
-          delete video_nodes[id]
-          delete video_links[id]
-        }
-
-        if (relevant) {
-          print "video\n"
-          fflush()
-        }
-      }
-    '
-}
 
 actualizar_portal() {
     estado_portal=$(fuentes_portal)

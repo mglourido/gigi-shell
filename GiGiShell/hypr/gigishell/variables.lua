@@ -8,5 +8,4 @@ return {
   fileManager = "dolphin",
   menu = "hyprlauncher",
   ruta_captura_pantalla = "~/Imágenes/Capturas_Pantalla/",
-  ruta_grabacion_pantalla = "~/Videos/Grabaciones_Pantalla",
 }
