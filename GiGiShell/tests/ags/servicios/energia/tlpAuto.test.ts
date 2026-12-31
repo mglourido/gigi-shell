@@ -36,6 +36,13 @@ function termina(ok = true) {
   ocupado(false)
 }
 
+test("la limpieza de la suspensión falsa al arrancar no adelanta el automatismo", () => {
+  ahorro(true)
+  suspension(null)
+  assert.deepEqual(ordenes.splice(0), [])
+  ahorro(false)
+})
+
 test("salir del ahorro con el helper ocupado restaura al quedar libre", () => {
   initTlpAuto()
   ahorro(true)
@@ -94,18 +101,54 @@ test("un fallo al entrar no dispara otro intento ni una restauración innecesari
   assert.equal(tlpMode.get(), "normal")
 })
 
-test("una configuración manual se mantiene mientras quede algún motivo automático", () => {
+test("una configuración manual se mantiene hasta el siguiente ahorro de batería", () => {
   ahorro(true)
   termina()
   seleccionarModoTlp("normal")
   termina()
-  suspension("ahorro")
   ahorro(false)
-  suspension(null)
   assert.deepEqual(ordenes.splice(0), ["ahorro", "normal"])
   ahorro(true)
   termina()
   ahorro(false)
+  termina()
+  assert.deepEqual(ordenes.splice(0), ["ahorro", "normal"])
+})
+
+test("pulsar el modo que ya puso el ahorro no cuenta como selección manual", () => {
+  ahorro(true)
+  termina()
+  seleccionarModoTlp("ahorro")
+  ahorro(false)
+  termina()
+  assert.deepEqual(ordenes.splice(0), ["ahorro", "normal"])
+})
+
+test("la suspensión falsa manda sobre la selección manual y la devuelve al salir", () => {
+  ahorro(true)
+  termina()
+  seleccionarModoTlp("normal")
+  termina()
+  assert.deepEqual(ordenes.splice(0), ["ahorro", "normal"])
+  suspension("ahorro")
+  termina()
+  suspension(null)
+  termina()
+  assert.deepEqual(ordenes.splice(0), ["ahorro", "normal"])
+  ahorro(false)
+  assert.deepEqual(ordenes.splice(0), [])
+})
+
+test("una selección manual durante la suspensión falsa se mantiene al salir", () => {
+  suspension("ahorro")
+  termina()
+  seleccionarModoTlp("normal")
+  termina()
+  suspension(null)
+  assert.deepEqual(ordenes.splice(0), ["ahorro", "normal"])
+  suspension("ahorro")
+  termina()
+  suspension(null)
   termina()
   assert.deepEqual(ordenes.splice(0), ["ahorro", "normal"])
 })

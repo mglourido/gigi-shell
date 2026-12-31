@@ -38,7 +38,7 @@
     "normal": "Normal",
     "ahorro": "Ahorro",
     "aplicando": "Aplicando…",
-    "sinRegistrar": "GiGiShell no tiene una configuración TLP registrada. Selecciona Normal o Ahorro para aplicarla.",
+    "sinRegistrar": "GiGiShell no tiene una configuración TLP registrada. Selecciona Normal o Ahorro para aplicarla. Hasta entonces, ni el modo ahorro ni la suspensión falsa cambiarán entre Normal y Ahorro.",
     "impuesto": {
       "auto": "GiGiShell no tiene registrado un perfil impuesto.",
       "sav": "Perfil registrado por GiGiShell: Ahorro de energía (SAV).",

@@ -6,12 +6,13 @@ let arrancado = false
 let modoSuspension: TlpMode | null = null
 let motivo: TlpMode | null = null
 let modoPrevio: TlpMode | null = null
+/** Una selección en Ajustes anula el ahorro de batería en curso, no el siguiente. */
 let seleccionManual = false
 let fallo: TlpMode | null = null
 let revision = 0
 
 function reconciliar(): void {
-  if (!tlpAvailable || tlpBusy.get() || seleccionManual) return
+  if (!tlpAvailable || tlpBusy.get()) return
   const actual = tlpMode.get()
   // Sin un modo registrado no podemos restaurar un tlp.conf personalizado.
   if (actual === null) return
@@ -32,33 +33,45 @@ function reconciliar(): void {
   })
 }
 
+function ahorroSolicitado(): boolean {
+  return powerSaveActive.get() && tlpAutoInPowerSave.get()
+}
+
 function modoSolicitado(): TlpMode | null {
-  return modoSuspension ?? (powerSaveActive.get() && tlpAutoInPowerSave.get() ? "ahorro" : null)
+  return modoSuspension ?? (ahorroSolicitado() && !seleccionManual ? "ahorro" : null)
 }
 
 function alCambiarMotivo(): void {
+  if (!ahorroSolicitado()) seleccionManual = false
   const deseado = modoSolicitado()
   if (deseado !== motivo) {
     motivo = deseado
     revision++
     fallo = null
-    if (motivo === null) seleccionManual = false
   }
   reconciliar()
 }
 
 /** Selección explícita en Ajustes. Su éxito sustituye la configuración de referencia. */
 export function seleccionarModoTlp(modo: TlpMode): void {
+  // El selector también avisa al pulsar la opción marcada. Tomarlo como una elección
+  // olvidaría el modo previo y dejaría puesto el que impuso el ahorro.
+  if (modo === tlpMode.get()) return
   aplicarConfiguracionTlp(modo, (ok) => {
     if (!ok) return
     modoPrevio = null
     fallo = null
-    seleccionManual = modoSolicitado() !== null
+    modoSuspension = null
+    seleccionManual = ahorroSolicitado()
+    motivo = modoSolicitado()
   })
 }
 
-/** La suspensión falsa tiene prioridad mientras solicite una configuración concreta. */
+/** La suspensión falsa tiene prioridad, también sobre una selección manual anterior. */
 export function fijarModoTlpSuspensionFalsa(modo: TlpMode | null): void {
+  // Al arrancar el shell se restauran todos los efectores: eso no debe adelantar el
+  // automatismo, que `app.ts` aparta para no competir con la construcción de las ventanas.
+  if (modo === null && !arrancado) return
   modoSuspension = modo
   initTlpAuto()
   alCambiarMotivo()

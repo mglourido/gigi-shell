@@ -44,7 +44,11 @@ esac
 
 # El acceso privilegiado puede venir de dos procesos AGS o de la consola.
 # El bloqueo cubre el cambio, su anotación y cualquier restauración.
+# Solo root puede abrirlo: `flock` se conforma con lectura y otro usuario podría retenerlo.
+umask_previa=$(umask)
+umask 077
 exec 9>"$BLOQUEO"
+umask "$umask_previa"
 flock -x -w 10 9 || { echo "TLP está ocupado; no se pudo adquirir el bloqueo" >&2; exit 1; }
 
 case "$mode" in

@@ -22,6 +22,8 @@ igual "sav anota sin tocar la configuración" "sav A" "$(ver marca) $(ver tlp.co
 correr auto
 igual "auto borra la anotación y usa start" "- tlp start" "$(ver marca) $(registro)"
 igual "sin temporales" 0 "$(sobras)"
+# Con permiso de lectura, cualquier usuario local podría retener el bloqueo.
+igual "el bloqueo solo lo abre su dueño" 600 "$(stat -c %a "$RUN/tlp.lock")"
 
 montar; echo previo > "$ETC/tlp.conf"; falso tlp 'exit 1'
 correr ahorro

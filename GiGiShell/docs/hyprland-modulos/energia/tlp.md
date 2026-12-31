@@ -20,7 +20,8 @@ que se separa **fuente versionada** de **copia de confianza root-owned**:
 restaura el `/etc/tlp.conf` anterior, intenta reaplicarlo y no actualiza `active`. **`install.sh` no toca
 `/etc/tlp.conf`**: lo hace el helper la primera vez que se elige un perfil; si tenías un `tlp.conf` afinado,
 pégalo en `system/tlp/normal.conf` antes de reinstalar. El ayudante bloquea las escrituras con
-`flock` en `/run/gigishell-tlp.lock` durante toda la operación, incluida la restauración.
+`flock` en `/run/gigishell-tlp.lock` durante toda la operación, incluida la restauración. El fichero nace
+con permisos 600: `flock` se conforma con lectura y otro usuario podría retenerlo.
 
 **Por qué es seguro:** todo lo que `sudo` toca es root-owned y la regla casa el comando **exacto con argumento
 fijo** (`normal`/`ahorro`/`sav`/`ac`/`auto`), no un script de `~/.config`. Editar el repo no cambia lo que
@@ -54,7 +55,9 @@ corre como root hasta reinstalar con `sudo` a propósito. El `-n` evita colgarse
   registrado por el ayudante. `tlpBusy` bloquea el selector mientras el ayudante corre.
 - `tlpAuto.ts` coordina ambos cambios temporales de configuración. Una suspensión falsa con modo explícito
   tiene prioridad durante su duración. Al salir, el ahorro por batería sigue aplicándose si corresponde.
-  El modo anterior se conserva hasta que se restaura con éxito o se confirma una selección manual.
+  El modo anterior se conserva hasta que se restaura con éxito o se confirma una selección manual, que
+  anula el ahorro en curso pero no una suspensión falsa posterior. Pulsar la opción ya marcada no cuenta
+  como selección: olvidaría el modo anterior y dejaría puesto el que impuso el ahorro.
   Si falla el ayudante, el siguiente cambio de motivo permite reintentar sin generar un bucle.
 - **Forzar modo ahorro** (`forcePowerSave` en `~/.config/power-save/config.json`) hace `powerSaveActive`
   verdadero ignorando nivel/carga/batería (también en sobremesa). Lo desactiva
