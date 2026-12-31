@@ -3,7 +3,7 @@
 La raíz conserva únicamente las fachadas que consumen otros módulos:
 
 - `NotificationPanel.tsx`: ventana del panel lateral.
-- `NotificationPopup.tsx`: ventana y conexión de los popups.
+- `NotificationPopup.tsx`: ventana de los popups y gestión de los que entran.
 - `store.ts`: fachada compatible del estado compartido.
 
 El resto del código se agrupa por responsabilidad:
@@ -13,8 +13,8 @@ El resto del código se agrupa por responsabilidad:
 - `popup/`: elemento visual, pila, disposición, duración y control de ráfagas.
 - `estado/`: modelos, almacenamiento, estado de panel, presentación y persistencia JSON.
 - `iconos/`: resolución compartida de logos y caché acotada en memoria.
-- `procesamiento/`: entrada y transformación de notificaciones recibidas.
-- `daemon/`: comprobación del propietario D-Bus y aviso de conflicto.
+- `procesamiento/`: recepción (`recepcion.ts`, conectada una vez desde `app.ts`) y transformación de notificaciones.
+- `daemon/`: adaptador de AstalNotifd (`astal.ts`), comprobación del propietario D-Bus y aviso de conflicto.
 - `rules/`: motor puro de reglas y validación.
 - `history/`: lógica y almacenamiento del historial.
 - `cleanup/`: limpieza por arranque, caducidad y programación.

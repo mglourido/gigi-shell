@@ -1,4 +1,4 @@
-import AstalNotifd from "gi://AstalNotifd"
+import { invocarAccionAstal } from "../../daemon/astal.ts"
 import type { StoredNotification } from "../../store"
 import { ACCION_MOSTRAR_UBICACION } from "../../procesamiento/ubicacionArchivo"
 import { mostrarUbicacion } from "../../../../utilidades/mostrarUbicacion"
@@ -10,7 +10,5 @@ export function invocarAccion(notificacion: StoredNotification, idAccion: string
     if (notificacion.archivo) mostrarUbicacion(notificacion.archivo)
     return
   }
-  try {
-    AstalNotifd.get_default().get_notification(notificacion.id)?.invoke(idAccion)
-  } catch (_) {}
+  invocarAccionAstal(notificacion.id, idAccion)
 }

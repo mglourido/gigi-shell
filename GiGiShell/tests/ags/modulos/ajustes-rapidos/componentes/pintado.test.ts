@@ -17,7 +17,7 @@ simular({
   "gi://cairo": { default: { Operator: { COLOR_DODGE: 1, SCREEN: 2 } } },
 })
 const base = "../../../../../ags/modulos/ajustes-rapidos/componentes"
-const conMarca = (await import(`${base}/conMarcaEnPista.ts`)).default
+const conMarca = (await import(`${base}/../../../componentes/conMarcaEnPista.ts`)).default
 const { pintarOndasProgreso } = await import(`${base}/ondasProgreso.ts`)
 
 function lienzo() {

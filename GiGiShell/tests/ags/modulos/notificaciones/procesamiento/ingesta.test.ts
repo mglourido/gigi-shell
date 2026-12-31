@@ -31,7 +31,6 @@ instalarDobles({
   } })`,
   "../sonido/reproductor.ts": "export const reproducirSonidoNotificacion = (e) => { globalThis.__sonidos.push(e) }",
   "../autoDnd/watcher.ts": "export const notificacionPermitida = () => true",
-  "../popup/pila.ts": "export const esPopupDuplicado = () => false",
   "../../../servicios/energia/suspensionFalsa/dnd.ts": "export const silencioDeSuspensionFalsa = () => false",
   "../../../servicios/energia/powerState.ts": `const f = (v) => Object.assign(() => v, { get: () => v, subscribe: () => () => {} })
     export const notifProcessingSuspended = f(false), sfSilenciarNotificaciones = f(true), sfSilenciarReloj = f(false)`,

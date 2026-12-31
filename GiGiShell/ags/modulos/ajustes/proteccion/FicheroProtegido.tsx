@@ -215,13 +215,18 @@ export default function FicheroProtegido({ inicial }: { inicial: Fichero }) {
   const [historial, setHistorial] = createState<EntradaHistorial[]>([])
   const [soloDenegados, setSoloDenegados] = createState(false)
 
-  const pedir = () => pedirHistorial(ruta(), LIMITE_HISTORIAL, setHistorial)
+  let cancelarHistorial: (() => void) | undefined
+  const pedir = () => {
+    cancelarHistorial?.()
+    cancelarHistorial = pedirHistorial(ruta(), LIMITE_HISTORIAL, setHistorial)
+  }
   // Mientras está desplegado, cada cambio del archivo (un permiso concedido, una
   // ruta nueva) vuelve a pedir el historial, que es donde se ve el efecto.
   const soltar = fichero.subscribe(() => { if (desplegado.get()) pedir() })
   let temporizadorConfirmar: ReturnType<typeof setTimeout> | null = null
   onCleanup(() => {
     soltar()
+    cancelarHistorial?.()
     if (temporizadorConfirmar !== null) clearTimeout(temporizadorConfirmar)
   })
 
@@ -246,6 +251,7 @@ export default function FicheroProtegido({ inicial }: { inicial: Fichero }) {
           const abrir = !desplegado.get()
           setDesplegado(abrir)
           if (abrir) pedir()
+          else cancelarHistorial?.()
         }}
       >
         <box spacing={10}>

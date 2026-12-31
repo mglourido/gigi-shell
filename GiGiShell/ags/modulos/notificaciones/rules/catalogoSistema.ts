@@ -149,8 +149,6 @@ function cargar(crudo: unknown): CategoriaCatalogo[] {
 const GRUPOS = cargar(datos)
 
 /** El orden del JSON ES el orden en pantalla, de lo que más importa vigilar a lo más accesorio. */
-export const CATEGORIAS_SISTEMA: CategoriaSistema[] = GRUPOS.map(g => g.categoria)
-
 export const CATALOGO_SISTEMA: EventoSistema[] = GRUPOS.flatMap(g => g.eventos)
 
 const PORID = new Map(CATALOGO_SISTEMA.map(e => [e.id, e]))

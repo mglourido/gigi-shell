@@ -1,6 +1,6 @@
 // Vigila que seamos NOSOTROS quienes servimos las notificaciones de la sesión.
 //
-// `ingest()` solo corre desde la señal "notified" de AstalNotifd, y esa señal solo llega si
+// Las notificaciones en vivo llegan por "notified", y esa señal solo llega si
 // AstalNotifd es el dueño del nombre D-Bus `org.freedesktop.Notifications`. Solo un proceso
 // puede tenerlo: si otro daemon (dunst, mako…) se adelanta, el shell se queda sin recibir una
 // sola notificación —ni popups, ni lista activa, ni historial— y el síntoma
@@ -91,7 +91,7 @@ function warnOnce(c: DaemonConflict): void {
 
 let started = false
 
-/** Se llama una vez desde app.ts (después de NotificationPopup, que crea el AstalNotifd). */
+/** Se llama una vez desde app.ts (después de inicializar la recepción en AstalNotifd). */
 export function initNotifDaemonCheck(): void {
   if (started) return
   started = true

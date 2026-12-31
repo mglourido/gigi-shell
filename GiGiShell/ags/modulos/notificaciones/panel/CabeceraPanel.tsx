@@ -1,7 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import { createState, onCleanup } from "ags"
 import GLib from "gi://GLib"
-import AstalNotifd from "gi://AstalNotifd"
+import { alternarNoMolestar, noMolestarActivo, observarNoMolestar } from "../daemon/astal.ts"
 import {
   notifications,
   notifPanelVisible,
@@ -18,7 +18,6 @@ import {
 } from "../store"
 import AppFilterBar from "../settings/AppFilterBar"
 import { openSettingsPanel } from "../../../estado/shell"
-import { crearCicloVida } from "../../../utilidades/cicloVida"
 
 function FiltrosAplicaciones() {
   const obtenerAplicaciones = (): string[] => getAppsWithNotifs().slice(1).sort()
@@ -41,8 +40,6 @@ function FiltrosAplicaciones() {
 }
 
 export default function CabeceraPanel() {
-  const notifd = AstalNotifd.get_default()
-
   // Los contadores no se recalculan con el panel cerrado: se ponen al día al abrir.
   // Ambos valores se obtienen en un solo recorrido y solo controlan widgets invisibles
   // mientras el panel permanece cerrado.
@@ -61,10 +58,10 @@ export default function CabeceraPanel() {
 
   const noLeidas = contadores((valor) => valor.noLeidas)
   const hayNotificaciones = contadores((valor) => valor.hayNotificaciones)
-  const [noMolestar, setNoMolestar] = createState(notifd.dontDisturb)
+  const [noMolestar, setNoMolestar] = createState(noMolestarActivo())
   const [confirmarBorrado, setConfirmarBorrado] = createState(false)
   let temporizadorConfirmacion: number | null = null
-  crearCicloVida().conectarSenales(notifd, ["notify::dont-disturb"], () => setNoMolestar(notifd.dontDisturb))
+  onCleanup(observarNoMolestar(setNoMolestar))
   onCleanup(() => { if (temporizadorConfirmacion !== null) GLib.source_remove(temporizadorConfirmacion) })
 
   function borrarTodasConConfirmacion(): void {
@@ -133,7 +130,7 @@ export default function CabeceraPanel() {
             : ["np-icon-btn"])}
           valign={Gtk.Align.CENTER}
           tooltipText={noMolestar((activo) => activo ? "Desactivar no molestar" : "Activar no molestar")}
-          onClicked={() => { notifd.dontDisturb = !notifd.dontDisturb }}
+          onClicked={alternarNoMolestar}
         >
           <label cssClasses={["np-btn-icon"]} label={noMolestar((activo) => activo ? "󰪑" : "󰂚")} />
         </button>
