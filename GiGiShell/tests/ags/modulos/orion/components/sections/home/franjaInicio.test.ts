@@ -78,7 +78,7 @@ if (!sinAgs) {
       "ags/servicios/multimedia/mediaClient": { findMediaClient: (r: any, cs: any[]) => cs.find((c) => c.class === r.ventana) },
       "ags/servicios/multimedia/colorCaratula": { ACENTO_MEDIA_PREDETERMINADO: 0, semillaDeCaratula: () => 0,
         tonosDeAcento: () => ({ acentoLegible: [1, 2, 3] }) },
-      "ags/servicios/multimedia/dispositivoActual": { connectSpotify: spotify, describirDispositivo: () => dispositivo,
+      "ags/servicios/multimedia/dispositivoActual": { cambiosDispositivo: spotify, describirDispositivo: () => dispositivo,
         pedirDispositivo: () => { escuchasDispositivo++; return () => { escuchasDispositivo-- } } },
       "ags/servicios/multimedia/streamDeReproductor": { streamEsDeReproductor: () => false, streamEsDeJuego: () => false },
       "ags/servicios/multimedia/presetsApps": { propsDeStream: () => ({}) },

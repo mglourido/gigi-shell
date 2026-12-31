@@ -210,7 +210,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     clases (`.Orion .fs-control.principal`) y le ganarían por especificidad al proveedor inline.
   - **Dónde suena** sale de `servicios/multimedia/dispositivoActual.ts` (regla en
     `servicios/multimedia/CLAUDE.md`). La tarjeta lo pide (`pedirDispositivo`) solo con Orion
-    abierto **y en Inicio**, y `connectSpotify` está entre las fuentes de su reconstrucción.
+    abierto **y en Inicio**, y `cambiosDispositivo` está entre las fuentes de su reconstrucción.
   - **La rueda del ratón cambia de página del carrusel en TODA la tarjeta.** Antes solo sobre la
     cabecera (`contains_pointer()` de un controlador de movimiento en una franja de 18 px): sobre
     las filas de «Reciente», casi toda la tarjeta, no hacía nada, y por eso «a veces» funcionaba.

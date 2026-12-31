@@ -46,7 +46,7 @@ import {
   ACENTO_MEDIA_PREDETERMINADO, semillaDeCaratula, tonosDeAcento,
 } from "../../../../../servicios/multimedia/colorCaratula"
 import {
-  connectSpotify, describirDispositivo, pedirDispositivo,
+  cambiosDispositivo, describirDispositivo, pedirDispositivo,
 } from "../../../../../servicios/multimedia/dispositivoActual"
 import AstalHyprland from "gi://AstalHyprland"
 import { suscribirDatosEscritorios } from "../../../../../servicios/escritorios/controlador"
@@ -1267,11 +1267,11 @@ function TarjetaSonando(lado: LadoSonando): Gtk.Widget {
 
   // `revisionMultimedia` sube en cada cambio de un reproductor (pista, estado,
   // carátula resuelta) salvo la posición, que es lo único que cambia por segundo.
-  // `connectSpotify`: llega la respuesta de la Web API con el dispositivo.
+  // `cambiosDispositivo`: llega la respuesta de la Web API con el dispositivo.
   // Sin reproductor está descolgada y el vaciado de la ventana no la ve; su dibujo retenía la tarjeta
   // entera, deslizador incluido, cada vez que se iba un monitor.
   onCleanup(() => vaciarArbol(filaProgreso))
-  return conReconstruccionPerezosa(tarjeta, reconstruir, [reproductoresMultimedia, revisionMultimedia, connectSpotify, clientesJuego])
+  return conReconstruccionPerezosa(tarjeta, reconstruir, [reproductoresMultimedia, revisionMultimedia, cambiosDispositivo, clientesJuego])
 }
 
 // ── Carrusel ──────────────────────────────────────────────────────────────────

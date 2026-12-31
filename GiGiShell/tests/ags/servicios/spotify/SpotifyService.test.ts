@@ -47,6 +47,7 @@ test("sin credenciales, incompletas o corruptas no se llama a la red", async () 
     s.credencialesCambiaron()
     assert.equal(s.hayCredenciales(), false, String(contenido))
     assert.equal(await s.getAccessToken(), null)
+    assert.equal(await s.leerDispositivoActivo(), null)
   }
   assert.equal(ejecutados.length, 0)
 })

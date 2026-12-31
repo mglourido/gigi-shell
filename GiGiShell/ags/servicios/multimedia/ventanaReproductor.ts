@@ -1,13 +1,16 @@
-import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
 import { findMediaClient } from "./mediaClient"
+import { enfocarVentana } from "../ventanas/acciones"
 
-export function enfocarVentanaReproductor(reproductor: Parameters<typeof findMediaClient>[0]): void {
+export function enfocarVentanaReproductor(
+  reproductor: Parameters<typeof findMediaClient>[0],
+  antesDeEnfocar?: () => void,
+): void {
+  if (!reproductor) return
   const hypr = AstalHyprland.get_default()
   const cliente = findMediaClient(reproductor, hypr.get_clients?.() ?? [])
   if (!cliente?.address) return
 
-  const direccion = String(cliente.address)
-  const normalizada = direccion.startsWith("0x") ? direccion : `0x${direccion}`
-  void execAsync(["hyprctl", "dispatch", `hl.dsp.focus({window='address:${normalizada}'})`]).catch(() => {})
+  antesDeEnfocar?.()
+  void enfocarVentana(String(cliente.address))
 }

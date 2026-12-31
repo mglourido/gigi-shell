@@ -29,14 +29,16 @@ const aliases = (value: unknown): string[] => {
   return [...new Set([normalize(raw), normalize(short)].filter(Boolean))]
 }
 
-const playerAliases = (player: MediaPlayerRef): Set<string> => {
-  const busId = String(player.bus_name ?? "")
+export function identificadorAplicacionMpris(bus: string | null | undefined): string {
+  return String(bus ?? "")
     .replace(/^org\.mpris\.MediaPlayer2\./i, "")
     .replace(/\.instance[^.]*$/i, "")
+}
 
+const playerAliases = (player: MediaPlayerRef): Set<string> => {
   return new Set([
     ...aliases(player.entry),
-    ...aliases(busId),
+    ...aliases(identificadorAplicacionMpris(player.bus_name)),
     ...aliases(player.identity),
   ])
 }
