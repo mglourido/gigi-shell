@@ -9,7 +9,7 @@ local function llamadas()
   local raiz = "'" .. T.RAIZ
   local f = assert(LS("grep -rHoE --exclude=*.md --exclude-dir=node_modules --exclude-dir=@girs "
     .. "--exclude-dir=__pycache__ "
-    .. "'GiGiShell\\.[a-z_]+|([vV]istaEnVivo)\\([\"`][a-z_]+' " .. raiz .. "/ags' " .. raiz .. "/hypr/scripts' "
+    .. "'GiGiShell\\.[a-z_]+|encolar\\([\"`][a-z_]+' " .. raiz .. "/ags' " .. raiz .. "/hypr/scripts' "
     .. raiz .. "/system' " .. raiz .. "/inicializador' " .. raiz .. "/hypr/hypridle.conf'"))
   for linea in f:lines() do
     local fichero, resto = linea:match("^(.-):(.*)$")

@@ -1,6 +1,6 @@
-import { resolverMonitorHyprland } from "../../../servicios/escritorios/monitor"
 // Observa el foco del escritorio activo de cada salida con las señales compartidas.
 import type { Gdk } from "ags/gtk4"
+import { resolverMonitorHyprland } from "../../../servicios/escritorios/monitor"
 import { obtenerHyprland, suscribirDatosEscritorios } from "../../../servicios/escritorios/controlador"
 
 export function debeMostrarMascotaEnMonitor(monitorGdk: Gdk.Monitor): boolean {
