@@ -27,7 +27,8 @@ funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_
     instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
     configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve generar_locale \
-    elegir_ananicy_ags instalar_regla_ananicy_ags base_xdg_es_nuestra
+    elegir_ananicy_ags instalar_regla_ananicy_ags base_xdg_es_nuestra \
+    preguntar_rutas_servicios cargar_rutas_servicios avisar_ruta_no_leida
 sed -i -e "s|/sys/class/power_supply|$T/energia|g" -e "s|/sys/bus/pci/devices|$T/pci|g" \
     -e "s|/var/lib/pacman/db.lck|$T/db.lck|g" -e "s|/proc/\[0-9\]\*/comm|$T/proc/[0-9]*/comm|" \
     -e "s|/proc/}|$T/proc/}|" -e "s|/etc/shells|$T/shells|g" -e "s|/etc/locale.gen|$T/locale.gen|g" \
@@ -110,6 +111,41 @@ cd '$BX/casa'; source '$T/bases.sh'"
 igual "una base nuestra de una versión anterior se actualiza" nueva "$(cat "$BX/xdg/kdeglobals")"
 igual "una base editada se conserva" editada "$(cat "$BX/xdg/mimeapps.list")"
 contiene "y se dice cómo reemplazarla" 'sudo install -Dm644 .*/mimeapps.list' "$SALIDA"
+
+# Con una ruta guardada, la base va allí aunque la sesión no la lea, y la de antes no se toca.
+echo vieja > "$BX/xdg/kdeglobals"
+guion "GIGISHELL='$BX/casa/GiGiShell' XDG_CONFIG_DIRS='$BX/xdg'; declare -A RUTAS_PEDIDAS=([kde]='$BX/otra ruta')
+gigishell() { git --git-dir='$BX/repo' --work-tree='$BX/casa' \"\$@\"; }
+source '$RAIZ/bin/config-xdg.sh'; source '$RAIZ/bin/rutas-servicios.sh'; directorio_administrado() { :; }
+mkdir -p '$BX/otra ruta'; cd '$BX/casa'; source '$T/bases.sh'"
+igual "la base va a la ruta guardada" nueva "$(cat "$BX/otra ruta/kdeglobals")"
+igual "sin tocar la anterior" vieja "$(cat "$BX/xdg/kdeglobals")"
+contiene "y avisa de que no se lee" 'kde: instalado en .*otra ruta/kdeglobals, pero el servicio no lee esa ruta todavía' "$SALIDA"
+
+# ── Rutas de servicio: lo respondido se guarda y lo guardado manda ──
+utilidades jq realpath mv dirname
+RUTAS_JSON="$CASA/.config/gigishell/rutas-servicios.json"
+rutas() {   # RESPUESTAS → las da una por línea; vacío = no se pregunta (actualizar)
+    sed -i "s|</dev/tty|<\&9|g" "$FUNCIONES"
+    printf '%b' "$1" > "$T/respuestas"
+    guion "GIGISHELL='$RAIZ'; declare -A RUTAS_PEDIDAS=(); source '$RAIZ/bin/config-xdg.sh'; source '$RAIZ/bin/rutas-guardadas.sh'
+preguntar_si_no() { :; }; exec 9< '$T/respuestas'
+[[ -s '$T/respuestas' ]] && preguntar_rutas_servicios
+cargar_rutas_servicios; printf '<%s>' \"\${RUTAS_PEDIDAS[udev]:-}\" \"\${RUTAS_PEDIDAS[sddm]:-}\""
+}
+echo '{"udev":"/opt/u","sddm":"/opt/s"}' > "$RUTAS_JSON"
+rutas ''
+igual "al actualizar se leen sin preguntar" "</opt/u></opt/s>" "$SALIDA"
+rutas '\n\n\n\n\n\n\n'
+contiene "en blanco conserva lo guardado en Ajustes" "</opt/u></opt/s>" "$SALIDA"
+rutas '\n\nauto\n\n\n/opt/mi sddm/\n\n'
+contiene "«auto» detecta y una ruta nueva sustituye" "<></opt/mi sddm>" "$SALIDA"
+igual "y queda guardado" '{"sddm":"/opt/mi sddm"}' "$(jq -c . "$RUTAS_JSON")"
+echo '{' > "$RUTAS_JSON"
+rutas '\n\n/opt/n\n\n\n\n\n'
+contiene "si no se puede guardar, esta instalación usa lo respondido" "</opt/n><>" "$SALIDA"
+igual "sin pisar el JSON ilegible" '{' "$(< "$RUTAS_JSON")"
+rm -- "$RUTAS_JSON"
 
 # ── Idioma de las fechas (el LC_TIME de env.lua) ──
 utilidades tee grep sed

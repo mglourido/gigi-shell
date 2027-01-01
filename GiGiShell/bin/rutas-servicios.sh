@@ -53,28 +53,36 @@ archivo_visto_por_servicio() {
   return 1
 }
 
+# destino_servicio SERVICIO NOMBRE [DIRECTORIO]: dónde instalar el archivo. Un directorio pedido
+# manda aunque el servicio no lo lea todavía; si no sirve, falla en vez de detectar otro, que
+# dejaría una segunda copia donde el usuario no la espera.
 destino_servicio() {
-  local servicio="$1" nombre="$2" pedido="${3:-}" activo dir real elegido= primero=
-  activo="$(archivo_visto_por_servicio "$servicio" "$nombre" || true)"
-  while IFS= read -r dir; do
-    [[ "$dir" == /* && "$dir" != / ]] || continue
-    real="$(realpath -m -- "$dir")" || continue
-    case "$dir:$real" in /run/*:*|/run:*|*:/run/*|*:/run) continue ;; esac
-    case "$dir" in /usr/lib/*) [[ "$servicio" == kde || "$servicio" == mime ]] || continue ;; esac
-    directorio_administrado "$(realpath -ms -- "$dir")" && directorio_administrado "$real" || continue
-    [[ -n "$primero" ]] || primero="$real"
-    if [[ -n "$pedido" && "$pedido" == "$real" ]]; then
-      elegido="$real"
+  local servicio="$1" nombre="$2" pedido="${3:-}" activo dir real elegido=
+  if [[ -n "$pedido" ]]; then
+    [[ "$pedido" == /* && "$pedido" != / ]] && real="$(realpath -m -- "$pedido")" || return 1
+    case "$(realpath -ms -- "$pedido"):$real" in
+      /run:*|/run/*:*|*:/run|*:/run/*|*:/)
+        warn "$servicio: $pedido no sirve para una configuración permanente." >&2
+        return 1 ;;
+    esac
+    if ! directorio_administrado "$(realpath -ms -- "$pedido")" || ! directorio_administrado "$real"; then
+      warn "$servicio: no uso $pedido porque puede modificarlo alguien que no es root." >&2
+      return 1
     fi
-  done < <(directorios_servicio "$servicio")
+    if [[ "$servicio" == sudoers ]]; then
+      ! como_root_servicio test -L "$real/$nombre" || return 1
+    else
+      [[ ! -L "$real/$nombre" ]] || return 1
+    fi
+    printf '%s/%s\n' "$real" "$nombre"
+    return 0
+  fi
 
+  activo="$(archivo_visto_por_servicio "$servicio" "$nombre" || true)"
   # Conserva un archivo leído en una actualización. Evita copias que compitan
   # entre sí y respeta las máscaras del administrador, incluido /dev/null.
   if [[ -n "$activo" ]]; then
     dir="$(realpath -m -- "${activo%/*}")" || return 1
-    if [[ -n "$pedido" && "$elegido" != "$dir" ]]; then
-      warn "$servicio: ya se lee $activo; conservo esa ubicación." >&2
-    fi
     if [[ "$servicio" == sudoers ]]; then
       como_root_servicio test -f "$activo" && ! como_root_servicio test -L "$activo" || return 1
     else
@@ -82,11 +90,19 @@ destino_servicio() {
     fi
     [[ "$activo" != /usr/lib/* && "$activo" != /run/* && "$dir" != /run/* ]] &&
       directorio_administrado "$(realpath -ms -- "${activo%/*}")" && directorio_administrado "$dir" || return 1
-    elegido="$dir"
-  elif [[ -n "$pedido" && -z "$elegido" ]]; then
-    warn "$servicio: la ruta indicada no es un directorio persistente del servicio administrado por root; uso la detección automática." >&2
+    printf '%s/%s\n' "$dir" "$nombre"
+    return 0
   fi
-  elegido="${elegido:-$primero}"
+
+  while IFS= read -r dir; do
+    [[ "$dir" == /* && "$dir" != / ]] || continue
+    real="$(realpath -m -- "$dir")" || continue
+    case "$dir:$real" in /run/*:*|/run:*|*:/run/*|*:/run) continue ;; esac
+    case "$dir" in /usr/lib/*) [[ "$servicio" == kde || "$servicio" == mime ]] || continue ;; esac
+    directorio_administrado "$(realpath -ms -- "$dir")" && directorio_administrado "$real" || continue
+    elegido="$real"
+    break
+  done < <(directorios_servicio "$servicio")
   [[ -n "$elegido" ]] || return 1
   printf '%s/%s\n' "$elegido" "$nombre"
 }
