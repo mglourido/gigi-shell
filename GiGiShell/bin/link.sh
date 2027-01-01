@@ -406,8 +406,8 @@ copiar_datos_anteriores "$HOME/.local/share/orion" "$datos_usuario/orion" favori
 
 # ── Bases de escritorio ──────────────────────────────────────────────────────
 # GIO y KDE combinan la configuración del usuario con las bases globales. La
-# instalación pone las bases de GiGiShell en /etc/xdg si la sesión lo consulta.
-# Cuando la sesión usa otros directorios, sus bases tienen prioridad.
+# instalación usa un directorio global XDG administrado por root. Cuando la
+# sesión ya encuentra una base, se conserva su configuración.
 bases_diferidas="${LINK_BASES_DIFERIDAS:-0}"
 config_apps="$(xdg_config_usuario)"
 BASES_XDG=(kdeglobals mimeapps.list)

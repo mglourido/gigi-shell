@@ -232,6 +232,28 @@ módulos y scripts que acompañan esa configuración. Si mueves solo el archivo 
 los recursos se cargan desde el enlace `hypr` instalado en XDG. Al iniciar la sesión,
 Hyprland comunica el directorio de recursos a AGS, los atajos y los servicios que lanza.
 
+## Rutas de configuración de los servicios
+
+En una instalación interactiva puedes activar «Personalizar las rutas de configuración por
+servicio». El valor predeterminado es **No**. Si respondes que sí, deja en blanco los servicios
+que quieras detectar automáticamente. Las actualizaciones y las instalaciones con `ASSUME_YES=1`
+detectan las rutas sin preguntar.
+
+- **KDE y asociaciones MIME:** la base global debe quedar en un directorio de `XDG_CONFIG_DIRS`
+  administrado por root. El instalador conserva una base que ya encuentra la sesión.
+- **udev, módulos del kernel y logind:** admiten sus drop-ins persistentes de `/etc` y
+  `/usr/local/lib`, incluidos alias del mismo directorio. Se respeta el orden de búsqueda y se
+  conserva un archivo o una máscara activa. El instalador comprueba que la regla de udev sea
+  válida y que `systemd-analyze cat-config systemd/logind.conf` muestre el ajuste efectivo.
+- **SDDM:** puedes indicar el directorio físico al que apunta `/etc/sddm.conf.d`. SDDM y Ajustes
+  deben seguir viendo el mismo archivo a través de esa ruta. SDDM conserva la precedencia de
+  su configuración principal y de otros drop-ins.
+- **sudo:** se detectan los `includedir` absolutos de la política válida. Se comprueba la política
+  completa con `visudo` y se restaura la regla anterior si la nueva falla o queda fuera de ella.
+
+Una ruta debe estar ya en la búsqueda del servicio. Los demás archivos del sistema, como
+`fstab` o la configuración de GRUB, siguen las rutas que establezca la distribución.
+
 ## Qué vive fuera del repo
 
 El estado de usuario y los secretos nunca se versionan. Para conservar el mismo estado en otro equipo,

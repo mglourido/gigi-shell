@@ -29,6 +29,7 @@ warn() { printf 'AVISO   %s\n' "$*"; warnings=$((warnings + 1)); }
 # ignorada en esta lista.
 required=(
   install.sh bin/link.sh bin/config-xdg.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh
+  bin/rutas-servicios.sh bin/instalar-regla-sudoers.sh
   bin/configurar-dolphin.sh bin/configurar-vscode.sh bin/generar-hyprcursor.sh
   bin/rust-al-dia.sh
   ags/app.ts ags/estilos/style.scss
