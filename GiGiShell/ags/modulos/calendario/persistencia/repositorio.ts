@@ -1,9 +1,8 @@
 // Acceso a disco del calendario. Es la única pieza de `persistencia/` que toca GLib; el esquema y
 // la migración son puros y se prueban con `node --test`.
 //
-// Ruta: `~/.config/gigishell/calendario.json`, fuera del repositorio. La antigua
-// (`~/.config/ags/calendar-events.json`) caía DENTRO, porque `~/.config/ags` es un symlink a
-// `~/GiGiShell/ags` — ver `migracion.ts`.
+// El calendario vive en XDG. Se admite el almacén antiguo tanto junto al enlace de AGS
+// como en su ubicación histórica bajo el home.
 
 import GLib from "gi://GLib"
 import {
@@ -16,7 +15,8 @@ import type { ArchivoCalendario } from "./esquema.ts"
 import { migrarArchivoAntiguo } from "./migracion.ts"
 
 export const RUTA_CALENDARIO = rutaConfig("calendario.json")
-export const RUTA_ANTIGUA = `${GLib.get_home_dir()}/.config/ags/calendar-events.json`
+export const RUTA_ANTIGUA = `${GLib.get_user_config_dir()}/ags/calendar-events.json`
+const RUTA_HISTORICA = `${GLib.get_home_dir()}/.config/ags/calendar-events.json`
 /** Tokens incrementales de Google. Vive aquí porque solo valen mientras los eventos sigan enteros. */
 export const RUTA_SYNC = rutaConfig("google-calendar-sync.json")
 
@@ -79,11 +79,12 @@ function apartarOriginal(): void {
  * porque el origen está dentro del árbol versionado del repositorio.
  */
 function migrarDesdeRutaAntigua(): ArchivoCalendario | null {
-  if (!GLib.file_test(RUTA_ANTIGUA, GLib.FileTest.EXISTS)) return null
+  const origen = [RUTA_ANTIGUA, RUTA_HISTORICA].find((ruta) => GLib.file_test(ruta, GLib.FileTest.EXISTS))
+  if (!origen) return null
 
-  const crudo = cargarJsonCrudo(RUTA_ANTIGUA, `${ETIQUETA} antiguo`)
+  const crudo = cargarJsonCrudo(origen, `${ETIQUETA} antiguo`)
   if (crudo === null) {
-    console.warn(`[${ETIQUETA}] ${RUTA_ANTIGUA} ilegible; no se migra (el fichero se deja intacto)`)
+    console.warn(`[${ETIQUETA}] ${origen} ilegible; no se migra (el fichero se deja intacto)`)
     return null
   }
 
@@ -101,9 +102,9 @@ function migrarDesdeRutaAntigua(): ArchivoCalendario | null {
   }
 
   try {
-    GLib.unlink(RUTA_ANTIGUA)
+    if (GLib.unlink(origen) !== 0) console.warn(`[${ETIQUETA}] migrado, pero no se pudo borrar ${origen}`)
   } catch (e) {
-    console.warn(`[${ETIQUETA}] migrado, pero no se pudo borrar ${RUTA_ANTIGUA}:`, e)
+    console.warn(`[${ETIQUETA}] migrado, pero no se pudo borrar ${origen}:`, e)
   }
 
   console.info(

@@ -1,5 +1,6 @@
 import GLib from "gi://GLib"
 import { ejecutar } from "../../utilidades/ejecutar"
+import { notificarCambioReloj } from "./cambiosReloj.ts"
 
 function sh(script: string): Promise<string> {
   return ejecutar(["bash", "-c", script]).then(o => o.trim()).catch(() => "")
@@ -87,9 +88,15 @@ function shellQuote(value: string): string {
 }
 
 
-export const fijarZonaHoraria = (zona: string) => ejecutar(["timedatectl", "set-timezone", zona])
+async function ajustarReloj(accion: string, valor: string) {
+  const salida = await ejecutar(["timedatectl", accion, valor])
+  notificarCambioReloj()
+  return salida
+}
+
+export const fijarZonaHoraria = (zona: string) => ajustarReloj("set-timezone", zona)
 export const fijarNtp = (activo: boolean) => ejecutar(["timedatectl", "set-ntp", activo ? "true" : "false"])
-export const fijarHoraManual = (hora: string) => ejecutar(["timedatectl", "set-time", hora])
+export const fijarHoraManual = (hora: string) => ajustarReloj("set-time", hora)
 
 export function cambiarBloqueoGeoclue(bloqueado: boolean) {
   const comando = bloqueado ? "systemctl mask --now geoclue.service" : "systemctl unmask geoclue.service"

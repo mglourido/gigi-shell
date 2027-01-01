@@ -26,9 +26,11 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/indicadores/tiempo/
     "ags/modulos/calendario/reloj/estadoReloj": {
       cronometro, temporizador, iniciarCronometro: espia("iniciar"), pausarCronometro: espia("pausar"),
     },
+    "ags/utilidades/intervalos": {
+      msHastaSiguienteTick: () => 500, msHastaSiguienteTickAscendente: () => 700,
+    },
     "ags/modulos/calendario/reloj/tiempos": {
       formatearCronometroCorto: () => "CRONO", formatearRestante: () => "TEMPO",
-      msHastaSiguienteTick: () => 500, msHastaSiguienteTickAscendente: () => 700,
       restanteTemporizador: () => 1000, transcurrido: () => 1000,
     },
   },

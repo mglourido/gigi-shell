@@ -12,8 +12,19 @@ const tic = (t: string, ms = 0) => { reloj(t, ms); ponerTic(ticReloj.get() + 1) 
 const alDespertar: (() => void)[] = []
 const esperas: number[] = []
 
+let monotonoMs = 0
+let suspendidoMs = 0
+
 simular({
-  "gi://GLib": { default: { ...GLib, timeout_add: (p: number, ms: number, fn: () => unknown) => { esperas.push(ms); return GLib.timeout_add(p, ms, fn) } } },
+  "gi://GLib": { default: {
+    ...GLib,
+    get_monotonic_time: () => monotonoMs * 1000,
+    file_get_contents: () => [true, new TextEncoder().encode(`${(monotonoMs + suspendidoMs) / 1000} 0`)],
+    timeout_add: (p: number, ms: number, fn: () => unknown) => {
+      esperas.push(ms)
+      return GLib.timeout_add(p, ms, fn)
+    },
+  } },
   ags: { createState },
   "ags/process": { execAsync },
   "../../../servicios/sistema/reloj.ts": { ticReloj },
@@ -70,10 +81,15 @@ test("temporizador: vence una sola vez y vuelve a su duración", () => {
   reloj("2027-01-05 10:00")
   estado.fijarDuracionTemporizador(60 * 60_000)
   estado.iniciarTemporizador()
-  assert.ok(esperas.at(-1)! <= 15 * 60_000, "la espera va troceada")
-  reloj("2027-01-05 10:15"); vencer()
-  assert.deepEqual(avisos(), [])
-  reloj("2027-01-05 11:00"); vencer(); vencer()
+  assert.equal(esperas.at(-1), 60 * 60_000)
+  reloj("2027-01-05 11:15")
+  assert.equal(estado.restanteTemporizadorAhora(), 60 * 60_000)
+  monotonoMs += 15 * 60_000
+  reloj("2027-01-05 07:15")
+  assert.equal(estado.restanteTemporizadorAhora(), 45 * 60_000)
+  monotonoMs += 45 * 60_000
+  vencer()
+  vencer()
   assert.deepEqual(avisos(), ["Temporizador terminado"])
   assert.equal(estado.temporizador.get().estado, "parado")
   assert.equal(estado.restanteTemporizadorAhora(), 60 * 60_000)
@@ -83,10 +99,10 @@ test("temporizador vencido durante una suspensión: avisa al despertar, no minut
   reloj("2027-01-05 12:00")
   estado.fijarDuracionTemporizador(10 * 60_000)
   estado.iniciarTemporizador()
+  suspendidoMs += 60 * 60_000
   reloj("2027-01-05 13:00")
   for (const f of alDespertar) f()
-  assert.ok(esperas.at(-1)! <= 1000, `espera rearmada: ${esperas.at(-1)}`)
-  assert.equal(relojes.size, 1)
+  assert.equal(relojes.size, 0)
   vencer()
   assert.deepEqual(avisos(), ["Temporizador terminado"])
 })
@@ -104,10 +120,9 @@ test("temporizador pausado o cancelado no avisa, ni siquiera al despertar", () =
 test("una ruta viaja como sound-file y un nombre de tema como sound-name", () => {
   // Cruzados no dan error: simplemente no suena.
   reloj("2027-01-06 05:00")
-  estado.establecerAlarmas([
-    { id: "ruta", etiqueta: "", hora: "05:01", activa: true, tipo: "puntual", fecha: "2027-01-06", sonido: "/falso/aviso.ogg" },
-    { id: "tema", etiqueta: "", hora: "05:01", activa: true, tipo: "puntual", fecha: "2027-01-06" },
-  ])
+  for (const existente of estado.alarmas.get()) estado.eliminarAlarma(existente.id)
+  estado.anadirAlarma({ id: "ruta", etiqueta: "", hora: "05:01", activa: true, tipo: "puntual", fecha: "2027-01-06", sonido: "/falso/aviso.ogg" })
+  estado.anadirAlarma({ id: "tema", etiqueta: "", hora: "05:01", activa: true, tipo: "puntual", fecha: "2027-01-06" })
   tic("2027-01-06 05:01")
   const pistas = ejecutados.splice(0).map((argv) => argv.find((a) => a.includes(":sound-")))
   assert.deepEqual(pistas, ["string:sound-file:/falso/aviso.ogg", "string:sound-name:alarm-clock-elapsed"])
@@ -120,4 +135,49 @@ test("borrar una alarma quita esa y solo esa", () => {
   assert.deepEqual(ids(), ["tema"])
   estado.eliminarAlarma("no-existe")
   assert.deepEqual(ids(), ["tema"])
+})
+
+test("cronómetro: mantiene los tramos al cambiar la hora y cuenta la suspensión", () => {
+  estado.iniciarCronometro()
+  reloj("2027-01-06 15:00")
+  monotonoMs += 1000
+  estado.pausarCronometro()
+  assert.equal(estado.cronometro.get().acumuladoMs, 1000)
+
+  reloj("2027-01-06 13:00")
+  estado.iniciarCronometro()
+  monotonoMs += 2000
+  suspendidoMs += 60_000
+  for (const f of alDespertar) f()
+  estado.pausarCronometro()
+  assert.equal(estado.cronometro.get().acumuladoMs, 63_000)
+  estado.reiniciarCronometro()
+})
+
+test("retroceder permite una ocurrencia pendiente sin repetir la misma alarma", () => {
+  tic("2027-01-08 08:00")
+  estado.anadirAlarma({
+    id: "diaria", tipo: "semanal", dias: [0, 1, 2, 3, 4, 5, 6], etiqueta: "Diaria", hora: "07:00", activa: true,
+  })
+  tic("2027-01-08 06:59")
+  tic("2027-01-08 07:00")
+  assert.deepEqual(avisos(), ["Diaria"])
+  tic("2027-01-08 06:59")
+  tic("2027-01-08 07:00")
+  assert.deepEqual(avisos(), [])
+})
+
+test("un cambio de zona recalcula las horas locales futuras", () => {
+  tic("2027-01-09 05:00")
+  const zonaAnterior = process.env.TZ
+  const ahora = Date.now()
+  process.env.TZ = "Europe/Athens"
+  try {
+    mock.timers.setTime(ahora + 500)
+    ponerTic(ticReloj.get() + 1)
+    tic("2027-01-09 07:00")
+    assert.deepEqual(avisos(), ["Diaria"])
+  } finally {
+    process.env.TZ = zonaAnterior
+  }
 })

@@ -329,11 +329,8 @@ fi
 # se queda donde está — sin esta lista la migración se lo llevaba a
 # ~/.config/gigishell/ y AGS dejaba de encontrarlo (workspaces sin iconos).
 #
-# NO se migra aquí ~/.config/ags/calendar-events.json (el almacén viejo del
-# calendario, que también caía dentro del repo por el symlink). Lo hace el propio
-# AGS al arrancar, en modulos/calendario/persistencia/repositorio.ts: solo él sabe
-# convertir el formato antiguo al esquema nuevo, y moverlo a ciegas desde aquí
-# dejaría un fichero que el panel no entiende.
+# AGS convierte calendar-events.json al arrancar. Busca el origen bajo XDG y
+# después en ~/.config/ags, donde podía estar dentro del repo por el symlink.
 new_cfg="$config_usuario/gigishell"
 # avisos-sistema.json es el catálogo de avisos del sistema (modulos/notificaciones/rules/
 # catalogoSistema.ts): migrado, Ajustes > Notificaciones > Sistema saldría vacía y ningún

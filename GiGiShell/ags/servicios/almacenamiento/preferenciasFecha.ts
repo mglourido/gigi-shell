@@ -1,8 +1,9 @@
 import GLib from "gi://GLib"
 import { leerObjetoOApartar } from "../../utilidades/apartarRoto"
+import { rutaConfig } from "./json.ts"
 
 // Contrato de gigishell/env.lua para el idioma de la sesión.
-const DATA_PATH = `${GLib.get_user_config_dir()}/gigishell/datetime.json`
+const DATA_PATH = rutaConfig("datetime.json")
 
 export type LocationSource = "auto" | "manual"
 

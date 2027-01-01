@@ -92,6 +92,20 @@ test("un original antiguo ilegible se deja intacto", () => {
   assert.equal(ficheros.get(RUTA_ANTIGUA), "[{")
 })
 
+test("la migración usa el directorio XDG de AGS y admite el origen histórico", () => {
+  const historico = `${GLib.get_home_dir()}/.config/ags/calendar-events.json`
+  assert.equal(RUTA_ANTIGUA, `${GLib.get_user_config_dir()}/ags/calendar-events.json`)
+  ficheros.set(historico, JSON.stringify([{ id: "casa", title: "Histórico", date: "2026-03-10" }]))
+  ficheros.set(RUTA_ANTIGUA, JSON.stringify([{ id: "xdg", title: "XDG", date: "2026-03-11" }]))
+  assert.equal(cargarCalendario().eventos[0]?.titulo, "XDG")
+  assert.equal(ficheros.has(RUTA_ANTIGUA), false)
+  assert.ok(ficheros.has(historico))
+
+  ficheros.delete(RUTA_CALENDARIO)
+  assert.equal(cargarCalendario().eventos[0]?.titulo, "Histórico")
+  assert.equal(ficheros.has(historico), false)
+})
+
 
 test("la escritura de una sincronización espera al guardado anterior y cancela el pendiente", async () => {
   ficheros.set(RUTA_CALENDARIO, JSON.stringify({ version: 1, eventos: [evento] }))

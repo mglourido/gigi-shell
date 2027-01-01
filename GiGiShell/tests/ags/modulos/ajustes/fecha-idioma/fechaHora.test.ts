@@ -2,11 +2,13 @@
 // qué queda en datetime.json.
 import { beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
-import { createState, ejecutados, execAsync, ficheros, GLib, simular, sistema, turno } from "../../../servicios/energia/_falsos.ts"
+import { createState, ejecutados, execAsync, ficheros, Gio, GLib, simular, sistema, turno } from "../../../servicios/energia/_falsos.ts"
+import { alCambiarReloj } from "../../../../../ags/servicios/sistema/cambiosReloj.ts"
 
 const RUTA = "/falso/config/gigishell/datetime.json"
 simular({
   "gi://GLib": { default: { ...GLib, file_test: (ruta: string) => ficheros.has(ruta), getenv: (v: string) => (v === "LANG" ? "en_US.UTF-8" : null) } },
+  "gi://Gio": { default: Gio },
   ags: { createState }, "ags/process": { execAsync },
   "../../../estado/shell": { withPrivilegedPrompt: <T>(f: () => T) => f() },
 })
@@ -81,15 +83,22 @@ test("aplicar idioma: solo genera con pkexec el que no está generado", async ()
 })
 
 test("hora, zona y NTP con timedatectl; la hora mal escrita no llega al sistema", async () => {
+  let cambios = 0
+  alCambiarReloj(() => cambios++)
   const m = await cargar()
   for (const mala of ["ayer", "2026-1-2 03:04", "2026-01-02 03:04; rm"]) await m.setManualTime(mala)
   await m.applyTimezone("  ")
   assert.deepEqual(ejecutados, [])
+  assert.equal(cambios, 0)
   await m.setManualTime("2026-01-02 03:04")
   await m.applyTimezone("A/B")
   await m.setNtp(false)
   assert.deepEqual(ordenes().filter((o) => o.startsWith("timedatectl")),
     ["timedatectl set-time 2026-01-02 03:04:00", "timedatectl set-timezone A/B", "timedatectl set-ntp false"])
+  assert.equal(cambios, 2)
+  salidas.push([/set-time /, new Error("cancelado")])
+  await m.setManualTime("2026-01-02 04:00")
+  assert.equal(cambios, 2)
   assert.equal(m.busy.get(), false)
 })
 

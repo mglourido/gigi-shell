@@ -1,4 +1,6 @@
-import GLib from "gi://GLib"
+import { tiempoTranscurridoMs } from "../../../../servicios/sistema/tiempoTranscurrido.ts"
+import { crearEspera } from "../../../../utilidades/espera.ts"
+import { msHastaSiguienteTick, msHastaSiguienteTickAscendente } from "../../../../utilidades/intervalos.ts"
 import { createState, createEffect } from "ags"
 import { Gtk } from "ags/gtk4"
 import { toggleCalendar } from "../../../../estado/shell.tsx";
@@ -16,58 +18,11 @@ import {
 import {
   formatearCronometroCorto,
   formatearRestante,
-  msHastaSiguienteTick,
-  msHastaSiguienteTickAscendente,
   restanteTemporizador,
   transcurrido,
 } from "../../../calendario/reloj/tiempos.ts"
 
-/**
- * Reloj de la barra. Clic izquierdo abre el panel de calendario; **clic derecho maneja el
- * cronómetro** sin tener que abrir nada.
- *
- * El clic derecho es un **interruptor de dos posiciones**: arranca el cronómetro y lo para. Al
- * pararlo **desaparece de la barra pero NO se reinicia** — la medida se conserva y se sigue viendo
- * en el panel, donde está el botón «Reiniciar». Antes eran tres pasos (corriendo → pausado →
- * parado) y el intermedio dejaba una cifra congelada ocupando sitio en la barra sin contar nada:
- * parecía que el clic no había hecho efecto, y hacía falta un tercer clic —que además borraba la
- * medida— para recuperar la hora. Es el mismo cronómetro que el de la pestaña Reloj del panel
- * —comparten `estadoReloj.ts`—, así que lo que se arranca aquí se ve y se maneja allí, y al revés:
- * no hay un segundo cronómetro invisible corriendo por su cuenta.
- *
- * Consecuencia buscada: **desde la barra no se puede borrar la medida.** Reiniciar es destructivo y
- * su sitio es el panel, con una etiqueta que lo diga, no un tercer paso de un gesto a ciegas.
- *
- * **El TEMPORIZADOR también sale aquí, pero SOLO se mira.** No tiene gesto propio ni lo comparte
- * con nadie: se arranca en la pestaña Reloj del panel y la barra se limita a enseñar la cuenta
- * atrás, en **azul**, para no tener que abrir el panel a comprobar cuánto queda. Los dos únicos
- * gestos del reloj siguen siendo los de antes (izquierdo abre el calendario, derecho es del
- * cronómetro), y esa asimetría es deliberada: un tercer gesto sobre una pastilla de 60 px que ya
- * carga dos es más fácil de disparar sin querer que de recordar.
- *
- * **La hora NO cede el sitio nunca.** El orden es fijo —`hora │ temporizador │ cronómetro`— y los
- * contadores se añaden a su derecha según estén activos, cada uno en su color. Que la pastilla
- * sustituyera la hora por un contador es lo que obligaba a pararlo solo para saber qué hora era, en
- * el único sitio de la pantalla donde se mira eso. Posición fija y no «lo que haya, en orden»: si
- * el cronómetro saltara a la izquierda cuando no hay temporizador, la cifra del medio cambiaría de
- * significado según lo que esté activo, y la barra se lee de un vistazo o no se lee.
- *
- * **La pastilla NO tiene tooltip propio.** El único que hay es el del icono de alarma, que sí dice
- * algo que no está a la vista (qué alarmas y cuándo). Describir con un tooltip lo que ya se está
- * leyendo —una hora, una cuenta atrás, los colores que las distinguen— es tapar la barra con una
- * ventana para repetir lo que hay debajo, y encima aparecía al pasar por encima de camino a
- * cualquier otra cosa.
- *
- * **Segundos en la hora** (Ajustes > Región, fecha y hora, `relojBarraSegundos`, apagado por defecto):
- * añade un tick de 1 Hz alineado al segundo de pared al mínimo de `esperaTick()`, así que sigue
- * colgando de la visibilidad de la barra —oculta o congelada no despierta— y con el ajuste apagado
- * no hay más tick que el del minuto.
- *
- * **La barra enseña `MM:SS`, sin décimas** (`formatearCronometroCorto`): esta etiqueta está siempre
- * en pantalla y en todos los monitores, y las décimas obligarían a repintarla a 10 Hz para un dígito
- * ilegible a este tamaño. El panel sí las enseña. Como la medida sale de marcas de tiempo, parar el
- * tick —barra oculta— no desvía la cifra ni un milisegundo.
- */
+/** La hora siempre es visible. El clic derecho inicia o pausa el cronómetro del panel. */
 export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadBarra }) {
   const cicloVida = crearCicloVida()
 
@@ -89,7 +44,7 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
   const vistaActual = (): Vista => {
     const t = temporizador.get()
     const c = cronometro.get()
-    const ahora = Date.now()
+    const ahora = tiempoTranscurridoMs()
     return {
       temporizador: t.estado === "parado" ? null : formatearRestante(restanteTemporizador(t, ahora)),
       cronometro: c.estado === "corriendo" ? formatearCronometroCorto(transcurrido(c, ahora)) : null,
@@ -105,34 +60,12 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
   /** Lo que toca pintar: lo vivo con la barra a la vista, lo congelado mientras está oculta. */
   const vistaVisible = vista((v) => (visibilidad.visible() ? v : ultimaVistaRenderizada))
 
-  // ── Tick de los contadores ─────────────────────────────────────────────────
-  // Solo vive mientras algo de lo que se enseña se mueve Y la barra se ve. Se realinea en cada
-  // vuelta contra `Date.now()` por lo mismo que el del panel: con `SOURCE_CONTINUE` el retraso se
-  // acumula y la cifra se salta segundos a la vista.
-  let tick: number | null = null
+  const tick = crearEspera()
+  cicloVida.registrar(tick.cancelar)
 
-  const pararTick = () => {
-    if (tick !== null) {
-      GLib.source_remove(tick)
-      tick = null
-    }
-  }
-  cicloVida.registrar(pararTick)
-
-  /**
-   * Cuánto falta para el próximo cambio VISIBLE, mire quien mire. `null` = nada se mueve.
-   *
-   * Es el **mínimo** de las dos esperas, no la de una fuente elegida: cada contador se alinea con su
-   * propia función —la cuenta atrás cambia de cifra cuando pasa el resto, la que sube cuando llega
-   * al siguiente múltiplo— y con los dos en pantalla hay que despertar para el primero de los dos.
-   * Cruzarlas daría un tick anticipado y otro tardío alternándose (ver `tiempos.ts`), y quedarse
-   * con la de uno solo dejaría al otro repintándose a destiempo.
-   *
-   * Un contador en PAUSA no cuenta aquí aunque ocupe sitio: su cifra está congelada y despertar por
-   * ella sería repintar lo mismo indefinidamente.
-   */
+  // Cada cifra se realinea con su próximo cambio visible.
   function esperaTick(): number | null {
-    const ahora = Date.now()
+    const ahora = tiempoTranscurridoMs()
     const t = temporizador.get()
     const c = cronometro.get()
     const esperas: number[] = []
@@ -140,34 +73,16 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
     if (c.estado === "corriendo") esperas.push(msHastaSiguienteTickAscendente(transcurrido(c, ahora), 1000))
     // Con segundos en la hora, al próximo segundo de pared. Sin ellos la hora no añade tick: la
     // mueve el del minuto (`ticReloj`).
-    if (relojBarraSegundos.get()) esperas.push(msHastaSiguienteTickAscendente(ahora, 1000))
+    if (relojBarraSegundos.get()) esperas.push(msHastaSiguienteTickAscendente(Date.now(), 1000))
     return esperas.length === 0 ? null : Math.min(...esperas)
   }
 
-  function programarTick() {
-    pararTick()
-    const espera = esperaTick()
-    if (espera === null) return
-    tick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, espera, () => {
-      tick = null
-      establecerVista(vistaActual())
-      if (visibilidad.refrescar.get()) programarTick()
-      return GLib.SOURCE_REMOVE
-    })
-  }
-
   function sincronizar() {
-    // Se rearma siempre, en vez de conservar un tick pendiente como hacía la versión de una sola
-    // fuente: al entrar o salir un contador cambia la cadencia, y un tick heredado dejaría la cifra
-    // saltando a destiempo. Rearmar es barato —`sincronizar` corre una vez por minuto y en los
-    // cambios de estado, no por segundo— y las dos esperas se realinean contra `Date.now()`, así que
-    // no se acumula deriva.
-    pararTick()
-    // Por `refrescar` y no por `visible`: al revelarse, la barra lo enciende 200 ms antes que
-    // `visible` (mirando `visible` el tick no se armaba y la cifra se quedaba parada hasta el
-    // minuto), y en suspensión falsa lo apaga con `visible` aún a cierto.
-    if (visibilidad.refrescar.get()) programarTick()
     establecerVista(vistaActual())
+    // `refrescar` se activa durante la animación de entrada, antes que `visible`.
+    const espera = visibilidad.refrescar.get() ? esperaTick() : null
+    if (espera === null) tick.cancelar()
+    else tick.programar(espera, sincronizar)
   }
 
   // Repinta al instante cuando el usuario cambia el formato en Ajustes > Región, fecha y hora.
@@ -200,6 +115,7 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
     }
     wasVisible = visible
   })
+  sincronizar()
 
   /**
    * Clic derecho: en marcha lo para, parado o en pausa lo (re)arranca.

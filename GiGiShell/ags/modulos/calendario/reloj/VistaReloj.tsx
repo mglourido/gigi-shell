@@ -1,4 +1,6 @@
 import GLib from "gi://GLib"
+import { crearEspera } from "../../../utilidades/espera.ts"
+import { msHastaSiguienteTickAscendente } from "../../../utilidades/intervalos.ts"
 import { Gtk } from "ags/gtk4"
 import { createState, onCleanup } from "ags"
 import { formatearFechaLarga } from "../dominio/fechas.ts"
@@ -11,19 +13,6 @@ import { Temporizador } from "./Temporizador.tsx"
 import type { Alarma } from "./tipos.ts"
 import type { Visible } from "./visible.ts"
 
-/**
- * Sección Reloj: hora, alarmas, temporizador y cronómetro.
- *
- * **El reloj grande se alinea con el cambio real de segundo**, no con un intervalo de 1000 ms
- * arrancado en un momento cualquiera: con lo segundo, la cifra salta a destiempo y de vez en cuando
- * se salta un valor. Y como todos los ticks de esta sección, solo existe mientras se ve.
- *
- * **La fecha larga NO cuelga de ese tick.** Colgaba, y eso significaba un `new Date`, un parseo con
- * expresión regular y una cadena nueva **cada segundo y en cada monitor** para un valor que cambia
- * una vez al día. Va por `hoyReactivo`, que se mueve con el tic global al minuto y solo avisa
- * cuando la fecha cambia de verdad — así además la fecha se corrige sola a medianoche con el panel
- * abierto, que antes tampoco pasaba.
- */
 export function VistaReloj({ visible }: { visible: Visible }): Gtk.Widget {
   const [editandoAlarma, establecerEditandoAlarma] = createState<{ alarma: Alarma | null } | null>(null)
 
@@ -33,47 +22,24 @@ export function VistaReloj({ visible }: { visible: Visible }): Gtk.Widget {
   const fechaHoy = new Gtk.Label({ label: "" })
   fechaHoy.set_css_classes(["reloj-fecha"])
 
-  let tick: number | null = null
+  const tick = crearEspera()
 
   function pintarHora() {
     const ahora = GLib.DateTime.new_now_local()
     horaGrande.set_label(ahora.format("%H:%M:%S") ?? "")
+    if (visible.get()) tick.programar(msHastaSiguienteTickAscendente(Date.now(), 1000), pintarHora)
+    else tick.cancelar()
   }
 
   const pintarFecha = () => fechaHoy.set_label(formatearFechaLarga(hoyReactivo.get()))
 
-  function pararTick() {
-    if (tick !== null) {
-      GLib.source_remove(tick)
-      tick = null
-    }
-  }
-
-  function programarTick() {
-    pararTick()
-    // Al próximo segundo de pared, no dentro de 1000 ms.
-    const desfase = 1000 - (Date.now() % 1000)
-    tick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, desfase, () => {
-      tick = null
-      pintarHora()
-      if (visible.get()) programarTick()
-      return GLib.SOURCE_REMOVE
-    })
-  }
-
-  function sincronizar() {
-    pintarHora()
-    if (visible.get()) programarTick()
-    else pararTick()
-  }
-
-  const bajas = [visible.subscribe(sincronizar), hoyReactivo.subscribe(pintarFecha)]
+  const bajas = [visible.subscribe(pintarHora), hoyReactivo.subscribe(pintarFecha)]
   onCleanup(() => {
-    pararTick()
+    tick.cancelar()
     for (const baja of bajas) if (typeof baja === "function") baja()
   })
   pintarFecha()
-  sincronizar()
+  pintarHora()
 
   const listaAlarmas = ListaAlarmas({
     visible,

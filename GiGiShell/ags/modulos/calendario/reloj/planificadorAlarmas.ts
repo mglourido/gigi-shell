@@ -81,7 +81,7 @@ export const TOLERANCIA_ALARMA_MS = 90_000
 
 export interface RevisionAlarmas {
   /** Vencen en `(desde, hasta]` dentro de la tolerancia: suenan. */
-  suenan: Alarma[]
+  suenan: Vencimiento[]
   /** Vencieron en `(desde, hasta]` pero hace demasiado: no suenan, y las puntuales se dan por hechas. */
   perdidas: Alarma[]
 }
@@ -99,7 +99,7 @@ export function revisarAlarmas(
   hastaMs: number,
   toleranciaMs: number = TOLERANCIA_ALARMA_MS,
 ): RevisionAlarmas {
-  const suenan: Alarma[] = []
+  const suenan: Vencimiento[] = []
   const perdidas: Alarma[] = []
   for (const alarma of alarmas) {
     const cuando = proximaActivacion(alarma, desdeMs)
@@ -107,7 +107,8 @@ export function revisarAlarmas(
     // Se mira aparte si hay una activación dentro de la tolerancia: tras varios días suspendido, la
     // primera desde `desde` es antigua y taparía la de una semanal que toca ahora mismo.
     const reciente = proximaActivacion(alarma, Math.max(desdeMs, hastaMs - toleranciaMs - 1))
-    ;(reciente !== null && reciente <= hastaMs ? suenan : perdidas).push(alarma)
+    if (reciente !== null && reciente <= hastaMs) suenan.push({ alarma, cuando: reciente })
+    else perdidas.push(alarma)
   }
   return { suenan, perdidas }
 }

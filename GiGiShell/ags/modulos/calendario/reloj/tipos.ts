@@ -60,14 +60,7 @@ export interface Temporizador {
   estado: EstadoTemporizador
   /** Duración configurada, en ms. */
   duracionMs: number
-  /**
-   * Instante absoluto de vencimiento (epoch ms) mientras corre.
-   *
-   * Es un instante y no un contador por el mismo motivo que el `until` de `wakeup.json`: los
-   * temporizadores de GLib no corren mientras el equipo está suspendido, así que un contador se
-   * desfasaría en cada suspensión. Contra el reloj de pared, volver de suspender simplemente
-   * descubre que ya venció.
-   */
+  /** Marca en ms de tiempo transcurrido en la que vence mientras corre. */
   venceEn: number | null
   /** Restante congelado mientras está en pausa, en ms. */
   restanteMs: number
@@ -83,7 +76,7 @@ export type EstadoCronometro = "parado" | "corriendo" | "pausado"
 
 export interface Cronometro {
   estado: EstadoCronometro
-  /** Epoch ms del último arranque, o `null` si no corre. */
+  /** Marca en ms de tiempo transcurrido del último arranque, o `null` si no corre. */
   desde: number | null
   /** Milisegundos acumulados en los tramos anteriores. */
   acumuladoMs: number
