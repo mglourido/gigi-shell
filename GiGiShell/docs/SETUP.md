@@ -73,7 +73,8 @@ Al terminar, si no vas a desarrollar, borra lo que solo servía para compilar:
   Rust, pero se guarda si algún binario falló, para aprovecharla al reintentarlo;
 - lo que la instalación haya añadido a las cachés de `yay`, `paru` y Go (lo que ya tuvieras no se toca).
 
-La elección de Ananicy queda en `$XDG_CONFIG_HOME/gigishell/ananicy-ags` (por defecto bajo
+Al actualizar se conserva la elección de Ananicy; si nunca la hiciste, no se activa: sale en la reinstalación completa.
+La elección queda en `$XDG_CONFIG_HOME/gigishell/ananicy-ags` (por defecto bajo
 `~/.config`). Para desactivarla, escribe `no` en ese archivo y vuelve a iniciar sesión.
 Si retiras GiGiShell de todos los usuarios del equipo, puedes borrar también
 `/etc/ananicy.d/gigishell-ags.rules` y recargar Ananicy si está activo.
@@ -254,7 +255,7 @@ Lo que se regenera solo y no hace falta copiar: `~/.cache/gigishell/` (CSS compi
 |---|---|
 | El instalador termina con avisos | Los repite al final. Corrige y vuelve a ejecutarlo: es idempotente. |
 | Falta un enlace o apunta mal | `~/GiGiShell/bin/link.sh --check` informa; `--force` repara y respalda lo que estorbe. |
-| AGS no arranca o falla algo | `ags quit && ags run ~/.config/ags/app.ts`: los errores salen por esa terminal. |
+| AGS no arranca o falla algo | `ags quit && ~/.config/ags/scripts/arrancar.sh`: los errores salen por esa terminal. |
 | `sass: command not found` | `sudo pacman -S --needed dart-sass`, repite el instalador o `~/.config/ags/scripts/compilar-css.sh --forzar`. |
 | Error de la config de Hyprland | `hyprctl configerrors`, o `Hyprland --verify-config -c ~/.config/hypr/hyprland.lua`. |
 | Un binario Rust no compiló | Lo dice el resumen final. Reintenta con `bash ~/GiGiShell/<crate>/instalar.sh` (por ejemplo `eventd/`). `preflight.sh --installed` marca los que faltan o están desactualizados. |

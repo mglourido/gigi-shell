@@ -2,12 +2,13 @@
 // formatos con v4l2-ctl y la ventana de prueba con mpv.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { createState, ejecutados, execAsync, simular, sistema, turno } from "../energia/_falsos.ts"
+import { GLib, createState, ejecutados, execAsync, simular, sistema, turno } from "../energia/_falsos.ts"
 
 const [camaras, ponerCamaras] = createState<{ clave: string; nodo: string }[]>([{ clave: "a", nodo: "/dev/video0" }])
 const repuestas: string[] = []
 let iniciadas = 0, bloqueo = 0
 simular({
+  "gi://GLib": { default: GLib },
   "ags/process": { execAsync },
   "./dispositivos.ts": { camaras, inicializarCamaras: () => iniciadas++ },
   "./persistencia.ts": { restaurarControles: async (c: { clave: string }) => { repuestas.push(c.clave) } },

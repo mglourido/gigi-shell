@@ -14,6 +14,7 @@ import { createState } from "ags"
 import { execAsync } from "ags/process"
 import { ACCIONES_AUTOMATIZABLES, type IdAccion } from "./catalogo"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 const RUTA = `${GLib.get_user_config_dir()}/gigishell/almacenamiento.json`
 const ARRANQUE = rutaScriptHypr("limpieza-arranque.sh")
@@ -321,7 +322,7 @@ export function quitarRutaProtegida(ruta: string): void {
  * de haber comprobación periódica: un equipo encendido varios días sin volver a iniciar sesión.
  */
 export function limpiarAhora(): Promise<string> {
-  return execAsync([ARRANQUE, "--ahora"])
+  return execAsync(prioridadNormal([ARRANQUE, "--ahora"]))
 }
 
 cargar()

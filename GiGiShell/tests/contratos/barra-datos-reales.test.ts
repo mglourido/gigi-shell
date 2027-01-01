@@ -117,10 +117,9 @@ test("las funciones GiGiShell.* que llama la barra existen en la config de Hyprl
 
 test("lo que la barra lanza dentro de una línea de orden está instalado", () => {
   // Las llamadas con lista de argumentos ya las cubre `paquetes.test.py`; el programa que va detrás
-  // de `-e` en una cadena, no.
+  // de `-e`, no.
   const lanzados = fuentesBarra().flatMap(([fichero, texto]) =>
-    [...texto.matchAll(/execAsync\("([^"]+)"\)/g)].flatMap(([, orden]) =>
-      [orden.split(" ")[0], / -e ([\w.-]+)/.exec(orden)?.[1]].filter(Boolean).map((p) => [p!, fichero])))
+    [...texto.matchAll(/"-e", "([\w.-]+)"/g)].map(([, programa]) => [programa, fichero]))
   assert.ok(lanzados.some(([p]) => p === "btop"), "el test ya no encuentra el clic de CPU/RAM: actualízalo")
   for (const [programa, fichero] of lanzados) {
     assert.ok(instalado(programa), `falta \`${programa}\` (bash ~/GiGiShell/install.sh). ${rompe(fichero)}`)

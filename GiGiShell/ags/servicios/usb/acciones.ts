@@ -6,10 +6,11 @@
 // ellos mismos, por eso aquí un fallo solo se registra.
 import { execAsync } from "ags/process"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 
 function lanzar(script: string, ...argumentos: string[]) {
-  execAsync([rutaScriptHypr(script), ...argumentos]).catch((e) => {
+  execAsync(prioridadNormal([rutaScriptHypr(script), ...argumentos])).catch((e) => {
     console.error(`[usb] ${script} ${argumentos.join(" ")}:`, e)
   })
 }

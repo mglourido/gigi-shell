@@ -108,6 +108,11 @@ igual "sin Ananicy activo ni habilitado no ofrece la integración" "" "$SALIDA"
 falso systemctl '[[ $1 == is-enabled && $3 == ananicy-cpp.service ]]'
 guion "INTERACTIVE=0 ACTUALIZAR=0; elegir_ananicy_ags '$T/ananicy-ags'"
 igual "con Ananicy habilitado, el valor de fábrica es sí" si "$SALIDA"
+guion "INTERACTIVE=1 ACTUALIZAR=1; elegir_ananicy_ags '$T/ananicy-ags'"
+igual "una actualización sin elección previa no activa nada" "" "$SALIDA"
+printf 'si\n' > "$T/ananicy-ags"
+guion "INTERACTIVE=1 ACTUALIZAR=1; elegir_ananicy_ags '$T/ananicy-ags'"
+igual "una actualización conserva el sí" si "$SALIDA"
 printf 'no\n' > "$T/ananicy-ags"
 falso systemctl '[[ $1 == is-active && $3 == ananicy-cpp.service ]]'
 guion "INTERACTIVE=1 ACTUALIZAR=1; elegir_ananicy_ags '$T/ananicy-ags'"

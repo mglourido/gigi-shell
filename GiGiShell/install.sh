@@ -166,6 +166,8 @@ elegir_ananicy_ags() {
      ! systemctl is-enabled --quiet ananicy-cpp.service 2>/dev/null; then
     return 0
   fi
+  # Al actualizar no se pregunta, así que sin elección previa no se activa nada.
+  (( ACTUALIZAR )) && [[ ! -r "$preferencia" ]] && return 0
   [[ -r "$preferencia" && "$(<"$preferencia")" == no ]] && anterior=no
   if preguntar_eleccion "¿Quieres dar prioridad al panel de GiGiShell cuando la CPU esté saturada? (Ananicy)" "$anterior"; then
     printf 'si\n'

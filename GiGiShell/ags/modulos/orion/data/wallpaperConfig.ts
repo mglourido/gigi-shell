@@ -45,6 +45,7 @@ import { firmaImagen, type GrupoAjustes } from "../../../servicios/fondos/ajuste
 import { avisarSinGuardar, leerObjetoOApartar } from "../../../utilidades/apartarRoto.ts"
 import { perderiaAlgo } from "../../notificaciones/estado/saneado.ts"
 import { rutaScriptHypr } from "../../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../../utilidades/prioridadNormal"
 
 export { listWallpapers }
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
@@ -197,7 +198,7 @@ function ejecutarWallpaper(args: string[]): Promise<void> {
         const argumentos = argumentosPendientes
         argumentosPendientes = null
         try {
-          await execAsync([WALLPAPER_SH, ...argumentos])
+          await execAsync(prioridadNormal([WALLPAPER_SH, ...argumentos]))
         } catch (error) {
           console.error("[fondos] No se pudo aplicar el fondo:", error)
         }
