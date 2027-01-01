@@ -955,7 +955,7 @@ install_packages() {
     # Estas cuatro llegaban SIEMPRE como dependencia transitiva de otra cosa, así que
     # nunca se notó que no estaban declaradas. Se declaran porque su ausencia no da
     # error, da un escritorio a medias:
-    #   procps-ng  pgrep/pkill — los usan 21 ficheros; sin ellos ningún *-monitor.sh se
+    #   procps-ng  pgrep/pkill — los usan los scripts; sin ellos ningún *-monitor.sh se
     #              relanza ni se detiene, y `hyprctl reload full-reset` deja duplicados.
     #   glib2      gsettings (el tema oscuro y los iconos de las apps GTK, autostart.lua)
     #              y `gio trash`, que es como manda a la papelera Ajustes > Almacenamiento.
@@ -1122,11 +1122,9 @@ install_packages() {
     official+=("${paquetes_desarrollo[@]}")
   fi
 
-  # TLP solo en portátiles. El paso 9 instala sus perfiles conmutables ÚNICAMENTE si
-  # `tlp` ya existe, y nadie lo instalaba nunca: Ajustes > Energía se quedaba sin el
-  # selector Normal/Ahorro en una máquina recién instalada, sin decir por qué. En un
-  # sobremesa no se instala a propósito — TLP ahí no aporta y compite con
-  # power-profiles-daemon si el usuario lo tiene.
+  # TLP solo en portátiles: sin él, Ajustes > Energía se queda sin el selector Normal/Ahorro (el paso
+  # `sistema` solo instala los perfiles si `tlp` existe). En un sobremesa no aporta y compite con
+  # power-profiles-daemon.
   if (( TLP_HABILITADO )); then
     official+=(tlp tlp-rdw)
   else
@@ -1134,22 +1132,10 @@ install_packages() {
     (( gestor_energia_activo )) && info "Se conserva el gestor de energía activo; no se instalará TLP."
   fi
 
-  # Controlador VA-API de NVIDIA, solo si hay una NVIDIA. El perfil que el paso `gpu`
-  # elige para esas máquinas (sobremesa-nvidia) exporta LIBVA_DRIVER_NAME=nvidia y
-  # NVD_BACKEND=direct, y sin este paquete esa
-  # variable apunta a un driver que NO EXISTE: la aceleración de vídeo por hardware no
-  # se degrada, deja de funcionar, y no lo dice nadie. El propio perfil ya avisaba
-  # ("Requiere el paquete 'libva-nvidia-driver'") pero el instalador no lo instalaba,
-  # así que la promesa dependía de que el usuario leyera un comentario en un .lua.
-  #
-  # El resto de la pila NVIDIA (nvidia-utils y el módulo del kernel) NO se toca a
-  # propósito: el módulo va atado al kernel de cada máquina (aquí, por ejemplo,
-  # linux-cachyos-nvidia-open) y elegirlo mal deja el equipo sin arrancar a la sesión
-  # gráfica. Este paquete, en cambio, no depende del kernel.
-  # Se mira el perfil YA ELEGIDO antes que la detección, por la misma razón por la que
-  # el paso `gpu` nunca pisa un fichero existente: la elección del usuario manda.
-  # laptop-hibrida NO entra aunque lleve una NVIDIA: ese perfil deja el vídeo en la
-  # Intel a propósito y no toca LIBVA_DRIVER_NAME.
+  # Controladores de vídeo según el perfil de GPU; el ya elegido manda sobre la detección.
+  # sobremesa-nvidia exporta LIBVA_DRIVER_NAME=nvidia: sin libva-nvidia-driver se pierde la aceleración
+  # de vídeo sin ningún aviso. El módulo del kernel y nvidia-utils no se tocan: elegir mal el módulo
+  # deja el equipo sin sesión gráfica. laptop-hibrida no entra porque deja el vídeo en la Intel.
   perfil_gpu_efectivo=""
   if [[ -s "$GPU_PERFIL" ]]; then
     perfil_gpu_efectivo="$(tr -d '[:space:]' < "$GPU_PERFIL")"
@@ -1161,15 +1147,8 @@ install_packages() {
     sobremesa-amd) official+=(mesa vulkan-radeon linux-firmware-amdgpu) ;;
   esac
 
-  # AGS y las bibliotecas Astal entran EN LA MISMA LISTA, no en una pasada aparte.
-  # Son dependencias del escritorio como cualquier otra; que su origen habitual sea AUR
-  # es un detalle del proveedor, no una fase distinta de la instalación. Metidas aquí:
-  #   - una sola confirmación y una sola resolución de dependencias,
-  #   - si un repo configurado las ofrece como binario (chaotic-aur las tiene), se
-  #     instalan como binario y NO se compila `libastal-meta`, que era lo que convertía
-  #     una instalación nueva en una espera de varios minutos.
-  # El `--needed` hace que en una reejecución no se toquen: ya no hace falta el sondeo de
-  # `command -v ags` + los ocho typelibs que había aquí para decidir si valía la pena.
+  # AGS y las bibliotecas Astal van en la misma lista: una sola transacción y, si un repo configurado
+  # los ofrece como binario (chaotic-aur), no se compila `libastal-meta`, que tarda varios minutos.
   official+=(aylurs-gtk-shell-git libastal-meta)
 
   if [[ "$ANANICY_AGS" == si ]] && ! pacman -T ananicy-cpp >/dev/null 2>&1; then
@@ -1613,9 +1592,6 @@ configure_default_shell() {
     directorios_sudoers=()
     if [ -d "$SYSTEM_DIR" ] && command -v sudo >/dev/null; then
     info "Instalando la configuración en las rutas de cada servicio ..."
-    # Con --sin-paquetes no se pasó por install_packages, así que sudo no está
-    # precalentado y el primer `sudo install` abriría un prompt de contraseña en mitad del
-    # paso. Es idempotente: si ya hay credencial válida, no hace nada.
     sudo_prime
     mapfile -t directorios_sudoers < <(sudoers_buscar_directorios)
     generar_locale es_ES.UTF-8
