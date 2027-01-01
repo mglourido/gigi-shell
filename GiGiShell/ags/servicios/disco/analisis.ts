@@ -15,6 +15,7 @@
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
 import type { MedidaCategoria } from "./catalogo"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 export interface Disco {
   dispositivo: string
@@ -134,7 +135,7 @@ function guardarCache(analisis: Analisis): void {
  * un análisis parcial (categorías que salen a `null` porque `du` agotó su timeout) es un éxito.
  */
 export async function analizar(): Promise<Analisis> {
-  const salida = await execAsync([BINARIO, "analizar", "todo"])
+  const salida = await execAsync(prioridadNormal([BINARIO, "analizar", "todo"]))
   const analisis = normalizar(JSON.parse(salida))
   if (!analisis) throw new Error("análisis de almacenamiento ilegible")
   guardarCache(analisis)

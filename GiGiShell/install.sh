@@ -184,6 +184,22 @@ preguntar_rutas_servicios() {
   done
 }
 
+elegir_ananicy_ags() {
+  local preferencia="$1" anterior=si
+  if ! systemctl is-active --quiet ananicy-cpp.service 2>/dev/null &&
+     ! systemctl is-enabled --quiet ananicy-cpp.service 2>/dev/null; then
+    return 0
+  fi
+  # Al actualizar no se pregunta, así que sin elección previa no se activa nada.
+  (( ACTUALIZAR )) && [[ ! -r "$preferencia" ]] && return 0
+  [[ -r "$preferencia" && "$(<"$preferencia")" == no ]] && anterior=no
+  if preguntar_eleccion "¿Quieres dar prioridad al panel de GiGiShell cuando la CPU esté saturada? (Ananicy)" "$anterior"; then
+    printf 'si\n'
+  else
+    printf 'no\n'
+  fi
+}
+
 perfil_actual() {
   local selector="$1" destino
   [[ -L "$selector" ]] || return 1
@@ -384,6 +400,12 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
     "$tests_previo" || EJECUTAR_TESTS=0
 fi
 
+ANANICY_AGS_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/ananicy-ags"
+ANANICY_AGS=
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  ANANICY_AGS="$(elegir_ananicy_ags "$ANANICY_AGS_CONF")"
+fi
+
 case "$ASSUME_YES" in 0|1) ;; *) die "ASSUME_YES debe valer 0 o 1; recibido: '$ASSUME_YES'." ;; esac
 case "$SDDM_AUTOLOGIN" in 0|1) ;; *) die "SDDM_AUTOLOGIN debe valer 1 (entrar solo) o 0 (pedir contraseña); recibido: '$SDDM_AUTOLOGIN'." ;; esac
 case "$KITTY_PROFILE" in
@@ -493,6 +515,12 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
     || printf '%s\n' "$rust_conf_nuevo" > "$RUST_CONF"
   if [[ "$RUST_NATIVO" == 1 ]]; then
     info "Los binarios Rust se compilarán para la CPU de este equipo."
+  fi
+  if [[ -n "$ANANICY_AGS" && ( ! -r "$ANANICY_AGS_CONF" || "$(<"$ANANICY_AGS_CONF")" != "$ANANICY_AGS" ) ]]; then
+    if ! printf '%s\n' "$ANANICY_AGS" > "$ANANICY_AGS_CONF"; then
+      warn "No pude guardar la elección de prioridad del panel en $ANANICY_AGS_CONF."
+      ANANICY_AGS=
+    fi
   fi
 fi
 
@@ -687,6 +715,16 @@ retirar_permiso_tlp() {
   if sudoers_lee_regla "$destino"; then
     sudo rm -f -- "$destino" || warn "No pude retirar el permiso sudoers anterior de TLP."
   fi
+}
+
+instalar_regla_ananicy_ags() {
+  local destino=/etc/ananicy.d/gigishell-ags.rules
+  if [[ ! -f "$destino" ]] && ! sudo install -Dm644 "$1" "$destino"; then
+    warn "No pude instalar la regla de Ananicy para el panel."
+    return 0
+  fi
+  sudo systemctl try-reload-or-restart ananicy-cpp.service \
+    || warn "No pude recargar Ananicy; la regla del panel se leerá en el próximo arranque del servicio."
 }
 
 # El ayudante de AUR es OBLIGATORIO: instala los paquetes de repo y los de AUR en la MISMA
@@ -1523,6 +1561,9 @@ configure_default_shell() {
     sudo_prime
     mapfile -t directorios_sudoers < <(sudoers_buscar_directorios)
     generar_locale es_ES.UTF-8
+    if [[ "$ANANICY_AGS" == si ]]; then
+      instalar_regla_ananicy_ags "$SYSTEM_DIR/ananicy/gigishell-ags.rules"
+    fi
     if destino="$(destino_servicio udev 99-gigishell-usb-writeback.rules "${RUTAS_PEDIDAS[udev]:-}")" &&
        udevadm verify "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" >/dev/null &&
        sudo install -Dm644 "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" "$destino" &&

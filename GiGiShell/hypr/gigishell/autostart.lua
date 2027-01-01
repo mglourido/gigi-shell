@@ -148,7 +148,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd(util.en_xdg("ags/scripts/compilar-css.sh")
     .. [[; timeout 2 ags quit 2>/dev/null; pkill -f "ags\.js$" 2>/dev/null && sleep 0.3; ]]
     .. util.en_xdg("inicializador/desactivar-ahorro.sh") .. "; " .. tope
-    .. "ags run " .. util.en_xdg("ags/"))
+    .. "bash " .. util.en_xdg("ags/scripts/arrancar.sh"))
 
   -- hypridle entra por su script, nunca a pelo: el script traduce los tiempos de
   -- ~/.config/gigishell/inactividad.json a las variables de hypridle.conf (que es

@@ -35,6 +35,7 @@ import type {
   ElementoNavegacionBusqueda,
   NavegacionBusqueda,
 } from "../shared/NavegacionBusqueda"
+import { prioridadNormal } from "../../../../utilidades/prioridadNormal"
 
 interface PropiedadesPanelDerecho {
   navegacion: NavegacionBusqueda
@@ -321,9 +322,9 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
 
     agregarAccion("document-edit-symbolic", "Editar config", () => {
       const p = localizarConfiguracionApp(app.execRaw, app.appId)
-      execAsync(p
+      execAsync(prioridadNormal(p
         ? ["xdg-open", p]
-        : ["kitty", "--", "bash", "-c", 'printf "No config para %s\\n" "$1"; sleep 3', "bash", app.execName]
+        : ["kitty", "--", "bash", "-c", 'printf "No config para %s\\n" "$1"; sleep 3', "bash", app.execName])
       ).catch(() => {})
       hidePanel()
     })

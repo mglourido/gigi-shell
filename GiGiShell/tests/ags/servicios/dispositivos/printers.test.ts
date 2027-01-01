@@ -1,11 +1,11 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { createState, ejecutados, execAsync, simular, sistema } from "../energia/_falsos.ts"
+import { GLib, createState, ejecutados, execAsync, simular, sistema } from "../energia/_falsos.ts"
 
 let salidas = { "list-unit-files": "", "is-enabled": "", "is-active": "" }
 sistema.responder = (argv) => Object.entries(salidas).find(([v]) => argv.at(-1)!.includes(v))?.[1] ?? ""
 simular({
-  "ags": { createState }, "ags/process": { execAsync },
+  "gi://GLib": { default: GLib }, "ags": { createState }, "ags/process": { execAsync },
   "../../estado/shell": { withPrivilegedPrompt: (fn: () => unknown) => fn() },
 })
 const p = await import("../../../../ags/servicios/dispositivos/printers.ts")

@@ -26,10 +26,12 @@ funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_
     tiene_bateria detectar_perfil_gpu caches_paquetes anotar_caches limpiar_temporales \
     instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
-    configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve generar_locale
+    configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve generar_locale \
+    elegir_ananicy_ags instalar_regla_ananicy_ags
 sed -i -e "s|/sys/class/power_supply|$T/energia|g" -e "s|/sys/bus/pci/devices|$T/pci|g" \
     -e "s|/var/lib/pacman/db.lck|$T/db.lck|g" -e "s|/proc/\[0-9\]\*/comm|$T/proc/[0-9]*/comm|" \
-    -e "s|/proc/}|$T/proc/}|" -e "s|/etc/shells|$T/shells|g" -e "s|/etc/locale.gen|$T/locale.gen|g" "$FUNCIONES"
+    -e "s|/proc/}|$T/proc/}|" -e "s|/etc/shells|$T/shells|g" -e "s|/etc/locale.gen|$T/locale.gen|g" \
+    -e "s|/etc/ananicy.d/|$T/ananicy.d/|g" "$FUNCIONES"
 # guion CUERPO → lo ejecuta con las funciones cargadas y las mismas opciones que el instalador.
 guion() {
     limpiar_registro
@@ -114,6 +116,33 @@ falso locale-gen 'exit 1'
 printf '#es_ES.UTF-8 UTF-8\n' > "$T/locale.gen"
 guion 'generar_locale es_ES.UTF-8; echo "sigue ${#DEGRADED[@]}"'
 contiene "si falla, avisa y la instalación sigue" '^sigue 1$' "$SALIDA"
+
+# ── Ananicy: elección para el panel ──
+falso systemctl 'exit 1'
+guion "INTERACTIVE=0 ACTUALIZAR=0; elegir_ananicy_ags '$T/ananicy-ags'"
+igual "sin Ananicy activo ni habilitado no ofrece la integración" "" "$SALIDA"
+falso systemctl '[[ $1 == is-enabled && $3 == ananicy-cpp.service ]]'
+guion "INTERACTIVE=0 ACTUALIZAR=0; elegir_ananicy_ags '$T/ananicy-ags'"
+igual "con Ananicy habilitado, el valor de fábrica es sí" si "$SALIDA"
+guion "INTERACTIVE=1 ACTUALIZAR=1; elegir_ananicy_ags '$T/ananicy-ags'"
+igual "una actualización sin elección previa no activa nada" "" "$SALIDA"
+printf 'si\n' > "$T/ananicy-ags"
+guion "INTERACTIVE=1 ACTUALIZAR=1; elegir_ananicy_ags '$T/ananicy-ags'"
+igual "una actualización conserva el sí" si "$SALIDA"
+printf 'no\n' > "$T/ananicy-ags"
+falso systemctl '[[ $1 == is-active && $3 == ananicy-cpp.service ]]'
+guion "INTERACTIVE=1 ACTUALIZAR=1; elegir_ananicy_ags '$T/ananicy-ags'"
+igual "una actualización conserva el no aunque Ananicy esté activo" no "$SALIDA"
+
+utilidades install
+falso systemctl "printf '%s\n' \"\$*\" >> '$REG'"
+guion "instalar_regla_ananicy_ags '$RAIZ/system/ananicy/gigishell-ags.rules'"
+igual "instala la prioridad del panel" '{ "name": "gigishell-ags", "nice": -6 }' \
+    "$(cat "$T/ananicy.d/gigishell-ags.rules")"
+igual "recarga Ananicy solo si ya está activo" 'try-reload-or-restart ananicy-cpp.service' "$(registro)"
+printf 'ajuste local\n' > "$T/ananicy.d/gigishell-ags.rules"
+guion "instalar_regla_ananicy_ags '$RAIZ/system/ananicy/gigishell-ags.rules'"
+igual "conserva una regla que el usuario ya personalizó" 'ajuste local' "$(cat "$T/ananicy.d/gigishell-ags.rules")"
 
 # ── Paquetes ──
 ayudante() {   # código de -Syu; el paquete `malo` falla siempre

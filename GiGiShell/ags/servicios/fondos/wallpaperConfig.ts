@@ -45,6 +45,7 @@ import { avisarSinGuardar, leerObjetoOApartar } from "../../utilidades/apartarRo
 import { perderiaAlgo } from "../almacenamiento/saneadoJson.ts"
 import { observarArchivoFondo, CONFIG_PATH, ESTADO_PATH } from "./archivosFondos.ts"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 export { listWallpapers }
 const WALLPAPER_SH = rutaScriptHypr("wallpaper.sh")
@@ -156,7 +157,7 @@ function ejecutarWallpaper(args: string[]): Promise<void> {
         const argumentos = argumentosPendientes
         argumentosPendientes = null
         try {
-          await execAsync([WALLPAPER_SH, ...argumentos])
+          await execAsync(prioridadNormal([WALLPAPER_SH, ...argumentos]))
         } catch (error) {
           console.error("[fondos] No se pudo aplicar el fondo:", error)
         }

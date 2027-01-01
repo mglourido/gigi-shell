@@ -13,8 +13,13 @@ There is no `package.json` or `tsconfig.json` — AGS itself owns bundling, tran
 ## Running
 
 ```sh
-ags run ~/.config/ags/app.ts     # launch/reload the shell
+~/.config/ags/scripts/arrancar.sh   # launch the shell (after `ags quit`)
 ```
+
+It ends in `ags run`, and is what the autostart uses: a bare `ags run` also works but loses the
+Ananicy priority, because the process is then called `gjs` and gets the generic rule (`nice 10`).
+**Children inherit the panel's `nice -6`**: wrap external apps, heavy jobs and the daemons it relaunches in `prioridadNormal()`
+(`utilidades/prioridadNormal.ts`), but not what feeds an animation (`cava`, live workspace view).
 
 When a Hyprland restart is needed, use `hyprctl reload full-reset`: it also re-runs the
 autostart entries from `hypr/gigishell/autostart.lua`. A plain `hyprctl reload` only reloads the

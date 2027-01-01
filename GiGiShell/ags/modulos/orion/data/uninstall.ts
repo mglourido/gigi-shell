@@ -11,6 +11,7 @@ import { execAsync } from "ags/process"
 import { interpretarDeteccion, interpretarSalida, type Deteccion, type ResultadoDesinstalacion } from "./uninstall.parse"
 import { pedirConfirmacion } from "../../confirmacion/Confirmacion"
 import { rutaScriptHypr } from "../../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../../utilidades/prioridadNormal"
 
 const SCRIPT = rutaScriptHypr("desinstalar-app.sh")
 
@@ -133,9 +134,9 @@ export async function desinstalarApp(objetivo: AppDesinstalable): Promise<Result
   await esperarOrionOculto()
   if (!(await confirmar(objetivo, deteccion))) return "cancelado"
   try {
-    return interpretarSalida(await execAsync([
+    return interpretarSalida(await execAsync(prioridadNormal([
       SCRIPT, "desinstalar", objetivo.appId, objetivo.desktopFile, objetivo.execRaw, objetivo.name,
-    ]))
+    ])))
   } catch (_) {
     return "error"
   }

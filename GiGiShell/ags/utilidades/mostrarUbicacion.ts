@@ -16,6 +16,7 @@
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
 import { lanzarAnclado } from "./lanzarAnclado"
+import { prioridadNormal } from "./prioridadNormal"
 
 /** Comillas simples de shell: la ruta va dentro de la línea que ejecuta `lanzar-anclado.py`. */
 const citar = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
@@ -27,7 +28,7 @@ export function mostrarUbicacion(ruta: string): void {
     if (GLib.file_test(ruta, GLib.FileTest.EXISTS) && GLib.find_program_in_path("dolphin")) {
       lanzarAnclado(`dolphin --select ${citar(ruta)}`)
     } else if (GLib.file_test(carpeta, GLib.FileTest.IS_DIR)) {
-      execAsync(["xdg-open", carpeta]).catch(() => {})
+      execAsync(prioridadNormal(["xdg-open", carpeta])).catch(() => {})
     }
   } catch (e) {
     console.error("[mostrarUbicacion] no se pudo abrir el gestor de archivos:", e)

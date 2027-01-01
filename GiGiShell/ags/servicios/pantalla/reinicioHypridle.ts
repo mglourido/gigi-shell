@@ -1,5 +1,6 @@
 import { execAsync } from "ags/process"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 /**
  * Rearma los listeners después de cambiar su configuración o liberar un veto.
@@ -21,5 +22,5 @@ import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
  */
 export function reiniciarHypridle(): Promise<string> {
   // La ruta entra como $0: así no hay que escaparla dentro del guion.
-  return execAsync(["bash", "-c", 'setsid -f "$0" </dev/null >/dev/null 2>&1', rutaScriptHypr("hypridle.sh")])
+  return execAsync(prioridadNormal(["bash", "-c", 'setsid -f "$0" </dev/null >/dev/null 2>&1', rutaScriptHypr("hypridle.sh")]))
 }

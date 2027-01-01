@@ -22,6 +22,7 @@ import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import { gestos } from "./estado.ts"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 const RUTA = `${GLib.get_user_config_dir()}/gigishell/gestos.json`
 const GUION = rutaScriptHypr("gestos.sh")
@@ -149,7 +150,7 @@ export function refrescarDisponibilidad() {
 async function ejecutar(verbo: "on" | "off") {
   setGestosOcupado(true)
   try {
-    await execAsync([GUION, verbo])
+    await execAsync(prioridadNormal([GUION, verbo]))
   } catch (e) {
     // `gestos.sh` sale con código distinto de 0 cuando el modo NO llegó a
     // levantarse (cámara ocupada, bloqueada, falta el modelo). No es una

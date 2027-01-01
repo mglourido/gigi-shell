@@ -74,6 +74,7 @@ import {
 } from "./acentoCache"
 import { hojaDePaleta, paletaDeSalida } from "./acentoCss"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 const EXTRACTOR = `${GLib.get_user_config_dir()}/ags/scripts/acento-fondo.py`
 const PREPARAR = rutaScriptHypr("preparar-fondo.py")
@@ -338,9 +339,9 @@ async function extraer(
   for (;;) {
     intentos++
     try {
-      const analizar = preparado ? String(JSON.parse(await execAsync(["python3", PREPARAR, fondo]))?.muestra ?? "") : fondo
+      const analizar = preparado ? String(JSON.parse(await execAsync(prioridadNormal(["python3", PREPARAR, fondo])))?.muestra ?? "") : fondo
       if (!sigueVigente()) return null
-      paleta = paletaDeSalida(await execAsync(["python3", EXTRACTOR, analizar, `--fondo-barra=${barra}`, parametros]))
+      paleta = paletaDeSalida(await execAsync(prioridadNormal(["python3", EXTRACTOR, analizar, `--fondo-barra=${barra}`, parametros])))
       estado = paleta !== null ? "extraido" : "salida-ilegible"
       detalle = paleta !== null ? "" : "el extractor salió con 0 pero la línea no es una paleta válida"
     } catch (error) {
