@@ -26,10 +26,10 @@ El **acceso** a los nodos no requiere más: la regla udev del paquete `ddcutil`
 
 `setvcp 10 0` es el mínimo que acepta la electrónica del panel, y en un OLED sigue siendo claramente
 luminoso. Por eso el slider tiene dos tramos: sobre un suelo manda el hardware (DDC/backlight) y por debajo se
-atenúa el **gamma** con `hyprsunset` (CTM del KMS), el mismo proceso que sostiene la luz nocturna. **El
-único dueño es `applyNight()`** (`ags/servicios/pantalla/service.ts`): reconcilia los dos canales, lo mantiene
-vivo si lo pide cualquiera y usa una temperatura neutra (6000 K) cuando solo hace falta para el gamma (si no,
-bajar el brillo encendería la luz nocturna). El reparto es puro y probado (`atenuacion.ts`). El gamma no deja
+atenúa el **gamma** con `hyprsunset` (CTM del KMS), el mismo proceso que sostiene la luz nocturna.
+`applyNight()` (`ags/servicios/pantalla/service.ts`) decide los dos canales y el adaptador `hyprsunset.ts`, del
+mismo directorio, controla el proceso: lo mantiene vivo si lo pide cualquiera y usa una temperatura neutra
+(6000 K) cuando solo hace falta para el gamma (si no, bajar el brillo encendería la luz nocturna). El reparto es puro y probado (`atenuacion.ts`). El gamma no deja
 residuo (muere con la sesión), al revés que el valor DDC, que el monitor graba en su firmware.
 
 ## `brightnessctl` siempre con `-c backlight`

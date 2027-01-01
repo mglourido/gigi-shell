@@ -1,6 +1,5 @@
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
-import { PASO_VOLUMEN } from "../../../servicios/multimedia/volumenAmplificado"
 import { conectarCambioDeslizador } from "../../../utilidades/deslizador"
 
 export function clamp(v: number, lo = 0, hi = 1) { return Math.max(lo, Math.min(hi, v)) }
@@ -12,7 +11,7 @@ export function makeScale(
   setValue: (v: number) => void,
   subscribe?: (cb: () => void) => void,
   layout: {
-    hexpand?: boolean; heightRequest?: number; widthRequest?: number; max?: number
+    hexpand?: boolean; heightRequest?: number; widthRequest?: number; max?: number; paso?: number
     /** Redondeo/imantado del valor antes de escribirlo (ver `volumenAmplificado.ts`).
      * Los deslizadores de volumen pasan `ajustarVolumen`; el resto no ajusta nada. */
     ajustar?: (v: number) => number
@@ -22,10 +21,11 @@ export function makeScale(
   } = {},
 ): Gtk.Scale {
   const max = layout.max ?? 1
+  const paso = layout.paso ?? 0.01
   const ajustar = layout.ajustar ?? ((v: number) => v)
   const adj = new Gtk.Adjustment({
     lower: 0, upper: max,
-    stepIncrement: PASO_VOLUMEN, pageIncrement: PASO_VOLUMEN * 5,
+    stepIncrement: paso, pageIncrement: paso * 5,
   })
   adj.value = clamp(getValue(), 0, max)
   // La clase se recalcula desde el VALOR, no desde quién lo cambió: así también
