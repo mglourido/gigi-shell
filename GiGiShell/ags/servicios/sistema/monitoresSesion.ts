@@ -4,7 +4,7 @@ import { ejecutar } from "../../utilidades/ejecutar"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
 type Monitor = "screencast" | "updates"
-const scriptDe = (monitor: Monitor) => `${GLib.get_user_config_dir()}/hypr/scripts/${monitor}-monitor.sh`
+const scriptDe = (monitor: Monitor) => rutaScriptHypr(`${monitor}-monitor.sh`)
 const parar = (monitor: Monitor) => ejecutar(["pkill", "-f", `${monitor}-monitor.sh`]).catch(() => {})
 
 function activar(monitor: Monitor, activo: boolean) {

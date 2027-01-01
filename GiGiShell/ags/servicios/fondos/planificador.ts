@@ -47,9 +47,9 @@ import Gio from "gi://Gio"
 import { execAsync } from "ags/process"
 import { alReanudar } from "../sistema/reanudacion.ts"
 import { reevaluar } from "../../modulos/orion/data/wallpaperConfig"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
-const SCRIPTS      = `${GLib.get_user_config_dir()}/hypr/scripts`
-const SELECT_PY    = `${SCRIPTS}/wallpaper-select.py`
+const SELECT_PY    = rutaScriptHypr("wallpaper-select.py")
 const CONFIG_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpapers.json`
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
 

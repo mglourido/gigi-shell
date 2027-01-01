@@ -44,11 +44,12 @@ import { ACENTOS } from "../../../servicios/fondos/acentoCss"
 import { firmaImagen, type GrupoAjustes } from "../../../servicios/fondos/ajustesFondo"
 import { avisarSinGuardar, leerObjetoOApartar } from "../../../utilidades/apartarRoto.ts"
 import { perderiaAlgo } from "../../notificaciones/estado/saneado.ts"
+import { rutaScriptHypr } from "../../../utilidades/rutaScriptHypr"
 
 export { listWallpapers }
 const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
 const CONFIG_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpapers.json`
-const WALLPAPER_SH = `${GLib.get_user_config_dir()}/hypr/scripts/wallpaper.sh`
+const WALLPAPER_SH = rutaScriptHypr("wallpaper.sh")
 
 
 // ── Estado reactivo ───────────────────────────────────────────────────────────

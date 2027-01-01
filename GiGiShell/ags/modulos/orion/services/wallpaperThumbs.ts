@@ -35,6 +35,7 @@ import Gdk from "gi://Gdk"
 import GdkPixbuf from "gi://GdkPixbuf"
 import { esVideo } from "../../../servicios/fondos/formatosFondo"
 import { firmaImagenDe } from "../data/wallpaperConfig"
+import { rutaScriptHypr } from "../../../utilidades/rutaScriptHypr"
 
 const CACHE_DIR = `${GLib.get_user_cache_dir()}/gigishell/wp-thumbs`
 
@@ -60,7 +61,7 @@ const CACHED_PER_TICK = 6
 const JPEG_QUALITY = 85
 
 const HAS_MAGICK = GLib.find_program_in_path("magick") !== null
-const PREPARAR = `${GLib.get_user_config_dir()}/hypr/scripts/preparar-fondo.py`
+const PREPARAR = rutaScriptHypr("preparar-fondo.py")
 
 type OnThumb = (path: string, texture: Gdk.Texture) => void
 type Job = { path: string; file: string }

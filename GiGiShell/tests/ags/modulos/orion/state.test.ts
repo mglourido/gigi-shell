@@ -135,10 +135,10 @@ test("se cierra si un juego toma el foco o se cambia a su escritorio", () => {
 test("rofi y Orion no conviven: abrir uno cierra el otro", async () => {
   m.showPanel()
   evento(null, "openlayer", "rofi"); await turno()
-  assert.deepEqual(ejecutados, [["/falso/casa/.config/hypr/scripts/rofi-control.sh", "abierto", "apps"]])
+  assert.deepEqual(ejecutados, [["/falso/config/hypr/scripts/rofi-control.sh", "abierto", "apps"]])
   assert.equal(m.orionVisible.get(), false)
   m.showPanel()
-  assert.deepEqual(ejecutados.at(-1), ["/falso/casa/.config/hypr/scripts/rofi-control.sh", "cerrar", "apps"])
+  assert.deepEqual(ejecutados.at(-1), ["/falso/config/hypr/scripts/rofi-control.sh", "cerrar", "apps"])
   evento(null, "closelayer", "rofi"); ejecutados.length = 0
   evento(null, "openlayer", "otra-capa"); evento(null, "activewindow", "rofi")
   assert.deepEqual([ejecutados, m.orionVisible.get()], [[], true], "solo cuenta que se abra la capa de rofi")

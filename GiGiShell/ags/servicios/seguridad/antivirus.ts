@@ -12,11 +12,12 @@ import GLib from "gi://GLib"
 import { createState, onCleanup } from "ags"
 import { execAsync } from "ags/process"
 import { HISTORIAL_VACIO, leerHistorial, leerVivo, type Historial, type Ruta, type Vivo } from "./antivirusDatos"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
 const FICHERO_VIVO = `${GLib.get_user_runtime_dir()}/gigishell-antivirus.json`
 const FICHERO_HISTORIAL = `${GLib.get_user_config_dir()}/gigishell/antivirus.json`
 const EVENTD = `${GLib.get_home_dir()}/.local/bin/gigishell-eventd`
-const ANALIZAR = `${GLib.get_user_config_dir()}/hypr/scripts/scan-file.sh`
+const ANALIZAR = rutaScriptHypr("scan-file.sh")
 
 /** `null`: no hay monitor en marcha que lo escriba. */
 export const [vivo, establecerVivo] = createState<Vivo | null>(null)

@@ -10,8 +10,9 @@ import app from "ags/gtk4/app"
 import { execAsync } from "ags/process"
 import { interpretarDeteccion, interpretarSalida, type Deteccion, type ResultadoDesinstalacion } from "./uninstall.parse"
 import { pedirConfirmacion } from "../../confirmacion/Confirmacion"
+import { rutaScriptHypr } from "../../../utilidades/rutaScriptHypr"
 
-const SCRIPT = `${GLib.get_user_config_dir()}/hypr/scripts/desinstalar-app.sh`
+const SCRIPT = rutaScriptHypr("desinstalar-app.sh")
 
 export type { ResultadoDesinstalacion } from "./uninstall.parse"
 

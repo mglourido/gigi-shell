@@ -13,9 +13,10 @@ import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import { ACCIONES_AUTOMATIZABLES, type IdAccion } from "./catalogo"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
 const RUTA = `${GLib.get_user_config_dir()}/gigishell/almacenamiento.json`
-const ARRANQUE = `${GLib.get_user_config_dir()}/hypr/scripts/limpieza-arranque.sh`
+const ARRANQUE = rutaScriptHypr("limpieza-arranque.sh")
 const VERSION = 1
 
 /** Retención del journal por defecto. Cabe en cualquier disco y conserva varios días de arranques. */

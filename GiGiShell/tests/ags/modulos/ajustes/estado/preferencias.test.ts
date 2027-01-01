@@ -191,7 +191,7 @@ test("los monitores se relanzan o se matan con su interruptor", async () => {
   await turno()
   assert.deepEqual(ordenes(), [
     "pkill -f screencast-monitor.sh",
-    "/falso/casa/.config/hypr/scripts/clipboard-history.sh stop",
+    "/falso/config/hypr/scripts/clipboard-history.sh stop",
     "pkill -f hypr/scripts/ram-monitor[.]sh",
   ])
   assert.deepEqual(borrados, ["/falso/config/gigishell/screencast.json"])
@@ -199,8 +199,8 @@ test("los monitores se relanzan o se matan con su interruptor", async () => {
   m.setRamMonitorEnabled(true); m.setScreencastIndicatorEnabled(true); m.setClipboardHistoryEnabled(true)
   await turno(); await turno()
   assert.ok(ordenes().includes("/falso/config/hypr/scripts/screencast-monitor.sh"))
-  assert.ok(ordenes().includes("/falso/casa/.config/hypr/scripts/clipboard-history.sh start"))
-  assert.ok(ejecutados.some((a) => a[0] === "setsid" && a.at(-1) === "/falso/casa/.config/hypr/scripts/ram-monitor.sh"))
+  assert.ok(ordenes().includes("/falso/config/hypr/scripts/clipboard-history.sh start"))
+  assert.ok(ejecutados.some((a) => a[0] === "setsid" && a.at(-1) === "/falso/config/hypr/scripts/ram-monitor.sh"))
 })
 
 test("actualizaciones: apagar mata y borra; cambiar lo vigilado reinicia solo si está encendido", async () => {

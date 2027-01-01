@@ -14,10 +14,10 @@
 // Si el script falta, `execAsync` lanza o rechaza y se cae al `sh -c` de siempre: degradar a
 // "se abre sin anclar" es preferible a "no se abre".
 
-import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
+import { rutaScriptHypr } from "./rutaScriptHypr"
 
-const LANZADOR = `${GLib.get_user_config_dir()}/hypr/scripts/lanzar-anclado.py`
+const LANZADOR = rutaScriptHypr("lanzar-anclado.py")
 
 function sinAnclar(cmd: string): void {
   try {

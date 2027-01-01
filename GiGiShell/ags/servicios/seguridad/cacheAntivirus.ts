@@ -5,12 +5,12 @@
 // analizar toda la carpeta. El trabajo lo hace hypr/scripts/borrar-cache-antivirus.sh (parar el
 // daemon, borrar, relanzarlo; el orden y el porqué están allí); aquí solo se lanza, se bloquea el
 // botón mientras dura y se notifica el resultado con la misma identidad que las firmas.
-import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { createState } from "ags"
 import { notificarAntivirus } from "./clamav"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
-const SCRIPT = `${GLib.get_user_config_dir()}/hypr/scripts/borrar-cache-antivirus.sh`
+const SCRIPT = rutaScriptHypr("borrar-cache-antivirus.sh")
 
 export const [cacheAntivirusOcupado, _setCacheAntivirusOcupado] = createState(false)
 

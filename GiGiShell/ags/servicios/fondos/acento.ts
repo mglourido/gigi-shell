@@ -73,9 +73,10 @@ import {
   type EntradaAcento,
 } from "./acentoCache"
 import { hojaDePaleta, paletaDeSalida } from "./acentoCss"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
 const EXTRACTOR = `${GLib.get_user_config_dir()}/ags/scripts/acento-fondo.py`
-const PREPARAR = `${GLib.get_user_config_dir()}/hypr/scripts/preparar-fondo.py`
+const PREPARAR = rutaScriptHypr("preparar-fondo.py")
 const CACHE = `${GLib.get_user_cache_dir()}/gigishell/acento-fondo.json`
 
 /** Lo que el extractor escribe en stderr cuando la imagen no tiene acento. Es la
