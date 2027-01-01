@@ -188,7 +188,7 @@ export function limpiarExec(exec: string): string {
 // binario no dice dónde está la app (sería `/usr/bin/flatpak`), así que para
 // "mostrar ubicación" se usa el `.desktop`.
 const ENVOLTORIOS = new Set([
-  "env", "sh", "bash", "flatpak", "steam", "gtk-launch", "xdg-open", "kioclient", "kioclient5", "kioclient6",
+  "env", "sh", "bash", "zsh", "flatpak", "steam", "gtk-launch", "xdg-open", "kioclient", "kioclient5", "kioclient6",
 ])
 
 /**

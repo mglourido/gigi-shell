@@ -400,67 +400,64 @@ copiar_datos_anteriores "$HOME/.config/gigishell" "$new_cfg" \
 copiar_datos_anteriores "$HOME/.config/power-save" "$config_usuario/power-save" config.json
 copiar_datos_anteriores "$HOME/.local/share/orion" "$datos_usuario/orion" favorites.json historial.json
 
-# ── Bases de escritorio: el repo pone los valores, el usuario los pisa en local ──
-# mimeapps.list y kdeglobals estaban enlazados a ~/.config, y cualquier app que guardara
-# un ajuste (Dolphin > Preferencias, «Abrir con > Recordar», Firefox como navegador
-# predeterminado, `xdg-mime default`) escribía a través del symlink DENTRO DEL REPO:
-# cambios sin commitear en `gigishell status` que no tocaba subir. Las dos
-# especificaciones tienen cascada por XDG_CONFIG_DIRS, así que el fichero del repo se
-# instala como BASE en /etc/xdg (copia con sudo, paso de ficheros de sistema de
-# install.sh) y ~/.config queda como fichero REAL del usuario, fuera de git, con prioridad
-# sobre la base entrada a entrada (medido con `gio mime`, `xdg-mime query default` y
-# `kreadconfig6`).
-#   • /etc/xdg y no una ruta de $HOME: XDG_CONFIG_DIRS no llega a lo que arranca D-Bus
-#     (Dolphin es activable por D-Bus), y ~/.local/share/applications/mimeapps.list —la
-#     otra ruta de menor prioridad— la escribe alguna app (apareció creada vacía), así
-#     que enlazarla al repo reabriría el mismo agujero.
-#   • Efecto secundario buscado: una app KDE que reescribe ~/.config/kdeglobals ya no
-#     puede llevarse [UiSettings] ColorScheme=BreezeDark por delante (KColorSchemeManager
-#     lo sigue leyendo de la base), que era lo único que hacía reparar-kdeglobals.sh.
-#   • Contrapartida: editar la base en el repo no surte efecto hasta reinstalarla. Por eso
-#     aquí se compara con `cmp` y se avisa.
-# Aquí solo se retiran los symlinks del esquema viejo, y solo cuando la base ya está
-# instalada: quitarlos antes dejaría las apps KDE en tema claro y sin asociaciones.
-# Nunca se toca un fichero real.
-# LINK_BASES_DIFERIDAS=1 lo pasa install.sh en su paso 3: las bases las instala él mismo
-# en el paso 4 (hace falta sudo), DESPUÉS de esta pasada. Sin esto, una base ausente
-# (máquina nueva) o desfasada (actualización que la cambia) daba status=1 y el instalador
-# moría con «No se pudieron crear todos los enlaces» antes de llegar a instalarla — con
-# todos los enlaces en OK y sin poder salir nunca de ahí reejecutándolo.
+# ── Bases de escritorio ──────────────────────────────────────────────────────
+# GIO y KDE combinan la configuración del usuario con las bases globales. La
+# instalación pone las bases de GiGiShell en /etc/xdg si la sesión lo consulta.
+# Cuando la sesión usa otros directorios, sus bases tienen prioridad.
+# shellcheck source=config-xdg.sh
+source "$GIGISHELL/bin/config-xdg.sh"
 bases_diferidas="${LINK_BASES_DIFERIDAS:-0}"
+config_apps="$(xdg_config_usuario)"
 BASES_XDG=(kdeglobals mimeapps.list)
 for nombre in "${BASES_XDG[@]}"; do
   base="$GIGISHELL/$nombre"
-  instalada="/etc/xdg/$nombre"
-  viejo="$HOME/.config/$nombre"
-  if [[ ! -e "$instalada" ]]; then
-    if [[ "$bases_diferidas" == 1 ]]; then
-      echo "PENDIENTE $instalada (base de $nombre; la instala el paso de ficheros de sistema)"
+  instalada="$(xdg_buscar_config_global "$nombre" || true)"
+  if [[ -z "$instalada" ]]; then
+    if xdg_usa_base_predeterminada; then
+      destino="$XDG_BASE_PREDETERMINADA/$nombre"
+      if [[ "$bases_diferidas" == 1 ]]; then
+        echo "PENDIENTE $destino (lo instala el paso de ficheros de sistema)"
+        continue
+      fi
+      echo "AVISO falta $destino. Instálala con:"
+      printf '      sudo install -Dm644 %q %q && %q\n' "$base" "$destino" "$GIGISHELL/bin/link.sh"
+      status=1
       continue
+    elif [[ ! -r "$config_apps/$nombre" ]]; then
+      echo "AVISO no hay $nombre en los directorios XDG de esta sesión"
     fi
-    echo "AVISO falta $instalada (base de $nombre). Instálala con:"
-    echo "      sudo install -Dm644 $base $instalada && $GIGISHELL/bin/link.sh"
-    status=1; continue
-  fi
-  if cmp -s "$base" "$instalada"; then
-    echo "OK    $instalada"
-  elif [[ "$bases_diferidas" == 1 ]]; then
-    echo "PENDIENTE $instalada difiere de $base (la reinstala el paso de ficheros de sistema)"
+  elif [[ "$instalada" -ef "$XDG_BASE_PREDETERMINADA/$nombre" ]] && ! cmp -s "$base" "$instalada"; then
+    echo "AVISO $instalada difiere de $base; se conserva la configuración existente"
   else
-    echo "AVISO $instalada difiere de $base; reinstálala con:"
-    echo "      sudo install -Dm644 $base $instalada"
-    status=1
+    echo "OK    $instalada"
   fi
-  [[ -L "$viejo" ]] || continue
-  # `-m`: también un enlace roto que apuntara al repo es del esquema viejo.
-  phys="$(readlink -m "$viejo")"
-  [[ "$phys" == "$gigishell_phys" || "$phys" == "$gigishell_phys"/* ]] || continue
-  if [[ "$mode" == check ]]; then
-    echo "RETIRAR $viejo (symlink viejo al repo; las apps escribirían dentro de GiGiShell)"
-    status=1; continue
-  fi
-  rm -f "$viejo"
-  echo "RETIRO $viejo (symlink viejo al repo; ahora es un fichero local del usuario)"
+
+  # Cualquier app que guarde sobre un enlace antiguo modificaría el repo.
+  for carpeta in "$config_apps" "$HOME/.config"; do
+    viejo="$carpeta/$nombre"
+    [[ -L "$viejo" ]] || continue
+    phys="$(readlink -m "$viejo")"
+    [[ "$phys" == "$gigishell_phys"/* ]] || continue
+    if [[ "$mode" == check ]]; then
+      echo "MIGRAR $viejo (symlink viejo al repo)"
+      status=1
+    elif [[ -n "$instalada" ]]; then
+      rm -f -- "$viejo"
+      echo "RETIRO $viejo (la base de la sesión está en $instalada)"
+    else
+      # Sin base visible, conserva los valores del enlace en un archivo local.
+      temporal="$(mktemp -- "$carpeta/.$nombre.XXXXXX")"
+      origen="$base"
+      [[ ! -f "$viejo" ]] || origen="$viejo"
+      if cp -- "$origen" "$temporal" && [[ -L "$viejo" ]] && mv -fT -- "$temporal" "$viejo"; then
+        echo "COPIA  $viejo (configuración local editable)"
+      else
+        rm -f -- "$temporal"
+        echo "ERROR no pude convertir $viejo en un fichero local" >&2
+        status=1
+      fi
+    fi
+  done
 done
 
 # ── Ficheros locales de las shells ──────────────────────────────────────────

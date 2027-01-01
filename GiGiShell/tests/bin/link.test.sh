@@ -2,13 +2,14 @@
 # link.sh: enlaza sin destruir nada (ni lo del usuario ni el origen en el repo) y migra una vez.
 source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
-utilidades readlink date dirname basename mkdir mv ln rm rmdir cmp grep find sort xargs cat cp
+utilidades readlink date dirname basename mkdir mv ln rm rmdir cmp grep find sort xargs cat cp mktemp
 falso git 'exit 1'
 ARBOL=$T/arbol ETC=$T/etc/xdg
-copiar link.sh '/etc/xdg/$nombre' "$ETC/\$nombre"
+copiar link.sh
 montar() {
     rm -rf "${CASA:?}" "${ARBOL:?}" "${T:?}/etc"
-    mkdir -p "$CASA" "$ARBOL"/{ags/config,hypr,inicializador,rofi,menus,qt6ct,hyprpolkitagent,mime/packages}
+    mkdir -p "$CASA" "$ARBOL"/{bin,ags/config,hypr,inicializador,rofi,menus,qt6ct,hyprpolkitagent,mime/packages}
+    sed "s|/etc/xdg|$ETC|" "$RAIZ/bin/config-xdg.sh" > "$ARBOL/bin/config-xdg.sh"
     local f
     for f in rofi/config.rasi rofi/emoji-grid.rasi menus/applications.menu qt6ct/qt6ct.conf \
         hyprpolkitagent/hyprpolkitagent.conf mime/packages/text-x-xresources.xml \
@@ -112,6 +113,42 @@ mkdir -p "$ETC"; cp_() { echo "$(< "$1")" > "$2"; }
 cp_ "$ARBOL/kdeglobals" "$ETC/kdeglobals"; cp_ "$ARBOL/mimeapps.list" "$ETC/mimeapps.list"
 DIFERIDAS=0 correr
 igual "con la base: retira el enlace" "0 no" "$rc $([[ -e $CASA/.config/kdeglobals ]] && echo si || echo no)"
+
+# El administrador puede editar la base estándar sin perderla en otro enlace.
+echo base-editada > "$ETC/kdeglobals"
+correr
+igual "una base estándar personalizada se conserva" "0 base-editada" "$rc $(cat "$ETC/kdeglobals")"
+
+# La primera base global visible gana, incluso fuera de /etc/xdg.
+montar
+mkdir -p "$T/global uno" "$T/global dos" "$T/personal"
+echo global-uno > "$T/global uno/kdeglobals"
+echo global-dos > "$T/global dos/kdeglobals"
+echo mime-global > "$T/global dos/mimeapps.list"
+ln -s "$ARBOL/kdeglobals" "$T/personal/kdeglobals"
+echo preferencia > "$T/personal/mimeapps.list"
+SALIDA=$(aislado GIGISHELL="$ARBOL" XDG_CONFIG_HOME="$T/personal" \
+    XDG_CONFIG_DIRS="relativo::$T/global uno:$T/global dos" "$COPIA" 2>&1); rc=$?
+igual "acepta bases globales fuera de /etc/xdg" 0 "$rc"
+contiene "primera base de KDE" "OK +$T/global uno/kdeglobals" "$SALIDA"
+contiene "consulta el siguiente directorio si el primero no tiene el fichero" "OK +$T/global dos/mimeapps.list" "$SALIDA"
+igual "retira el enlace en XDG_CONFIG_HOME y conserva el archivo personal" "no preferencia" \
+    "$([[ -L $T/personal/kdeglobals ]] && echo si || echo no) $(cat "$T/personal/mimeapps.list")"
+igual "las dos bases globales mantienen sus contenidos" "global-uno global-dos" \
+    "$(cat "$T/global uno/kdeglobals" "$T/global dos/kdeglobals" | xargs)"
+
+# Una base excluida no cuenta. El archivo local derivado de un enlace deja de
+# escribir en el repo y conserva los valores anteriores.
+montar
+mkdir -p "$T/solo-local" "$T/global sin bases" "$ETC"
+cp "$ARBOL/kdeglobals" "$ETC/kdeglobals"
+ln -s "$ARBOL/kdeglobals" "$T/solo-local/kdeglobals"
+SALIDA=$(aislado GIGISHELL="$ARBOL" XDG_CONFIG_HOME="$T/solo-local" \
+    XDG_CONFIG_DIRS="$T/global sin bases" "$COPIA" 2>&1); rc=$?
+igual "sin base visible conserva los valores del enlace como archivo editable" "0 no repo kdeglobals" \
+    "$rc $([[ -L $T/solo-local/kdeglobals ]] && echo si || echo no) $(cat "$T/solo-local/kdeglobals")"
+echo editado > "$T/solo-local/kdeglobals"
+igual "editar la configuración local deja intacto el repo" "repo kdeglobals" "$(cat "$ARBOL/kdeglobals")"
 
 # Todo lo versionado en ags/config se queda en el repo: un dato nuevo sin apuntar se iría a $HOME.
 eval "$(grep -m1 '^KEEP_IN_REPO=' "$RAIZ/bin/link.sh")"

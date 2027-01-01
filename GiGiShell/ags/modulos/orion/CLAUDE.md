@@ -393,6 +393,9 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     `dolphin --select` (anclado; `utilidades/mostrarUbicacion.ts`, el mismo que la acción «Abrir
     ubicación» de las notificaciones) sobre el binario real del `Exec`, o sobre el `.desktop` si el `Exec` es un
     envoltorio (`flatpak`, `steam`, `env`…) — señalar `/usr/bin/flatpak` no diría nada.
+  - **«Editar config»** busca por ejecutable e ID del escritorio en `XDG_CONFIG_HOME` y luego en cada
+    directorio de `XDG_CONFIG_DIRS`, en orden. Kitty también admite `KITTY_CONFIG_DIRECTORY`.
+    Orion abre el archivo o directorio con la aplicación predeterminada y los permisos de la sesión.
   - La ficha de un fichero (`rutaEjecutable` en `AppContextItem`) **no ofrece editar config,
     fijar ni desinstalar**: no hay `.desktop`, y los favoritos se resuelven por id de `.desktop`.
   - La carpeta bajo el nombre la acorta `carpetaCorta` (principio + `…` + final, con techo de
