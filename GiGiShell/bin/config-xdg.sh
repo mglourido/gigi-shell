@@ -12,6 +12,13 @@ xdg_config_usuario() {
   fi
 }
 
+xdg_zdotdir() {
+  local config dir
+  config="$(xdg_config_usuario)"
+  dir="${ZDOTDIR:-${config%/}/zsh}"
+  printf '%s\n' "${dir%/}"
+}
+
 xdg_datos_usuario() {
   local dir="${XDG_DATA_HOME:-}"
   if [[ "$dir" == /* ]]; then

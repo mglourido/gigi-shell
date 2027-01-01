@@ -8,8 +8,9 @@ ARBOL=$T/arbol ETC=$T/etc/xdg
 copiar link.sh
 montar() {
     rm -rf "${CASA:?}" "${ARBOL:?}" "${T:?}/etc"
-    mkdir -p "$CASA" "$ARBOL"/{bin,ags/config,hypr,inicializador,rofi,menus,qt6ct,hyprpolkitagent,mime/packages}
+    mkdir -p "$CASA" "$ARBOL"/{bin/lib,ags/config,hypr,inicializador,rofi,menus,qt6ct,hyprpolkitagent,mime/packages}
     sed "s|/etc/xdg|$ETC|" "$RAIZ/bin/config-xdg.sh" > "$ARBOL/bin/config-xdg.sh"
+    cp "$RAIZ/bin/lib/migracion-xdg.sh" "$ARBOL/bin/lib/"
     local f
     for f in rofi/config.rasi rofi/emoji-grid.rasi menus/applications.menu qt6ct/qt6ct.conf \
         hyprpolkitagent/hyprpolkitagent.conf mime/packages/text-x-xresources.xml \
@@ -116,6 +117,32 @@ SALIDA=$(aislado GIGISHELL="$ARBOL" LINK_BASES_DIFERIDAS=1 \
     XDG_CONFIG_HOME="$T/xdg" XDG_DATA_HOME="$T/datos" "$COPIA" 2>&1)
 [[ ! -e "$T/datos/gigishell/face.png" ]] || fallo "una foto quitada reaparece"
 igual "conserva el calendario anterior" antes "$(cat "$CASA/.config/gigishell/calendario.json")"
+
+# La primera migración pudo terminar sin contemplar todos los ajustes.
+ajustes="$T/xdg/gigishell"
+printf 'pantalla anterior\n' > "$CASA/.config/gigishell/display.json"
+printf 'dispositivo anterior\n' > "$CASA/.config/gigishell/devices.json"
+printf 'dispositivo actual\n' > "$ajustes/devices.json"
+printf 'integrada\n' > "$CASA/.config/gigishell/gpu-perfil"
+touch "$CASA/.config/gigishell/"{google-calendar-creds.json,google-calendar-sync.json,wakeup.json}
+xdg_link() {
+    aislado GIGISHELL="$ARBOL" LINK_BASES_DIFERIDAS=1 XDG_CONFIG_HOME="$T/xdg" XDG_DATA_HOME="$T/datos" "$COPIA" "$@"
+}
+SALIDA=$(xdg_link --check 2>&1); rc=$?
+igual "detecta el ajuste pendiente en una instalación ya migrada" 1 "$rc"
+contiene "muestra el ajuste pendiente" "PENDIENTE copiar .*display.json" "$SALIDA"
+[[ ! -e "$ajustes/display.json" ]] || fallo "--check copió un ajuste"
+SALIDA=$(xdg_link 2>&1); rc=$?
+igual "completa la migración existente" 0 "$rc"
+igual "recupera pantalla y GPU, y conserva dispositivos" "pantalla anterior dispositivo actual integrada" \
+    "$(cat "$ajustes/display.json" "$ajustes/devices.json" "$ajustes/gpu-perfil" | xargs)"
+for anterior in google-calendar-creds.json google-calendar-sync.json wakeup.json; do
+    [[ ! -e "$ajustes/$anterior" ]] || fallo "reapareció $anterior"
+done
+rm "$ajustes/display.json"
+SALIDA=$(xdg_link 2>&1); rc=$?
+igual "la migración adicional es de una sola ejecución" 0 "$rc"
+[[ ! -e "$ajustes/display.json" ]] || fallo "reapareció un ajuste borrado"
 
 # Las bases de /etc/xdg: el enlace viejo solo se retira con la base ya instalada.
 montar

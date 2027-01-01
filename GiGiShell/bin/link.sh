@@ -372,42 +372,9 @@ if [[ -d "$old_cfg" ]] &&
   fi
 fi
 
-# Algunos almacenes todavía escribían en las rutas por defecto con XDG personalizado.
-# Recupera el dato persistente si el destino está vacío, sin mover el original.
-copiar_datos_anteriores() {
-  local origen="$1" destino="$2" nombre encontrados=0
-  local marca="$destino/.migracion-xdg"
-  shift 2
-  [[ "$origen" != "$destino" && ! -e "$marca" && ! -L "$marca" ]] || return 0
-  for nombre in "$@"; do
-    [[ -f "$origen/$nombre" && ! -L "$origen/$nombre" ]] || continue
-    encontrados=1
-    [[ ! -e "$destino/$nombre" && ! -L "$destino/$nombre" ]] || continue
-    if [[ "$mode" == check ]]; then
-      echo "PENDIENTE copiar $origen/$nombre -> $destino/$nombre"
-      status=1
-    else
-      cp -pT --no-clobber -- "$origen/$nombre" "$destino/$nombre"
-      echo "COPY  $destino/$nombre <- $origen/$nombre"
-    fi
-  done
-  # Una copia histórica de credenciales no debe reaparecer tras desvincular la cuenta.
-  if (( encontrados )) && [[ "$mode" != check ]]; then
-    ( set -o noclobber; : > "$marca" )
-  fi
-}
-
-copiar_datos_anteriores "$HOME/.config/gigishell" "$new_cfg" \
-  preferences.json apps-predeterminadas.json apps-inicio.json calendario.json reloj.json \
-  puntosDulces.json google-calendar-creds.json google-calendar-sync.json antivirus.json \
-  security.json virustotal-creds.json
-copiar_datos_anteriores "$HOME/.config/power-save" "$config_usuario/power-save" config.json
-# La foto se pudo guardar antes en la ruta por defecto, que es la que leía hyprlock.
-if [[ "$mode" != check && -f "$HOME/.local/share/gigishell/face.png" ]]; then
-  mkdir -p -- "$datos_usuario/gigishell"
-fi
-copiar_datos_anteriores "$HOME/.local/share/gigishell" "$datos_usuario/gigishell" face.png
-copiar_datos_anteriores "$HOME/.local/share/orion" "$datos_usuario/orion" favorites.json historial.json
+# shellcheck source=lib/migracion-xdg.sh
+source "$GIGISHELL/bin/lib/migracion-xdg.sh"
+migrar_datos_xdg "$mode" "$config_usuario" "$datos_usuario" || status=1
 
 # ── Bases de escritorio ──────────────────────────────────────────────────────
 # GIO y KDE combinan la configuración del usuario con las bases globales. La

@@ -53,13 +53,31 @@ DOTGIT="$HOME/.local/share/gigishell/repo.git"
 # GiGiShell vive en $HOME dentro del repositorio bare desplegado allí.
 GIGISHELL="$HOME/GiGiShell"
 # El instalador puede venir por curl y aún no disponer de bin/config-xdg.sh.
-ruta_gpu_perfil() {
+ruta_config_usuario() {
   local config="${XDG_CONFIG_HOME:-}"
   [[ "$config" == /* ]] || config="$HOME/.config"
-  printf '%s/gigishell/gpu-perfil\n' "${config%/}"
+  printf '%s\n' "$config"
 }
 
-GPU_PERFIL="$(ruta_gpu_perfil)"
+CONFIG_USUARIO="$(ruta_config_usuario)"
+export XDG_CONFIG_HOME="$CONFIG_USUARIO"
+CONFIG_USUARIO="${CONFIG_USUARIO%/}"
+GPU_PERFIL="$CONFIG_USUARIO/gigishell/gpu-perfil"
+
+# Los valores para las preguntas y los paquetes se leen antes de que link.sh
+# complete la migración XDG. Las escrituras siempre usan la ruta activa.
+ruta_ajuste_previo() {
+  local destino="$1" directorio="${1%/*}"
+  local anterior="$HOME/.config/gigishell/${1##*/}"
+  local marca="$directorio/.migracion-xdg-ajustes"
+  if [[ ! -e "$destino" && ! -L "$destino" && ! -e "$marca" && ! -L "$marca" \
+      && -f "$anterior" && ! -L "$anterior" ]]; then
+    printf '%s\n' "$anterior"
+  else
+    printf '%s\n' "$destino"
+  fi
+}
+
 BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_BASE"
 BACKUP_RESERVADO=0
@@ -314,8 +332,8 @@ aplicar_perfil() {
 # Instalado = hay repo y los enlaces llegaron a crearse. Lo que una instalación a medias dejara
 # pendiente después de eso también lo completa una actualización.
 ya_instalado() {
-  local config="${XDG_CONFIG_HOME:-$HOME/.config}" ags
-  [[ "$config" == /* ]] || config="$HOME/.config"
+  local config ags
+  config="$(ruta_config_usuario)"
   [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] || return 1
   ags="$(readlink -e "$GIGISHELL/ags")"
   [[ "$(readlink -e "$config/ags")" == "$ags" || "$(readlink -e "$HOME/.config/ags")" == "$ags" ]]
@@ -363,10 +381,10 @@ KITTY_SELECTOR="$GIGISHELL/bin/kitty-profile.sh"
 FIREFOX_SELECTOR="$GIGISHELL/bin/firefox-profile.sh"
 # Las preguntas se resuelven antes de modificar el equipo.
 if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! KITTY_PROFILE_EXPLICITO )); then
-  KITTY_PROFILE="$(preguntar_perfil Kitty "${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}" conf "$KITTY_SELECTOR")"
+  KITTY_PROFILE="$(preguntar_perfil Kitty "${KITTY_CONFIG_DIRECTORY:-$CONFIG_USUARIO/kitty}" conf "$KITTY_SELECTOR")"
 fi
 if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! FIREFOX_PROFILE_EXPLICITO )); then
-  FIREFOX_PROFILE="$(preguntar_perfil Firefox "${FIREFOX_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/firefox}" js "$FIREFOX_SELECTOR")"
+  FIREFOX_PROFILE="$(preguntar_perfil Firefox "${FIREFOX_CONFIG_DIR:-$CONFIG_USUARIO/firefox}" js "$FIREFOX_SELECTOR")"
 fi
 
 # La hibernación crea un swapfile de varios GiB y modifica el arranque; solo se prepara
@@ -444,9 +462,10 @@ fi
 # también los `<crate>/instalar.sh` sueltos; qué se aplica, en bin/rust-optimizacion.sh.
 # Sin respuesta (curl | bash sin terminal) se conserva la elección anterior, y si no hay,
 # se compila genérico como siempre.
-RUST_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/compilacion-rust.conf"
+RUST_CONF="$CONFIG_USUARIO/gigishell/compilacion-rust.conf"
+rust_conf_previa="$(ruta_ajuste_previo "$RUST_CONF")"
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
-  rust_nativo_previo="$(sed -n 's/^nativo=//p' "$RUST_CONF" 2>/dev/null | tail -n1 || true)"
+  rust_nativo_previo="$(sed -n 's/^nativo=//p' "$rust_conf_previa" 2>/dev/null | tail -n1 || true)"
   if [[ -z "$RUST_NATIVO" ]]; then
     if preguntar_eleccion "¿Crear binarios optimizados para la CPU de este equipo? (no funcionarán en otro PC)" \
         "$([[ "$rust_nativo_previo" == 1 ]] && echo si || echo no)"; then
@@ -464,15 +483,15 @@ fi
 EJECUTAR_TESTS=1
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   tests_previo=si
-  grep -qsx 'tests=0' "$RUST_CONF" && tests_previo=no
+  grep -qsx 'tests=0' "$rust_conf_previa" && tests_previo=no
   preguntar_eleccion "¿Ejecutar los tests? (comprueban los binarios antes de instalarlos; sin ellos tarda menos)" \
     "$tests_previo" || EJECUTAR_TESTS=0
 fi
 
-ANANICY_AGS_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/ananicy-ags"
+ANANICY_AGS_CONF="$CONFIG_USUARIO/gigishell/ananicy-ags"
 ANANICY_AGS=
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
-  ANANICY_AGS="$(elegir_ananicy_ags "$ANANICY_AGS_CONF")"
+  ANANICY_AGS="$(elegir_ananicy_ags "$(ruta_ajuste_previo "$ANANICY_AGS_CONF")")"
 fi
 
 case "$ASSUME_YES" in 0|1) ;; *) die "ASSUME_YES debe valer 0 o 1; recibido: '$ASSUME_YES'." ;; esac
@@ -1170,9 +1189,10 @@ install_packages() {
   # sobremesa-nvidia exporta LIBVA_DRIVER_NAME=nvidia: sin libva-nvidia-driver se pierde la aceleración
   # de vídeo sin ningún aviso. El módulo del kernel y nvidia-utils no se tocan: elegir mal el módulo
   # deja el equipo sin sesión gráfica. laptop-hibrida no entra porque deja el vídeo en la Intel.
-  perfil_gpu_efectivo=""
-  if [[ -s "$GPU_PERFIL" ]]; then
-    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$GPU_PERFIL")"
+  local perfil_gpu_efectivo perfil_gpu_previo
+  perfil_gpu_previo="$(ruta_ajuste_previo "$GPU_PERFIL")"
+  if [[ -s "$perfil_gpu_previo" ]]; then
+    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$perfil_gpu_previo")"
   else
     perfil_gpu_efectivo="$(detectar_perfil_gpu 2>/dev/null || true)"
   fi

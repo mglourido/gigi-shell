@@ -20,6 +20,9 @@ directorio real: avisa, y `--force` lo respalda en `~/.gigishell-backup-<fecha>`
     `avisos-sistema.json` y `acento-parametros.json` son datos versionados del shell. Migrarlos deja AGS sin iconos ni avisos.
   - El `calendar-events.json` antiguo lo migra AGS al arrancar (`modulos/calendario/persistencia/
     repositorio.ts`), no `link.sh`: solo AGS sabe convertirlo al esquema nuevo.
+  - `lib/migracion-xdg.sh` recupera ajustes del directorio predeterminado si el destino XDG
+    todavía no los tiene. La ampliación de ajustes tiene una marca propia para completar una
+    migración anterior sin volver a importar credenciales.
 - **Foto de perfil:** una sola copia en `~/.local/share/gigishell/face.png`, nunca versionada (es
   personal). Va en `XDG_DATA_HOME` y no en la caché porque nada la regenera: un limpiador de caché la
   borraría para siempre. Ajustes la endereza por EXIF, la recorta cuadrada y la guarda a 1024 px
@@ -35,8 +38,9 @@ directorio real: avisa, y `--force` lo respalda en `~/.gigishell-backup-<fecha>`
 - **Ficheros de las shells:** los crea `shell-local.sh` (lo invoca `link.sh` con el mismo modo). La
   config de bash, zsh y fish va partida en un compartido versionado y un local sin versionar, que es
   el que lee la shell y el que tocan los instaladores; el porqué y qué va en cada uno, en la cabecera
-  del script. Lo propio de una máquina (`PATH`, `source` de herramientas) no puede ir en el compartido:
-  `preflight --installed` falla si lo ve.
+  del script. Zsh usa `ZDOTDIR` o `$XDG_CONFIG_HOME/zsh`, y Fish usa `$XDG_CONFIG_HOME/fish`.
+  Si el checkout y la ruta activa difieren, se enlazan los compartidos que faltan desde `~/.config`.
+  Lo propio de una máquina (`PATH`, `source` de herramientas) va en el local.
 - **`core.hooksPath`** se re-aplica hacia `GiGiShell/.githooks/` y **`core.excludesFile`** hacia `GiGiShell/gitignore-home`: son configuración local y no viajan en el repo. Esas reglas (credenciales, binarios, ficheros locales de las shells) eran un `~/.gitignore`; en la raíz de `$HOME` el repo ya solo rastrea `.github/`, que GitHub exige ahí. `~/.gitconfig` y `~/.zshenv` no se versionan: el primero lleva datos personales y el segundo lo crea `shell-local.sh`.
 
 ### Con `install.sh`
