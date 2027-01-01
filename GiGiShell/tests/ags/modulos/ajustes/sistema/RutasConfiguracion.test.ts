@@ -1,7 +1,7 @@
 // Ajustes > Sistema > Rutas de configuración: una fila por servicio, que guarda solo la suya.
 import assert from "node:assert/strict"
 import test from "node:test"
-import { arbol, pulsar, textos } from "../../../_gtk.ts"
+import { arbol, pulsar, textos, tiene } from "../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../_tsx.ts"
 import { anotado, desmontar, llamadas } from "../../_dobles.ts"
 import { cargarComunes } from "../_comunes.ts"
@@ -37,6 +37,7 @@ function montar() {
   const botones = arbol(v).filter((n) => n?.props?.label === t.guardar && n.props.onClicked)
   return { v, entradas, botones }
 }
+const enRojo = (v: any) => arbol(v).filter((n) => n?.props && tiene(n, "error")).length
 const escribir = (entrada: any, texto: string) => { entrada.get_text = () => texto; entrada.set_text = (n: string) => { texto = n } }
 
 test("una fila por servicio, en orden y con lo guardado", { skip: sinAgs }, () => {
@@ -59,10 +60,16 @@ test("el botón e Intro guardan y solo refrescan su fila", { skip: sinAgs }, () 
   pulsar(botones[5])
   assert.deepEqual(anotado(), [["guardarRuta", "sddm", " /vacia/ "], ["estadoRuta", "sddm"]])
   assert.equal(entradas[5].get_text(), "/vacia", "enseña lo que ha quedado guardado")
-  assert.ok(textos(v).includes(t.ausente))
+  assert.ok(textos(v).includes(`Ruta guardada. ${t.ausente}`), "confirma que se ha guardado")
+  assert.equal(enRojo(v), 0, "que falte el fichero no es un error")
+  escribir(entradas[6], "/s")
+  pulsar(botones[6])
+  assert.ok(textos(v).includes(`Ruta guardada. ${t.sinComprobar}`))
+  anotado()
   escribir(entradas[2], "")
   entradas[2].props.onActivate()
   assert.deepEqual(anotado(), [["guardarRuta", "udev", ""], ["estadoRuta", "udev"]])
+  assert.ok(textos(v).includes("Se detectará automáticamente. Encontrado: /f/udev"))
   desmontar()
 })
 
@@ -73,6 +80,7 @@ test("lo que no se guarda se explica y se queda escrito", { skip: sinAgs }, () =
   pulsar(botones[0])
   assert.deepEqual(anotado(), [])
   assert.ok(textos(v).includes(t.noAbsoluta))
+  assert.equal(enRojo(v), 1)
   assert.equal(entradas[0].get_text(), "etc/x")
   falla = true
   escribir(entradas[0], "/etc/x")

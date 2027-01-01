@@ -4,6 +4,8 @@
   "descripcion": "Indica dónde está la configuración de cada servicio. GiGiShell usará esa ruta, pero no mueve los ficheros.",
   "detectar": "Detectar automáticamente",
   "guardar": "Guardar",
+  "guardada": "Ruta guardada. {{estado}}",
+  "sinRuta": "Se detectará automáticamente. {{estado}}",
   "encontrado": "Encontrado: {{fichero}}",
   "ausente": "No hay ningún fichero de GiGiShell en esta ruta",
   "sinComprobar": "sudo no permite comprobarlo sin contraseña",

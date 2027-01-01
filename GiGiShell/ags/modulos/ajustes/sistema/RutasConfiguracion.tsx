@@ -19,8 +19,8 @@ const MAL = ["account-notice", "error"]
 function avisoDe(servicio: ServicioRuta): Aviso {
   const { estado, fichero } = estadoRuta(servicio)
   if (estado === "encontrado") return { texto: formatearTexto(textos.encontrado, { fichero }), clases: BIEN }
-  if (estado === "ausente") return { texto: textos.ausente, clases: MAL }
-  return { texto: textos.sinComprobar, clases: ["sp-field-hint"] }
+  // Que el fichero no esté todavía no es un error: el rojo queda para lo que no se guarda.
+  return { texto: estado === "ausente" ? textos.ausente : textos.sinComprobar, clases: ["sp-field-hint"] }
 }
 
 function FilaRuta({ servicio }: { servicio: ServicioRuta }) {
@@ -31,8 +31,10 @@ function FilaRuta({ servicio }: { servicio: ServicioRuta }) {
     const texto = entrada.get_text()
     if (normalizarRuta(texto) === null) return setAviso({ texto: textos.noAbsoluta, clases: MAL })
     if (!guardarRuta(servicio, texto)) return setAviso({ texto: textos.noGuardada, clases: MAL })
-    entrada.set_text(rutaGuardada(servicio))
-    setAviso(avisoDe(servicio))
+    const guardada = rutaGuardada(servicio)
+    entrada.set_text(guardada)
+    const { texto: estado, clases } = avisoDe(servicio)
+    setAviso({ texto: formatearTexto(guardada ? textos.guardada : textos.sinRuta, { estado }), clases })
   }
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={5} cssClasses={["dev-row"]}>
