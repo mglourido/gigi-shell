@@ -14,7 +14,7 @@ import type { Keybind, KeybindGroup } from "./keybinds.parse"
 export type { Keybind, KeybindGroup }
 export { fmtBinding } from "./keybinds.parse"
 
-const HYPR = `${GLib.get_home_dir()}/.config/hypr`
+const HYPR = `${GLib.get_user_config_dir()}/hypr`
 const KEYBINDS_LUA = `${HYPR}/gigishell/keybinds.lua`
 const VARIABLES_LUA = `${HYPR}/gigishell/variables.lua`
 
