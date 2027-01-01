@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Pruebas de limpiar-portapapeles.sh: bash tests/hypr/scripts/limpiar-portapapeles.test.sh
 source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
-utilidades bash jq
-PREFS=$CASA/.config/gigishell/preferences.json
+utilidades bash dirname jq
+CONFIG="$CASA/config alternativa"
+mkdir -p "$CONFIG/gigishell"
+PREFS="$CONFIG/gigishell/preferences.json"
 anotar wl-copy cliphist
-correr() { limpiar_registro; aislado "$GUIONES/limpiar-portapapeles.sh" "$@" 2>/dev/null; }
+correr() { limpiar_registro; aislado XDG_CONFIG_HOME="$CONFIG" "$GUIONES/limpiar-portapapeles.sh" "$@" 2>/dev/null; }
 
 correr limpiar; igual "limpiar: código" 0 $?
 igual "primero la selección y después el historial" $'wl-copy --clear\ncliphist wipe' "$(registro)"
