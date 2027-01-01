@@ -177,6 +177,7 @@ preguntar_rutas_servicios() {
     case "$pedido" in
       '') ;;
       auto) RUTAS_PEDIDAS[$servicio]= ;;
+      *[[:cntrl:]]*) warn "$etiqueta: la ruta tiene caracteres no válidos (¿una flecha?); lo dejo sin cambios." ;;
       /*) RUTAS_PEDIDAS[$servicio]="$(realpath -ms -- "$pedido")" ;;
       *) warn "$etiqueta: se requiere una ruta absoluta; lo dejo sin cambios." ;;
     esac

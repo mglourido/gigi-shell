@@ -141,6 +141,8 @@ contiene "en blanco conserva lo guardado en Ajustes" "</opt/u></opt/s>" "$SALIDA
 rutas '\n\nauto\n\n\n/opt/mi sddm/\n\n'
 contiene "«auto» detecta y una ruta nueva sustituye" "<></opt/mi sddm>" "$SALIDA"
 igual "y queda guardado" '{"sddm":"/opt/mi sddm"}' "$(jq -c . "$RUTAS_JSON")"
+rutas '\n\n/opt/u\e[D\n\n\n\n\n'
+contiene "una flecha pulsada no entra en la ruta" "<></opt/mi sddm>" "$SALIDA"
 echo '{' > "$RUTAS_JSON"
 rutas '\n\n/opt/n\n\n\n\n\n'
 contiene "si no se puede guardar, esta instalación usa lo respondido" "</opt/n><>" "$SALIDA"

@@ -35,7 +35,9 @@ import { formatearTexto } from "../../textos/formatear"
 import { rutaGuardada } from "./rutasServicios"
 import { FICHERO_SERVICIO } from "./rutasServiciosDatos"
 
-const directorioSddm = () => rutaGuardada("sddm") || "/etc/sddm.conf.d"
+/** El único directorio de drop-ins que lee SDDM, se elija lo que se elija en Ajustes. */
+const LEIDO_POR_SDDM = "/etc/sddm.conf.d"
+const directorioSddm = () => rutaGuardada("sddm") || LEIDO_POR_SDDM
 /** El drop-in de GiGiShell, donde diga Ajustes > Sistema > Rutas de configuración. Se exporta para
  *  arrastrar el autologin al usuario nuevo al renombrar la cuenta, en su misma escalada. */
 export const rutaConfigSddm = () => `${directorioSddm()}/${FICHERO_SERVICIO.sddm}`
@@ -55,6 +57,20 @@ export type EstadoAutologin = {
   /** Vacío si no está disponible. */
   motivo: string
 }
+
+/** Enlaces y montajes incluidos: se compara el fichero, no la ruta escrita. */
+function mismoFichero(a: string, b: string): boolean {
+  if (a === b) return true
+  const identidad = (ruta: string) => Gio.File.new_for_path(ruta)
+    .query_info("id::file", Gio.FileQueryInfoFlags.NONE, null).get_attribute_string("id::file")
+  try { return identidad(a) === identidad(b) } catch { return false }
+}
+
+/** Con una ruta que SDDM no lee, escribir ahí no cambia nada: hay que decirlo, no fingirlo. */
+const noLeida = (fichero: string) =>
+  mismoFichero(fichero, `${LEIDO_POR_SDDM}/${FICHERO_SERVICIO.sddm}`)
+    ? ""
+    : formatearTexto(textos.inicioSesion.autologin.noLeida, { fichero })
 
 const sinConfiguracion = (fichero: string) =>
   formatearTexto(textos.inicioSesion.autologin.sinConfiguracion, { fichero })
@@ -121,6 +137,12 @@ export function leerAutologin(): EstadoAutologin {
   const base: EstadoAutologin = { disponible: false, activo: false, usuario, motivo: "" }
 
   const nuestro = rutaConfigSddm()
+  const motivoNoLeida = noLeida(nuestro)
+  if (motivoNoLeida) {
+    // El estado sale del fichero que SDDM sí lee, que es lo que pasará al arrancar.
+    const leido = leerFichero(`${LEIDO_POR_SDDM}/${FICHERO_SERVICIO.sddm}`) ?? ""
+    return { ...base, activo: !!valorIni(leido, "Autologin", "User"), motivo: motivoNoLeida }
+  }
   const contenido = leerFichero(nuestro)
   if (contenido === null) return { ...base, motivo: sinConfiguracion(nuestro) }
 
@@ -204,6 +226,8 @@ function ejecutarComoAdministrador(argumentos: string[]): Promise<void> {
 /** Enciende o apaga el autologin del usuario actual. Surte efecto al reiniciar. */
 export async function aplicarAutologin(activar: boolean): Promise<void> {
   const nuestro = rutaConfigSddm()
+  const motivoNoLeida = noLeida(nuestro)
+  if (motivoNoLeida) throw new Error(motivoNoLeida)
   const contenido = leerFichero(nuestro)
   if (contenido === null) throw new Error(sinConfiguracion(nuestro))
 
