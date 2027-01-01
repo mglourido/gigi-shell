@@ -312,23 +312,13 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
     "notify::is-powered", "notify::is-connected", "notify::devices", "notify::adapter",
     "adapter-added", "adapter-removed",
   ], syncBtInfo)
-  // Y un resembrado al ABRIR el panel, igual que el tile de red.
-  //
-  // No sustituye a las señales: cubre que se pierda alguna. `btInfoState` es una FOTO, y una foto
-  // que se pierda una emisión miente el resto de la sesión; el interruptor del submenú de
-  // Bluetooth es un `createBinding`, que relee la propiedad y por tanto se recompone solo. Esa
-  // asimetría es exactamente el síntoma reportado —el texto en "Desactivado" con el interruptor
-  // encendido—, así que la foto necesita un punto de reconciliación con lo real, y abrir el panel
-  // es el único momento en que alguien mira el tile. No se ha aislado qué emisión concreta se
-  // pierde (el ciclo quitar/poner adaptador de AstalBluetooth acaba siempre en un `sync()` que
-  // debería notificar), así que esto ataca la clase entera en vez de un caso.
+  // Además se relee al ABRIR el panel, como el tile de red: `btInfoState` es una foto y, si se
+  // pierde una emisión, el texto se queda en "Desactivado" con el interruptor del submenú encendido
+  // (ese usa `createBinding` y se recompone solo). No se ha aislado qué emisión se pierde.
   onCleanup(quickSettingsVisible.subscribe(() => { if (quickSettingsVisible.get()) syncBtInfo() }))
 
-  // Monitor enfocado: antes un sondeo `hyprctl activeworkspace -j | jq` cada 5s
-  // (con el panel abierto). `focused-monitor` es una propiedad real de
-  // AstalHyprland con `notify`, así que se sigue por evento — mismo patrón que
-  // los tiles de red y Bluetooth de arriba, incluido el resembrado al abrir
-  // por si se pierde una emisión con el panel cerrado.
+  // Monitor enfocado por evento (`focused-monitor` de AstalHyprland), sin sondear `hyprctl`, y
+  // releído al abrir por si se perdió una emisión con el panel cerrado.
   const leerMonitor = () => hypr.get_focused_monitor()?.name ?? "Monitor"
   const [monitor, setMonitor] = createState(leerMonitor())
   const syncMonitor = () => setMonitor(leerMonitor())

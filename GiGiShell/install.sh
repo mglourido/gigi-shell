@@ -2323,7 +2323,7 @@ configure_default_shell() {
     aplicar_perfil Kitty "$KITTY_SELECTOR" KITTY_PROFILE "$KITTY_PROFILE_EXPLICITO"
     aplicar_perfil Firefox "$FIREFOX_SELECTOR" FIREFOX_PROFILE "$FIREFOX_PROFILE_EXPLICITO"
 
-  # --- 6b. Fijar el almacén de secretos de VS Code ---
+  # --- 6. Fijar el almacén de secretos de VS Code ---
     # La sesión no ofrece `org.freedesktop.secrets`, así que VS Code pediría el llavero
     # en cada arranque. El porqué del ajuste, en la cabecera del script.
     if command -v code >/dev/null 2>&1; then
