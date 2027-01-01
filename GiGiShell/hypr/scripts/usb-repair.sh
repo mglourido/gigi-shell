@@ -20,7 +20,7 @@ set -uo pipefail
 APP="USB"
 NOTIF_APP="$APP"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {
@@ -33,7 +33,7 @@ fi
 # Marca de «sucio» para el menú USB de AGS (ver lib/usb-sucios.sh). Sin la librería no hay
 # marca y el menú no ofrece Reparar; el resto sigue igual.
 # shellcheck source=lib/usb-sucios.sh
-source "$HOME/.config/hypr/scripts/lib/usb-sucios.sh" 2>/dev/null || {
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/usb-sucios.sh" 2>/dev/null || {
     usb_marcar_sucio() { :; }; usb_desmarcar_sucio() { :; }
 }
 

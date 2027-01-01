@@ -44,7 +44,7 @@
 
 SUMINISTROS=/sys/class/power_supply
 # shellcheck source=lib/bateria.sh
-source "$HOME/.config/hypr/scripts/lib/bateria.sh"
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/bateria.sh"
 CUENTA_SECS=60
 CIERRE_SECS=20
 
@@ -56,7 +56,7 @@ flock -n 9 || exit 0
 
 NOTIF_APP="Batería"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     notificar() {
         shift
         notify-send -h string:x-gigishell-source:system -a "$NOTIF_APP" "$@"
@@ -94,12 +94,12 @@ puede_hibernar() {
 # habría cerrado todas las ventanas para nada: se avisa una vez y se espera, sin tocar
 # nada, a que se quite el bloqueo o se enchufe el cargador. Va antes de `puede_hibernar`: inhibido, CanHibernate no responde "yes".
 # shellcheck source=lib/inhibidor.sh
-source "$HOME/.config/hypr/scripts/lib/inhibidor.sh"
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/inhibidor.sh"
 # Lo que se comprueba es lo que se vaya a pedir: si hibernar no sale, pasa a ser `shutdown`.
 esperar_desbloqueo() {
     tipo_bloqueo=$1
     energia_bloqueada "$tipo_bloqueo" || return 0
-    "$HOME/.config/hypr/scripts/pedir-ags.sh" desbloquear-apagado >/dev/null
+    "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/pedir-ags.sh" desbloquear-apagado >/dev/null
     sleep 0.5   # logind suelta el bloqueo al ver cerrarse el descriptor, no al instante
     energia_bloqueada "$tipo_bloqueo" || return 0
     notificar bateria.apagado-preventivo --urgency=critical --icon=battery-empty \
@@ -143,7 +143,7 @@ cancelar_si_carga() {
 # cerrar una cuenta del botón.
 # Por pedir-ags.sh: con AGS congelado, `ags request` a pelo esperaría sin límite y el
 # apagado no llegaría nunca.
-PEDIR_AGS="$HOME/.config/hypr/scripts/pedir-ags.sh"
+PEDIR_AGS="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/pedir-ags.sh"
 overlay=false
 cerrar_overlay() {
     $overlay || return 0

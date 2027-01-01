@@ -27,7 +27,7 @@ if (!sinAgs) {
     "ags/modulos/ajustes/cuenta/avatar": { importarFotoPerfil: async (p: string) => { espia("importar")(p) }, refreshAvatar: espia("refrescar") },
     "ags/modulos/ajustes/cuenta/elegirFotoPerfil": { default: async () => elegida },
     "ags/servicios/sistema/autologin": {
-      RUTA_CONFIG_SDDM: "/inventado/sddm.conf", leerAutologin: () => autologin,
+      rutaConfigSddm: () => "/inventado/sddm.conf", leerAutologin: () => autologin,
       aplicarAutologin: async (v: boolean) => {
         espia("autologin")(v)
         if (fallaAutologin) throw new Error("denegado")

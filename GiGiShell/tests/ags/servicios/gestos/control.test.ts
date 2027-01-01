@@ -56,7 +56,7 @@ test("guardar escribe la versión y, si estaba encendido, lo reinicia", async ()
   publicar({ activo: true })
   await c.guardar({ swipe: false })
   assert.deepEqual(ejecutados.map((a) => a.at(-1)), ["off", "on"])
-  assert.equal(ejecutados[0][0], "/falso/casa/.config/hypr/scripts/gestos.sh")
+  assert.equal(ejecutados[0][0], "/falso/config/hypr/scripts/gestos.sh")
   assert.equal(c.gestosOcupado.get(), false)
 })
 
@@ -77,6 +77,6 @@ test("los gestos solo se ofrecen con el entorno Python y el modelo, y el botón 
     ejecutados.length = 0
     c.alternarGestos()
     await new Promise((r) => setImmediate(r))
-    assert.deepEqual(ejecutados, [["/falso/casa/.config/hypr/scripts/gestos.sh", verbo]])
+    assert.deepEqual(ejecutados, [["/falso/config/hypr/scripts/gestos.sh", verbo]])
   }
 })

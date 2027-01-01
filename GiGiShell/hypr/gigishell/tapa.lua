@@ -54,7 +54,7 @@ local PERMITIDAS = {
   pantalla = true, apagar = true, nada = true,
 }
 
-local RUTA_PREFS = (os.getenv("XDG_CONFIG_HOME") or (util.HOGAR .. "/.config"))
+local RUTA_PREFS = util.CONFIG_USUARIO
     .. "/gigishell/preferences.json"
 
 -- Las acciones REALES son las del botón de encendido (ver cabecera). pcall porque
@@ -84,7 +84,7 @@ do
   -- AGS no hay quien haga una suspensión falsa,
   -- así que la real es la degradación correcta.
   acciones.suspensionFalsa = function()
-    hl.exec_cmd("sh -c '~/.config/hypr/scripts/pedir-ags.sh suspension-falsa-entrar || systemctl suspend'")
+    hl.exec_cmd("sh -c " .. util.citar_shell(util.script_hypr("pedir-ags.sh") .. " suspension-falsa-entrar || systemctl suspend"))
   end
 end
 

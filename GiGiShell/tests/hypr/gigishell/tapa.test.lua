@@ -16,6 +16,7 @@ local function cerrar(m)
   GiGiShell.tapa_cerrada()
   local r = {}
   for _, o in ipairs(m.ordenes) do
+    o = o:gsub("'\\''", ""):gsub("'", "")
     r[#r + 1] = o:match("pedir%-ags%.sh (suspension%-falsa%-entrar)") or o:match("pedir%-ags%.sh (suspend)")
       or o:match("accion%-energia%.sh (%a+)") or o:match("(bloquear%.sh)")
       or o:match("cuenta%-atras%-cerrar") or o

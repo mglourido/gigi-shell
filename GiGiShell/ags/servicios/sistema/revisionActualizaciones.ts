@@ -8,8 +8,9 @@ import { setSettingsPanelVisible } from "../../estado/shell"
 import { abrirEnTerminal } from "../../utilidades/abrirTerminal"
 import { RAIZ_REPO } from "../../utilidades/rutas"
 import { interpretarRevision, type RevisionActualizaciones } from "./revisionActualizacionesDatos"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
-const SCRIPT = `${GLib.get_user_config_dir()}/hypr/scripts/updates-monitor.sh`
+const SCRIPT = rutaScriptHypr("updates-monitor.sh")
 export const INSTALADOR = GLib.shell_quote(`${RAIZ_REPO}/install.sh`)
 
 export type FaseActualizaciones = "reposo" | "buscando" | "actualizando"

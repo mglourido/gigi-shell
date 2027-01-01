@@ -12,11 +12,13 @@ import GLib from "gi://GLib"
 import { createState, onCleanup } from "ags"
 import { execAsync } from "ags/process"
 import { HISTORIAL_VACIO, leerHistorial, leerVivo, type Historial, type Ruta, type Vivo } from "./antivirusDatos"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 const FICHERO_VIVO = `${GLib.get_user_runtime_dir()}/gigishell-antivirus.json`
 const FICHERO_HISTORIAL = `${GLib.get_user_config_dir()}/gigishell/antivirus.json`
 const EVENTD = `${GLib.get_home_dir()}/.local/bin/gigishell-eventd`
-const ANALIZAR = `${GLib.get_user_config_dir()}/hypr/scripts/scan-file.sh`
+const ANALIZAR = rutaScriptHypr("scan-file.sh")
 
 /** `null`: no hay monitor en marcha que lo escriba. */
 export const [vivo, establecerVivo] = createState<Vivo | null>(null)
@@ -102,7 +104,7 @@ function conRuta(orden: string[], r: Ruta): string[] {
 /** `true` si se cumplió. */
 async function ejecutar(orden: string[]): Promise<boolean> {
   try {
-    await execAsync(orden)
+    await execAsync(prioridadNormal(orden))
     establecerOrdenRechazada(false)
     return true
   } catch (e) {
@@ -117,7 +119,7 @@ const pedir = (orden: string, r: Ruta) => ejecutar(conRuta([EVENTD, "--pedir", o
 /** Con el script y no con `--pedir`: sin monitor, analiza él mismo. */
 export const analizar = (r: Ruta) => ejecutar(conRuta([ANALIZAR], r))
 /** El informe público de VirusTotal, en el navegador. */
-export const verInforme = (sha256: string) => execAsync(["xdg-open", `https://www.virustotal.com/gui/file/${sha256}`]).catch(() => {})
+export const verInforme = (sha256: string) => execAsync(prioridadNormal(["xdg-open", `https://www.virustotal.com/gui/file/${sha256}`])).catch(() => {})
 export const cancelarAnalisis = (id: string) => pedir("cancelar", { ruta: id })
 export const ignorarAnalisis = (r: Ruta) => pedir("ignorar-analisis", r)
 export const atenderAnalisis = (r: Ruta) => pedir("atender-analisis", r)

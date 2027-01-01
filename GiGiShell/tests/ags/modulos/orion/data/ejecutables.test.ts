@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
 import { accessSync, chmodSync, constants, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname, isAbsolute, join, resolve } from "node:path"
 import { simular, createState } from "../../../servicios/energia/_falsos.ts"
 
 const casa = mkdtempSync(join(tmpdir(), "orion-casa-"))
@@ -27,6 +27,10 @@ simular({
   "gi://GLib": { default: {
     FileTest: { IS_DIR: "dir", IS_EXECUTABLE: "x", EXISTS: "e" },
     get_home_dir: () => casa,
+    UserDirectory: { DIRECTORY_DOCUMENTS: "documents", DIRECTORY_DOWNLOAD: "download" },
+    get_user_special_dir: (dir: string) => dir === "download" ? join(casa, "Bajadas XDG") : casa,
+    path_is_absolute: isAbsolute,
+    canonicalize_filename: (ruta: string) => resolve(ruta),
     file_test: (r: string, t: string) => prueba(r, () =>
       t === "dir" ? statSync(r).isDirectory() : t === "x" ? (accessSync(r, constants.X_OK), true) : existsSync(r)),
     find_program_in_path: (p: string) => programas.get(p) ?? null,
@@ -56,13 +60,14 @@ crear("suelto.sh")
 crear("sub/fuera-de-profundidad.sh")
 crear("Descargas/con 'comillas' y $(x).SH", 0o755)
 crear("Descargas/a/b/c/hondo.sh")
+crear("Bajadas XDG/anidada/personal.sh")
 crear("Descargas/a/b/c/d/demasiado.sh")
 for (const podado of [".oculta", "node_modules", "venv", "__pycache__"]) crear(`Descargas/${podado}/no.sh`)
 crear("Descargas/.oculto.sh")
 
-test("~ solo en su primer nivel, documentos hasta cuatro, sin ocultos ni dependencias", async () => {
+test("incluye Descargas XDG, conserva las históricas y deja HOME a un nivel", async () => {
   assert.deepEqual(await escaneado("sh"),
-    ["Descargas/a/b/c/hondo.sh", "Descargas/con 'comillas' y $(x).SH", "suelto.sh"])
+    ["Bajadas XDG/anidada/personal.sh", "Descargas/a/b/c/hondo.sh", "Descargas/con 'comillas' y $(x).SH", "suelto.sh"])
   assert.equal(E.ejecutablesIndexados("sh").find(f => f.ruta.endsWith(".SH"))!.ejecutable, true)
 })
 

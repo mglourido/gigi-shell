@@ -16,6 +16,7 @@
 import { execAsync } from "ags/process"
 import { lanzadorTerminal } from "../servicios/aplicaciones/appsPredeterminadas"
 import { RAIZ_REPO } from "./rutas"
+import { prioridadNormal } from "./prioridadNormal"
 
 const SCRIPT = `${RAIZ_REPO}/ags/scripts/abrir-en-terminal.sh`
 
@@ -31,7 +32,7 @@ export async function abrirEnTerminal(cmd: string, etiqueta: string): Promise<st
     if (!cmd) throw new Error("comando vacío")
     const lanzador = lanzadorTerminal()
     if (!lanzador) throw new Error("no hay ningún terminal instalado")
-    return await execAsync(["bash", SCRIPT, cmd, lanzador.argExec, lanzador.argHold, ...lanzador.argv])
+    return await execAsync(prioridadNormal(["bash", SCRIPT, cmd, lanzador.argExec, lanzador.argHold, ...lanzador.argv]))
   } catch (e) {
     console.error(`[${etiqueta}] no se pudo abrir la terminal:`, e)
     throw e

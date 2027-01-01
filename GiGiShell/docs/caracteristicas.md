@@ -76,6 +76,7 @@ GiGiShell
 │   ├── Ficheros de ajustes editados a mano: con errores no se pisan (aviso); ilegibles, van a copias de seguridad
 │   ├── Actualizaciones: búsqueda manual de paquetes (pacman, AUR) y de GiGiShell, y actualizar todo, por origen o solo lo importante
 │   ├── Supervisión y sistema
+│   ├── Rutas de configuración por servicio (KDE, MIME, udev, módulos, logind, SDDM y sudo), las mismas del instalador
 │   └── Atajos de teclado
 ├── Seguridad
 │   ├── Monitor de eventos (binario Rust)
@@ -110,6 +111,7 @@ GiGiShell
 ├── Captura y grabación de pantalla (aviso con «Abrir ubicación»: el gestor de archivos con el archivo seleccionado)
 ├── Brillo (respaldo Rust con AGS caído)
 ├── Comprobación de arranque
+├── Prioridad de CPU opcional para el panel con Ananicy
 ├── Perfiles por equipo (laptop/desktop): Kitty, Firefox, GPU
 ├── Tema oscuro de apps KDE/Qt
 └── Instalador, symlinks y preflight

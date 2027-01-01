@@ -30,6 +30,14 @@
 
 GiGiShell = {}  -- espacio de funciones invocables desde `hyprctl eval`
 
+-- Con -c se puede cargar solo el archivo de entrada desde otra carpeta.
+-- Los módulos vecinos tienen prioridad; el enlace instalado en XDG es la reserva.
+local config_usuario = os.getenv("XDG_CONFIG_HOME")
+if not config_usuario or config_usuario:sub(1, 1) ~= "/" then
+  config_usuario = (os.getenv("HOME") or "") .. "/.config"
+end
+package.path = package.path .. ";" .. config_usuario .. "/hypr/?.lua"
+
 local util = require("gigishell.util")
 
 -- Render: la gestión de color del compositor SIGUE apagada — hyprsunset es el
@@ -64,7 +72,7 @@ util.carga("gigishell.limite-ventanas") -- tope de ventanas en mosaico por escri
 util.carga("gigishell.traer-steam")    -- trae aquí la ventana single-instance de Steam
 util.carga("gigishell.avisos-steam")   -- avisos de Steam: máximo dos y clic central para cerrar y silenciar
 util.carga("gigishell.permisos")       -- permisos del ecosistema (screencopy, plugins)
-util.carga("gigishell.gpu")            -- perfil por máquina (~/.config/gigishell/gpu-perfil)
+util.carga("gigishell.gpu")            -- perfil por máquina (gigishell/gpu-perfil en XDG)
 util.carga("gigishell.gaming")         -- ajustes para juegos (tearing, VRR)
 util.carga("gigishell.userprefs")      -- preferencias personales (pisan a lo anterior)
 util.carga("gigishell.dispositivos")   -- lee devices.json (AGS · Ajustes > Dispositivos); pisa a userprefs

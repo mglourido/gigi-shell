@@ -17,6 +17,12 @@ correr --auto; igual "sin base: descarga" 1 "$(descarga)"
 igual "y no avisa de nada" "" "$(eventos)"
 correr --auto; igual "antirrebote: no repite en la misma hora" 0 "$(descarga)"
 
+limpiar_registro; aislado XDG_CACHE_HOME="$T/xdg" "$COPIA" --auto
+igual "la marca por defecto no se aplica a la caché XDG" 1 "$(descarga)"
+[[ -s "$T/xdg/gigishell/firmas-auto" ]] || fallo "no guardó la marca XDG"
+limpiar_registro; aislado XDG_CACHE_HOME="$T/xdg" "$COPIA" --auto
+igual "el antirrebote lee la misma marca XDG" 0 "$(descarga)"
+
 : > "$T/db/daily.cvd"; rm "$MARCA"
 correr --auto; igual "base de hoy: no descarga" 0 "$(descarga)"
 touch -d '3 days ago' "$T/db/daily.cvd"

@@ -31,7 +31,7 @@ if (!sinAgs) {
     "ags/estado/shell": {
       quickSettingsVisible: visible, qsView: vista, setQsView: () => {}, closeAllPanels: espia("cerrarTodo"),
       alternarPanelNotificaciones: espia("panelNotificaciones"), openSettingsPanel: espia("ajustes"),
-      nightLightTemp: temperatura, brightness: brillo, infoSsid: estado(""), setInfoSsid: () => {},
+      brightness: brillo, infoSsid: estado(""), setInfoSsid: () => {},
     },
     "ags/servicios/red/estadoWifi": { observarEstadoWifi: () => estado({ conectada: false, ssid: "", intensidad: 0 }), refrescarEstadoWifi: () => {} },
     "ags/servicios/red/estadoEthernet": { observarEstadoEthernet: () => estado({ redHabilitada: true, dispositivos: 0, conectadas: [] }), refrescarEstadoEthernet: () => {} },
@@ -51,7 +51,7 @@ if (!sinAgs) {
     "ags/servicios/spotify/vinculacion": { spotifyVinculado },
     "ags/servicios/spotify/SpotifyService": { isLiked: async () => "unliked" },
     "ags/servicios/pantalla/service": {
-      monitors: monitores, nightOn: luz, saveDisplayConfig: espia("guardar"), applyPatch: espia("parche"),
+      monitors: monitores, nightLightTemp: temperatura, nightOn: luz, saveDisplayConfig: espia("guardar"), applyPatch: espia("parche"),
       acquirePoll: espia("sondear"), releasePoll: espia("soltar"),
       setManualTemp: espia("temperatura"), toggleNightNow: espia("luz"),
     },
@@ -69,6 +69,9 @@ if (!sinAgs) {
   }
   dobles["ags/modulos/ajustes-rapidos/componentes/QsMenuHeader"] = await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx")
   dobles["ags/componentes/Interruptor"] = await cargarTsx("ags/componentes/Interruptor.tsx", { dobles })
+  dobles["ags/modulos/ajustes-rapidos/componentes/LuzNocturnaQs"] = await cargarTsx(
+    "ags/modulos/ajustes-rapidos/componentes/LuzNocturnaQs.tsx", { dobles },
+  )
   montarReproductor = (await cargarTsx("ags/modulos/ajustes-rapidos/QsMedia.tsx", { dobles })).default
   m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
     exportar: ["QsHeader", "QsFooter", "QsDisplayMenu", "QsTiles"],
@@ -214,9 +217,19 @@ test("pantalla: brillo, temperatura y luz nocturna; sondea solo con la vista a l
   assert.deepEqual(anotado().map((a) => a.slice(0, 2)), [["brillo", 0.8], ["guardar"]])
   valorTemp.props.onCommit(4000)
   assert.deepEqual(anotado(), [["temperatura", 4000]])
+
+  const [bloqueLuz] = porClase(v, "qs-night-light-block")
+  const [escalaTemp] = deTipo(bloqueLuz, "Gtk.Scale")
+  temperatura.poner(6500)
+  assert.equal(escalaTemp.adjustment.value, 1)
+  assert.equal(valor(valorTemp.props.display), "6500K")
+  assert.deepEqual(anotado(), [])
+
   pulsar(porClase(v, "qs-toggle").at(-1))
   assert.equal(anotado()[0][0], "luz")
   desmontar()
+  temperatura.poner(3000)
+  assert.equal(escalaTemp.adjustment.value, 1, "desmontar da de baja la sincronización")
 })
 
 test("reproductor: anterior, pausa, siguiente y cambio de reproductor", { skip: sinAgs }, () => {

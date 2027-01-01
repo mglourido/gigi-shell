@@ -2,7 +2,7 @@ import { Gtk, Gdk } from "ags/gtk4"
 import { createState, createBinding, For, createComputed, onCleanup } from "ags"
 import { audioDispositivosOcultos, alternarDispositivoAudioOculto } from "../ajustes/preferences"
 import { porcentajeMic, crudoDesdePorcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
-import { VOLUMEN_MAX, ajustarVolumen } from "../../servicios/multimedia/volumenAmplificado"
+import { PASO_VOLUMEN, VOLUMEN_MAX, ajustarVolumen } from "../../servicios/multimedia/volumenAmplificado"
 import { fijarVolumenEndpoint } from "../../servicios/multimedia/escrituraVolumen"
 import {
   audioPresets,
@@ -173,7 +173,7 @@ export default function QsAudioMenu({ kind, onBack }: { kind: TipoMezcla; onBack
                       onCleanup(() => { try { ep.disconnect(manejador) } catch { } })
                     },
                     {
-                      heightRequest: 4, max: maxVol, marcarAmplificado: true,
+                      heightRequest: 4, max: maxVol, marcarAmplificado: true, paso: PASO_VOLUMEN,
                       ajustar: (v) => ajustarVolumen(v, maxVol),
                     },
                   )
@@ -438,7 +438,7 @@ export default function QsAudioMenu({ kind, onBack }: { kind: TipoMezcla; onBack
                     // tramo se encarga `fijarVolumenEndpoint`. Aquí el 200 % solo sube el
                     // techo del deslizador (el mismo boost por app que da pavucontrol).
                     {
-                      heightRequest: 4, max: VOLUMEN_MAX, marcarAmplificado: true,
+                      heightRequest: 4, max: VOLUMEN_MAX, marcarAmplificado: true, paso: PASO_VOLUMEN,
                       ajustar: (v) => ajustarVolumen(v),
                     },
                   )

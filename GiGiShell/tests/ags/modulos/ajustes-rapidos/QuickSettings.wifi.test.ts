@@ -34,8 +34,7 @@ let menu: any
 
 async function preparar() {
   shell = await cargarTsx("ags/estado/shell.tsx")
-  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsWifiMenu"],
+  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QsWifiMenu.tsx", {
     dobles: {
       "ags/estado/shell": shell,
       "ags/servicios/red/estadoWifi": {
@@ -52,7 +51,7 @@ async function preparar() {
       "gi://Gio": { default: { Subprocess, SubprocessFlags } },
     },
   })
-  menu = modulo.QsWifiMenu({ onBack() {} })
+  menu = modulo.default({ onBack() {} })
 }
 if (!sinAgs) await preparar()
 

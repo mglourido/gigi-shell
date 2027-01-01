@@ -8,7 +8,7 @@
 
 local util = require("gigishell.util")
 
-local prefs = util.leer_json(util.HOGAR .. "/.config/gigishell/display.json")
+local prefs = util.leer_json(util.CONFIG_USUARIO .. "/gigishell/display.json")
 local global = type(prefs) == "table" and type(prefs.global) == "table" and prefs.global or {}
 
 -- 0 = off, 1 = on, 2 = fullscreen, 3 = fullscreen_game.

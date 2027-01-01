@@ -5,7 +5,7 @@
 -- docs/anadir-perfiles-por-equipo.md: la elección de cada máquina no viaja en
 -- git): un fichero de texto plano con el nombre del perfil, fuera del repo.
 --
---   echo sobremesa-nvidia > ~/.config/gigishell/gpu-perfil
+--   echo sobremesa-nvidia > ${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil
 --
 -- Perfiles válidos = los módulos de gigishell/gpu/. Sin fichero o con un nombre
 -- inválido NO se aplica ningún perfil y se avisa en pantalla: el compositor
@@ -23,12 +23,12 @@ local VALIDOS = {
   ["integrada"] = true,
 }
 
-local ruta = util.HOGAR .. "/.config/gigishell/gpu-perfil"
+local ruta = util.CONFIG_USUARIO .. "/gigishell/gpu-perfil"
 local nombre = (util.leer_fichero(ruta) or ""):gsub("%s+", "")
 
 if nombre == "" then
-  util.notificar("sin perfil de GPU: escribe uno en ~/.config/gigishell/gpu-perfil "
-    .. "(laptop-hibrida | sobremesa-nvidia | sobremesa-amd | integrada)")
+  util.notificar("sin perfil de GPU: escribe uno en " .. ruta
+    .. " (laptop-hibrida | sobremesa-nvidia | sobremesa-amd | integrada)")
 elseif not VALIDOS[nombre] then
   util.notificar("perfil de GPU desconocido: '" .. nombre .. "' (gpu-perfil)")
 else

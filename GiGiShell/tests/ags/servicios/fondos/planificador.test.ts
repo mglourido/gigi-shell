@@ -33,7 +33,7 @@ simular({
     execAsync: () => new Promise((dar, fallar) => consultas.push({ dar, fallar: () => fallar("salió con 1") })),
   },
   "../sistema/reanudacion.ts": { alReanudar: (fn: () => void) => { reanudar = fn } },
-  "./ordenesFondo": { reevaluar: async () => { reevaluaciones++ } },
+  "./wallpaperConfig.ts": { reevaluar: async () => { reevaluaciones++ } },
 })
 const { initPlanificadorFondos } = await import("../../../../ags/servicios/fondos/planificador.ts")
 

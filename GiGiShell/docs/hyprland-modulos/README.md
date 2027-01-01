@@ -22,7 +22,7 @@ carga: [`../hypr-estructura.md`](../hypr-estructura.md).
 | `seguridad/` | [eventd](seguridad/eventd.md) ([reglas](seguridad/eventd-reglas.md) · [archivos](seguridad/eventd-archivos.md) · [Descargas](seguridad/eventd-descargas.md) · [paquetes](seguridad/eventd-paquetes.md)) · [Firmas de ClamAV](seguridad/clamav.md) · [Protección de archivos](seguridad/guardian.md) |
 | `almacenamiento/` | [Almacenamiento y limpieza](almacenamiento/README.md) · [Rutas a medida](almacenamiento/rutas-personalizadas.md) · [Autolimpieza](almacenamiento/autolimpieza.md) · [Desinstalar apps](almacenamiento/desinstalar-app.md) |
 | `fondos/` | [Franjas horarias y grupos](fondos/README.md) |
-| `utilidades/` | [polkit](utilidades/polkit.md) · [Grabar pantalla](utilidades/grabar-pantalla.md) · [Portapapeles](utilidades/portapapeles.md) · [Tema KDE](utilidades/tema-kde.md) · [Atajos cortos y `wallpaper.sh`](utilidades/atajos-cortos.md) |
+| `utilidades/` | [polkit](utilidades/polkit.md) · [Grabar pantalla](utilidades/grabar-pantalla.md) · [Portapapeles y selectores de rofi](utilidades/portapapeles.md) · [Tema KDE](utilidades/tema-kde.md) · [Atajos cortos y `wallpaper.sh`](utilidades/atajos-cortos.md) |
 
 ## Convenciones de estos documentos
 

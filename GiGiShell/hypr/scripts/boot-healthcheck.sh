@@ -13,7 +13,7 @@
 
 # El log es solo diagnóstico y se regenera en cada arranque: va a la caché, no a ~/.config. Se
 # recorta a las últimas LOG_MAX_LINEAS líneas (unas 5 por arranque limpio) antes de escribir.
-LOG="$HOME/.cache/gigishell/boot-healthcheck.log"
+LOG="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/boot-healthcheck.log"
 LOG_MAX_LINEAS=500
 mkdir -p "$(dirname "$LOG")"
 if [[ -f "$LOG" ]] && (( $(wc -l < "$LOG") > LOG_MAX_LINEAS )); then
@@ -36,7 +36,7 @@ export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)
 
 NOTIF_APP="Arranque"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {
@@ -124,7 +124,7 @@ HAS_USB=false
 # Battery
 SUMINISTROS=/sys/class/power_supply
 # shellcheck source=lib/bateria.sh
-source "$HOME/.config/hypr/scripts/lib/bateria.sh" 2>/dev/null && buscar_baterias \
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/bateria.sh" 2>/dev/null && buscar_baterias \
     && HAS_BATTERY=true
 
 # NVIDIA GPU (check PCI hardware, not loaded module). Por sysfs, nunca con

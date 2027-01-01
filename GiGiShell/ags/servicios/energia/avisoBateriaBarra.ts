@@ -29,7 +29,7 @@ import {
 } from "./powerState"
 import {
   barraAvisoBateria, barraAvisoBateriaPct, barraAvisoBateriaUsaUmbralAhorro,
-} from "../../modulos/ajustes/preferences"
+} from "../../estado/preferencias.ts"
 
 /** Hay motivo para asomar la barra: batería presente, descargando y por debajo del umbral
  *  elegido. */

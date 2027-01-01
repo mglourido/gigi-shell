@@ -1,4 +1,6 @@
 import { execAsync } from "ags/process"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 /**
  * Rearma los listeners después de cambiar su configuración o liberar un veto.
@@ -19,5 +21,6 @@ import { execAsync } from "ags/process"
  * que `clipboard-history.sh start`.
  */
 export function reiniciarHypridle(): Promise<string> {
-  return execAsync(["bash", "-c", "setsid -f ~/.config/hypr/scripts/hypridle.sh </dev/null >/dev/null 2>&1"])
+  // La ruta entra como $0: así no hay que escaparla dentro del guion.
+  return execAsync(prioridadNormal(["bash", "-c", 'setsid -f "$0" </dev/null >/dev/null 2>&1', rutaScriptHypr("hypridle.sh")]))
 }

@@ -15,7 +15,7 @@
 
 window {
     background-color: @main-bg;
-    border-color:     #cba6f7ff;
+    border-color:     @main-br;
 }
 
 mainbox,
@@ -27,7 +27,7 @@ listview {
 
 entry {
     background-color: transparent;
-    text-color:       #f5e0dcff;
+    text-color:       @main-ex;
 }
 
 entry,
@@ -46,12 +46,12 @@ case-indicator {
 
 element {
     background-color: transparent;
-    text-color:       #cdd6f4ff;
+    text-color:       @main-fg;
 }
 
 element selected {
-    background-color: #b4befeff;
-    text-color:       #11111bff;
+    background-color: @select-bg;
+    text-color:       @select-fg;
 }
 
 scrollbar {

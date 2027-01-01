@@ -21,7 +21,7 @@ simular({
     monitor_file: () => ({ connect: (s: string, f: () => void) => { if (s === "changed") vigilados.set(r, f) } }) }) } } },
   ags: { createState }, "ags/process": { execAsync },
   "../../utilidades/rutas": { RAIZ_REPO: "/falso/repo" },
-  "../../../servicios/fondos/carpetasFondos": {
+  "./carpetasFondos": {
     listWallpapers: () => disponibles, huellasDe: () => huellas,
     alCambiarFondos: (f: () => void) => { cambianFondos = f }, sincronizarVigilancia: () => {},
   },

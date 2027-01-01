@@ -2,7 +2,7 @@
 // `openlayer`, `closelayer` y `workspacev2` del socket de Hyprland tal como llegan por Astal.
 import { beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
-import { createState, ejecutados, execAsync, simular } from "../energia/_falsos.ts"
+import { createState, ejecutados, execAsync, GLib, simular } from "../energia/_falsos.ts"
 
 let evento: (o: unknown, nombre: string, datos: string) => void
 const [clienteJuegoEnFoco, enfocar] = createState<string | null>(null)
@@ -11,6 +11,7 @@ const [clientesJuego] = createState([{ workspace: { id: 3 } }, { workspace: null
 simular({
   "gi://AstalHyprland": { default: { get_default: () => ({ connect: (_s: string, fn: any) => { evento = fn } }) } },
   "ags/process": { execAsync },
+  "gi://GLib": { default: GLib },
   "./registro": { clienteJuegoEnFoco, clientesJuego },
 })
 const rofi = await import("../../../../ags/servicios/juegos/cierreRofi.ts")

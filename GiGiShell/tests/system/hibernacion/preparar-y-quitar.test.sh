@@ -3,16 +3,20 @@
 # Corre sobre una raíz falsa y sin la comprobación de root.
 source "$(dirname "$(readlink -f "$0")")/../../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/system/hibernacion
-utilidades dirname mktemp rm sed chmod awk cp date grep tail stat cmp mkdir cat truncate du cut find
+utilidades bash dirname mktemp rm sed chmod awk cp date grep tail stat cmp mkdir cat truncate du cut find
 R=$T/raiz
 rutas=('/etc/' "$R/etc/" '/boot/' "$R/boot/" '/usr/local/' "$R/usr/local/" '/proc/' "$R/proc/"
     'SWAP_SUBVOL=/swap' "SWAP_SUBVOL=$R/swap")
-copiar gigishell-hibernacion-setup.sh '[[ $EUID -eq 0 ]] ||' 'true ||' "${rutas[@]}"
+copiar gigishell-hibernacion-setup.sh '[[ $EUID -eq 0 ]] ||' 'true ||' \
+    '$DIRECTORIO_SCRIPT/../../bin/' "$T/guion/" "${rutas[@]}"
 PREPARAR=$COPIA
 copiar gigishell-hibernacion-quitar.sh '[[ $EUID -eq 0 ]] ||' 'true ||' \
     '/etc/' "$R/etc/" '/boot/' "$R/boot/" 'SWAP_SUBVOL=/swap' "SWAP_SUBVOL=$R/swap"
 QUITAR=$COPIA
 cp "$GUIONES/sudoers-gigishell-hibernacion" "$GUIONES/gigishell-hibernacion.sh" "$T/guion/"
+printf 'sudoers_buscar_directorios() { printf "%%s\\n" %q; }\ndestino_servicio() { printf "%%s\\n" %q; }\n' \
+    "$R/etc/sudoers.d" "$R/etc/sudoers.d/gigishell-hibernacion" > "$T/guion/rutas-servicios.sh"
+printf 'exit 0\n' > "$T/guion/instalar-regla-sudoers.sh"
 
 anotar install systemctl swapon swapoff mkinitcpio visudo
 falso findmnt "case \$* in *FSTYPE*) echo btrfs ;; *) echo 1111-AAAA ;; esac"

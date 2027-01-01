@@ -41,7 +41,7 @@ test("el catálogo se cachea y se rehace una sola vez tras una ráfaga de cambio
 
 test("atajos: sin fichero, vacío; al cambiar se releen tras el rebote", () => {
   assert.deepEqual(teclas.getKeybinds(), [{ titulo: "", vars: "" }])
-  const base = "/falso/casa/.config/hypr/gigishell"
+  const base = "/falso/config/hypr/gigishell"
   assert.deepEqual([...monitores.keys()], [`${base}/keybinds.lua`, `${base}/variables.lua`])
   ficheros.set(`${base}/keybinds.lua`, "K"); ficheros.set(`${base}/variables.lua`, "V")
   monitores.get(`${base}/keybinds.lua`)!(); monitores.get(`${base}/variables.lua`)!()

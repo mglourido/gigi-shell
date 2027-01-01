@@ -1,14 +1,16 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { ejecutar } from "../../utilidades/ejecutar"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 type Monitor = "screencast" | "updates"
-const scriptDe = (monitor: Monitor) => `${GLib.get_user_config_dir()}/hypr/scripts/${monitor}-monitor.sh`
+const scriptDe = (monitor: Monitor) => rutaScriptHypr(`${monitor}-monitor.sh`)
 const parar = (monitor: Monitor) => ejecutar(["pkill", "-f", `${monitor}-monitor.sh`]).catch(() => {})
 
 function activar(monitor: Monitor, activo: boolean) {
   if (activo) {
-    void ejecutar([scriptDe(monitor)]).catch(() => {})
+    void ejecutar(prioridadNormal([scriptDe(monitor)])).catch(() => {})
     return
   }
   void parar(monitor)
@@ -21,14 +23,14 @@ export const activarMonitorActualizaciones = (activo: boolean) => activar("updat
 
 /** El script lee la lista una sola vez. Pararlo aparte evita que pkill mate su propio shell. */
 export function reiniciarMonitorActualizaciones() {
-  void parar("updates").finally(() => ejecutar([scriptDe("updates")]).catch(() => {}))
+  void parar("updates").finally(() => ejecutar(prioridadNormal([scriptDe("updates")])).catch(() => {}))
 }
 
 export function actualizarMonitorRam(sigueActivo: () => boolean) {
-  const script = `${GLib.get_home_dir()}/.config/hypr/scripts/ram-monitor.sh`
+  const script = rutaScriptHypr("ram-monitor.sh")
   // El patrón no casa con su propio comando. Se relanza separado de los pipes de AGS.
-  void ejecutar(["pkill", "-f", "hypr/scripts/ram-monitor[.]sh"]).catch(() => {}).then(() => {
+  void ejecutar(["pkill", "-f", "scripts/ram-monitor[.]sh"]).catch(() => {}).then(() => {
     if (!sigueActivo()) return
-    void ejecutar(["setsid", "-f", "sh", "-c", 'exec "$0" </dev/null >/dev/null 2>&1', script]).catch(() => {})
+    void ejecutar(prioridadNormal(["setsid", "-f", "sh", "-c", 'exec "$0" </dev/null >/dev/null 2>&1', script])).catch(() => {})
   })
 }

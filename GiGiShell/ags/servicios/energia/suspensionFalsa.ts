@@ -52,9 +52,10 @@ import { mantenerDespiertoActivo } from "./mantenerDespierto"
 import { reiniciarHypridle } from "../pantalla/reinicioHypridle"
 import { EFECTORES } from "./suspensionFalsa/efectores"
 import { closeAllPanels } from "../../estado/shell"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
 const RUTA_ESTADO = `${GLib.get_user_config_dir()}/gigishell/suspension-falsa.json`
-const IDLE_ACTION = `${GLib.get_home_dir()}/.config/hypr/scripts/idle-action.sh`
+const IDLE_ACTION = rutaScriptHypr("idle-action.sh")
 const instanteActual = () => Math.floor(Date.now() / 1000)
 
 /** ¿Hay una suspensión falsa puesta? Lo consume la UI y, por OR, las suspensiones del
@@ -371,7 +372,7 @@ function bloquearYEsperarDesbloqueo() {
   try {
     // bloquear.sh prepara la misma cola de fondos que los demás caminos y hace exec,
     // así que wait_async sigue observando al proceso hyprlock, sin shell intermedia.
-    const hyprlock = Gio.Subprocess.new([`${GLib.get_home_dir()}/.config/hypr/scripts/bloquear.sh`], Gio.SubprocessFlags.NONE)
+    const hyprlock = Gio.Subprocess.new([rutaScriptHypr("bloquear.sh")], Gio.SubprocessFlags.NONE)
     hyprlock.wait_async(null, (_origen, resultado) => {
       try { hyprlock.wait_finish(resultado) }
       catch (error) { console.error("[suspension-falsa] espera del bloqueo falló:", error) }

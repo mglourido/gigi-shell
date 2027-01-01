@@ -33,24 +33,23 @@ let shell: any, wifiMenu: any, btMenu: any
 if (!sinAgs) {
   shell = await cargarTsx("ags/estado/shell.tsx")
   const Interruptor = await cargarTsx("ags/componentes/Interruptor.tsx")
-  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsWifiMenu", "QsBluetoothMenu"],
-    dobles: {
-      "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),
-      "ags/estado/shell": shell,
-      "ags/componentes/Interruptor": Interruptor,
-      "ags/servicios/red/estadoWifi": { observarEstadoWifi: () => estadoWifi, refrescarEstadoWifi: () => {} },
-      "ags/servicios/red/estadoEthernet": { observarEstadoEthernet: () => estadoEthernet, refrescarEstadoEthernet: () => {} },
-      "ags/servicios/red/perfilesWifi": { ssidsGuardados: () => [], perfilesEmpresarialesPara: () => [] },
-      "gi://AstalNetwork": { default: { get_default: () => ({ wifi, connectivity: 4, connect: () => 0 }), Connectivity: { PORTAL: 2 } } },
-      "gi://AstalBluetooth": { default: { get_default: () => bt } },
-      "gi://Gio": { default: {
-        Subprocess: conEntrada, SubprocessFlags, bus_get_sync: () => ({ signal_subscribe: () => 0, call: () => {} }),
-        BusType: {}, DBusSignalFlags: {}, DBusCallFlags: {},
-      } },
-    },
-  })
-  wifiMenu = modulo.QsWifiMenu({ onBack() {} })
+  const dobles = {
+    "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),
+    "ags/estado/shell": shell,
+    "ags/componentes/Interruptor": Interruptor,
+    "ags/servicios/red/estadoWifi": { observarEstadoWifi: () => estadoWifi, refrescarEstadoWifi: () => {} },
+    "ags/servicios/red/estadoEthernet": { observarEstadoEthernet: () => estadoEthernet, refrescarEstadoEthernet: () => {} },
+    "ags/servicios/red/perfilesWifi": { ssidsGuardados: () => [], perfilesEmpresarialesPara: () => [] },
+    "gi://AstalNetwork": { default: { get_default: () => ({ wifi, connectivity: 4, connect: () => 0 }), Connectivity: { PORTAL: 2 } } },
+    "gi://AstalBluetooth": { default: { get_default: () => bt } },
+    "gi://Gio": { default: {
+      Subprocess: conEntrada, SubprocessFlags, bus_get_sync: () => ({ signal_subscribe: () => 0, call: () => {} }),
+      BusType: {}, DBusSignalFlags: {}, DBusCallFlags: {},
+    } },
+  }
+  const QsWifiMenu = (await cargarTsx("ags/modulos/ajustes-rapidos/QsWifiMenu.tsx", { dobles })).default
+  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", { exportar: ["QsBluetoothMenu"], dobles })
+  wifiMenu = QsWifiMenu({ onBack() {} })
   btMenu = modulo.QsBluetoothMenu({ onBack() {} })
 }
 

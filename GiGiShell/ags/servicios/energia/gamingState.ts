@@ -10,7 +10,7 @@ import {
   hayJuegosAbiertos,
   iniciarRegistroJuegos,
 } from "../juegos/registro"
-import { escanerJuegos } from "../../modulos/ajustes/preferences"
+import { escanerJuegos } from "../../estado/preferencias.ts"
 
 // Compatibilidad con imports antiguos, sin mantener un segundo booleano mutable.
 export { hayJuegosAbiertos as isGaming } from "../juegos/registro"

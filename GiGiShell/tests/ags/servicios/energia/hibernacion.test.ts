@@ -99,6 +99,16 @@ test("con el JSON roto idle-action.sh suspende igualmente", { skip: sinJq }, () 
   assert.equal(alSuspender("{"), "systemctl suspend")
 })
 
+test("preparar pasa al script la ruta de sudoers guardada, citada", async () => {
+  const json = "/falso/config/gigishell/rutas-servicios.json"
+  ficheros.set(json, '{"sudoers":"/etc/mi sudo"}')
+  abiertas.length = 0
+  h.prepararHibernacion()
+  ficheros.delete(json)
+  assert.deepEqual(abiertas, ["sudo bash '/falso/repo/system/hibernacion/gigishell-hibernacion-setup.sh' '/etc/mi sudo'"])
+  await turno()
+})
+
 test("preparar y quitar abren una terminal con el script real y releen lo que dice logind", async () => {
   for (const [boton, script] of [[h.prepararHibernacion, "setup"], [h.quitarHibernacion, "quitar"]] as const) {
     abiertas.length = 0

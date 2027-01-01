@@ -20,11 +20,11 @@
 # `hyprshot` sale con código 1 aunque guarde la captura (de siempre): se mira el fichero, no rc.
 modo=${1:?falta el modo: monitor o region}
 carpeta=${2:?falta la carpeta de destino}
-pedir=$HOME/.config/hypr/scripts/pedir-ags.sh
+pedir=${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/pedir-ags.sh
 
 NOTIF_APP="Escritorio"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la identidad del aviso, no el aviso (como en grabar-pantalla.sh).
     notificar() { shift; notify-send -h string:x-gigishell-source:system -a "$NOTIF_APP" "$@"; }
 fi

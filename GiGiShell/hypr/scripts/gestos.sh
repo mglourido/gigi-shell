@@ -27,7 +27,7 @@ set -uo pipefail
 
 NOTIF_APP="Gestos"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     notificar() {
         shift
         local -a _a=(); [[ -n "${NOTIF_APP:-}" ]] && _a=(-a "$NOTIF_APP")
@@ -35,7 +35,7 @@ if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
     }
 fi
 
-AQUI="$HOME/.config/hypr/scripts/gestos"
+AQUI="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/gestos"
 VENV="${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/gestos/venv"
 MODELO="${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/gestos/hand_landmarker.task"
 CERROJO="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gigishell-gestos.lock"

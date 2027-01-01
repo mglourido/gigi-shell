@@ -7,7 +7,7 @@ import { withPrivilegedPrompt } from "../../../estado/shell"
 import { importarFotoPerfil, refreshAvatar } from "./avatar"
 import elegirFotoPerfil from "./elegirFotoPerfil"
 import { AjusteInterruptor, BotonAjustes, EntradaTextoAjustes, FilaAjuste, TarjetaAjustes, TextoInformativo } from "../componentes"
-import { aplicarAutologin, leerAutologin } from "../../../servicios/sistema/autologin"
+import { aplicarAutologin, leerAutologin, rutaConfigSddm } from "../../../servicios/sistema/autologin"
 import { actualizarCuenta, AutorizacionCuentaCancelada, loginValido } from "../../../servicios/sistema/cuentaLinux"
 import textos from "../../../textos/ajustes/cuenta.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
@@ -122,7 +122,7 @@ export default function SeccionCuenta() {
       setHayCambios(false)
       setAutologin(leerAutologin())
       if (!autologinActualizado) {
-        return setNotice({ kind: "error", text: textos.avisos.autologinDesfasado })
+        return setNotice({ kind: "error", text: formatearTexto(textos.avisos.autologinDesfasado, { fichero: rutaConfigSddm() }) })
       }
       setNotice({ kind: "ok", text: nextLogin !== currentUser ? textos.avisos.cuentaActualizadaReinicio : textos.avisos.cuentaActualizada })
     } catch (error) {

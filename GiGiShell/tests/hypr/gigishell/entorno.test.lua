@@ -2,6 +2,7 @@
 local T = dofile((arg[0]:match("^(.*)/") or ".") .. "/_hl.lua")
 
 local BASE = {
+  GIGISHELL_HYPR_DIR = T.RAIZ .. "/hypr",
   XCURSOR_SIZE = "24", HYPRCURSOR_SIZE = "24", LC_TIME = "es_ES.UTF-8", XDG_CURRENT_DESKTOP = "Hyprland",
   XDG_SESSION_TYPE = "wayland", XDG_SESSION_DESKTOP = "Hyprland", QT_QPA_PLATFORMTHEME = "qt6ct",
   QT_SCALE_FACTOR = "0.9",

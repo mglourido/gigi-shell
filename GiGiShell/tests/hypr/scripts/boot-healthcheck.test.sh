@@ -51,6 +51,8 @@ sano; revisar
 igual "equipo sano: rc 0 sin ruido por la salida" "0:" "$?:$(cat "$T/sal")"
 igual "equipo sano: ningún aviso" "" "$(registro)"
 contiene "y queda en el log" 'Todo OK' "$(cat "$LOG")"
+aislado XDG_CACHE_HOME="$T/cache personalizada" "$BASH_REAL" "$COPIA" > "$T/sal" 2>&1
+contiene "escribe el log en la caché XDG" 'Todo OK' "$(cat "$T/cache personalizada/gigishell/boot-healthcheck.log")"
 
 sano; printf 'uno.service\ndos.mount\n' > "$S/fallidas"; revisar
 contiene "servicios fallidos por su nombre" '2 servicio\(s\) no arrancaron: uno\.service,dos\.mount' "$(registro)"

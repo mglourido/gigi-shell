@@ -22,13 +22,13 @@
 #     source "$HOME/.config/hypr/scripts/lib/firmas.sh"
 #     firmas_aviso_con_boton analisis.sin-firmas normal "Título" "Cuerpo"   # BLOQUEA: ver abajo
 
-FIRMAS_CONFIG="${FIRMAS_CONFIG:-$HOME/.config/gigishell/security.json}"
-FIRMAS_SCRIPT="${FIRMAS_SCRIPT:-$HOME/.config/hypr/scripts/actualizar-firmas.sh}"
+FIRMAS_CONFIG="${FIRMAS_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/security.json}"
+FIRMAS_SCRIPT="${FIRMAS_SCRIPT:-${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/actualizar-firmas.sh}"
 # Resultado del último intento automático: "<epoch> <rc>". Su único uso es el antirrebote de
 # `actualizar-firmas.sh --auto`: `hyprctl reload full-reset` vuelve a ejecutar el autostart, y sin
 # esto cada recarga reintentaría la descarga cuando el arranque anterior falló (sin red, por
 # ejemplo). No es un temporizador: nadie lo consulta si nadie arranca la sesión.
-FIRMAS_MARCA="${FIRMAS_MARCA:-$HOME/.cache/gigishell/firmas-auto}"
+FIRMAS_MARCA="${FIRMAS_MARCA:-${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/firmas-auto}"
 
 # ¿Está encendido el interruptor "actualizar las firmas al iniciar sesión"? Ausente o ilegible =
 # SÍ (es el valor por defecto en la UI, y con la base vacía el escáner de descargas no da NADA por

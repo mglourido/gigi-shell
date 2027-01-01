@@ -2,6 +2,7 @@ import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { createState } from "ags"
 import { CREDS_FILE, hayCredenciales, releerCredenciales } from "./autenticacion"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 import textos from "../../textos/ajustes/personalizacion.json" with { type: "json" }
 
 const SCRIPT = `${GLib.get_user_config_dir()}/ags/scripts/spotify-auth.sh`
@@ -49,7 +50,7 @@ export function vincularSpotify(clientId: string, clientSecret: string) {
 
   let lanzado: Gio.Subprocess
   try {
-    lanzado = lanzador.spawnv(["bash", SCRIPT])
+    lanzado = lanzador.spawnv(prioridadNormal(["bash", SCRIPT]))
   } catch (e) {
     setErrorVinculacion(textos.spotify.errores.generico)
     return

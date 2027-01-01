@@ -324,9 +324,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   **Búsqueda de ficheros por extensión (`data/ejecutables.ts` + `ejecutables.modelo.ts`, puro y con
   test; handler `search/handlers/ejecutables.ts`).** Teclear una consulta que acabe en una extensión
   (`.pdf`, `.png`, `.jar`…: alfanumérica, ≤ 8 caracteres y con al menos una letra, para que `v1.2` no
-  cuente) busca ficheros con ella en `~` (primer nivel), Documentos, Documents, Descargas, Downloads
-  y las carpetas de `orionRutasEjecutables` (Ajustes > Orion > Carpetas de búsqueda de archivos, 4
-  niveles). Lo de antes del punto se compara con el nombre del fichero y también con las apps, que
+  cuente) busca ficheros con ella en `~` (primer nivel), las carpetas de Documentos y Descargas de XDG
+  (salvo que apunten a `~` o `/`), los nombres históricos Documentos, Documents, Descargas y Downloads,
+  y las carpetas de `orionRutasEjecutables` (Ajustes > Orion > Carpetas de búsqueda de archivos); todas
+  menos `~` hasta 4 niveles. Lo de antes del punto se compara con el nombre del fichero y también con las apps, que
   salen **detrás**: el handler marca `primero` en su `HandlerMatch` y el motor pone esas filas delante
   en vez de intercalarlas. **El handler de apps puntúa con la consulta entera Y con la base y se queda
   con la mejor**: como cualquier `.algo` ya cuenta como extensión, `org.gnome` o `node.js` llegan
@@ -393,6 +394,9 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     `dolphin --select` (anclado; `utilidades/mostrarUbicacion.ts`, el mismo que la acción «Abrir
     ubicación» de las notificaciones) sobre el binario real del `Exec`, o sobre el `.desktop` si el `Exec` es un
     envoltorio (`flatpak`, `steam`, `env`…) — señalar `/usr/bin/flatpak` no diría nada.
+  - **«Editar config»** busca por ejecutable e ID del escritorio en `XDG_CONFIG_HOME` y luego en cada
+    directorio de `XDG_CONFIG_DIRS`, en orden. Kitty también admite `KITTY_CONFIG_DIRECTORY`.
+    Orion abre el archivo o directorio con la aplicación predeterminada y los permisos de la sesión.
   - La ficha de un fichero (`rutaEjecutable` en `AppContextItem`) **no ofrece editar config,
     fijar ni desinstalar**: no hay `.desktop`, y los favoritos se resuelven por id de `.desktop`.
   - La carpeta bajo el nombre la acorta `carpetaCorta` (principio + `…` + final, con techo de

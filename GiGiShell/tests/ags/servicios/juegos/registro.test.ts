@@ -36,7 +36,7 @@ simular({
   "gi://AstalHyprland": { default: { get_default: () => hypr } },
   "gi://GLib": { default: GLib },
   ags: { createState: estado },
-  "../../modulos/ajustes/preferences": { escanerJuegos },
+  "../../estado/preferencias.ts": { escanerJuegos },
   "../aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: () => null },
 })
 const r = await import("../../../../ags/servicios/juegos/registro.ts")

@@ -4,13 +4,13 @@
 // `usb-monitor.sh`, así que montar, volcar la caché, apagar el puerto, reparar y avisar del
 // resultado (o del fallo: «en uso por…») siguen viviendo en un solo sitio. Los scripts notifican
 // ellos mismos, por eso aquí un fallo solo se registra.
-import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
-const DIR_SCRIPTS = GLib.build_filenamev([GLib.get_user_config_dir(), "hypr", "scripts"])
 
 function lanzar(script: string, ...argumentos: string[]) {
-  execAsync([GLib.build_filenamev([DIR_SCRIPTS, script]), ...argumentos]).catch((e) => {
+  execAsync(prioridadNormal([rutaScriptHypr(script), ...argumentos])).catch((e) => {
     console.error(`[usb] ${script} ${argumentos.join(" ")}:`, e)
   })
 }

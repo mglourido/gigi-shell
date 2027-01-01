@@ -15,7 +15,7 @@
 # Sin `//` de jq: trataría un `false` literal como ausente (ver temp-monitor.sh).
 if command -v jq >/dev/null 2>&1; then
     enabled=$(jq -r 'if has("ramMonitor") then (.ramMonitor|tostring) else "true" end' \
-        "$HOME/.config/gigishell/preferences.json" 2>/dev/null)
+        "${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json" 2>/dev/null)
     [[ "$enabled" == "false" ]] && exit 0
 fi
 
@@ -30,7 +30,7 @@ POLL_IDLE=30     # con margen de sobra — menos despertares, nada agresivo
 # periodo, a la vez que el resto de monitores, y sin fork de `sleep`. Sin la
 # librería, el `sleep` de siempre: peor sincronizado, pero sigue vigilando.
 # shellcheck source=lib/espera.sh
-source "$HOME/.config/hypr/scripts/lib/espera.sh" 2>/dev/null \
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/espera.sh" 2>/dev/null \
     || esperar_alineado() { sleep "$1"; }
 
 ram_alerted=false
@@ -58,7 +58,7 @@ read_meminfo() {
 
 NOTIF_APP="Memoria"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {

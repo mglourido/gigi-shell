@@ -5,7 +5,7 @@ solo el porqué de las decisiones que no se ven en el código.
 
 ## Perfil de GPU
 
-Se carga un único módulo de `hypr/gigishell/gpu/`, el que nombra `~/.config/gigishell/gpu-perfil`
+Se carga un único módulo de `hypr/gigishell/gpu/`, el que nombra `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil`
 (fichero local fuera del repo; lo escribe el instalador y nunca pisa uno existente).
 
 - `integrada.lua` no configura nada **a propósito**: es la forma explícita de decir «Intel o AMD
@@ -64,6 +64,10 @@ de cada uno, en su cabecera). Las ideas que no se deben perder:
   [seguridad](../seguridad/eventd.md).
 - **`limpieza-arranque.sh` lanza la limpieza automática con `nice -n 19` + `ionice -c 3`**: cede ante
   el usuario en vez de dar tirones. «Ejecutar ahora» va a prioridad normal (alguien espera).
+- CachyOS tiene una regla genérica para `gjs`, el intérprete que ejecuta la barra. Si se eligió
+  priorizar el panel durante la instalación, `ags/scripts/arrancar.sh` hace que Ananicy identifique
+  ese proceso como `gigishell-ags` y le aplique la regla propia de `nice -6`. El intérprete
+  conserva la ruta de `ags.js` que usa el autostart para recuperar una instancia colgada.
 - **Editar un `*-monitor.sh` no afecta al proceso vivo**: bash ya tiene el bucle parseado, así que
   sigue ejecutando el código anterior sin ningún aviso («mi cambio no hace nada» horas después).
   Tras editar: `pkill -f ~/.config/hypr/scripts/<x>-monitor.sh` y relanzar (`setsid nohup … &`), o

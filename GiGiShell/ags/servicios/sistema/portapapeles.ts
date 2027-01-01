@@ -1,12 +1,13 @@
-import GLib from "gi://GLib"
 import { ejecutar } from "../../utilidades/ejecutar"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 export function activarHistorialPortapapeles(activo: boolean) {
-  const ruta = `${GLib.get_user_config_dir()}/hypr/scripts/clipboard-history.sh`
-  void ejecutar([ruta, activo ? "start" : "stop"]).catch(() => {})
+  const ruta = rutaScriptHypr("clipboard-history.sh")
+  void ejecutar(prioridadNormal([ruta, activo ? "start" : "stop"])).catch(() => {})
 }
 
 export function limpiarPortapapeles() {
-  const ruta = `${GLib.get_user_config_dir()}/hypr/scripts/limpiar-portapapeles.sh`
+  const ruta = rutaScriptHypr("limpiar-portapapeles.sh")
   void ejecutar([ruta, "limpiar"]).catch(error => console.error("[portapapeles] No se pudo limpiar:", error))
 }
