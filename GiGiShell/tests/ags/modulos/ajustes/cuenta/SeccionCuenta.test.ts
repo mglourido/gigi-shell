@@ -3,7 +3,7 @@
 // sección le pasa: valores como argumentos y contraseñas por stdin.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import test, { after } from "node:test"
 import { arbol, componenteVacio, prop, textos } from "../../../_gtk.ts"
@@ -43,7 +43,7 @@ if (!sinAgs) {
       "ags/modulos/ajustes/cuenta/avatar": {},
       "ags/modulos/ajustes/cuenta/elegirFotoPerfil": {},
       "ags/servicios/sistema/autologin": {
-        RUTA_CONFIG_SDDM: "/etc/sddm.conf.d/inventado.conf", leerAutologin: () => autologin,
+        rutaConfigSddm: () => "/etc/sddm.conf.d/inventado.conf", leerAutologin: () => autologin,
       },
       "ags/modulos/ajustes/componentes": Object.fromEntries(["AjusteInterruptor", "BotonAjustes",
         "EntradaTextoAjustes", "FilaAjuste", "TarjetaAjustes", "TextoInformativo"].map((n) => [n, componenteVacio(n)])),
@@ -100,6 +100,14 @@ test("al renombrar, el autologin de SDDM sigue al usuario solo si apuntaba a él
   escribir("otra")
   guion(["ana", "", "eva", "0", "0", conf])
   assert.match(readFileSync(conf, "utf8"), / {2}User = otra/)
+})
+
+test("al renombrar no se escribe a través de un enlace", { skip: sinAgs }, () => {
+  consola!.escribir("real.conf", "[Autologin]\nUser=ana\n")
+  const enlace = join(consola!.casa, "enlace.conf")
+  symlinkSync(join(consola!.casa, "real.conf"), enlace)
+  assert.equal(guion(["ana", "", "eva", "0", "0", enlace]).salida, "AUTOLOGIN_NO_ACTUALIZADO")
+  assert.match(readFileSync(enlace, "utf8"), /User=ana/)
 })
 
 test("si no se puede actualizar el autologin se avisa sin dar el cambio por fallido", { skip: sinAgs }, () => {

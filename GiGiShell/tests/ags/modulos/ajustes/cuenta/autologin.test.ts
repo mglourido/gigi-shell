@@ -3,10 +3,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { ficheros, GLib, simular } from "../../../servicios/energia/_falsos.ts"
+import { execAsync, ficheros, GLib, simular } from "../../../servicios/energia/_falsos.ts"
 import * as Gio from "../../../_procesos.ts"
 
 const NUESTRO = "/etc/sddm.conf.d/zz-gigishell.conf"
@@ -20,6 +20,7 @@ simular({
     Dir: { open: () => { let i = 0; return { read_name: () => dropIns[i++] ?? null, close: () => {} } } },
   } },
   "gi://Gio": { default: Gio },
+  "ags/process": { execAsync },
   "../../estado/shell": { withPrivilegedPrompt: <T>(f: () => T) => { privilegiadas++; return f() } },
 })
 const m = await import("../../../../../ags/servicios/sistema/autologin.ts")
@@ -47,6 +48,29 @@ test("lee el estado y detecta quién lo pisa", () => {
   assert.equal(m.leerAutologin().disponible, true, "uno anterior al nuestro no manda")
   ficheros.set("/etc/sddm.conf.d/zzz-despues.conf", "[Autologin]\nUser=\n")
   assert.match(m.leerAutologin().motivo, /zzz-despues\.conf/)
+})
+
+test("usa la ruta guardada en Ajustes, sin recargar el módulo", async () => {
+  limpio()
+  const guardar = (json: string) => ficheros.set("/falso/config/gigishell/rutas-servicios.json", json)
+  assert.equal(m.rutaConfigSddm(), NUESTRO)
+  guardar('{"sddm":"/opt/mi sddm"}')
+  const otra = "/opt/mi sddm/zz-gigishell.conf"
+  assert.equal(m.rutaConfigSddm(), otra)
+  ficheros.set(NUESTRO, ini("persona"))
+  assert.match(m.leerAutologin().motivo, /\/opt\/mi sddm\/zz-gigishell\.conf/, "el aviso nombra la ruta que falta")
+  ficheros.set(otra, ini("persona"))
+  assert.equal(m.leerAutologin().activo, true)
+  dropIns = ["zzz.conf"]
+  ficheros.set("/opt/mi sddm/zzz.conf", "[Autologin]\nUser=x\n")
+  assert.match(m.leerAutologin().motivo, /\/opt\/mi sddm\/zzz\.conf/)
+  const p = m.aplicarAutologin(false)
+  const argv = Gio.procesos.argv()[0]
+  assert.equal(argv[5], otra)
+  assert.ok(!argv[3].includes("/opt/"), "la ruta no entra en el guion")
+  Gio.procesos.ultimo().terminar(); await p
+  guardar("{}")
+  assert.equal(m.rutaConfigSddm(), NUESTRO)
 })
 
 test("sin sesión de Hyprland no se puede activar", async () => {
@@ -103,6 +127,9 @@ test("el guion de root solo toca User y Session de [Autologin]", async () => {
       "[Theme]\nCurrent=x\nUser=intacto\n[Autologin]\nUser=nuevo\nRelogin=false\nSession=s.desktop\n[Users]\nUser=z\n")
     assert.equal(pasar("[Autologin]\n", ""), "[Autologin]\nUser=\nSession=s.desktop\n")
     assert.equal(pasar("[Theme]\nCurrent=x\n", "n"), "[Theme]\nCurrent=x\n\n[Autologin]\nUser=n\nSession=s.desktop\n")
+    const enlace = join(dir, "enlace.conf")
+    symlinkSync(fichero, enlace)
+    assert.throws(() => execFileSync("bash", ["--norc", "-c", guion, "bash", enlace, "n", "s"], { stdio: "pipe" }), "no sigue enlaces")
     assert.throws(() => execFileSync("bash", ["--norc", "-c", guion, "bash", join(dir, "no-existe"), "n", "s"], { stdio: "pipe" }))
   } finally {
     rmSync(dir, { recursive: true, force: true })

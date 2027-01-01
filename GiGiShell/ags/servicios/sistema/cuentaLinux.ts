@@ -1,5 +1,5 @@
 import Gio from "gi://Gio"
-import { RUTA_CONFIG_SDDM } from "./autologin"
+import { rutaConfigSddm } from "./autologin"
 
 // Los nombres de usuario viajan por argv y las contraseñas por stdin, en el orden del guion.
 export class AutorizacionCuentaCancelada extends Error {}
@@ -19,7 +19,7 @@ export async function actualizarCuenta(datos: {
   const { usuario, nombre, login, contrasena, contrasenaRoot, actualizarAutologin } = datos
   const salida = await ejecutarComoAdministrador(
     [usuario, nombre, login, contrasena ? "1" : "0", contrasenaRoot ? "1" : "0",
-      actualizarAutologin ? RUTA_CONFIG_SDDM : ""],
+      actualizarAutologin ? rutaConfigSddm() : ""],
     (contrasena ? `${contrasena}\n` : "") + (contrasenaRoot ? `${contrasenaRoot}\n` : ""),
   )
   return { autologinActualizado: !salida.includes("AUTOLOGIN_NO_ACTUALIZADO") }
@@ -46,7 +46,7 @@ if [ "$nuevo_login" != "$usuario" ]; then
   # es nuestra). Solo llega ruta si el autologin estaba encendido (ver autologin.ts).
   if [ -n "$sddm_conf" ] && [ -f "$sddm_conf" ]; then
     tmp="$(mktemp)"
-    if awk -v viejo="$usuario" -v nuevo="$nuevo_login" '
+    if [ ! -L "$sddm_conf" ] && awk -v viejo="$usuario" -v nuevo="$nuevo_login" '
          /^[[:space:]]*\\[/ { dentro = ($0 ~ /^[[:space:]]*\\[Autologin\\][[:space:]]*$/); print; next }
          dentro && /^[[:space:]]*User[[:space:]]*=/ {
            val = $0; sub(/^[^=]*=[[:space:]]*/, "", val)

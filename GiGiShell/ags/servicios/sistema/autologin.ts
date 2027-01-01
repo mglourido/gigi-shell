@@ -32,12 +32,13 @@ import Gio from "gi://Gio"
 import { withPrivilegedPrompt } from "../../estado/shell"
 import textos from "../../textos/ajustes/cuenta.json" with { type: "json" }
 import { formatearTexto } from "../../textos/formatear"
+import { rutaGuardada } from "./rutasServicios"
+import { FICHERO_SERVICIO } from "./rutasServiciosDatos"
 
-const DIRECTORIO_SDDM = "/etc/sddm.conf.d"
-/** El drop-in de GiGiShell. Lo exporta para que SeccionCuenta pueda arrastrar el
- *  autologin al usuario nuevo cuando se renombra la cuenta, en su misma escalada. */
-export const RUTA_CONFIG_SDDM = `${DIRECTORIO_SDDM}/zz-gigishell.conf`
-const NUESTRO = RUTA_CONFIG_SDDM
+const directorioSddm = () => rutaGuardada("sddm") || "/etc/sddm.conf.d"
+/** El drop-in de GiGiShell, donde diga Ajustes > Sistema > Rutas de configuración. Se exporta para
+ *  arrastrar el autologin al usuario nuevo al renombrar la cuenta, en su misma escalada. */
+export const rutaConfigSddm = () => `${directorioSddm()}/${FICHERO_SERVICIO.sddm}`
 const SUELTO = "/etc/sddm.conf"
 const DIRECTORIOS_SESION = [
   "/usr/local/share/wayland-sessions",
@@ -54,6 +55,9 @@ export type EstadoAutologin = {
   /** Vacío si no está disponible. */
   motivo: string
 }
+
+const sinConfiguracion = (fichero: string) =>
+  formatearTexto(textos.inicioSesion.autologin.sinConfiguracion, { fichero })
 
 function leerFichero(ruta: string): string | null {
   try {
@@ -89,11 +93,12 @@ function valorIni(contenido: string, seccion: string, clave: string): string | n
 /** Ficheros de conf.d que se leen DESPUÉS del nuestro y por tanto lo pisarían. */
 function dropInsPosteriores(): string[] {
   const posteriores: string[] = []
+  const directorio = directorioSddm()
   try {
-    const dir = GLib.Dir.open(DIRECTORIO_SDDM, 0)
+    const dir = GLib.Dir.open(directorio, 0)
     let nombre: string | null
     while ((nombre = dir.read_name()) !== null) {
-      if (nombre > "zz-gigishell.conf") posteriores.push(`${DIRECTORIO_SDDM}/${nombre}`)
+      if (nombre > FICHERO_SERVICIO.sddm) posteriores.push(`${directorio}/${nombre}`)
     }
     dir.close()
   } catch {
@@ -115,8 +120,9 @@ export function leerAutologin(): EstadoAutologin {
   const usuario = GLib.get_user_name() || ""
   const base: EstadoAutologin = { disponible: false, activo: false, usuario, motivo: "" }
 
-  const contenido = leerFichero(NUESTRO)
-  if (contenido === null) return { ...base, motivo: textos.inicioSesion.autologin.sinConfiguracion }
+  const nuestro = rutaConfigSddm()
+  const contenido = leerFichero(nuestro)
+  if (contenido === null) return { ...base, motivo: sinConfiguracion(nuestro) }
 
   const nuestroUsuario = valorIni(contenido, "Autologin", "User") ?? ""
   const activo = nuestroUsuario !== ""
@@ -147,7 +153,7 @@ export function leerAutologin(): EstadoAutologin {
 const GUION_AUTOLOGIN = `
 set -e
 destino="$1"; usuario="$2"; sesion="$3"
-[ -f "$destino" ] || { echo "no existe $destino" >&2; exit 1; }
+[ -f "$destino" ] && [ ! -L "$destino" ] || { echo "no existe $destino" >&2; exit 1; }
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 awk -v u="$usuario" -v s="$sesion" '
@@ -197,8 +203,9 @@ function ejecutarComoAdministrador(argumentos: string[]): Promise<void> {
 
 /** Enciende o apaga el autologin del usuario actual. Surte efecto al reiniciar. */
 export async function aplicarAutologin(activar: boolean): Promise<void> {
-  const contenido = leerFichero(NUESTRO)
-  if (contenido === null) throw new Error(textos.inicioSesion.autologin.sinConfiguracion)
+  const nuestro = rutaConfigSddm()
+  const contenido = leerFichero(nuestro)
+  if (contenido === null) throw new Error(sinConfiguracion(nuestro))
 
   const sesion = valorIni(contenido, "Autologin", "Session") || buscarSesion()
   if (activar && !sesion) throw new Error(textos.inicioSesion.autologin.sinSesion)
@@ -208,5 +215,5 @@ export async function aplicarAutologin(activar: boolean): Promise<void> {
 
   // withPrivilegedPrompt aparta la ventana de Ajustes mientras polkit pide la
   // contraseña: es una capa OVERLAY y taparía el diálogo (ver SeccionCuenta.tsx).
-  await withPrivilegedPrompt(() => ejecutarComoAdministrador([NUESTRO, usuario, sesion]))
+  await withPrivilegedPrompt(() => ejecutarComoAdministrador([nuestro, usuario, sesion]))
 }
