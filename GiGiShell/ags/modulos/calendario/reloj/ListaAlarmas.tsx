@@ -8,7 +8,10 @@ import { textoProximaActivacion, textoRepeticion } from "./planificadorAlarmas.t
 import type { Alarma } from "./tipos.ts"
 import type { Visible } from "./visible.ts"
 
-/** Agrupa las alarmas por estado y actualiza su vencimiento visible. */
+/**
+ * Agrupa las alarmas por estado y actualiza su vencimiento visible. El «En 3 h 12 min» va con el tic
+ * del minuto y al mostrarse la sección, sin un temporizador por fila.
+ */
 export function ListaAlarmas(
   { visible, alEditar }: { visible: Visible; alEditar: (alarma: Alarma) => void },
 ): Gtk.Widget {

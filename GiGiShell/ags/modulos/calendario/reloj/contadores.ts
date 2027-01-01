@@ -75,8 +75,6 @@ export function reiniciarCronometro() {
 
 export function inicializarContadores() {
   actualizarTiempoSuspendido()
-  alReanudar(() => {
-    actualizarTiempoSuspendido()
-    armarTemporizador()
-  })
+  // `reloj.ts` ya ha sumado la suspensión: se registra al cargarse, antes que esta escucha.
+  alReanudar(armarTemporizador)
 }

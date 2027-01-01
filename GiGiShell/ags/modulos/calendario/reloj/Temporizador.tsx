@@ -15,6 +15,11 @@ import { crearCampoDuracion } from "../calendario/campos.tsx"
 import { formatearRestante } from "./tiempos.ts"
 import type { Visible } from "./visible.ts"
 
+/**
+ * Aquí solo se dibuja la cuenta atrás mientras se ve: quien avisa es `contadores.ts`, también con el
+ * panel cerrado. La cifra es un campo editable parado y una etiqueta en marcha, porque teclear sobre
+ * una cuenta en curso no la cambia (`fijarDuracion`).
+ */
 export function Temporizador({ visible }: { visible: Visible }): Gtk.Widget {
   const display = new Gtk.Label({ label: "00:00" })
   display.set_css_classes(["reloj-temporizador-display"])

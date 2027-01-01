@@ -8,9 +8,13 @@ mock.method(Date, "now", () => ahora)
 const pendientes = new Map<number, { ms: number, fn: () => unknown }>()
 let id = 0
 let prepararSuspension: (...a: any[]) => void
+let limpiezas = 0
+let suspendidoMs = 0
 simular({
   "gi://GLib": { default: {
     ...GLib,
+    get_monotonic_time: () => 0,
+    file_get_contents: () => [true, new TextEncoder().encode(`${1000 + suspendidoMs / 1000} 0`)],
     timeout_add: (_p: number, ms: number, fn: () => unknown) => { pendientes.set(++id, { ms, fn }); return id },
     source_remove: (i: number) => pendientes.delete(i),
   } },
@@ -19,10 +23,12 @@ simular({
     bus_get_sync: () => ({ signal_subscribe: (...a: any[]) => { prepararSuspension = a.at(-1) } }),
   } },
   "ags": { createState },
+  system: { default: { clearDateCaches: () => { limpiezas++ } } },
 })
 const { ticReloj } = await import("../../../../ags/servicios/sistema/reloj.ts")
 const { alReanudar } = await import("../../../../ags/servicios/sistema/reanudacion.ts")
 const { notificarCambioReloj } = await import("../../../../ags/servicios/sistema/cambiosReloj.ts")
+const { actualizarTiempoSuspendido, tiempoTranscurridoMs } = await import("../../../../ags/servicios/sistema/tiempoTranscurrido.ts")
 const avisarSuspension = (durmiendo: boolean) =>
   prepararSuspension(null, null, null, null, null, { deep_unpack: () => [durmiendo] })
 const vencer = () => {
@@ -59,6 +65,18 @@ test("un ajuste desde el shell refresca y reemplaza la espera inmediatamente", (
   notificarCambioReloj()
   assert.equal(ticReloj.get(), 4)
   assert.deepEqual(plazos(), [30_000])
+})
+
+test("cada tic llega con la zona horaria de Date refrescada y la suspensión ya contada", () => {
+  actualizarTiempoSuspendido()
+  const vistos: number[][] = []
+  const baja = ticReloj.subscribe(() => vistos.push([limpiezas, tiempoTranscurridoMs()])) as unknown as () => void
+  const antes = limpiezas
+  suspendidoMs = 600_000
+  avisarSuspension(false)
+  notificarCambioReloj()
+  baja?.()
+  assert.deepEqual(vistos, [[antes + 1, 600_000], [antes + 2, 600_000]])
 })
 
 test("una escucha que lanza no impide las siguientes", () => {

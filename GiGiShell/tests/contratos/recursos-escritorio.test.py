@@ -116,8 +116,6 @@ class Sonidos(unittest.TestCase):
         nombres = dict.fromkeys(re.findall(r'export const SONIDO_\w+ = "([^"]+)"',
                                            leer("ags/modulos/notificaciones/sonido/decision.ts")),
                                 "ags/modulos/notificaciones/sonido/decision.ts")
-        aviso = re.search(r'const SONIDO_AVISO = "([^"]+)"', leer("ags/modulos/calendario/avisos.ts"))
-        nombres[aviso[1]] = "ags/modulos/calendario/avisos.ts"
         self.assertGreaterEqual(len(nombres), 3)
         temas = [d / "sounds" for d in datos() if (d / "sounds").is_dir()]
         if not temas:

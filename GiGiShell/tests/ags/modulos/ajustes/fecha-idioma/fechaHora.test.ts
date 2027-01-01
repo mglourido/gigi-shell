@@ -2,7 +2,7 @@
 // qué queda en datetime.json.
 import { beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
-import { createState, ejecutados, execAsync, ficheros, Gio, GLib, simular, sistema, turno } from "../../../servicios/energia/_falsos.ts"
+import { createState, ejecutados, execAsync, ficheros, Gio, GLib, simular, sistema, turno, vencer } from "../../../servicios/energia/_falsos.ts"
 import { alCambiarReloj } from "../../../../../ags/servicios/sistema/cambiosReloj.ts"
 
 const RUTA = "/falso/config/gigishell/datetime.json"
@@ -96,9 +96,13 @@ test("hora, zona y NTP con timedatectl; la hora mal escrita no llega al sistema"
   assert.deepEqual(ordenes().filter((o) => o.startsWith("timedatectl")),
     ["timedatectl set-time 2026-01-02 03:04:00", "timedatectl set-timezone A/B", "timedatectl set-ntp false"])
   assert.equal(cambios, 2)
+  await m.setNtp(true)
+  assert.equal(cambios, 2, "NTP aún no ha sincronizado")
+  vencer()
+  assert.equal(cambios, 3)
   salidas.push([/set-time /, new Error("cancelado")])
   await m.setManualTime("2026-01-02 04:00")
-  assert.equal(cambios, 2)
+  assert.equal(cambios, 3)
   assert.equal(m.busy.get(), false)
 })
 

@@ -13,6 +13,7 @@ import { Temporizador } from "./Temporizador.tsx"
 import type { Alarma } from "./tipos.ts"
 import type { Visible } from "./visible.ts"
 
+/** La fecha larga va por `hoyReactivo` y no por el tick de la hora: cambia una vez al día. */
 export function VistaReloj({ visible }: { visible: Visible }): Gtk.Widget {
   const [editandoAlarma, establecerEditandoAlarma] = createState<{ alarma: Alarma | null } | null>(null)
 

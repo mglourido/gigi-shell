@@ -22,7 +22,11 @@ import {
   transcurrido,
 } from "../../../calendario/reloj/tiempos.ts"
 
-/** La hora siempre es visible. El clic derecho inicia o pausa el cronómetro del panel. */
+/**
+ * La hora siempre es visible y los contadores se añaden a su derecha en orden fijo. El clic derecho
+ * inicia o pausa el cronómetro del panel, pero no lo reinicia: borrar la medida solo se hace allí.
+ * Sin tooltip a propósito: repetiría lo que ya se lee.
+ */
 export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadBarra }) {
   const cicloVida = crearCicloVida()
 

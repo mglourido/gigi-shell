@@ -1,5 +1,6 @@
 import GLib from "gi://GLib"
 import { ejecutar } from "../../utilidades/ejecutar"
+import { crearEspera } from "../../utilidades/espera.ts"
 import { notificarCambioReloj } from "./cambiosReloj.ts"
 
 function sh(script: string): Promise<string> {
@@ -95,8 +96,18 @@ async function ajustarReloj(accion: string, valor: string) {
 }
 
 export const fijarZonaHoraria = (zona: string) => ajustarReloj("set-timezone", zona)
-export const fijarNtp = (activo: boolean) => ejecutar(["timedatectl", "set-ntp", activo ? "true" : "false"])
 export const fijarHoraManual = (hora: string) => ajustarReloj("set-time", hora)
+
+const esperaNtp = crearEspera()
+const MARGEN_NTP_MS = 5_000
+
+export async function fijarNtp(activo: boolean) {
+  const salida = await ejecutar(["timedatectl", "set-ntp", activo ? "true" : "false"])
+  // `timedatectl` vuelve antes de que el servicio sincronice: notificar ya leería la hora vieja.
+  if (activo) esperaNtp.programar(MARGEN_NTP_MS, notificarCambioReloj)
+  else esperaNtp.cancelar()
+  return salida
+}
 
 export function cambiarBloqueoGeoclue(bloqueado: boolean) {
   const comando = bloqueado ? "systemctl mask --now geoclue.service" : "systemctl unmask geoclue.service"

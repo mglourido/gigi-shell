@@ -73,3 +73,15 @@ test("al atrasar la hora se recompone el próximo aviso y los ya entregados no s
   tic("2027-01-06 17:50")
   assert.deepEqual(avisos(), [])
 })
+
+test("un evento que hace lanzar a la revisión no corta el tic ni se repite cada minuto", () => {
+  const roto = evento("Roto", "2027-01-07 18:00", "2027-01-07 19:00", { aviso: 10 })
+  tic("2027-01-07 17:00")
+  ponerEventos([roto])
+  Object.defineProperty(roto, "titulo", { get() { throw new Error("roto") } })
+  const callar = mock.method(console, "warn", () => {})
+  assert.doesNotThrow(() => tic("2027-01-07 17:50"))
+  tic("2027-01-07 17:51")
+  assert.equal(callar.mock.callCount(), 1)
+  callar.mock.restore()
+})

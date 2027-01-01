@@ -12,11 +12,16 @@ let iniciado = false
 const avisados = new Set<string>()
 
 function revisar(lista: EventoCalendario[], ahora: number) {
-  for (const evento of avisosQueVencen(lista, ultimaRevision, ahora)) {
-    const clave = JSON.stringify([evento.id, evento.inicio.fecha, evento.todoElDia ? null : evento.inicio.hora, evento.aviso])
-    if (avisados.has(clave)) continue
-    avisados.add(clave)
-    avisarEvento(evento.titulo, textoAviso(evento, ahora))
+  // Una excepción aquí cortaría a los demás suscriptores de `ticReloj` y se repetiría cada minuto.
+  try {
+    for (const evento of avisosQueVencen(lista, ultimaRevision, ahora)) {
+      const clave = JSON.stringify([evento.id, evento.inicio.fecha, evento.todoElDia ? null : evento.inicio.hora, evento.aviso])
+      if (avisados.has(clave)) continue
+      avisados.add(clave)
+      avisarEvento(evento.titulo, textoAviso(evento, ahora))
+    }
+  } catch (error) {
+    console.warn("[calendario-avisos] revisión fallida:", error)
   }
   ultimaRevision = ahora
 }

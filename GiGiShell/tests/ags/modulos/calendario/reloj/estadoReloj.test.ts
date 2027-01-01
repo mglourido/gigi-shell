@@ -46,6 +46,10 @@ simular({
 })
 const estado = await import("../../../../../ags/modulos/calendario/reloj/estadoReloj.ts")
 
+const { actualizarTiempoSuspendido } = await import("../../../../../ags/servicios/sistema/tiempoTranscurrido.ts")
+// `reloj.ts`, aquí simulado, suma la suspensión antes que nadie.
+const despertar = () => { actualizarTiempoSuspendido(); for (const f of alDespertar) f() }
+
 const avisos = () => ejecutados.splice(0).map((argv) => argv.at(-2))
 const alarma = (id: string) => estado.alarmas.get().find((a) => a.id === id)!
 
@@ -101,7 +105,7 @@ test("temporizador vencido durante una suspensión: avisa al despertar, no minut
   estado.iniciarTemporizador()
   suspendidoMs += 60 * 60_000
   reloj("2027-01-05 13:00")
-  for (const f of alDespertar) f()
+  despertar()
   assert.equal(relojes.size, 0)
   vencer()
   assert.deepEqual(avisos(), ["Temporizador terminado"])
@@ -110,7 +114,7 @@ test("temporizador vencido durante una suspensión: avisa al despertar, no minut
 test("temporizador pausado o cancelado no avisa, ni siquiera al despertar", () => {
   estado.iniciarTemporizador()
   estado.pausarTemporizador()
-  for (const f of alDespertar) f()
+  despertar()
   assert.equal(relojes.size, 0)
   estado.continuarTemporizador()
   estado.cancelarTemporizador()
@@ -148,7 +152,7 @@ test("cronómetro: mantiene los tramos al cambiar la hora y cuenta la suspensió
   estado.iniciarCronometro()
   monotonoMs += 2000
   suspendidoMs += 60_000
-  for (const f of alDespertar) f()
+  despertar()
   estado.pausarCronometro()
   assert.equal(estado.cronometro.get().acumuladoMs, 63_000)
   estado.reiniciarCronometro()
@@ -165,6 +169,21 @@ test("retroceder permite una ocurrencia pendiente sin repetir la misma alarma", 
   tic("2027-01-08 06:59")
   tic("2027-01-08 07:00")
   assert.deepEqual(avisos(), [])
+})
+
+test("reactivar o editar una alarma que ya sonó le permite volver a sonar tras atrasar el reloj", () => {
+  tic("2027-01-08 08:30")
+  const puntual = { id: "otra", etiqueta: "Otra", hora: "09:00", activa: true, tipo: "puntual", fecha: "2027-01-08" } as const
+  estado.anadirAlarma(puntual)
+  tic("2027-01-08 09:00")
+  assert.deepEqual(avisos(), ["Otra"])
+  for (const reactivar of [() => estado.alternarAlarma("otra"), () => estado.actualizarAlarma("otra", puntual)]) {
+    tic("2027-01-08 08:58")
+    reactivar()
+    tic("2027-01-08 09:00")
+    assert.deepEqual(avisos(), ["Otra"])
+  }
+  estado.eliminarAlarma("otra")
 })
 
 test("un cambio de zona recalcula las horas locales futuras", () => {

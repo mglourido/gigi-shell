@@ -1,5 +1,5 @@
 import { ejecutar } from "../../utilidades/ejecutar.ts"
-import { esRuta, ORIGEN_RELOJ, SONIDO_ALARMA, SONIDO_TEMPORIZADOR } from "../notificaciones/sonido/decision.ts"
+import { esRuta, ORIGEN_RELOJ, SONIDO_ALARMA, SONIDO_AVISO, SONIDO_TEMPORIZADOR } from "../notificaciones/sonido/decision.ts"
 import type { Alarma } from "./reloj/tipos.ts"
 
 function avisar(app: string, titulo: string, cuerpo: string, sonido: string, opciones: string[]) {
@@ -22,5 +22,5 @@ export function avisarFinTemporizador() {
 }
 
 export function avisarEvento(titulo: string, cuerpo: string) {
-  avisar("Calendario", titulo.trim() ? titulo : "(sin título)", cuerpo, "bell", ["-i", "x-office-calendar"])
+  avisar("Calendario", titulo.trim() ? titulo : "(sin título)", cuerpo, SONIDO_AVISO, ["-i", "x-office-calendar"])
 }

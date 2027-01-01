@@ -21,6 +21,7 @@ let ultimaRevision = Date.now()
 let desfaseHorario = new Date(ultimaRevision).getTimezoneOffset()
 let proximaAlarma: number | null = null
 let iniciado = false
+/** Evita repetir una alarma al atrasar el reloj. Tocarla a mano la olvida: vuelve a poder sonar. */
 const ocurrenciasAvisadas = new Map<string, Set<string>>()
 
 function recalcularProximaAlarma() {
@@ -75,6 +76,7 @@ export function anadirAlarma(alarma: Alarma) {
 }
 
 export function actualizarAlarma(id: string, parche: Partial<Alarma>) {
+  ocurrenciasAvisadas.delete(id)
   establecerAlarmas(alarmas.get().map((a) => (a.id === id ? ({ ...a, ...parche } as Alarma) : a)))
 }
 
@@ -84,6 +86,7 @@ export function eliminarAlarma(id: string) {
 }
 
 export function alternarAlarma(id: string) {
+  ocurrenciasAvisadas.delete(id)
   establecerAlarmas(alarmas.get().map((a) => (a.id === id ? { ...a, activa: !a.activa } : a)))
 }
 
