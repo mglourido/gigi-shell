@@ -12,9 +12,6 @@ import {
 } from "../juegos/registro"
 import { escanerJuegos } from "../../estado/preferencias.ts"
 
-// Compatibilidad con imports antiguos, sin mantener un segundo booleano mutable.
-export { hayJuegosAbiertos as isGaming } from "../juegos/registro"
-
 const RUTA_ESTADO = `${GLib.get_user_config_dir()}/gigishell/runtime-state.json`
 let iniciado = false
 let pid = 0

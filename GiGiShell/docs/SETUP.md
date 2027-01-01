@@ -27,8 +27,7 @@ El instalador:
 - valida el resultado con `bin/preflight.sh` y resume al final lo que no pudo hacer.
 
 Si usas un `XDG_CONFIG_HOME` absoluto distinto de `~/.config`, el instalador crea allí los
-enlaces de la sesión y recupera ajustes anteriores de GiGiShell cuando falta el archivo de
-destino. Los locales de Fish van en `$XDG_CONFIG_HOME/fish`. Los de Zsh van en `ZDOTDIR` o,
+enlaces de la sesión. Los locales de Fish van en `$XDG_CONFIG_HOME/fish`. Los de Zsh van en `ZDOTDIR` o,
 si está sin definir, en `$XDG_CONFIG_HOME/zsh`. Los archivos compartidos del checkout
 siguen bajo `~/.config` y se enlazan desde las rutas activas si falta el archivo.
 

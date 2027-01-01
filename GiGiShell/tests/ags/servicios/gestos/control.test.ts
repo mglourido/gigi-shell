@@ -23,14 +23,14 @@ test("cada valor roto cae al de fábrica o se acota", () => {
   const g = c.configGestos.get()
   assert.deepEqual([g.sensibilidad, g.cooldown, g.paso, g.ganancia, g.swipe, g.puno, g.nodo],
     [0.45, 0.2, 0.11, 1.8, true, false, null])
-  assert.equal(g.fps, 30, "15 era el valor de fábrica antiguo: se migra")
+  assert.equal(g.fps, 15, "una frecuencia válida se conserva")
 })
 
 const fuenteDe = (ruta: string) => readFileSync(new URL(`../../../../ags/${ruta}`, import.meta.url), "utf8")
 
 test("el ritmo mínimo es 15 en el shell, en el deslizador y en el demonio", () => {
   const rango = /num\("fps", FPS_POR_DEFECTO, (\d+), (\d+)\)/.exec(python("gestos.py"))!
-  const shell = /num\(migrarFps\(datos\), FABRICA\.fps, (\d+), (\d+)\)/.exec(fuenteDe("servicios/gestos/control.ts"))!
+  const shell = /num\(datos\.fps, FABRICA\.fps, (\d+), (\d+)\)/.exec(fuenteDe("servicios/gestos/control.ts"))!
   const barra = /clave="fps" min=\{(\d+)\} max=\{(\d+)\}/.exec(fuenteDe("modulos/ajustes/camara/TarjetaGestos.tsx"))!
   for (const r of [rango, shell, barra]) assert.deepEqual([+r[1], +r[2]], [15, 30])
 })

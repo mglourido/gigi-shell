@@ -29,7 +29,7 @@ warn() { printf 'AVISO   %s\n' "$*"; warnings=$((warnings + 1)); }
 # ignorada en esta lista.
 required=(
   install.sh bin/link.sh bin/config-xdg.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh
-  bin/lib/perfiles.sh bin/lib/migracion-xdg.sh
+  bin/lib/perfiles.sh
   bin/rutas-servicios.sh bin/rutas-guardadas.sh bin/instalar-regla-sudoers.sh
   bin/configurar-dolphin.sh bin/configurar-vscode.sh bin/generar-hyprcursor.sh
   bin/rust-al-dia.sh
@@ -428,7 +428,7 @@ if [[ "$mode" == "--installed" ]]; then
       ok "base de $base_xdg: $base_activa"
     fi
     if [[ -L "$config_apps/$base_xdg" ]]; then
-      warn "$config_apps/$base_xdg sigue siendo un symlink: las apps escribirán en él; ejecuta bin/link.sh"
+      warn "$config_apps/$base_xdg es un symlink: comprueba que las aplicaciones puedan editarlo fuera del repo"
     fi
   done
 
@@ -1020,9 +1020,6 @@ EOF
         if [[ -n "$claves_globales" ]]; then
           warn "/etc/sddm.conf fija $claves_globales y tiene precedencia sobre zz-gigishell.conf; esos valores podrían prevalecer. Revísalo."
         fi
-      fi
-      if [[ -e /etc/sddm.conf.d/99-gigios.conf ]]; then
-        warn "queda /etc/sddm.conf.d/99-gigios.conf, de una instalación vieja y con el nombre malo (bash ~/GiGiShell/install.sh lo retira)"
       fi
     else
       warn "falta $sddm_dir/zz-gigishell.conf: SDDM usará su configuración de fábrica (bash ~/GiGiShell/install.sh)"

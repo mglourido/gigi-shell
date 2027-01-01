@@ -97,9 +97,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     `acento-fondo.py` y los deslizadores (un parámetro nuevo en ese JSON aparece solo en la UI; le
     falta solo su texto en `textos/ajustes/personalizacion.json`). `~/.config/gigishell/acento.json`
     son los del usuario, que escribe solo `acentoPreferencias.ts`; «Restablecer» copia la fábrica
-    encima. Ese JSON de fábrica está en el `KEEP_IN_REPO` de `bin/link.sh`: **sin eso, `link.sh` lo
-    migraría a `~/.config/gigishell/`** como si fuera un dato de usuario y el script dejaría de
-    arrancar (rc 1 «fallo», el tema de fábrica sin explicación visible).
+    encima.
     - Reglas puras en `acentoAjustes.ts` (hay test): todo valor se acota a rango y paso, una clave
       desconocida se descarta, y los pares mín/máx (`satMin`/`satMax`, brillo del candidato,
       relajado ≤ normal) se fuerzan a `mínimo ≤ máximo` — desordenados no dan error pero vacían el

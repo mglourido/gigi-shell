@@ -2,7 +2,7 @@
 # shell-local.sh: crea los locales de las shells sin pisar nunca uno del usuario sin respaldo.
 source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
-utilidades date mkdir mktemp chmod mv ln rm cp cat grep awk dirname readlink find sort xargs
+utilidades date mkdir mktemp chmod mv ln rm cat grep awk dirname readlink find sort xargs
 copiar shell-local.sh
 cp "$GUIONES/config-xdg.sh" "$(dirname "$COPIA")/config-xdg.sh"
 COPIAS=$T/copias
@@ -74,13 +74,7 @@ fi
 
 montar
 config="$T/config sin ZDOTDIR"
-mkdir -p "$CASA/.config/zsh"
-printf 'source "$ZDOTDIR/gigishell.zshrc"\nalias conservar=1\n' > "$CASA/.config/zsh/.zshrc"
-printf '# preferencia local de Fish\n' > "$CASA/.config/fish/config.fish"
 SALIDA=$(aislado XDG_CONFIG_HOME="$config" "$COPIA" --force 2>&1); rc=$?
 igual "usa la carpeta XDG de Zsh cuando ZDOTDIR no está definido" 0 "$rc"
 igual "redirige al local de Zsh en XDG" "$config/zsh/.zshrc" "$(readlink "$CASA/.zshrc")"
-igual "conserva los ajustes locales de las dos shells" \
-    "source \"\$ZDOTDIR/gigishell.zshrc\" alias conservar=1 # preferencia local de Fish" \
-    "$(cat "$config/zsh/.zshrc" "$config/fish/config.fish" | tr '\n' ' ' | sed 's/ $//')"
 fin

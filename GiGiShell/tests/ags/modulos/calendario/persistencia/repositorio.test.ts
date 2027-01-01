@@ -1,9 +1,8 @@
-// Carga y migración con un disco en memoria: nada de esto toca $HOME.
+// Carga con un disco en memoria: nada de esto toca $HOME.
 import { test, beforeEach } from "node:test"
 import assert from "node:assert/strict"
 import { simular, GLib, ficheros, relojes, turno, vencer } from "../../../servicios/energia/_falsos.ts"
 
-let falloAlEscribir = false
 const escrituras: { titulo?: string; terminar: (ok: boolean) => void }[] = []
 const texto = (v: string | Uint8Array) => typeof v === "string" ? v : new TextDecoder().decode(v)
 simular({
@@ -12,7 +11,6 @@ simular({
       ...GLib,
       file_test: (r: string) => ficheros.has(r),
       file_set_contents: (r: string, v: string | Uint8Array) => {
-        if (falloAlEscribir) throw new Error("disco lleno")
         ficheros.set(r, texto(v))
         return true
       },
@@ -29,7 +27,7 @@ simular({
     },
   },
 })
-const { cargarCalendario, crearGuardadoCalendario, RUTA_CALENDARIO, RUTA_ANTIGUA, RUTA_SYNC } =
+const { cargarCalendario, crearGuardadoCalendario, RUTA_CALENDARIO, RUTA_SYNC } =
   await import("../../../../../ags/modulos/calendario/persistencia/repositorio.ts")
 
 const evento = { id: "e1", titulo: "Cita", todoElDia: true, inicio: { fecha: "2026-03-10" }, fin: { fecha: "2026-03-10" } }
@@ -37,7 +35,6 @@ const copias = () => [...ficheros.keys()].filter((r) => r.startsWith(`${RUTA_CAL
 
 beforeEach(() => {
   ficheros.clear()
-  falloAlEscribir = false
   escrituras.length = 0
   relojes.clear()
 })
@@ -73,25 +70,6 @@ test("sin calendario no queda un token de sincronización huérfano", () => {
   assert.deepEqual(cargarCalendario().eventos, [])
   assert.ok(!ficheros.has(RUTA_SYNC))
 })
-
-test("migración: escribe el destino y solo entonces borra el original", () => {
-  const antiguo = JSON.stringify([{ id: "v1", title: "Vieja", date: "2026-03-10", allDay: true }])
-  ficheros.set(RUTA_ANTIGUA, antiguo)
-  falloAlEscribir = true
-  assert.equal(cargarCalendario().eventos.length, 1)
-  assert.equal(ficheros.get(RUTA_ANTIGUA), antiguo)
-  falloAlEscribir = false
-  assert.equal(cargarCalendario().eventos.length, 1)
-  assert.ok(!ficheros.has(RUTA_ANTIGUA))
-  assert.ok(ficheros.get(RUTA_CALENDARIO)!.includes("Vieja"))
-})
-
-test("un original antiguo ilegible se deja intacto", () => {
-  ficheros.set(RUTA_ANTIGUA, "[{")
-  assert.deepEqual(cargarCalendario().eventos, [])
-  assert.equal(ficheros.get(RUTA_ANTIGUA), "[{")
-})
-
 
 test("la escritura de una sincronización espera al guardado anterior y cancela el pendiente", async () => {
   ficheros.set(RUTA_CALENDARIO, JSON.stringify({ version: 1, eventos: [evento] }))

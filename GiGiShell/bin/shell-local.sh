@@ -175,21 +175,6 @@ escribir() {  # $1 destino, $2 plantilla — atómico
   mv "$tmp" "$1"
 }
 
-crear_local() {
-  local dst="$1" patron="$2" plantilla="$3" anterior=""
-  case "$plantilla" in
-    plantilla_zshenv|plantilla_zshrc) anterior="$compartido/zsh/${dst##*/}" ;;
-    plantilla_fish) anterior="$compartido/fish/config.fish" ;;
-  esac
-
-  if [[ -f "$anterior" && ! -L "$anterior" ]] && carga_compartida "$anterior" "$patron"; then
-    mkdir -p -- "$(dirname -- "$dst")"
-    cp -pT --no-clobber -- "$anterior" "$dst"
-  else
-    escribir "$dst" "$plantilla"
-  fi
-}
-
 carga_compartida() {  # $1 fichero local, $2 ruta compartida esperada
   local dst="$1" patron="$2"
   if [[ "$dst" == "$HOME/.zshenv" ]]; then
@@ -197,7 +182,7 @@ carga_compartida() {  # $1 fichero local, $2 ruta compartida esperada
     grep -qE '^[[:space:]]*(export[[:space:]]+)?ZDOTDIR=' "$dst"
     return
   fi
-  if [[ "$dst" == "$fishdir/config.fish" || "$dst" == "$compartido/fish/config.fish" ]]; then
+  if [[ "$dst" == "$fishdir/config.fish" ]]; then
     # Fish carga conf.d automáticamente; config.fish no debe hacer source.
     [[ -r "${dst%/*}/conf.d/gigishell.fish" ]]
     return
@@ -231,7 +216,7 @@ for entrada in "${LOCALES[@]}"; do
     if [[ "$mode" == check ]]; then
       echo "FALTA $dst"; status=1
     else
-      crear_local "$dst" "$patron" "$plantilla"; echo "NEW   $dst"
+      escribir "$dst" "$plantilla"; echo "NEW   $dst"
     fi
   elif carga_compartida "$dst" "$patron"; then
     echo "OK    $dst"

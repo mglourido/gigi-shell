@@ -47,8 +47,6 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     disco). Con el apunte en disco el fin pendiente se cobra en el siguiente arranque, y **ese primer repaso
     compara con el brillo GUARDADO (`config.brightness`), no con la lectura del hardware** (`brilloActual`),
     que puede ser justo ese residuo. Reiniciar dentro de una franja conserva el "antes" original del apunte.
-    `leerFranjasPendientes` migra el `brightnessWindow` del formato anterior. Mismo patrón que el bug de
-    Bluetooth de `modulos/ajustes-rapidos/CLAUDE.md`: estado que debe sobrevivir al proceso viviendo en RAM.
   - **El brillo espera al backend**: en un sobremesa el sondeo DDC tarda ~1 s, así que `repasarBrillo()` no
     hace nada (ni marca `revisado.brightness`) mientras `brightnessSupported` sea falso, e
     `initDisplayService` reintenta al confirmarse. Saldar un apunte de brillo sin backend tampoco se hace:

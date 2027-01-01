@@ -64,20 +64,6 @@ export XDG_CONFIG_HOME="$CONFIG_USUARIO"
 CONFIG_USUARIO="${CONFIG_USUARIO%/}"
 GPU_PERFIL="$CONFIG_USUARIO/gigishell/gpu-perfil"
 
-# Los valores para las preguntas y los paquetes se leen antes de que link.sh
-# complete la migración XDG. Las escrituras siempre usan la ruta activa.
-ruta_ajuste_previo() {
-  local destino="$1" directorio="${1%/*}"
-  local anterior="$HOME/.config/gigishell/${1##*/}"
-  local marca="$directorio/.migracion-xdg-ajustes"
-  if [[ ! -e "$destino" && ! -L "$destino" && ! -e "$marca" && ! -L "$marca" \
-      && -f "$anterior" && ! -L "$anterior" ]]; then
-    printf '%s\n' "$anterior"
-  else
-    printf '%s\n' "$destino"
-  fi
-}
-
 BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_BASE"
 BACKUP_RESERVADO=0
@@ -249,18 +235,6 @@ elegir_ananicy_ags() {
   fi
 }
 
-# Compatibilidad con los selectores instalados antes de los subcomandos list/current.
-perfil_actual() {
-  local selector="$1" directorio="$2" extension="$3" destino nombre
-  [[ -L "$selector" ]] || return 1
-  destino="$(readlink -e -- "$selector")" && [[ -f "$destino" ]] || return 1
-  nombre=${destino##*/}
-  [[ "$nombre" == *."$extension" && ! "$nombre" =~ ^(auto|conservar|list|current|status)\."$extension"$ ]] || return 1
-  [[ "${nombre%.*}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || return 1
-  [[ "$destino" == "$(readlink -e -- "$directorio/$nombre")" ]] || return 1
-  printf '%s\n' "${nombre%.*}"
-}
-
 elegir_perfil() {
   local aplicacion="$1" actual="$2" respuesta i
   shift 2
@@ -289,7 +263,7 @@ elegir_perfil() {
 }
 
 preguntar_perfil() {
-  local aplicacion="$1" directorio="$2" extension="$3" selector="$4" actual listado
+  local aplicacion="$1" selector="$2" actual="" listado
   local -a opciones
   if [[ -x "$selector" ]] && listado="$("$selector" list 2>/dev/null)" && [[ -n "$listado" ]]; then
     mapfile -t opciones <<< "$listado"
@@ -297,7 +271,6 @@ preguntar_perfil() {
   else
     # El instalador también se ejecuta por pipe, antes de descargar los dotfiles.
     opciones=(laptop desktop)
-    actual="$(perfil_actual "$directorio/active-profile.$extension" "$directorio/profiles" "$extension")" || actual=
   fi
   elegir_perfil "$aplicacion" "$actual" "${opciones[@]}"
 }
@@ -336,7 +309,7 @@ ya_instalado() {
   config="$(ruta_config_usuario)"
   [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] || return 1
   ags="$(readlink -e "$GIGISHELL/ags")"
-  [[ "$(readlink -e "$config/ags")" == "$ags" || "$(readlink -e "$HOME/.config/ags")" == "$ags" ]]
+  [[ "$(readlink -e "$config/ags")" == "$ags" ]]
 }
 
 # Ejecutado desde el disco, este script es el de la versión INSTALADA y no conoce los pasos que
@@ -381,10 +354,10 @@ KITTY_SELECTOR="$GIGISHELL/bin/kitty-profile.sh"
 FIREFOX_SELECTOR="$GIGISHELL/bin/firefox-profile.sh"
 # Las preguntas se resuelven antes de modificar el equipo.
 if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! KITTY_PROFILE_EXPLICITO )); then
-  KITTY_PROFILE="$(preguntar_perfil Kitty "${KITTY_CONFIG_DIRECTORY:-$CONFIG_USUARIO/kitty}" conf "$KITTY_SELECTOR")"
+  KITTY_PROFILE="$(preguntar_perfil Kitty "$KITTY_SELECTOR")"
 fi
 if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! FIREFOX_PROFILE_EXPLICITO )); then
-  FIREFOX_PROFILE="$(preguntar_perfil Firefox "${FIREFOX_CONFIG_DIR:-$CONFIG_USUARIO/firefox}" js "$FIREFOX_SELECTOR")"
+  FIREFOX_PROFILE="$(preguntar_perfil Firefox "$FIREFOX_SELECTOR")"
 fi
 
 # La hibernación crea un swapfile de varios GiB y modifica el arranque; solo se prepara
@@ -463,9 +436,8 @@ fi
 # Sin respuesta (curl | bash sin terminal) se conserva la elección anterior, y si no hay,
 # se compila genérico como siempre.
 RUST_CONF="$CONFIG_USUARIO/gigishell/compilacion-rust.conf"
-rust_conf_previa="$(ruta_ajuste_previo "$RUST_CONF")"
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
-  rust_nativo_previo="$(sed -n 's/^nativo=//p' "$rust_conf_previa" 2>/dev/null | tail -n1 || true)"
+  rust_nativo_previo="$(sed -n 's/^nativo=//p' "$RUST_CONF" 2>/dev/null | tail -n1 || true)"
   if [[ -z "$RUST_NATIVO" ]]; then
     if preguntar_eleccion "¿Crear binarios optimizados para la CPU de este equipo? (no funcionarán en otro PC)" \
         "$([[ "$rust_nativo_previo" == 1 ]] && echo si || echo no)"; then
@@ -483,7 +455,7 @@ fi
 EJECUTAR_TESTS=1
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   tests_previo=si
-  grep -qsx 'tests=0' "$rust_conf_previa" && tests_previo=no
+  grep -qsx 'tests=0' "$RUST_CONF" && tests_previo=no
   preguntar_eleccion "¿Ejecutar los tests? (comprueban los binarios antes de instalarlos; sin ellos tarda menos)" \
     "$tests_previo" || EJECUTAR_TESTS=0
 fi
@@ -491,7 +463,7 @@ fi
 ANANICY_AGS_CONF="$CONFIG_USUARIO/gigishell/ananicy-ags"
 ANANICY_AGS=
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
-  ANANICY_AGS="$(elegir_ananicy_ags "$(ruta_ajuste_previo "$ANANICY_AGS_CONF")")"
+  ANANICY_AGS="$(elegir_ananicy_ags "$ANANICY_AGS_CONF")"
 fi
 
 case "$ASSUME_YES" in 0|1) ;; *) die "ASSUME_YES debe valer 0 o 1; recibido: '$ASSUME_YES'." ;; esac
@@ -1189,10 +1161,9 @@ install_packages() {
   # sobremesa-nvidia exporta LIBVA_DRIVER_NAME=nvidia: sin libva-nvidia-driver se pierde la aceleración
   # de vídeo sin ningún aviso. El módulo del kernel y nvidia-utils no se tocan: elegir mal el módulo
   # deja el equipo sin sesión gráfica. laptop-hibrida no entra porque deja el vídeo en la Intel.
-  local perfil_gpu_efectivo perfil_gpu_previo
-  perfil_gpu_previo="$(ruta_ajuste_previo "$GPU_PERFIL")"
-  if [[ -s "$perfil_gpu_previo" ]]; then
-    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$perfil_gpu_previo")"
+  local perfil_gpu_efectivo
+  if [[ -s "$GPU_PERFIL" ]]; then
+    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$GPU_PERFIL")"
   else
     perfil_gpu_efectivo="$(detectar_perfil_gpu 2>/dev/null || true)"
   fi
@@ -1584,17 +1555,6 @@ configure_default_shell() {
       || die "Git sigue sin poder actualizar los archivos; revisa $BACKUP."
     fi
     gigishell branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null 2>&1 || true
-    # La respuesta rápida se retiró. Una copia sin seguimiento puede quedar de una
-    # instalación anterior y sigue entrando en el árbol de fuentes de notificaciones.
-    respuesta_antigua="GiGiShell/ags/modulos/notificaciones/panel/item/Respuesta.tsx"
-    if [[ -f "$HOME/$respuesta_antigua" || -L "$HOME/$respuesta_antigua" ]] &&
-      ! gigishell ls-files --error-unmatch -- "$respuesta_antigua" >/dev/null 2>&1; then
-      reservar_backup
-      mkdir -p "$BACKUP/$(dirname "$respuesta_antigua")"
-      mv -- "$HOME/$respuesta_antigua" "$BACKUP/$respuesta_antigua" \
-        || die "No pude respaldar el fichero obsoleto: $HOME/$respuesta_antigua"
-      info "Copia de seguridad (archivo obsoleto): $BACKUP/$respuesta_antigua"
-    fi
     for carpeta in "${CARPETAS_IMAGENES[@]}"; do
       mkdir -p "$HOME/$carpeta"
       copia="$(copia_imagenes "$carpeta")"
@@ -1902,19 +1862,9 @@ configure_default_shell() {
     # materializa desde la plantilla system/sddm/zz-gigishell.conf.in sustituyendo los campos
     # que son de cada máquina (usuario, sesión, tema, método de entrada).
     #
-    # EL NOMBRE ES "zz-" A PROPÓSITO, no es un capricho: conf.d se lee en orden alfabético
-    # y gana el último, y los dígitos van ANTES que las letras. El nombre anterior
-    # (99-gigios.conf) quedaba por delante de los restos de HyDE (the_hyde_project.conf) y
-    # los dejaba a ELLOS mandando, en silencio. Ver la cabecera de la plantilla.
+    # El prefijo zz ordena este drop-in después de los nombres habituales.
     SDDM_DESTINO="$(destino_servicio sddm zz-gigishell.conf "${RUTAS_PEDIDAS[sddm]:-}")" || SDDM_DESTINO=
     SDDM_PLANTILLA="$GIGISHELL/system/sddm/zz-gigishell.conf.in"
-    # Restos de instalaciones anteriores de GiGiShell con el nombre malo. No se deja: dos
-    # ficheros nuestros con valores distintos es exactamente el enredo que cuesta una tarde.
-    SDDM_DESTINO_VIEJO=/etc/sddm.conf.d/99-gigios.conf
-    # El drop-in de antes del renombrado del proyecto (GiGiOS -> GiGiShell). Se lee para
-    # conservar el autologin que el usuario tuviera y se retira igual que el anterior.
-    SDDM_DESTINO_GIGIOS=/etc/sddm.conf.d/zz-gigios.conf
-
     # Último valor no comentado de una clave en un .conf de SDDM. Vale para comprobar si
     # /etc/sddm.conf —que tiene MÁS precedencia que todo /etc/sddm.conf.d/, ver
     # `man 5 sddm.conf`— nos está pisando lo que acabamos de escribir.
@@ -2076,8 +2026,7 @@ configure_default_shell() {
     _sddm_quiere_autologin=$SDDM_AUTOLOGIN
     _sddm_previo="$SDDM_DESTINO"
     # Con una ruta recién elegida, lo que había está todavía donde lo lee SDDM.
-    [ -r "$_sddm_previo" ] || _sddm_previo="$(archivo_visto_por_servicio sddm zz-gigishell.conf)" \
-      || _sddm_previo="$SDDM_DESTINO_GIGIOS"
+    [ -r "$_sddm_previo" ] || _sddm_previo="$(archivo_visto_por_servicio sddm zz-gigishell.conf)" || _sddm_previo=
     if ((!SDDM_AUTOLOGIN_EXPLICITO)) && [ -r "$_sddm_previo" ]; then
       if [ -n "$(sddm_valor "$_sddm_previo" User)" ]; then _sddm_quiere_autologin=1; else _sddm_quiere_autologin=0; fi
       ((_sddm_quiere_autologin == SDDM_AUTOLOGIN)) \
@@ -2100,12 +2049,6 @@ configure_default_shell() {
          && sudo install -Dm644 "$_sddm_tmp" "$SDDM_DESTINO"; then
         servicio_ve_archivo sddm "$SDDM_DESTINO" || avisar_ruta_no_leida sddm "$SDDM_DESTINO"
         info "Escrito $SDDM_DESTINO (autologin: ${SDDM_USUARIO:-no}, tema: ${SDDM_TEMA:-por defecto})."
-        # Solo se borra el viejo DESPUÉS de que el nuevo esté en su sitio.
-        for _sddm_viejo in "$SDDM_DESTINO_VIEJO" "$SDDM_DESTINO_GIGIOS"; do
-          if [ -e "$_sddm_viejo" ]; then
-            sudo rm -f "$_sddm_viejo" && info "Retirado $_sddm_viejo (nombre antiguo)."
-          fi
-        done
         # /etc/sddm.conf gana sobre TODO el directorio conf.d pese a lo que sugiere el
         # nombre. Si trae una de nuestras claves con otro valor, lo que acabamos de
         # escribir no se aplica y no hay forma de notarlo mirando el fichero correcto.

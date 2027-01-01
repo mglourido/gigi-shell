@@ -51,7 +51,7 @@ el venv (sus tests, en `tests/hypr/scripts/gestos/`).
   activo). Recargar en vivo obligaría a vigilar el fichero desde el bucle de inferencia y rehacer la máquina de
   estados a mitad de un gesto; arrancar cuesta ~1 s. Por eso los deslizadores de Ajustes **se posan 700 ms**
   antes de guardar (si no, arrastrar uno apagaría y encendería la cámara sesenta veces por segundo).
-  `gestos.json` lleva `version` (migración de `fps` 15 → 30 solo si era el 15 de fábrica, en `control.ts`).
+  `gestos.json` guarda la versión del formato y los fps elegidos.
 - **El estado no se publica por frame**: al otro lado hay un `Gio.FileMonitor` que reparsea el JSON dentro del
   proceso que pinta la barra. Se publica solo cuando cambia algo visible y como mucho cada 200 ms. Conserva ese
   trato al tocar cualquiera de los dos lados.
