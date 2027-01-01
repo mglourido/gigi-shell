@@ -658,9 +658,7 @@ function load() {
     if (typeof saved.portadaSpotify === "boolean") _setPortadaSpotifyEnabled(saved.portadaSpotify)
     if (saved.colorBarrasSpotify === "rgb" || saved.colorBarrasSpotify === "blanco")
       _setColorBarrasSpotify(saved.colorBarrasSpotify)
-    // `bordeRgbCaratulaSpotify` es el nombre anterior de la clave: se lee para no perder lo ya elegido.
-    const auraGuardada = saved.auraCaratulaSpotify ?? saved.bordeRgbCaratulaSpotify
-    if (typeof auraGuardada === "boolean") _setAuraCaratulaSpotify(auraGuardada)
+    if (typeof saved.auraCaratulaSpotify === "boolean") _setAuraCaratulaSpotify(saved.auraCaratulaSpotify)
     if (typeof saved.batteryBar === "boolean") _setBatteryBarEnabled(saved.batteryBar)
     if (typeof saved.networkBar === "boolean") _setNetworkBarEnabled(saved.networkBar)
     if (typeof saved.micIndicator === "boolean") _setMicIndicatorEnabled(saved.micIndicator)
@@ -769,8 +767,6 @@ function load() {
     if (Array.isArray(saved.pausaLuzNocturnaApps)) {
       _setPausaLuzNocturnaApps(sanitizeApps(saved.pausaLuzNocturnaApps))
     }
-    // `autoDnd` es el interruptor único anterior: solo se lee si aún no hay políticas.
-    const modoAntiguo: ModoSilencio = saved.autoDnd === true ? "nada" : "todo"
     const politicaGuardada = (condicion: CondicionSilencio, modoInicial: ModoSilencio): PoliticaSilencio => {
       const guardada = saved.silencioAuto?.[condicion]
       return {
@@ -779,8 +775,8 @@ function load() {
       }
     }
     _setSilencioAuto({
-      juego: politicaGuardada("juego", modoAntiguo),
-      apps: politicaGuardada("apps", modoAntiguo),
+      juego: politicaGuardada("juego", "todo"),
+      apps: politicaGuardada("apps", "todo"),
       pantallaCompleta: politicaGuardada("pantallaCompleta", "sistema"),
     })
     if (Array.isArray(saved.popupsConversacion)) _setPopupsConversacion(sanitizeApps(saved.popupsConversacion))

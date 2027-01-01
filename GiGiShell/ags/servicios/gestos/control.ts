@@ -29,11 +29,7 @@ const GUION = rutaScriptHypr("gestos.sh")
 const VENV = `${GLib.get_user_data_dir()}/gigishell/gestos/venv/bin/python`
 const MODELO = `${GLib.get_user_data_dir()}/gigishell/gestos/hand_landmarker.task`
 
-/** 1 → 2: el ritmo por defecto pasó de 15 a 30 fps. La cámara entrega 29,6
- *  reales, así que a 15 se tiraba uno de cada dos frames — y el que se tiraba
- *  podía ser el único nítido de un gesto rápido. */
 const VERSION = 2
-const FPS_VIEJO_POR_DEFECTO = 15
 
 export interface ConfigGestos {
   version: number
@@ -88,16 +84,6 @@ const FABRICA: ConfigGestos = {
   nodo: null,
 }
 
-/** Sube el ritmo a los ficheros escritos antes de la versión 2, PERO solo si
- *  llevaban el valor de fábrica de entonces: quien hubiera bajado el ritmo a
- *  propósito (por batería) lo hizo por un motivo, y subírselo por la espalda
- *  sería exactamente el tipo de cambio silencioso que este repo evita. */
-function migrarFps(datos: any): unknown {
-  const version = Number(datos?.version) || 1
-  if (version < 2 && datos?.fps === FPS_VIEJO_POR_DEFECTO) return FABRICA.fps
-  return datos?.fps
-}
-
 function leer(): ConfigGestos {
   if (!GLib.file_test(RUTA, GLib.FileTest.EXISTS)) return { ...FABRICA }
   try {
@@ -119,7 +105,7 @@ function leer(): ConfigGestos {
       cooldown: num(datos.cooldown, FABRICA.cooldown, 0.2, 1),
       paso: num(datos.paso, FABRICA.paso, 0.05, 0.3),
       ganancia: num(datos.ganancia, FABRICA.ganancia, 0.5, 4),
-      fps: Math.round(num(migrarFps(datos), FABRICA.fps, 15, 30)),
+      fps: Math.round(num(datos.fps, FABRICA.fps, 15, 30)),
       nodo: typeof datos.nodo === "string" && datos.nodo ? datos.nodo : null,
     }
   } catch (e) {

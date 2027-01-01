@@ -132,7 +132,7 @@ va a 1×, a sus propios fps y en silencio.
   `colortemperature`, `gblur`) que usan ffmpeg para la copia ajustada de una imagen y para los fotogramas de un vídeo, y mpv
   (`vf=lavfi=[…]`) para el vídeo en marcha. Con dos traducciones (la idea inicial era `magick` para imágenes) el primer
   fotograma de mpv no casaría con la imagen de llegada de la transición. Rangos, pasos y neutros en
-  `ags/config/ajustes-fondo.json`, que es también lo que pinta los deslizadores (`KEEP_IN_REPO` de `bin/link.sh`). La
+  `ags/config/ajustes-fondo.json`, que es también lo que pinta los deslizadores. La
   temperatura va de 4000 a 9000 K: más allá todo sale naranja o azul.
 - **`preparar-fondo.py` lee los ajustes él mismo** (de `wallpapers.json`): nadie tiene que pasarlos, y `wallpaper.sh`, el
   acento, las miniaturas y el bloqueo reciben ya la versión ajustada (`mostrar`/`muestra`). Cada corrección es otra entrada de

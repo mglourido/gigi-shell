@@ -9,7 +9,7 @@
 -- Hyprland NO trae esta opción — no hay ningún `max_tiled_windows` en el
 -- compositor (ni en 0.56 ni en el stub de la API Lua). Lo que sí trae ahora es
 -- lo que hace falta para implementarla desde el config: el evento tipado
--- `window.open` y `hl.dsp.window.move` con selector por objeto. En hyprlang
+-- `window.open` y `hl.dsp.window.move` con selector por objeto. Sin ellos
 -- esto habría sido un daemon leyendo el socket de eventos y cruzando
 -- direcciones con `hyprctl clients` (el mismo montaje que tenía
 -- escaner-apps.sh, con su trampa de las address sin `0x`); aquí son 40 líneas

@@ -93,11 +93,7 @@ def lanzar_con_regla(cmd, ws):
 
     Forma Lua de Hyprland 0.56 — verificada en anidada:
     `hl.dsp.exec_cmd('<cmd>', {workspace='N silent'})` hace nacer la ventana en
-    el workspace pedido sin robar el foco. Aquí hubo un repliegue a la sintaxis
-    legacy (`exec [workspace N silent] cmd`) para una sesión aún en hyprlang;
-    los `.conf` del compositor ya no existen y esa sintaxis no funciona en la
-    sesión Lua, así que solo costaba un fork más antes del `sh -c` (mismo
-    criterio con el que se quitó el de `anclaje.dispatch`).
+    el workspace pedido sin robar el foco.
     """
     if not isinstance(ws, int) or ws < 1:
         return False

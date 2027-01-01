@@ -36,8 +36,7 @@ local kb = require("gigishell.keybinds")
 local usados, normalizar = kb.usados, kb.normalizar
 
 -- Teclas que producen un carácter (o que no hacen nada útil sueltas con
--- SUPER). No se tocan las de multimedia/XF86 ni las del ratón. Lista heredada
--- tal cual del generador.
+-- SUPER). No se tocan las de multimedia/XF86 ni las del ratón.
 local TECLAS = {
   "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
   "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",

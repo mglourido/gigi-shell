@@ -24,13 +24,10 @@ ningún error). Cuatro trampas que ya costaron su tiempo:
 - **`/etc/sddm.conf` gana sobre TODO `/etc/sddm.conf.d/`**, pese al nombre (`man 5 sddm.conf`). Si
   define una clave que también fijamos, manda la suya y editar el drop-in no se nota. El instalador
   compara las claves y avisa; no toca ese fichero, que es de la distribución.
-- El prefijo **`zz-`** no es decorativo, y el que había antes (`99-`) **estaba mal**: `conf.d` se
-  lee en orden alfabético y gana **el último**, pero los dígitos van *antes* que las letras. Con los
-  restos de HyDE de esta máquina (`the_hyde_project.conf`, que fija `[Theme] Current=Candy`), un
-  `99-gigios.conf` se leía **primero** y quedaba pisado entero — tema y autologin incluidos — sin un
-  solo error: el saludador salía con el aspecto de HyDE y parecía que el paso `sddm` no se hubiera
-  ejecutado. El instalador retira el fichero con el nombre viejo, y `preflight.sh` avisa de
-  cualquier drop-in que ordene después del nuestro y fije una de nuestras claves.
+- El prefijo **`zz-`** no es decorativo: `conf.d` se lee en orden alfabético y gana **el último**, y los
+  dígitos van *antes* que las letras. Con un prefijo numérico, un drop-in ajeno que empiece por letra
+  (p. ej. `the_hyde_project.conf`) pisaría el tema y el autologin sin un solo error. `preflight.sh`
+  avisa de cualquier drop-in que ordene después del nuestro y fije una de nuestras claves.
 - **El autologin lo conmuta también Ajustes > Cuenta > Inicio de sesión**, sobre esa misma clave
   (`[Autologin] User=`) de ese mismo fichero — no hay copia del dato en `~/.config/gigishell/`:
   `ags/servicios/sistema/autologin.ts` lee y escribe el drop-in (por `pkexec`) y surte efecto

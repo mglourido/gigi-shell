@@ -53,9 +53,6 @@ function leerModoActivo(raw: any, modos: ModoPantalla[]): ModoActivo | null {
   return { id: raw.id, antes }
 }
 
-// Apuntes de franjas en curso. Migra el formato anterior (`brightnessWindow`: un único
-// apunte de brillo con clave `inicio-fin|valor`), que sin migrar perdería el brillo previo
-// si la actualización llega con una franja nocturna a medias.
 function leerFranjasPendientes(c: any): Record<string, FranjaPendiente> {
   const out: Record<string, FranjaPendiente> = {}
   const raw = c?.franjasPendientes
@@ -65,14 +62,6 @@ function leerFranjasPendientes(c: any): Record<string, FranjaPendiente> {
       if (f?.temp && esLuz(f.temp.antes) && esLuz(f.temp.aplicado)) p.temp = f.temp
       if (f?.brightness && esNum(f.brightness.antes) && esNum(f.brightness.aplicado)) p.brightness = f.brightness
       if (p.temp || p.brightness) out[clave] = p
-    }
-  }
-  const w = c?.brightnessWindow
-  if (w && typeof w.key === "string" && esNum(w.before)) {
-    const [clave, valor] = w.key.split("|")
-    const aplicado = Number(valor) / 100
-    if (clave && Number.isFinite(aplicado)) {
-      out[clave] = { ...out[clave], brightness: { antes: w.before, aplicado } }
     }
   }
   return out
@@ -129,9 +118,8 @@ export function escribirDisplayConfig(config: DisplayConfig) {
       [nombre, { ...objeto(monitores[nombre]), ...pref }],
     ))
     // Si una versión nueva añade campos o hay monitores desconectados, se conservan al editar otro ajuste.
-    const { brightnessWindow: _migrada, ...resto } = disco
     const salida = {
-      ...resto, ...config,
+      ...disco, ...config,
       monitors: { ...monitores, ...actualizados },
       global: { ...objeto(disco.global), ...config.global },
     }

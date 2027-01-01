@@ -46,13 +46,8 @@
 # de exec; probado, `[noinitialfocus]` NO es una regla de exec y la ventana roba
 # el foco igual.
 #
-# Detrás quedan DOS reservas, y las dos hacen falta:
-#   1. la sintaxis legacy `dispatch exec "[reglas] cmd"`, por si la sesión viva
-#      todavía viniera de un config hyprlang;
-#   2. `setsid sh -c`, sin regla ninguna, porque degradar a "la app se abre
-#      donde sea" es infinitamente mejor que "la app no se abre".
-# `hyprctl` NO señala un dispatch rechazado en su código de salida —responde en
-# stdout y sale 0 igualmente—, así que las cadenas de reserva miran la SALIDA.
+# Si Hyprland rechaza el dispatch, se abre con `setsid sh -c` en la sesión
+# actual. `hyprctl` puede indicar el rechazo en stdout y salir con código 0.
 
 set -u
 
@@ -107,10 +102,8 @@ lanzar() {
 
     if [ -n "$reglas" ]; then
         dispatch_ok "hl.dsp.exec_cmd($literal, {workspace='$reglas'})" && return 0
-        dispatch_ok exec "[workspace $reglas] $cmd" && return 0
     else
         dispatch_ok "hl.dsp.exec_cmd($literal)" && return 0
-        dispatch_ok exec "$cmd" && return 0
     fi
 
     setsid sh -c "$cmd" >/dev/null 2>&1 &

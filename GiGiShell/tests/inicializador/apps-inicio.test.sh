@@ -55,9 +55,8 @@ igual "arreglada la lista, se lanza (la rota no marcó la sesión)" 1 "$(lanzada
 olvidar; responde 'error: invalid dispatcher'; correr
 # `setsid` va en segundo plano: puede anotarse después de que el script haya salido.
 for _ in $(seq 100); do [[ $(registro) == *setsid* ]] && break; sleep 0.02; done
-igual "dispatch rechazado: Lua, sintaxis antigua y al final sh" \
+igual "dispatch rechazado: Lua y después sh" \
 "hyprctl dispatch hl.dsp.exec_cmd('uno')
-hyprctl dispatch exec uno
 setsid sh -c uno" "$(registro)"
 
 # El comando viaja dentro de un literal de Lua: comillas y barras no pueden romperlo.

@@ -1,7 +1,4 @@
 {
-  "migracion": {
-    "nombreSilenciar": "Silenciar {{app}}"
-  },
   "seccion": {
     "titulo": "Notificaciones"
   },

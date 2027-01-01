@@ -105,12 +105,7 @@ export function sanearBrillo(v: unknown): number | null {
   return numeroAcotado(v, 1, 100)
 }
 
-// Saneado de lo que venga del JSON: un valor basura (string, NaN, fuera de rango) llegaría
-// hasta el hardware. Migra además el formato viejo de puntos de cambio (`{time, temp}`,
-// encadenados hasta la siguiente regla) a franjas: cada regla se extiende hasta la hora de
-// la siguiente (envolviendo al día siguiente), y las que solo servían de terminador
-// ("apagar desde esa hora", temp 0 y sin brillo) desaparecen: en el modelo de franjas, no
-// programar nada YA significa que manda el manual.
+// Valida las franjas antes de aplicarlas al hardware.
 export function normalizeRules(raw: unknown): NightRule[] {
   if (!Array.isArray(raw)) return []
   const hm = (v: unknown): string | null => {
@@ -119,31 +114,7 @@ export function normalizeRules(raw: unknown): NightRule[] {
     // Pasada «24:00», el `hace` de `ultimoDisparo` salía negativo y la regla se reaplicaba cada minuto.
     return parseHM(s) <= 1440 && Number(s.slice(-2)) < 60 ? s.padStart(5, "0") : null
   }
-  // En el formato VIEJO un 0 no era "apagar durante la franja" sino un terminador de la
-  // cadena de puntos de cambio, y ahí sigue significando "no programes nada aquí" (la
-  // migración de abajo los descarta). Mantener la equivalencia habría convertido cada
-  // terminador en una franja que apaga a la fuerza — justo lo que la migración evita.
-  const tempLegacy = (v: unknown): number | null => (sanearTemperatura(v) || null)
-
   const items = raw.filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
-
-  // ¿Formato viejo? (sin `end`, con `time`). Se migra la lista entera de golpe.
-  const legacy = items.filter(r => r.end == null && r.time != null)
-  if (legacy.length === items.length && items.length > 0) {
-    const sorted = legacy
-      .map(r => ({ at: hm(r.time), temp: tempLegacy(r.temp), brightness: sanearBrillo(r.brightness) }))
-      .filter((r): r is { at: string; temp: number | null; brightness: number | null } => r.at !== null)
-      .sort((a, b) => parseHM(a.at) - parseHM(b.at))
-    const out: NightRule[] = []
-    sorted.forEach((r, i) => {
-      if (r.temp == null && r.brightness == null) return   // era solo un terminador
-      const next = sorted[(i + 1) % sorted.length]
-      const end = sorted.length > 1 ? next.at : r.at       // regla única: no hay dónde acabar
-      if (end === r.at) return                             // franja vacía: se descarta
-      out.push({ start: r.at, end, temp: r.temp, brightness: r.brightness })
-    })
-    return out
-  }
 
   const out: NightRule[] = []
   for (const r of items) {

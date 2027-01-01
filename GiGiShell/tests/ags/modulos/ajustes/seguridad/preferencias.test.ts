@@ -24,7 +24,7 @@ const EVENTOS = ["oomKiller", "kernelPanic", "hungTask", "hwErrors", "kernelModu
 const FABRICA = {
   ...Object.fromEntries(EVENTOS.map((k) => [k, true])),
   dlPauseInPowerSave: true, dlPauseOnBattery: false, dlPauseWhileGaming: true,
-  dlMaxScanGB: 8, dlMaxScanElegido: false, avTandasZip: true, avAhorroForzados: true,
+  dlMaxScanGB: 8, avTandasZip: true, avAhorroForzados: true,
   clamavAutoUpdate: true, dlRetryEnabled: true, dlMaxRetries: 1, dlNotifyUnscanned: true, dlLinkDownloads: true,
 }
 
@@ -44,17 +44,12 @@ test("lo guardado se respeta clave a clave", async () => {
   assert.deepEqual(guardar(await cargar(personal)), personal)
 })
 
-test("un 1 GB que el usuario no eligió se sustituye; elegido, se respeta", async () => {
-  assert.equal((await cargar({ dlMaxScanGB: 1 })).dlMaxScanGB.get(), 8)
-  assert.equal((await cargar({ dlMaxScanGB: 1, dlMaxScanElegido: true })).dlMaxScanGB.get(), 1)
-})
-
 test("los setters rechazan números imposibles", async () => {
   const m = await cargar()
   m.setDlMaxRetries(-1); m.setDlMaxRetries(1.5)
   assert.equal(ficheros.has(RUTA), false)
   m.setDlMaxScanGB(Number.NaN)
-  assert.deepEqual([disco().dlMaxScanGB, disco().dlMaxScanElegido], [8, true])
+  assert.equal(disco().dlMaxScanGB, 8)
   m.setSecurityEnabled("ssh", false); m.setDlPauseEnabled("dlPauseOnBattery", true)
   m.setDlMaxRetries(3)
   assert.deepEqual([disco().ssh, disco().dlPauseOnBattery, disco().dlMaxRetries, disco().oomKiller], [false, true, 3, true])
@@ -74,7 +69,7 @@ const FILAS: [string, unknown[], Record<string, unknown>][] = [
   ["setDlPauseEnabled", ["dlPauseOnBattery", true], { dlPauseOnBattery: true }],
   ["setDlPauseEnabled", ["dlPauseWhileGaming", false], { dlPauseWhileGaming: false }],
   ["setClamavAutoUpdatePref", [false], { clamavAutoUpdate: false }],
-  ["setDlMaxScanGB", [1], { dlMaxScanGB: 1, dlMaxScanElegido: true }],
+  ["setDlMaxScanGB", [1], { dlMaxScanGB: 1 }],
   ["setDlRetryEnabled", [false], { dlRetryEnabled: false }],
   ["setDlMaxRetries", [0], { dlMaxRetries: 0 }],
   ["setDlNotifyUnscanned", [false], { dlNotifyUnscanned: false }],

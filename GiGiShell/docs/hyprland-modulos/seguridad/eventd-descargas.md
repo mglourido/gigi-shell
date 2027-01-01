@@ -41,8 +41,6 @@ pausa no recorre nada y sin la raíz nadie despertaría el bucle.
   repetida con otro nombre. Si un análisis forzado halla amenaza en algo ya sellado (firmas nuevas, VirusTotal),
   `retirar_sello` lo quita del fichero y de la copia que el escáner tiene en memoria.
 - **`download-reintentos.json`**: contadores de reintentos (abajo), escrito solo al cambiar y borrado al vaciarse.
-- **Un índice `GGDIDX1` tira también los hashes** (`descartar_sellado_viejo`): es de cuando se sellaba como limpio
-  lo que ClamAV se saltaba. Pasa una vez y Descargas se analiza de nuevo.
 - **Una caché que no se entiende se borra entera** (`cargar_cache`): otra cabecera, registros cortados, una línea
   de hashes que no sea hex o una entrada ilegible de reintentos. Se regenera, sin migrar formatos viejos. Sin
   índice válido el primer barrido **no siembra avisos** y vuelve a hashear lo que haya, con prioridad idle; lo ya
@@ -60,7 +58,7 @@ Releídos de `security.json` en cada barrido. El hash y ClamAV corren con `nice 
 barrido **entero** si una pausa está activa ahora: `dlPauseOnBattery`, `dlPauseInPowerSave` (umbral en
 `~/.config/power-save/config.json`) o `dlPauseWhileGaming` (`runtime-state.json` `{gaming}`, [juegos](../juegos/README.md)).
 Lo aplazado no marca nada y se recupera al levantarse la pausa. El tope de tamaño es `dlMaxScanGB` (8 GB por
-defecto; un 1 guardado sin `dlMaxScanElegido` es el valor de fábrica antiguo, no una elección); lo que lo pasa avisa con el botón «Escanear» (`scan-file.sh`).
+defecto); lo que lo pasa avisa con el botón «Escanear» (`scan-file.sh`).
 
 **`/sys/class/power_supply/` no lista solo la batería del equipo.** Un ratón inalámbrico aparece ahí (`hidpp_battery_0`)
 y reporta `Discharging` siempre: un sobremesa se creería «a batería» y `dlPauseOnBattery` pausaría el escáner

@@ -1,7 +1,7 @@
 -- Nombres de app y rutas compartidos por varios módulos: una tabla que los
 -- módulos requieren (sobre todo keybinds). Las rutas conservan el `~` porque
 -- solo se usan dentro de comandos de shell (hl.dsp.exec_cmd), donde lo expande
--- la shell igual que hacía con el `exec` de hyprlang.
+-- la shell.
 return {
   mainMod = "SUPER",
   terminal = "kitty",

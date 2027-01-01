@@ -20,17 +20,10 @@
 # Un valor VACÍO es "no lo fijes", no "ponlo en blanco": así lo trata SDDM y así
 # lo trata el instalador cuando no encuentra sesión o tema.
 #
-# POR QUÉ zz-: /etc/sddm.conf.d/ se lee en orden alfabético y gana EL ÚLTIMO. En
-# esta máquina conviven los restos del instalador de HyDE
-# (the_hyde_project.conf), que fija [Theme] Current=Candy.
-#
-# Este fichero se llamó "99-gigios.conf" y ESO ESTABA MAL: en el orden de bytes
-# los dígitos van ANTES que las letras ('9' es 0x39, 't' es 0x74), así que
-# 99-gigios.conf se leía PRIMERO y HyDE lo pisaba entero — el tema, el autologin
-# y todo lo demás. Sin un solo error: el saludador salía con el aspecto de HyDE
-# y parecía que el paso `sddm` no se hubiera ejecutado. El prefijo numérico
-# funciona entre ficheros numerados (10- < 20- < 99-), no contra un nombre que
-# empieza por letra. "zz-" sí queda el último frente a los dos.
+# POR QUÉ zz-: /etc/sddm.conf.d/ se lee en orden alfabético y gana EL ÚLTIMO, y en el
+# orden de bytes los dígitos van ANTES que las letras. Con un prefijo numérico, cualquier
+# drop-in ajeno que empiece por letra (p. ej. the_hyde_project.conf) se leería después
+# y pisaría el tema y el autologin sin ningún error. "zz-" queda el último.
 #
 # Y OJO CON /etc/sddm.conf: pese al nombre, el fichero suelto tiene MÁS
 # precedencia que todo el directorio (ver `man 5 sddm.conf`). Si define una clave

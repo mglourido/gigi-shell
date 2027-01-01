@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import datos from "../../../../../ags/config/avisos-sistema.json" with { type: "json" }
 import {
-  anulaA, CATALOGO_SISTEMA, eventoSistema, idCanonico, validarCatalogo,
+  anulaA, CATALOGO_SISTEMA, eventoSistema, validarCatalogo,
 } from "../../../../../ags/modulos/notificaciones/rules/catalogoSistema.ts"
 import { condicion } from "../../../../../ags/modulos/notificaciones/rules/condiciones/index.ts"
 import { validateRule } from "../../../../../ags/modulos/notificaciones/rules/validate.ts"
@@ -24,8 +24,8 @@ function ficheros(carpeta: string, extension: RegExp): string[] {
 const codigo = (ruta: string) => readFileSync(join(RAIZ, ruta), "utf8")
   .split("\n").filter((l) => !/^\s*(#|\/\/|--|\*|\/\*)/.test(l)).join("\n")
 
-const VIGENTES_Y_ANTIGUOS = new Set(CATALOGO_SISTEMA.flatMap((e) => [e.id, ...e.antes]))
-const PREFIJOS = [...new Set([...VIGENTES_Y_ANTIGUOS].map((id) => id.split(".")[0]))].join("|")
+const VIGENTES = new Set(CATALOGO_SISTEMA.map((e) => e.id))
+const PREFIJOS = [...new Set([...VIGENTES].map((id) => id.split(".")[0]))].join("|")
 const ID = "[a-z0-9]+(?:[.-][a-z0-9]+)+"
 
 /** id → primer fichero que lo emite. Los scripts de shell y eventd pueden pasar el id por
@@ -69,23 +69,21 @@ test("los efectos de fábrica de cada aviso se podrían guardar desde el editor"
 })
 
 test("todo id que emite un script, eventd o AGS está en el catálogo", () => {
-  const huerfanos = [...emitidos()].filter(([id]) => !VIGENTES_Y_ANTIGUOS.has(id))
+  const huerfanos = [...emitidos()].filter(([id]) => !VIGENTES.has(id))
   assert.deepEqual(huerfanos, [])
 })
 
 test("todo aviso del catálogo tiene quien lo emita", () => {
   const vistos = emitidos()
   assert.ok(vistos.size > 50, `solo se han encontrado ${vistos.size} emisores`)
-  const sinEmisor = CATALOGO_SISTEMA.filter((a) => ![a.id, ...a.antes].some((id) => vistos.has(id)))
+  const sinEmisor = CATALOGO_SISTEMA.filter((a) => !vistos.has(a.id))
   assert.deepEqual(sinEmisor.map((a) => `${a.id} (${a.origen})`), [])
 })
 
-test("consultas por id: anulaciones resueltas y los ids desconocidos pasan tal cual", () => {
+test("consultas por id: anulaciones resueltas por id vigente", () => {
   for (const aviso of CATALOGO_SISTEMA) {
     for (const otro of anulaA(aviso.id)) assert.ok(eventoSistema(otro), `${aviso.id} anula ${otro}`)
-    for (const viejo of aviso.antes) assert.equal(idCanonico(viejo), aviso.id)
   }
-  assert.equal(idCanonico("mi.script-propio"), "mi.script-propio")
   assert.equal(eventoSistema("mi.script-propio"), undefined)
   assert.deepEqual(anulaA("mi.script-propio"), [])
 })
@@ -94,7 +92,7 @@ test("la validación detecta cada forma de romper el JSON", () => {
   const aviso = (id: string, extra: object = {}) => ({ id, nombre: id, origen: "x.sh", ...extra })
   const catalogo = (...avisos: unknown[]) => ({ categorias: [{ id: "c", nombre: "C", avisos }] })
   assert.deepEqual(validarCatalogo(catalogo(
-    aviso("a.uno", { antes: ["a.viejo"] }), aviso("a.dos", { anula: ["a.viejo", "a.uno"] }),
+    aviso("a.uno"), aviso("a.dos", { anula: ["a.uno"] }),
   )), [])
   const rotos: unknown[] = [
     null,
@@ -103,7 +101,6 @@ test("la validación detecta cada forma de romper el JSON", () => {
     catalogo({ id: "a.uno" }),
     catalogo(aviso("Con Espacios")),
     catalogo(aviso("a.uno"), aviso("a.uno")),
-    catalogo(aviso("a.uno"), aviso("a.dos", { antes: ["a.uno"] })),
     catalogo(aviso("a.uno", { anula: ["a.no-existe"] })),
     catalogo(aviso("a.uno", { efectos: { suppres: true } })),
     catalogo(aviso("a.uno", { efectos: { popupMs: "3s" } })),

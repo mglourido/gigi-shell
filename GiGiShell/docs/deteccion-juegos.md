@@ -139,7 +139,6 @@ const cancelar = hayJuegosAbiertos.subscribe(() => actualizar())
 `clientesJuego` da la lista completa y `esClienteRegistradoComoJuego(cliente)`
 consulta una ventana. Libera las suscripciones al destruir el widget. Importar
 estos valores no inicia el escáner: el arranque sigue aplazado desde `app.ts`.
-`isGaming` (en `gamingState.ts`) es un alias de `hayJuegosAbiertos`.
 
 ### Scripts Bash
 

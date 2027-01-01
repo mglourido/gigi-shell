@@ -444,17 +444,14 @@ test("una respuesta incompatible conserva los monitores; los campos opcionales p
   assert.deepEqual(s.monitors.get(), [])
 })
 
-test("guardar display.json migra el apunte antiguo y conserva extensiones desconocidas", async () => {
+test("guardar display.json conserva extensiones desconocidas", async () => {
   const s = await arrancar({ disco: {
-    brightnessWindow: { key: "20:00-21:00|25", before: 0.6 },
     extension: true,
     global: { vrrMode: "antiguo", allowTearing: "no", opcionPosterior: 4 },
     monitors: { Panel: { mode: 10, scale: 1.5, futura: "xyz" } },
   } })
   const config = s.loadDisplayConfig()
-  assert.deepEqual(config.franjasPendientes, {
-    "20:00-21:00": { brightness: { antes: 0.6, aplicado: 0.25 } },
-  })
+  assert.deepEqual(config.franjasPendientes, {})
   assert.deepEqual(config.monitors.Panel, { scale: 1.5 })
   assert.equal(config.global.vrrMode, 0)
   assert.equal(config.global.allowTearing, false)
@@ -464,5 +461,4 @@ test("guardar display.json migra el apunte antiguo y conserva extensiones descon
   assert.equal(guardado.global.opcionPosterior, 4)
   assert.equal(guardado.monitors.Panel.futura, "xyz")
   assert.equal(guardado.monitors.Panel.scale, 1.25)
-  assert.equal("brightnessWindow" in guardado, false)
 })

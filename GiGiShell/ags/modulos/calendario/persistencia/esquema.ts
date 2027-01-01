@@ -143,19 +143,11 @@ function leerConfiguracion(valor: unknown): ConfiguracionCalendario {
   return base
 }
 
-/**
- * Lee el contenido completo del fichero.
- *
- * Acepta también un ARRAY en la raíz: así era el formato antiguo (`calendar-events.json`), y aunque
- * la migración lo convierte, un fichero traído a mano de otra máquina sigue abriéndose.
- */
+/** Lee el contenido completo del fichero. */
 export function leerArchivo(datos: unknown): ResultadoLectura {
   const problemas: string[] = []
 
-  if (Array.isArray(datos)) {
-    return { archivo: archivoVacio(), problemas: ["formato antiguo (array): usa migrarArchivoAntiguo"] }
-  }
-  if (typeof datos !== "object" || datos === null) {
+  if (typeof datos !== "object" || datos === null || Array.isArray(datos)) {
     return { archivo: archivoVacio(), problemas: ["el fichero no contiene un objeto JSON"] }
   }
 

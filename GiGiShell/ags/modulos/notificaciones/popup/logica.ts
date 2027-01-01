@@ -1,6 +1,6 @@
 import type { StoredNotification } from "../store"
 // Qué aviso cierra a cuál lo declara cada aviso en `config/avisos-sistema.json` (`anula`).
-import { anulaA, idCanonico } from "../rules/catalogoSistema.ts"
+import { anulaA } from "../rules/catalogoSistema.ts"
 
 const DURACION_POPUP_MS = 5500
 const DURACION_POPUP_SISTEMA_MS = 10000
@@ -140,7 +140,7 @@ export function sonIdenticas(a: StoredNotification, b: StoredNotification): bool
 
 export function anulaEvento(nueva: StoredNotification, vieja: StoredNotification): boolean {
   return !!nueva.event && !!vieja.event
-    && anulaA(nueva.event).includes(idCanonico(vieja.event))
+    && anulaA(nueva.event).includes(vieja.event)
 }
 
 /** Avisos con la misma clave comparten tarjeta. Un aviso del sistema se agrupa por su id; una app

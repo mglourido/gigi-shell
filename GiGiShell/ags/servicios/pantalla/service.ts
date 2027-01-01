@@ -614,20 +614,13 @@ export function initDisplayService() {
     if (Object.keys(monitorPrefs).length > 0) {
       leerMonitoresDelCompositor().then(list => {
         if (!list) return
-        let backfilled = false
         for (const mon of list) {
           const pref = monitorPrefs[mon.description]
           if (!pref) continue
-          // Las prefs guardadas antes de que se persistiera la posición no la traen,
-          // y sin ella la spec saldría con "auto" (un layout multi-monitor se
-          // recolocaría solo al recargar). La tomamos de la real.
-          if (!pref.position) { pref.position = `${mon.x}x${mon.y}`; backfilled = true }
           if (!monitorNeedsUpdate(mon, pref)) continue
-          aplicarMonitor(mon.name, pref.position, pref).catch(() => {})
+          // Sin posición guardada se queda donde está: con "auto" Hyprland lo recolocaría.
+          aplicarMonitor(mon.name, pref.position ?? `${mon.x}x${mon.y}`, pref).catch(() => {})
         }
-        // Síncrono: el backfill es justo lo que gigishell/pantalla.lua necesita leer
-        // en la próxima recarga, y esa recarga puede llegar antes que el debounce.
-        if (backfilled) saveDisplayConfigNow()
       }).catch(() => {})
     }
     return GLib.SOURCE_REMOVE
