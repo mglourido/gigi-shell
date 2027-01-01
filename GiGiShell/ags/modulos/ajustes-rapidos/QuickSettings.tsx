@@ -17,7 +17,7 @@ import {
 } from "../ajustes/preferences"
 import { msHastaSiguienteTickAscendente } from "../calendario/reloj/tiempos.ts"
 import { porcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
-import AstalWp from "gi://AstalWp"
+import { alternarSilencioPredeterminado, observarEstadoAudioPredeterminado, type EstadoAudioPredeterminado } from "../../servicios/multimedia/estadoAudioPredeterminado"
 import AstalNetwork from "gi://AstalNetwork"
 import AstalBluetooth from "gi://AstalBluetooth"
 import AstalNotifd from "gi://AstalNotifd"
@@ -312,37 +312,23 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
     "notify::is-powered", "notify::is-connected", "notify::devices", "notify::adapter",
     "adapter-added", "adapter-removed",
   ], syncBtInfo)
-  // Y un resembrado al ABRIR el panel, igual que el tile de red.
-  //
-  // No sustituye a las señales: cubre que se pierda alguna. `btInfoState` es una FOTO, y una foto
-  // que se pierda una emisión miente el resto de la sesión; el interruptor del submenú de
-  // Bluetooth es un `createBinding`, que relee la propiedad y por tanto se recompone solo. Esa
-  // asimetría es exactamente el síntoma reportado —el texto en "Desactivado" con el interruptor
-  // encendido—, así que la foto necesita un punto de reconciliación con lo real, y abrir el panel
-  // es el único momento en que alguien mira el tile. No se ha aislado qué emisión concreta se
-  // pierde (el ciclo quitar/poner adaptador de AstalBluetooth acaba siempre en un `sync()` que
-  // debería notificar), así que esto ataca la clase entera en vez de un caso.
+  // Además se relee al ABRIR el panel, como el tile de red: `btInfoState` es una foto y, si se
+  // pierde una emisión, el texto se queda en "Desactivado" con el interruptor del submenú encendido
+  // (ese usa `createBinding` y se recompone solo). No se ha aislado qué emisión se pierde.
   onCleanup(quickSettingsVisible.subscribe(() => { if (quickSettingsVisible.get()) syncBtInfo() }))
 
-  // Monitor enfocado: antes un sondeo `hyprctl activeworkspace -j | jq` cada 5s
-  // (con el panel abierto). `focused-monitor` es una propiedad real de
-  // AstalHyprland con `notify`, así que se sigue por evento — mismo patrón que
-  // los tiles de red y Bluetooth de arriba, incluido el resembrado al abrir
-  // por si se pierde una emisión con el panel cerrado.
+  // Monitor enfocado por evento (`focused-monitor` de AstalHyprland), sin sondear `hyprctl`, y
+  // releído al abrir por si se perdió una emisión con el panel cerrado.
   const leerMonitor = () => hypr.get_focused_monitor()?.name ?? "Monitor"
   const [monitor, setMonitor] = createState(leerMonitor())
   const syncMonitor = () => setMonitor(leerMonitor())
   ciclo.conectarSenales(hypr, ["notify::focused-monitor"], syncMonitor)
   onCleanup(quickSettingsVisible.subscribe(() => { if (quickSettingsVisible.get()) syncMonitor() }))
 
-  const wp = AstalWp.get_default()
-  const speaker = wp?.audio?.defaultSpeaker
-  const mic = wp?.audio?.defaultMicrophone
-
-  const speakerVol = speaker ? createBinding(speaker, "volume") : null
-  const speakerMute = speaker ? createBinding(speaker, "mute") : null
-  const micVol = mic ? createBinding(mic, "volume") : null
-  const micMute = mic ? createBinding(mic, "mute") : null
+  const [speaker, setSpeaker] = createState<EstadoAudioPredeterminado | null>(null)
+  const [mic, setMic] = createState<EstadoAudioPredeterminado | null>(null)
+  onCleanup(observarEstadoAudioPredeterminado("speaker", setSpeaker))
+  onCleanup(observarEstadoAudioPredeterminado("mic", setMic))
 
   // Icono, subtítulo y resaltado del tile de cámara, del MISMO objeto y el mismo
   // cómputo (la lección del tile de Bluetooth). Las cuatro dependencias van en la
@@ -388,12 +374,12 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
             .catch((error) => console.error("WiFi Radio Error:", error))}
         />
         <QsTile
-          icon={speakerVol && speakerMute ? speakerVol((v) => volIcon(v, speakerMute())) : "󰕾"}
+          icon={speaker((s) => s ? volIcon(s.volumen, s.silenciado) : "󰕾")}
           label="Volumen"
-          subtitle={speakerVol ? speakerVol((v) => `${Math.round(v * 100)}`) : "—"}
-          active={speakerMute ? speakerMute((m) => !m) : true}
+          subtitle={speaker((s) => s ? `${Math.round(s.volumen * 100)}` : "—")}
+          active={speaker((s) => !s?.silenciado)}
           onToggle={onAudioClick}
-          onRightClick={() => { if (speaker) speaker.mute = !speaker.mute }}
+          onRightClick={() => alternarSilencioPredeterminado("speaker")}
         />
         <QsTile
           icon="󰍹"
@@ -414,15 +400,15 @@ function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, 
           onRightClick={() => { void fijarEnergiaBluetooth(!bt.isPowered) }}
         />
         <QsTile
-          icon={micMute ? micMute((m) => m ? "󰍭" : "󰍬") : "󰍬"}
+          icon={mic((m) => m?.silenciado ? "󰍭" : "󰍬")}
           label="Micrófono"
           // `porcentajeMic`, NO `v * 100`: la entrada tiene su propia escala (ver
           // `servicios/multimedia/volumenMicrofono.ts`). Con el crudo, esta
           // pastilla decía 40 mientras su propio submenú decía 100.
-          subtitle={micVol ? micVol((v) => `${porcentajeMic(v)}`) : "—"}
-          active={micMute ? micMute((m) => !m) : true}
+          subtitle={mic((m) => m ? `${porcentajeMic(m.volumen)}` : "—")}
+          active={mic((m) => !m?.silenciado)}
           onToggle={onMicClick}
-          onRightClick={() => { if (mic) mic.mute = !mic.mute }}
+          onRightClick={() => alternarSilencioPredeterminado("mic")}
         />
         {/* Cámara. `visible` atado a `hayCamara`: en un sobremesa sin webcam el
             tile NO existe (GTK no asigna ni reserva espacio a un hijo invisible,

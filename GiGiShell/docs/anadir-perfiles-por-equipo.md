@@ -58,17 +58,34 @@ allí el archivo generado; ese nombre nunca se versiona.
 - `bin/link.sh` no gestiona estas apps: el checkout del repo bare coloca los
   archivos y el selector crea el resto.
 
-## 4. Contrato del selector
+## 4. Añadir, renombrar o retirar un perfil
 
-`GiGiShell/bin/<aplicacion>-profile.sh [auto|laptop|desktop|status]`, con
+El directorio `profiles/` es el catálogo. Añade un fragmento con un nombre como
+`laptop-silencioso` y la extensión de la aplicación. Usa minúsculas, cifras,
+guiones o guiones bajos, con una letra o cifra al principio. Los selectores
+reservan `auto`, `conservar`, `list`, `current` y `status`.
+
+`list` enumera las variantes disponibles y `current` devuelve el nombre exacto
+del destino activo si existe dentro del catálogo. Para retirar o renombrar la
+variante activa, selecciona otra primero o ejecuta `auto` tras actualizar. El
+instalador lo intenta automáticamente cuando desaparece una elección conservada
+por defecto. Si se indicó `conservar` expresamente, respeta el estado local.
+
+En Firefox, mantén las mismas claves en cada variante. Si se retira una clave
+del catálogo completo, documenta cómo restablecerla en Firefox: puede seguir en
+`prefs.js` después de que desaparezca de `user.js`.
+
+## 5. Contrato del selector
+
+`GiGiShell/bin/<aplicacion>-profile.sh [auto|<perfil>|list|current|status]`, con
 `set -euo pipefail`, que:
 
-1. Valida la base y ambos perfiles antes de modificar nada, y rechaza valores
-   desconocidos y archivos locales que no sean symlinks.
-2. Con `auto`, usa `laptop` solo si hay una batería del sistema. Sourcea
-   `hypr/scripts/lib/bateria.sh` y llama a `buscar_baterias`, como
-   `kitty-profile.sh`: descarta la pila de ratones y mandos y las bahías vacías;
-   mirar solo `/sys/class/power_supply/*` no basta.
+1. Usa las funciones de catálogo de `bin/lib/perfiles.sh` y rechaza nombres
+   desconocidos y selectores locales que sean archivos reales.
+2. Con `auto`, prefiere `laptop` si hay batería del sistema y `desktop` en caso
+   contrario. Usa la otra variante clásica si existe, o la única disponible.
+   Si hay varias variantes sin una elección automática, pide un nombre. La
+   detección reutiliza `buscar_baterias` de `hypr/scripts/lib/bateria.sh`.
 3. Crea el archivo o symlink temporal y lo activa con `mv -Tf`; si un paso
    falla, restaura el estado anterior.
 4. Valida la configuración efectiva con la propia aplicación si existe un
@@ -79,34 +96,21 @@ allí el archivo generado; ese nombre nunca se versiona.
 6. En `status`, comprueba el perfil elegido y el destino que la aplicación usa
    realmente, no solo el selector.
 
-## 5. Integrarlo en `install.sh`
+## 6. Integrarlo en `install.sh` y `bin/preflight.sh`
 
-Copia el bloque de Kitty/Firefox con una variable propia (`APP_PROFILE`; no
-reutilices `KITTY_PROFILE`):
-
-- Valores válidos: `auto`, `laptop`, `desktop` y `conservar`; cualquier otro
-  falla con `die`. `conservar` deja intacto el perfil local ya activo.
-- Si la variable no viene del entorno, `elegir_perfil` decide: en una
-  reinstalación (el selector ya existe, leído con `perfil_actual`) conserva el
-  perfil, o lo pregunta si hay terminal; en una instalación nueva usa `auto`.
-  Para ello guarda antes si la variable fue explícita (`APP_PROFILE_EXPLICITO`).
-- Después del checkout, y de `bin/link.sh` si la ruta depende de sus symlinks,
-  ejecuta el selector. Un fallo es un `warn` con el comando para reintentar, no
-  aborta la instalación por un ajuste de rendimiento.
-- Añade el paquete a las dependencias y menciona la variable en la cabecera
-  de ayuda, en el resumen final y en la tabla de variables de
-  [SETUP.md](SETUP.md).
-
-## 6. Ampliar `bin/preflight.sh`
-
-- Selector presente, ejecutable y con sintaxis válida (`bash -n`); añadirlo a
-  su lista `required`, pero nunca un test, que son opcionales al instalar.
-- Base y ambos perfiles presentes, con valores representativos de cada uno.
-  Valida siempre los dos: un error en `laptop` debe verse aunque la máquina use
-  `desktop`.
-- Sin opciones inseguras ni específicas de una GPU en la base portable.
-- Selector local válido, destino efectivo correcto y, en `--installed`, la
-  aplicación instalada.
+- En `install.sh`, pasa el selector a `preguntar_perfil` y `aplicar_perfil` con
+  una variable de entorno propia. Se acepta `auto`, `conservar` o un nombre
+  del catálogo. Las preguntas ocurren antes del checkout. Una instalación
+  nueva muestra las opciones iniciales `laptop` y `desktop`; cualquier nombre
+  disponible en la rama se puede solicitar con la variable de entorno.
+- En `preflight`, comprueba el selector y su sintaxis, enumera las variantes
+  con `list` para validarlas y comprueba también la configuración efectiva
+  con `status` o `current` y las comprobaciones propias de la aplicación.
+- Para sustituir toda una integración, cambia esas llamadas del instalador,
+  la comprobación específica y el selector. Revisa qué archivos locales
+  generaba antes de retirarla. En Firefox, conserva los respaldos del
+  `user.js` original. Las dependencias y aplicaciones predeterminadas se
+  configuran por separado.
 
 ## 7. Documentar
 

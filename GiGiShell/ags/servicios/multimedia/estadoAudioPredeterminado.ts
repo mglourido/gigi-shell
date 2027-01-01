@@ -22,6 +22,12 @@ export function leerEstadoAudioPredeterminado(tipo: TipoMezcla): EstadoAudioPred
   return audio ? datos(tipo, leerPredeterminadoAudio(audio, tipo)) : null
 }
 
+export function alternarSilencioPredeterminado(tipo: TipoMezcla): void {
+  const audio = AstalWp.get_default()?.audio
+  const endpoint = audio && leerPredeterminadoAudio(audio, tipo)
+  if (endpoint) endpoint.mute = !endpoint.mute
+}
+
 export function observarEstadoAudioPredeterminado(
   tipo: TipoMezcla,
   actualizar: (estado: EstadoAudioPredeterminado | null) => void,

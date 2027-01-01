@@ -11,36 +11,17 @@ CONFIG="$KITTY_DIR/kitty.conf"
 SUMINISTROS=/sys/class/power_supply
 # shellcheck source=../hypr/scripts/lib/bateria.sh
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../hypr/scripts/lib/bateria.sh"
+# shellcheck source=lib/perfiles.sh
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/lib/perfiles.sh"
 
 usage() {
-  cat <<'EOF'
-uso: kitty-profile.sh [auto|laptop|desktop|status]
-
-  auto     usa laptop si existe una batería real; desktop en caso contrario
-  laptop   conserva el perfil de bajo consumo
-  desktop  activa el perfil de baja latencia para sobremesa
-  status   muestra el perfil activo
-EOF
+  printf '%s\n' 'uso: kitty-profile.sh [auto|<perfil>|list|current|status]'
+  printf '%s\n' 'auto elige según la batería. list enumera los perfiles y current devuelve el nombre activo.'
 }
 
 die() {
   printf 'ERROR: %s\n' "$*" >&2
   exit 1
-}
-
-profile_from_selector() {
-  local target laptop_path desktop_path
-  [[ -L "$SELECTOR" ]] || return 1
-  target="$(readlink -f "$SELECTOR")" || return 1
-  laptop_path="$(readlink -f "$PROFILES_DIR/laptop.conf")" || return 1
-  desktop_path="$(readlink -f "$PROFILES_DIR/desktop.conf")" || return 1
-  if [[ "$target" == "$laptop_path" ]]; then
-    printf 'laptop\n'
-  elif [[ "$target" == "$desktop_path" ]]; then
-    printf 'desktop\n'
-  else
-    return 1
-  fi
 }
 
 validate_config() {
@@ -64,26 +45,29 @@ case "$action" in
     usage
     exit 0
     ;;
+  list)
+    listar_perfiles "$PROFILES_DIR" conf
+    exit
+    ;;
+  current)
+    perfil_del_selector "$SELECTOR" "$PROFILES_DIR" conf
+    exit
+    ;;
   status)
-    if profile="$(profile_from_selector)"; then
+    if profile="$(perfil_del_selector "$SELECTOR" "$PROFILES_DIR" conf)"; then
       printf 'Perfil de Kitty activo: %s (%s)\n' "$profile" "$SELECTOR"
       exit 0
     fi
     die "no hay un perfil de Kitty válido activo en $SELECTOR"
     ;;
   auto)
-    if buscar_baterias; then
-      profile=laptop
-    else
-      profile=desktop
-    fi
-    ;;
-  laptop|desktop)
-    profile="$action"
+    profile="$(perfil_automatico "$PROFILES_DIR" conf)" \
+      || die "no hay un perfil automático para $PROFILES_DIR; consulta list y elige uno"
     ;;
   *)
-    usage >&2
-    die "perfil desconocido: $action"
+    nombre_perfil_valido "$action" && [[ -f "$PROFILES_DIR/$action.conf" ]] \
+      || die "perfil desconocido: $action (consulta list)"
+    profile="$action"
     ;;
 esac
 

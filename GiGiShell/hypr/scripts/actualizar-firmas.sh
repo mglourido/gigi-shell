@@ -85,7 +85,7 @@ if [[ ! -x "$HELPER" ]]; then
         "Ejecuta ~/GiGiShell/install.sh (o 'sudo freshclam' a mano) para poder actualizar desde aquí." -t 0
     # Se apunta el intento fallido igual que abajo: es lo que impide que cada `hyprctl reload
     # full-reset` —que vuelve a ejecutar el autostart— reintente esto en una instalación a la que
-    # le falta el paso 9 de install.sh.
+    # le falta el paso `sistema` de install.sh.
     printf '%s %s\n' "$(date +%s)" 3 > "$FIRMAS_MARCA" 2>/dev/null
     exit 3
 fi
