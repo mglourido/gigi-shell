@@ -91,8 +91,8 @@ fn leer_json(ruta: &Path) -> Option<serde_json::Value> {
 
 fn directorio_usuario(variable: &str, defecto: &str) -> PathBuf {
     std::env::var_os(variable)
-        .filter(|ruta| !ruta.is_empty())
         .map(PathBuf::from)
+        .filter(|ruta| ruta.is_absolute())
         .unwrap_or_else(|| home().join(defecto))
 }
 

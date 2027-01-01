@@ -24,4 +24,19 @@ T.caso("sin fichero, vacío o desconocido: avisa y no carga nada", function()
   end
 end)
 
+T.caso("lee la configuración XDG y conserva el perfil anterior si falta", function()
+  local m = T.nuevo()
+  m.entorno.XDG_CONFIG_HOME = m.hogar .. "/config personal"
+  m.gigi("gpu-perfil", "integrada\n")
+  m.cargar("gpu")
+  T.igual(package.loaded["gigishell.gpu.integrada"] ~= nil, true)
+
+  m = T.nuevo()
+  m.entorno.XDG_CONFIG_HOME = m.hogar .. "/config personal"
+  m.gigi("gpu-perfil", "laptop-hibrida\n")
+  m.escribir("config personal/gigishell/gpu-perfil", "sobremesa-amd\n")
+  m.cargar("gpu")
+  T.igual(package.loaded["gigishell.gpu.sobremesa-amd"] ~= nil, true)
+end)
+
 T.fin()

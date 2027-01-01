@@ -793,7 +793,11 @@ EOF
   # como el escritorio arranca igual el aviso se vuelve ruido de fondo que nadie atiende.
   # El instalador lo escribe solo (paso `gpu`); aquí sólo se comprueba que quedó puesto y
   # que el nombre existe como módulo — un nombre inválido no aplica NADA y avisa igual.
-  gpu_perfil_ruta="$HOME/.config/gigishell/gpu-perfil"
+  gpu_perfil_ruta="$(xdg_config_usuario)/gigishell/gpu-perfil"
+  gpu_perfil_legado="$HOME/.config/gigishell/gpu-perfil"
+  if [[ ! -s "$gpu_perfil_ruta" && -s "$gpu_perfil_legado" ]]; then
+    gpu_perfil_ruta="$gpu_perfil_legado"
+  fi
   if [[ -s "$gpu_perfil_ruta" ]]; then
     gpu_perfil="$(tr -d '[:space:]' < "$gpu_perfil_ruta")"
     if [[ -f "$GIGISHELL/hypr/gigishell/gpu/$gpu_perfil.lua" ]]; then
