@@ -9,7 +9,6 @@ simular({
   "../aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: () => entrada },
   "../aplicaciones/iconos": {
     esIconoUtilizable: (i: string) => i !== "roto",
-    nombreBaseAplicacion: (c: string) => c.replace(/\.exe$/, ""),
     obtenerNombreIconoAplicacion: () => "icono-de-clase",
   },
 })

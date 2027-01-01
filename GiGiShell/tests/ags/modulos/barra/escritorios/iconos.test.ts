@@ -8,14 +8,14 @@ let lecturasDescripcion = 0
 const original = { to_string: () => "ruta-original" }
 simular({
   "../aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: () => { lecturasDescripcion++; return null } },
-  "../aplicaciones/glifos": { obtenerGlifoAplicacion: (c: string) => (c === "con-glifo" ? "G" : null) },
+  "../aplicaciones/glifos": { glifoDesdeCandidatos: (cs: string[]) => (cs.includes("con-glifo") ? "G" : null) },
   "../aplicaciones/iconos": {
     obtenerIconoOriginalAplicacion: (c: any) => (c.class === "con-original" ? original : null),
     obtenerNombreIconoAplicacion: (c: any) => (c.class === "en-tema" ? "en-tema" : null),
     obtenerIconoGenericoAplicacion: () => "generico",
   },
   "../juegos/evidencia": { esClienteJuego: (c: any) => c.class === "juego" },
-  "../juegos/iconos": { describirJuego: () => ({ nombre: "Mi juego" }), GLIFO_JUEGO: "J" },
+  "../juegos/iconos": { nombreJuego: () => "Mi juego", GLIFO_JUEGO: "J" },
 })
 const { obtenerIconosClientesEscritorio: iconos } = await import("../../../../../ags/servicios/escritorios/iconos.ts")
 

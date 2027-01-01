@@ -1,22 +1,18 @@
 import tamanosPersonalizados from "../../config/tamanos_iconos.json" with { type: "json" }
 import { candidatosIdentificadorAplicacion } from "../aplicaciones/identificadores"
 import { obtenerEntradaEscritorio } from "../aplicaciones/entradasEscritorio"
-import { obtenerGlifoAplicacion } from "../aplicaciones/glifos"
+import { glifoDesdeCandidatos } from "../aplicaciones/glifos"
 import {
   obtenerIconoGenericoAplicacion,
   obtenerIconoOriginalAplicacion,
   obtenerNombreIconoAplicacion,
 } from "../aplicaciones/iconos"
 import { esClienteJuego } from "../juegos/evidencia"
-import { describirJuego, GLIFO_JUEGO } from "../juegos/iconos"
+import { nombreJuego, GLIFO_JUEGO } from "../juegos/iconos"
 import { construirDescripcionEscritorio } from "./descripcion"
 import type { ClienteEscritorio, IconoClienteEscritorio } from "./modelo"
 
-/** Tamaño general de un icono de imagen y de un glifo de texto, en px lógicos. La imagen es la que
- *  desborda su hueco y pisa al glifo vecino (el globo del navegador), así que baja de 20; el
- *  glifo, que a 16 px quedaba menudo junto a una imagen, sube. Las imágenes van a 19 y no a 17
- *  porque con la pantalla a escala 1,25 el tema trae 22 y 24 px: 19 × 1,25 = 23,75 casi no se
- *  reescala y 17 × 1,25 = 21,25 sí, y se veía pequeño y con peor definición (medido a ojo). */
+// Tamaños en píxeles lógicos. El ajuste visual se documenta en barra/CLAUDE.md.
 export const TAMANO_IMAGEN = 19
 export const TAMANO_GLIFO = 18
 
@@ -26,16 +22,11 @@ const TAMANO_MAXIMO = 24
 
 const TAMANOS: Record<string, number> = tamanosPersonalizados
 
-/** Tamaño propio de la app en `config/tamanos_iconos.json` (mismos identificadores que
- *  `app_icons.json`, por prioridad), o `null` si usa el general. Vale para su glifo y para su imagen. */
-function tamanoPersonalizado(
-  ...identificadores: Array<string | null | undefined>
-): number | null {
-  for (const identificador of identificadores) {
-    for (const candidato of candidatosIdentificadorAplicacion(identificador)) {
-      const tamano = Math.round(Number(TAMANOS[candidato]))
-      if (tamano >= TAMANO_MINIMO && tamano <= TAMANO_MAXIMO) return tamano
-    }
+/** Tamaño del glifo o de la imagen según la configuración de la aplicación. */
+function tamanoPersonalizado(candidatos: readonly string[]): number | null {
+  for (const candidato of candidatos) {
+    const tamano = Math.round(Number(TAMANOS[candidato]))
+    if (tamano >= TAMANO_MINIMO && tamano <= TAMANO_MAXIMO) return tamano
   }
   return null
 }
@@ -44,7 +35,7 @@ function construirDescripcion(cliente: ClienteEscritorio): string {
   const claseAplicacion = cliente.class ?? ""
   const nombreEntrada = obtenerEntradaEscritorio(cliente)?.nombre ?? ""
   const nombreAplicacion = nombreEntrada
-    || (esClienteJuego(cliente) ? describirJuego(cliente).nombre : "")
+    || (esClienteJuego(cliente) ? nombreJuego(cliente, null) : "")
   return construirDescripcionEscritorio({
     nombreAplicacion,
     claseAplicacion,
@@ -64,20 +55,15 @@ export function obtenerIconosClientesEscritorio(
         direccion: cliente.address,
         claseAplicacion,
         flotante: !!cliente.floating,
-        // Función, no cadena: el tooltip es el único dato de la lista que nadie ve
-        // hasta que el puntero se para encima, y el más caro de armar (regex sobre
-        // el título, entrada .desktop y, si no la hay, detección de juego, que lee
-        // /proc). Aplazarlo lo saca del camino de `actualizar()`, que corre ante
-        // cualquier señal de Hyprland —incluido cruzar el ratón entre ventanas con
-        // `follow_mouse`— y para TODOS los clientes del monitor. Al leer el cliente
-        // vivo, además, el título que sale es el del momento del hover.
+        // Se lee el cliente al pasar el puntero: el título sigue vivo y el foco no recalcula tooltips.
         descripcion: () => construirDescripcion(cliente),
       }
       const claseInicial = cliente.initialClass ?? cliente.initial_class
-      const propio = tamanoPersonalizado(claseAplicacion, claseInicial)
+      const candidatos = [claseAplicacion, claseInicial].flatMap(candidatosIdentificadorAplicacion)
+      const propio = tamanoPersonalizado(candidatos)
       const tamanoGlifo = propio ?? TAMANO_GLIFO
       const tamanoImagen = propio ?? TAMANO_IMAGEN
-      const glifo = obtenerGlifoAplicacion(claseAplicacion, claseInicial)
+      const glifo = glifoDesdeCandidatos(candidatos)
       if (glifo) {
         return { ...comunes, icono: glifo, iconoGio: null, esGlifo: true, tamano: tamanoGlifo }
       }
