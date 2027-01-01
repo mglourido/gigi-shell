@@ -8,7 +8,7 @@ import { ejecutados, ficheros, sistema, vencer } from "../../../../../servicios/
 import { gesto, gtkUtilsDoble, deTipo } from "../../../_orion.ts"
 import { sinRestos } from "../../../../_dobles.ts"
 
-const FAVORITOS = "/falso/casa/.local/share/orion/favorites.json"
+const FAVORITOS = "/falso/datos/orion/favorites.json"
 const favorito = (n: string) => ({ id: `${n}.desktop`, name: n.toUpperCase(), exec: n, iconName: n })
 ficheros.set(FAVORITOS, JSON.stringify([favorito("uno"), favorito("fantasma"), favorito("dos"), favorito("tres")]))
 for (const p of ["uno", "dos", "tres"]) sistema.programas.add(p)

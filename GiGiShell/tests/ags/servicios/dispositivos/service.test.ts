@@ -64,7 +64,7 @@ test("contrato con dispositivos.lua: mismas opciones y mismos valores", { skip: 
   writeFileSync(join(dir, "prueba.lua"), `
 local visto
 hl = { env = function() end, config = function(t) visto = t end }
-package.preload["gigishell.util"] = function() return { HOGAR = "", leer_json = function() return {${json}} end } end
+package.preload["gigishell.util"] = function() return { HOGAR = "", CONFIG_USUARIO = "", leer_json = function() return {${json}} end } end
 local function plano(t, p, out)
   for k, v in pairs(t) do
     if type(v) == "table" then plano(v, p .. k .. ".", out)
