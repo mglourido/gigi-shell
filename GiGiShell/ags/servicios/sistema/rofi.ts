@@ -1,7 +1,7 @@
-import GLib from "gi://GLib"
 import { ejecutar } from "../../utilidades/ejecutar"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
-const control = () => `${GLib.get_home_dir()}/.config/hypr/scripts/rofi-control.sh`
+const control = () => rutaScriptHypr("rofi-control.sh")
 
 export const esCapaRofi = (namespace: string) => namespace.trim().toLowerCase().startsWith("rofi")
 
