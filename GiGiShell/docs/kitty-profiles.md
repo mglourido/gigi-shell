@@ -23,16 +23,18 @@ archivos directamente en `~/.config/kitty/`.
 
 ## Elegir el perfil
 
-`bin/kitty-profile.sh [auto|laptop|desktop|status]`:
+`bin/kitty-profile.sh [auto|<perfil>|list|current|status]`:
 
 - `auto` elige `laptop` si hay una batería del sistema y `desktop` si no
-  (las baterías de periféricos, `scope=Device`, se ignoran).
+  (las baterías de periféricos se ignoran). Si falta la variante preferida,
+  usa la otra clásica o la única disponible.
 - Crea el symlink de forma atómica, valida la configuración resultante con el
   propio Kitty y, si falla, deja el selector como estaba.
-- `status` muestra el perfil del symlink.
+- `list` enumera las variantes de `profiles/` y `current` devuelve el
+  nombre del perfil activo.
+- `status` muestra el perfil del symlink si su destino existe en el catálogo.
 
-`install.sh` lo ejecuta con `KITTY_PROFILE` (`auto`, `laptop`, `desktop` o
-`conservar`); ver [SETUP.md](SETUP.md). Tras cambiarlo, `Ctrl+Shift+F5` recarga
+`install.sh` lo ejecuta con `KITTY_PROFILE` (`auto`, `conservar` o un nombre del catálogo); ver [SETUP.md](SETUP.md). Tras cambiarlo, `Ctrl+Shift+F5` recarga
 Kitty (o abre una ventana nueva).
 
 ## Diferencias
@@ -45,8 +47,7 @@ Solo estas opciones cambian entre perfiles:
 | `input_delay` | 5 ms | 0 ms |
 | `scrollback_pager_history_size` | 0 | 5 MB |
 
-El perfil de sobremesa reduce las esperas internas, fija `click_interval` en
-0,12 s y guarda hasta 5 MB de salida para el visor del historial
+El perfil de sobremesa reduce las esperas internas y guarda hasta 5 MB de salida para el visor del historial
 (`Ctrl+Shift+H`) sin ampliar las 2000 líneas del
 desplazamiento normal. Ambos fijan `sync_to_monitor yes` (evita tearing),
 `cursor_trail 1`, `cursor_blink_interval 0` y `scrollback_lines 2000`; se
@@ -55,6 +56,8 @@ Si en `desktop` aún se nota latencia con un monitor de baja frecuencia, se
 puede probar `sync_to_monitor no` a costa de posible tearing al desplazar.
 
 ## Ajustes comunes
+
+- Intervalo de clic de 0,12 s.
 
 - Aviso por el daemon de notificaciones de AGS cuando un comando tarda ≥ 15 s y
   su ventana no está visible (`notify_on_cmd_finish`).
@@ -86,6 +89,5 @@ puede probar `sync_to_monitor no` a costa de posible tearing al desplazar.
 kitty --debug-gl     # dentro de la sesión gráfica, si `desktop` sigue lento
 ```
 
-`preflight` carga `kitty.conf`, valida los dos perfiles (aunque solo uno esté
-activo), comprueba el symlink y que sigan presentes los atajos de la tabla
+`preflight` carga `kitty.conf`, valida todas las variantes del catálogo, comprueba el symlink y que sigan presentes los atajos de la tabla
 anterior.

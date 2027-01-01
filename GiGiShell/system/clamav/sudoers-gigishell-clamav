@@ -1,7 +1,7 @@
 # /etc/sudoers.d/gigishell-clamav — permite a GiGiShell actualizar las firmas de ClamAV sin contraseña.
 #
 # NO se symlinkea: sudoers.d se lee como root y apuntarlo al árbol del usuario sería una
-# escalada. Lo instala install.sh (paso 9) sustituyendo __GIGISHELL_USER__ por el usuario real
+# escalada. Lo instala install.sh (paso `sistema`) sustituyendo __GIGISHELL_USER__ por el usuario real
 # y validándolo con `visudo -cf` antes de moverlo a su sitio.
 #
 # El grant es DELIBERADAMENTE mínimo: solo el helper root-owned y solo con los TRES argumentos que

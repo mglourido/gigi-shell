@@ -76,7 +76,7 @@ Los archivos reales viven aquí y las rutas XDG apuntan a ellos: una edición so
 
 ## Perfiles de aplicación por equipo
 
-Antes de añadir o modificar la configuración `laptop`/`desktop` de una aplicación (también si solo tocas `install.sh`, `bin/preflight.sh`, reglas de ignore o la documentación de perfiles), lee **`docs/anadir-perfiles-por-equipo.md`**: estructura común, contrato del selector (`auto|laptop|desktop|status`), qué se versiona y qué se genera en local, integración con `install.sh` y `preflight`, y pruebas de instalación limpia. Referencias: Kitty (`docs/kitty-profiles.md`, `bin/kitty-profile.sh`) y Firefox (`docs/firefox-profiles.md`, `bin/firefox-profile.sh`). El perfil activo es siempre local e ignorado por Git y `bin/link.sh` no gestiona estas apps (lo hace su selector). No crees un mecanismo de perfiles independiente salvo que las limitaciones de la aplicación estén documentadas en ese fichero.
+Antes de añadir o modificar la configuración `laptop`/`desktop` de una aplicación (también si solo tocas `install.sh`, `bin/preflight.sh`, reglas de ignore o la documentación de perfiles), lee **`docs/anadir-perfiles-por-equipo.md`**: estructura común, contrato del selector (`auto|<perfil>|list|current|status`), qué se versiona y qué se genera en local, integración con `install.sh` y `preflight`, y pruebas de instalación limpia. Referencias: Kitty (`docs/kitty-profiles.md`, `bin/kitty-profile.sh`) y Firefox (`docs/firefox-profiles.md`, `bin/firefox-profile.sh`). El perfil activo es siempre local e ignorado por Git y `bin/link.sh` no gestiona estas apps (lo hace su selector). No crees un mecanismo de perfiles independiente salvo que las limitaciones de la aplicación estén documentadas en ese fichero.
 
 ## Cómo trabajar aquí
 

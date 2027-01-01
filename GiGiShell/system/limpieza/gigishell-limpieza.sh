@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gigishell-limpieza — las partes de la limpieza de disco que son de root.
 #
-# ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-limpieza (install.sh paso 10).
+# ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-limpieza (install.sh paso `sistema`).
 # NO se symlinkea desde ~/GiGiShell: corre como root vía /etc/sudoers.d/gigishell-limpieza, y apuntar a
 # un script escribible por el usuario sería una escalada silenciosa (misma regla que los helpers de
 # TLP y ClamAV, la regla udev de USB y i2c-dev; ver system/CLAUDE.md). La copia versionada en
