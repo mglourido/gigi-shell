@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 #
-# Selector de emojis para Hyprland. Reutiliza el tema de Rofi del lanzador y
-# del portapapeles, pero presenta los resultados en cuadrícula.
-#
-# `clipboard` copia el emoji, simula Shift+Insert y restaura después tanto el
-# portapapeles como la selección primaria. Es más fiable que escribir Unicode
-# directamente en aplicaciones como Firefox y no destruye lo que había copiado.
+# Selector de emojis en cuadrícula. `--action clipboard` pega con Shift+Insert y restaura
+# portapapeles y selección primaria: es más fiable en Firefox que teclear el Unicode.
 
 set -uo pipefail
 

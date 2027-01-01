@@ -240,10 +240,8 @@ clienteJuegoEnFoco.subscribe(() => {
   if (clienteJuegoEnFoco.get() !== null) hidePanel()
 })
 
-// Con una layer con el teclado encima, Hyprland no emite `activewindow` al cambiar
-// de escritorio (medido con rofi; ver `servicios/juegos/cierreRofi.ts`), así que el
-// foco de juego no se entera. Se mira además si el escritorio nuevo tiene un juego.
-// En el mismo escuchador, el cierre por rofi de arriba.
+// Con rofi encima, Hyprland no emite `activewindow` al cambiar de escritorio: se mira
+// también si el nuevo tiene un juego (ver `servicios/juegos/cierreRofi.ts`).
 AstalHyprland.get_default().connect("event", (_origen, nombre: string, datos: string) => {
   if (nombre === "closelayer" && esCapaRofi(datos)) {
     rofiAbierto = false

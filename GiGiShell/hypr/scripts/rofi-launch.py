@@ -27,9 +27,7 @@ def main():
                   # la app se abre, pero sin anclar y sin el aviso de amenazas.
                   "-theme-str", "configuration { drun { gio-launch: false; } }"]
 
-    # --- Lanzar rofi (bloquea hasta selección o cancelación) ---
-    # El diseño compartido vive en rofi/config.rasi; este selector solo cambia
-    # el placeholder respecto al historial del portapapeles.
+    # El resto del diseño está en rofi/config.rasi.
     tema_busqueda = 'entry { placeholder: "Buscar aplicaciones"; }'
     subprocess.run([
         "rofi", "-show", "drun",  # rofi-control.sh identifica el lanzador por estos argumentos
@@ -38,22 +36,15 @@ def main():
         "-kb-row-select", "Right",
         "-kb-move-char-forward", "Control+f",
         "-matching", "fuzzy",
-        # Sin `exec` ni `categories` (los trae rofi de fábrica): con búsqueda
-        # difusa, una línea Exec larga cuadra con casi cualquier cosa. La de
-        # ZapZapNoGpu (~300 caracteres de `env -u … QTWEBENGINE_CHROMIUM_FLAGS=…`)
-        # salía en todas las búsquedas.
+        # Sin `exec` ni `categories`: con búsqueda difusa, una línea Exec larga cuadra con
+        # casi cualquier cosa.
         "-drun-match-fields", "name,generic,keywords",
         "-sort",
         "-sorting-method", "fzf",
-        # Sin distinguir mayúsculas nunca: `-case-smart` la volvía sensible en
-        # cuanto la búsqueda llevaba una mayúscula ("Fire" no encontraba "firefox").
+        # `-case-smart` distinguiría mayúsculas en cuanto la búsqueda llevara una.
         "-no-case-sensitive",
         "-theme-str", tema_busqueda,
-        # Se cierra solo tras 5 s sin tocarlo. El reloj es de rofi y se reinicia
-        # con cada tecla ("delay after inactivity" en su config por defecto), así
-        # que solo salta si lo abriste y no llegaste a escribir ni moverte.
-        # `kb-cancel` sale con el mismo código que Escape: el script termina abajo
-        # sin anclar nada.
+        # Se cierra tras 5 s de inactividad (cada tecla reinicia el reloj).
         "-timeout-delay", "5",
         "-timeout-action", "kb-cancel",
         *lanzar,
