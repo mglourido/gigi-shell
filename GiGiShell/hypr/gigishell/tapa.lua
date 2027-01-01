@@ -54,7 +54,7 @@ local PERMITIDAS = {
   pantalla = true, apagar = true, nada = true,
 }
 
-local RUTA_PREFS = (os.getenv("XDG_CONFIG_HOME") or (util.HOGAR .. "/.config"))
+local RUTA_PREFS = util.CONFIG_USUARIO
     .. "/gigishell/preferences.json"
 
 -- Las acciones REALES son las del botón de encendido (ver cabecera). pcall porque

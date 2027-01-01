@@ -67,7 +67,7 @@ simular({
   },
   "../juegos/registro": { hayJuegosAbiertos: juegos.leer, revisionVentanas: ventanas.leer },
   "../sistema/reloj": { ticReloj: tic.leer },
-  "../../modulos/ajustes/preferences": {
+  "../../estado/preferencias.ts": {
     pausaLuzNocturnaApps: appsQuePausan.leer, pausaLuzNocturnaJuegos: pausaJuegos.leer,
   },
 })

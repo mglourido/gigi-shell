@@ -3,7 +3,7 @@ import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import GUdev from "gi://GUdev"
-import { brightnessOsdEnabled } from "../../modulos/ajustes/preferences"
+import { brightnessOsdEnabled } from "../../estado/preferencias.ts"
 import { repartirBrillo, componerBrillo } from "./atenuacion"
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -138,6 +138,7 @@ export const GLib = {
   FileTest: { EXISTS: 1 },
   get_user_config_dir: () => "/falso/config",
   get_home_dir: () => "/falso/casa",
+  get_user_data_dir: () => "/falso/datos",
   path_get_dirname: (r: string) => r.slice(0, r.lastIndexOf("/")),
   file_test: () => true,
   mkdir_with_parents: () => 0,

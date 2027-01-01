@@ -26,7 +26,7 @@ hl.env("QT_SCALE_FACTOR", "0.9")
 -- Idioma elegido en Ajustes. Sin fichero (o sin la clave) se deja el LANG que
 -- traiga la sesión de logind: poner uno de fábrica aquí pisaría en silencio la
 -- configuración del sistema en una máquina que nunca ha tocado este ajuste.
-local dt = util.leer_json(util.HOGAR .. "/.config/gigishell/datetime.json")
+local dt = util.leer_json(util.CONFIG_USUARIO .. "/gigishell/datetime.json")
 local idioma = dt and dt.locale
 if type(idioma) == "string" and idioma ~= "" then
   hl.env("LANG", idioma)

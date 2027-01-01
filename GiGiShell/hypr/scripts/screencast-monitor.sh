@@ -18,8 +18,8 @@
 # pkill + relanzar.
 #   screencastIndicator (bool, ausente=true)  maestro; false => borra json y sale
 
-PREFERENCIAS="$HOME/.config/gigishell/preferences.json"
-SALIDA="$HOME/.config/gigishell/screencast.json"
+PREFERENCIAS="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json"
+SALIDA="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/screencast.json"
 
 # Grabadores locales (no pasan por el portal): se detectan por proceso.
 GRABADORES=(wf-recorder gpu-screen-recorder wl-screenrec obs)

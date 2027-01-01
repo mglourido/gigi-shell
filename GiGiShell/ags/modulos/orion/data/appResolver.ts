@@ -45,13 +45,13 @@ export function comandoDeFavorito(app: FavoriteApp): string {
 }
 
 /** Dónde puede estar la config de una app. Un envoltorio (`flatpak`, `env`…) no dice nada de ella. */
-export function rutasDeConfig(execName: string, appId: string, casa: string): string[] {
+export function rutasDeConfig(execName: string, appId: string, casa: string, config: string): string[] {
   const bin = extractBin(execName)
   const propio = ENVOLTORIOS.has(bin) ? "" : bin
   const corto = appId.replace(/\.desktop$/, "").split(".").pop() ?? ""
   return [
-    propio && `${casa}/.config/${propio}`,
-    corto && `${casa}/.config/${corto}`,
+    propio && `${config}/${propio}`,
+    corto && `${config}/${corto}`,
     propio && `${casa}/.${propio}`,
   ].filter(Boolean)
 }

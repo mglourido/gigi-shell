@@ -87,10 +87,10 @@ simular({
     }),
   },
   "./acentoPreferencias": { ajustesAcento: ajustes },
-  "../../modulos/ajustes/preferences": { acentoAdaptativoEnabled: activado, acentoVideos: videos, fondoShell: barra },
+  "../../estado/preferencias.ts": { acentoAdaptativoEnabled: activado, acentoVideos: videos, fondoShell: barra },
   "./formatosFondo": { esVideo: (r: string) => r.endsWith(".mp4") },
   "../apariencia/fondoShellVar": { rgbFondoShell: (t: string) => (t === "negro" ? [8, 8, 12] : [32, 32, 32]) },
-  "../../modulos/orion/data/wallpaperConfig": {
+  "./wallpaperConfig.ts": {
     currentWallpaper: fondo, wallpapersConfig: config, firmaImagenDe: () => "", releerEstadoFondo: () => {},
   },
 })

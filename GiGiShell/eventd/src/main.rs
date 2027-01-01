@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 
 use notif::{hilo, log, notificar, Salida};
 use reglas::Monitor;
-use sistema::{home, Config, Real};
+use sistema::{directorio_configuracion, home, Config, Real};
 
 /// Caídas toleradas en la ventana antes de rendirse.
 const CAIDAS_MAX: usize = 5;
@@ -96,7 +96,7 @@ fn main() {
 }
 
 fn config() -> Config {
-    Config::new(home().join(".config/gigishell/security.json"))
+    Config::new(directorio_configuracion().join("gigishell/security.json"))
 }
 
 // ── Supervisor ────────────────────────────────────────────────────────────────

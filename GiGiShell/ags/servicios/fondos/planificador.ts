@@ -43,15 +43,13 @@
 // ciegas— cambiaría el fondo a destiempo y sin motivo visible.
 
 import GLib from "gi://GLib"
-import Gio from "gi://Gio"
 import { execAsync } from "ags/process"
 import { alReanudar } from "../sistema/reanudacion.ts"
-import { reevaluar } from "../../modulos/orion/data/wallpaperConfig"
+import { observarArchivoFondo, CONFIG_PATH, ESTADO_PATH } from "./archivosFondos.ts"
+import { reevaluar } from "./wallpaperConfig.ts"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
 const SELECT_PY    = rutaScriptHypr("wallpaper-select.py")
-const CONFIG_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpapers.json`
-const ESTADO_PATH  = `${GLib.get_user_config_dir()}/gigishell/wallpaper.json`
 
 /** Colchón para no despertar en el filo del límite y leer todavía la franja vieja. */
 const MARGEN_S = 2
@@ -60,8 +58,6 @@ let temporizador = 0
 /** Turno de `rearmar`: solo la última llamada puede armar. */
 let turno = 0
 let arrancado = false
-const monitores: Gio.FileMonitor[] = []
-const rebotes = new Map<string, number>()
 
 function cancelar() {
   if (temporizador !== 0) {
@@ -111,24 +107,6 @@ async function ciclo() {
   await rearmar()
 }
 
-/** Un fichero que, al cambiar, invalida la cuenta atrás en curso. */
-function vigilar(path: string, alCambiar: () => void) {
-  try {
-    const monitor = Gio.File.new_for_path(path).monitor_file(Gio.FileMonitorFlags.NONE, null)
-    monitor.connect("changed", () => {
-      const previo = rebotes.get(path)
-      if (previo) GLib.source_remove(previo)
-      rebotes.set(path, GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 500, () => {
-        rebotes.delete(path)
-        alCambiar()
-        return GLib.SOURCE_REMOVE
-      }))
-    })
-    // Sin retener la referencia, el GC se lleva el monitor y deja de avisar.
-    monitores.push(monitor)
-  } catch (_) { /* el fichero aún no existe: se recalculará en el próximo ciclo */ }
-}
-
 /**
  * Rearma al volver de una suspensión. Es lo que sustituye al troceo del
  * temporizador — ver el aviso de la cabecera.
@@ -163,7 +141,7 @@ export function initPlanificadorFondos() {
   // puesto cambia CUÁLES son los límites que cuentan. En los dos casos basta con
   // rearmar: no hay que reevaluar, porque el fondo que hay es el que se acaba de
   // decidir (o el que el usuario acaba de elegir a mano).
-  vigilar(CONFIG_PATH, () => void rearmar())
-  vigilar(ESTADO_PATH, () => void rearmar())
+  observarArchivoFondo(CONFIG_PATH, 500, () => void rearmar())
+  observarArchivoFondo(ESTADO_PATH, 500, () => void rearmar())
   vigilarSuspension()
 }

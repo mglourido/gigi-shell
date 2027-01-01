@@ -89,7 +89,7 @@ fn leer_json(ruta: &Path) -> Option<serde_json::Value> {
     serde_json::from_str(&fs::read_to_string(ruta).ok()?).ok()
 }
 
-fn directorio_configuracion() -> PathBuf {
+pub fn directorio_configuracion() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME")
         .filter(|ruta| !ruta.is_empty())
         .map(PathBuf::from)

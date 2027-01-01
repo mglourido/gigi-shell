@@ -2,7 +2,7 @@ import AstalHyprland from "gi://AstalHyprland"
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { esClienteJuego, invalidarEvidenciaProceso, type ClienteConProceso } from "./evidencia"
-import { escanerJuegos } from "../../modulos/ajustes/preferences"
+import { escanerJuegos } from "../../estado/preferencias.ts"
 
 export const [clientesJuego, establecerClientesJuego] = createState<ClienteConProceso[]>([])
 /** Booleano derivado del registro; no inicia el escáner ni mantiene otro estado. */

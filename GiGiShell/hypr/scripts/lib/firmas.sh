@@ -22,7 +22,7 @@
 #     source "$HOME/.config/hypr/scripts/lib/firmas.sh"
 #     firmas_aviso_con_boton analisis.sin-firmas normal "Título" "Cuerpo"   # BLOQUEA: ver abajo
 
-FIRMAS_CONFIG="${FIRMAS_CONFIG:-$HOME/.config/gigishell/security.json}"
+FIRMAS_CONFIG="${FIRMAS_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/security.json}"
 FIRMAS_SCRIPT="${FIRMAS_SCRIPT:-$HOME/.config/hypr/scripts/actualizar-firmas.sh}"
 # Resultado del último intento automático: "<epoch> <rc>". Su único uso es el antirrebote de
 # `actualizar-firmas.sh --auto`: `hyprctl reload full-reset` vuelve a ejecutar el autostart, y sin

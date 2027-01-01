@@ -49,7 +49,7 @@ function tipoDeFichero(ruta: string): string {
 }
 
 function guessConfigPath(execName: string, appId: string): string | null {
-  return rutasDeConfig(execName, appId, GLib.get_home_dir()).find(p => GLib.file_test(p, GLib.FileTest.EXISTS)) ?? null
+  return rutasDeConfig(execName, appId, GLib.get_home_dir(), GLib.get_user_config_dir()).find(p => GLib.file_test(p, GLib.FileTest.EXISTS)) ?? null
 }
 
 export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {

@@ -2,7 +2,7 @@
 # link.sh: enlaza sin destruir nada (ni lo del usuario ni el origen en el repo) y migra una vez.
 source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
-utilidades readlink date dirname basename mkdir mv ln rm rmdir cmp grep find sort xargs cat
+utilidades readlink date dirname basename mkdir mv ln rm rmdir cmp grep find sort xargs cat cp
 falso git 'exit 1'
 ARBOL=$T/arbol ETC=$T/etc/xdg
 copiar link.sh '/etc/xdg/$nombre' "$ETC/\$nombre"
@@ -88,6 +88,20 @@ montar
 mkdir -p "$CASA/.config/ags/config"; echo mio > "$CASA/.config/ags/config/ajustes.json"
 correr
 igual "un AGS propio del usuario no se toca sin --force" "1 mio" "$rc $(cat "$CASA/.config/ags/config/ajustes.json")"
+
+# XDG personalizado: migra lo antiguo y respeta el dato que ya existe en XDG.
+montar
+mkdir -p "$CASA/.config/gigishell" "$CASA/.local/share/orion" "$T/xdg/gigishell"
+echo antes > "$CASA/.config/gigishell/calendario.json"
+echo antes > "$CASA/.config/gigishell/preferences.json"
+echo actual > "$T/xdg/gigishell/preferences.json"
+echo favoritos > "$CASA/.local/share/orion/favorites.json"
+SALIDA=$(aislado GIGISHELL="$ARBOL" LINK_BASES_DIFERIDAS=1 \
+    XDG_CONFIG_HOME="$T/xdg" XDG_DATA_HOME="$T/datos" "$COPIA" 2>&1); rc=$?
+igual "instalación con XDG propio" 0 "$rc"
+igual "recupera calendario y favoritos conservando las preferencias XDG" "antes favoritos actual" \
+    "$(cat "$T/xdg/gigishell/calendario.json" "$T/datos/orion/favorites.json" "$T/xdg/gigishell/preferences.json" | xargs)"
+igual "conserva el calendario anterior" antes "$(cat "$CASA/.config/gigishell/calendario.json")"
 
 # Las bases de /etc/xdg: el enlace viejo solo se retira con la base ya instalada.
 montar

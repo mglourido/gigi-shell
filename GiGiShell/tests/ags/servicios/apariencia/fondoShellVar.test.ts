@@ -16,7 +16,7 @@ simular({
       CssProvider: class { connect() {} load_from_string(css: string) { hojas.push(css) } },
     },
   },
-  "../../modulos/ajustes/preferences": { fondoShell: tema },
+  "../../estado/preferencias.ts": { fondoShell: tema },
 })
 const { rgbFondoShell, initFondoShellVar } = await import("../../../../ags/servicios/apariencia/fondoShellVar.ts")
 

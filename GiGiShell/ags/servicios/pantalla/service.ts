@@ -19,7 +19,7 @@ import { DIM_FLOOR } from "./atenuacion"
 import { hayJuegosAbiertos, revisionVentanas } from "../juegos/registro"
 import { ticReloj } from "../sistema/reloj"
 import { hayVentanaDeAlgunaClase } from "../ventanas/ventanasAbiertas"
-import { pausaLuzNocturnaApps, pausaLuzNocturnaJuegos } from "../../modulos/ajustes/preferences"
+import { pausaLuzNocturnaApps, pausaLuzNocturnaJuegos } from "../../estado/preferencias.ts"
 
 export { loadDisplayConfig } from "./persistencia"
 export type { GlobalDisplay } from "./persistencia"

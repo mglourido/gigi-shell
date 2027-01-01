@@ -20,7 +20,7 @@
 
 local util = require("gigishell.util")
 
-local RUTA_PREFS = util.HOGAR .. "/.config/gigishell/preferences.json"
+local RUTA_PREFS = util.CONFIG_USUARIO .. "/gigishell/preferences.json"
 
 -- La parte que SÍ tiene que salir a un shell: es una llamada a AGS y su
 -- repuesto. Durante una recarga, el config en disco puede actualizarse antes

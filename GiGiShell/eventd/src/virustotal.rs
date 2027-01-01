@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use crate::descargas::extension_lanzable;
 use crate::motor::{abrir_zip, zip_cifrado, Amenaza, Analisis, Control, Origen, Zip};
 use crate::notif::log;
-use crate::sistema::home;
+use crate::sistema::directorio_configuracion;
 
 /// VirusTotal no admite ficheros mayores: no puede conocerlos y calcular su hash sobra.
 const TOPE: u64 = 650 * 1024 * 1024;
@@ -61,7 +61,7 @@ pub fn aviso() -> Option<&'static str> {
 
 /// La clave que guarda Ajustes. Solo alfanumérica: va dentro de la configuración de `curl`.
 fn clave() -> Option<String> {
-    let b = fs::read(home().join(".config/gigishell/virustotal-creds.json")).ok()?;
+    let b = fs::read(directorio_configuracion().join("gigishell/virustotal-creds.json")).ok()?;
     let v: Value = serde_json::from_slice(&b).ok()?;
     let k = v.get("api_key")?.as_str()?;
     (!k.is_empty() && k.bytes().all(|c| c.is_ascii_alphanumeric())).then(|| k.to_string())

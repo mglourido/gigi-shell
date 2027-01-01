@@ -12,7 +12,6 @@ type Props = {
   /** Clases de la etiqueta; un accessor deja cambiarlas con el valor (p. ej. un símbolo mayor). */
   labelClass: string | string[] | Accessor<string[]>
   tooltip?: string
-  suffix?: string
   maxLength?: number
   widthRequest?: number
   /** Número centrado en el campo (las casillas de audio). Por defecto, a la derecha. */
@@ -25,7 +24,7 @@ type Props = {
 /** A compact value label that turns into a numeric entry when clicked. */
 export function InlineEditableValue({
   display, getValue, onCommit, min, max, labelClass,
-  tooltip = textos.panel.editarValor, suffix = "", maxLength = 3, widthRequest = 28, centrado = false,
+  tooltip = textos.panel.editarValor, maxLength = 3, widthRequest = 28, centrado = false,
   ceroEsVacio = false,
 }: Props) {
   const [editing, setEditing] = createState(false)

@@ -1,6 +1,6 @@
 import { evaluarHyprland } from "./ordenesHyprland"
 import type { ModoDaltonismo } from "../../modulos/ajustes/accesibilidad/daltonismo"
-import type { ModoOpacidadInactivas } from "../../modulos/ajustes/estado/preferencias"
+import type { ModoOpacidadInactivas } from "../../estado/preferencias.ts"
 
 export function aplicarOpacidadInactiva(modo: ModoOpacidadInactivas) {
   void evaluarHyprland(`GiGiShell and GiGiShell.opacidad_inactivas and GiGiShell.opacidad_inactivas("${modo}")`)

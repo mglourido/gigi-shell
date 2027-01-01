@@ -11,9 +11,11 @@ local M = {}
 
 M.HOGAR = os.getenv("HOME") or ""
 
--- Directorio del config (…/hypr/): se saca de package.path, que Hyprland fija a
--- "<dir del config>/?.lua;…" (medido en Fase 0). Sirve para localizar los
--- ficheros generados por AGS que viven junto a hyprland.lua.
+-- Configuración compartida por AGS y los scripts, según XDG.
+local xdg_config = os.getenv("XDG_CONFIG_HOME")
+M.CONFIG_USUARIO = (xdg_config and xdg_config ~= "") and xdg_config or (M.HOGAR .. "/.config")
+
+-- Ruta del config de Hyprland cargado en esta sesión, derivada de package.path.
 M.DIR_CONFIG = (package.path:match("^(.-)%?%.lua") or (M.HOGAR .. "/.config/hypr/"))
 
 --- Aviso en pantalla del propio compositor (no necesita daemon de notificaciones,
@@ -70,7 +72,7 @@ local _prefs_cache = nil
 --- envejece). Fichero ausente o corrupto → {} y cada consumidor aplica su default.
 function M.prefs()
   if _prefs_cache == nil then
-    _prefs_cache = M.leer_json(M.HOGAR .. "/.config/gigishell/preferences.json") or {}
+    _prefs_cache = M.leer_json(M.CONFIG_USUARIO .. "/gigishell/preferences.json") or {}
   end
   return _prefs_cache
 end

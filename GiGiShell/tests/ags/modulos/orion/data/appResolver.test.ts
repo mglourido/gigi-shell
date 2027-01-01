@@ -79,7 +79,7 @@ test("una ruta entre comillas con espacios es un solo programa", () => {
 })
 
 test("la config se busca por el programa, nunca por el envoltorio", () => {
-  assert.deepEqual(R.rutasDeConfig("/usr/bin/flatpak", "org.ejemplo.App.desktop", "/casa"), ["/casa/.config/App"])
-  assert.deepEqual(R.rutasDeConfig("/usr/lib/nav/nav", "org.ejemplo.Nav.desktop", "/casa"),
-    ["/casa/.config/nav", "/casa/.config/Nav", "/casa/.nav"])
+  assert.deepEqual(R.rutasDeConfig("/usr/bin/flatpak", "org.ejemplo.App.desktop", "/casa", "/config-xdg"), ["/config-xdg/App"])
+  assert.deepEqual(R.rutasDeConfig("/usr/lib/nav/nav", "org.ejemplo.Nav.desktop", "/casa", "/config-xdg"),
+    ["/config-xdg/nav", "/config-xdg/Nav", "/casa/.nav"])
 })

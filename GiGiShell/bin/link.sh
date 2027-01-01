@@ -255,9 +255,11 @@ done
 # directamente en su ruta XDG, sin symlink de por medio; esto solo migra lo
 # que quede de instalaciones con el esquema viejo (symlink apuntando al repo,
 # o el propio directorio todavía dentro de GiGiShell) y crea la ruta si falta.
+config_usuario="${XDG_CONFIG_HOME:-$HOME/.config}"
+datos_usuario="${XDG_DATA_HOME:-$HOME/.local/share}"
 MIGRATE_OUT=(
-  "cache/power-save::$HOME/.config/power-save"
-  "state/orion::$HOME/.local/share/orion"
+  "cache/power-save::$config_usuario/power-save"
+  "state/orion::$datos_usuario/orion"
 )
 for entry in "${MIGRATE_OUT[@]}"; do
   src="$GIGISHELL/${entry%%::*}"
@@ -331,7 +333,7 @@ fi
 # convertir el formato antiguo al esquema nuevo, y moverlo a ciegas desde aquí
 # dejaría un fichero que el panel no entiende.
 old_cfg="$HOME/.config/ags/config"
-new_cfg="$HOME/.config/gigishell"
+new_cfg="$config_usuario/gigishell"
 # avisos-sistema.json es el catálogo de avisos del sistema (modulos/notificaciones/rules/
 # catalogoSistema.ts): migrado, Ajustes > Notificaciones > Sistema saldría vacía y ningún
 # aviso tendría sus efectos de fábrica.
@@ -365,6 +367,38 @@ if [[ -d "$old_cfg" && "$(readlink -f "$HOME/.config/ags")" == "$gigishell_phys/
     rmdir "$old_cfg" 2>/dev/null || true
   fi
 fi
+
+# Algunos almacenes todavía escribían en las rutas por defecto con XDG personalizado.
+# Recupera el dato persistente si el destino está vacío, sin mover el original.
+copiar_datos_anteriores() {
+  local origen="$1" destino="$2" nombre encontrados=0
+  local marca="$destino/.migracion-xdg"
+  shift 2
+  [[ "$origen" != "$destino" && ! -e "$marca" && ! -L "$marca" ]] || return 0
+  for nombre in "$@"; do
+    [[ -f "$origen/$nombre" && ! -L "$origen/$nombre" ]] || continue
+    encontrados=1
+    [[ ! -e "$destino/$nombre" && ! -L "$destino/$nombre" ]] || continue
+    if [[ "$mode" == check ]]; then
+      echo "PENDIENTE copiar $origen/$nombre -> $destino/$nombre"
+      status=1
+    else
+      cp -pT --no-clobber -- "$origen/$nombre" "$destino/$nombre"
+      echo "COPY  $destino/$nombre <- $origen/$nombre"
+    fi
+  done
+  # Una copia histórica de credenciales no debe reaparecer tras desvincular la cuenta.
+  if (( encontrados )) && [[ "$mode" != check ]]; then
+    ( set -o noclobber; : > "$marca" )
+  fi
+}
+
+copiar_datos_anteriores "$HOME/.config/gigishell" "$new_cfg" \
+  preferences.json apps-predeterminadas.json apps-inicio.json calendario.json reloj.json \
+  puntosDulces.json google-calendar-creds.json google-calendar-sync.json antivirus.json \
+  security.json virustotal-creds.json
+copiar_datos_anteriores "$HOME/.config/power-save" "$config_usuario/power-save" config.json
+copiar_datos_anteriores "$HOME/.local/share/orion" "$datos_usuario/orion" favorites.json historial.json
 
 # ── Bases de escritorio: el repo pone los valores, el usuario los pisa en local ──
 # mimeapps.list y kdeglobals estaban enlazados a ~/.config, y cualquier app que guardara

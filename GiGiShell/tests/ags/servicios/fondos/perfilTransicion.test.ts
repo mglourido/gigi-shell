@@ -21,7 +21,7 @@ simular({
   },
   "gi://GLib": { default: { find_program_in_path: () => (hayPython ? "/falso/python3" : null) } },
   "../../utilidades/rutas": { RAIZ_REPO: "/falso/repo" },
-  "../../modulos/orion/data/wallpaperConfig": { listWallpapers: () => [] },
+  "./carpetasFondos": { listWallpapers: () => [] },
   "../../estado/shell": { seccionAjustes: seccion, settingsPanelVisible: viendo },
 })
 const { encolarFondos, cancelarFondo, cancelarCola, colaPerfil, trabajoPerfil, avisoPerfil, estadoPerfil,

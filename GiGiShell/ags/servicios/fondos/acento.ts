@@ -62,12 +62,12 @@ import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import { argumentoParametros, decidirAcento, paletaEfectiva, type Manuales } from "./acentoAjustes"
 import { ajustesAcento } from "./acentoPreferencias"
-import { acentoAdaptativoEnabled, acentoVideos, fondoShell } from "../../modulos/ajustes/preferences"
+import { acentoAdaptativoEnabled, acentoVideos, fondoShell } from "../../estado/preferencias.ts"
 import { esVideo } from "./formatosFondo"
 import { rgbFondoShell } from "../apariencia/fondoShellVar"
 import {
   currentWallpaper, firmaImagenDe, releerEstadoFondo, wallpapersConfig,
-} from "../../modulos/orion/data/wallpaperConfig"
+} from "./wallpaperConfig.ts"
 import {
   buscarEntrada, conEntrada, leerEntradas, sello, serializarEntradas,
   type EntradaAcento,

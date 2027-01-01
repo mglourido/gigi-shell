@@ -213,7 +213,7 @@ end
 -- corrupto = seguir, el comportamiento de siempre; por eso la comprobación es
 -- `== false` explícito. El "no seguir" se dice `follow = false`: un
 -- `silent = true` lo traga sin error (ver gigishell/compactar.lua).
-local RUTA_PREFS = util.HOGAR .. "/.config/gigishell/preferences.json"
+local RUTA_PREFS = util.CONFIG_USUARIO .. "/gigishell/preferences.json"
 local function mover_ventana(workspace)
   local seguir = true
   pcall(function()

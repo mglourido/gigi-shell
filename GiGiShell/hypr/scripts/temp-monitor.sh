@@ -20,7 +20,7 @@
 #   - The poll interval is adaptive: wide (idle) normally, and only tightens
 #     up once a reading gets close to WARN_TEMP.
 
-AGS_PREFS_CONFIG="$HOME/.config/gigishell/preferences.json"
+AGS_PREFS_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json"
 
 # Ajuste "Monitor de temperatura" en Personalización (ags). Se lee UNA sola
 # vez aquí al arrancar — nada de polling — así que activar/desactivar el

@@ -30,7 +30,7 @@ local util = require("gigishell.util")
 local ACCION_POR_DEFECTO = "apagar"
 
 -- La misma ruta que resolvía el script (${XDG_CONFIG_HOME:-$HOME/.config}).
-local RUTA_PREFS = (os.getenv("XDG_CONFIG_HOME") or (util.HOGAR .. "/.config"))
+local RUTA_PREFS = util.CONFIG_USUARIO
     .. "/gigishell/preferences.json"
 
 -- ¿Hay un hyprlock puesto? io.popen es aceptable aquí: pidof tarda ~2-3 ms y

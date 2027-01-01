@@ -228,13 +228,18 @@ copia estas rutas:
 
 | Ruta | Qué guarda |
 |---|---|
-| `~/.config/gigishell/` | preferencias, pantalla, notificaciones, alarmas, calendario, seguridad y `gpu-perfil` |
-| `~/.local/share/orion/` | favoritos y sesiones guardadas de Orion |
-| `~/.config/power-save/config.json` | umbral y opciones de ahorro de energía |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/` | preferencias, pantalla, notificaciones, alarmas, calendario y seguridad |
+| `~/.config/gigishell/gpu-perfil` | perfil de GPU de esta máquina |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/orion/` | favoritos e historial de Orion |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/power-save/config.json` | umbral y opciones de ahorro de energía |
 | `~/.local/share/gigishell/face.png` | foto de perfil |
 
+Con directorios XDG personalizados, `bin/link.sh` recupera los almacenes persistentes que versiones
+anteriores escribían en las rutas por defecto. Conserva los originales y da prioridad a los archivos
+que ya existen en el destino.
+
 Las credenciales (`spotify-creds.json`, `google-calendar-creds.json`, `virustotal-creds.json`) están en texto plano en
-`~/.config/gigishell/` con `chmod 600`. No hay llavero a propósito: bajo Hyprland pedía la contraseña
+`${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/` con permisos `0600`. No hay llavero a propósito: bajo Hyprland pedía la contraseña
 en cada arranque. Es más limpio regenerarlas con sus scripts de autorización que copiarlas. Por la misma
 razón, el instalador fija `"password-store": "basic"` en `~/.vscode/argv.json` para que VS Code no
 pregunte por un llavero en cada arranque (`bin/configurar-vscode.sh aplicar`).

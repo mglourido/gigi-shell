@@ -33,7 +33,7 @@
 # comentada con GIGISHELL-OFF. Medido, no supuesto.
 set -uo pipefail
 
-JSON="$HOME/.config/gigishell/inactividad.json"
+JSON="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/inactividad.json"
 # Ruta FIJA, sin XDG_CACHE_HOME: hypridle.conf la escribe literal en su `source =` (hyprlang
 # expande `~`, no variables de entorno), así que las dos tienen que coincidir siempre.
 DERIVADO="$HOME/.cache/gigishell/hypridle.conf"

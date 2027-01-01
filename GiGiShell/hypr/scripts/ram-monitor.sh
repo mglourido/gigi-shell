@@ -15,7 +15,7 @@
 # Sin `//` de jq: trataría un `false` literal como ausente (ver temp-monitor.sh).
 if command -v jq >/dev/null 2>&1; then
     enabled=$(jq -r 'if has("ramMonitor") then (.ramMonitor|tostring) else "true" end' \
-        "$HOME/.config/gigishell/preferences.json" 2>/dev/null)
+        "${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json" 2>/dev/null)
     [[ "$enabled" == "false" ]] && exit 0
 fi
 

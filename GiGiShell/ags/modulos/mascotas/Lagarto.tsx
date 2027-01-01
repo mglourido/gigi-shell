@@ -152,7 +152,7 @@ export default function Lagarto(gdkmonitor: Gdk.Monitor) {
       aplicarEmpuje(empuje)
     }
     if (calendarVisible.get()) {
-      const { empuje, limiteIzquierdo } = empujeDesdeIzquierda(m.x, anchoMonitor, ANCHO_CALENDARIO)
+      const { empuje, limiteIzquierdo } = empujeDesdeIzquierda(m.x, ANCHO_CALENDARIO)
       limiteMin = limiteIzquierdo
       limiteMax = Math.max(limiteMin, limiteMax)
       aplicarEmpuje(empuje)

@@ -34,7 +34,7 @@ fi
 f="${1:-}"
 
 # ── Toggle (ausente/ilegible → activado) ──────────────────────────────────────
-SEC_CONFIG="$HOME/.config/gigishell/security.json"
+SEC_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/security.json"
 if command -v jq >/dev/null 2>&1 && [[ -f "$SEC_CONFIG" ]]; then
     enabled=$(jq -r 'if has("sandboxLaunch") then (.sandboxLaunch|tostring) else "true" end' \
         "$SEC_CONFIG" 2>/dev/null)

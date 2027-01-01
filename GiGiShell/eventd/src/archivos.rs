@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::notif::{notificar, Agrupador, Grupo, Salida, CALMA, TOPE};
-use crate::sistema::{home, Config, Entorno, Real, PKG_GRACIA};
+use crate::sistema::{directorio_configuracion, home, Config, Entorno, Real, PKG_GRACIA};
 
 /// Ventana ANCHA durante una actualización: un `pacman -Syu` de tres minutos sale en
 /// una sola tarjeta al terminar, no en una cada 20 s.
@@ -373,7 +373,7 @@ impl Vigilancia {
 pub fn correr(salida: Salida) {
     let home = home();
     let home_s = home.to_string_lossy().into_owned();
-    let mut cfg = Config::new(home.join(".config/gigishell/security.json"));
+    let mut cfg = Config::new(directorio_configuracion().join("gigishell/security.json"));
     let mut env = Real::default();
 
     let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };

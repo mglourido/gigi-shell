@@ -45,8 +45,8 @@
 SUMINISTROS=/sys/class/power_supply
 # shellcheck source=lib/bateria.sh
 source "$HOME/.config/hypr/scripts/lib/bateria.sh"
-POWER_SAVE_CONFIG="$HOME/.config/power-save/config.json"
-AGS_PREFS_CONFIG="$HOME/.config/gigishell/preferences.json"
+POWER_SAVE_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/power-save/config.json"
+AGS_PREFS_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json"
 LOW_THRESHOLDS=(10 8 6 4 2 0)
 DEFAULT_POWER_SAVE_THRESHOLD=15
 # Marcas de «leído hasta aquí» de cada config (ver config_cambiada). En tmpfs: solo

@@ -32,7 +32,7 @@ use crate::clamav::{Motivo, TOPE_FICHERO};
 use crate::cola::{self, ControlAuto};
 use crate::motor::{self, Incierto};
 use crate::notif::{aviso_con_boton, formatear, log, notificar, recortar, Grupo, Salida};
-use crate::sistema::{hay_juegos_abiertos, home, Config};
+use crate::sistema::{directorio_configuracion, hay_juegos_abiertos, home, Config};
 
 const DELAY: Duration = Duration::from_secs(13);
 const SETTLE: u64 = 15;
@@ -260,7 +260,7 @@ pub struct AjustesDl {
 
 /// Los de `security.json` ahora mismo.
 pub fn ajustes_actuales() -> AjustesDl {
-    ajustes_de(&leer_json(&home().join(".config/gigishell/security.json")))
+    ajustes_de(&leer_json(&directorio_configuracion().join("gigishell/security.json")))
 }
 
 /// Peso máximo de lo automático. A la mejor velocidad medida (~26 MB/s), en los 5 minutos de
@@ -412,7 +412,7 @@ pub fn motivo_pausa(a: &AjustesDl) -> Option<&'static str> {
         if a.pausa_bateria {
             return Some("bateria");
         }
-        let umbral = umbral_de(&leer_json(&home().join(".config/power-save/config.json")));
+        let umbral = umbral_de(&leer_json(&directorio_configuracion().join("power-save/config.json")));
         return (porcentaje_bateria() <= umbral).then_some("ahorro");
     }
     None

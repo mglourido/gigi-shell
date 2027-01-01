@@ -25,6 +25,14 @@ T.caso("prefs y el tope del mosaico aguantan cualquier preferences.json", functi
   end
 end)
 
+T.caso("las preferencias compartidas se leen del XDG personalizado", function()
+  local m = T.nuevo()
+  m.entorno.XDG_CONFIG_HOME = m.hogar .. "/config-personalizada"
+  m.prefs('{"maxVentanasEscritorio":2}')
+  m.escribir("config-personalizada/gigishell/preferences.json", '{"maxVentanasEscritorio":7}')
+  T.igual(m.cargar("util").limite_mosaico(), 7)
+end)
+
 T.caso("el mosaico no cuenta flotantes, tragadas ni la ventana excluida", function()
   local m = T.nuevo()
   local util = m.cargar("util")
