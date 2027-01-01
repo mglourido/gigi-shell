@@ -49,9 +49,9 @@ T.caso("todo lo que se lanza del repositorio existe y es ejecutable", function()
   local m, _, todo = arrancar()
   local n = 0
   local cfg = m.hogar .. "/.config/"
-  for ruta in todo:gmatch("'([^']+%.sh)'") do
+  for lanzada in todo:gmatch("'([^']+%.sh)'") do
     n = n + 1
-    if ruta:sub(1, #cfg) == cfg then ruta = T.RAIZ .. "/" .. ruta:sub(#cfg + 1) end
+    local ruta = lanzada:sub(1, #cfg) == cfg and T.RAIZ .. "/" .. lanzada:sub(#cfg + 1) or lanzada
     assert(os.execute("test -x '" .. ruta .. "'"), "no existe o no es ejecutable: " .. ruta)
   end
   assert(n >= 20, "solo se han encontrado " .. n .. " scripts")
