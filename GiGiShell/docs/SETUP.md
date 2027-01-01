@@ -57,7 +57,7 @@ binarios nativos, tests y prioridad del panel propone lo que elegiste antes.
 | ¿Instalar la documentación? | sí | Carpeta `docs/` ([detalle](#documentación)). |
 | ¿Binarios optimizados para esta CPU? | no | No funcionarán en otro PC. |
 | ¿Ejecutar los tests? | sí | Los de cada binario Rust antes de instalarlo (si fallan, no se instala) y, si vas a desarrollar, los de `tests/` al final. |
-| ¿Dar prioridad al panel con la CPU saturada? | sí | Solo si `ananicy-cpp.service` ya está activo o habilitado. Aplica `nice -6` al panel al volver a iniciar sesión. |
+| ¿Dar prioridad al panel con la CPU saturada? | sí | Si falta `ananicy-cpp`, lo instala junto con los demás paquetes. Configura Ananicy para que el panel use `nice -6` al volver a iniciar sesión. |
 | ¿Sustituir tu gestor de energía por TLP? | no | Solo en portátiles que ya tengan otro activo. |
 | ¿`yay` o `paru`? | `yay` | Solo si no tienes ninguno. |
 | ¿Cambiar el shell a Zsh? | sí | Solo si tu shell de inicio es otro. |
@@ -74,6 +74,7 @@ Al terminar, si no vas a desarrollar, borra lo que solo servía para compilar:
 - lo que la instalación haya añadido a las cachés de `yay`, `paru` y Go (lo que ya tuvieras no se toca).
 
 Al actualizar se conserva la elección de Ananicy; si nunca la hiciste, no se activa: sale en la reinstalación completa.
+Con `--sin-paquetes`, la pregunta solo aparece si `ananicy-cpp.service` ya está activo o habilitado.
 La elección queda en `$XDG_CONFIG_HOME/gigishell/ananicy-ags` (por defecto bajo
 `~/.config`). Para desactivarla, escribe `no` en ese archivo y vuelve a iniciar sesión.
 Si retiras GiGiShell de todos los usuarios del equipo, puedes borrar también

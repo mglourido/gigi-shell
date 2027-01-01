@@ -27,7 +27,7 @@ funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_
     instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
     configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve generar_locale \
-    elegir_ananicy_ags instalar_regla_ananicy_ags base_xdg_es_nuestra \
+    elegir_ananicy_ags instalar_regla_ananicy_ags install_packages base_xdg_es_nuestra \
     preguntar_rutas_servicios cargar_rutas_servicios avisar_ruta_no_leida
 sed -i -e "s|/sys/class/power_supply|$T/energia|g" -e "s|/sys/bus/pci/devices|$T/pci|g" \
     -e "s|/var/lib/pacman/db.lck|$T/db.lck|g" -e "s|/proc/\[0-9\]\*/comm|$T/proc/[0-9]*/comm|" \
@@ -180,30 +180,47 @@ guion 'generar_locale es_ES.UTF-8; echo "sigue ${#DEGRADED[@]}"'
 contiene "si falla, avisa y la instalación sigue" '^sigue 1$' "$SALIDA"
 
 # ── Ananicy: elección para el panel ──
+elegir_ananicy() {
+    guion "MODO_INSTALACION=$1 ACTUALIZAR=$2 INTERACTIVE=$3
+elegir_ananicy_ags '$T/ananicy-ags'"
+}
 falso systemctl 'exit 1'
-guion "INTERACTIVE=0 ACTUALIZAR=0; elegir_ananicy_ags '$T/ananicy-ags'"
-igual "sin Ananicy activo ni habilitado no ofrece la integración" "" "$SALIDA"
-falso systemctl '[[ $1 == is-enabled && $3 == ananicy-cpp.service ]]'
-guion "INTERACTIVE=0 ACTUALIZAR=0; elegir_ananicy_ags '$T/ananicy-ags'"
-igual "con Ananicy habilitado, el valor de fábrica es sí" si "$SALIDA"
-guion "INTERACTIVE=1 ACTUALIZAR=1; elegir_ananicy_ags '$T/ananicy-ags'"
+elegir_ananicy completa 0 0
+igual "la instalación completa ofrece Ananicy aunque falte" si "$SALIDA"
+elegir_ananicy sin-paquetes 0 0
+igual "sin gestionar paquetes, hace falta un servicio activo o habilitado" "" "$SALIDA"
+elegir_ananicy completa 1 1
 igual "una actualización sin elección previa no activa nada" "" "$SALIDA"
 printf 'si\n' > "$T/ananicy-ags"
-guion "INTERACTIVE=1 ACTUALIZAR=1; elegir_ananicy_ags '$T/ananicy-ags'"
-igual "una actualización conserva el sí" si "$SALIDA"
+elegir_ananicy completa 1 1
+igual "una actualización conserva el sí aunque falte el servicio" si "$SALIDA"
+falso systemctl '[[ $1 == is-enabled && $3 == ananicy-cpp.service ]]'
+elegir_ananicy sin-paquetes 0 0
+igual "sin gestionar paquetes, permite usar el servicio habilitado" si "$SALIDA"
 printf 'no\n' > "$T/ananicy-ags"
-falso systemctl '[[ $1 == is-active && $3 == ananicy-cpp.service ]]'
-guion "INTERACTIVE=1 ACTUALIZAR=1; elegir_ananicy_ags '$T/ananicy-ags'"
-igual "una actualización conserva el no aunque Ananicy esté activo" no "$SALIDA"
+elegir_ananicy completa 1 1
+igual "una actualización conserva el no aunque Ananicy esté habilitado" no "$SALIDA"
 
 utilidades install
-falso systemctl "printf '%s\n' \"\$*\" >> '$REG'"
-guion "instalar_regla_ananicy_ags '$RAIZ/system/ananicy/gigishell-ags.rules'"
+instalar_regla="instalar_regla_ananicy_ags '$RAIZ/system/ananicy/gigishell-ags.rules'"
+falso systemctl 'exit 1'
+guion "$instalar_regla"
+contiene "si falló la instalación del paquete, avisa" 'No encontré ananicy-cpp.service' "$SALIDA"
+[[ ! -e "$T/ananicy.d/gigishell-ags.rules" ]] || fallo "sin servicio no escribe la regla"
+falso systemctl "case \$1 in
+    cat) exit 0 ;;
+    enable) [[ -f '$T/ananicy.d/gigishell-ags.rules' ]] || exit 1 ;;
+    *) exit 1 ;;
+esac
+printf '%s\n' \"\$*\" >> '$REG'"
+guion "$instalar_regla"
 igual "instala la prioridad del panel" '{ "name": "gigishell-ags", "nice": -6 }' \
     "$(cat "$T/ananicy.d/gigishell-ags.rules")"
-igual "recarga Ananicy solo si ya está activo" 'try-reload-or-restart ananicy-cpp.service' "$(registro)"
+igual "habilita y arranca el servicio después de instalar la regla" 'enable --now ananicy-cpp.service' "$(registro)"
+falso systemctl "case \$1 in cat|is-active) exit 0 ;; esac; printf '%s\n' \"\$*\" >> '$REG'"
 printf 'ajuste local\n' > "$T/ananicy.d/gigishell-ags.rules"
-guion "instalar_regla_ananicy_ags '$RAIZ/system/ananicy/gigishell-ags.rules'"
+guion "$instalar_regla"
+igual "recarga Ananicy si ya está activo" 'try-reload-or-restart ananicy-cpp.service' "$(registro)"
 igual "conserva una regla que el usuario ya personalizó" 'ajuste local' "$(cat "$T/ananicy.d/gigishell-ags.rules")"
 
 # ── Paquetes ──
@@ -220,6 +237,26 @@ igual "rechazado o fallido sin permiso: se detiene sin reintentar" "1 1" "$rc $(
 guion "ASSUME_YES=1; $instalar"
 contiene "con permiso, reintenta uno a uno y anota el culpable" '^fallidos=malo$' "$SALIDA"
 no_contiene "sin reinstalar lo que ya está" ' puesto$' "$(grep -- ' -S ' "$REG")"
+
+instalar_con_ananicy() {
+    guion "ANANICY_AGS=$1 GPU_PERFIL='$T/gpu-perfil' DESARROLLO=0 TLP_HABILITADO=0 gestor_energia_activo=0
+sudo_prime() { :; }
+asegurar_ayudante_aur() { AYUDANTE_AUR=yay; }
+run_interactive() { \"\$@\"; }
+ASSUME_YES=0
+install_packages"
+    igual "el paso de paquetes termina bien" 0 "$rc"
+}
+ayudante 0
+falso systemctl 'exit 0'
+falso pacman 'exit 1'
+instalar_con_ananicy si
+contiene "Ananicy se incluye en la misma transacción que AGS" '^yay -Syu --needed .* aylurs-gtk-shell-git libastal-meta ananicy-cpp$' "$(registro)"
+instalar_con_ananicy no
+no_contiene "con no, omite Ananicy" 'ananicy-cpp' "$(registro)"
+falso pacman '[[ $1 == -T && $2 == ananicy-cpp ]]'
+instalar_con_ananicy si
+no_contiene "con Ananicy instalado, omite el paquete" 'ananicy-cpp' "$(registro)"
 
 # ── Perfil de GPU ──
 equipo() {   # con_batería vendor…
