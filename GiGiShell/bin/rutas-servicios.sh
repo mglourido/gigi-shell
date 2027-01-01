@@ -122,8 +122,11 @@ logind_lee_powerkey() {
 
 sudoers_archivos_activos() {
   local salida
-  salida="$(como_root_servicio env LC_ALL=C visudo -c)" || return 1
-  sed -n 's/: parsed OK$//p' <<< "$salida"
+  # visudo devuelve error si un archivo ajeno no está en 0440, pero sigue nombrando los
+  # válidos. Con un error de sintaxis, que sí rompe la política, no nombra ninguno.
+  salida="$(como_root_servicio env LC_ALL=C visudo -c)" || true
+  salida="$(sed -n 's/: parsed OK$//p' <<< "$salida")"
+  [[ -n "$salida" ]] && printf '%s\n' "$salida"
 }
 
 como_root_servicio() {

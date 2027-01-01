@@ -717,6 +717,16 @@ retirar_permiso_tlp() {
   fi
 }
 
+# ¿Coincide el archivo con alguna versión de esa base en el historial? Entonces lo pusimos nosotros
+# y nadie lo ha editado. Solo compara identificadores: el clon es parcial y no hay que bajar nada.
+base_xdg_es_nuestra() {
+  local hash historial
+  hash="$(git hash-object --no-filters -- "$1" 2>/dev/null)" || return 1
+  historial="$(GIT_NO_LAZY_FETCH=1 gigishell log --format= --raw --no-abbrev --no-renames \
+    HEAD -- ":(top,glob)*/$2" 2>/dev/null)" || return 1
+  [[ "$historial" == *" $hash "* ]]
+}
+
 instalar_regla_ananicy_ags() {
   local destino=/etc/ananicy.d/gigishell-ags.rules
   if [[ ! -f "$destino" ]] && ! sudo install -Dm644 "$1" "$destino"; then
@@ -1584,13 +1594,23 @@ configure_default_shell() {
     else
       warn "No pude instalar i2c-dev.conf; el brillo por DDC/CI no funcionará hasta hacerlo."
     fi
-    # Rellena bases ausentes. Si una app ya encuentra el fichero en su
-    # XDG_CONFIG_DIRS, esa configuración pertenece al usuario o administrador.
+    # Instala las bases ausentes y actualiza las que pusimos nosotros. Una ajena o editada
+    # pertenece al usuario o administrador: se conserva y se avisa.
     bases_xdg_ok=1
     for base_xdg in kdeglobals mimeapps.list; do
       servicio_xdg=kde
       [[ "$base_xdg" == mimeapps.list ]] && servicio_xdg=mime
-      if xdg_buscar_config_global "$base_xdg" >/dev/null; then
+      if activa="$(xdg_buscar_config_global "$base_xdg")"; then
+        if ! cmp -s "$GIGISHELL/$base_xdg" "$activa"; then
+          if ! base_xdg_es_nuestra "$activa" "$base_xdg"; then
+            info "$activa no es una base de GiGiShell o está editada; la conservo. Para usar la nuestra: sudo install -Dm644 $GIGISHELL/$base_xdg $activa"
+          elif destino="$(destino_servicio "$servicio_xdg" "$base_xdg")" &&
+               sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino"; then
+            info "Base de escritorio actualizada en $destino."
+          else
+            warn "No pude actualizar la base $activa."
+          fi
+        fi
         if [[ -n "${RUTAS_PEDIDAS[$servicio_xdg]:-}" ]]; then
           info "$servicio_xdg: se conserva la base global que ya lee la sesión."
         fi

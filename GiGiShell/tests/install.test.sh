@@ -27,7 +27,7 @@ funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_
     instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
     configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve generar_locale \
-    elegir_ananicy_ags instalar_regla_ananicy_ags
+    elegir_ananicy_ags instalar_regla_ananicy_ags base_xdg_es_nuestra
 sed -i -e "s|/sys/class/power_supply|$T/energia|g" -e "s|/sys/bus/pci/devices|$T/pci|g" \
     -e "s|/var/lib/pacman/db.lck|$T/db.lck|g" -e "s|/proc/\[0-9\]\*/comm|$T/proc/[0-9]*/comm|" \
     -e "s|/proc/}|$T/proc/}|" -e "s|/etc/shells|$T/shells|g" -e "s|/etc/locale.gen|$T/locale.gen|g" \
@@ -86,6 +86,30 @@ rm -- "$DESTINO_SUDOERS"
 falso visudo 'exit 0'
 guion "GIGISHELL='$RAIZ'; instalar_sudoers '$T/plantilla' '$DESTINO_SUDOERS' aviso || echo rechazada"
 [[ ! -e "$DESTINO_SUDOERS" ]] || fallo "si sudo no lee la regla nueva, no se deja instalada"
+falso visudo "[[ \$1 == -cf ]] && exit 0; printf '%s: parsed OK\n' '$DESTINO_SUDOERS'; exit 1"
+guion "GIGISHELL='$RAIZ'; instalar_sudoers '$T/plantilla' '$DESTINO_SUDOERS' aviso"
+[[ -f "$DESTINO_SUDOERS" ]] || fallo "un fichero ajeno con malos permisos no impide instalar la regla"
+
+# ── Bases de /etc/xdg: se actualizan las nuestras y se respetan las demás ──
+utilidades git cmp realpath stat
+BX=$T/bases; mkdir -p "$BX/casa/GiGiShell" "$BX/xdg"
+gitbx() { git --git-dir="$BX/repo" --work-tree="$BX/casa" -c user.name=x -c user.email=x@x -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+git init -q --bare "$BX/repo"
+for v in vieja nueva; do
+    echo "$v" > "$BX/casa/GiGiShell/kdeglobals"; echo "$v" > "$BX/casa/GiGiShell/mimeapps.list"
+    (cd "$BX/casa" && gitbx add GiGiShell && gitbx commit -qm "$v")
+done
+sed -n '/^    bases_xdg_ok=1$/,/^    done$/p' "$RAIZ/install.sh" > "$T/bases.sh"
+grep -q base_xdg_es_nuestra "$T/bases.sh" || fallo "el paso de las bases ya no se puede extraer"
+echo vieja > "$BX/xdg/kdeglobals"; echo editada > "$BX/xdg/mimeapps.list"
+falso install 'cp "${@: -2:1}" "${@: -1}"'
+guion "GIGISHELL='$BX/casa/GiGiShell' XDG_CONFIG_DIRS='$BX/xdg'; declare -A RUTAS_PEDIDAS=()
+gigishell() { git --git-dir='$BX/repo' --work-tree='$BX/casa' \"\$@\"; }
+source '$RAIZ/bin/config-xdg.sh'; source '$RAIZ/bin/rutas-servicios.sh'; directorio_administrado() { :; }
+cd '$BX/casa'; source '$T/bases.sh'"
+igual "una base nuestra de una versión anterior se actualiza" nueva "$(cat "$BX/xdg/kdeglobals")"
+igual "una base editada se conserva" editada "$(cat "$BX/xdg/mimeapps.list")"
+contiene "y se dice cómo reemplazarla" 'sudo install -Dm644 .*/mimeapps.list' "$SALIDA"
 
 # ── Idioma de las fechas (el LC_TIME de env.lua) ──
 utilidades tee grep sed

@@ -11,7 +11,8 @@ KConfig combina los archivos `kdeglobals` de `XDG_CONFIG_DIRS` con el del usuari
 Las apps guardan cambios en archivos locales editables.
 
 - Con la búsqueda estándar, el instalador ofrece las bases de GiGiShell en `/etc/xdg` cuando las
-  apps todavía no encuentran el archivo. Si ya hay una base visible, conserva su contenido.
+  apps todavía no encuentran el archivo. Si la que hay es una versión anterior de la de GiGiShell, la
+  actualiza; si es ajena o está editada, la conserva y muestra la orden para reemplazarla.
 - Con `XDG_CONFIG_DIRS` personalizado, `link.sh` y `preflight.sh --installed` comprueban los
   directorios configurados en orden. Si excluyes `/etc/xdg`, instala tus bases en uno de los
   directorios que sí consulta la sesión.

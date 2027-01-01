@@ -30,7 +30,9 @@ fi
 install -o root -g root -m440 -- "$origen" "$temporal/regla"
 restaurar=1
 mv -fT -- "$temporal/regla" "$destino"
-activos="$(visudo -c)"
+# Un archivo ajeno con otros permisos da error, pero no impide que sudo lea esta regla: decide
+# que visudo la nombre como válida. Con un error de sintaxis no nombra ninguna y se restaura.
+activos="$(visudo -c)" || true
 while IFS= read -r archivo; do
   if [[ "$archivo" -ef "$destino" ]]; then
     restaurar=0

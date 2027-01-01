@@ -64,6 +64,11 @@ if command -v udevadm >/dev/null && udevadm verify --help >/dev/null 2>&1; then
     [[ "$salida" == *"$reglas"* ]] || fallo "udev encuentra la regla en el directorio alternativo"
 fi
 
+como_root_servicio() { printf '/etc/sudoers: parsed OK\n'; echo '/etc/sudoers.d/otro: bad permissions' >&2; return 1; }
+igual "un sudoers ajeno con malos permisos no oculta los válidos" /etc/sudoers "$(sudoers_archivos_activos 2>/dev/null)"
+como_root_servicio() { return 1; }
+if sudoers_archivos_activos; then fallo "con la política rota no hay archivos válidos"; fi
+
 mkdir -p "$R/política adicional"
 printf '@includedir "%s" # administrada\n' "$R/política adicional" > "$R/sudoers"
 sudoers_archivos_activos() { printf '%s\n' "$R/sudoers"; }
