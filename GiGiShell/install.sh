@@ -2340,16 +2340,10 @@ configure_default_shell() {
   # --- 7. Generar el CSS que carga app.ts ---
     SCSS="$GIGISHELL/ags/estilos/style.scss"
     CSS="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/out.css"
-    APP_ICONS="$GIGISHELL/ags/config/app_icons.json"
 
     [[ -f "$SCSS" ]] || die "Falta $SCSS. La copia de GiGiShell está incompleta; vuelve a ejecutar el instalador o comprueba la rama '$BRANCH'."
-    if [[ ! -s "$APP_ICONS" ]]; then
-    warn "Falta $APP_ICONS o está vacío; los workspaces usarán iconos gráficos."
-    elif command -v jq >/dev/null 2>&1; then
-    jq -e 'type == "object" and length > 0 and all(to_entries[]; (.key | type == "string") and (.value | type == "string"))' \
-      "$APP_ICONS" >/dev/null \
-      || warn "$APP_ICONS no contiene un mapa válido; los workspaces usarán iconos gráficos."
-    fi
+    source "$GIGISHELL/bin/lib/iconos-workspace.sh" || die "Falta el validador de iconos del workspace."
+    problema_iconos="$(validar_iconos_workspace "$GIGISHELL/ags/config")" || die "$problema_iconos. Comprueba el checkout de GiGiShell."
     # out.css es una caché fuera del repo (~/.cache/gigishell/): la genera
     # ags/scripts/compilar-css.sh (el mismo que corre antes de cada `ags run`). Sin sass solo es fatal si no hay ninguno previo.
     info "Compilando el CSS de AGS ..."

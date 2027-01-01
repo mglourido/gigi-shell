@@ -25,6 +25,7 @@ import {
 import BotonEscritorio, {
   type InteraccionesBotonEscritorio,
 } from "./BotonEscritorio"
+import { observarCambiosIconos } from "../../../servicios/aplicaciones/iconosSistema"
 import { obtenerIconosClientesEscritorio } from "../../../servicios/escritorios/iconos"
 import { sonEscritoriosEquivalentes } from "../../../servicios/escritorios/modelo"
 import { esEscritorioEspecial } from "../../../servicios/escritorios/especiales"
@@ -238,6 +239,7 @@ export default function Escritorios(
   }
 
   const dejarDatos = suscribirDatosEscritorios(actualizar)
+  const dejarIconos = observarCambiosIconos(actualizar)
   const dejarLimite = workspaceVisibleLimit.subscribe(actualizar)
   const dejarVisibilidad = visibilidad.visible.subscribe(() => {
     if (visibilidad.visible.get()) fijarEscritoriosRenderizados(escritorios.get())
@@ -250,6 +252,7 @@ export default function Escritorios(
 
   onCleanup(() => {
     dejarDatos()
+    dejarIconos()
     dejarLimite()
     dejarVisibilidad()
     dejarVistaPrevia()

@@ -1,4 +1,4 @@
-// Lectura y escritura de los almacenes JSON del shell (`~/.config/gigishell/*.json`).
+// Lectura y escritura de los almacenes JSON del shell (`$XDG_CONFIG_HOME/gigishell/*.json`).
 //
 // Nació en `modulos/notificaciones/estado/persistencia.ts`; vive aquí porque no tiene nada de
 // específico de las notificaciones y el calendario necesitaba exactamente lo mismo. Aquel módulo
@@ -14,6 +14,8 @@
 // La variante `_bytes_` toma un `GLib.Bytes` cuyo ciclo de vida sí queda garantizado.
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
+
+export { rutaConfig } from "./rutas"
 
 export function cargarJson<T>(path: string, fallback: T, label: string): T {
   // Que el fichero no exista NO es un fallo: es el primer arranque, o un almacén que el usuario
@@ -115,9 +117,4 @@ export function crearGuardadoJsonProgramado(
       return GLib.SOURCE_REMOVE
     })
   }
-}
-
-/** Ruta de un JSON de configuración del shell. */
-export function rutaConfig(nombre: string): string {
-  return `${GLib.get_user_config_dir()}/gigishell/${nombre}`
 }

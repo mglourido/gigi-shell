@@ -3,7 +3,7 @@ import { after, beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { execAsync, simular } from "../energia/_falsos.ts"
 
 const dir = mkdtempSync(join(tmpdir(), "rutas-"))
@@ -16,6 +16,7 @@ simular({
   "gi://GLib": { default: {
     PRIORITY_DEFAULT: 0, FileTest: { EXISTS: 0, IS_REGULAR: 1 },
     get_user_config_dir: () => config,
+    path_get_dirname: dirname,
     get_system_config_dirs: () => [join(dir, "xdg-vacio"), join(dir, "xdg")],
     file_test: (r: string) => existsSync(r),
     file_get_contents: (r: string) => [true, new Uint8Array(readFileSync(r))],

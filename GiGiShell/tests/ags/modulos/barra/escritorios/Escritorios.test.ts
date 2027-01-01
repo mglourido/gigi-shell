@@ -17,6 +17,8 @@ const cliente = (address: string, id: number, extra = {}) => ({ address, workspa
 let espacios = [ws(1), ws(2), ws(3), ws(9, otro)]
 let clientes = [cliente("a1", 1), cliente("b2", 2), cliente("c3", 3), cliente("z9", 9)]
 let refrescarDatos: () => void = () => {}
+const cambiosIconos = new Set<() => void>()
+let glifo = "G"
 // Lo que contesta el compositor al preguntarle por Ctrl.
 let control = false
 let suscripciones = 0
@@ -56,10 +58,16 @@ if (!sinAgs) {
     "ags/servicios/escritorios/especiales": { esEscritorioEspecial: (id: number) => id < 0 },
     "ags/servicios/ventanas/emergentesX11": { esVentanaEmergenteX11: (c: any) => !!c.emergente },
     "ags/modulos/barra/componentes/tituloBarra": { tituloBarra: (w: any, f: unknown) => { w.titulo = f } },
+    "ags/servicios/aplicaciones/iconosSistema": {
+      observarCambiosIconos: (fn: () => void) => {
+        cambiosIconos.add(fn)
+        return () => { cambiosIconos.delete(fn) }
+      },
+    },
     "ags/servicios/escritorios/iconos": {
       TAMANO_IMAGEN: 16,
       obtenerIconosClientesEscritorio: (cs: any[]) => cs.map((c) => ({
-        direccion: c.address, esGlifo: true, icono: "G", tamano: 16, claseAplicacion: "x",
+        direccion: c.address, esGlifo: true, icono: glifo, tamano: 16, claseAplicacion: "x",
         flotante: false, descripcion: () => `titulo ${c.address}`,
       })),
     },
@@ -115,6 +123,21 @@ test("salen los escritorios de ESTE monitor con ventanas o activo, sin contar em
   desmontar()
   assert.equal(suscripciones, 0)
   clientes = [cliente("a1", 1), cliente("b2", 2), cliente("c3", 3), cliente("z9", 9)]
+})
+
+test("un cambio de iconos refresca la barra sin una señal de Hyprland", { skip: sinAgs }, () => {
+  const t = montar()
+  const iconos = () => textos(t.botones()[0], false)
+  assert.ok(iconos().includes("G"))
+  glifo = "Nuevo glifo"
+  try {
+    for (const cambiar of cambiosIconos) cambiar()
+    assert.ok(iconos().includes("Nuevo glifo"))
+  } finally {
+    glifo = "G"
+    desmontar()
+  }
+  assert.equal(cambiosIconos.size, 0)
 })
 
 test("clic enfoca el escritorio; Ctrl+clic y un número lo renumera; Escape lo cancela", { skip: sinAgs }, async () => {

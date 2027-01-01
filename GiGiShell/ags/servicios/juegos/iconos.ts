@@ -1,10 +1,10 @@
-import Gio from "gi://Gio"
+import type Gio from "gi://Gio"
 import { obtenerEntradaEscritorio } from "../aplicaciones/entradasEscritorio"
 import {
   esIconoUtilizable,
-  nombreBaseAplicacion,
   obtenerNombreIconoAplicacion,
 } from "../aplicaciones/iconos"
+import { nombreBaseAplicacion } from "../aplicaciones/identificadores"
 import type { ClienteConProceso } from "./evidencia"
 
 export interface AparienciaJuego {
@@ -24,20 +24,28 @@ function embellecer(clase: string): string {
     .trim() || "Juego"
 }
 
+export function nombreJuego(
+  cliente: ClienteConProceso | null | undefined,
+  nombreEntrada: string | null,
+): string {
+  if (nombreEntrada) return nombreEntrada
+  const titulo = (cliente?.title ?? "").trim()
+  if (titulo && titulo.length <= 40) return titulo
+
+  const clase = (cliente?.class ?? "").toLowerCase()
+  const claseInicial = (cliente?.initialClass ?? cliente?.initial_class ?? "").toLowerCase()
+  const esSteam = /steam_app_\d+/.test(clase) || /steam_app_\d+/.test(claseInicial)
+  return esSteam ? "Juego de Steam" : embellecer(clase || claseInicial)
+}
+
 export function describirJuego(
   cliente: ClienteConProceso | null | undefined,
 ): AparienciaJuego {
-  const clase = (cliente?.class ?? "").toLowerCase()
-  const claseInicial = (cliente?.initialClass ?? cliente?.initial_class ?? "").toLowerCase()
-  const titulo = (cliente?.title ?? "").trim()
   const entrada = obtenerEntradaEscritorio(cliente)
-
   const icono = entrada && esIconoUtilizable(entrada.icono) ? entrada.icono : null
-  const nombreIcono = icono ? null : obtenerNombreIconoAplicacion(cliente)
-  const esSteam = /steam_app_\d+/.test(clase) || /steam_app_\d+/.test(claseInicial)
-  const nombre = entrada?.nombre
-    || (titulo && titulo.length <= 40 ? titulo : "")
-    || (esSteam ? "Juego de Steam" : embellecer(clase || claseInicial))
-
-  return { nombre, icono, nombreIcono }
+  return {
+    nombre: nombreJuego(cliente, entrada?.nombre ?? null),
+    icono,
+    nombreIcono: icono ? null : obtenerNombreIconoAplicacion(cliente),
+  }
 }

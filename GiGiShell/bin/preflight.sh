@@ -31,7 +31,7 @@ required=(
   install.sh bin/link.sh bin/config-xdg.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh bin/lib/perfiles.sh
   bin/rutas-servicios.sh bin/rutas-guardadas.sh bin/instalar-regla-sudoers.sh
   bin/configurar-dolphin.sh bin/configurar-vscode.sh bin/generar-hyprcursor.sh
-  bin/rust-al-dia.sh
+  bin/rust-al-dia.sh bin/lib/iconos-workspace.sh
   ags/app.ts ags/estilos/style.scss
   mimeapps.list menus/applications.menu kdeglobals qt6ct/qt6ct.conf
   mime/packages/text-x-xresources.xml mime/packages/text-x-codigo.xml
@@ -166,13 +166,9 @@ if command -v python3 >/dev/null 2>&1; then
 fi
 
 [[ -s "${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/out.css" ]] || warn "~/.cache/gigishell/out.css aún no está compilado (lo genera ags/scripts/compilar-css.sh al arrancar AGS)"
-app_icons="$GIGISHELL/ags/config/app_icons.json"
-if [[ ! -s "$app_icons" ]]; then
-  warn "sin ags/config/app_icons.json (los workspaces usarán iconos gráficos)"
-elif command -v jq >/dev/null 2>&1; then
-  jq -e 'type == "object" and length > 0 and all(to_entries[]; (.key | type == "string") and (.value | type == "string"))' \
-    "$app_icons" >/dev/null 2>&1 \
-    || warn "ags/config/app_icons.json no es un mapa válido (se usarán iconos gráficos)"
+if [[ -f "$GIGISHELL/bin/lib/iconos-workspace.sh" ]]; then
+  source "$GIGISHELL/bin/lib/iconos-workspace.sh"
+  problema_iconos="$(validar_iconos_workspace "$GIGISHELL/ags/config")" || fail "$problema_iconos"
 fi
 # Catálogo de avisos del sistema: sin él la pestaña Sistema sale vacía y ningún aviso trae
 # sus efectos de fábrica. La validación completa (ids, alias, anulaciones) es el test
