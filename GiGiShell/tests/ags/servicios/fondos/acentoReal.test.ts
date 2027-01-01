@@ -82,7 +82,8 @@ simular({
   },
   "ags/process": {
     execAsync: (argv: string[]) => new Promise((dar, fallar) => {
-      lanzados.push(argv[1].split("/").pop()!)
+      // Si Ananicy le ha subido la prioridad a node, `prioridadNormal` antepone `nice -n N`.
+      lanzados.push(argv.find((a) => a.endsWith(".py"))!.split("/").pop()!)
       execFile(argv[0], argv.slice(1), { env }, (e, out, err) => (e ? fallar(new Error(err.trim())) : dar(out)))
     }),
   },
