@@ -23,22 +23,27 @@ import {
 } from "./ejecutables.modelo"
 
 const CASA = GLib.get_home_dir()
+const PROFUNDIDAD_USUARIO = 4
+
+function carpetaEspecial(dir: GLib.UserDirectory): { ruta: string; profundidad: number }[] {
+  const ruta = GLib.get_user_special_dir(dir)
+  if (!ruta || !GLib.path_is_absolute(ruta)) return []
+  const absoluta = GLib.canonicalize_filename(ruta, null)
+  // Una carpeta XDG desactivada puede resolver a HOME. HOME se escanea a un nivel.
+  return absoluta === CASA || absoluta === "/" ? [] : [{ ruta: absoluta, profundidad: PROFUNDIDAD_USUARIO }]
+}
 
 /**
- * Carpetas fijas: `~` solo en su primer nivel (recorrerla entera sería escanear
- * el disco) y las de documentos y descargas, en los dos idiomas porque XDG las
- * crea en el de la instalación y hay equipos con las dos.
+ * Nombres históricos de documentos y descargas que algunos equipos conservan
+ * junto a la ruta activa de XDG.
  */
 const CARPETAS_FIJAS: { ruta: string; profundidad: number }[] = [
-  { ruta: "~", profundidad: 1 },
-  { ruta: "~/Documents", profundidad: 4 },
-  { ruta: "~/Documentos", profundidad: 4 },
-  { ruta: "~/Downloads", profundidad: 4 },
-  { ruta: "~/Descargas", profundidad: 4 },
+  { ruta: "~/Documents", profundidad: PROFUNDIDAD_USUARIO },
+  { ruta: "~/Documentos", profundidad: PROFUNDIDAD_USUARIO },
+  { ruta: "~/Downloads", profundidad: PROFUNDIDAD_USUARIO },
+  { ruta: "~/Descargas", profundidad: PROFUNDIDAD_USUARIO },
 ]
-export const CARPETAS_FIJAS_TEXTO = CARPETAS_FIJAS.map(c => c.ruta)
 
-const PROFUNDIDAD_USUARIO = 4
 const VIGENCIA_MS = 30_000
 /** Techo de líneas por carpeta: una carpeta con miles de `.png` no puede colgar Orion. */
 const MAX_POR_CARPETA = 4000
@@ -89,6 +94,9 @@ export function alActualizarEjecutables(fn: (ext: string | null) => void): () =>
 
 function carpetasAEscanear(): { ruta: string; profundidad: number }[] {
   const todas = [
+    { ruta: "~", profundidad: 1 },
+    ...carpetaEspecial(GLib.UserDirectory.DIRECTORY_DOCUMENTS),
+    ...carpetaEspecial(GLib.UserDirectory.DIRECTORY_DOWNLOAD),
     ...CARPETAS_FIJAS,
     ...orionRutasEjecutables.get().map(ruta => ({ ruta, profundidad: PROFUNDIDAD_USUARIO })),
   ]

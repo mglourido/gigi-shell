@@ -63,7 +63,7 @@ ficheros del mismo estilo (`opacidad-ventanas.json`, `preferences.json` para la 
 ## Perfiles de GPU: `gigishell/gpu/`
 
 Cuatro módulos (`laptop-hibrida`, `sobremesa-nvidia`, `sobremesa-amd`, `integrada`). El perfil lo dice
-`~/.config/gigishell/gpu-perfil`, un fichero local fuera del repo que escribe el instalador y que
+`${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil`, un fichero local fuera del repo que escribe el instalador y que
 nunca pisa. Cómo se elige, la tabla de hardware y cómo cambiarlo: [SETUP.md](SETUP.md#perfil-de-gpu).
 
 - `integrada.lua` no configura nada **a propósito**: es la forma de decir «Intel o AMD sola, nada que

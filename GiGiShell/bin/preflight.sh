@@ -110,7 +110,7 @@ while IFS= read -r modulo; do
 done < <(sed -nE 's/^[[:space:]]*util\.carga\("([^"]+)"\).*/\1/p' "$GIGISHELL/hypr/hyprland.lua")
 
 # Los perfiles de GPU no se cargan por nombre fijo (los elige el fichero local
-# ~/.config/gigishell/gpu-perfil), así que se validan contra la tabla de válidos.
+# ${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil), así que se validan contra la tabla de válidos.
 while IFS= read -r perfil; do
   [[ -f "$GIGISHELL/hypr/gigishell/gpu/$perfil.lua" ]] || fail "perfil de GPU ausente: gigishell/gpu/$perfil.lua"
 done < <(sed -nE 's/^[[:space:]]*\["([^"]+)"\][[:space:]]*=[[:space:]]*true.*/\1/p' "$GIGISHELL/hypr/gigishell/gpu.lua")
@@ -793,7 +793,7 @@ EOF
   # como el escritorio arranca igual el aviso se vuelve ruido de fondo que nadie atiende.
   # El instalador lo escribe solo (paso `gpu`); aquí sólo se comprueba que quedó puesto y
   # que el nombre existe como módulo — un nombre inválido no aplica NADA y avisa igual.
-  gpu_perfil_ruta="$HOME/.config/gigishell/gpu-perfil"
+  gpu_perfil_ruta="$(xdg_config_usuario)/gigishell/gpu-perfil"
   if [[ -s "$gpu_perfil_ruta" ]]; then
     gpu_perfil="$(tr -d '[:space:]' < "$gpu_perfil_ruta")"
     if [[ -f "$GIGISHELL/hypr/gigishell/gpu/$gpu_perfil.lua" ]]; then

@@ -5,7 +5,7 @@ solo el porqué de las decisiones que no se ven en el código.
 
 ## Perfil de GPU
 
-Se carga un único módulo de `hypr/gigishell/gpu/`, el que nombra `~/.config/gigishell/gpu-perfil`
+Se carga un único módulo de `hypr/gigishell/gpu/`, el que nombra `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil`
 (fichero local fuera del repo; lo escribe el instalador y nunca pisa uno existente).
 
 - `integrada.lua` no configura nada **a propósito**: es la forma explícita de decir «Intel o AMD

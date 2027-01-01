@@ -1,6 +1,6 @@
 -- ============================================================
 --  GPU — INTEGRADA  (solo Intel o solo AMD, sin NVIDIA)
---  Elegido por ~/.config/gigishell/gpu-perfil (ver gigishell/gpu.lua).
+--  Elegido por ${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil (ver gigishell/gpu.lua).
 --
 --  NO CONFIGURA NADA, Y ESE ES EL PUNTO. Sobre una iGPU sola, Mesa y
 --  aquamarine ya eligen bien: la GPU que maneja la pantalla es la única que

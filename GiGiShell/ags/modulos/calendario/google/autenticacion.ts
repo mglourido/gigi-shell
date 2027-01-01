@@ -12,8 +12,8 @@
 //   token. Es un **secreto**: vive fuera del repositorio, como `spotify-creds.json`, y no se
 //   escribe nunca en un log ni en un mensaje de error.
 // - `$XDG_RUNTIME_DIR/ags/google-calendar-token.json` — el access token, que caduca en una hora.
-//   Va en el directorio de ejecución, que es tmpfs y se **borra al cerrar sesión**: un token de una
-//   hora no tiene por qué sobrevivir en disco a un apagado, y así no hay que caducarlo a mano.
+//   Va en tmpfs y se **borra al cerrar sesión**, así no hay que caducarlo a mano. Sin una ruta
+//   absoluta en `XDG_RUNTIME_DIR`, se queda solo en memoria.
 
 import GLib from "gi://GLib"
 import { cargarJsonCrudo, rutaConfig, saveJsonAsync } from "../../../servicios/almacenamiento/json.ts"
@@ -21,9 +21,9 @@ import { curlSecreto } from "../../../utilidades/curlSecreto.ts"
 
 export const RUTA_CREDENCIALES = rutaConfig("google-calendar-creds.json")
 
-function rutaToken(): string {
-  const runtime = GLib.getenv("XDG_RUNTIME_DIR") ?? `/run/user/${GLib.getenv("UID") ?? "1000"}`
-  return `${runtime}/ags/google-calendar-token.json`
+function rutaToken(): string | null {
+  const runtime = GLib.getenv("XDG_RUNTIME_DIR")
+  return runtime?.startsWith("/") ? `${runtime}/ags/google-calendar-token.json` : null
 }
 
 interface Credenciales {
@@ -56,8 +56,12 @@ export function hayCuentaConfigurada(): boolean {
   return leerCredenciales() !== null
 }
 
+let tokenEnMemoria: TokenCacheado | null = null
+
 function leerTokenCacheado(): TokenCacheado | null {
-  const crudo = cargarJsonCrudo(rutaToken(), "google-calendar token")
+  const ruta = rutaToken()
+  if (!ruta) return tokenEnMemoria
+  const crudo = cargarJsonCrudo(ruta, "google-calendar token")
   if (crudo === null || typeof crudo !== "object") return null
   const b = crudo as Record<string, unknown>
   if (typeof b.accessToken !== "string" || typeof b.expiraEn !== "number") return null
@@ -121,7 +125,9 @@ async function refrescar(): Promise<string | null> {
       accessToken: datos.access_token,
       expiraEn: Math.floor(Date.now() / 1000) + duracion,
     }
-    saveJsonAsync(rutaToken(), token, "google-calendar token", 0o600)
+    const ruta = rutaToken()
+    if (ruta) saveJsonAsync(ruta, token, "google-calendar token", 0o600)
+    else tokenEnMemoria = token
     return token.accessToken
   } catch (e) {
     console.warn("[google-calendar] no se pudo refrescar el token:", e)
@@ -131,7 +137,10 @@ async function refrescar(): Promise<string | null> {
 
 /** Olvida el token en curso. Se llama al recibir un 401, antes de reintentar una sola vez. */
 export function invalidarToken() {
+  tokenEnMemoria = null
+  const ruta = rutaToken()
+  if (!ruta) return
   try {
-    GLib.unlink(rutaToken())
+    GLib.unlink(ruta)
   } catch (_) {}
 }

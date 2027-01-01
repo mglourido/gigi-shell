@@ -76,7 +76,7 @@ pub fn es_temporal_de_editor(ruta: &str) -> bool {
         || (n == "4913" && !ruta.starts_with("/etc/cron") && !ruta.starts_with("/var/spool/cron"))
 }
 
-pub fn clasificar(ruta: &str, home: &str) -> Clase {
+fn clasificar(ruta: &str, home: &str, persistencia: &PersistenciaXdg) -> Clase {
     const CRITICOS: &[&str] = &[
         "/etc/passwd", "/etc/shadow", "/etc/group", "/etc/gshadow", "/etc/hosts", "/etc/sudoers",
         "/etc/ld.so.preload", "/etc/ld.so.conf", "/etc/nsswitch.conf", "/etc/environment",
@@ -90,12 +90,11 @@ pub fn clasificar(ruta: &str, home: &str) -> Clase {
         "/etc/sudoers.d/", "/etc/pam.d/", "/etc/ssh/sshd_config.d/", "/etc/polkit-1/rules.d/",
         "/etc/cron.d/", "/etc/cron.hourly/", "/etc/cron.daily/", "/etc/cron.weekly/", "/etc/cron.monthly/",
         "/var/spool/cron/", "/etc/systemd/system/", "/etc/systemd/user/", "/etc/udev/rules.d/",
-        "/etc/pacman.d/hooks/", "/etc/profile.d/", "/etc/xdg/autostart/", "/etc/ld.so.conf.d/",
+        "/etc/pacman.d/hooks/", "/etc/profile.d/", "/etc/ld.so.conf.d/",
     ];
     if PERSIST_FICHEROS.contains(&ruta)
         || PERSIST_CARPETAS.iter().any(|p| ruta.starts_with(p))
-        || ruta.starts_with(&format!("{home}/.config/autostart/"))
-        || ruta.starts_with(&format!("{home}/.config/systemd/user/"))
+        || persistencia.raices().any(|raiz| Path::new(ruta).starts_with(&raiz.dir))
     {
         return Clase::Persistencia;
     }
@@ -112,26 +111,30 @@ fn es_clave_ssh(ruta: &str, home: &str) -> bool {
     ruta == format!("{home}/.ssh/authorized_keys") || ruta == format!("{home}/.ssh/authorized_keys2")
 }
 
-/// Lo que ninguna actualización debe tocar: se avisa como siempre aunque haya una en
-/// curso. Las rutas del usuario no solo por eso: «hay una actualización» lo decide
-/// también un proceso llamado `apt`, y eso lo puede fingir cualquiera sin ser root.
+/// `ld.so.preload` y todo `$HOME` avisan como siempre aunque haya una actualización en
+/// curso. `$HOME` además porque «hay una actualización» lo decide también un proceso
+/// llamado `apt`, y eso lo puede fingir cualquiera sin ser root.
 fn nunca_de_paquetes(ruta: &str, home: &str) -> bool {
     ruta == "/etc/ld.so.preload" || (!home.is_empty() && ruta.starts_with(&format!("{home}/")))
 }
 
-/// Lo que los paquetes reescriben en cada actualización suya (kernel, `gawk.sh`, los
-/// `.desktop` de Plasma): durante una no dice nada, y mantenerlo en la tarjeta la haría
-/// salir casi siempre, que es justo lo que enseña a no leerla.
+/// Lo que los paquetes reescriben en cada actualización suya (kernel, `gawk.sh`):
+/// durante una no dice nada, y mantenerlo en la tarjeta la haría salir casi siempre,
+/// que es justo lo que enseña a no leerla.
 fn esperado_en_actualizacion(ruta: &str) -> bool {
     const RUTINA: &[&str] = &[
-        "/boot/", "/etc/profile.d/", "/etc/xdg/autostart/", "/etc/ld.so.conf.d/", "/etc/cron.d/",
+        "/boot/", "/etc/profile.d/", "/etc/ld.so.conf.d/", "/etc/cron.d/",
         "/etc/cron.hourly/", "/etc/cron.daily/", "/etc/cron.weekly/", "/etc/cron.monthly/",
     ];
     RUTINA.iter().any(|p| ruta.starts_with(p))
 }
 
-/// Categoría del aviso, o `None` si este cambio no merece ninguno.
-fn destino(clase: &Clase, ruta: &str, home: &str, en_tx: bool) -> Option<&'static str> {
+/// Categoría del aviso, o `None` si este cambio no merece ninguno. Durante una
+/// actualización, los `autostart/` globales (los `.desktop` de Plasma) se callan y las
+/// rutas XDG del usuario avisan como siempre, aunque estén fuera de `$HOME`.
+fn destino(
+    clase: &Clase, ruta: &str, home: &str, en_tx: bool, persistencia: &PersistenciaXdg,
+) -> Option<&'static str> {
     let cat = match clase {
         Clase::Critico => "fcrit",
         Clase::Persistencia => "fpersist",
@@ -139,10 +142,15 @@ fn destino(clase: &Clase, ruta: &str, home: &str, en_tx: bool) -> Option<&'stati
         Clase::Boot => "fboot",
         Clase::Nada => return None,
     };
-    if !en_tx || nunca_de_paquetes(ruta, home) {
+    let archivo = Path::new(ruta);
+    if !en_tx || nunca_de_paquetes(ruta, home)
+        || persistencia.usuario.iter().any(|raiz| archivo.starts_with(&raiz.dir))
+    {
         return Some(cat);
     }
-    (!esperado_en_actualizacion(ruta)).then_some("fpkg")
+    (!esperado_en_actualizacion(ruta)
+        && !persistencia.global.iter().any(|raiz| archivo.starts_with(&raiz.dir)))
+        .then_some("fpkg")
 }
 
 /// `2026-10-30T12:23:11+0100` → segundos desde 1970. Sin dependencia de fechas por esto.
@@ -230,17 +238,47 @@ fn obra_de_paquetes(mtime: SystemTime) -> bool {
     })
 }
 
+#[derive(Clone)]
 struct Raiz {
     dir: PathBuf,
     /// Se vigilan también sus subcarpetas (`*.wants/`, `*.service.d/`).
     arbol: bool,
 }
 
-fn raices(home: &Path) -> Vec<Raiz> {
+struct PersistenciaXdg {
+    usuario: [Raiz; 2],
+    global: Vec<Raiz>,
+}
+
+impl PersistenciaXdg {
+    fn nueva(config: &Path, global: Option<&std::ffi::OsStr>) -> Self {
+        let usuario = [
+            Raiz { dir: config.join("autostart"), arbol: false },
+            Raiz { dir: config.join("systemd/user"), arbol: true },
+        ];
+        // Es el valor por defecto de XDG_CONFIG_DIRS: se vigila aunque la sesión no lo incluya.
+        let mut bases = vec![PathBuf::from("/etc/xdg")];
+        if let Some(global) = global {
+            for dir in std::env::split_paths(global).filter(|dir| dir.is_absolute()) {
+                if !bases.contains(&dir) {
+                    bases.push(dir);
+                }
+            }
+        }
+        let global = bases.into_iter().map(|dir| Raiz { dir: dir.join("autostart"), arbol: false }).collect();
+        Self { usuario, global }
+    }
+
+    fn raices(&self) -> impl Iterator<Item = &Raiz> {
+        self.usuario.iter().chain(&self.global)
+    }
+}
+
+fn raices(home: &Path, persistencia: &PersistenciaXdg) -> Vec<Raiz> {
     let planas = [
         "/etc", "/etc/pam.d", "/etc/sudoers.d", "/etc/ssh", "/etc/ssh/sshd_config.d", "/etc/polkit-1/rules.d",
         "/etc/cron.d", "/etc/cron.hourly", "/etc/cron.daily", "/etc/cron.weekly", "/etc/cron.monthly",
-        "/etc/udev/rules.d", "/etc/pacman.d/hooks", "/etc/profile.d", "/etc/xdg/autostart", "/etc/ld.so.conf.d",
+        "/etc/udev/rules.d", "/etc/pacman.d/hooks", "/etc/profile.d", "/etc/ld.so.conf.d",
         "/boot",
     ];
     // /var/spool/cron es árbol porque Debian guarda los crontabs en `crontabs/`.
@@ -248,8 +286,7 @@ fn raices(home: &Path) -> Vec<Raiz> {
     let mut v: Vec<Raiz> = planas.iter().map(|d| Raiz { dir: d.into(), arbol: false }).collect();
     v.extend(arboles.iter().map(|d| Raiz { dir: d.into(), arbol: true }));
     v.push(Raiz { dir: home.join(".ssh"), arbol: false });
-    v.push(Raiz { dir: home.join(".config/autostart"), arbol: false });
-    v.push(Raiz { dir: home.join(".config/systemd/user"), arbol: true });
+    v.extend(persistencia.raices().cloned());
     v
 }
 
@@ -373,7 +410,9 @@ impl Vigilancia {
 pub fn correr(salida: Salida) {
     let home = home();
     let home_s = home.to_string_lossy().into_owned();
-    let mut cfg = Config::new(directorio_configuracion().join("gigishell/security.json"));
+    let config = directorio_configuracion();
+    let persistencia = PersistenciaXdg::nueva(&config, std::env::var_os("XDG_CONFIG_DIRS").as_deref());
+    let mut cfg = Config::new(config.join("gigishell/security.json"));
     let mut env = Real::default();
 
     let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
@@ -382,7 +421,7 @@ pub fn correr(salida: Salida) {
             "No se pudo iniciar inotify. Vigilancia de archivos desactivada.", 10000);
         return;
     }
-    let raices = raices(&home);
+    let raices = raices(&home, &persistencia);
     let mut vig = Vigilancia { fd, watches: vec![], mtimes: HashMap::new(), perdidos: false };
     // Un desbordamiento llega en ráfaga (uno por cada lectura con la cola llena): un aviso
     // por REVISION como mucho.
@@ -465,18 +504,18 @@ pub fn correr(salida: Salida) {
                 }
                 // Antes de mirar si hay transacción: ese `stat` (y a veces un recorrido de
                 // /proc) no se paga por un /etc/resolv.conf que no se va a avisar.
-                let clase = clasificar(&ruta, &home_s);
+                let clase = clasificar(&ruta, &home_s, &persistencia);
                 if clase == Clase::Nada {
                     continue;
                 }
                 let tx = ventana(&mut a, &mut env);
-                if let Some(cat) = destino(&clase, &ruta, &home_s, tx) {
+                if let Some(cat) = destino(&clase, &ruta, &home_s, tx, &persistencia) {
                     a.encolar(cat, &ruta, ahora);
                 }
             }
             for (ruta, mtime) in ciegas {
                 let tx = ventana(&mut a, &mut env) || obra_de_paquetes(mtime);
-                if let Some(cat) = destino(&clasificar(&ruta, &home_s), &ruta, &home_s, tx) {
+                if let Some(cat) = destino(&clasificar(&ruta, &home_s, &persistencia), &ruta, &home_s, tx, &persistencia) {
                     a.encolar(cat, &ruta, ahora);
                 }
             }
@@ -492,6 +531,34 @@ pub fn correr(salida: Salida) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn clasificar(ruta: &str, home: &str) -> Clase {
+        super::clasificar(ruta, home, &PersistenciaXdg::nueva(&Path::new(home).join(".config"), None))
+    }
+
+    fn destino(clase: &Clase, ruta: &str, home: &str, en_tx: bool) -> Option<&'static str> {
+        super::destino(clase, ruta, home, en_tx, &PersistenciaXdg::nueva(&Path::new(home).join(".config"), None))
+    }
+
+    #[test]
+    fn vigila_y_clasifica_rutas_xdg_fuera_de_home() {
+        let home = Path::new("/home/u");
+        let xdg = PersistenciaXdg::nueva(Path::new("/config usuario"), Some("/config global:relativo".as_ref()));
+        let directorios = raices(home, &xdg);
+        for (dir, arbol, fichero, en_transaccion) in [
+            ("/config usuario/autostart", false, "x/app.desktop", Some("fpersist")),
+            ("/config usuario/systemd/user", true, "default.target.wants/app.service", Some("fpersist")),
+            ("/config global/autostart", false, "x/app.desktop", None),
+        ] {
+            assert!(directorios.iter().any(|r| r.dir == Path::new(dir) && r.arbol == arbol));
+            let ruta = format!("{dir}/{fichero}");
+            let clase = super::clasificar(&ruta, "/home/u", &xdg);
+            assert_eq!(clase, Clase::Persistencia);
+            assert_eq!(super::destino(&clase, &ruta, "/home/u", true, &xdg), en_transaccion);
+        }
+        assert_eq!(super::clasificar("/config usuario/autostart-otro/x", "/home/u", &xdg), Clase::Nada);
+        assert!(directorios.iter().all(|r| r.dir.is_absolute()));
+    }
 
     #[test]
     fn clases() {

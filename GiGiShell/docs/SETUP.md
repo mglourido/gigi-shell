@@ -127,7 +127,7 @@ AGS v2 con las librerías Astal (`aylurs-gtk-shell-git` y `libastal-meta`, de AU
 
 ## Perfil de GPU
 
-El perfil activo es el nombre escrito en `~/.config/gigishell/gpu-perfil`, un fichero local de una
+El perfil activo es el nombre escrito en `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil`, un fichero local de una
 línea que no se versiona. El instalador lo escribe leyendo las clases PCI de `/sys`, y **nunca pisa
 uno que ya exista**.
 
@@ -142,7 +142,7 @@ Para cambiarlo (por ejemplo, tras cambiar la tarjeta), escribe el nombre y **cie
 entrar**: `hyprctl reload` no quita variables de entorno ya exportadas.
 
 ```sh
-echo sobremesa-amd > ~/.config/gigishell/gpu-perfil
+printf '%s\n' sobremesa-amd > "${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil"
 hyprctl configerrors
 ```
 
@@ -270,6 +270,23 @@ Los demás archivos del sistema, como `fstab` o la configuración de GRUB, sigue
 establezca la distribución. La regla udev que bloquea la cámara tampoco se personaliza: la escribe un
 programa de root con la ruta fija.
 
+### Rutas detectadas durante la sesión
+
+- El perfil de GPU se lee de `XDG_CONFIG_HOME`.
+- El monitor de archivos de eventd vigila `autostart/` y `systemd/user/` en
+  `XDG_CONFIG_HOME`, así como los autostarts globales de `XDG_CONFIG_DIRS`.
+- Orion consulta los directorios XDG de Documentos y Descargas para buscar
+  ejecutables y conserva las carpetas adicionales elegidas en sus ajustes.
+- Google Calendar guarda el token de sesión en `XDG_RUNTIME_DIR`. Si esa variable
+  no contiene una ruta absoluta, el token se conserva en memoria.
+
+En Arch Linux y CachyOS, el instalador está preparado para los destinos de
+pacman, SDDM y los paquetes Qt de esas distribuciones. Para un layout distinto,
+comprueba `DBPath`, `CacheDir` y `LogFile` en la configuración de pacman,
+los directorios de sesiones y tema en SDDM, y las rutas de plugins y QML del
+Qt instalado. La preparación de hibernación presupone GRUB y el esquema
+`/boot/grub/grub.cfg` y `/boot/initramfs*.img`.
+
 ## Qué vive fuera del repo
 
 El estado de usuario y los secretos nunca se versionan. Para conservar el mismo estado en otro equipo,
@@ -278,7 +295,7 @@ copia estas rutas:
 | Ruta | Qué guarda |
 |---|---|
 | `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/` | preferencias, pantalla, notificaciones, alarmas, calendario y seguridad |
-| `~/.config/gigishell/gpu-perfil` | perfil de GPU de esta máquina |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil` | perfil de GPU de esta máquina |
 | `${XDG_DATA_HOME:-$HOME/.local/share}/orion/` | favoritos e historial de Orion |
 | `${XDG_CONFIG_HOME:-$HOME/.config}/power-save/config.json` | umbral y opciones de ahorro de energía |
 | `${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png` | foto de perfil |

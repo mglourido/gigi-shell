@@ -3,8 +3,9 @@ import assert from "node:assert/strict"
 import { simular, GLib, execAsync, ejecutados, entradas, GioProcesos, sistema } from "../../../servicios/energia/_falsos.ts"
 
 const disco = new Map<string, any>()
+let runtime: string | null = "/falso/runtime"
 simular({
-  "gi://GLib": { default: { ...GLib, getenv: () => "/falso/runtime", unlink: (r: string) => disco.delete(r) } },
+  "gi://GLib": { default: { ...GLib, getenv: () => runtime, unlink: (r: string) => disco.delete(r) } },
   "ags/process": { execAsync },
   "gi://Gio": { default: GioProcesos },
   "../../../servicios/almacenamiento/json.ts": {
@@ -22,6 +23,8 @@ const ahora = () => Math.floor(Date.now() / 1000)
 const conCuenta = () => disco.set(CREDS, { client_id: "id-falso", client_secret: "", refresh_token: "refresco-falso" })
 
 beforeEach(() => {
+  runtime = "/falso/runtime"
+  invalidarToken()
   disco.clear()
   ejecutados.length = 0
   sistema.responder = () => JSON.stringify({ access_token: "nuevo", expires_in: 3600 })
@@ -75,4 +78,17 @@ test("al refrescar, el secreto y el refresh token entran por stdin y no como arg
   const argumentos = ejecutados.flat().join("\n")
   assert.ok(!argumentos.includes("secreto-largo") && !argumentos.includes("refresco-largo"), argumentos)
   assert.equal(entradas[0], 'data = "client_secret=secreto-largo"\ndata = "refresh_token=refresco-largo"\n')
+})
+
+test("sin runtime XDG absoluto reutiliza el token en memoria y lo invalida", async () => {
+  conCuenta()
+  for (const valor of [null, "", "relativo"]) {
+    runtime = valor
+    invalidarToken()
+    const peticiones = ejecutados.length
+    assert.equal(await obtenerAccessToken(), "nuevo")
+    assert.equal(await obtenerAccessToken(), "nuevo")
+    assert.equal(ejecutados.length, peticiones + 1)
+    assert.deepEqual([...disco.keys()], [CREDS])
+  }
 })

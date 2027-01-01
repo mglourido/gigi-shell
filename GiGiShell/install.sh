@@ -52,6 +52,14 @@ BRANCH="${GIGISHELL_BRANCH:-main}"
 DOTGIT="$HOME/.local/share/gigishell/repo.git"
 # GiGiShell vive en $HOME dentro del repositorio bare desplegado allí.
 GIGISHELL="$HOME/GiGiShell"
+# El instalador puede venir por curl y aún no disponer de bin/config-xdg.sh.
+ruta_gpu_perfil() {
+  local config="${XDG_CONFIG_HOME:-}"
+  [[ "$config" == /* ]] || config="$HOME/.config"
+  printf '%s/gigishell/gpu-perfil\n' "${config%/}"
+}
+
+GPU_PERFIL="$(ruta_gpu_perfil)"
 BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_BASE"
 BACKUP_RESERVADO=0
@@ -1113,7 +1121,7 @@ install_packages() {
     (( gestor_energia_activo )) && info "Se conserva el gestor de energía activo; no se instalará TLP."
   fi
 
-  # Controlador VA-API de NVIDIA, solo si hay una NVIDIA. Los perfiles que el paso `gpu`
+  # Controlador VA-API de NVIDIA, solo si hay una NVIDIA. El perfil que el paso `gpu`
   # elige para esas máquinas (sobremesa-nvidia) exporta LIBVA_DRIVER_NAME=nvidia y
   # NVD_BACKEND=direct, y sin este paquete esa
   # variable apunta a un driver que NO EXISTE: la aceleración de vídeo por hardware no
@@ -1130,8 +1138,8 @@ install_packages() {
   # laptop-hibrida NO entra aunque lleve una NVIDIA: ese perfil deja el vídeo en la
   # Intel a propósito y no toca LIBVA_DRIVER_NAME.
   perfil_gpu_efectivo=""
-  if [[ -s "$HOME/.config/gigishell/gpu-perfil" ]]; then
-    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$HOME/.config/gigishell/gpu-perfil")"
+  if [[ -s "$GPU_PERFIL" ]]; then
+    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$GPU_PERFIL")"
   else
     perfil_gpu_efectivo="$(detectar_perfil_gpu 2>/dev/null || true)"
   fi
@@ -2380,29 +2388,18 @@ configure_default_shell() {
 
 
   # --- 10. Perfil de GPU de esta máquina ---
-    # Sin este fichero, gigishell/gpu.lua avisa EN PANTALLA EN CADA INICIO DE SESIÓN («sin
-    # perfil de GPU: escribe uno en ~/.config/gigishell/gpu-perfil»). Era el único paso de
-    # docs/SETUP.md que quedaba pendiente después del instalador, y como el escritorio
-    # arranca igual, lo normal era no hacerlo nunca y convivir con el aviso.
-    #
-    # La elección NO se versiona (es estado local por máquina, igual que el perfil de
-    # Kitty o el de Firefox; ver docs/anadir-perfiles-por-equipo.md), por eso se escribe
-    # aquí y no en el repo.
-    #
-    # La detección (detectar_perfil_gpu) está definida arriba, junto a tiene_bateria:
-    # el paso `paquetes` la necesita antes que este para decidir el driver VA-API.
-    GPU_PERFIL="$HOME/.config/gigishell/gpu-perfil"
-    if [[ -s "$GPU_PERFIL" ]]; then
+  # La detección también se usa antes de instalar paquetes de vídeo.
+  if [[ -s "$GPU_PERFIL" ]]; then
     info "Perfil de GPU ya elegido ($(tr -d '[:space:]' < "$GPU_PERFIL")); no lo toco."
-    elif perfil_gpu="$(detectar_perfil_gpu)"; then
+  elif perfil_gpu="$(detectar_perfil_gpu)"; then
     if mkdir -p "$(dirname "$GPU_PERFIL")" && printf '%s\n' "$perfil_gpu" > "$GPU_PERFIL"; then
       info "Perfil de GPU detectado y escrito en $GPU_PERFIL: $perfil_gpu"
     else
-      warn "No pude escribir $GPU_PERFIL; Hyprland avisará al iniciar sesión. Escríbelo a mano: echo $perfil_gpu > $GPU_PERFIL"
+      warn "No pude escribir $GPU_PERFIL. Elige el perfil a mano (ver docs/SETUP.md)."
     fi
-    else
-    warn "No pude identificar la GPU de esta máquina; elige el perfil a mano (ver docs/SETUP.md, «Perfil de GPU»): echo <perfil> > $GPU_PERFIL"
-    fi
+  else
+    warn "No pude identificar la GPU de esta máquina. Elige el perfil en $GPU_PERFIL (ver docs/SETUP.md)."
+  fi
 
   # --- 10. Mitad hyprcursor del tema de puntero ---
     # El compositor dibuja su cursor con hyprcursor; XWayland y los toolkits siguen
@@ -2575,15 +2572,11 @@ if (( DESARROLLO )); then
   • Tests:    instalados. Para comprobar que todo funciona: ~/GiGiShell/tests/ejecutar.sh
 EOF
 fi
-GPU_PERFIL="${GPU_PERFIL:-$HOME/.config/gigishell/gpu-perfil}"
 if [[ -s "$GPU_PERFIL" ]]; then
   printf '  • GPU:      perfil «%s» en %s (consulta docs/SETUP.md, «Perfil de GPU», para cambiarlo).\n' \
     "$(tr -d '[:space:]' < "$GPU_PERFIL")" "$GPU_PERFIL"
 else
-  cat <<'EOF'
-  • GPU:      no se pudo elegir perfil. Escribe uno en ~/.config/gigishell/gpu-perfil o
-              Hyprland avisará en cada inicio de sesión; consulta docs/SETUP.md, «Perfil de GPU».
-EOF
+  printf '  • GPU:      no se pudo elegir perfil. Escribe uno en %s (consulta docs/SETUP.md).\n' "$GPU_PERFIL"
 fi
 cat <<'EOF'
   • Puntero:  elige el tema en Ajustes > Dispositivos > Puntero. Sin elegirlo, el

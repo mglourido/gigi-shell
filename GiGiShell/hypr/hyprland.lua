@@ -72,7 +72,7 @@ util.carga("gigishell.limite-ventanas") -- tope de ventanas en mosaico por escri
 util.carga("gigishell.traer-steam")    -- trae aquí la ventana single-instance de Steam
 util.carga("gigishell.avisos-steam")   -- avisos de Steam: máximo dos y clic central para cerrar y silenciar
 util.carga("gigishell.permisos")       -- permisos del ecosistema (screencopy, plugins)
-util.carga("gigishell.gpu")            -- perfil por máquina (~/.config/gigishell/gpu-perfil)
+util.carga("gigishell.gpu")            -- perfil por máquina (gigishell/gpu-perfil en XDG)
 util.carga("gigishell.gaming")         -- ajustes para juegos (tearing, VRR)
 util.carga("gigishell.userprefs")      -- preferencias personales (pisan a lo anterior)
 util.carga("gigishell.dispositivos")   -- lee devices.json (AGS · Ajustes > Dispositivos); pisa a userprefs
