@@ -1,9 +1,10 @@
 import { ejecutar } from "../../utilidades/ejecutar"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 export function activarHistorialPortapapeles(activo: boolean) {
   const ruta = rutaScriptHypr("clipboard-history.sh")
-  void ejecutar([ruta, activo ? "start" : "stop"]).catch(() => {})
+  void ejecutar(prioridadNormal([ruta, activo ? "start" : "stop"])).catch(() => {})
 }
 
 export function limpiarPortapapeles() {

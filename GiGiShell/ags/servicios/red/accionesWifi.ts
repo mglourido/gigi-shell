@@ -1,5 +1,6 @@
 import { execAsync } from "ags/process"
 import Gio from "gi://Gio"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 // El contrato de comandos y errores de NetworkManager se adapta aquí.
 async function nmcli(args: string[], limite?: number): Promise<void> {
@@ -28,11 +29,11 @@ export function activarPerfilWifi(uuid: string): Promise<void> {
 }
 
 export async function abrirEditorRed(): Promise<void> {
-  await execAsync(["nm-connection-editor"])
+  await execAsync(prioridadNormal(["nm-connection-editor"]))
 }
 
 export async function abrirPortalCautivo(): Promise<void> {
-  await execAsync(["xdg-open", "http://nmcheck.gnome.org/check_network_status.txt"])
+  await execAsync(prioridadNormal(["xdg-open", "http://nmcheck.gnome.org/check_network_status.txt"]))
 }
 
 export function faltaSecretoWifi(error: unknown): boolean {

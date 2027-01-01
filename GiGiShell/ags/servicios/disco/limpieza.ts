@@ -14,6 +14,7 @@ import { execAsync } from "ags/process"
 import { ejecutar } from "../../utilidades/ejecutar"
 import { withPrivilegedPrompt } from "../../estado/shell"
 import { accion, type IdAccion } from "./catalogo"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 const BINARIO = `${GLib.get_home_dir()}/.local/bin/gigishell-almacenamiento`
 
@@ -66,7 +67,7 @@ function normalizar(crudo: unknown): ResultadoLimpieza[] {
  */
 export async function ejecutarLimpieza(id: IdAccion): Promise<ResultadoLimpieza> {
   const meta = accion(id)
-  const invocar = () => execAsync([BINARIO, "limpiar", id])
+  const invocar = () => execAsync(prioridadNormal([BINARIO, "limpiar", id]))
 
   try {
     const salida = meta?.privilegio === "pkexec"

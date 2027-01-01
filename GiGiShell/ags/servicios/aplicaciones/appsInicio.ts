@@ -38,6 +38,7 @@ import {
   sanearEscritorio,
   type AppInicio,
 } from "./appsInicioModelo"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 export { ESCRITORIO_ACTIVO, ESCRITORIO_MAX, sanearComando } from "./appsInicioModelo"
 export type { AppInicio } from "./appsInicioModelo"
@@ -134,5 +135,5 @@ export function alternarSilencioAppInicio(id: string) {
  * no prueba nada: diría que funciona cuando el que falla es el camino real.
  */
 export function probarAppInicio(id: string): void {
-  execAsync([LANZADOR, "--probar", id]).catch(() => {})
+  execAsync(prioridadNormal([LANZADOR, "--probar", id])).catch(() => {})
 }

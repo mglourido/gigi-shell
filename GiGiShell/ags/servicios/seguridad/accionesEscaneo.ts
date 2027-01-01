@@ -1,8 +1,9 @@
 import { ejecutar } from "../../utilidades/ejecutar"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 function lanzar(script: string, ...argumentos: string[]) {
-  void ejecutar([rutaScriptHypr(script), ...argumentos]).catch(() => {})
+  void ejecutar(prioridadNormal([rutaScriptHypr(script), ...argumentos])).catch(() => {})
 }
 
 export const escanearDescargas = () => lanzar("scan-downloads.sh")

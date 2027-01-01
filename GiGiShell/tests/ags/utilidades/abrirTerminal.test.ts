@@ -1,9 +1,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ejecutados, execAsync, simular } from "../servicios/energia/_falsos.ts"
+import { GLib, ejecutados, execAsync, simular } from "../servicios/energia/_falsos.ts"
 
 let lanzador: object | null = { argExec: "-e", argHold: "--hold", argv: ["term", "--x"] }
 simular({
+  "gi://GLib": { default: GLib },
   "ags/process": { execAsync },
   "./rutas": { RAIZ_REPO: "/falso/repo" },
   "../servicios/aplicaciones/appsPredeterminadas": { lanzadorTerminal: () => lanzador },

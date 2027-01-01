@@ -18,6 +18,7 @@
 import { createState } from "ags"
 import { execAsync } from "ags/process"
 import { withPrivilegedPrompt } from "../../estado/shell"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 export interface PrinterStatus {
   available: boolean   // existe la unit cups.service (CUPS instalado)
@@ -90,6 +91,6 @@ export function setCupsEnabled(on: boolean) {
 // Abre el panel de administración web de CUPS. Solo tiene sentido con el
 // servicio activo (631 no responde si CUPS está parado).
 export function openCupsWeb() {
-  execAsync(["xdg-open", "http://localhost:631"])
+  execAsync(prioridadNormal(["xdg-open", "http://localhost:631"]))
     .catch(e => { console.error("[printers] no se pudo abrir el panel de CUPS:", e) })
 }

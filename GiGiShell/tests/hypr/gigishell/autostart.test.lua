@@ -27,7 +27,7 @@ end
 -- Los marcadores del arranque actual: cada uno, una sola vez.
 local LANZADOS = {
   "gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'", "awww-daemon", "wallpaper.sh",
-  "ags run ~/.config/ags/", "hypridle.sh", "tapa-inhibidor.sh", "inicializador/init.sh", "apps-inicio.sh",
+  "ags/scripts/arrancar.sh", "hypridle.sh", "tapa-inhibidor.sh", "inicializador/init.sh", "apps-inicio.sh",
   "/hyprpolkitagent/hyprpolkitagent", "limpiar-portapapeles.sh al-iniciar", "clipboard-history.sh start", "gigishell-eventd",
   "updates-monitor.sh", "bt-monitor.sh", "usb-monitor.sh", "wifi-monitor.sh", "screencast-monitor.sh",
   "camara-monitor.sh", "ram-monitor.sh", "temp-monitor.sh", "battery-monitor.sh", "disk-monitor.sh",
@@ -74,9 +74,9 @@ end)
 T.caso("lo que depende de otra cosa va detrás de ella", function()
   local _, _, todo = arrancar()
   -- El CSS se compila antes de abrir el shell, y el ahorro se deshace antes de que AGS lo lea.
-  assert(posicion(todo, "compilar-css.sh") < posicion(todo, "ags run"))
-  assert(posicion(todo, "ags quit") < posicion(todo, "ags run"))
-  assert(posicion(todo, "desactivar-ahorro.sh") < posicion(todo, "ags run"))
+  assert(posicion(todo, "compilar-css.sh") < posicion(todo, "arrancar.sh"))
+  assert(posicion(todo, "ags quit") < posicion(todo, "arrancar.sh"))
+  assert(posicion(todo, "desactivar-ahorro.sh") < posicion(todo, "arrancar.sh"))
   assert(posicion(todo, "exec awww-daemon") < posicion(todo, "wallpaper.sh"))
   -- Vaciar el historial (si se pidió) antes de reponerlo y de empezar a guardar.
   assert(posicion(todo, "al-iniciar") < posicion(todo, "clipboard-history.sh persistir"))
@@ -90,7 +90,7 @@ T.caso("el tope de reservas de memoria sale de Ajustes: 9 (el de fábrica) es si
     if prefs then m.prefs(prefs) end
     m.cargar("autostart")
     m.emitir("hyprland.start")
-    return table.concat(m.ordenes, "\n"):match("(%S+) ags run ")
+    return table.concat(m.ordenes, "\n"):match("(%S+) bash ~/%.config/ags/scripts/arrancar%.sh")
   end
   T.igual(tope('{"limiteArenasMemoria":1}'), "MALLOC_ARENA_MAX=1")
   T.igual(tope('{"limiteArenasMemoria":8}'), "MALLOC_ARENA_MAX=8")

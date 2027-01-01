@@ -105,7 +105,7 @@ class Udev(unittest.TestCase):
 
     def test_reglas_propias(self):
         exigir("udevadm")
-        for regla in sorted((RAIZ / "system").glob("**/*.rules")):
+        for regla in sorted((RAIZ / "system/udev").glob("*.rules")):
             r = correr("udevadm", "verify", "--no-summary", str(regla))
             self.assertEqual(r.returncode, 0, f"{r.stdout}{r.stderr}{rompe(str(regla.relative_to(RAIZ)))}")
 

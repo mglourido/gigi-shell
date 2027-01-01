@@ -14,6 +14,7 @@
 // muere él solo.
 import { execAsync } from "ags/process"
 import type { Camara } from "./dispositivos.ts"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 /** Clase de ventana propia, para que la `windowrule` de Hyprland la reconozca
  *  sin casar con cualquier otro mpv que el usuario tenga abierto viendo una
@@ -32,7 +33,7 @@ export const CLASE_VISTA_PREVIA = "gigishell-camara-preview"
  *  búfer como si fuera un vídeo y la imagen sale con casi un segundo de
  *  retraso, que en una vista previa para encuadrarse es inservible. */
 export function abrirVistaPrevia(camara: Camara) {
-  void execAsync([
+  void execAsync(prioridadNormal([
     "mpv",
     `--x11-name=${CLASE_VISTA_PREVIA}`,
     `--wayland-app-id=${CLASE_VISTA_PREVIA}`,
@@ -44,7 +45,7 @@ export function abrirVistaPrevia(camara: Camara) {
     // Sin audio: el nodo de vídeo no lo tiene y mpv se pondría a buscar uno.
     "--no-audio",
     `av://v4l2:${camara.nodo}`,
-  ]).catch((e) => console.error("[camara] vista previa:", e))
+  ])).catch((e) => console.error("[camara] vista previa:", e))
 }
 
 /** Cierra cualquier vista previa abierta. La UI la llama al cerrar el panel:

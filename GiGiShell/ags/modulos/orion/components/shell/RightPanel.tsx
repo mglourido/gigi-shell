@@ -35,6 +35,7 @@ import type {
   ElementoNavegacionBusqueda,
   NavegacionBusqueda,
 } from "../shared/NavegacionBusqueda"
+import { prioridadNormal } from "../../../../utilidades/prioridadNormal"
 
 interface PropiedadesPanelDerecho {
   navegacion: NavegacionBusqueda
@@ -325,9 +326,9 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
 
     agregarAccion("document-edit-symbolic", "Editar config", () => {
       const p = guessConfigPath(app.execName, app.appId)
-      execAsync(p
+      execAsync(prioridadNormal(p
         ? ["xdg-open", p]
-        : ["kitty", "--", "bash", "-c", `echo 'No config para ${app.execName}'; sleep 3`]
+        : ["kitty", "--", "bash", "-c", `echo 'No config para ${app.execName}'; sleep 3`])
       ).catch(() => {})
       hidePanel()
     })

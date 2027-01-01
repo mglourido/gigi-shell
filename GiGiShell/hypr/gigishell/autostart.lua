@@ -145,7 +145,7 @@ hl.on("hyprland.start", function()
   -- así que va aquí; app.ts lo borra después para que no lo hereden los programas que abra.
   local arenas = tonumber(util.prefs().limiteArenasMemoria) or 9
   local tope = arenas >= 1 and arenas < 9 and ("MALLOC_ARENA_MAX=%d "):format(math.floor(arenas)) or ""
-  hl.exec_cmd([[~/.config/ags/scripts/compilar-css.sh; timeout 2 ags quit 2>/dev/null; pkill -f "ags\.js$" 2>/dev/null && sleep 0.3; ~/.config/inicializador/desactivar-ahorro.sh; ]] .. tope .. "ags run ~/.config/ags/")
+  hl.exec_cmd([[~/.config/ags/scripts/compilar-css.sh; timeout 2 ags quit 2>/dev/null; pkill -f "ags\.js$" 2>/dev/null && sleep 0.3; ~/.config/inicializador/desactivar-ahorro.sh; ]] .. tope .. "bash ~/.config/ags/scripts/arrancar.sh")
 
   -- hypridle entra por su script, nunca a pelo: el script traduce los tiempos de
   -- ~/.config/gigishell/inactividad.json a las variables de hypridle.conf (que es
