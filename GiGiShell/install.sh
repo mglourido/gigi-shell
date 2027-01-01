@@ -185,15 +185,18 @@ preguntar_rutas_servicios() {
 }
 
 elegir_ananicy_ags() {
-  local preferencia="$1" anterior=si
-  if ! systemctl is-active --quiet ananicy-cpp.service 2>/dev/null &&
-     ! systemctl is-enabled --quiet ananicy-cpp.service 2>/dev/null; then
-    return 0
-  fi
+  local preferencia="$1" anterior=si aviso=" (se instala el paquete si no está instalado)"
   # Al actualizar no se pregunta, así que sin elección previa no se activa nada.
   (( ACTUALIZAR )) && [[ ! -r "$preferencia" ]] && return 0
+  if [[ "$MODO_INSTALACION" == sin-paquetes ]]; then
+    if ! systemctl is-active --quiet ananicy-cpp.service 2>/dev/null &&
+       ! systemctl is-enabled --quiet ananicy-cpp.service 2>/dev/null; then
+      return 0
+    fi
+    aviso=
+  fi
   [[ -r "$preferencia" && "$(<"$preferencia")" == no ]] && anterior=no
-  if preguntar_eleccion "¿Quieres dar prioridad al panel de GiGiShell cuando la CPU esté saturada? (Ananicy)" "$anterior"; then
+  if preguntar_eleccion "¿Quieres dar prioridad al panel de GiGiShell con Ananicy cuando la CPU esté saturada?$aviso" "$anterior"; then
     printf 'si\n'
   else
     printf 'no\n'
@@ -728,13 +731,23 @@ base_xdg_es_nuestra() {
 }
 
 instalar_regla_ananicy_ags() {
-  local destino=/etc/ananicy.d/gigishell-ags.rules
+  local destino=/etc/ananicy.d/gigishell-ags.rules unidad=ananicy-cpp.service
+  if ! systemctl cat "$unidad" >/dev/null 2>&1; then
+    warn "No encontré $unidad; no se pudo configurar la prioridad del panel."
+    return 0
+  fi
   if [[ ! -f "$destino" ]] && ! sudo install -Dm644 "$1" "$destino"; then
     warn "No pude instalar la regla de Ananicy para el panel."
     return 0
   fi
-  sudo systemctl try-reload-or-restart ananicy-cpp.service \
-    || warn "No pude recargar Ananicy; la regla del panel se leerá en el próximo arranque del servicio."
+  if systemctl is-active --quiet "$unidad" 2>/dev/null; then
+    sudo systemctl try-reload-or-restart "$unidad" \
+      || warn "No pude recargar Ananicy; la regla del panel se leerá en el próximo arranque del servicio."
+  elif systemctl is-enabled --quiet "$unidad" 2>/dev/null; then
+    sudo systemctl start "$unidad" || warn "No pude arrancar Ananicy para aplicar la prioridad del panel."
+  else
+    sudo systemctl enable --now "$unidad" || warn "No pude habilitar o arrancar Ananicy para aplicar la prioridad del panel."
+  fi
 }
 
 # El ayudante de AUR es OBLIGATORIO: instala los paquetes de repo y los de AUR en la MISMA
@@ -1130,6 +1143,10 @@ install_packages() {
   # El `--needed` hace que en una reejecución no se toquen: ya no hace falta el sondeo de
   # `command -v ags` + los ocho typelibs que había aquí para decidir si valía la pena.
   official+=(aylurs-gtk-shell-git libastal-meta)
+
+  if [[ "$ANANICY_AGS" == si ]] && ! pacman -T ananicy-cpp >/dev/null 2>&1; then
+    official+=(ananicy-cpp)
+  fi
 
   # pkgfile en SEGUNDO PLANO: descarga la lista de ficheros de los 7 repos (decenas de
   # MB) y no la necesita ningún paso posterior — solo el `command-not-found` del shell,

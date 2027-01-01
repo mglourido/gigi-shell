@@ -12,6 +12,9 @@ cámara, de hibernación, del botón de encendido y de protección de archivos).
 
 ## Prioridad del panel (`system/ananicy/`)
 
+Si se elige dar prioridad al panel, `install.sh` incluye `ananicy-cpp` en la transacción de
+paquetes cuando falta. Copia la regla antes de arrancar o recargar el servicio.
+
 `gigishell-ags.rules` es JSON de Ananicy, no una regla de udev, aunque comparta extensión. Ananicy casa
 por `argv[0]`: el nombre se lo da `ags/scripts/ananicy/gjs`, y si cambia en un sitio y no en el otro la regla
 deja de aplicarse sin ningún error.
