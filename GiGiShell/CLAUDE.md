@@ -72,7 +72,11 @@ g status --short -- GiGiShell
 
 ## Instalaciones admitidas
 
-Usa las rutas y formatos vigentes de GiGiShell. Evita añadir migraciones, alias o búsquedas alternativas para instalaciones antiguas.
+Usa las rutas y formatos vigentes de GiGiShell: **sin retrocompatibilidad con instalaciones anteriores**. Si un cambio deja obsoletos datos ya guardados (formato, claves o rutas; p. ej. la configuración de notificaciones del usuario):
+
+- **Avisa en la sesión antes de hacerlo:** qué datos dejan de valer, qué se perdería, y pregunta si se quita la compatibilidad con la versión vieja.
+- **Por defecto se quita:** sin migraciones, alias ni búsquedas alternativas, y se borra lo que el cambio deje obsoleto. Solo se mantiene si lo pido.
+- Los datos de este equipo se adaptan a mano; indica qué habría que hacer en otros.
 
 ## Symlinks
 
