@@ -272,8 +272,7 @@ programa de root con la ruta fija.
 
 ### Rutas detectadas durante la sesión
 
-- El perfil de GPU usa `XDG_CONFIG_HOME`. Si allí falta el perfil, se conserva la
-  elección que ya exista en `~/.config/gigishell/gpu-perfil`.
+- El perfil de GPU se lee de `XDG_CONFIG_HOME`.
 - El monitor de archivos de eventd vigila `autostart/` y `systemd/user/` en
   `XDG_CONFIG_HOME`, así como los autostarts globales de `XDG_CONFIG_DIRS`.
 - Orion consulta los directorios XDG de Documentos y Descargas para buscar

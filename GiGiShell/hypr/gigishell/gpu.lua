@@ -24,12 +24,7 @@ local VALIDOS = {
 }
 
 local ruta = util.CONFIG_USUARIO .. "/gigishell/gpu-perfil"
-local contenido = util.leer_fichero(ruta)
-local legado = util.HOGAR .. "/.config/gigishell/gpu-perfil"
-if (not contenido or contenido == "") and ruta ~= legado then
-  contenido = util.leer_fichero(legado)
-end
-local nombre = (contenido or ""):gsub("%s+", "")
+local nombre = (util.leer_fichero(ruta) or ""):gsub("%s+", "")
 
 if nombre == "" then
   util.notificar("sin perfil de GPU: escribe uno en " .. ruta

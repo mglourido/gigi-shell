@@ -13,7 +13,7 @@ ya medido (efecto sin error visible) que se repite si no se conoce.
 
 Puntos que conviene recordar sin abrir el documento:
 
-- El **perfil de GPU** es machine-specific y lo elige `~/.config/gigishell/gpu-perfil` (fichero local
+- El **perfil de GPU** es machine-specific y lo elige `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil` (fichero local
   fuera del repo), no un comentario a mano. Lo escribe el instalador (paso `gpu`, detección por
   clase PCI en `/sys`) y **nunca pisa uno que ya exista**. `integrada.lua` es el perfil vacío a
   propósito de una Intel/AMD sola: con el fichero ausente, `gpu.lua` avisa en pantalla en cada

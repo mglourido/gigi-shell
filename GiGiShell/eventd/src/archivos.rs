@@ -544,9 +544,9 @@ mod tests {
         let xdg = PersistenciaXdg::nueva(Path::new("/config usuario"), Some("/config global:relativo".as_ref()));
         let directorios = raices(home, &xdg);
         for (dir, arbol, fichero, en_transaccion) in [
-            ("/config usuario/autostart", false, "app.desktop", Some("fpersist")),
+            ("/config usuario/autostart", false, "x/app.desktop", Some("fpersist")),
             ("/config usuario/systemd/user", true, "default.target.wants/app.service", Some("fpersist")),
-            ("/config global/autostart", false, "app.desktop", None),
+            ("/config global/autostart", false, "x/app.desktop", None),
         ] {
             assert!(directorios.iter().any(|r| r.dir == Path::new(dir) && r.arbol == arbol));
             let ruta = format!("{dir}/{fichero}");

@@ -59,14 +59,6 @@ ruta_gpu_perfil() {
   printf '%s/gigishell/gpu-perfil\n' "${config%/}"
 }
 
-perfil_gpu_activo() {
-  local ruta legado="$HOME/.config/gigishell/gpu-perfil"
-  ruta="$(ruta_gpu_perfil)"
-  if [[ ! -s "$ruta" && -s "$legado" ]]; then
-    ruta="$legado"
-  fi
-  printf '%s\n' "$ruta"
-}
 GPU_PERFIL="$(ruta_gpu_perfil)"
 BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_BASE"
@@ -1146,10 +1138,8 @@ install_packages() {
   # laptop-hibrida NO entra aunque lleve una NVIDIA: ese perfil deja el vídeo en la
   # Intel a propósito y no toca LIBVA_DRIVER_NAME.
   perfil_gpu_efectivo=""
-  local archivo_perfil
-  archivo_perfil="$(perfil_gpu_activo)"
-  if [[ -s "$archivo_perfil" ]]; then
-    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$archivo_perfil")"
+  if [[ -s "$GPU_PERFIL" ]]; then
+    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$GPU_PERFIL")"
   else
     perfil_gpu_efectivo="$(detectar_perfil_gpu 2>/dev/null || true)"
   fi
@@ -2399,9 +2389,8 @@ configure_default_shell() {
 
   # --- 10. Perfil de GPU de esta máquina ---
   # La detección también se usa antes de instalar paquetes de vídeo.
-  archivo_perfil="$(perfil_gpu_activo)"
-  if [[ -s "$archivo_perfil" ]]; then
-    info "Perfil de GPU ya elegido ($(tr -d '[:space:]' < "$archivo_perfil")) en $archivo_perfil."
+  if [[ -s "$GPU_PERFIL" ]]; then
+    info "Perfil de GPU ya elegido ($(tr -d '[:space:]' < "$GPU_PERFIL")); no lo toco."
   elif perfil_gpu="$(detectar_perfil_gpu)"; then
     if mkdir -p "$(dirname "$GPU_PERFIL")" && printf '%s\n' "$perfil_gpu" > "$GPU_PERFIL"; then
       info "Perfil de GPU detectado y escrito en $GPU_PERFIL: $perfil_gpu"
@@ -2583,10 +2572,9 @@ if (( DESARROLLO )); then
   • Tests:    instalados. Para comprobar que todo funciona: ~/GiGiShell/tests/ejecutar.sh
 EOF
 fi
-archivo_perfil="$(perfil_gpu_activo)"
-if [[ -s "$archivo_perfil" ]]; then
+if [[ -s "$GPU_PERFIL" ]]; then
   printf '  • GPU:      perfil «%s» en %s (consulta docs/SETUP.md, «Perfil de GPU», para cambiarlo).\n' \
-    "$(tr -d '[:space:]' < "$archivo_perfil")" "$archivo_perfil"
+    "$(tr -d '[:space:]' < "$GPU_PERFIL")" "$GPU_PERFIL"
 else
   printf '  • GPU:      no se pudo elegir perfil. Escribe uno en %s (consulta docs/SETUP.md).\n' "$GPU_PERFIL"
 fi

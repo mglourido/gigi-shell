@@ -23,7 +23,7 @@ funcion() {
     done
 }
 funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_perfil \
-    tiene_bateria detectar_perfil_gpu ruta_gpu_perfil perfil_gpu_activo caches_paquetes anotar_caches limpiar_temporales \
+    tiene_bateria detectar_perfil_gpu ruta_gpu_perfil caches_paquetes anotar_caches limpiar_temporales \
     instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
     configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve generar_locale \
@@ -243,16 +243,10 @@ for p in laptop-hibrida sobremesa-nvidia sobremesa-amd integrada; do
     [[ -f $RAIZ/hypr/gigishell/gpu/$p.lua ]] || fallo "perfil detectable sin módulo: $p"
 done
 
-mkdir -p "$CASA/.config/gigishell" "$T/config GPU/gigishell"
-printf 'integrada\n' > "$CASA/.config/gigishell/gpu-perfil"
-guion "XDG_CONFIG_HOME='$T/config GPU'; perfil_gpu_activo"
-igual "conserva el perfil anterior cuando XDG no tiene uno" "$CASA/.config/gigishell/gpu-perfil" "$SALIDA"
-printf 'sobremesa-amd\n' > "$T/config GPU/gigishell/gpu-perfil"
-guion "XDG_CONFIG_HOME='$T/config GPU'; perfil_gpu_activo"
-igual "el perfil XDG tiene prioridad sobre el anterior" "$T/config GPU/gigishell/gpu-perfil" "$SALIDA"
+guion "XDG_CONFIG_HOME='$T/config GPU'; ruta_gpu_perfil"
+igual "el perfil vive en XDG_CONFIG_HOME" "$T/config GPU/gigishell/gpu-perfil" "$SALIDA"
 guion 'XDG_CONFIG_HOME=relativo; ruta_gpu_perfil'
 igual "ignora un XDG_CONFIG_HOME relativo" "$CASA/.config/gigishell/gpu-perfil" "$SALIDA"
-rm "$CASA/.config/gigishell/gpu-perfil"
 
 # Copia de lib/bateria.sh (esto corre antes de clonar): tienen que decidir lo mismo.
 source "$RAIZ/hypr/scripts/lib/bateria.sh"
