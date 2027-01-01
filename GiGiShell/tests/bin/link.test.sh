@@ -100,6 +100,10 @@ echo favoritos > "$CASA/.local/share/orion/favorites.json"
 SALIDA=$(aislado GIGISHELL="$ARBOL" LINK_BASES_DIFERIDAS=1 \
     XDG_CONFIG_HOME="$T/xdg" XDG_DATA_HOME="$T/datos" "$COPIA" 2>&1); rc=$?
 igual "instalación con XDG propio" 0 "$rc"
+for dir in ags hypr inicializador; do
+    igual "enlaza $dir desde XDG_CONFIG_HOME" "$ARBOL/$dir" "$(readlink -f "$T/xdg/$dir")"
+    [[ ! -e "$CASA/.config/$dir" ]] || fallo "el enlace de $dir quedó en la raíz antigua"
+done
 igual "recupera calendario y favoritos conservando las preferencias XDG" "antes favoritos actual" \
     "$(cat "$T/xdg/gigishell/calendario.json" "$T/datos/orion/favorites.json" "$T/xdg/gigishell/preferences.json" | xargs)"
 igual "conserva el calendario anterior" antes "$(cat "$CASA/.config/gigishell/calendario.json")"

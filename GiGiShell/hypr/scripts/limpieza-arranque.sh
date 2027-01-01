@@ -84,7 +84,7 @@ IFS=$'\t' read -r auto intervalo umbral ultima ultimaAuto ultimaManual notificar
 if [[ "$auto" == ilegible ]] ||
     { [[ -z "$auto" ]] && ! jq -es 'length == 1 and (.[0] | type) == "object"' "$CONFIG" >/dev/null 2>&1; }; then
     NOTIF_APP="Mantenimiento"
-    source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null \
+    source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null \
         && notificar limpieza.config-ilegible -u normal -t 8000 "Autolimpieza no ejecutada" \
             "No se puede leer almacenamiento.json (en ~/.config/gigishell). Corrígelo o bórralo."
     exit 0
@@ -185,5 +185,5 @@ if [[ "$recuperado" =~ ^[0-9]+$ ]] && ((recuperado * 10 < borrado * 9)); then
     cuerpo+=" En disco se han recuperado $(_legible "$recuperado"): el resto lo ahorraba ya la compresión o lo retienen las instantáneas."
 fi
 NOTIF_APP="Mantenimiento"
-source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null \
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null \
     && notificar limpieza.completada -u low -t 8000 "Limpieza automática" "$cuerpo"

@@ -20,10 +20,10 @@ systemctl "$1" && exit 0
 rc=$?
 
 # shellcheck source=lib/inhibidor.sh
-source "$HOME/.config/hypr/scripts/lib/inhibidor.sh"
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/inhibidor.sh"
 if energia_bloqueada "$tipo"; then
     # shellcheck source=lib/notif.sh
-    source "$HOME/.config/hypr/scripts/lib/notif.sh"
+    source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh"
     notificar energia.apagado-bloqueado -u normal "Apagado bloqueado" \
         "Desactiva «Bloquear apagado» en Wake up (menú del logo Arch). Si no está activado, lo impide otro programa: systemd-inhibit --list."
 fi

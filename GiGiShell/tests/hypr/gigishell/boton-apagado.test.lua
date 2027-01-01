@@ -2,9 +2,10 @@
 -- puede cancelar. Aquí nada se ejecuta: exec_cmd solo se anota.
 local T = dofile((arg[0]:match("^(.*)/") or ".") .. "/_hl.lua")
 
-local function mundo(prefs)
+local function mundo(prefs, preparar)
   local m = T.nuevo()
   if prefs then m.prefs(prefs) end
+  if preparar then preparar(m) end
   m.boton = m.cargar("boton-apagado")
   return m
 end
@@ -13,6 +14,7 @@ end
 local function hecho(m)
   local r = {}
   for _, o in ipairs(m.ordenes) do
+    o = o:gsub("'\\''", ""):gsub("'", "")
     r[#r + 1] = o:match("accion%-energia%.sh (%a+)")
       or o:match("pedir%-ags%.sh (cuenta%-atras%-cerrar)")
       or (o:match("pedir%-ags%.sh cuenta%-atras (%a+)") and "cuenta " .. o:match("cuenta%-atras (%a+)"))
@@ -125,16 +127,19 @@ end)
 -- La orden de la cuenta atrás lleva comillas anidadas (sh -c, argumentos y un
 -- `hyprctl eval` de reserva): se pasa por un shell de verdad con dobles.
 T.caso("la orden del overlay llega entera a pedir-ags.sh y, si falla, confirma", function()
-  local m = mundo()
+  local m = mundo(nil, function(entorno)
+    entorno.escribir("config activa/scripts/pedir-ags.sh", "#!/bin/sh\n")
+    package.path = entorno.hogar .. "/config activa/?.lua;" .. package.path
+  end)
   GiGiShell.boton_apagado()
   local orden = m.ordenes[1]
   local registro = m.hogar .. "/llamadas"
   local doble = "#!/bin/sh\nfor a in \"$@\"; do printf '%s|' \"$a\"; done >>'" .. registro
     .. "'; echo >>'" .. registro .. "'\n"
-  m.escribir(".config/hypr/scripts/pedir-ags.sh", doble .. "exit 1\n")
+  m.escribir("config activa/scripts/pedir-ags.sh", doble .. "exit 1\n")
   m.escribir("bin/hyprctl", doble .. "exit 0\n")
   local script = m.escribir("orden.sh", orden .. "\n")
-  os.execute(string.format("chmod +x '%s/.config/hypr/scripts/pedir-ags.sh' '%s/bin/hyprctl'", m.hogar, m.hogar))
+  os.execute(string.format("chmod +x '%s/config activa/scripts/pedir-ags.sh' '%s/bin/hyprctl'", m.hogar, m.hogar))
   T.igual(os.execute(string.format("env -i HOME='%s' PATH='%s/bin:/usr/bin:/bin' sh '%s'",
     m.hogar, m.hogar, script)), true)
   local f = assert(io.open(registro))

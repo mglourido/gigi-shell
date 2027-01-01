@@ -4,7 +4,9 @@ local T = dofile((arg[0]:match("^(.*)/") or ".") .. "/_hl.lua")
 local function mundo(prefs)
   local m = T.nuevo()
   if prefs then m.prefs(prefs) end
-  m.escribir(".config/hypr/shaders/daltonismo-protanopia.frag", "// inventado")
+  m.escribir("config activa/scripts/pedir-ags.sh", "#!/bin/sh\n")
+  m.escribir("config activa/shaders/daltonismo-protanopia.frag", "// inventado")
+  package.path = m.hogar .. "/config activa/?.lua;" .. package.path
   m.cargar("daltonismo")
   return m
 end

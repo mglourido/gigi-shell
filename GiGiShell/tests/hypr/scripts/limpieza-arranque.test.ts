@@ -55,7 +55,7 @@ test("dentro del intervalo no repite; «Ejecutar ahora» sí, y se anota como ma
 
 test("una configuración que no se entiende avisa en vez de callar", { skip: saltar }, () => {
   c.anotar("notify-send")
-  c.escribir(".config/hypr/scripts/lib/notif.sh", readFileSync(join(RAIZ, "hypr/scripts/lib/notif.sh"), "utf8"))
+  c.escribir("hypr/scripts/lib/notif.sh", readFileSync(join(RAIZ, "hypr/scripts/lib/notif.sh"), "utf8"))
   const antes = pedidas()
   for (const roto of ["{ roto", "[]", ""]) {
     c.escribir("gigishell/almacenamiento.json", roto)

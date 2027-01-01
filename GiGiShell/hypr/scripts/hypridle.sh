@@ -15,7 +15,7 @@
 #                                           (servicios/pantalla/inactividadAhorro.ts).
 #   ${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/hypridle.conf
 #                                        ← DERIVADO: variables `$IDLE_*` para hypridle.conf.
-#   ~/.config/hypr/hypridle.conf          ← ESTÁTICO y versionado: hace `source =` del derivado
+#   $HYPR_DIR/hypridle.conf              ← ESTÁTICO y versionado: hace `source =` del derivado
 #                                           y usa las variables. Nadie lo edita en ejecución.
 #
 # Formato del JSON (todas las claves opcionales; lo que falte o no sea válido se queda con el
@@ -71,4 +71,12 @@ if pkill -x hypridle; then
   done
 fi
 
+# El directorio activo lo exporta el compositor. Fuera de la sesión se usa XDG.
+HYPR_DIR="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}"
+for arg in "$@"; do
+  case "$arg" in -c|--config) exec hypridle "$@" ;; esac
+done
+if [[ -r "$HYPR_DIR/hypridle.conf" ]]; then
+  exec hypridle --config "$HYPR_DIR/hypridle.conf" "$@"
+fi
 exec hypridle "$@"

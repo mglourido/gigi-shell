@@ -44,7 +44,7 @@
 
 SUMINISTROS=/sys/class/power_supply
 # shellcheck source=lib/bateria.sh
-source "$HOME/.config/hypr/scripts/lib/bateria.sh"
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/bateria.sh"
 POWER_SAVE_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/power-save/config.json"
 AGS_PREFS_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json"
 LOW_THRESHOLDS=(10 8 6 4 2 0)
@@ -73,7 +73,7 @@ POLL_CHARGING=90
 # Esperas alineadas al reloj (lib/espera.sh), para la red de seguridad y el modo
 # degradado. Sin la librería, plazos contados desde ahora, como antes.
 # shellcheck source=lib/espera.sh
-if ! source "$HOME/.config/hypr/scripts/lib/espera.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/espera.sh" 2>/dev/null; then
     esperar_alineado() { sleep "$1"; }
     segundos_hasta_alineado() { espera_alineada=$1; }
 fi
@@ -111,7 +111,7 @@ fi
 # ningún valor del ajuste puede dispararse, así que no se paga ni un fork de jq en
 # marcha normal. El disparo se latchea hasta que el equipo cargue — un «Cancelar»
 # del usuario tiene que valer hasta entonces, no hasta el siguiente uevent.
-APAGADO_SCRIPT="$HOME/.config/hypr/scripts/apagado-preventivo.sh"
+APAGADO_SCRIPT="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/apagado-preventivo.sh"
 APAGADO_TECHO=20            # = PREVENTIVO_MAX de ags (modulos/ajustes/estado/preferencias.ts)
 DEFAULT_APAGADO_PCT=3
 apagado_lanzado=false
@@ -182,7 +182,7 @@ threshold_urgency() {
 # gate (con guarda de pid). Sin la lib, o con AGS caído, manda el umbral, como antes:
 # degradar a «avisar de más» y nunca a perder el aviso.
 # shellcheck source=lib/gaming-gate.sh
-if ! source "$HOME/.config/hypr/scripts/lib/gaming-gate.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/gaming-gate.sh" 2>/dev/null; then
     ahorro_segun_ags() { return 2; }
 fi
 # Con AGS vivo y aún sin ahorro, el aviso se aplaza sin latchearse y se reintenta pronto
@@ -196,7 +196,7 @@ reintentos_ahorro=0
 
 NOTIF_APP="Batería"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {

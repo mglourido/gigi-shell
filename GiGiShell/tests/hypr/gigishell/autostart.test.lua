@@ -27,11 +27,11 @@ end
 -- Los marcadores del arranque actual: cada uno, una sola vez.
 local LANZADOS = {
   "gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'", "awww-daemon", "wallpaper.sh",
-  "ags run ~/.config/ags/", "hypridle.sh", "tapa-inhibidor.sh", "inicializador/init.sh", "apps-inicio.sh",
-  "/hyprpolkitagent/hyprpolkitagent", "limpiar-portapapeles.sh al-iniciar", "clipboard-history.sh start", "gigishell-eventd",
+  "ags run ", "hypridle.sh", "tapa-inhibidor.sh", "inicializador/init.sh", "apps-inicio.sh",
+  "/hyprpolkitagent/hyprpolkitagent", "limpiar-portapapeles.sh' al-iniciar", "clipboard-history.sh' start", "gigishell-eventd",
   "updates-monitor.sh", "bt-monitor.sh", "usb-monitor.sh", "wifi-monitor.sh", "screencast-monitor.sh",
   "camara-monitor.sh", "ram-monitor.sh", "temp-monitor.sh", "battery-monitor.sh", "disk-monitor.sh",
-  "boot-healthcheck.sh", "actualizar-firmas.sh --auto", "limpieza-arranque.sh",
+  "boot-healthcheck.sh", "actualizar-firmas.sh' --auto", "limpieza-arranque.sh",
 }
 
 T.caso("cargar el config no lanza nada: todo espera a hyprland.start", function()
@@ -46,11 +46,13 @@ T.caso("se lanza cada pieza del escritorio, una sola vez", function()
 end)
 
 T.caso("todo lo que se lanza del repositorio existe y es ejecutable", function()
-  local _, _, todo = arrancar()
+  local m, _, todo = arrancar()
   local n = 0
-  for ruta in todo:gmatch("~/%.config/([%w%._/%-]+%.sh)") do
+  local cfg = m.hogar .. "/.config/"
+  for ruta in todo:gmatch("'([^']+%.sh)'") do
     n = n + 1
-    assert(os.execute("test -x '" .. T.RAIZ .. "/" .. ruta .. "'"), "no existe o no es ejecutable: " .. ruta)
+    if ruta:sub(1, #cfg) == cfg then ruta = T.RAIZ .. "/" .. ruta:sub(#cfg + 1) end
+    assert(os.execute("test -x '" .. ruta .. "'"), "no existe o no es ejecutable: " .. ruta)
   end
   assert(n >= 20, "solo se han encontrado " .. n .. " scripts")
 end)
@@ -79,8 +81,8 @@ T.caso("lo que depende de otra cosa va detrás de ella", function()
   assert(posicion(todo, "desactivar-ahorro.sh") < posicion(todo, "ags run"))
   assert(posicion(todo, "exec awww-daemon") < posicion(todo, "wallpaper.sh"))
   -- Vaciar el historial (si se pidió) antes de reponerlo y de empezar a guardar.
-  assert(posicion(todo, "al-iniciar") < posicion(todo, "clipboard-history.sh persistir"))
-  assert(posicion(todo, "clipboard-history.sh persistir") < posicion(todo, "clipboard-history.sh start"))
+  assert(posicion(todo, "al-iniciar") < posicion(todo, "clipboard-history.sh' persistir"))
+  assert(posicion(todo, "clipboard-history.sh' persistir") < posicion(todo, "clipboard-history.sh' start"))
   assert(posicion(todo, "esperar-arranque.sh") < posicion(todo, "boot-healthcheck.sh"))
 end)
 
@@ -94,11 +96,47 @@ T.caso("el tope de reservas de memoria sale de Ajustes: 9 (el de fábrica) es si
   end
   T.igual(tope('{"limiteArenasMemoria":1}'), "MALLOC_ARENA_MAX=1")
   T.igual(tope('{"limiteArenasMemoria":8}'), "MALLOC_ARENA_MAX=8")
-  local SIN = "~/.config/inicializador/desactivar-ahorro.sh;"
-  T.igual(tope(), SIN)
+  local SIN = "/.config/inicializador/desactivar-ahorro.sh';"
+  assert(tope():sub(-#SIN) == SIN)
   for _, valor in ipairs({ '"x"', "9", "0", "-1" }) do
-    T.igual(tope('{"limiteArenasMemoria":' .. valor .. "}"), SIN, valor)
+    assert(tope('{"limiteArenasMemoria":' .. valor .. '}'):sub(-#SIN) == SIN, valor)
   end
+end)
+
+T.caso("el arranque combina XDG con los recursos de la configuración abierta", function()
+  local m = T.nuevo()
+  local activa = m.hogar .. "/config de Hyprland"
+  local xdg = m.hogar .. "/config personal"
+  m.entorno.XDG_CONFIG_HOME = xdg
+  m.escribir("config de Hyprland/scripts/pedir-ags.sh", "#!/bin/sh\n")
+  package.path = activa .. "/?.lua;" .. package.path
+  m.cargar("env")
+  m.cargar("autostart")
+  m.emitir("hyprland.start")
+  local todo = table.concat(m.ordenes, "\n")
+  T.igual(m.envs.GIGISHELL_HYPR_DIR, activa)
+  posicion(todo, "'" .. activa .. "/scripts/hypridle.sh'")
+  posicion(todo, "ags run '" .. xdg .. "/ags/'")
+  posicion(todo, "'" .. xdg .. "/inicializador/init.sh'")
+end)
+
+T.caso("un archivo de entrada suelto carga los módulos y recursos instalados en XDG", function()
+  local m = T.nuevo()
+  local xdg = m.hogar .. "/config personal"
+  local activa = m.hogar .. "/solo el archivo"
+  m.entorno.XDG_CONFIG_HOME = xdg
+  m.escribir("config personal/gigishell/gpu-perfil", "integrada\n")
+  local entrada = assert(io.open(T.RAIZ .. "/hypr/hyprland.lua"))
+  local copia = m.escribir("solo el archivo/mi-config.lua", entrada:read("*a"))
+  entrada:close()
+  assert(os.execute("ln -s -- \"$(readlink -f '" .. T.RAIZ .. "/hypr')\" '" .. xdg .. "/hypr'"))
+  package.path = activa .. "/?.lua;" .. activa .. "/?/init.lua"
+  dofile(copia)
+  m.emitir("hyprland.start")
+  local todo = table.concat(m.ordenes, "\n")
+  T.igual(m.envs.GIGISHELL_HYPR_DIR, xdg .. "/hypr")
+  posicion(todo, "'" .. xdg .. "/hypr/scripts/hypridle.sh'")
+  posicion(todo, "ags run '" .. xdg .. "/ags/'")
 end)
 
 T.caso("los monitores arrancan escalonados, nunca dos a la vez", function()

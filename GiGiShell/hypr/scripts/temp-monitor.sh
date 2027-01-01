@@ -45,7 +45,7 @@ POLL_ACTIVE=15   # getting close to WARN_TEMP — more responsive
 # periodo, a la vez que el resto de monitores, y sin fork de `sleep`. Sin la
 # librería, el `sleep` de siempre: peor sincronizado, pero sigue vigilando.
 # shellcheck source=lib/espera.sh
-source "$HOME/.config/hypr/scripts/lib/espera.sh" 2>/dev/null \
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/espera.sh" 2>/dev/null \
     || esperar_alineado() { sleep "$1"; }
 
 cpu_alerted=false
@@ -135,7 +135,7 @@ get_gpu_temp() {
 
 NOTIF_APP="Hardware"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {

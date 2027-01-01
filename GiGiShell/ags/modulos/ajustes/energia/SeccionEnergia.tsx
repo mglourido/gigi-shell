@@ -1,10 +1,12 @@
 // modulos/ajustes/energia/SeccionEnergia.tsx
 // Sección de energía: umbral y funciones que se suspenden durante el ahorro.
 import { Gtk } from "ags/gtk4"
+import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import { createComputed, onCleanup } from "ags"
 import { InlineEditableValue } from "../../../componentes/InlineEditableValue"
 import { conectarCambioDeslizador } from "../../../utilidades/deslizador"
+import { rutaScriptHypr } from "../../../utilidades/rutaScriptHypr"
 import { AjusteInterruptor, TarjetaAjustes, TextoInformativo, TituloAjuste, protegido } from "../componentes"
 import Inactividad from "../pantalla/Inactividad"
 import textos from "../../../textos/ajustes/energia.json" with { type: "json" }
@@ -273,7 +275,7 @@ function TarjetaTapa() {
             halign={Gtk.Align.START} wrap
           />
           <TextoInformativo
-            label={textos.tapa.avisoComando}
+            label={GLib.shell_quote(rutaScriptHypr("tapa-inhibidor.sh"))}
             cssClasses={["sp-field-hint-command"]}
             halign={Gtk.Align.START} wrap selectable
           />

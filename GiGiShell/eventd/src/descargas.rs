@@ -32,7 +32,7 @@ use crate::clamav::{Motivo, TOPE_FICHERO};
 use crate::cola::{self, ControlAuto};
 use crate::motor::{self, Incierto};
 use crate::notif::{aviso_con_boton, formatear, log, notificar, recortar, Grupo, Salida};
-use crate::sistema::{cache_gigishell, directorio_configuracion, hay_juegos_abiertos, home, Config};
+use crate::sistema::{cache_gigishell, directorio_configuracion, hay_juegos_abiertos, home, script_hypr, Config};
 
 const DELAY: Duration = Duration::from_secs(13);
 const SETTLE: u64 = 15;
@@ -1041,7 +1041,7 @@ impl Escaner {
                 "El antivirus no pudo revisarlos enteros: no los des por limpios.", 15000);
             return;
         }
-        let scan = home().join(".config/hypr/scripts/scan-file.sh");
+        let scan = script_hypr("scan-file.sh");
         for (f, motivo) in agotados {
             let nombre = nombre_de(f);
             let cuerpo = match (motivo.motivo, motivo.parcial) {
@@ -1073,7 +1073,7 @@ impl Escaner {
                 "Superan el tope de auto-análisis. Escanéalos desde Ajustes › Seguridad.", 15000);
             return;
         }
-        let scan = home().join(".config/hypr/scripts/scan-file.sh");
+        let scan = script_hypr("scan-file.sh");
         for (f, sz) in grandes {
             let nombre = nombre_de(f);
             let mb = sz / 1_048_576;
@@ -1106,7 +1106,7 @@ impl Escaner {
                 &format!("En {carpeta}/ y otros. Revísalos antes de ejecutarlos (juego, instalador o crack)."), 15000);
             return;
         }
-        let aislado = home().join(".config/hypr/scripts/run-untrusted.sh");
+        let aislado = script_hypr("run-untrusted.sh");
         for f in ejecutables {
             let cuerpo = format!("{} — verifícalo antes de lanzarlo.", nombre_de(f));
             if self.cfg.activo("sandboxLaunch") && es_ejecutable(&aislado) {
@@ -1161,7 +1161,7 @@ fn es_ejecutable(p: &Path) -> bool {
 
 /// El antivirus NUNCA actualiza firmas por su cuenta: solo avisa, con botón. No bloquea.
 pub fn avisar_sin_firmas(salida: Salida, evento: &'static str, urgencia: &'static str, titulo: &'static str, cuerpo: &str) {
-    let script = home().join(".config/hypr/scripts/actualizar-firmas.sh");
+    let script = script_hypr("actualizar-firmas.sh");
     if !es_ejecutable(&script) {
         notificar(salida, evento, urgencia, titulo, &format!("{cuerpo} Ejecuta 'sudo freshclam'."), 0);
         return;

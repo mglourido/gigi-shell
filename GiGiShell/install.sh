@@ -204,8 +204,11 @@ elegir_perfil() {
 # Instalado = hay repo y los enlaces llegaron a crearse. Lo que una instalación a medias dejara
 # pendiente después de eso también lo completa una actualización.
 ya_instalado() {
-  [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] \
-    && [[ "$(readlink -e "$HOME/.config/ags")" == "$(readlink -e "$GIGISHELL/ags")" ]]
+  local config="${XDG_CONFIG_HOME:-$HOME/.config}" ags
+  [[ "$config" == /* ]] || config="$HOME/.config"
+  [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] || return 1
+  ags="$(readlink -e "$GIGISHELL/ags")"
+  [[ "$(readlink -e "$config/ags")" == "$ags" || "$(readlink -e "$HOME/.config/ags")" == "$ags" ]]
 }
 
 # Ejecutado desde el disco, este script es el de la versión INSTALADA y no conoce los pasos que
@@ -2502,7 +2505,7 @@ cat <<'EOF'
               automática se configura allí y requiere activación explícita.
   • Sistema:  si necesitas sensores, ejecuta 'sudo sensors-detect'.
   • Sesión:   cierra la sesión y vuelve a entrar para aplicar los cambios y actualizar $SHELL;
-              después comprueba con 'ags run ~/.config/ags/app.ts'.
+              después comprueba con 'ags run "${XDG_CONFIG_HOME:-$HOME/.config}/ags/app.ts"'.
 EOF
 fi
 

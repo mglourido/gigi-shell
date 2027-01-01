@@ -9,10 +9,8 @@
 -- propio config.
 local util = require("gigishell.util")
 
--- Mismas rutas que el script: relativas a XDG_CONFIG_HOME, no a DIR_CONFIG —
--- así funcionan igual aunque el config se cargue desde otro sitio (pruebas).
 local RAIZ = util.CONFIG_USUARIO
-local DIR_SHADERS = RAIZ .. "/hypr/shaders"
+local DIR_SHADERS = util.DIR_HYPR .. "/shaders"
 
 local VALIDOS = {
   protanopia = true,

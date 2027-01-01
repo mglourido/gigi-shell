@@ -21,7 +21,7 @@ set -u
 APP="Lanzador aislado"
 NOTIF_APP="Antivirus"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {
@@ -54,7 +54,7 @@ name="$(basename -- "$f")"
 # por limpio lo que los supere. Sin la librería no hay veredicto fiable: se avisa como sin antivirus.
 clam=()
 # shellcheck source=lib/clamav.sh
-if source "$HOME/.config/hypr/scripts/lib/clamav.sh" 2>/dev/null; then
+if source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/clamav.sh" 2>/dev/null; then
     if command -v clamscan >/dev/null 2>&1; then
         clam=("${CLAMSCAN[@]}")
     elif command -v clamdscan >/dev/null 2>&1; then
@@ -81,9 +81,9 @@ if (( ${#clam[@]} )); then
         # fondo a propósito: el usuario ha pedido **lanzar** algo, y esperar a que mire el popup
         # retrasaría el lanzamiento. El análisis de ESTA ejecución ya no se repite; la
         # actualización sirve para las siguientes.
-        UPDATE_SIGS="$HOME/.config/hypr/scripts/actualizar-firmas.sh"
+        UPDATE_SIGS="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/actualizar-firmas.sh"
         # shellcheck source=lib/firmas.sh
-        if ! source "$HOME/.config/hypr/scripts/lib/firmas.sh" 2>/dev/null; then
+        if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/firmas.sh" 2>/dev/null; then
             firmas_aviso_con_boton() { notificar "$1" -u "$2" "$3" "$4" -t 0; }
         fi
         if [[ -x "$UPDATE_SIGS" ]]; then
@@ -144,7 +144,7 @@ jaula+=(--env=WAYLAND_DISPLAY="$wayland")
 for d in /mnt /run/media; do [[ "$f" == "$d"/* ]] || jaula+=(--blacklist="$d"); done
 
 (
-    setsid -w python3 "$HOME/.config/hypr/scripts/jaula-wayland.py" "$runtime/$wayland" -- \
+    setsid -w python3 "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/jaula-wayland.py" "$runtime/$wayland" -- \
         firejail --quiet "${jaula[@]}" --noroot --nodbus --net=none --whitelist="$f" -- "${launch_cmd[@]}" ||
         notificar aislado.sin-wayland -u critical "No se ha lanzado" \
             "No se puede crear el socket Wayland restringido para $name." -t 0

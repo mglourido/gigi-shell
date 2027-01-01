@@ -84,7 +84,7 @@ do
   -- AGS no hay quien haga una suspensión falsa,
   -- así que la real es la degradación correcta.
   acciones.suspensionFalsa = function()
-    hl.exec_cmd("sh -c '~/.config/hypr/scripts/pedir-ags.sh suspension-falsa-entrar || systemctl suspend'")
+    hl.exec_cmd("sh -c " .. util.citar_shell(util.script_hypr("pedir-ags.sh") .. " suspension-falsa-entrar || systemctl suspend"))
   end
 end
 

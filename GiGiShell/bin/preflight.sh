@@ -114,14 +114,12 @@ while IFS= read -r perfil; do
   [[ -f "$GIGISHELL/hypr/gigishell/gpu/$perfil.lua" ]] || fail "perfil de GPU ausente: gigishell/gpu/$perfil.lua"
 done < <(sed -nE 's/^[[:space:]]*\["([^"]+)"\][[:space:]]*=[[:space:]]*true.*/\1/p' "$GIGISHELL/hypr/gigishell/gpu.lua")
 
-while IFS= read -r reference; do
-  case "$reference" in
-    '~/.config/hypr/'*) target="$GIGISHELL/hypr/${reference#'~/.config/hypr/'}" ;;
-    '~/.config/inicializador/'*) target="$GIGISHELL/inicializador/${reference#'~/.config/inicializador/'}" ;;
-    *) continue ;;
-  esac
-  [[ -e "$target" ]] || fail "autostart ausente: $reference"
-done < <(grep -oE '~/.config/(hypr|inicializador)/[^ ;"]+' "$GIGISHELL/hypr/gigishell/autostart.lua" | sort -u)
+while IFS='|' read -r directorio reference; do
+  [[ -e "$GIGISHELL/$directorio/$reference" ]] || fail "autostart ausente: $directorio/$reference"
+done < <(sed -nE '
+  s/.*util\.script_hypr\("([^"]+)"\).*/hypr\/scripts|\1/p
+  s/.*util\.en_xdg\("([^"]+)"\).*/.|\1/p
+' "$GIGISHELL/hypr/gigishell/autostart.lua" | sort -u)
 
 # El config Lua tiene que parsear: un error de sintaxis deja la sesión SIN
 # ATAJOS (solo el SUPER+Q de emergencia), así que es lo más caro que puede

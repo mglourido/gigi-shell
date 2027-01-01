@@ -15,6 +15,7 @@ hl.env("LC_TIME", "es_ES.UTF-8")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
+hl.env("GIGISHELL_HYPR_DIR", util.DIR_HYPR)
 
 -- Integra las aplicaciones Qt con la paleta oscura de qt6ct. Sin un tema de
 -- plataforma, Dolphin ignora el esquema oscuro de kdeglobals bajo Hyprland.

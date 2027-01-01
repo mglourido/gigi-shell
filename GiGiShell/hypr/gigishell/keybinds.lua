@@ -98,9 +98,9 @@ end)
 -- Las dos pasan por captura-pantalla.sh, que emite el aviso «Captura guardada» (con
 -- «Abrir ubicación») en vez del de hyprshot. La completa además oculta los popups de
 -- notificaciones mientras captura; la de recorte no: ahí el usuario elige la zona.
-bind(mod .. " + Z", hl.dsp.exec_cmd("~/.config/hypr/scripts/captura-pantalla.sh region "
+bind(mod .. " + Z", hl.dsp.exec_cmd(util.script_hypr("captura-pantalla.sh") .. " region "
   .. vars.ruta_captura_pantalla))
-bind(mod .. " + X", hl.dsp.exec_cmd("~/.config/hypr/scripts/captura-pantalla.sh monitor "
+bind(mod .. " + X", hl.dsp.exec_cmd(util.script_hypr("captura-pantalla.sh") .. " monitor "
   .. vars.ruta_captura_pantalla))
 
 -- modo gestos por cámara (toggle). La MISMA tecla enciende y apaga, como las
@@ -112,18 +112,18 @@ bind(mod .. " + X", hl.dsp.exec_cmd("~/.config/hypr/scripts/captura-pantalla.sh 
 -- modo NO se autoarranca (no hay línea suya en gigishell/autostart.lua) — enciende
 -- la webcam y la deja ocupada para el resto de apps, así que se pide a
 -- propósito. Ver docs/hyprland-modulos/gestos/README.md.
-bind(mod .. " + SHIFT + G", hl.dsp.exec_cmd("~/.config/hypr/scripts/gestos.sh"))
+bind(mod .. " + SHIFT + G", hl.dsp.exec_cmd(util.script_hypr("gestos.sh")))
 
 -- portapapeles
-bind(mod .. " + V", hl.dsp.exec_cmd("~/.config/hypr/scripts/clipboard-history.sh picker"))
+bind(mod .. " + V", hl.dsp.exec_cmd(util.script_hypr("clipboard-history.sh") .. " picker"))
 -- selector de emojis al estilo Windows; `period` es la tecla física "."
-bind(mod .. " + period", hl.dsp.exec_cmd("~/.config/hypr/scripts/emoji-picker.sh"))
+bind(mod .. " + period", hl.dsp.exec_cmd(util.script_hypr("emoji-picker.sh")))
 -- panel de notificaciones (toggle)
 bind(mod .. " + N", hl.dsp.exec_cmd("ags request toggle-notifications"))
 -- panel del calendario (toggle)
 bind(mod .. " + K", hl.dsp.exec_cmd("ags request toggle-calendar"))
 -- menú desplegable apps (con traer-instancia-única al workspace actual)
-bind(mod .. " + SPACE", hl.dsp.exec_cmd("~/.config/hypr/scripts/rofi-launch.py"))
+bind(mod .. " + SPACE", hl.dsp.exec_cmd(util.script_hypr("rofi-launch.py")))
 -- maximizar ventana (el `fullscreen, 1` de hyprlang)
 bind(mod .. " + SHIFT + W", hl.dsp.window.fullscreen({ mode = "maximized" }))
 -- pegar ventanas (modo compacto) — inline, ver GiGiShell.toggle_gaps abajo
@@ -134,9 +134,9 @@ bind(mod .. " + SHIFT + E", function() GiGiShell.toggle_gaps() end)
 -- Toggle: la misma tecla inicia y detiene (ver grabar-pantalla.sh). Pareja de las
 -- capturas de arriba: SHIFT + la misma tecla de alcance.
 -- Ventana seleccionada con audio del sistema.
-bind(mod .. " + SHIFT + Z", hl.dsp.exec_cmd("~/.config/hypr/scripts/grabar-pantalla.sh ventana"))
+bind(mod .. " + SHIFT + Z", hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh") .. " ventana"))
 -- Monitor activo con audio del sistema.
-bind(mod .. " + SHIFT + X", hl.dsp.exec_cmd("~/.config/hypr/scripts/grabar-pantalla.sh"))
+bind(mod .. " + SHIFT + X", hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh")))
 
 -- Grabación de una región arbitraria con slurp. Se queda donde estaba (no entra
 -- en el esquema Z/X) porque no es un tercer alcance sino OTRA herramienta:
@@ -149,7 +149,7 @@ bind(mod .. " + SHIFT + P", hl.dsp.exec_cmd('wf-recorder -g "$(slurp)" -f '
 -- El terminal y el gestor de archivos siguen Ajustes > Apps predeterminadas y se
 -- resuelven al PULSAR, no al cargar el config (cambiarlos no pide un reload).
 -- `vars.*` queda detrás de `||` por si el script o gio fallan.
-bind(mod .. " + Q", hl.dsp.exec_cmd("~/.config/hypr/scripts/abrir-terminal.sh || " .. vars.terminal))
+bind(mod .. " + Q", hl.dsp.exec_cmd(util.script_hypr("abrir-terminal.sh") .. " || " .. vars.terminal))
 bind(mod .. " + SHIFT + C", hl.dsp.window.close()) -- killactive
 -- Cierra una instantánea de las ventanas del workspace activo. Cada cierre se
 -- dirige a su ventana original para que el cambio de foco entre cierres no
@@ -170,7 +170,7 @@ end)
 bind(mod .. " + M", hl.dsp.exec_cmd("ags request toggle-quicksettings"))
 -- Carpeta personal con la app de `inode/directory` en mimeapps.list (Dolphin
 -- mientras no se cambie), siempre en ventana nueva: ver el script.
-bind(mod .. " + E", hl.dsp.exec_cmd("~/.config/hypr/scripts/abrir-gestor-archivos.sh || " .. vars.fileManager))
+bind(mod .. " + E", hl.dsp.exec_cmd(util.script_hypr("abrir-gestor-archivos.sh") .. " || " .. vars.fileManager))
 bind(mod .. " + SHIFT + Q", hl.dsp.window.float({ action = "toggle" }))
 
 -- mover ventanas con teclado / mover el foco
@@ -371,10 +371,10 @@ bind("XF86AudioMicMute",
 -- y no por `ags request … ||` a pelo: esos tres casos salen con código 0 y el `||`
 -- no se enteraría (ver «Puente con AGS» en hypr/CLAUDE.md). Ver brillo/CLAUDE.md.
 bind("XF86MonBrightnessUp",
-  hl.dsp.exec_cmd("~/.config/hypr/scripts/pedir-ags.sh brightness-up >/dev/null || ~/.local/bin/gigishell-brillo up"),
+  hl.dsp.exec_cmd(util.script_hypr("pedir-ags.sh") .. " brightness-up >/dev/null || ~/.local/bin/gigishell-brillo up"),
   { repeating = true, locked = true })
 bind("XF86MonBrightnessDown",
-  hl.dsp.exec_cmd("~/.config/hypr/scripts/pedir-ags.sh brightness-down >/dev/null || ~/.local/bin/gigishell-brillo down"),
+  hl.dsp.exec_cmd(util.script_hypr("pedir-ags.sh") .. " brightness-down >/dev/null || ~/.local/bin/gigishell-brillo down"),
   { repeating = true, locked = true })
 bind("XF86Calculator", hl.dsp.exec_cmd("qalculate-gtk"))
 

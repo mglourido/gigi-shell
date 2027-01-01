@@ -24,7 +24,7 @@ end
 bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen())
 bind(mod .. " + W", hl.dsp.window.fullscreen({ mode = "maximized" }))
 bind(mod .. " + Q", hl.dsp.exec_cmd("~/x/abrir-terminal.sh || " .. vars.terminal))
-bind(mod .. " + Z", hl.dsp.exec_cmd("~/x/captura-pantalla.sh region "
+bind(mod .. " + Z", hl.dsp.exec_cmd(util.script_hypr("captura-pantalla.sh") .. " region "
   .. vars.ruta))
 
 -- movimiento

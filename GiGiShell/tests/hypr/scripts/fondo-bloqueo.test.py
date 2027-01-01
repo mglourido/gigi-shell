@@ -184,7 +184,7 @@ class PruebasContratoHyprlock(unittest.TestCase):
         for campo, ruta in (("source", modulo.TINTE_CONF), ("path", modulo.ENLACE)):
             relativa = ruta.relative_to(modulo.CACHE.parent)
             self.assertIn(f"{campo} = $gigishell_cache/{relativa}\n", conf)
-        self.assertIn(f"reload_cmd = ~/.config/hypr/scripts/{RUTA.name} siguiente\n", conf)
+        self.assertRegex(conf, rf'reload_cmd = "\$\{{GIGISHELL_HYPR_DIR:[^\n]+/scripts/{re.escape(RUTA.name)}" siguiente')
 
 
 if __name__ == "__main__":

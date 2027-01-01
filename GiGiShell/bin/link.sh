@@ -15,6 +15,9 @@ set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 GIGISHELL="${GIGISHELL:-$(cd -- "$script_dir/.." && pwd)}"
+# shellcheck source=config-xdg.sh
+source "$GIGISHELL/bin/config-xdg.sh"
+config_usuario="$(xdg_config_usuario)"
 LINK_BACKUP_EXPLICITO=0
 [[ -n "${LINK_BACKUP:-}" ]] && LINK_BACKUP_EXPLICITO=1
 LINK_BACKUP_BASE="${LINK_BACKUP:-$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)}"
@@ -24,9 +27,9 @@ LINK_BACKUP_USADO=0
 
 # "ruta_relativa_en_GiGiShell::ruta_canonica_absoluta"
 LINKS=(
-  "ags::$HOME/.config/ags"
-  "hypr::$HOME/.config/hypr"
-  "inicializador::$HOME/.config/inicializador"
+  "ags::$config_usuario/ags"
+  "hypr::$config_usuario/hypr"
+  "inicializador::$config_usuario/inicializador"
   "rofi/config.rasi::$HOME/.config/rofi/config.rasi"
   "rofi/emoji-grid.rasi::$HOME/.config/rofi/emoji-grid.rasi"
   # mimeapps.list y kdeglobals NO van aquí: son bases en /etc/xdg (sección "Bases de
@@ -255,7 +258,6 @@ done
 # directamente en su ruta XDG, sin symlink de por medio; esto solo migra lo
 # que quede de instalaciones con el esquema viejo (symlink apuntando al repo,
 # o el propio directorio todavía dentro de GiGiShell) y crea la ruta si falta.
-config_usuario="${XDG_CONFIG_HOME:-$HOME/.config}"
 datos_usuario="${XDG_DATA_HOME:-$HOME/.local/share}"
 MIGRATE_OUT=(
   "cache/power-save::$config_usuario/power-save"
@@ -332,7 +334,6 @@ fi
 # AGS al arrancar, en modulos/calendario/persistencia/repositorio.ts: solo él sabe
 # convertir el formato antiguo al esquema nuevo, y moverlo a ciegas desde aquí
 # dejaría un fichero que el panel no entiende.
-old_cfg="$HOME/.config/ags/config"
 new_cfg="$config_usuario/gigishell"
 # avisos-sistema.json es el catálogo de avisos del sistema (modulos/notificaciones/rules/
 # catalogoSistema.ts): migrado, Ajustes > Notificaciones > Sistema saldría vacía y ningún
@@ -343,7 +344,10 @@ if [[ "$mode" != check ]]; then
 fi
 # Solo si ~/.config/ags es el del repo: sin --force un AGS propio del usuario sigue siendo un
 # directorio real, y su config/ no es nuestra.
-if [[ -d "$old_cfg" && "$(readlink -f "$HOME/.config/ags")" == "$gigishell_phys/ags" ]]; then
+old_cfg="$GIGISHELL/ags/config"
+if [[ -d "$old_cfg" ]] &&
+   { [[ "$(readlink -f "$config_usuario/ags")" == "$gigishell_phys/ags" ]] ||
+     [[ "$(readlink -f "$HOME/.config/ags")" == "$gigishell_phys/ags" ]]; }; then
   shopt -s nullglob
   for f in "$old_cfg"/*; do
     name="$(basename "$f")"
@@ -404,8 +408,6 @@ copiar_datos_anteriores "$HOME/.local/share/orion" "$datos_usuario/orion" favori
 # GIO y KDE combinan la configuración del usuario con las bases globales. La
 # instalación pone las bases de GiGiShell en /etc/xdg si la sesión lo consulta.
 # Cuando la sesión usa otros directorios, sus bases tienen prioridad.
-# shellcheck source=config-xdg.sh
-source "$GIGISHELL/bin/config-xdg.sh"
 bases_diferidas="${LINK_BASES_DIFERIDAS:-0}"
 config_apps="$(xdg_config_usuario)"
 BASES_XDG=(kdeglobals mimeapps.list)

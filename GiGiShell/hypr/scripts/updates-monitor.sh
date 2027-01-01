@@ -459,7 +459,7 @@ if $REVISAR; then revisar; exit; fi
 # de paquetes para atender instalaciones sin salir del ahorro ni despertar la radio.
 GAMING_GATE_SLEEP=esperar_mantenimiento
 # shellcheck source=lib/gaming-gate.sh
-if ! source "$HOME/.config/hypr/scripts/lib/gaming-gate.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/gaming-gate.sh" 2>/dev/null; then
     gaming_gate_wait() { :; }   # sin la librería, el monitor sigue como siempre
 fi
 

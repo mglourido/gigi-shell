@@ -44,7 +44,7 @@ local function bloqueado()
 end
 
 -- `systemctl` con aviso si «Bloquear apagado» del Wake up lo rechaza.
-local ACCION_ENERGIA = util.HOGAR .. "/.config/hypr/scripts/accion-energia.sh "
+local ACCION_ENERGIA = util.script_hypr("accion-energia.sh") .. " "
 
 -- Inhibidor de logind que rechazaría cada acción. `suspender` no está a propósito: AGS
 -- puede convertirla en suspensión falsa, que no se bloquea y conserva su cuenta atrás.
@@ -84,7 +84,7 @@ M.acciones = {
     -- Se conserva el `setsid -f`: hyprlock debe sobrevivir a la shell intermedia
     -- de exec_cmd.
     if bloqueado() then return end
-    hl.exec_cmd("setsid -f " .. util.HOGAR .. "/.config/hypr/scripts/bloquear.sh")
+    hl.exec_cmd("setsid -f " .. util.script_hypr("bloquear.sh"))
   end,
   pantalla = function()
     -- El ratón o una tecla la vuelven a encender (gigishell/ventanas.lua).
@@ -97,7 +97,7 @@ M.acciones = {
   -- vuelve. El `||` es la reserva para AGS caído: allí no hay quien haga una suspensión
   -- falsa, así que la real es la degradación correcta. pedir-ags.sh hace que salte también
   -- con AGS congelado, que `ags request` a pelo esperaría sin límite.
-  suspender = function() hl.exec_cmd("sh -c '~/.config/hypr/scripts/pedir-ags.sh suspend || systemctl suspend'") end,
+  suspender = function() hl.exec_cmd("sh -c " .. util.citar_shell(util.script_hypr("pedir-ags.sh") .. " suspend || systemctl suspend")) end,
   hibernar = function() hl.exec_cmd(ACCION_ENERGIA .. "hibernate") end,
   cerrarSesion = function() hl.dispatch(hl.dsp.exit()) end,
   reiniciar = function() hl.exec_cmd(ACCION_ENERGIA .. "reboot") end,
@@ -137,15 +137,16 @@ local CON_CUENTA_ATRAS = {
 local pendiente = nil
 
 -- El puente del overlay (ags/modulos/cuenta-atras/puente.ts).
-local PEDIR_AGS = util.HOGAR .. "/.config/hypr/scripts/pedir-ags.sh"
+local PEDIR_AGS = util.script_hypr("pedir-ags.sh")
 local CERRAR_OVERLAY = PEDIR_AGS .. " cuenta-atras-cerrar id=boton"
 
 --- `accion` viene de CON_CUENTA_ATRAS (identificadores sin espacios ni comillas), así
 --- que interpolarla en la línea de shell es seguro. Si AGS no atiende, confirma.
 local function abrir_overlay(accion)
-  hl.exec_cmd(string.format(
-    [[sh -c '$HOME/.config/hypr/scripts/pedir-ags.sh cuenta-atras %s %d id=boton "ayuda=Vuelve a pulsar el botón de encendido para cancelar" "cancelar=hyprctl eval \"GiGiShell.boton_cancelar()\"" || hyprctl eval "GiGiShell.boton_confirmar()"']],
-    accion, SEGUNDOS_CUENTA_ATRAS))
+  local orden = string.format(
+    [[%s cuenta-atras %s %d id=boton "ayuda=Vuelve a pulsar el botón de encendido para cancelar" "cancelar=hyprctl eval \"GiGiShell.boton_cancelar()\"" || hyprctl eval "GiGiShell.boton_confirmar()"]],
+    PEDIR_AGS, accion, SEGUNDOS_CUENTA_ATRAS)
+  hl.exec_cmd("sh -c " .. util.citar_shell(orden))
 end
 
 local function ejecutar(accion)

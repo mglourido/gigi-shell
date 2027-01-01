@@ -49,7 +49,7 @@ modo_auto=false
 [[ "${1:-}" == "--auto" ]] && modo_auto=true
 
 # shellcheck source=lib/firmas.sh
-source "$HOME/.config/hypr/scripts/lib/firmas.sh" 2>/dev/null || {
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/firmas.sh" 2>/dev/null || {
     # Sin la librería no se puede saber si el interruptor está encendido. En modo automático
     # eso significa NO actuar (nadie lo ha pedido explícitamente); a mano se sigue adelante.
     $modo_auto && exit 0
@@ -60,7 +60,7 @@ source "$HOME/.config/hypr/scripts/lib/firmas.sh" 2>/dev/null || {
 
 NOTIF_APP="$APP"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {

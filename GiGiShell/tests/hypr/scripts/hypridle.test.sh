@@ -43,4 +43,17 @@ igual "la caché por defecto conserva su contenido" '$IDLE_LOCK = 60' "$(cat "$D
 contiene "rearmar: mata el anterior por nombre exacto" '^pkill -x hypridle' "$(registro)"
 veces "espera a que suelte el bus" 3 '^pgrep -x hypridle' "$(registro)"
 igual "y arranca el nuevo al final, con sus argumentos" "hypridle --falso" "$(tail -n1 "$REG")"
+# El daemon recibe la plantilla activa, incluso con espacios en su ruta.
+mkdir -p "$T/config de Hyprland" "$T/otro XDG/hypr"
+: > "$T/config de Hyprland/hypridle.conf"
+: > "$T/otro XDG/hypr/hypridle.conf"
+limpiar_registro
+aislado XDG_CONFIG_HOME="$T/otro XDG" GIGISHELL_HYPR_DIR="$T/config de Hyprland" \
+    "$BASH_REAL" "$GUIONES/hypridle.sh"
+igual "usa el directorio de la configuración activa antes de XDG" \
+    "hypridle --config $T/config de Hyprland/hypridle.conf" "$(tail -n1 "$REG")"
+limpiar_registro
+aislado XDG_CONFIG_HOME="$T/otro XDG" "$BASH_REAL" "$GUIONES/hypridle.sh"
+igual "sin compositor, busca en XDG" "hypridle --config $T/otro XDG/hypr/hypridle.conf" "$(tail -n1 "$REG")"
+
 fin

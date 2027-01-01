@@ -221,6 +221,17 @@ Es opcional y privada: vive solo en `~/.local/share/gigishell/face.png`, fuera d
 a esa ruta a mano también vale, pero sin recorte. La leen `hyprlock` y el avatar de AGS; sin ella,
 AGS muestra las iniciales.
 
+## Configuración de Hyprland fuera de la ruta habitual
+
+`bin/link.sh` instala los enlaces de Hyprland, AGS e Inicializador bajo
+`${XDG_CONFIG_HOME:-$HOME/.config}`. Define `XDG_CONFIG_HOME` antes de instalar y de iniciar
+la sesión para que ambos pasos usen la misma ubicación.
+
+Si inicias Hyprland con `Hyprland -c "/ruta alternativa/mi-config.lua"`, GiGiShell usa los
+módulos y scripts que acompañan esa configuración. Si mueves solo el archivo de entrada,
+los recursos se cargan desde el enlace `hypr` instalado en XDG. Al iniciar la sesión,
+Hyprland comunica el directorio de recursos a AGS, los atajos y los servicios que lanza.
+
 ## Qué vive fuera del repo
 
 El estado de usuario y los secretos nunca se versionan. Para conservar el mismo estado en otro equipo,

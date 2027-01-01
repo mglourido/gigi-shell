@@ -100,6 +100,15 @@ pub fn directorio_configuracion() -> PathBuf {
     directorio_usuario("XDG_CONFIG_HOME", ".config")
 }
 
+pub fn script_hypr(nombre: &str) -> PathBuf {
+    std::env::var_os("GIGISHELL_HYPR_DIR")
+        .map(PathBuf::from)
+        .filter(|ruta| ruta.is_absolute())
+        .unwrap_or_else(|| directorio_configuracion().join("hypr"))
+        .join("scripts")
+        .join(nombre)
+}
+
 pub fn cache_gigishell() -> PathBuf {
     directorio_usuario("XDG_CACHE_HOME", ".cache").join("gigishell")
 }

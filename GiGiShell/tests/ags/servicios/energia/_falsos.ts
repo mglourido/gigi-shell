@@ -137,6 +137,7 @@ export const GLib = {
   PRIORITY_DEFAULT: 0, PRIORITY_LOW: 1, SOURCE_REMOVE: false, SOURCE_CONTINUE: true,
   FileTest: { EXISTS: 1 },
   get_user_config_dir: () => "/falso/config",
+  getenv: () => null,
   get_home_dir: () => "/falso/casa",
   get_user_data_dir: () => "/falso/datos",
   path_get_dirname: (r: string) => r.slice(0, r.lastIndexOf("/")),
