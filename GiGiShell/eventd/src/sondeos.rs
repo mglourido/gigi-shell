@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::notif::{notificar, Salida};
-use crate::sistema::{en_path, esperar_puerta, home, Config, Entorno, Real};
+use crate::sistema::{directorio_configuracion, en_path, esperar_puerta, Config, Entorno, Real};
 
 const DELAY_UNITS: Duration = Duration::from_secs(9);
 const DELAY_SMART: Duration = Duration::from_secs(11);
@@ -18,7 +18,7 @@ const PASADA_UNITS: Duration = Duration::from_secs(120);
 const PASADA_SMART: Duration = Duration::from_secs(3600);
 
 fn config() -> Config {
-    Config::new(home().join(".config/gigishell/security.json"))
+    Config::new(directorio_configuracion().join("gigishell/security.json"))
 }
 
 // ── Unidades ──────────────────────────────────────────────────────────────────

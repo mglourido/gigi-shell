@@ -20,7 +20,7 @@ if (!sinAgs) {
       [`${RUTA}/AccionesDbus`]: parte("dbus"),
       [`${RUTA}/AccionesLaterales`]: parte("laterales"),
       [`${RUTA}/Contenido`]: parte("contenido"),
-      [`${RUTA}/acciones`]: { invocarAccion: (n: any, id: string) => espia("accion")(n.id, id) },
+      "ags/modulos/notificaciones/acciones": { invocarAccion: (n: any, id: string) => espia("accion")(n.id, id) },
       [`${RUTA}/estado`]: { usarExpansionItemNotificacion: () => ({ alternar: espia("expandir"), restaurarFoco: () => {}, expandida: estado(false), registrarBoton: () => {} }) },
       "ags/modulos/notificaciones/store": {
         appSettings: estado({}), markRead: espia("leida"), removeNotification: espia("quitar"), resolveNotifColor: () => "#112233",

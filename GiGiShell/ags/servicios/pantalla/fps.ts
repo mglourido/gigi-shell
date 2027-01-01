@@ -8,7 +8,7 @@
 // `topeFps()` lo recorta con el techo que elige el usuario (Ajustes > Pantallas > Fluidez y
 // juegos), uno normal y otro con un juego en foco. Regla del shell: ver «Animaciones» en
 // `ags/CLAUDE.md`.
-import { fpsAnimaciones, fpsAnimacionesJuego } from "../../modulos/ajustes/preferences"
+import { fpsAnimaciones, fpsAnimacionesJuego } from "../../estado/preferencias.ts"
 import { clienteJuegoEnFoco } from "../juegos/registro"
 
 /** El menor entre el tope propio de la animación y el techo del usuario vigente. */

@@ -30,7 +30,7 @@ use crate::clamav::Motivo;
 use crate::descargas::{ajustes_actuales, avisar_sin_firmas, carpeta_descargas, clave, fichero_sellos, motivo_pausa, retirar_sello, segundos_epoch};
 use crate::motor::{self, Amenaza, Control, Incierto, Origen};
 use crate::notif::{hilo, log, notificar, Salida};
-use crate::sistema::home;
+use crate::sistema::{directorio_configuracion, home};
 
 /// Entradas que se guardan de cada lista: las más nuevas.
 const MAX_HISTORIAL: usize = 500;
@@ -202,7 +202,7 @@ fn fichero_socket() -> PathBuf {
     motor::carpeta_privada().join("gigishell-antivirus.sock")
 }
 fn fichero_datos() -> PathBuf {
-    home().join(".config/gigishell/antivirus.json")
+    directorio_configuracion().join("gigishell/antivirus.json")
 }
 
 fn escribir(ruta: &Path, v: &Value) -> bool {

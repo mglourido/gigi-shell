@@ -10,7 +10,7 @@ y la [suspensión falsa](../../suspension-falsa.md). El script avanza la cola de
   `cmd[update:N]` es del widget `label`; `background` no lo admite), así que la ruta debe estar
   escrita antes de que hyprlock lea su config.
 - **El enlace del fondo no lleva extensión, a propósito.** `background.path` apunta a
-  `~/.cache/gigishell/hyprlock-fondo`, un symlink que `fondo-bloqueo.py` reapunta a un
+  `${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/hyprlock-fondo`, un symlink que `fondo-bloqueo.py` reapunta a un
   `.jpg/.jpeg/.png/.webp` de `Wallpapers/`. Funciona porque hyprlock 0.9.6 carga imágenes con
   hyprgraphics, que usa libmagic y decide el formato por los bytes. Si algún día cambia el cargador,
   el fallo sería mudo (fondo negro, bloqueo por lo demás correcto). Vive en la caché porque no es

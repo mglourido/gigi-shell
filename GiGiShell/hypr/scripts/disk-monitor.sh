@@ -43,7 +43,7 @@ ESPERA_S=$(( 6 * 3600 ))   # debe coincidir con AVISO_ESPERA_S de vigilancia.ts
 
 NOTIF_APP="Mantenimiento"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {
@@ -69,7 +69,7 @@ send_notif() {
 # El punto de montaje pasa del TÍTULO al cuerpo ("Disco casi lleno: /home" → "Disco
 # casi lleno" + "…libres en /home"): un título fijo es lo que permite que dos discos
 # se fundan en "2 discos casi llenos", y el dato no se pierde, solo cambia de sitio.
-if ! source "$HOME/.config/hypr/scripts/lib/notif-agrupar.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif-agrupar.sh" 2>/dev/null; then
     notif_grupo()   { :; }
     notif_encolar() { send_notif disco.casi-lleno critical "Disco casi lleno" "$2"; }
     notif_volcar()  { :; }

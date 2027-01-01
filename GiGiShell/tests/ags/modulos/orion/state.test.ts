@@ -1,7 +1,7 @@
 // Estado del panel de Orion: en qué sección abre, qué hace la búsqueda y cuándo se cierra solo.
 import { beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
-import { createState, ejecutados, execAsync, simular, sistema, turno } from "../../servicios/energia/_falsos.ts"
+import { createState, ejecutados, execAsync, GLib, simular, sistema, turno } from "../../servicios/energia/_falsos.ts"
 
 const [orionAppsDefault, setAppsDefault] = createState(false)
 const [orionRecordarUltimaSeccion, setRecordar] = createState(false)
@@ -12,12 +12,12 @@ let ejecutables: (ext: string) => void = () => {}
 let rutas: () => void = () => {}
 const consultas: string[] = []
 simular({
-  ags: { createState }, "ags/process": { execAsync },
+  ags: { createState }, "ags/process": { execAsync }, "gi://GLib": { default: GLib },
   "./search": { resolveSearch: (q: string, s: string) => { consultas.push(`${s}:${q}`); return resuelto } },
   "../ajustes/preferences": { orionAppsDefault, orionRecordarUltimaSeccion },
   "gi://AstalHyprland": { default: { get_default: () => ({ connect: (s: string, f: any) => { if (s === "event") evento = f } }) } },
   "../../servicios/juegos/registro": { clienteJuegoEnFoco: juego },
-  "../../servicios/juegos/cierreRofi": { escritorioTieneJuego: (d: string) => d === "juego", esRofi: (d: string) => d === "rofi" },
+  "../../servicios/juegos/cierreRofi": { escritorioTieneJuego: (d: string) => d === "juego" },
   "./data/ejecutables": { alActualizarEjecutables: (f: any) => { ejecutables = f } },
   "./data/ejecutables.modelo": { separarConsulta: (q: string) => (q.startsWith(".py ") ? { ext: "py" } : null) },
   "./data/rutas": { alActualizarRutas: (f: any) => { rutas = f } },
@@ -135,10 +135,10 @@ test("se cierra si un juego toma el foco o se cambia a su escritorio", () => {
 test("rofi y Orion no conviven: abrir uno cierra el otro", async () => {
   m.showPanel()
   evento(null, "openlayer", "rofi"); await turno()
-  assert.deepEqual(ejecutados, [["pgrep", "-f", "^rofi -show drun( |$)"]])
+  assert.deepEqual(ejecutados, [["/falso/config/hypr/scripts/rofi-control.sh", "abierto", "apps"]])
   assert.equal(m.orionVisible.get(), false)
   m.showPanel()
-  assert.deepEqual(ejecutados.at(-1), ["pkill", "-f", "^rofi -show drun( |$)"])
+  assert.deepEqual(ejecutados.at(-1), ["/falso/config/hypr/scripts/rofi-control.sh", "cerrar", "apps"])
   evento(null, "closelayer", "rofi"); ejecutados.length = 0
   evento(null, "openlayer", "otra-capa"); evento(null, "activewindow", "rofi")
   assert.deepEqual([ejecutados, m.orionVisible.get()], [[], true], "solo cuenta que se abra la capa de rofi")

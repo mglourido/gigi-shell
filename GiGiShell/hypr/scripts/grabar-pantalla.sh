@@ -37,10 +37,11 @@ directorio_de_grabaciones() {
 if [[ "$modo" == region ]]; then
     # Grabación manual de una región: slurp selecciona el área y wf-recorder
     # recibe directamente la señal de parada.
-    geometria=$(slurp) || exit 0
+    # Sin stdin: slurp lee de ahí las zonas ofrecidas y esperaría a que se cerrara.
+    geometria=$(slurp </dev/null) || exit 0
     [[ -n "$geometria" ]] || exit 0
     directorio_grabaciones=$(directorio_de_grabaciones)
-    mkdir -p -- "$directorio_grabaciones" || exit 1
+    mkdir -p -- "$directorio_grabaciones" || fallar "No se pudo crear $directorio_grabaciones."
     exec wf-recorder -g "$geometria" -f "$directorio_grabaciones/$(date +%Y%m%d_%H%M%S).mp4"
 fi
 

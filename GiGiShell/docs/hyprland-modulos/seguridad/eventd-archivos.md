@@ -8,8 +8,11 @@ una sustitución atómica (escribir y renombrar, como hacen `visudo` o `passwd`)
   `nsswitch.conf`, `environment`, `ssh/sshd_config`.
 - Persistencia: `crontab`, `profile`, `bash.bashrc` y las carpetas `sudoers.d/`, `pam.d/`,
   `ssh/sshd_config.d/`, `polkit-1/rules.d/`, `cron.{d,hourly,daily,weekly,monthly}/`, `/var/spool/cron/`,
-  `systemd/{system,user}/`, `udev/rules.d/`, `pacman.d/hooks/`, `profile.d/`, `xdg/autostart/`,
-  `ld.so.conf.d/`, `~/.config/autostart/` y `~/.config/systemd/user/`.
+  `systemd/{system,user}/`, `udev/rules.d/`, `pacman.d/hooks/`, `profile.d/` y `ld.so.conf.d/`.
+- Persistencia de la sesión (`PersistenciaXdg`): `autostart/` y `systemd/user/` en `XDG_CONFIG_HOME`
+  (por defecto `~/.config`), y el `autostart/` de `/etc/xdg` y de cada ruta absoluta de `XDG_CONFIG_DIRS`.
+  Las dos variables se leen del entorno del daemon al arrancar. Con `XDG_CONFIG_HOME` movido,
+  `~/.config` deja de vigilarse.
 - Además `~/.ssh/authorized_keys` y `/boot/`.
 - **`.bashrc`/`.zshrc` del usuario quedan fuera a propósito**: los edita el propio usuario a menudo y
   saturarían la categoría.
@@ -22,7 +25,7 @@ cubre lo que inotify no puede ver:
 1. **Subcarpetas.** `systemctl enable` crea el enlace en `multi-user.target.wants/`, no en
    `/etc/systemd/system`. Los dos `systemd/` y `/var/spool/cron` se vigilan en árbol (hasta 4 niveles). Crear
    la carpeta no avisa; su contenido sí.
-2. **Carpetas que aparecen después** (`~/.ssh`, `~/.config/systemd/user`): al descubrir una nueva, lo que ya
+2. **Carpetas que aparecen después** (`~/.ssh`, `$XDG_CONFIG_HOME/systemd/user`): al descubrir una nueva, lo que ya
    tenga dentro **se avisa** (se escribió sin watch); lo que había al arrancar, no.
 3. **Carpetas sin permiso de lectura** (`/etc/sudoers.d`, `/etc/polkit-1/rules.d`, 750 root): no admiten
    watch, pero `stat` ve su fecha (altas, bajas, renombrados; **no** una edición dentro de un fichero sin
@@ -61,11 +64,12 @@ Agrupar bajó el volumen pero no el fondo: `pacman -Syu` deja `.pacnew` en `/etc
 1. Los **artefactos del gestor** (`*.pacnew`, `*.pacsave`, `*.pacorig`, `dpkg-*`/`rpm*`) se descartan
    **siempre**: un `.pacnew` es justo la prueba de que pacman **no** tocó tu fichero activo.
 2. Con **transacción en curso** cada ruta cae en uno de tres sitios (`destino()`):
-   - **Se calla** lo que los paquetes reescriben siempre: `/boot`, `profile.d`, `xdg/autostart`,
-     `ld.so.conf.d`, `cron.*`.
+   - **Se calla** lo que los paquetes reescriben siempre: `/boot`, `profile.d`, `ld.so.conf.d`, `cron.*`
+     y los `autostart/` globales.
    - **`archivos.actualizacion`** (`low`, autocierre 15 s) lo que un paquete rara vez toca: cuentas, PAM,
      sudoers, units. No se calla: si algo tocó `/etc` mientras actualizabas, consta.
-   - **Crítico como siempre** lo que ninguna actualización debe tocar: todo `$HOME` y `/etc/ld.so.preload`.
+   - **Crítico como siempre** lo que ninguna actualización debe tocar: todo `$HOME`, las rutas de usuario
+     de `XDG_CONFIG_HOME` (aunque estén fuera de `$HOME`) y `/etc/ld.so.preload`.
      Es además una defensa: «hay una actualización» lo decide también un proceso llamado `apt`, y cualquiera
      puede fingirlo sin ser root.
 

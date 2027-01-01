@@ -1,8 +1,9 @@
-import GLib from "gi://GLib"
 import { ejecutar } from "../../utilidades/ejecutar"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 function lanzar(script: string, ...argumentos: string[]) {
-  void ejecutar([`${GLib.get_user_config_dir()}/hypr/scripts/${script}`, ...argumentos]).catch(() => {})
+  void ejecutar(prioridadNormal([rutaScriptHypr(script), ...argumentos])).catch(() => {})
 }
 
 export const escanearDescargas = () => lanzar("scan-downloads.sh")

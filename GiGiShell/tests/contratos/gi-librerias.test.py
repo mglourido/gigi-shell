@@ -47,7 +47,7 @@ OBJETOS = {
     "AstalNetwork.Wifi": ([], ["enabled", "access-points", "active-access-point", "device"],
                           ["get_access_points"], "ags/servicios/red/estadoWifi.ts"),
     "AstalNetwork.AccessPoint": ([], ["ssid", "strength", "flags", "wpa-flags", "rsn-flags"], [],
-                                 "ags/modulos/ajustes-rapidos/QuickSettings.tsx"),
+                                 "ags/modulos/ajustes-rapidos/QsWifiMenu.tsx"),
     "AstalNetwork.Wired": ([], ["state"], [], "ags/modulos/barra/"),
     "NM.Client": ([], [], ["get_devices", "get_connections", "get_primary_connection"], "ags/servicios/red/"),
     "NM.Device": ([], [], ["get_device_type", "get_iface", "get_state", "get_active_connection"],

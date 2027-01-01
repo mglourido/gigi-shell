@@ -54,7 +54,7 @@ test("hypridle.sh usa los mismos tiempos que enseña Ajustes", { skip: consola.f
     JSON.stringify({ dpms: null, suspend: { timeout: 1200 }, bloqueoAlSuspender: false }),
   ]
   for (const json of casos) {
-    consola.escribir(".config/gigishell/inactividad.json", json ?? "")
+    consola.escribir("gigishell/inactividad.json", json ?? "")
     const { ordenes } = consola.ejecutar("hypr/scripts/hypridle.sh")
     assert.match(ordenes, /^hypridle/, "hypridle tiene que arrancar aunque el JSON esté roto")
     const derivado = variables(readFileSync(join(consola.casa, ".cache/gigishell/hypridle.conf"), "utf8"))

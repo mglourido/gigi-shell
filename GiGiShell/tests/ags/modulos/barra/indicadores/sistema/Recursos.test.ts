@@ -68,6 +68,6 @@ test("clic derecho abre btop en una terminal flotante", { skip: sinAgs }, () => 
   const w = m.default({ visibilidad })
   ejecutados.length = 0
   deTipo(w, "Gtk.GestureClick")[1].props.onPressed()
-  assert.deepEqual(ejecutados.map(String), ["kitty --class floating_terminal -e btop"])
+  assert.deepEqual(ejecutados, [["kitty", "--class", "floating_terminal", "-e", "btop"]])
   desmontar()
 })

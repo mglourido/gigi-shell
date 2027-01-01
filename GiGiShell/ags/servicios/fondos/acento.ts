@@ -62,20 +62,22 @@ import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import { argumentoParametros, decidirAcento, paletaEfectiva, type Manuales } from "./acentoAjustes"
 import { ajustesAcento } from "./acentoPreferencias"
-import { acentoAdaptativoEnabled, acentoVideos, fondoShell } from "../../modulos/ajustes/preferences"
+import { acentoAdaptativoEnabled, acentoVideos, fondoShell } from "../../estado/preferencias.ts"
 import { esVideo } from "./formatosFondo"
 import { rgbFondoShell } from "../apariencia/fondoShellVar"
 import {
   currentWallpaper, firmaImagenDe, releerEstadoFondo, wallpapersConfig,
-} from "../../modulos/orion/data/wallpaperConfig"
+} from "./wallpaperConfig.ts"
 import {
   buscarEntrada, conEntrada, leerEntradas, sello, serializarEntradas,
   type EntradaAcento,
 } from "./acentoCache"
 import { hojaDePaleta, paletaDeSalida } from "./acentoCss"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 const EXTRACTOR = `${GLib.get_user_config_dir()}/ags/scripts/acento-fondo.py`
-const PREPARAR = `${GLib.get_user_config_dir()}/hypr/scripts/preparar-fondo.py`
+const PREPARAR = rutaScriptHypr("preparar-fondo.py")
 const CACHE = `${GLib.get_user_cache_dir()}/gigishell/acento-fondo.json`
 
 /** Lo que el extractor escribe en stderr cuando la imagen no tiene acento. Es la
@@ -337,9 +339,9 @@ async function extraer(
   for (;;) {
     intentos++
     try {
-      const analizar = preparado ? String(JSON.parse(await execAsync(["python3", PREPARAR, fondo]))?.muestra ?? "") : fondo
+      const analizar = preparado ? String(JSON.parse(await execAsync(prioridadNormal(["python3", PREPARAR, fondo])))?.muestra ?? "") : fondo
       if (!sigueVigente()) return null
-      paleta = paletaDeSalida(await execAsync(["python3", EXTRACTOR, analizar, `--fondo-barra=${barra}`, parametros]))
+      paleta = paletaDeSalida(await execAsync(prioridadNormal(["python3", EXTRACTOR, analizar, `--fondo-barra=${barra}`, parametros])))
       estado = paleta !== null ? "extraido" : "salida-ilegible"
       detalle = paleta !== null ? "" : "el extractor salió con 0 pero la línea no es una paleta válida"
     } catch (error) {

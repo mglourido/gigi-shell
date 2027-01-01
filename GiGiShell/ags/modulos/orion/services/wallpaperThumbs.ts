@@ -35,6 +35,8 @@ import Gdk from "gi://Gdk"
 import GdkPixbuf from "gi://GdkPixbuf"
 import { esVideo } from "../../../servicios/fondos/formatosFondo"
 import { firmaImagenDe } from "../data/wallpaperConfig"
+import { rutaScriptHypr } from "../../../utilidades/rutaScriptHypr"
+import { prioridadNormal } from "../../../utilidades/prioridadNormal"
 
 const CACHE_DIR = `${GLib.get_user_cache_dir()}/gigishell/wp-thumbs`
 
@@ -60,7 +62,7 @@ const CACHED_PER_TICK = 6
 const JPEG_QUALITY = 85
 
 const HAS_MAGICK = GLib.find_program_in_path("magick") !== null
-const PREPARAR = `${GLib.get_user_config_dir()}/hypr/scripts/preparar-fondo.py`
+const PREPARAR = rutaScriptHypr("preparar-fondo.py")
 
 type OnThumb = (path: string, texture: Gdk.Texture) => void
 type Job = { path: string; file: string }
@@ -190,13 +192,13 @@ function generateWithMagick(path: string, file: string, show: () => void, done: 
     // `-alpha remove` aplana la transparencia (algún fondo PNG la trae y JPEG no
     // la soporta: sin esto los huecos saldrían en blanco).
     const proc = Gio.Subprocess.new(
-      [
+      prioridadNormal([
         "magick", `${path}[0]`,
         "-thumbnail", `${PIX_W}x${PIX_H}`,
         "-background", "black", "-alpha", "remove", "-alpha", "off",
         "-quality", String(JPEG_QUALITY), "-strip",
         file,
-      ],
+      ]),
       Gio.SubprocessFlags.STDERR_SILENCE,
     )
     proc.wait_async(null, (p, res) => {
@@ -220,7 +222,7 @@ function generateWithMagick(path: string, file: string, show: () => void, done: 
 // la miniatura sigue siendo la del fondo, más la firma de su corrección.
 function generarDePreparado(path: string, file: string, show: () => void, onThumb: OnThumb, done: () => void) {
   try {
-    const proc = Gio.Subprocess.new(["python3", PREPARAR, path],
+    const proc = Gio.Subprocess.new(prioridadNormal(["python3", PREPARAR, path]),
       Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
     proc.communicate_utf8_async(null, null, (p, res) => {
       let muestra = ""

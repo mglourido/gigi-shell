@@ -30,7 +30,7 @@ pub fn clave(ruta: &Path) -> Option<String> {
     Some(format!("{:016x}", fnv1a(&texto)))
 }
 
-fn dir_xdg(var: &str, defecto: &str) -> PathBuf {
+pub(crate) fn dir_xdg(var: &str, defecto: &str) -> PathBuf {
     std::env::var_os(var)
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)

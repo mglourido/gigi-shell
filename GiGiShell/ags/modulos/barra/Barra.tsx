@@ -72,12 +72,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   const SHOW_LOCK_MS = 320
   const CLOSE_GUARD_Y = 8
 
-  function trackMotion(x: number, y: number) {
-    setIsHovered(true)
-    if (visible()) lastY = y
-  }
-
-  function trackEnter(x: number, y: number) {
+  function seguirPuntero(_x: number, y: number) {
     setIsHovered(true)
     if (visible()) lastY = y
   }
@@ -432,13 +427,13 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
     ])}
   >
     <Gtk.EventControllerMotion
-      onEnter={trackEnter}
+      onEnter={seguirPuntero}
       onLeave={() => {
         if (barPinnedByKey.get()) setBarPinnedByKey(false)
         setIsHovered(false)
         reconciliarRealces()
       }}
-      onMotion={trackMotion}
+      onMotion={seguirPuntero}
     />
     <Gtk.GestureClick
       onPressed={() => setIsHovered(true)}

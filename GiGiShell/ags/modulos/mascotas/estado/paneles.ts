@@ -107,7 +107,6 @@ export function empujeDesdeDerecha(
  */
 export function empujeDesdeIzquierda(
   x: number,
-  anchoTotal: number,
   anchoPanel: number,
 ): { empuje: Empuje | null, limiteIzquierdo: number } {
   const limiteIzquierdo = anchoPanel + MARGEN_ESQUIVAR

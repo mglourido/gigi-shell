@@ -16,7 +16,7 @@ let n = 0
 async function cargar(disco?: unknown): Promise<any> {
   ficheros.clear(); ejecutados.length = 0; borrados.length = 0
   if (disco !== undefined) ficheros.set(RUTA, typeof disco === "string" ? disco : JSON.stringify(disco))
-  return import(`../../../../../ags/modulos/ajustes/estado/preferencias.ts?${++n}`)
+  return import(`../../../../../ags/estado/preferencias.ts?${++n}`)
 }
 const disco = () => JSON.parse(ficheros.get(RUTA)!)
 /** Fuerza un guardado completo con un setter que escribe siempre. */
@@ -192,7 +192,7 @@ test("los monitores se relanzan o se matan con su interruptor", async () => {
   assert.deepEqual(ordenes(), [
     "pkill -f screencast-monitor.sh",
     "/falso/config/hypr/scripts/clipboard-history.sh stop",
-    "pkill -f hypr/scripts/ram-monitor[.]sh",
+    "pkill -f scripts/ram-monitor[.]sh",
   ])
   assert.deepEqual(borrados, ["/falso/config/gigishell/screencast.json"])
   ejecutados.length = 0
@@ -200,7 +200,7 @@ test("los monitores se relanzan o se matan con su interruptor", async () => {
   await turno(); await turno()
   assert.ok(ordenes().includes("/falso/config/hypr/scripts/screencast-monitor.sh"))
   assert.ok(ordenes().includes("/falso/config/hypr/scripts/clipboard-history.sh start"))
-  assert.ok(ejecutados.some((a) => a[0] === "setsid" && a.at(-1) === "/falso/casa/.config/hypr/scripts/ram-monitor.sh"))
+  assert.ok(ejecutados.some((a) => a[0] === "setsid" && a.at(-1) === "/falso/config/hypr/scripts/ram-monitor.sh"))
 })
 
 test("actualizaciones: apagar mata y borra; cambiar lo vigilado reinicia solo si está encendido", async () => {
@@ -215,7 +215,8 @@ test("actualizaciones: apagar mata y borra; cambiar lo vigilado reinicia solo si
 })
 
 test("reloj 12h y 24h, con y sin segundos", async () => {
-  const m = await cargar()
+  ficheros.clear()
+  const m = await import("../../../../../ags/estado/presentacionPreferencias.ts")
   const hora = (h: number) => ({ get_hour: () => h, format: (f: string) => f })
   assert.equal(m.formatClock(hora(9) as any), "%H:%M")
   assert.equal(m.formatClock(hora(9) as any, "24h", true), "%H:%M:%S")
@@ -224,7 +225,8 @@ test("reloj 12h y 24h, con y sin segundos", async () => {
 })
 
 test("el margen bajo la barra desaparece cuando la barra reserva su hueco", async () => {
-  const m = await cargar()
+  const m = await import("../../../../../ags/modulos/ajustes/preferences.ts")
+  m.setBarAutoHideEnabled(true)
   const margen = m.barTopMargin(40, 6)
   assert.equal(margen.get(), 40)
   m.setBarAutoHideEnabled(false)

@@ -175,7 +175,8 @@ class Jaula(unittest.TestCase):
                              f'echo "HOME $(ls -A {os.environ["HOME"]!r} | tr "\\n" " ")"\n'
                              'echo FIN\n')
             r = correr("bash", str(casa / ".config/hypr/scripts/run-untrusted.sh"), str(sonda),
-                       entorno={"HOME": str(casa), "XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-9",
+                       entorno={"HOME": str(casa), "XDG_CONFIG_HOME": str(casa / ".config"), "GIGISHELL_HYPR_DIR": "",
+                                "XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-9",
                                 "PATH": f"{falsos}:{os.environ['PATH']}"})
             self.assertEqual(r.returncode, 0, r.stderr)
             texto = salida("timeout", "30", "cat", str(informe), rompera=("hypr/scripts/run-untrusted.sh",),

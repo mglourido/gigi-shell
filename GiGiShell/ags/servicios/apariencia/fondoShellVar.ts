@@ -21,7 +21,7 @@
 
 import Gdk from "gi://Gdk"
 import { Gtk } from "ags/gtk4"
-import { fondoShell } from "../../modulos/ajustes/preferences"
+import { fondoShell } from "../../estado/preferencias.ts"
 
 type Rgb = readonly [number, number, number]
 

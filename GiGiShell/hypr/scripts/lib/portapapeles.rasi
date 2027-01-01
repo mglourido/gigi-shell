@@ -1,0 +1,7 @@
+entry {
+    placeholder: "Buscar en el portapapeles";
+}
+
+element {
+    children: [ element-text, element-icon ];
+}

@@ -85,6 +85,16 @@ echo 'roto{' > "$PREFS"
 igual "preferencias rotas: activado" "sigue" "$(con 'echo sigue')"
 rm -f "${PREFS:?}"
 
+# El monitor y AGS deben coincidir aunque las rutas XDG y HOME sean distintas.
+mkdir -p "$T/xdg/gigishell"
+echo '{"screencastIndicator":false}' > "$T/xdg/gigishell/preferences.json"
+echo '{}' > "$T/xdg/gigishell/screencast.json"
+legacy="$(cat "$SALIDA" 2>/dev/null || true)"
+salida=$(aislado XDG_CONFIG_HOME="$T/xdg" "$BASH_REAL" -c 'source "$1"; echo sigue' x "$COPIA")
+igual "desactivado desde XDG: sale y borra el JSON XDG" " no" \
+    "$salida $([[ -e $T/xdg/gigishell/screencast.json ]] && echo si || echo no)"
+igual "deja intacta la salida antigua" "$legacy" "$(cat "$SALIDA" 2>/dev/null || true)"
+
 # ── Filtro de pw-mon (formato de `pw-mon -N -a -p`) ───────────────────────────
 evento() {   # alta|changed|removed id [tipo] [línea de propiedad]…
     local que=$1 id=$2 tipo=${3:-}; shift $(( $# < 3 ? $# : 3 ))

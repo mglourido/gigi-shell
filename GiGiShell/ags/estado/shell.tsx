@@ -6,8 +6,6 @@ import GLib from "gi://GLib"
 export const [calendarVisible, setCalendarVisible] = createState(false)
 export function toggleCalendar() { setCalendarVisible(!calendarVisible.get()) }
 
-export const [nightLightActive, setNightLightActive] = createState(false)
-export const [nightLightTemp, setNightLightTemp] = createState(4500)
 export const [osdVisible, setOsdVisible] = createState(false)
 export const [micOsdVisible, setMicOsdVisible] = createState(false)
 

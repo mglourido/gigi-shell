@@ -44,7 +44,7 @@ Todas las preguntas y la contraseña de `sudo` salen al principio, antes de camb
 trabajando. Solo se para a mitad si pides confirmar tú los paquetes.
 
 Intro acepta el valor de fábrica. Al reinstalar, en perfiles, fondos, imágenes de fastfetch, desarrollo, documentación,
-binarios nativos y tests propone lo que elegiste antes.
+binarios nativos, tests y prioridad del panel propone lo que elegiste antes.
 
 | Pregunta | De fábrica | Si dices que sí (o la eliges) |
 |---|---|---|
@@ -57,6 +57,7 @@ binarios nativos y tests propone lo que elegiste antes.
 | ¿Instalar la documentación? | sí | Carpeta `docs/` ([detalle](#documentación)). |
 | ¿Binarios optimizados para esta CPU? | no | No funcionarán en otro PC. |
 | ¿Ejecutar los tests? | sí | Los de cada binario Rust antes de instalarlo (si fallan, no se instala) y, si vas a desarrollar, los de `tests/` al final. |
+| ¿Dar prioridad al panel con la CPU saturada? | sí | Si falta `ananicy-cpp`, lo instala junto con los demás paquetes. Configura Ananicy para que el panel use `nice -6` al volver a iniciar sesión. |
 | ¿Sustituir tu gestor de energía por TLP? | no | Solo en portátiles que ya tengan otro activo. |
 | ¿`yay` o `paru`? | `yay` | Solo si no tienes ninguno. |
 | ¿Cambiar el shell a Zsh? | sí | Solo si tu shell de inicio es otro. |
@@ -71,6 +72,13 @@ Al terminar, si no vas a desarrollar, borra lo que solo servía para compilar:
 - `~/.cache/gigishell/cargo`, la compilación de los binarios Rust (puede ocupar varios GB). Se borra aunque conserves
   Rust, pero se guarda si algún binario falló, para aprovecharla al reintentarlo;
 - lo que la instalación haya añadido a las cachés de `yay`, `paru` y Go (lo que ya tuvieras no se toca).
+
+Al actualizar se conserva la elección de Ananicy; si nunca la hiciste, no se activa: sale en la reinstalación completa.
+Con `--sin-paquetes`, la pregunta solo aparece si `ananicy-cpp.service` ya está activo o habilitado.
+La elección queda en `$XDG_CONFIG_HOME/gigishell/ananicy-ags` (por defecto bajo
+`~/.config`). Para desactivarla, escribe `no` en ese archivo y vuelve a iniciar sesión.
+Si retiras GiGiShell de todos los usuarios del equipo, puedes borrar también
+`/etc/ananicy.d/gigishell-ags.rules` y recargar Ananicy si está activo.
 
 Conserva las copias de
 seguridad y los paquetes descargados en `/var/cache/pacman/pkg`, que se limpian desde Ajustes > Almacenamiento.
@@ -120,7 +128,7 @@ AGS v2 con las librerías Astal (`aylurs-gtk-shell-git` y `libastal-meta`, de AU
 
 ## Perfil de GPU
 
-El perfil activo es el nombre escrito en `~/.config/gigishell/gpu-perfil`, un fichero local de una
+El perfil activo es el nombre escrito en `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil`, un fichero local de una
 línea que no se versiona. El instalador lo escribe leyendo las clases PCI de `/sys`, y **nunca pisa
 uno que ya exista**.
 
@@ -135,7 +143,7 @@ Para cambiarlo (por ejemplo, tras cambiar la tarjeta), escribe el nombre y **cie
 entrar**: `hyprctl reload` no quita variables de entorno ya exportadas.
 
 ```sh
-echo sobremesa-amd > ~/.config/gigishell/gpu-perfil
+printf '%s\n' sobremesa-amd > "${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil"
 hyprctl configerrors
 ```
 
@@ -216,10 +224,69 @@ nivel. Como con los fondos, las que ya haya no se borran ni se reemplazan al act
 
 ## Foto de perfil
 
-Es opcional y privada: vive solo en `~/.local/share/gigishell/face.png`, fuera del repo. Se pone desde
+Es opcional y privada: vive solo en `${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png`, fuera del repo. Se pone desde
 **Ajustes > Cuenta**, que la endereza, la recorta al cuadrado y la reduce a 512×512. Copiar un fichero
 a esa ruta a mano también vale, pero sin recorte. La leen `hyprlock` y el avatar de AGS; sin ella,
 AGS muestra las iniciales.
+
+## Configuración de Hyprland fuera de la ruta habitual
+
+`bin/link.sh` instala los enlaces de Hyprland, AGS e Inicializador bajo
+`${XDG_CONFIG_HOME:-$HOME/.config}`. Define `XDG_CONFIG_HOME` antes de instalar y de iniciar
+la sesión para que ambos pasos usen la misma ubicación.
+
+Si inicias Hyprland con `Hyprland -c "/ruta alternativa/mi-config.lua"`, GiGiShell usa los
+módulos y scripts que acompañan esa configuración. Si mueves solo el archivo de entrada,
+los recursos se cargan desde el enlace `hypr` instalado en XDG. Al iniciar la sesión,
+Hyprland comunica el directorio de recursos a AGS, los atajos y los servicios que lanza.
+
+## Rutas de configuración de los servicios
+
+Se eligen en **Ajustes → Sistema → Rutas de configuración** o en una instalación interactiva, al
+activar «Personalizar las rutas de configuración por servicio» (por defecto, **No**). Los dos sitios
+guardan lo mismo, en `gigishell/rutas-servicios.json` dentro de tu directorio de configuración
+(`$XDG_CONFIG_HOME`), y las actualizaciones lo respetan. Un servicio sin ruta se detecta.
+
+Guardar una ruta **no mueve ficheros ni configura el servicio**: dice dónde buscar. El inicio de
+sesión automático (SDDM) y la preparación de la hibernación (sudo) la usan enseguida; las demás, la
+siguiente vez que actualices. En el instalador, Intro deja una ruta como está y `auto` la detecta.
+
+El instalador escribe en la ruta elegida aunque el servicio no la lea todavía, y avisa. No escribe en
+directorios que pueda modificar alguien que no sea root. En sudo, si `visudo` no confirma la regla en
+esa ruta, conserva lo que hubiera. Para que cada servicio lea su ruta:
+
+- **KDE y asociaciones MIME:** la base global debe quedar en un directorio de `XDG_CONFIG_DIRS`
+  administrado por root. Si la detecta, el instalador conserva la que ya encuentra la sesión.
+- **udev, módulos del kernel y logind:** admiten sus drop-ins persistentes de `/etc` y
+  `/usr/local/lib`, incluidos alias del mismo directorio. Se respeta el orden de búsqueda y se
+  conserva un archivo o una máscara activa. El instalador comprueba que la regla de udev sea
+  válida y que `systemd-analyze cat-config systemd/logind.conf` muestre el ajuste efectivo.
+- **SDDM:** puedes indicar el directorio físico al que apunta `/etc/sddm.conf.d`. SDDM y Ajustes
+  deben ver el mismo archivo: SDDM solo lee `/etc/sddm.conf.d`. SDDM conserva la precedencia de
+  su configuración principal y de otros drop-ins.
+- **sudo:** se detectan los `includedir` absolutos de la política válida. Se comprueba la política
+  completa con `visudo` y se restaura la regla anterior si la nueva falla o queda fuera de ella.
+
+Los demás archivos del sistema, como `fstab` o la configuración de GRUB, siguen las rutas que
+establezca la distribución. La regla udev que bloquea la cámara tampoco se personaliza: la escribe un
+programa de root con la ruta fija.
+
+### Rutas detectadas durante la sesión
+
+- El perfil de GPU se lee de `XDG_CONFIG_HOME`.
+- El monitor de archivos de eventd vigila `autostart/` y `systemd/user/` en
+  `XDG_CONFIG_HOME`, así como los autostarts globales de `XDG_CONFIG_DIRS`.
+- Orion consulta los directorios XDG de Documentos y Descargas para buscar
+  ejecutables y conserva las carpetas adicionales elegidas en sus ajustes.
+- Google Calendar guarda el token de sesión en `XDG_RUNTIME_DIR`. Si esa variable
+  no contiene una ruta absoluta, el token se conserva en memoria.
+
+En Arch Linux y CachyOS, el instalador está preparado para los destinos de
+pacman, SDDM y los paquetes Qt de esas distribuciones. Para un layout distinto,
+comprueba `DBPath`, `CacheDir` y `LogFile` en la configuración de pacman,
+los directorios de sesiones y tema en SDDM, y las rutas de plugins y QML del
+Qt instalado. La preparación de hibernación presupone GRUB y el esquema
+`/boot/grub/grub.cfg` y `/boot/initramfs*.img`.
 
 ## Qué vive fuera del repo
 
@@ -228,13 +295,18 @@ copia estas rutas:
 
 | Ruta | Qué guarda |
 |---|---|
-| `~/.config/gigishell/` | preferencias, pantalla, notificaciones, alarmas, calendario, seguridad y `gpu-perfil` |
-| `~/.local/share/orion/` | favoritos y sesiones guardadas de Orion |
-| `~/.config/power-save/config.json` | umbral y opciones de ahorro de energía |
-| `~/.local/share/gigishell/face.png` | foto de perfil |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/` | preferencias, pantalla, notificaciones, alarmas, calendario y seguridad |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil` | perfil de GPU de esta máquina |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/orion/` | favoritos e historial de Orion |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/power-save/config.json` | umbral y opciones de ahorro de energía |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png` | foto de perfil |
+
+Con directorios XDG personalizados, `bin/link.sh` recupera los almacenes persistentes que versiones
+anteriores escribían en las rutas por defecto. Conserva los originales y da prioridad a los archivos
+que ya existen en el destino.
 
 Las credenciales (`spotify-creds.json`, `google-calendar-creds.json`, `virustotal-creds.json`) están en texto plano en
-`~/.config/gigishell/` con `chmod 600`. No hay llavero a propósito: bajo Hyprland pedía la contraseña
+`${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/` con permisos `0600`. No hay llavero a propósito: bajo Hyprland pedía la contraseña
 en cada arranque. Es más limpio regenerarlas con sus scripts de autorización que copiarlas. Por la misma
 razón, el instalador fija `"password-store": "basic"` en `~/.vscode/argv.json` para que VS Code no
 pregunte por un llavero en cada arranque (`bin/configurar-vscode.sh aplicar`).
@@ -248,7 +320,7 @@ Lo que se regenera solo y no hace falta copiar: `~/.cache/gigishell/` (CSS compi
 |---|---|
 | El instalador termina con avisos | Los repite al final. Corrige y vuelve a ejecutarlo: es idempotente. |
 | Falta un enlace o apunta mal | `~/GiGiShell/bin/link.sh --check` informa; `--force` repara y respalda lo que estorbe. |
-| AGS no arranca o falla algo | `ags quit && ags run ~/.config/ags/app.ts`: los errores salen por esa terminal. |
+| AGS no arranca o falla algo | `ags quit && ~/.config/ags/scripts/arrancar.sh`: los errores salen por esa terminal. |
 | `sass: command not found` | `sudo pacman -S --needed dart-sass`, repite el instalador o `~/.config/ags/scripts/compilar-css.sh --forzar`. |
 | Error de la config de Hyprland | `hyprctl configerrors`, o `Hyprland --verify-config -c ~/.config/hypr/hyprland.lua`. |
 | Un binario Rust no compiló | Lo dice el resumen final. Reintenta con `bash ~/GiGiShell/<crate>/instalar.sh` (por ejemplo `eventd/`). `preflight.sh --installed` marca los que faltan o están desactualizados. |

@@ -52,6 +52,14 @@ BRANCH="${GIGISHELL_BRANCH:-main}"
 DOTGIT="$HOME/.local/share/gigishell/repo.git"
 # GiGiShell vive en $HOME dentro del repositorio bare desplegado allí.
 GIGISHELL="$HOME/GiGiShell"
+# El instalador puede venir por curl y aún no disponer de bin/config-xdg.sh.
+ruta_gpu_perfil() {
+  local config="${XDG_CONFIG_HOME:-}"
+  [[ "$config" == /* ]] || config="$HOME/.config"
+  printf '%s/gigishell/gpu-perfil\n' "${config%/}"
+}
+
+GPU_PERFIL="$(ruta_gpu_perfil)"
 BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_BASE"
 BACKUP_RESERVADO=0
@@ -160,6 +168,69 @@ preguntar_eleccion() {
   preguntar_si_no "$@"
 }
 
+preguntar_rutas_servicios() {
+  local servicio etiqueta pedido
+  preguntar_si_no "¿Personalizar las rutas de configuración por servicio?" no || return 0
+  for servicio in kde mime udev modulos logind sddm sudoers; do
+    case "$servicio" in
+      kde) etiqueta='KDE (kdeglobals)' ;;
+      mime) etiqueta='asociaciones de archivos (mimeapps.list)' ;;
+      udev) etiqueta='udev (regla USB)' ;;
+      modulos) etiqueta='systemd-modules-load (i2c-dev)' ;;
+      logind) etiqueta='systemd-logind (botón de encendido)' ;;
+      sddm) etiqueta=SDDM ;;
+      sudoers) etiqueta=sudoers ;;
+    esac
+    read -r -p "Directorio de $etiqueta [Intro: sin cambios, «auto»: detectar]: " pedido </dev/tty || return 0
+    case "$pedido" in
+      '') ;;
+      auto) RUTAS_PEDIDAS[$servicio]= ;;
+      *[[:cntrl:]]*) warn "$etiqueta: la ruta tiene caracteres no válidos (¿una flecha?); lo dejo sin cambios." ;;
+      /*) RUTAS_PEDIDAS[$servicio]="$(realpath -ms -- "$pedido")" ;;
+      *) warn "$etiqueta: se requiere una ruta absoluta; lo dejo sin cambios." ;;
+    esac
+  done
+}
+
+# Guarda lo respondido, que Ajustes > Sistema enseña después, y completa RUTAS_PEDIDAS con lo ya
+# guardado. Va después de los paquetes porque necesita jq.
+cargar_rutas_servicios() {
+  local servicio
+  if ! command -v jq >/dev/null 2>&1; then
+    [[ ! -e "$(fichero_rutas_servicios)" ]] || warn "Falta jq: no puedo leer las rutas de servicio guardadas."
+    return 0
+  fi
+  for servicio in kde mime udev modulos logind sddm sudoers; do
+    if [[ -v "RUTAS_PEDIDAS[$servicio]" ]]; then
+      guardar_ruta_servicio "$servicio" "${RUTAS_PEDIDAS[$servicio]}" 2>/dev/null \
+        || warn "No pude guardar la ruta de $servicio; solo vale para esta instalación."
+    else
+      RUTAS_PEDIDAS[$servicio]="$(ruta_guardada_servicio "$servicio")"
+    fi
+  done
+}
+
+avisar_ruta_no_leida() { warn "$1: instalado en $2, pero el servicio no lee esa ruta todavía."; }
+
+elegir_ananicy_ags() {
+  local preferencia="$1" anterior=si aviso=" (se instala el paquete si no está instalado)"
+  # Al actualizar no se pregunta, así que sin elección previa no se activa nada.
+  (( ACTUALIZAR )) && [[ ! -r "$preferencia" ]] && return 0
+  if [[ "$MODO_INSTALACION" == sin-paquetes ]]; then
+    if ! systemctl is-active --quiet ananicy-cpp.service 2>/dev/null &&
+       ! systemctl is-enabled --quiet ananicy-cpp.service 2>/dev/null; then
+      return 0
+    fi
+    aviso=
+  fi
+  [[ -r "$preferencia" && "$(<"$preferencia")" == no ]] && anterior=no
+  if preguntar_eleccion "¿Quieres dar prioridad al panel de GiGiShell con Ananicy cuando la CPU esté saturada?$aviso" "$anterior"; then
+    printf 'si\n'
+  else
+    printf 'no\n'
+  fi
+}
+
 perfil_actual() {
   local selector="$1" destino
   [[ -L "$selector" ]] || return 1
@@ -204,8 +275,11 @@ elegir_perfil() {
 # Instalado = hay repo y los enlaces llegaron a crearse. Lo que una instalación a medias dejara
 # pendiente después de eso también lo completa una actualización.
 ya_instalado() {
-  [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] \
-    && [[ "$(readlink -e "$HOME/.config/ags")" == "$(readlink -e "$GIGISHELL/ags")" ]]
+  local config="${XDG_CONFIG_HOME:-$HOME/.config}" ags
+  [[ "$config" == /* ]] || config="$HOME/.config"
+  [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] || return 1
+  ags="$(readlink -e "$GIGISHELL/ags")"
+  [[ "$(readlink -e "$config/ags")" == "$ags" || "$(readlink -e "$HOME/.config/ags")" == "$ags" ]]
 }
 
 # Ejecutado desde el disco, este script es el de la versión INSTALADA y no conoce los pasos que
@@ -357,6 +431,12 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
     "$tests_previo" || EJECUTAR_TESTS=0
 fi
 
+ANANICY_AGS_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/ananicy-ags"
+ANANICY_AGS=
+if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
+  ANANICY_AGS="$(elegir_ananicy_ags "$ANANICY_AGS_CONF")"
+fi
+
 case "$ASSUME_YES" in 0|1) ;; *) die "ASSUME_YES debe valer 0 o 1; recibido: '$ASSUME_YES'." ;; esac
 case "$SDDM_AUTOLOGIN" in 0|1) ;; *) die "SDDM_AUTOLOGIN debe valer 1 (entrar solo) o 0 (pedir contraseña); recibido: '$SDDM_AUTOLOGIN'." ;; esac
 case "$KITTY_PROFILE" in
@@ -439,6 +519,11 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! ACTUALIZAR )); then
   fi
 fi
 
+declare -A RUTAS_PEDIDAS=()
+if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( INTERACTIVE && ! ACTUALIZAR && ! ASSUME_YES )); then
+  preguntar_rutas_servicios
+fi
+
 # Sin este «sí», pacman y el ayudante de AUR se paran a pedir confirmación a mitad. También se
 # pregunta al actualizar, por lo mismo. Sin terminal no se da por aceptado: hace falta ASSUME_YES=1.
 if [[ "$MODO_INSTALACION" != sin-paquetes ]] && (( INTERACTIVE && ! ASSUME_YES )); then
@@ -461,6 +546,12 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
     || printf '%s\n' "$rust_conf_nuevo" > "$RUST_CONF"
   if [[ "$RUST_NATIVO" == 1 ]]; then
     info "Los binarios Rust se compilarán para la CPU de este equipo."
+  fi
+  if [[ -n "$ANANICY_AGS" && ( ! -r "$ANANICY_AGS_CONF" || "$(<"$ANANICY_AGS_CONF")" != "$ANANICY_AGS" ) ]]; then
+    if ! printf '%s\n' "$ANANICY_AGS" > "$ANANICY_AGS_CONF"; then
+      warn "No pude guardar la elección de prioridad del panel en $ANANICY_AGS_CONF."
+      ANANICY_AGS=
+    fi
   fi
 fi
 
@@ -631,15 +722,60 @@ instalar_sudoers() {
     warn "No pude preparar la regla sudoers $destino; $aviso"
     return 1
   fi
-  if sudo visudo -cf "$tmp" >/dev/null; then
-    sudo install -Dm440 "$tmp" "$destino" \
-      || { warn "No pude instalar $destino; $aviso"; resultado=1; }
-  else
-    warn "La regla sudoers de $destino no validó; no la instalo. $aviso"
+  if ! sudo bash "$GIGISHELL/bin/instalar-regla-sudoers.sh" "$tmp" "$destino"; then
+    warn "La política activa de sudo no validó $destino; $aviso"
     resultado=1
   fi
   rm -f "$tmp"
   return "$resultado"
+}
+
+instalar_regla_sudoers() {
+  local plantilla="$1" nombre="$2" aviso="$3" destino
+  destino="$(destino_servicio sudoers "$nombre" "${RUTAS_PEDIDAS[sudoers]:-}")" || {
+    warn "No hay un destino válido para sudoers ($nombre); $aviso"
+    return 1
+  }
+  instalar_sudoers "$plantilla" "$destino" "$aviso" || return 1
+  info "sudo lee $destino."
+}
+
+retirar_permiso_tlp() {
+  local destino
+  destino="$(archivo_visto_por_servicio sudoers gigishell-tlp)" || return 0
+  if sudoers_lee_regla "$destino"; then
+    sudo rm -f -- "$destino" || warn "No pude retirar el permiso sudoers anterior de TLP."
+  fi
+}
+
+# ¿Coincide el archivo con alguna versión de esa base en el historial? Entonces lo pusimos nosotros
+# y nadie lo ha editado. Solo compara identificadores: el clon es parcial y no hay que bajar nada.
+base_xdg_es_nuestra() {
+  local hash historial
+  hash="$(git hash-object --no-filters -- "$1" 2>/dev/null)" || return 1
+  historial="$(GIT_NO_LAZY_FETCH=1 gigishell log --format= --raw --no-abbrev --no-renames \
+    HEAD -- ":(top,glob)*/$2" 2>/dev/null)" || return 1
+  [[ "$historial" == *" $hash "* ]]
+}
+
+instalar_regla_ananicy_ags() {
+  local destino=/etc/ananicy.d/gigishell-ags.rules unidad=ananicy-cpp.service
+  if ! systemctl cat "$unidad" >/dev/null 2>&1; then
+    warn "No encontré $unidad; no se pudo configurar la prioridad del panel."
+    return 0
+  fi
+  if [[ ! -f "$destino" ]] && ! sudo install -Dm644 "$1" "$destino"; then
+    warn "No pude instalar la regla de Ananicy para el panel."
+    return 0
+  fi
+  if systemctl is-active --quiet "$unidad" 2>/dev/null; then
+    sudo systemctl try-reload-or-restart "$unidad" \
+      || warn "No pude recargar Ananicy; la regla del panel se leerá en el próximo arranque del servicio."
+  elif systemctl is-enabled --quiet "$unidad" 2>/dev/null; then
+    sudo systemctl start "$unidad" || warn "No pude arrancar Ananicy para aplicar la prioridad del panel."
+  else
+    sudo systemctl enable --now "$unidad" || warn "No pude habilitar o arrancar Ananicy para aplicar la prioridad del panel."
+  fi
 }
 
 # El ayudante de AUR es OBLIGATORIO: instala los paquetes de repo y los de AUR en la MISMA
@@ -782,7 +918,7 @@ generar_locale() {   # idioma, p. ej. es_ES.UTF-8
   [[ -f /etc/locale.gen ]] || { warn "No existe /etc/locale.gen; genera $1 a mano."; return 0; }
   info "Generando el idioma $1 ..."
   if grep -qE "^#$linea *\$" /etc/locale.gen; then
-    sudo sed -i -E "s|^#($linea) *\$|\1|" /etc/locale.gen
+    sudo sed --follow-symlinks -i -E "s|^#($linea) *\$|\1|" /etc/locale.gen
   elif ! grep -qE "^$linea *\$" /etc/locale.gen; then
     printf '%s\n' "$linea" | sudo tee -a /etc/locale.gen >/dev/null
   fi && sudo locale-gen \
@@ -819,7 +955,7 @@ install_packages() {
     # Estas cuatro llegaban SIEMPRE como dependencia transitiva de otra cosa, así que
     # nunca se notó que no estaban declaradas. Se declaran porque su ausencia no da
     # error, da un escritorio a medias:
-    #   procps-ng  pgrep/pkill — los usan 21 ficheros; sin ellos ningún *-monitor.sh se
+    #   procps-ng  pgrep/pkill — los usan los scripts; sin ellos ningún *-monitor.sh se
     #              relanza ni se detiene, y `hyprctl reload full-reset` deja duplicados.
     #   glib2      gsettings (el tema oscuro y los iconos de las apps GTK, autostart.lua)
     #              y `gio trash`, que es como manda a la papelera Ajustes > Almacenamiento.
@@ -986,11 +1122,9 @@ install_packages() {
     official+=("${paquetes_desarrollo[@]}")
   fi
 
-  # TLP solo en portátiles. El paso 9 instala sus perfiles conmutables ÚNICAMENTE si
-  # `tlp` ya existe, y nadie lo instalaba nunca: Ajustes > Energía se quedaba sin el
-  # selector Normal/Ahorro en una máquina recién instalada, sin decir por qué. En un
-  # sobremesa no se instala a propósito — TLP ahí no aporta y compite con
-  # power-profiles-daemon si el usuario lo tiene.
+  # TLP solo en portátiles: sin él, Ajustes > Energía se queda sin el selector Normal/Ahorro (el paso
+  # `sistema` solo instala los perfiles si `tlp` existe). En un sobremesa no aporta y compite con
+  # power-profiles-daemon.
   if (( TLP_HABILITADO )); then
     official+=(tlp tlp-rdw)
   else
@@ -998,25 +1132,13 @@ install_packages() {
     (( gestor_energia_activo )) && info "Se conserva el gestor de energía activo; no se instalará TLP."
   fi
 
-  # Controlador VA-API de NVIDIA, solo si hay una NVIDIA. Los perfiles que el paso `gpu`
-  # elige para esas máquinas (sobremesa-nvidia) exporta LIBVA_DRIVER_NAME=nvidia y
-  # NVD_BACKEND=direct, y sin este paquete esa
-  # variable apunta a un driver que NO EXISTE: la aceleración de vídeo por hardware no
-  # se degrada, deja de funcionar, y no lo dice nadie. El propio perfil ya avisaba
-  # ("Requiere el paquete 'libva-nvidia-driver'") pero el instalador no lo instalaba,
-  # así que la promesa dependía de que el usuario leyera un comentario en un .lua.
-  #
-  # El resto de la pila NVIDIA (nvidia-utils y el módulo del kernel) NO se toca a
-  # propósito: el módulo va atado al kernel de cada máquina (aquí, por ejemplo,
-  # linux-cachyos-nvidia-open) y elegirlo mal deja el equipo sin arrancar a la sesión
-  # gráfica. Este paquete, en cambio, no depende del kernel.
-  # Se mira el perfil YA ELEGIDO antes que la detección, por la misma razón por la que
-  # el paso `gpu` nunca pisa un fichero existente: la elección del usuario manda.
-  # laptop-hibrida NO entra aunque lleve una NVIDIA: ese perfil deja el vídeo en la
-  # Intel a propósito y no toca LIBVA_DRIVER_NAME.
+  # Controladores de vídeo según el perfil de GPU; el ya elegido manda sobre la detección.
+  # sobremesa-nvidia exporta LIBVA_DRIVER_NAME=nvidia: sin libva-nvidia-driver se pierde la aceleración
+  # de vídeo sin ningún aviso. El módulo del kernel y nvidia-utils no se tocan: elegir mal el módulo
+  # deja el equipo sin sesión gráfica. laptop-hibrida no entra porque deja el vídeo en la Intel.
   perfil_gpu_efectivo=""
-  if [[ -s "$HOME/.config/gigishell/gpu-perfil" ]]; then
-    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$HOME/.config/gigishell/gpu-perfil")"
+  if [[ -s "$GPU_PERFIL" ]]; then
+    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$GPU_PERFIL")"
   else
     perfil_gpu_efectivo="$(detectar_perfil_gpu 2>/dev/null || true)"
   fi
@@ -1025,16 +1147,13 @@ install_packages() {
     sobremesa-amd) official+=(mesa vulkan-radeon linux-firmware-amdgpu) ;;
   esac
 
-  # AGS y las bibliotecas Astal entran EN LA MISMA LISTA, no en una pasada aparte.
-  # Son dependencias del escritorio como cualquier otra; que su origen habitual sea AUR
-  # es un detalle del proveedor, no una fase distinta de la instalación. Metidas aquí:
-  #   - una sola confirmación y una sola resolución de dependencias,
-  #   - si un repo configurado las ofrece como binario (chaotic-aur las tiene), se
-  #     instalan como binario y NO se compila `libastal-meta`, que era lo que convertía
-  #     una instalación nueva en una espera de varios minutos.
-  # El `--needed` hace que en una reejecución no se toquen: ya no hace falta el sondeo de
-  # `command -v ags` + los ocho typelibs que había aquí para decidir si valía la pena.
+  # AGS y las bibliotecas Astal van en la misma lista: una sola transacción y, si un repo configurado
+  # los ofrece como binario (chaotic-aur), no se compila `libastal-meta`, que tarda varios minutos.
   official+=(aylurs-gtk-shell-git libastal-meta)
+
+  if [[ "$ANANICY_AGS" == si ]] && ! pacman -T ananicy-cpp >/dev/null 2>&1; then
+    official+=(ananicy-cpp)
+  fi
 
   # pkgfile en SEGUNDO PLANO: descarga la lista de ficheros de los 7 repos (decenas de
   # MB) y no la necesita ningún paso posterior — solo el `command-not-found` del shell,
@@ -1463,54 +1582,110 @@ configure_default_shell() {
     #   • sin i2c-dev no existen los nodos /dev/i2c-*, así que ddcutil no ve el monitor y el
     #     slider de brillo desaparece en un sobremesa (en un portátil da igual: usa sysfs).
     SYSTEM_DIR="$GIGISHELL/system"
+    # shellcheck source=bin/config-xdg.sh
+    source "$GIGISHELL/bin/config-xdg.sh"
+    # shellcheck source=bin/rutas-servicios.sh
+    source "$GIGISHELL/bin/rutas-servicios.sh"
+    # shellcheck source=bin/rutas-guardadas.sh
+    source "$GIGISHELL/bin/rutas-guardadas.sh"
+    cargar_rutas_servicios
+    directorios_sudoers=()
     if [ -d "$SYSTEM_DIR" ] && command -v sudo >/dev/null; then
-    info "Instalando los archivos de sistema en /etc (se solicitará la contraseña de sudo si hace falta) ..."
-    # Con --sin-paquetes no se pasó por install_packages, así que sudo no está
-    # precalentado y el primer `sudo install` abriría un prompt de contraseña en mitad del
-    # paso. Es idempotente: si ya hay credencial válida, no hace nada.
+    info "Instalando la configuración en las rutas de cada servicio ..."
     sudo_prime
+    mapfile -t directorios_sudoers < <(sudoers_buscar_directorios)
     generar_locale es_ES.UTF-8
-    if sudo install -Dm644 "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" \
-         /etc/udev/rules.d/99-gigishell-usb-writeback.rules; then
-      sudo udevadm control --reload-rules \
-        || warn "No pude recargar udev; la regla de USB se aplicará al reiniciar."
+    if [[ "$ANANICY_AGS" == si ]]; then
+      instalar_regla_ananicy_ags "$SYSTEM_DIR/ananicy/gigishell-ags.rules"
+    fi
+    if destino="$(destino_servicio udev 99-gigishell-usb-writeback.rules "${RUTAS_PEDIDAS[udev]:-}")" &&
+       udevadm verify "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" >/dev/null &&
+       sudo install -Dm644 "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" "$destino"; then
+      if servicio_ve_archivo udev "$destino"; then
+        info "Regla de udev en $destino."
+        sudo udevadm control --reload-rules \
+          || warn "No pude recargar udev; la regla de USB se aplicará al reiniciar."
+      else
+        avisar_ruta_no_leida udev "$destino"
+      fi
     else
       warn "No pude instalar la regla udev de USB. Instálala a mano (ver docs/hyprland-modulos/usb/README.md)."
     fi
-    if sudo install -Dm644 "$SYSTEM_DIR/modules-load.d/i2c-dev.conf" \
-         /etc/modules-load.d/i2c-dev.conf; then
+    if destino="$(destino_servicio modulos i2c-dev.conf "${RUTAS_PEDIDAS[modulos]:-}")" &&
+       sudo install -Dm644 "$SYSTEM_DIR/modules-load.d/i2c-dev.conf" "$destino"; then
+      if modulos_lee_i2c_dev "$destino"; then
+        info "Configuración de i2c-dev en $destino."
+      else
+        avisar_ruta_no_leida modulos "$destino"
+      fi
       # modules-load.d solo actúa en el arranque: cargarlo ahora evita tener que reiniciar
       # para que el brillo por DDC/CI funcione ya en esta sesión.
       sudo modprobe i2c-dev || warn "No pude cargar i2c-dev ahora; se cargará al reiniciar."
     else
       warn "No pude instalar i2c-dev.conf; el brillo por DDC/CI no funcionará hasta hacerlo."
     fi
-    # Bases de kdeglobals (tema Breeze Dark, Kitty como terminal, iconos) y mimeapps.list
-    # (apps predeterminadas). Van a /etc/xdg y no se enlazan a ~/.config: así lo que guarden
-    # las apps (Dolphin > Preferencias, «Abrir con», `xdg-mime default`) cae en el fichero
-    # LOCAL del usuario y no dentro del repo, y la base se sigue leyendo por cascada. Ver la
-    # sección "Bases de escritorio" de bin/link.sh.
+    # Instala las bases ausentes y actualiza las que pusimos nosotros. Una ajena o editada
+    # pertenece al usuario o administrador: se conserva y se avisa.
     bases_xdg_ok=1
     for base_xdg in kdeglobals mimeapps.list; do
-      sudo install -Dm644 "$GIGISHELL/$base_xdg" "/etc/xdg/$base_xdg" || {
+      servicio_xdg=kde
+      [[ "$base_xdg" == mimeapps.list ]] && servicio_xdg=mime
+      pedida="${RUTAS_PEDIDAS[$servicio_xdg]:-}"
+      if [[ -n "$pedida" ]]; then
+        activa="$pedida/$base_xdg"
+        [[ -f "$activa" ]] || activa=
+      else
+        activa="$(xdg_buscar_config_global "$base_xdg")" || activa=
+      fi
+      if [[ -n "$activa" ]]; then
+        if ! cmp -s "$GIGISHELL/$base_xdg" "$activa"; then
+          if ! base_xdg_es_nuestra "$activa" "$base_xdg"; then
+            info "$activa no es una base de GiGiShell o está editada; la conservo. Para usar la nuestra: sudo install -Dm644 $GIGISHELL/$base_xdg $activa"
+          elif destino="$(destino_servicio "$servicio_xdg" "$base_xdg" "$pedida")" &&
+               sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino"; then
+            info "Base de escritorio actualizada en $destino."
+          else
+            warn "No pude actualizar la base $activa."
+          fi
+        fi
+        if ! servicio_ve_archivo "$servicio_xdg" "$activa"; then
+          bases_xdg_ok=0
+          avisar_ruta_no_leida "$servicio_xdg" "$activa"
+        fi
+        continue
+      fi
+      if ! destino="$(destino_servicio "$servicio_xdg" "$base_xdg" "$pedida")" ||
+         [[ -e "$destino" || -L "$destino" ]] ||
+         ! sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino"; then
         bases_xdg_ok=0
-        warn "No pude instalar /etc/xdg/$base_xdg. Reintento: sudo install -Dm644 $GIGISHELL/$base_xdg /etc/xdg/$base_xdg"
-      }
+        warn "No pude instalar la base global $base_xdg."
+      elif ! servicio_ve_archivo "$servicio_xdg" "$destino"; then
+        bases_xdg_ok=0
+        avisar_ruta_no_leida "$servicio_xdg" "$destino"
+      else
+        info "Base de escritorio en $destino."
+      fi
     done
-    # link.sh ya corrió (paso 3) y, sin las bases, conservó los symlinks viejos de ~/.config;
-    # ahora que existen, otra pasada los retira. Es idempotente.
+    # Segunda pasada para retirar enlaces viejos que esperaban a las bases del sistema.
     (( bases_xdg_ok )) && { bash "$GIGISHELL/bin/link.sh" >/dev/null 2>&1 || true; }
     # Botón de encendido: se lo cedemos a Hyprland. Sin esto logind lo maneja él
     # (HandlePowerKey=poweroff de fábrica), a nivel de asiento y sin pasar por el
     # compositor, así que el bind se ejecuta pero el apagado de logind lo tapa y la
     # acción elegida en Ajustes > Energía no se nota nunca (fallo mudo).
-    if sudo install -Dm644 "$SYSTEM_DIR/logind.conf.d/99-gigishell-powerkey.conf" \
-         /etc/systemd/logind.conf.d/99-gigishell-powerkey.conf; then
-      # `reload` y no `restart`: reiniciar logind puede llevarse la sesión por delante.
-      sudo systemctl reload systemd-logind \
-        || warn "No pude recargar systemd-logind; el botón de encendido usará la acción de logind hasta reiniciar."
+    if destino="$(destino_servicio logind 99-gigishell-powerkey.conf "${RUTAS_PEDIDAS[logind]:-}")" &&
+       sudo install -Dm644 "$SYSTEM_DIR/logind.conf.d/99-gigishell-powerkey.conf" "$destino"; then
+      if logind_lee_powerkey "$destino"; then
+        info "logind lee HandlePowerKey=ignore desde $destino."
+        # `reload` y no `restart`: reiniciar logind puede llevarse la sesión por delante.
+        sudo systemctl reload systemd-logind \
+          || warn "No pude recargar systemd-logind; el botón de encendido usará la acción de logind hasta reiniciar."
+      elif ! servicio_ve_archivo logind "$destino"; then
+        avisar_ruta_no_leida logind "$destino"
+      else
+        warn "No pude confirmar que logind lea nuestro HandlePowerKey=ignore; comprueba el orden con 'systemd-analyze cat-config systemd/logind.conf'."
+      fi
     else
-      warn "No pude ceder el botón de encendido a Hyprland; seguirá apagando el equipo (ver docs/hyprland-modulos/energia/boton-encendido.md)."
+      warn "No pude instalar la configuración del botón de encendido para logind."
     fi
     # TLP: perfiles conmutables Normal/Ahorro. Solo si TLP está instalado (en un
     # equipo sin TLP la función queda oculta en Ajustes > Energía). Todo lo que toca
@@ -1534,20 +1709,17 @@ configure_default_shell() {
         && sudo install -Dm755 "$SYSTEM_DIR/tlp/gigishell-tlp-apply.sh" /usr/local/bin/gigishell-tlp-apply \
         && sudo install -Dm644 "$SYSTEM_DIR/tlp/normal.conf" /etc/gigishell/tlp/normal.conf \
         && sudo install -Dm644 "$SYSTEM_DIR/tlp/ahorro.conf" /etc/gigishell/tlp/ahorro.conf; then
-        if ! instalar_sudoers "$SYSTEM_DIR/tlp/sudoers-gigishell-tlp" /etc/sudoers.d/gigishell-tlp \
+        if ! instalar_regla_sudoers "$SYSTEM_DIR/tlp/sudoers-gigishell-tlp" gigishell-tlp \
           "el cambio de perfil de energía pedirá contraseña."; then
-          sudo rm -f /etc/sudoers.d/gigishell-tlp \
-            || warn "No pude retirar el permiso sudoers anterior de TLP."
+          retirar_permiso_tlp
         fi
       else
         warn "No pude asegurar el directorio o instalar los perfiles TLP; no instalo el permiso sudoers."
-        sudo rm -f /etc/sudoers.d/gigishell-tlp \
-          || warn "No pude retirar el permiso sudoers anterior de TLP."
+        retirar_permiso_tlp
       fi
     else
       info "TLP no está instalado; instala 'tlp' y vuelve a ejecutar bash ~/GiGiShell/install.sh para configurar los perfiles de energía."
-      sudo rm -f /etc/sudoers.d/gigishell-tlp \
-        || warn "No pude retirar el permiso sudoers anterior de TLP."
+      retirar_permiso_tlp
     fi
     # Cámara: interruptor "Cámara bloqueada" de QuickSettings y de Ajustes > Cámara. Mismo
     # esquema que TLP y ClamAV (helper root-owned + regla sudoers acotada a los verbos exactos)
@@ -1556,14 +1728,14 @@ configure_default_shell() {
     # detector de uso) funciona igual, que por eso no va condicionado a ningún paquete.
     sudo install -Dm755 "$SYSTEM_DIR/camara/gigishell-camara.sh" /usr/local/bin/gigishell-camara \
       || warn "No pude instalar el script auxiliar de cámara; no aparecerá el interruptor de bloqueo."
-    instalar_sudoers "$SYSTEM_DIR/camara/sudoers-gigishell-camara" /etc/sudoers.d/gigishell-camara \
+    instalar_regla_sudoers "$SYSTEM_DIR/camara/sudoers-gigishell-camara" gigishell-camara \
       "bloquear la cámara pedirá contraseña." || true
     # Teclado: interruptor "F1–F12 como teclas de función" de Ajustes > Dispositivos > Teclado, para
     # los teclados que coge hid_apple (Apple y clónicos SONiX con su ID). Mismo esquema que la
     # cámara: el parámetro del módulo y /etc/modprobe.d son de root. Sin esto la fila no se pinta.
     sudo install -Dm755 "$SYSTEM_DIR/teclado/gigishell-teclado-fn.sh" /usr/local/bin/gigishell-teclado-fn \
       || warn "No pude instalar el script auxiliar del teclado; no aparecerá el ajuste de F1–F12."
-    instalar_sudoers "$SYSTEM_DIR/teclado/sudoers-gigishell-teclado-fn" /etc/sudoers.d/gigishell-teclado-fn \
+    instalar_regla_sudoers "$SYSTEM_DIR/teclado/sudoers-gigishell-teclado-fn" gigishell-teclado-fn \
       "cambiar el modo de F1–F12 pedirá contraseña." || true
     # ClamAV: botón "Actualizar firmas" de Ajustes > Seguridad > Antivirus. Mismo esquema que TLP
     # (helper root-owned + regla sudoers acotada al comando exacto) porque /var/lib/clamav es de
@@ -1572,7 +1744,7 @@ configure_default_shell() {
     if command -v freshclam >/dev/null 2>&1; then
       sudo install -Dm755 "$SYSTEM_DIR/clamav/gigishell-clamav-update.sh" /usr/local/bin/gigishell-clamav-update \
         || warn "No pude instalar el script auxiliar de ClamAV; no aparecerá el botón de firmas en Ajustes."
-      instalar_sudoers "$SYSTEM_DIR/clamav/sudoers-gigishell-clamav" /etc/sudoers.d/gigishell-clamav \
+      instalar_regla_sudoers "$SYSTEM_DIR/clamav/sudoers-gigishell-clamav" gigishell-clamav \
         "actualizar las firmas pedirá contraseña." || true
     else
       info "ClamAV no está instalado; instala 'clamav' y vuelve a ejecutar bash ~/GiGiShell/install.sh para configurar las firmas."
@@ -1586,7 +1758,7 @@ configure_default_shell() {
     # el resto (todo lo que vive bajo $HOME) sigue funcionando.
     sudo install -Dm755 "$SYSTEM_DIR/limpieza/gigishell-limpieza.sh" /usr/local/bin/gigishell-limpieza \
       || warn "No pude instalar el script auxiliar de limpieza; el sistema pedirá instalarlo al liberar espacio."
-    instalar_sudoers "$SYSTEM_DIR/limpieza/sudoers-gigishell-limpieza" /etc/sudoers.d/gigishell-limpieza \
+    instalar_regla_sudoers "$SYSTEM_DIR/limpieza/sudoers-gigishell-limpieza" gigishell-limpieza \
       "la autolimpieza quedará limitada a tu carpeta personal (sin caché de pacman ni journal)." || true
     else
     warn "No puedo configurar los archivos de /etc (falta sudo o $SYSTEM_DIR); el brillo DDC/CI y la escritura a USB quedarán sin configurar."
@@ -1602,8 +1774,8 @@ configure_default_shell() {
   sudo install -Dm755 "$GIGISHELL/system/clamav/gigishell-clamav-update.sh" \
     /usr/local/bin/gigishell-clamav-update \
     || warn "No se pudo instalar el actualizador de ClamAV; no se descargarán las firmas."
-  instalar_sudoers "$GIGISHELL/system/clamav/sudoers-gigishell-clamav" \
-    /etc/sudoers.d/gigishell-clamav "actualizar las firmas pedirá contraseña." || true
+  instalar_regla_sudoers "$GIGISHELL/system/clamav/sudoers-gigishell-clamav" \
+    gigishell-clamav "actualizar las firmas pedirá contraseña." || true
   fi
   if ! command -v freshclam >/dev/null 2>&1; then
     CLAMAV_ESTADO="no_disponible"
@@ -1644,7 +1816,7 @@ configure_default_shell() {
   if [ -d "$SYSTEM_DIR/hibernacion" ] && command -v sudo >/dev/null; then
     sudo_prime
     info "Preparando la hibernación (swapfile + resume= + NVIDIA). Esto tarda un rato ..."
-    if sudo bash "$SYSTEM_DIR/hibernacion/gigishell-hibernacion-setup.sh"; then
+    if sudo bash "$SYSTEM_DIR/hibernacion/gigishell-hibernacion-setup.sh" "${RUTAS_PEDIDAS[sudoers]:-}"; then
       HIBERNACION_LISTA=1
     else
       warn "No pude preparar la hibernación. El resto de la instalación sigue; revisa la salida de arriba."
@@ -1680,8 +1852,8 @@ configure_default_shell() {
     # y gana el último, y los dígitos van ANTES que las letras. El nombre anterior
     # (99-gigios.conf) quedaba por delante de los restos de HyDE (the_hyde_project.conf) y
     # los dejaba a ELLOS mandando, en silencio. Ver la cabecera de la plantilla.
+    SDDM_DESTINO="$(destino_servicio sddm zz-gigishell.conf "${RUTAS_PEDIDAS[sddm]:-}")" || SDDM_DESTINO=
     SDDM_PLANTILLA="$GIGISHELL/system/sddm/zz-gigishell.conf.in"
-    SDDM_DESTINO=/etc/sddm.conf.d/zz-gigishell.conf
     # Restos de instalaciones anteriores de GiGiShell con el nombre malo. No se deja: dos
     # ficheros nuestros con valores distintos es exactamente el enredo que cuesta una tarde.
     SDDM_DESTINO_VIEJO=/etc/sddm.conf.d/99-gigios.conf
@@ -1849,7 +2021,9 @@ configure_default_shell() {
     # lo que el fichero diga; la variable sigue ganando siempre que se escriba.
     _sddm_quiere_autologin=$SDDM_AUTOLOGIN
     _sddm_previo="$SDDM_DESTINO"
-    [ -r "$_sddm_previo" ] || _sddm_previo="$SDDM_DESTINO_GIGIOS"
+    # Con una ruta recién elegida, lo que había está todavía donde lo lee SDDM.
+    [ -r "$_sddm_previo" ] || _sddm_previo="$(archivo_visto_por_servicio sddm zz-gigishell.conf)" \
+      || _sddm_previo="$SDDM_DESTINO_GIGIOS"
     if ((!SDDM_AUTOLOGIN_EXPLICITO)) && [ -r "$_sddm_previo" ]; then
       if [ -n "$(sddm_valor "$_sddm_previo" User)" ]; then _sddm_quiere_autologin=1; else _sddm_quiere_autologin=0; fi
       ((_sddm_quiere_autologin == SDDM_AUTOLOGIN)) \
@@ -1868,7 +2042,9 @@ configure_default_shell() {
              -e "s/__GIGISHELL_INPUTMETHOD__/$SDDM_INPUTMETHOD/" \
              -e "s/__GIGISHELL_THEME__/$SDDM_TEMA/" \
              "$SDDM_PLANTILLA" > "$_sddm_tmp" \
+         && [[ -n "$SDDM_DESTINO" ]] \
          && sudo install -Dm644 "$_sddm_tmp" "$SDDM_DESTINO"; then
+        servicio_ve_archivo sddm "$SDDM_DESTINO" || avisar_ruta_no_leida sddm "$SDDM_DESTINO"
         info "Escrito $SDDM_DESTINO (autologin: ${SDDM_USUARIO:-no}, tema: ${SDDM_TEMA:-por defecto})."
         # Solo se borra el viejo DESPUÉS de que el nuevo esté en su sitio.
         for _sddm_viejo in "$SDDM_DESTINO_VIEJO" "$SDDM_DESTINO_GIGIOS"; do
@@ -1895,7 +2071,7 @@ configure_default_shell() {
           fi
         done
       else
-        warn "No pude escribir $SDDM_DESTINO; SDDM se queda con la configuración que hubiera."
+        warn "No pude escribir ${SDDM_DESTINO:-la configuración de SDDM}; SDDM se queda con la configuración que hubiera."
       fi
       rm -f "$_sddm_tmp"
     else
@@ -2184,7 +2360,7 @@ configure_default_shell() {
     info "Reconstruyendo la base MIME del usuario ..."
     # Sin `|| warn` esto abortaba el instalador con `set -e` cuando la base MIME del
     # usuario tenía un XML inválido: un tipo MIME roto tumbaba una instalación entera.
-    update-mime-database "$HOME/.local/share/mime" \
+    update-mime-database "${XDG_DATA_HOME:-$HOME/.local/share}/mime" \
       || warn "Falló update-mime-database; los tipos MIME propios pueden no reconocerse."
     else
     warn "No encontré update-mime-database; los tipos MIME propios no estarán disponibles."
@@ -2205,29 +2381,18 @@ configure_default_shell() {
 
 
   # --- 10. Perfil de GPU de esta máquina ---
-    # Sin este fichero, gigishell/gpu.lua avisa EN PANTALLA EN CADA INICIO DE SESIÓN («sin
-    # perfil de GPU: escribe uno en ~/.config/gigishell/gpu-perfil»). Era el único paso de
-    # docs/SETUP.md que quedaba pendiente después del instalador, y como el escritorio
-    # arranca igual, lo normal era no hacerlo nunca y convivir con el aviso.
-    #
-    # La elección NO se versiona (es estado local por máquina, igual que el perfil de
-    # Kitty o el de Firefox; ver docs/anadir-perfiles-por-equipo.md), por eso se escribe
-    # aquí y no en el repo.
-    #
-    # La detección (detectar_perfil_gpu) está definida arriba, junto a tiene_bateria:
-    # el paso `paquetes` la necesita antes que este para decidir el driver VA-API.
-    GPU_PERFIL="$HOME/.config/gigishell/gpu-perfil"
-    if [[ -s "$GPU_PERFIL" ]]; then
+  # La detección también se usa antes de instalar paquetes de vídeo.
+  if [[ -s "$GPU_PERFIL" ]]; then
     info "Perfil de GPU ya elegido ($(tr -d '[:space:]' < "$GPU_PERFIL")); no lo toco."
-    elif perfil_gpu="$(detectar_perfil_gpu)"; then
+  elif perfil_gpu="$(detectar_perfil_gpu)"; then
     if mkdir -p "$(dirname "$GPU_PERFIL")" && printf '%s\n' "$perfil_gpu" > "$GPU_PERFIL"; then
       info "Perfil de GPU detectado y escrito en $GPU_PERFIL: $perfil_gpu"
     else
-      warn "No pude escribir $GPU_PERFIL; Hyprland avisará al iniciar sesión. Escríbelo a mano: echo $perfil_gpu > $GPU_PERFIL"
+      warn "No pude escribir $GPU_PERFIL. Elige el perfil a mano (ver docs/SETUP.md)."
     fi
-    else
-    warn "No pude identificar la GPU de esta máquina; elige el perfil a mano (ver docs/SETUP.md, «Perfil de GPU»): echo <perfil> > $GPU_PERFIL"
-    fi
+  else
+    warn "No pude identificar la GPU de esta máquina. Elige el perfil en $GPU_PERFIL (ver docs/SETUP.md)."
+  fi
 
   # --- 10. Mitad hyprcursor del tema de puntero ---
     # El compositor dibuja su cursor con hyprcursor; XWayland y los toolkits siguen
@@ -2400,15 +2565,11 @@ if (( DESARROLLO )); then
   • Tests:    instalados. Para comprobar que todo funciona: ~/GiGiShell/tests/ejecutar.sh
 EOF
 fi
-GPU_PERFIL="${GPU_PERFIL:-$HOME/.config/gigishell/gpu-perfil}"
 if [[ -s "$GPU_PERFIL" ]]; then
   printf '  • GPU:      perfil «%s» en %s (consulta docs/SETUP.md, «Perfil de GPU», para cambiarlo).\n' \
     "$(tr -d '[:space:]' < "$GPU_PERFIL")" "$GPU_PERFIL"
 else
-  cat <<'EOF'
-  • GPU:      no se pudo elegir perfil. Escribe uno en ~/.config/gigishell/gpu-perfil o
-              Hyprland avisará en cada inicio de sesión; consulta docs/SETUP.md, «Perfil de GPU».
-EOF
+  printf '  • GPU:      no se pudo elegir perfil. Escribe uno en %s (consulta docs/SETUP.md).\n' "$GPU_PERFIL"
 fi
 cat <<'EOF'
   • Puntero:  elige el tema en Ajustes > Dispositivos > Puntero. Sin elegirlo, el
@@ -2498,7 +2659,7 @@ cat <<'EOF'
               automática se configura allí y requiere activación explícita.
   • Sistema:  si necesitas sensores, ejecuta 'sudo sensors-detect'.
   • Sesión:   cierra la sesión y vuelve a entrar para aplicar los cambios y actualizar $SHELL;
-              después comprueba con 'ags run ~/.config/ags/app.ts'.
+              después comprueba con 'ags run "${XDG_CONFIG_HOME:-$HOME/.config}/ags/app.ts"'.
 EOF
 fi
 

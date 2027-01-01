@@ -53,15 +53,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     hace nada (ni marca `revisado.brightness`) mientras `brightnessSupported` sea falso, e
     `initDisplayService` reintenta al confirmarse. Saldar un apunte de brillo sin backend tampoco se hace:
     la restauración se perdería y borraría el apunte. En la UI las filas de brillo se ocultan igual.
-  - **`hyprsunset` tiene UN dueño, y al arrancar AGS no supone que esté apagado.** Quick Settings
-    llegó a mostrar la luz apagada con la pantalla cálida tras cerrar y abrir sesión: `init.sh`
-    lanzaba su propio `hyprsunset` con el `nightLightActive` guardado, el horario de AGS reaplicaba
-    un «Apagar» y `applyNight()` partía de `lastAppliedTemp = -1` («ya está apagado»), así que no
-    llegaba a ejecutar el `pkill`. Era intermitente porque dependía de si `init.sh` leía
-    `display.json` antes o después del guardado con debounce de AGS. Arreglo doble: `init.sh` ya no
-    toca la luz nocturna, y `lastAppliedTemp` empieza en `HYPRSUNSET_DESCONOCIDO` (-2), de modo que
-    el primer `applyNight()` siempre alinea el proceso con el estado (lo mata si toca apagado, lo
-    relanza si toca encendido). No vuelvas a lanzar `hyprsunset` desde fuera de `service.ts`.
+  - **[`hyprsunset.ts`](hyprsunset.ts) es el adaptador del proceso.** Al arrancar AGS limpia
+    un proceso heredado, incluso si toca dejar apagada la luz. Serializa los cambios de temperatura
+    y gamma, confirma el arranque por IPC y deja pendiente de reintento cualquier ajuste fallido
+    hasta la próxima reconciliación. Horarios, modos y pausa siguen en `service.ts`.
   - **"Apagar" (`temp: 0`) no es "No cambiar" (`temp: null`)**: `0` es un disparo que apaga la luz;
     `null` no dispara nada en ese canal (`ultimoDisparo` lo salta).
   - **Modos (`modos.ts`, `global.modos` y `modoActivo` en `display.json`; issue #352): reglas sin hora que
@@ -178,16 +173,11 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     software solo entra donde el hardware ya no puede.
   - **`GAMMA_MIN` no es 0** a propósito: un gamma 0 deja la pantalla en negro absoluto,
     indistinguible de "se ha apagado el monitor" y sin nada visible con lo que volver a subirlo.
-  - **Lo aplica `service.ts`, no este módulo.** `brightness.ts` solo publica `softwareDim` (0..1)
-    y `service.ts` lo reconcilia: el gamma vive en la **CTM del KMS**, cuyo único dueño es
-    `hyprsunset` — el mismo proceso que sostiene la luz nocturna. Dos escritores se pisarían, así
-    que se reconcilian juntos en `applyNight()`, que ahora mantiene `hyprsunset` vivo si lo pide
-    **cualquiera** de los dos canales (antes solo lo pedía la luz nocturna, así que atenuar con
-    ella apagada no habría tenido dónde aplicarse) y arranca con `-t` y `-g` a la vez para no
-    pintar un fogonazo. Cuando el proceso hace falta solo para el gamma se pide `TEMP_NEUTRA`
-    (6000 K): sin eso, bajar el brillo encendería de paso la luz nocturna. `nightOn` sigue
-    colgando **solo** de la temperatura. La suscripción lleva debounce de 120 ms — arrastrar por
-    la zona baja emite un cambio por píxel y cada uno es un `hyprctl`.
+  - **Luz nocturna y atenuación comparten la CTM del KMS.** `service.ts` combina el factor
+    `softwareDim` (0..1) con la temperatura deseada y se los pasa a `hyprsunset.ts`.
+    El adaptador arranca con `-t` y `-g` a la vez para evitar un destello a brillo pleno. Si solo
+    hace falta gamma, usa 6000 K. El indicador `nightOn` depende de la luz nocturna, y el debounce
+    de 120 ms limita las órdenes de IPC mientras se arrastra el deslizador.
   - **El tramo software SE RESTAURA DESDE DISCO al arrancar, y es obligatorio**: es el reverso
     exacto del residuo físico que documentan los apuntes de franja (`franjasPendientes`). Allí el hardware recuerda
     **de más** (graba el valor DDC en su firmware); aquí el software **no recuerda nada** —

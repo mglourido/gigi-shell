@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
-ESCRITOR = "ags/modulos/ajustes/estado/preferencias.ts"
+ESCRITOR = "ags/estado/preferencias.ts"
 CONTRATO = "ags/servicios/almacenamiento/preferenciasShell.ts"
 
 LECTORES = {

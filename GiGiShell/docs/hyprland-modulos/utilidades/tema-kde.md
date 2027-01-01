@@ -6,16 +6,18 @@ proceso vivo vuelve a declarar. Se pierde `[UiSettings]`, justo el que lee `KCol
 **CLARO** aunque `[General] ColorScheme=BreezeDark`, los `[Colors:*]` y `QT_QPA_PLATFORMTHEME=qt6ct` sigan intactos. Y la
 escritura caía dentro del repo.
 
-**Hoy la base vive en `/etc/xdg/kdeglobals`** (la instala `install.sh` con sudo) y `~/.config/kdeglobals` es un fichero
-local sin symlink. KConfig lee los dos en cascada: el del usuario solo contiene lo que las apps escriben y todo lo demás
-(`[UiSettings]` incluido) sale de la base aunque el del usuario lo pierda. Si el del usuario define la misma clave, gana.
+KConfig combina los archivos `kdeglobals` de `XDG_CONFIG_DIRS` con el del usuario en
+`XDG_CONFIG_HOME`. GTK y las asociaciones MIME siguen su propio orden XDG para `mimeapps.list`.
+Las apps guardan cambios en archivos locales editables.
 
-- **No vale `XDG_CONFIG_DIRS` apuntando a `$HOME`**: esa variable no llega a los procesos que arranca D-Bus, y Dolphin es
-  activable por D-Bus (`org.kde.dolphin.FileManager1`, el «mostrar en carpeta» de Firefox): se abriría en claro solo
-  cuando lo lanza otra app. `/etc/xdg` es el valor por defecto de la variable y vale para todos.
-- **Editar `~/GiGiShell/kdeglobals` no surte efecto hasta reinstalarlo**: `sudo install -Dm644 ~/GiGiShell/kdeglobals
-  /etc/xdg/kdeglobals`. `bin/link.sh` y `bin/preflight.sh --installed` lo comparan con `cmp` y avisan.
-
-`mimeapps.list` sigue el mismo esquema (`/etc/xdg/mimeapps.list`). **No** se usa `~/.local/share/applications/mimeapps.list`:
-alguna app la escribe (apareció creada vacía) y enlazarla al repo reabriría el agujero. Ver también
-[`bin/CLAUDE.md`](../../../bin/CLAUDE.md) § `link.sh`.
+- Con la búsqueda estándar, el instalador ofrece las bases de GiGiShell en `/etc/xdg` cuando las
+  apps todavía no encuentran el archivo. Si la que hay es una versión anterior de la de GiGiShell, la
+  actualiza; si es ajena o está editada, la conserva y muestra la orden para reemplazarla.
+- Con `XDG_CONFIG_DIRS` personalizado, `link.sh` y `preflight.sh --installed` comprueban los
+  directorios configurados en orden. Si excluyes `/etc/xdg`, instala tus bases en uno de los
+  directorios que sí consulta la sesión.
+- Las apps iniciadas por D-Bus usan el entorno de activación de la sesión. Cambiar
+  `XDG_CONFIG_DIRS` solo en una terminal afecta a los procesos que arrancan desde esa terminal.
+- Si una base antigua del usuario es un enlace al repo, `link.sh` lo retira cuando encuentra
+  una base global visible. Cuando falta esa base en una sesión con directorios personalizados,
+  convierte el enlace en un archivo local para conservar sus valores.

@@ -15,6 +15,10 @@ set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 GIGISHELL="${GIGISHELL:-$(cd -- "$script_dir/.." && pwd)}"
+# shellcheck source=config-xdg.sh
+source "$GIGISHELL/bin/config-xdg.sh"
+config_usuario="$(xdg_config_usuario)"
+datos_usuario="$(xdg_datos_usuario)"
 LINK_BACKUP_EXPLICITO=0
 [[ -n "${LINK_BACKUP:-}" ]] && LINK_BACKUP_EXPLICITO=1
 LINK_BACKUP_BASE="${LINK_BACKUP:-$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)}"
@@ -24,18 +28,18 @@ LINK_BACKUP_USADO=0
 
 # "ruta_relativa_en_GiGiShell::ruta_canonica_absoluta"
 LINKS=(
-  "ags::$HOME/.config/ags"
-  "hypr::$HOME/.config/hypr"
-  "inicializador::$HOME/.config/inicializador"
-  "rofi/config.rasi::$HOME/.config/rofi/config.rasi"
-  "rofi/emoji-grid.rasi::$HOME/.config/rofi/emoji-grid.rasi"
+  "ags::$config_usuario/ags"
+  "hypr::$config_usuario/hypr"
+  "inicializador::$config_usuario/inicializador"
+  "rofi/config.rasi::$config_usuario/rofi/config.rasi"
+  "rofi/emoji-grid.rasi::$config_usuario/rofi/emoji-grid.rasi"
   # mimeapps.list y kdeglobals NO van aquí: son bases en /etc/xdg (sección "Bases de
   # escritorio", más abajo).
-  "menus/applications.menu::$HOME/.config/menus/applications.menu"
-  "qt6ct/qt6ct.conf::$HOME/.config/qt6ct/qt6ct.conf"
-  "hyprpolkitagent/hyprpolkitagent.conf::$HOME/.config/hyprpolkitagent/hyprpolkitagent.conf"
-  "mime/packages/text-x-xresources.xml::$HOME/.local/share/mime/packages/text-x-xresources.xml"
-  "mime/packages/text-x-codigo.xml::$HOME/.local/share/mime/packages/text-x-codigo.xml"
+  "menus/applications.menu::$config_usuario/menus/applications.menu"
+  "qt6ct/qt6ct.conf::$config_usuario/qt6ct/qt6ct.conf"
+  "hyprpolkitagent/hyprpolkitagent.conf::$config_usuario/hyprpolkitagent/hyprpolkitagent.conf"
+  "mime/packages/text-x-xresources.xml::$datos_usuario/mime/packages/text-x-xresources.xml"
+  "mime/packages/text-x-codigo.xml::$datos_usuario/mime/packages/text-x-codigo.xml"
 )
 
 # Orígenes que son datos de runtime y arrancan vacíos: se crean si faltan,
@@ -256,8 +260,8 @@ done
 # que quede de instalaciones con el esquema viejo (symlink apuntando al repo,
 # o el propio directorio todavía dentro de GiGiShell) y crea la ruta si falta.
 MIGRATE_OUT=(
-  "cache/power-save::$HOME/.config/power-save"
-  "state/orion::$HOME/.local/share/orion"
+  "cache/power-save::$config_usuario/power-save"
+  "state/orion::$datos_usuario/orion"
 )
 for entry in "${MIGRATE_OUT[@]}"; do
   src="$GIGISHELL/${entry%%::*}"
@@ -293,12 +297,12 @@ for entry in "${MIGRATE_OUT[@]}"; do
 done
 
 # ── Foto de perfil ───────────────────────────────────────────────────────────
-# Copia única en el data dir XDG (~/.local/share/gigishell/face.png); la leen AGS
+# Copia única en el data dir XDG ($datos_usuario/gigishell/face.png); la leen AGS
 # (modulos/ajustes/cuenta/avatar.ts) y hyprlock. Fuera del repo y sin versionar, porque es
 # personal — pero tampoco en ~/.cache: se elige desde Ajustes > Cuenta y no se
 # regenera desde ningún master, así que un limpiador de cache la borraría para
 # siempre. Aquí solo se migra la ubicación vieja; ponerla es cosa de Ajustes.
-face_dst="$HOME/.local/share/gigishell/face.png"
+face_dst="$datos_usuario/gigishell/face.png"
 face_old="$HOME/.cache/gigios/face.png"
 if [[ -e "$face_dst" ]]; then
   echo "OK    $face_dst"
@@ -330,8 +334,7 @@ fi
 # AGS al arrancar, en modulos/calendario/persistencia/repositorio.ts: solo él sabe
 # convertir el formato antiguo al esquema nuevo, y moverlo a ciegas desde aquí
 # dejaría un fichero que el panel no entiende.
-old_cfg="$HOME/.config/ags/config"
-new_cfg="$HOME/.config/gigishell"
+new_cfg="$config_usuario/gigishell"
 # avisos-sistema.json es el catálogo de avisos del sistema (modulos/notificaciones/rules/
 # catalogoSistema.ts): migrado, Ajustes > Notificaciones > Sistema saldría vacía y ningún
 # aviso tendría sus efectos de fábrica.
@@ -341,7 +344,10 @@ if [[ "$mode" != check ]]; then
 fi
 # Solo si ~/.config/ags es el del repo: sin --force un AGS propio del usuario sigue siendo un
 # directorio real, y su config/ no es nuestra.
-if [[ -d "$old_cfg" && "$(readlink -f "$HOME/.config/ags")" == "$gigishell_phys/ags" ]]; then
+old_cfg="$GIGISHELL/ags/config"
+if [[ -d "$old_cfg" ]] &&
+   { [[ "$(readlink -f "$config_usuario/ags")" == "$gigishell_phys/ags" ]] ||
+     [[ "$(readlink -f "$HOME/.config/ags")" == "$gigishell_phys/ags" ]]; }; then
   shopt -s nullglob
   for f in "$old_cfg"/*; do
     name="$(basename "$f")"
@@ -366,67 +372,99 @@ if [[ -d "$old_cfg" && "$(readlink -f "$HOME/.config/ags")" == "$gigishell_phys/
   fi
 fi
 
-# ── Bases de escritorio: el repo pone los valores, el usuario los pisa en local ──
-# mimeapps.list y kdeglobals estaban enlazados a ~/.config, y cualquier app que guardara
-# un ajuste (Dolphin > Preferencias, «Abrir con > Recordar», Firefox como navegador
-# predeterminado, `xdg-mime default`) escribía a través del symlink DENTRO DEL REPO:
-# cambios sin commitear en `gigishell status` que no tocaba subir. Las dos
-# especificaciones tienen cascada por XDG_CONFIG_DIRS, así que el fichero del repo se
-# instala como BASE en /etc/xdg (copia con sudo, paso de ficheros de sistema de
-# install.sh) y ~/.config queda como fichero REAL del usuario, fuera de git, con prioridad
-# sobre la base entrada a entrada (medido con `gio mime`, `xdg-mime query default` y
-# `kreadconfig6`).
-#   • /etc/xdg y no una ruta de $HOME: XDG_CONFIG_DIRS no llega a lo que arranca D-Bus
-#     (Dolphin es activable por D-Bus), y ~/.local/share/applications/mimeapps.list —la
-#     otra ruta de menor prioridad— la escribe alguna app (apareció creada vacía), así
-#     que enlazarla al repo reabriría el mismo agujero.
-#   • Efecto secundario buscado: una app KDE que reescribe ~/.config/kdeglobals ya no
-#     puede llevarse [UiSettings] ColorScheme=BreezeDark por delante (KColorSchemeManager
-#     lo sigue leyendo de la base), que era lo único que hacía reparar-kdeglobals.sh.
-#   • Contrapartida: editar la base en el repo no surte efecto hasta reinstalarla. Por eso
-#     aquí se compara con `cmp` y se avisa.
-# Aquí solo se retiran los symlinks del esquema viejo, y solo cuando la base ya está
-# instalada: quitarlos antes dejaría las apps KDE en tema claro y sin asociaciones.
-# Nunca se toca un fichero real.
-# LINK_BASES_DIFERIDAS=1 lo pasa install.sh en su paso 3: las bases las instala él mismo
-# en el paso 4 (hace falta sudo), DESPUÉS de esta pasada. Sin esto, una base ausente
-# (máquina nueva) o desfasada (actualización que la cambia) daba status=1 y el instalador
-# moría con «No se pudieron crear todos los enlaces» antes de llegar a instalarla — con
-# todos los enlaces en OK y sin poder salir nunca de ahí reejecutándolo.
+# Algunos almacenes todavía escribían en las rutas por defecto con XDG personalizado.
+# Recupera el dato persistente si el destino está vacío, sin mover el original.
+copiar_datos_anteriores() {
+  local origen="$1" destino="$2" nombre encontrados=0
+  local marca="$destino/.migracion-xdg"
+  shift 2
+  [[ "$origen" != "$destino" && ! -e "$marca" && ! -L "$marca" ]] || return 0
+  for nombre in "$@"; do
+    [[ -f "$origen/$nombre" && ! -L "$origen/$nombre" ]] || continue
+    encontrados=1
+    [[ ! -e "$destino/$nombre" && ! -L "$destino/$nombre" ]] || continue
+    if [[ "$mode" == check ]]; then
+      echo "PENDIENTE copiar $origen/$nombre -> $destino/$nombre"
+      status=1
+    else
+      cp -pT --no-clobber -- "$origen/$nombre" "$destino/$nombre"
+      echo "COPY  $destino/$nombre <- $origen/$nombre"
+    fi
+  done
+  # Una copia histórica de credenciales no debe reaparecer tras desvincular la cuenta.
+  if (( encontrados )) && [[ "$mode" != check ]]; then
+    ( set -o noclobber; : > "$marca" )
+  fi
+}
+
+copiar_datos_anteriores "$HOME/.config/gigishell" "$new_cfg" \
+  preferences.json apps-predeterminadas.json apps-inicio.json calendario.json reloj.json \
+  puntosDulces.json google-calendar-creds.json google-calendar-sync.json antivirus.json \
+  security.json virustotal-creds.json
+copiar_datos_anteriores "$HOME/.config/power-save" "$config_usuario/power-save" config.json
+# La foto se pudo guardar antes en la ruta por defecto, que es la que leía hyprlock.
+if [[ "$mode" != check && -f "$HOME/.local/share/gigishell/face.png" ]]; then
+  mkdir -p -- "$datos_usuario/gigishell"
+fi
+copiar_datos_anteriores "$HOME/.local/share/gigishell" "$datos_usuario/gigishell" face.png
+copiar_datos_anteriores "$HOME/.local/share/orion" "$datos_usuario/orion" favorites.json historial.json
+
+# ── Bases de escritorio ──────────────────────────────────────────────────────
+# GIO y KDE combinan la configuración del usuario con las bases globales. La
+# instalación usa un directorio global XDG administrado por root. Cuando la
+# sesión ya encuentra una base, se conserva su configuración.
 bases_diferidas="${LINK_BASES_DIFERIDAS:-0}"
+config_apps="$(xdg_config_usuario)"
 BASES_XDG=(kdeglobals mimeapps.list)
 for nombre in "${BASES_XDG[@]}"; do
   base="$GIGISHELL/$nombre"
-  instalada="/etc/xdg/$nombre"
-  viejo="$HOME/.config/$nombre"
-  if [[ ! -e "$instalada" ]]; then
-    if [[ "$bases_diferidas" == 1 ]]; then
-      echo "PENDIENTE $instalada (base de $nombre; la instala el paso de ficheros de sistema)"
+  instalada="$(xdg_buscar_config_global "$nombre" || true)"
+  if [[ -z "$instalada" ]]; then
+    if xdg_usa_base_predeterminada; then
+      destino="$XDG_BASE_PREDETERMINADA/$nombre"
+      if [[ "$bases_diferidas" == 1 ]]; then
+        echo "PENDIENTE $destino (lo instala el paso de ficheros de sistema)"
+        continue
+      fi
+      echo "AVISO falta $destino. Instálala con:"
+      printf '      sudo install -Dm644 %q %q && %q\n' "$base" "$destino" "$GIGISHELL/bin/link.sh"
+      status=1
       continue
+    elif [[ ! -r "$config_apps/$nombre" ]]; then
+      echo "AVISO no hay $nombre en los directorios XDG de esta sesión"
     fi
-    echo "AVISO falta $instalada (base de $nombre). Instálala con:"
-    echo "      sudo install -Dm644 $base $instalada && $GIGISHELL/bin/link.sh"
-    status=1; continue
-  fi
-  if cmp -s "$base" "$instalada"; then
-    echo "OK    $instalada"
-  elif [[ "$bases_diferidas" == 1 ]]; then
-    echo "PENDIENTE $instalada difiere de $base (la reinstala el paso de ficheros de sistema)"
+  elif [[ "$instalada" -ef "$XDG_BASE_PREDETERMINADA/$nombre" ]] && ! cmp -s "$base" "$instalada"; then
+    echo "AVISO $instalada difiere de $base; se conserva la configuración existente"
   else
-    echo "AVISO $instalada difiere de $base; reinstálala con:"
-    echo "      sudo install -Dm644 $base $instalada"
-    status=1
+    echo "OK    $instalada"
   fi
-  [[ -L "$viejo" ]] || continue
-  # `-m`: también un enlace roto que apuntara al repo es del esquema viejo.
-  phys="$(readlink -m "$viejo")"
-  [[ "$phys" == "$gigishell_phys" || "$phys" == "$gigishell_phys"/* ]] || continue
-  if [[ "$mode" == check ]]; then
-    echo "RETIRAR $viejo (symlink viejo al repo; las apps escribirían dentro de GiGiShell)"
-    status=1; continue
-  fi
-  rm -f "$viejo"
-  echo "RETIRO $viejo (symlink viejo al repo; ahora es un fichero local del usuario)"
+
+  # Cualquier app que guarde sobre un enlace antiguo modificaría el repo.
+  for carpeta in "$config_apps" "$HOME/.config"; do
+    viejo="$carpeta/$nombre"
+    [[ -L "$viejo" ]] || continue
+    phys="$(readlink -m "$viejo")"
+    [[ "$phys" == "$gigishell_phys"/* ]] || continue
+    if [[ "$mode" == check ]]; then
+      echo "MIGRAR $viejo (symlink viejo al repo)"
+      status=1
+    elif [[ -n "$instalada" ]]; then
+      rm -f -- "$viejo"
+      echo "RETIRO $viejo (la base de la sesión está en $instalada)"
+    else
+      # Sin base visible, conserva los valores del enlace en un archivo local.
+      temporal="$(mktemp -- "$carpeta/.$nombre.XXXXXX")"
+      origen="$base"
+      [[ ! -f "$viejo" ]] || origen="$viejo"
+      if cp -- "$origen" "$temporal" && [[ -L "$viejo" ]] && mv -fT -- "$temporal" "$viejo"; then
+        echo "COPIA  $viejo (configuración local editable)"
+      else
+        rm -f -- "$temporal"
+        echo "ERROR no pude convertir $viejo en un fichero local" >&2
+        status=1
+      fi
+    fi
+  done
 done
 
 # ── Ficheros locales de las shells ──────────────────────────────────────────

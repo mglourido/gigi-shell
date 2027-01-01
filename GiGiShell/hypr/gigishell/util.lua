@@ -11,10 +11,29 @@ local M = {}
 
 M.HOGAR = os.getenv("HOME") or ""
 
--- Directorio del config (…/hypr/): se saca de package.path, que Hyprland fija a
--- "<dir del config>/?.lua;…" (medido en Fase 0). Sirve para localizar los
--- ficheros generados por AGS que viven junto a hyprland.lua.
-M.DIR_CONFIG = (package.path:match("^(.-)%?%.lua") or (M.HOGAR .. "/.config/hypr/"))
+-- Configuración compartida por AGS y los scripts, según XDG.
+local xdg_config = os.getenv("XDG_CONFIG_HOME")
+M.CONFIG_USUARIO = (xdg_config and xdg_config:sub(1, 1) == "/") and xdg_config or (M.HOGAR .. "/.config")
+
+-- Hyprland antepone «directorio del archivo activo/?.lua» a package.path.
+local hypr_xdg = M.CONFIG_USUARIO .. "/hypr"
+M.DIR_CONFIG = package.path:match("^([^;]+)/%?%.lua") or hypr_xdg
+-- Si solo se movió el archivo de entrada, los recursos siguen instalados en XDG.
+local lanzador = io.open(M.DIR_CONFIG .. "/scripts/pedir-ags.sh", "r")
+M.DIR_HYPR = lanzador and M.DIR_CONFIG or hypr_xdg
+if lanzador then lanzador:close() end
+
+function M.citar_shell(valor)
+  return "'" .. valor:gsub("'", "'\\''") .. "'"
+end
+
+function M.script_hypr(nombre)
+  return M.citar_shell(M.DIR_HYPR .. "/scripts/" .. nombre)
+end
+
+function M.en_xdg(ruta)
+  return M.citar_shell(M.CONFIG_USUARIO .. "/" .. ruta)
+end
 
 --- Aviso en pantalla del propio compositor (no necesita daemon de notificaciones,
 --- que en el arranque aún no existe). Color por defecto: rojo error.
@@ -70,7 +89,7 @@ local _prefs_cache = nil
 --- envejece). Fichero ausente o corrupto → {} y cada consumidor aplica su default.
 function M.prefs()
   if _prefs_cache == nil then
-    _prefs_cache = M.leer_json(M.HOGAR .. "/.config/gigishell/preferences.json") or {}
+    _prefs_cache = M.leer_json(M.CONFIG_USUARIO .. "/gigishell/preferences.json") or {}
   end
   return _prefs_cache
 end

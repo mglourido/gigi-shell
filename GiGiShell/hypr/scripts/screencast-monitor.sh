@@ -8,9 +8,8 @@ source "$directorio_guion/lib/screencast-procesos.sh" || exit 1
 # shellcheck source=lib/screencast-estado.sh
 source "$directorio_guion/lib/screencast-estado.sh" || exit 1
 
-config="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell"
-PREFERENCIAS="$config/preferences.json"
-SALIDA="$config/screencast.json"
+PREFERENCIAS="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json"
+SALIDA="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/screencast.json"
 
 INTERVALO=3       # segundos entre sondeos de grabadores
 ESPERA_EVENTOS=0.3 # calma tras un evento de PipeWire antes de recalcular
@@ -19,7 +18,7 @@ ESPERA_EVENTOS=0.3 # calma tras un evento de PipeWire antes de recalcular
 # múltiplos de INTERVALO, a la vez que el resto de monitores y el tic de AGS, en
 # vez de en una fase propia. Sin la librería, plazos fijos sin alinear.
 # shellcheck source=lib/espera.sh
-if ! source "$HOME/.config/hypr/scripts/lib/espera.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/espera.sh" 2>/dev/null; then
     esperar_alineado() { sleep "$1"; }
     segundos_hasta_alineado() { espera_alineada=$1; }
 fi

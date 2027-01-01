@@ -89,8 +89,10 @@ class Widgets:
         """Enfoca el campo que ahora dice `actual`, lo selecciona, teclea e Intro."""
         self.enfocar(self._uno(actual, CAMPO, cual, None, limite))
         self.e.pulsar("CTRL+a")
+        if not texto:
+            self.e.pulsar("BackSpace")
         for letra in texto:
-            tecla = "space" if letra == " " else letra.lower()
+            tecla = {" ": "space", "/": "SHIFT+7"}.get(letra, letra.lower())  # el teclado es español
             self.e.pulsar(f"SHIFT+{tecla}" if letra.isupper() else tecla)
         self.e.pulsar("Return")
         time.sleep(0.5)

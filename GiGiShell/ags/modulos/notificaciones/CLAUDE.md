@@ -106,8 +106,8 @@ déficit *a medias* con el título; acotado a 14 (con `tooltipText` para no perd
 
 **Las expresiones regulares de las reglas no pueden congelar el escritorio: `rules/regexSegura.ts`.** Se evalúan contra cada notificación en el hilo principal, y JavaScript no permite limitar el tiempo de una expresión: `(a+)+$` medía 180 ms con 24 caracteres y 730 ms con 26, duplicándose con cada carácter. `esRegexPeligrosa()` detecta los cuantificadores anidados: la validación no deja guardarlos (mensaje `expresionPeligrosa`) y `regexSegura()` no los compila si ya están en disco. El texto se acota a 2000 caracteres y cada expresión se compila una sola vez, con caché acotada. Es una heurística: no cubre alternativas solapadas como `(a|a)*`, `(.*a){9}` la pasa y el tope de texto **no** salva de un patrón polinómico (`.*a.*b.*c` contra «abab…» sin «c» medía 2,5 s con 400 caracteres).
 
-**Captura del monitor activo (SUPER+X).** `captura-pantalla.sh` serializa estas capturas,
-pide por `pedir-ags.sh` que AGS oculte los popups y espera 0,1 s antes de invocar `hyprshot`.
+**Captura del monitor activo (SUPER+X).** `captura-pantalla.sh` pide por `pedir-ags.sh` que AGS oculte los popups y espera 0,1 s antes de invocar `hyprshot`.
+Si se solapan varias, los devuelve la última en acabar (bloqueo compartido).
 `popup/ocultacionCaptura.ts` controla la visibilidad de la ventana y tiene un tope de 5 s.
 La captura de región (SUPER+Z) conserva los popups. `no_screen_share` dibuja un rectángulo
 negro en la captura en lugar de omitir la capa.

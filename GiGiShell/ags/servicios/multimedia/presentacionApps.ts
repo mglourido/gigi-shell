@@ -44,7 +44,6 @@ import { clientesJuego } from "../juegos/registro"
 import type { ClienteConProceso } from "../juegos/evidencia"
 import {
   anfitrionEnLinaje,
-  candidatosApp,
   candidatosPresentacion,
   claveApp,
   motorEmbebido,

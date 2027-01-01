@@ -1,0 +1,5 @@
+#!/bin/bash
+# Ananicy busca por argv[0]. Recupera el PATH de la sesión antes de ejecutar GJS,
+# para que los programas que abra el panel resuelvan el gjs de siempre.
+export PATH="${PATH#"${0%/*}:"}"
+exec -a gigishell-ags gjs "$@"

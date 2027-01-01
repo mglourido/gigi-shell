@@ -2,12 +2,16 @@ import { Gtk } from "ags/gtk4"
 import { onCleanup } from "ags"
 import Interruptor from "../../../componentes/Interruptor"
 import { conectarCambioDeslizador } from "../../../utilidades/deslizador"
-import { brightness, nightLightActive, nightLightTemp } from "../../../estado/shell"
+import { brightness } from "../../../estado/shell"
 import {
+  nightLightActive, nightLightTemp,
   saveDisplayConfig,
   setManualTemp,
   setNightLightManual,
 } from "../../../servicios/pantalla/service"
+import {
+  posicionDeTemperatura, temperaturaDePosicion, TEMPERATURA_MANUAL_MIN, TEMPERATURA_MANUAL_MAX,
+} from "../../../servicios/pantalla/temperaturaManual"
 import { applyBrightness, brightnessSupported } from "../../../servicios/pantalla/brightness"
 import { InlineEditableValue } from "../../../componentes/InlineEditableValue"
 import { TarjetaAjustes, TextoInformativo, TituloAjuste } from "../componentes"
@@ -49,8 +53,8 @@ export default function ControlesLuz() {
   )
   const deslizadorTemperatura = crearDeslizador(
     ["qs-slider", "temperature"],
-    () => (nightLightTemp.get() - 1500) / 4500,
-    (valor) => setManualTemp(Math.round(valor * 4500 + 1500)),
+    () => posicionDeTemperatura(nightLightTemp.get()),
+    (valor) => setManualTemp(temperaturaDePosicion(valor)),
     (callback) => nightLightTemp.subscribe(callback),
   )
 
@@ -82,9 +86,9 @@ export default function ControlesLuz() {
           <InlineEditableValue
             display={nightLightTemp((valor: number) => `${valor}K`)}
             getValue={() => nightLightTemp.get()}
-            onCommit={(valor) => setManualTemp(valor)}
-            min={1500}
-            max={6000}
+            onCommit={setManualTemp}
+            min={TEMPERATURA_MANUAL_MIN}
+            max={TEMPERATURA_MANUAL_MAX}
             maxLength={4}
             labelClass="qs-section-pct"
             tooltip=""

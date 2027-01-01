@@ -10,6 +10,15 @@ botón de encendido a Hyprland, la configuración de SDDM y la unidad systemd de
 archivos** (`system/guardian/`); ver las secciones de USB, de brillo, de TLP, de ClamAV, de almacenamiento, de
 cámara, de hibernación, del botón de encendido y de protección de archivos).
 
+## Prioridad del panel (`system/ananicy/`)
+
+Si se elige dar prioridad al panel, `install.sh` incluye `ananicy-cpp` en la transacción de
+paquetes cuando falta. Copia la regla antes de arrancar o recargar el servicio.
+
+`gigishell-ags.rules` es JSON de Ananicy, no una regla de udev, aunque comparta extensión. Ananicy casa
+por `argv[0]`: el nombre se lo da `ags/scripts/ananicy/gjs`, y si cambia en un sitio y no en el otro la regla
+deja de aplicarse sin ningún error.
+
 ## Teclado: F1–F12 (`system/teclado/`)
 
 `gigishell-teclado-fn {estandar|multimedia|status}` fija `hid_apple.fnmode`. Hace falta porque

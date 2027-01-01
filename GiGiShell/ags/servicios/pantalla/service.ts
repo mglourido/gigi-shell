@@ -13,24 +13,25 @@ import { dentroDeFranja, ruleKey, ultimoDisparo, type Channel } from "./schedule
 import type { NightRule } from "./schedule"
 import { type ModoPantalla } from "./modos"
 import { detectarCapacidadesDrm, type MonitorCaps } from "./capacidadesDrm"
-import { apagarHyprsunset, iniciarHyprsunset, ajustarTemperatura, ajustarGamma } from "./hyprsunset"
-import { applyBrightness, brightnessSupported, softwareDim } from "./brightness"
+import { crearControlHyprsunset } from "./hyprsunset"
+import { applyBrightness, brightness, brightnessSupported, softwareDim } from "./brightness"
 import { DIM_FLOOR } from "./atenuacion"
-import {
-  brightness,
-  nightLightActive, setNightLightActive,
-  nightLightTemp, setNightLightTemp,
-} from "../../estado/shell"
-import AstalHyprland from "gi://AstalHyprland"
 import { hayJuegosAbiertos, revisionVentanas } from "../juegos/registro"
 import { ticReloj } from "../sistema/reloj"
-import { algunaVentanaCoincide } from "../ventanas/coincidenciaClases"
-import { pausaLuzNocturnaApps, pausaLuzNocturnaJuegos } from "../../modulos/ajustes/preferences"
+import { hayVentanaDeAlgunaClase } from "../ventanas/ventanasAbiertas"
+import { pausaLuzNocturnaApps, pausaLuzNocturnaJuegos } from "../../estado/preferencias.ts"
 
 export { loadDisplayConfig } from "./persistencia"
 export type { GlobalDisplay } from "./persistencia"
 
 const config = loadDisplayConfig()
+const aplicarColor = crearControlHyprsunset()
+
+const [nightLightActive, setNightLightActive] = createState(false)
+const [nightLightTemp, setNightLightTemp] = createState(4500)
+// Estado efectivo tras la pausa. La atenuación por gamma no cuenta como luz nocturna.
+const [nightOn, setNightOn] = createState(false)
+export { nightLightActive, nightLightTemp, nightOn }
 
 // Preferencias de monitor persistidas, clave = description (estable entre
 // reconexiones/arranques, a diferencia de "HDMI-A-1").
@@ -226,108 +227,26 @@ export function applyAllowTearing(on: boolean) {
   configurarTearing(on).catch(() => {})
 }
 
-// ── Luz nocturna + brillo: estado manual + programación horaria por disparos ─
-// El estado de la pantalla es UNO: el manual (`nightLightActive` + `nightLightTemp` y el
-// brillo). La programación horaria (`nightRulesEnabled` + `nightRules`) no sostiene nada:
-// a la hora de cada regla escribe ese mismo estado, como si el usuario pulsara el
-// interruptor o moviera el slider, y luego manda el usuario hasta el siguiente disparo.
-// Ver `schedule.ts` para los dos tipos de regla y la sección «Programación horaria» abajo.
-// `lastAppliedTemp === -1` ⇒ hyprsunset apagado; `HYPRSUNSET_DESCONOCIDO` ⇒ no sabemos si
-// hay uno corriendo (arranque de AGS). Se empieza en desconocido y NO en apagado: un
-// `hyprsunset` heredado (otra sesión, un AGS reiniciado, o el que lanzaba init.sh) dejaba la
-// pantalla cálida con `nightOn` en false, porque applyNight creía que no había nada que matar.
-const HYPRSUNSET_DESCONOCIDO = -2
-let lastAppliedTemp = HYPRSUNSET_DESCONOCIDO
-
-// Gamma aplicado (0..100). hyprsunset sostiene DOS canales en la misma matriz: temperatura
-// (luz nocturna) y gamma (el tramo software del brillo, ver `atenuacion.ts`). Por eso el
-// proceso tiene UN solo dueño y se reconcilian juntos: dos escritores se pisarían.
-let lastAppliedGamma = 100
-
-/** Temperatura neutra: la que hyprsunset usa por defecto. Es la que se pide cuando el
- *  proceso hace falta SOLO para el gamma — sin esto, atenuar por software encendería de
- *  paso la luz nocturna, que es un ajuste distinto que el usuario no ha pedido. */
-const TEMP_NEUTRA = 6000
-
 function rulesOn(): boolean { return nightRulesEnabled.get() && nightRules.get().length > 0 }
 
-// ¿La luz nocturna está encendida AHORA? Estado reactivo que consume el toggle
-// maestro de QuickSettings (refleja la fuente real: manual O programada).
-export const [nightOn, setNightOn] = createState(false)
-
-// ── Pausa por juego (Ajustes > Juegos > "Pausar la luz nocturna al jugar") ────
-// Con la preferencia activa, mientras haya una ventana que retenga la luz nocturna esta
-// no se enciende, venga de donde venga la orden: ni la franja horaria que entra a mitad
-// de partida, ni el interruptor manual que quedó encendido de antes. Al cerrarla se
-// reconcilia y vuelve lo que tocara — no hay que volver a encender nada a mano.
-//
-// Retienen DOS cosas, y la segunda no depende de la primera: los juegos que reconoce el
-// registro de `servicios/juegos/` (`hayJuegoAbierto`) y las clases que el usuario apunte
-// a mano (`hayAppQuePausa`), para lo que el detector no ve como juego. Con `escanerJuegos`
-// en false la primera mitad queda muerta —`clientesJuego` está vacío para siempre— pero la
-// segunda sigue entera, así que en Ajustes solo se retira la fila del interruptor de
-// juegos, no la lista.
-//
-// Se mira que la ventana EXISTA, no que tenga el FOCO, al contrario que el gate de bash
-// (lib/gaming-gate.sh) que sí distingue "juego abierto" de "juego atendido". Aquí la
-// distinción sería un parpadeo: teñir la pantalla de naranja cada vez que haces alt-tab
-// al navegador y quitarlo al volver al juego es peor que las dos alternativas. El
-// usuario pidió "hasta que salga del juego" y eso es literalmente la vida de la ventana.
-// Es también lo que hace que la lista manual sea un arma cargada —apuntar ahí el
-// navegador deja la luz nocturna apagada el día entero— y por eso la UI lo dice.
+// La pausa dura mientras haya un juego o una app de la lista abiertos, aunque pierdan el foco.
+// Un cambio manual permite ignorarla hasta que se cierre la ventana.
 export const [luzPausadaPorJuego, setLuzPausadaPorJuego] = createState(false)
-
-// Escotilla: si el usuario toca la luz A MANO con la pausa vigente, gana él y la pausa
-// se retira hasta que cierre el juego. Sin esto, el interruptor de Quick Settings y el
-// slider de temperatura no harían nada durante una partida. Lo levanta `tocarLuzAMano`.
-// No se persiste: caduca con la partida.
 let pausaJuegoIgnorada = false
 
-function hayJuegoAbierto(): boolean {
-  return hayJuegosAbiertos.get()
-}
-
-// La mitad MANUAL: clases apuntadas a mano en Ajustes (`pausaLuzNocturnaApps`), para lo
-// que el detector no reconoce como juego —un emulador, un juego sin `.desktop`, un
-// launcher propio— o directamente no lo es. Se compara clase contra clase con el
-// comparador compartido, así que **no depende del escáner de juegos**: sigue funcionando
-// con la detección apagada, y por eso su parte de la UI no se retira con ella.
-//
-// La lista vacía —el caso normal— sale sin pedirle los clientes al compositor: esto se
-// evalúa desde `revisionVentanas`, que emite también en cada cambio de foco (con
-// `follow_mouse = 1`, cada vez que el puntero cruza de una ventana a otra).
 function hayAppQuePausa(): boolean {
-  const apps = pausaLuzNocturnaApps.get()
-  if (apps.length === 0) return false
-  try {
-    return algunaVentanaCoincide(AstalHyprland.get_default().get_clients?.() ?? [], apps)
-  } catch (e) {
-    return false   // sin compositor al que preguntar, no se retiene nada
-  }
+  return hayVentanaDeAlgunaClase(pausaLuzNocturnaApps.get())
 }
 
 /** ¿Hay abierta una ventana que retenga la luz: un juego detectado o una app de la lista? */
 function hayVentanaQuePausa(): boolean {
-  return hayJuegoAbierto() || hayAppQuePausa()
-}
-
-/** ¿Está la luz nocturna retenida ahora mismo? */
-function pausadaPorJuego(): boolean {
-  return pausaLuzNocturnaJuegos.get() && !pausaJuegoIgnorada && hayVentanaQuePausa()
+  return hayJuegosAbiertos.get() || hayAppQuePausa()
 }
 
 // El usuario acaba de tocar la luz a mano: durante una partida eso es decir "esta vez la
 // quiero yo", así que se levanta la pausa hasta que el juego cierre (applyNight la repone).
 function tocarLuzAMano() {
-  if (pausadaPorJuego()) pausaJuegoIgnorada = true
-}
-
-// Temperatura que debe sostener hyprsunset: la del estado manual, que es también donde
-// escriben los disparos del horario. La pausa por juego va PRIMERO: es un veto sobre él.
-function baseTemp(): number | null {
-  if (pausadaPorJuego()) return null
-  if (nightLightActive.get()) return nightLightTemp.get()
-  return null
+  if (pausaLuzNocturnaJuegos.get() && !pausaJuegoIgnorada && hayVentanaQuePausa()) pausaJuegoIgnorada = true
 }
 
 // ── Programación horaria: disparos ───────────────────────────────────────────
@@ -495,53 +414,28 @@ function saldarHuerfanas(seguir: (clave: string, canal: Channel) => boolean) {
   if (tocado) saveDisplayConfig()
 }
 
-// Reconcilia hyprsunset con el estado deseado (arranca / cambia temp / apaga) y
-// publica `nightOn`.
 function applyNight() {
-  // Cerrada la ventana que retenía, la escotilla manual caduca: la próxima vuelve a pausar.
-  if (!hayVentanaQuePausa()) pausaJuegoIgnorada = false
-  setLuzPausadaPorJuego(pausadaPorJuego())
-  const temp = baseTemp()
-  // `nightOn` sigue colgando SOLO de la temperatura: atenuar por software no es luz
-  // nocturna, y encender su interruptor por bajar el brillo confundiría dos ajustes.
-  setNightOn(temp != null)
+  const hayVentana = hayVentanaQuePausa()
+  if (!hayVentana) pausaJuegoIgnorada = false
+  const pausada = pausaLuzNocturnaJuegos.get() && !pausaJuegoIgnorada && hayVentana
+  setLuzPausadaPorJuego(pausada)
+  const temp = !pausada && nightLightActive.get() ? nightLightTemp.get() : null
+  setNightOn(temp !== null)
 
-  const gamma = Math.max(1, Math.min(100, Math.round(softwareDim.get() * 100)))
-
-  // hyprsunset hace falta si lo pide CUALQUIERA de los dos canales. Antes solo lo pedía la
-  // luz nocturna, así que atenuar con ella apagada no habría tenido dónde aplicarse.
-  if (temp == null && gamma >= 100) {
-    if (lastAppliedTemp !== -1) {
-      lastAppliedTemp = -1; lastAppliedGamma = 100
-      apagarHyprsunset()
-    }
-    return
-  }
-
-  const t = temp ?? TEMP_NEUTRA
-  if (lastAppliedTemp < 0) {
-    // off/desconocido → on: el pkill previo deja un único proceso, el nuestro. Arrancar ya con los dos canales, para no pintar un fogonazo a brillo pleno
-    // entre el arranque del proceso y el ajuste del gamma.
-    iniciarHyprsunset(t, gamma)
-  } else {
-    if (t !== lastAppliedTemp) ajustarTemperatura(t)
-    if (gamma !== lastAppliedGamma) ajustarGamma(gamma)
-  }
-  lastAppliedTemp = t
-  lastAppliedGamma = gamma
+  void aplicarColor(temp, softwareDim.get())
 }
 
-// Maestro de QuickSettings: apaga o enciende la luz ahora. El horario sigue activo: el
-// siguiente disparo volverá a escribir el estado.
+// Quick Settings alterna el estado efectivo. El siguiente disparo del horario vuelve a escribirlo.
 export function toggleNightNow() {
-  setNightLightActive(!nightOn.get())
-  tocarLuzAMano()
-  saveDisplayConfig(); applyNight()
+  setNightLightManual(!nightOn.get())
 }
 
 // (1) Toggle manual — enciende/apaga la luz nocturna ahora.
 export function setNightLightManual(on: boolean) {
-  setNightLightActive(on); tocarLuzAMano(); saveDisplayConfig(); applyNight()
+  setNightLightActive(on)
+  tocarLuzAMano()
+  saveDisplayConfig()
+  applyNight()
 }
 
 // Temperatura manual (slider). Aplica en vivo con debounce si el manual manda.
@@ -686,7 +580,7 @@ export function initDisplayService() {
   // ruidoso: con `follow_mouse = 1` salta cada vez que el puntero cruza de una ventana a
   // otra. Se reconcilia solo cuando el resultado CAMBIA — el resto de las veces es una
   // comparación de cadenas, o ni eso con la lista vacía.
-  let ultimaAppQuePausa = false
+  let ultimaAppQuePausa = hayAppQuePausa()
   const revisarAppsQuePausan = () => {
     const hay = hayAppQuePausa()
     if (hay === ultimaAppQuePausa) return

@@ -1,10 +1,12 @@
 # shellcheck shell=bash
 
-# Se elige el códec una vez al inicio. En batería se prioriza VA-API en la GPU
-# primaria para evitar despertar la NVIDIA. El último intento usa software.
+# Se elige el códec una vez al inicio. Primero por hardware: con el libx264 por defecto,
+# grabar un monitor costaba ~175 % de CPU y dejaba la sesión a tirones. En batería se
+# prioriza VA-API en la GPU primaria para no despertar la NVIDIA. El último intento (""),
+# el de wf-recorder por defecto, usa software. Ver docs/hyprland-modulos/utilidades/grabar-pantalla.md.
 SUMINISTROS=/sys/class/power_supply
 # shellcheck source=lib/bateria.sh
-source "$HOME/.config/hypr/scripts/lib/bateria.sh" 2>/dev/null
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/bateria.sh" 2>/dev/null
 en_bateria() {
     local fuente tipo conectada
     buscar_baterias || return 1
@@ -17,7 +19,8 @@ en_bateria() {
     return 0
 }
 
-# Detecta el nodo al iniciar y deja preparada la lista para wf-recorder.
+# El nodo VA-API no se fija a renderD128: la numeración de /dev/dri cambia entre arranques.
+# Deja preparada la lista para wf-recorder.
 seleccionar_codecs() {
     local nodo fabricante primaria
     nodo_vaapi=""

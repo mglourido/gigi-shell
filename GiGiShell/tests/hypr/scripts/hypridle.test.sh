@@ -29,10 +29,31 @@ igual "sin JSON, el derivado viejo no sobrevive" '' "$(cat "$DERIVADO")"
 for v in IDLE_DPMS IDLE_LOCK IDLE_SUSPEND IDLE_HIBERNATE IDLE_ANTES_DE_DORMIR; do
     grep -q "^\$$v *=" "$RAIZ/hypr/hypridle.conf" || fallo "hypridle.conf no define \$$v"
 done
-grep -q '^source *= *~/.cache/gigishell/hypridle.conf' "$RAIZ/hypr/hypridle.conf" || fallo "hypridle.conf no lee el derivado"
+grep -q '^source = \$gigishell_cache/gigishell/hypridle.conf$' "$RAIZ/hypr/hypridle.conf" || fallo "hypridle.conf no lee el derivado XDG"
+igual "caché por defecto si XDG no está definido" '$IDLE_LOCK = 60' \
+    "$(echo '{"lock":{"timeout":60,"enabled":true}}' > "$JSON"
+       aislado XDG_CACHE_HOME= "$BASH_REAL" "$GUIONES/hypridle.sh"
+       cat "$DERIVADO")"
+echo '{"lock":{"timeout":80,"enabled":true}}' > "$JSON"
+aislado XDG_CACHE_HOME="$T/cache personalizada" "$BASH_REAL" "$GUIONES/hypridle.sh"
+igual "usa la caché XDG personalizada" '$IDLE_LOCK = 80' "$(cat "$T/cache personalizada/gigishell/hypridle.conf")"
+igual "la caché por defecto conserva su contenido" '$IDLE_LOCK = 60' "$(cat "$DERIVADO")"
 
 : > "$T/vivo"; correr --falso
 contiene "rearmar: mata el anterior por nombre exacto" '^pkill -x hypridle' "$(registro)"
 veces "espera a que suelte el bus" 3 '^pgrep -x hypridle' "$(registro)"
 igual "y arranca el nuevo al final, con sus argumentos" "hypridle --falso" "$(tail -n1 "$REG")"
+# El daemon recibe la plantilla activa, incluso con espacios en su ruta.
+mkdir -p "$T/config de Hyprland" "$T/otro XDG/hypr"
+: > "$T/config de Hyprland/hypridle.conf"
+: > "$T/otro XDG/hypr/hypridle.conf"
+limpiar_registro
+aislado XDG_CONFIG_HOME="$T/otro XDG" GIGISHELL_HYPR_DIR="$T/config de Hyprland" \
+    "$BASH_REAL" "$GUIONES/hypridle.sh"
+igual "usa el directorio de la configuración activa antes de XDG" \
+    "hypridle --config $T/config de Hyprland/hypridle.conf" "$(tail -n1 "$REG")"
+limpiar_registro
+aislado XDG_CONFIG_HOME="$T/otro XDG" "$BASH_REAL" "$GUIONES/hypridle.sh"
+igual "sin compositor, busca en XDG" "hypridle --config $T/otro XDG/hypr/hypridle.conf" "$(tail -n1 "$REG")"
+
 fin

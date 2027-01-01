@@ -19,7 +19,7 @@ simular({
     hayJuegosAbiertos: abiertos, clienteJuegoEnFoco: enFoco,
     iniciarRegistroJuegos: () => registros++,
   },
-  "../../modulos/ajustes/preferences": { escanerJuegos: escaner },
+  "../../estado/preferencias.ts": { escanerJuegos: escaner },
 })
 let ahora = 1000
 Date.now = () => ahora * 1000

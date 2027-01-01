@@ -2,14 +2,15 @@
 // `hypridle` a pelo arrancaría con los tiempos por defecto.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { createState, ejecutados, execAsync, simular } from "../energia/_falsos.ts"
+import { createState, ejecutados, execAsync, GLib, simular } from "../energia/_falsos.ts"
 
 const [fpsAnimaciones, ponerFps] = createState(120)
 const [fpsAnimacionesJuego, ponerFpsJuego] = createState(30)
 const [clienteJuegoEnFoco, enfocar] = createState<object | null>(null)
 simular({
+  "gi://GLib": { default: GLib },
   "ags/process": { execAsync },
-  "../../modulos/ajustes/preferences": { fpsAnimaciones, fpsAnimacionesJuego },
+  "../../estado/preferencias.ts": { fpsAnimaciones, fpsAnimacionesJuego },
   "../juegos/registro": { clienteJuegoEnFoco },
 })
 const { topeFps, suscribirTopeFps } = await import("../../../../ags/servicios/pantalla/fps.ts")
@@ -35,5 +36,5 @@ test("avisa cuando puede cambiar el techo y se puede dar de baja", () => {
 test("hypridle se relanza por su script, desligado de las tuberías de AGS", () => {
   reiniciarHypridle()
   assert.deepEqual(ejecutados, [["bash", "-c",
-    "setsid -f ~/.config/hypr/scripts/hypridle.sh </dev/null >/dev/null 2>&1"]])
+    'setsid -f "$0" </dev/null >/dev/null 2>&1', "/falso/config/hypr/scripts/hypridle.sh"]])
 })

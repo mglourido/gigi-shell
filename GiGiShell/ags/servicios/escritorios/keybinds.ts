@@ -1,5 +1,5 @@
 // Fuente de atajos de Hyprland para Ajustes y Orion: lee
-// `~/.config/hypr/gigishell/keybinds.lua` (+ `gigishell/variables.lua`) y delega el
+// `gigishell/keybinds.lua` del directorio activo (+ `gigishell/variables.lua`) y delega el
 // parseo en `keybinds.parse.ts`, que es puro y está cubierto por node.
 // Se re-parsea solo (con `Gio.FileMonitor`) cuando esos ficheros cambian en
 // disco, así editarlos no requiere reiniciar AGS.
@@ -8,13 +8,14 @@ import { readFile } from "ags/file"
 import { createState } from "ags"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
+import { directorioHypr } from "../../utilidades/rutaScriptHypr"
 import { parseKeybindsFrom } from "./keybinds.parse"
 import type { Keybind, KeybindGroup } from "./keybinds.parse"
 
 export type { Keybind, KeybindGroup }
 export { fmtBinding } from "./keybinds.parse"
 
-const HYPR = `${GLib.get_home_dir()}/.config/hypr`
+const HYPR = directorioHypr()
 const KEYBINDS_LUA = `${HYPR}/gigishell/keybinds.lua`
 const VARIABLES_LUA = `${HYPR}/gigishell/variables.lua`
 

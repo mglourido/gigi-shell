@@ -156,7 +156,8 @@ function describeDispatcher(expr: string, vars: Record<string, string>): string 
     // pero `kitty` sí. Sin esto la fila salía como "Ejecutar
     // hl.dsp.exec_cmd(vars.terminal)".
     const llamada = extraerLlamada(e, exec.index!)
-    const cmd = llamada ? evaluarConcat(llamada.args.join(","), vars, {}) : e
+    const orden = llamada?.args.join(",").replace(/util\.script_hypr\(\s*"([^"]+)"\s*\)/g, '"$1"')
+    const cmd = orden ? evaluarConcat(orden, vars, {}) : e
     return describeExec(cmd)
   }
 

@@ -66,7 +66,7 @@ class PipeWire(unittest.TestCase):
                       "la fuente monitor ya no se llama <salida>.monitor. " + rompe("hypr/scripts/grabar-pantalla.sh"))
 
     def test_pw_dump_y_el_filtro_de_quien_graba_la_pantalla(self):
-        ficheros = ("hypr/scripts/screencast-monitor.sh",)
+        ficheros = ("hypr/scripts/lib/screencast-pipewire.sh",)
         exigir("pw-dump", "jq")
         volcado = salida("pw-dump", rompera=ficheros)
         nodos = [n for n in json.loads(volcado) if n.get("type") == "PipeWire:Interface:Node"]

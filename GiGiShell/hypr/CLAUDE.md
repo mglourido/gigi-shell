@@ -13,7 +13,7 @@ ya medido (efecto sin error visible) que se repite si no se conoce.
 
 Puntos que conviene recordar sin abrir el documento:
 
-- El **perfil de GPU** es machine-specific y lo elige `~/.config/gigishell/gpu-perfil` (fichero local
+- El **perfil de GPU** es machine-specific y lo elige `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil` (fichero local
   fuera del repo), no un comentario a mano. Lo escribe el instalador (paso `gpu`, detección por
   clase PCI en `/sys`) y **nunca pisa uno que ya exista**. `integrada.lua` es el perfil vacío a
   propósito de una Intel/AMD sola: con el fichero ausente, `gpu.lua` avisa en pantalla en cada
@@ -76,8 +76,9 @@ Puntos que conviene recordar sin abrir el documento:
   `hypr/scripts/pedir-ags.sh`**: `ags request` solo falla con AGS caído, espera sin límite con AGS
   congelado, y `unknown request` o `error: …` salen con código 0, así que un `||` no los ve. Límite:
   al agotarse los 2 s, AGS aún puede atender el request cuando se descongele.
-- **Capturas y grabación.** `captura-pantalla.sh` coordina la ocultación de avisos y mueve el PNG
-  al destino cuando existe. `grabar-pantalla.sh` coordina el grabador y delega la selección de
+- **Capturas y grabación.** `captura-pantalla.sh` oculta los avisos durante la captura.
+  **`hyprshot` termina antes de que el PNG esté escrito** (captura en segundo plano): hay que esperar
+  a que se cierre su salida; borrar o comprobar el fichero al volver pierde la captura o el aviso. `grabar-pantalla.sh` coordina el grabador y delega la selección de
   fuentes y códecs en `scripts/lib/grabar-pantalla-*.sh`. El monitor de privacidad publica bajo
   `XDG_CONFIG_HOME` mediante las bibliotecas `scripts/lib/screencast-*.sh`.
 - **Un monitor que sondea no usa `sleep N`: usa `esperar_alineado N` de `scripts/lib/espera.sh`.**

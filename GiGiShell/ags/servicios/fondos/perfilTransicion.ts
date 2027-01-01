@@ -12,9 +12,10 @@ import { createState } from "ags"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import { RAIZ_REPO } from "../../utilidades/rutas"
-import { listWallpapers } from "../../modulos/orion/data/wallpaperConfig"
+import { listWallpapers } from "./carpetasFondos"
 import { seccionAjustes, settingsPanelVisible } from "../../estado/shell"
 import { formatearTexto } from "../../textos/formatear"
+import { prioridadNormal } from "../../utilidades/prioridadNormal"
 import textos from "../../textos/ajustes/wallpapers.json" with { type: "json" }
 
 const SCRIPT = `${RAIZ_REPO}/transicion-fondo/perfil.py`
@@ -56,7 +57,7 @@ export { estadoPerfil, trabajoPerfil, avisoPerfil, colaPerfil }
 function script(...args: string[]): Promise<string> {
   try {
     if (!GLib.find_program_in_path("python3")) return Promise.reject(new Error("falta python3"))
-    return execAsync(["python3", SCRIPT, ...args])
+    return execAsync(prioridadNormal(["python3", SCRIPT, ...args]))
   } catch (e) {
     return Promise.reject(e)
   }

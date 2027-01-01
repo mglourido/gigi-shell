@@ -10,9 +10,9 @@ import {
   orionRecordarUltimaSeccion,
 } from "../ajustes/preferences"
 import AstalHyprland from "gi://AstalHyprland"
-import { execAsync } from "ags/process"
 import { clienteJuegoEnFoco } from "../../servicios/juegos/registro"
-import { escritorioTieneJuego, esRofi } from "../../servicios/juegos/cierreRofi"
+import { escritorioTieneJuego } from "../../servicios/juegos/cierreRofi"
+import { cerrarLanzadorRofi, esCapaRofi, estaAbiertoElLanzadorRofi } from "../../servicios/sistema/rofi"
 import { alActualizarEjecutables } from "./data/ejecutables"
 import { separarConsulta } from "./data/ejecutables.modelo"
 import { alActualizarRutas } from "./data/rutas"
@@ -225,33 +225,14 @@ orionRecordarUltimaSeccion.subscribe(() => {
 // foco de juego es siempre `null` y esto no hace nada.
 let abiertoEnJuego = false
 
-// ── Convivencia con rofi (issue #342) ────────────────────────────────────────
-//
-// Son dos lanzadores y no conviven: abrir el LANZADOR DE APPS de rofi cierra
-// Orion, y abrir Orion cierra ese rofi. Rofi se abre encima (misma capa OVERLAY)
-// y dejaba a Orion vivo debajo, con el teclado disputado y reapareciendo al
-// cerrar rofi. El PORTAPAPELES (y los emojis) NO cierran Orion ni Orion a ellos:
-// sirven para pegar algo en él. Todos los rofi comparten namespace (`rofi`), así
-// que cuál es se mira en su línea de comando. Orion se cierra con `hidePanel()`,
-// no tocando el estado a mano, para no saltarse la animación ni la limpieza.
-//
-// ⚠️ Con un rofi abierto, Orion no recibe clics. Rofi pide el teclado en modo
-// EXCLUSIVO de layer-shell y rofi 2.0 no tiene opción para pedirlo «a demanda»;
-// su superficie mide solo lo que su ventana (medido: 1024x430 centrada), así que
-// no es que tape a Orion. La única salida sería `-normal-window`, que lo convierte
-// en una ventana normal (mosaico, animaciones de ventana…): se deja así.
-
-// Cómo se reconoce el lanzador de apps entre los rofi: su línea de comando empieza
-// por `rofi -show drun` (`hypr/scripts/rofi-launch.py`, que usa el mismo patrón).
-const PATRON_ROFI_APPS = "^rofi -show drun( |$)"
-// Si hay algún rofi abierto, para no lanzar un `pkill` en cada apertura de Orion.
-// Se sigue aunque Orion esté cerrado: hace falta al abrirlo.
+// Orion y el lanzador de apps se relevan. Portapapeles y emojis pueden
+// abrirse sobre Orion para insertar texto en el buscador.
 let rofiAbierto = false
 
 orionVisible.subscribe(() => {
   if (!orionVisible.get()) return
   abiertoEnJuego = clienteJuegoEnFoco.get() !== null
-  if (rofiAbierto) execAsync(["pkill", "-f", PATRON_ROFI_APPS]).catch(() => {})
+  if (rofiAbierto) cerrarLanzadorRofi()
 })
 
 clienteJuegoEnFoco.subscribe(() => {
@@ -259,22 +240,19 @@ clienteJuegoEnFoco.subscribe(() => {
   if (clienteJuegoEnFoco.get() !== null) hidePanel()
 })
 
-// Con una layer con el teclado encima, Hyprland no emite `activewindow` al cambiar
-// de escritorio (medido con rofi; ver `servicios/juegos/cierreRofi.ts`), así que el
-// foco de juego no se entera. Se mira además si el escritorio nuevo tiene un juego.
-// En el mismo escuchador, el cierre por rofi de arriba.
+// Con rofi encima, Hyprland no emite `activewindow` al cambiar de escritorio: se mira
+// también si el nuevo tiene un juego (ver `servicios/juegos/cierreRofi.ts`).
 AstalHyprland.get_default().connect("event", (_origen, nombre: string, datos: string) => {
-  if (nombre === "closelayer" && esRofi(datos)) {
+  if (nombre === "closelayer" && esCapaRofi(datos)) {
     rofiAbierto = false
     return
   }
-  if (nombre === "openlayer" && esRofi(datos)) {
+  if (nombre === "openlayer" && esCapaRofi(datos)) {
     rofiAbierto = true
     if (!orionVisible.get()) return
-    // `pgrep` sale con 1 si el rofi abierto no es el de apps: el rechazo no cierra.
-    execAsync(["pgrep", "-f", PATRON_ROFI_APPS])
-      .then(() => { if (orionVisible.get()) hidePanel() })
-      .catch(() => {})
+    void estaAbiertoElLanzadorRofi().then(abierto => {
+      if (abierto && rofiAbierto && orionVisible.get()) hidePanel()
+    })
     return
   }
   if (!orionVisible.get()) return

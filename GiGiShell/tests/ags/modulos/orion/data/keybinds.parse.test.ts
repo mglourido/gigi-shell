@@ -24,10 +24,10 @@ end
 bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen())
 bind(mod .. " + W", hl.dsp.window.fullscreen({ mode = "maximized" }))
 bind(mod .. " + Q", hl.dsp.exec_cmd("~/x/abrir-terminal.sh || " .. vars.terminal))
-bind(mod .. " + Z", hl.dsp.exec_cmd("~/x/captura-pantalla.sh region "
+bind(mod .. " + Z", hl.dsp.exec_cmd(util.script_hypr("captura-pantalla.sh") .. " region "
   .. vars.ruta))
 
-bind(mod .. " + SHIFT + P", hl.dsp.exec_cmd("~/x/grabar-pantalla.sh region"))
+bind(mod .. " + SHIFT + P", hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh") .. " region"))
 
 -- movimiento
 
@@ -91,7 +91,8 @@ local function comodin()
   return setmetatable({}, { __index = function() return comodin() end, __call = function() return comodin() end })
 end
 hl, GiGiShell = comodin(), {}
-package.preload["gigishell.util"] = function() return { HOGAR = "/falso", leer_json = function() end } end
+package.preload["gigishell.util"] = function() return { HOGAR = "/falso", CONFIG_USUARIO = "/falso/.config",
+  leer_json = function() end, script_hypr = function(n) return n end, en_xdg = function(r) return r end } end
 package.preload["gigishell.ventanas"] = function() return {} end
 package.preload["gigishell.variables"] = function() return dofile(raiz .. "/variables.lua") end
 for combo in pairs(dofile(raiz .. "/keybinds.lua").usados) do print(combo) end

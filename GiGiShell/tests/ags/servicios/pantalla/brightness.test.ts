@@ -21,7 +21,7 @@ simular({
     query_by_sysfs_path() { return dispositivo }
     connect(_s: string, fn: any) { udev = (a, d) => fn(this, a, d) }
   } } },
-  "../../modulos/ajustes/preferences": { brightnessOsdEnabled },
+  "../../estado/preferencias.ts": { brightnessOsdEnabled },
 })
 
 let instancia = 0
