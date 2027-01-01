@@ -76,6 +76,11 @@ Puntos que conviene recordar sin abrir el documento:
   `hypr/scripts/pedir-ags.sh`**: `ags request` solo falla con AGS caído, espera sin límite con AGS
   congelado, y `unknown request` o `error: …` salen con código 0, así que un `||` no los ve. Límite:
   al agotarse los 2 s, AGS aún puede atender el request cuando se descongele.
+- **Capturas y grabación.** `captura-pantalla.sh` oculta los avisos durante la captura.
+  **`hyprshot` termina antes de que el PNG esté escrito** (captura en segundo plano): hay que esperar
+  a que se cierre su salida; borrar o comprobar el fichero al volver pierde la captura o el aviso. `grabar-pantalla.sh` coordina el grabador y delega la selección de
+  fuentes y códecs en `scripts/lib/grabar-pantalla-*.sh`. El monitor de privacidad publica bajo
+  `XDG_CONFIG_HOME` mediante las bibliotecas `scripts/lib/screencast-*.sh`.
 - **Un monitor que sondea no usa `sleep N`: usa `esperar_alineado N` de `scripts/lib/espera.sh`.**
   Despierta en los múltiplos de N del reloj de pared (con microsegundos, vía `EPOCHREALTIME`), así
   que todos los periodos que dividen a 60 caen juntos en el segundo :00, a la vez que el tic

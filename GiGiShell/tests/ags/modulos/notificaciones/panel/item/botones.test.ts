@@ -16,7 +16,7 @@ if (!sinAgs) {
       appSettings: ajustesApp, markRead: espia("leida"), updateAppSettings: espia("app"),
       getAppIcon: () => "i", getRelativeTime: () => "ahora", timeTick: estado(0),
     },
-    "ags/modulos/notificaciones/panel/item/acciones": { invocarAccion: (n: any, id: string) => espia("accion")(n.id, id) },
+    "ags/modulos/notificaciones/acciones": { invocarAccion: (n: any, id: string) => espia("accion")(n.id, id) },
     "ags/modulos/notificaciones/popup/logica": { obtenerAccionesVisibles: (n: any) => n.actions },
     "ags/modulos/notificaciones/settings/edicionDirecta": { abrirEdicionNotificacion: (n: any) => espia("editar")(n.id) },
     "ags/modulos/notificaciones/panel/item/IconoAplicacion": { default: () => widget("icono") },

@@ -138,12 +138,8 @@ bind(mod .. " + SHIFT + Z", hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh
 -- Monitor activo con audio del sistema.
 bind(mod .. " + SHIFT + X", hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh")))
 
--- Grabación de una región arbitraria con slurp. Se queda donde estaba (no entra
--- en el esquema Z/X) porque no es un tercer alcance sino OTRA herramienta:
--- wf-recorder a pelo, sin el toggle ni el audio del sistema que sí trae
--- grabar-pantalla.sh — se detiene matando el proceso, no repitiendo el atajo.
-bind(mod .. " + SHIFT + P", hl.dsp.exec_cmd('wf-recorder -g "$(slurp)" -f '
-  .. vars.ruta_grabacion_pantalla .. "/$(date +%Y%m%d_%H%M%S).mp4"))
+-- Región arbitraria sin audio, con parada manual.
+bind(mod .. " + SHIFT + P", hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh") .. " region"))
 
 -- otros
 -- El terminal y el gestor de archivos siguen Ajustes > Apps predeterminadas y se

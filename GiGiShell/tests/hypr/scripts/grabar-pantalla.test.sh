@@ -4,7 +4,7 @@
 # El wf-recorder es un falso, pero un PROCESO de verdad: el script lo reconoce por /proc.
 # shellcheck source=_aislado.sh
 source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
-utilidades jq awk grep flock tail mkdir rm date sleep cat
+utilidades jq awk grep flock tail mkdir rm date sleep cat dirname
 PYTHON=$(command -v python3) || { echo "FALLO: hace falta python3"; exit 1; }
 anotar notify-send
 REC=$T/grabador GRAB=$T/videos ESTADO=$RUN/gigishell/grabacion-pantalla.estado
@@ -44,8 +44,12 @@ falso slurp "while read -r l; do echo \"\$l\" >> '$REC/slurp'; done; [[ -e '$T/e
 echo '[{"name":"DP-9","focused":false,"activeWorkspace":{"id":2}},{"name":"DP-1","focused":true,"activeWorkspace":{"id":1}}]' > "$T/monitors"
 printf '1\tsalida_falsa.monitor\tPipeWire\n' > "$T/fuentes"
 
-# shellcheck disable=SC2016
-copiar grabar-pantalla.sh 'SUMINISTROS=/sys/class/power_supply' "SUMINISTROS=$T/ps" '/sys/class/drm/renderD*' "$T/drm/renderD*"
+copiar grabar-pantalla.sh
+mkdir -p "$T/guion/lib"
+ln -s "$GUIONES/lib/avisos-pantalla.sh" "$GUIONES/lib/grabar-pantalla-fuentes.sh" "$T/guion/lib/"
+sed -e "s@SUMINISTROS=/sys/class/power_supply@SUMINISTROS=$T/ps@" \
+    -e "s@/sys/class/drm/renderD@$T/drm/renderD@" \
+    "$GUIONES/lib/grabar-pantalla-codecs.sh" > "$T/guion/lib/grabar-pantalla-codecs.sh"
 
 gpu() {   # nodo fabricante boot_vga
     mkdir -p "$T/drm/$1/device"; echo "$2" > "$T/drm/$1/device/vendor"; echo "$3" > "$T/drm/$1/device/boot_vga"
@@ -135,6 +139,15 @@ contiene "graba su geometría" '^-g 10,20 300x400 .*/grabacion_ventana_' "$(cat 
 pulsar ventana; wait "$PRIMERA"
 reiniciar; : > "$T/escape"; pulsar ventana; igual "Escape sale con 0" 0 "$?"
 igual "sin grabar ni avisar" "" "$(cat "$REC/llamadas")$(registro)"
+
+# Región: el mismo directorio, con parada manual y sin tomar el estado del toggle.
+reiniciar; empezar region
+contiene "región sin audio ni códec forzado" "^-g 10,20 300x400 -f $GRAB/[0-9_]+\\.mp4$" "$(cat "$REC/llamadas")"
+[[ ! -e "$ESTADO" ]] || fallo "la región usa el estado del toggle"
+kill -INT "$(cat "$REC/pids")"
+wait "$PRIMERA"
+reiniciar; : > "$T/escape"; pulsar region; igual "región cancelada" 0 "$?"
+igual "cancelar región no inicia el grabador" "" "$(cat "$REC/llamadas")"
 
 # Sin la fuente del audio interno no se graba a ciegas
 reiniciar; printf '1\totra_cosa\tPipeWire\n' > "$T/fuentes"

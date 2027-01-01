@@ -19,7 +19,7 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/notificaciones/popup/Elem
     "ags/modulos/notificaciones/store": {
       getAppIcon: () => "icono", openNotifPanel: () => { hecho.push("panel") }, resolveNotifColor: () => "#abcdef",
     },
-    "ags/modulos/notificaciones/panel/item/acciones": {
+    "ags/modulos/notificaciones/acciones": {
       invocarAccion: (n: any, id: string) => { hecho.push(`invocar ${n.id} ${id}`) },
     },
   },

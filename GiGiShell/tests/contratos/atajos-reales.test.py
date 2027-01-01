@@ -329,6 +329,9 @@ class Capturas(Caso):
         png = self.fichero_nuevo(carpeta, ".png", antes, "SUPER+Z")
         ancho = int.from_bytes(png.read_bytes()[16:20], "big")
         self.assertTrue(290 <= ancho <= 310, f"la zona marcada era de 300 px y salió de {ancho}")
+        # El script espera a que hyprshot cierre su salida; wl-copy sigue vivo y no debe retenerla.
+        self.hasta(lambda: subprocess.run(["pgrep", "-f", "captura-pantalla.sh"], capture_output=True).returncode,
+                   "SUPER+Z: el aviso se retrasa porque algo retiene la salida de hyprshot", 2)
 
     def grabar(self, atajo, empezar):
         carpeta = "Videos/Grabaciones_Pantalla"

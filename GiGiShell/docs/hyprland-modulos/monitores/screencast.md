@@ -1,9 +1,9 @@
 # Screencast monitor (`screencast-monitor.sh`)
 
-Detecta que **algo captura la pantalla** y lo publica en `~/.config/gigishell/screencast.json`
+Detecta que **algo captura la pantalla** y lo publica en `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/screencast.json`
 (`{active, checkedAt, sources:[{kind:"share"|"record", app}]}`), escrito atómicamente con `jq` + tmp/`mv` y
 **solo cuando cambia el conjunto de fuentes** (compartir dos horas no reescribe el fichero). Lo consume
-`ags/modulos/barra/indicadores/sistema/CapturaPantalla.tsx` con un `Gio.FileMonitor`; ausente = nada captura
+`ags/servicios/pantalla/captura.ts` mediante la fuente de archivos JSON de AGS; ausente = nada captura
 = icono oculto. Sin `jq` o `pw-dump` sale sin escribir.
 
 - **El memo de «ha cambiado» arranca con un centinela, no vacío**: si arrancara vacío, el primer sondeo sin
@@ -16,7 +16,10 @@ Detecta que **algo captura la pantalla** y lo publica en `~/.config/gigishell/sc
     entonces ejecuta un `pw-dump` (no uno por línea).
   - **Grabar en local** (`wf-recorder`, `gpu-screen-recorder`, `wl-screenrec`, `obs`) usa wlr-screencopy y
     **no toca PipeWire**: no hay señal, así que se sondea `pgrep` cada 3 s (un solo `pgrep` con alternancia;
-    `comm` se trunca a 15 caracteres), sin repetir `pw-dump`.
+    `comm` se trunca a 15 caracteres). Se confirma el primer argumento en `/proc/PID/cmdline`.
+- El coordinador usa `lib/screencast-pipewire.sh`, `lib/screencast-procesos.sh` y
+  `lib/screencast-estado.sh`. El estado publicado se recuerda tras mover el JSON al destino,
+  de modo que un fallo de escritura se reintenta.
 - **Filtro de PipeWire, medido** (no supuesto): el nodo del portal es `node.name ==
   "xdg-desktop-portal-hyprland"` (no `xdpw-stream-*`). La webcam también es `Video/Source`
   (`v4l2_input.*`), así que excluir `v4l2_*`/`libcamera*` es obligatorio. El nodo debe estar **`running` o

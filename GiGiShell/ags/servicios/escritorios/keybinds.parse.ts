@@ -91,7 +91,7 @@ const EXEC_PATTERNS: [RegExp, string][] = [
   [/rofi-launch|rofi.*drun|hyprlauncher|pkill.*rofi/, "Abrir lanzador de apps"],
   [/captura-pantalla\.sh\s+region|hyprshot.*region/, "Captura de región"],
   [/captura-pantalla\.sh|hyprshot.*output/, "Captura de pantalla"],
-  [/wf-recorder.*slurp/, "Grabar región de pantalla"],
+  [/grabar-pantalla\.sh\s+region|wf-recorder.*slurp/, "Grabar región de pantalla"],
   [/grabar-pantalla\.sh\s+ventana/, "Grabar ventana seleccionada (toggle)"],
   [/grabar-pantalla\.sh|record\.sh|wf-recorder/, "Grabar pantalla (toggle)"],
   [/qalculate/, "Abrir calculadora"],

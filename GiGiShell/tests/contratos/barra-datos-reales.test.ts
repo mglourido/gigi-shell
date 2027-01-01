@@ -67,13 +67,13 @@ test("lo que escribe updates-monitor.sh con este jq se lee entero", (t: TestCont
   assert.deepEqual([datos.system, datos.updateCmd, datos.systemSample], [2, "sudo pacman -Syu", [lista[0][0]]], aviso)
 })
 
-test("lo que escribe screencast-monitor.sh con este jq se lee entero", () => {
-  const ficheros = ["hypr/scripts/screencast-monitor.sh", "ags/servicios/pantalla/capturaDatos.ts"]
+test("lo que escribe lib/screencast-estado.sh con este jq se lee entero", () => {
+  const ficheros = ["hypr/scripts/lib/screencast-estado.sh", "ags/servicios/pantalla/capturaDatos.ts"]
   const aviso = rompe(...ficheros)
-  const programa = /jq -R -s --argjson t "\$\(date \+%s\)" '([\s\S]*?)' > "\$temporal"/.exec(leer(ficheros[0]))?.[1]
+  const programa = /jq -Rs --argjson t "\$\(date \+%s\)" '([\s\S]*?)' > "\$temporal"/.exec(leer(ficheros[0]))?.[1]
   assert.ok(programa, "el test ya no encuentra el programa jq: actualízalo")
   const app = readFileSync("/proc/self/comm", "utf8").trim()
-  const json = salida("jq", ["-R", "-s", "--argjson", "t", "1", programa], `share\t${app}\nrecord\t${app}\n`)
+  const json = salida("jq", ["-Rs", "--argjson", "t", "1", programa], `share\t${app}\nrecord\t${app}\n`)
   assert.ok(json !== null, `falta jq. ${aviso}`)
   const datos = interpretarCaptura(json)
   assert.deepEqual(datos, { active: true, sources: [{ kind: "share", app }, { kind: "record", app }] }, aviso)

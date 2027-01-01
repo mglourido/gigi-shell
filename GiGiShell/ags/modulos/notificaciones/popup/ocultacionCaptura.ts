@@ -1,18 +1,5 @@
-/**
- * Oculta la pila de popups mientras se hace una captura de pantalla completa.
- *
- * Lo pide `hypr/scripts/captura-pantalla.sh` (SUPER+X) con dos requests, uno antes y otro
- * después de `hyprshot`. La vía «limpia» —la regla de capa `no_screen_share` de Hyprland—
- * NO sirve: medido con grim, el compositor no omite la capa sino que pinta un rectángulo
- * NEGRO en su lugar.
- *
- * Solo se oculta la VENTANA, no se toca la pila: los avisos siguen contando su tiempo y lo
- * que llegue durante la captura (el propio «captura guardada» de hyprshot) aparece al volver.
- *
- * Si el script muere entre los dos requests, los popups se quedarían ocultos para siempre
- * sin nada que lo enseñe; de ahí el tope de seguridad, que los devuelve solo.
- */
-
+// Oculta la ventana durante una captura de monitor. La pila conserva sus avisos
+// y el plazo devuelve la ventana si el script termina antes de pedirlo.
 import { createState } from "ags"
 import GLib from "gi://GLib"
 

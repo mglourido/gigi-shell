@@ -1,14 +1,3 @@
-// Icono de la barra (inmediatamente a la izquierda del botón de notificaciones) que
-// avisa de que algo está capturando la pantalla: compartir por portal (Discord,
-// OBS, Zoom, navegador) o grabar en local (wf-recorder y cía.).
-//
-// No hay polling aquí: hypr/scripts/screencast-monitor.sh escribe
-// ~/.config/gigishell/screencast.json y esto lo observa con un Gio.FileMonitor,
-// igual que Actualizaciones. Sustituye al antiguo indicador, que hacía un
-// `pgrep -x wf-recorder` cada 2 s POR MONITOR y no veía los screencasts.
-//
-// Va dentro de la cápsula de la derecha de la barra (`.bar-status-pair`); no es un botón, así que
-// no se enciende con el cursor.
 import { Gtk } from "ags/gtk4"
 import { datosCapturaPantalla } from "../../../../servicios/pantalla/captura"
 import { tooltipCaptura } from "../../../../servicios/pantalla/capturaDatos"

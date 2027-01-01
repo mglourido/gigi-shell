@@ -12,7 +12,7 @@ import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import AccionesDbusItemNotificacion from "./AccionesDbus"
 import AccionesLateralesItemNotificacion from "./AccionesLaterales"
-import { invocarAccion } from "./acciones"
+import { invocarAccion } from "../../acciones"
 import ContenidoItemNotificacion from "./Contenido"
 import { usarExpansionItemNotificacion } from "./estado"
 import {
