@@ -1,12 +1,12 @@
-import GLib from "gi://GLib"
 import { ejecutar } from "../../utilidades/ejecutar"
 import { sfSustituirReal } from "./powerState"
 import { alternarSuspensionFalsa, entrarSuspensionFalsa } from "./suspensionFalsa"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
 export type IdAccionEnergia = "lock" | "logout" | "suspend" | "fake-suspend" | "shutdown" | "hibernate" | "reboot"
 
 function guion(nombre: string, ...argumentos: string[]) {
-  return ejecutar([`${GLib.get_home_dir()}/.config/hypr/scripts/${nombre}`, ...argumentos])
+  return ejecutar([rutaScriptHypr(nombre), ...argumentos])
 }
 
 /** Entrada común del menú y del IPC. Los llamadores externos conservan su propia reserva. */

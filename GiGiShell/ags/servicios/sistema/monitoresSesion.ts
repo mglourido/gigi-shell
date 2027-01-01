@@ -1,6 +1,7 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { ejecutar } from "../../utilidades/ejecutar"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
 type Monitor = "screencast" | "updates"
 const scriptDe = (monitor: Monitor) => `${GLib.get_user_config_dir()}/hypr/scripts/${monitor}-monitor.sh`
@@ -25,7 +26,7 @@ export function reiniciarMonitorActualizaciones() {
 }
 
 export function actualizarMonitorRam(sigueActivo: () => boolean) {
-  const script = `${GLib.get_home_dir()}/.config/hypr/scripts/ram-monitor.sh`
+  const script = rutaScriptHypr("ram-monitor.sh")
   // El patrón no casa con su propio comando. Se relanza separado de los pipes de AGS.
   void ejecutar(["pkill", "-f", "hypr/scripts/ram-monitor[.]sh"]).catch(() => {}).then(() => {
     if (!sigueActivo()) return

@@ -21,9 +21,10 @@ import { createState } from "ags"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import { gestos } from "./estado.ts"
+import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
 
 const RUTA = `${GLib.get_user_config_dir()}/gigishell/gestos.json`
-const GUION = `${GLib.get_home_dir()}/.config/hypr/scripts/gestos.sh`
+const GUION = rutaScriptHypr("gestos.sh")
 const VENV = `${GLib.get_user_data_dir()}/gigishell/gestos/venv/bin/python`
 const MODELO = `${GLib.get_user_data_dir()}/gigishell/gestos/hand_landmarker.task`
 
