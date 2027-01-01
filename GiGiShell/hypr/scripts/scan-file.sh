@@ -16,7 +16,7 @@ set -u
 APP="Análisis ClamAV"
 NOTIF_APP="Antivirus"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {
@@ -32,9 +32,9 @@ fi
 # una decisión del usuario, y aquí basta con un clic derecho sobre el popup. `firmas_aviso_con_boton`
 # bloquea hasta el clic o su techo de espera, pero este script ya ha terminado su trabajo, así que
 # se deja en primer plano (a diferencia de gigishell-eventd, donde detendría el barrido).
-UPDATE_SIGS="$HOME/.config/hypr/scripts/actualizar-firmas.sh"
+UPDATE_SIGS="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/actualizar-firmas.sh"
 # shellcheck source=lib/firmas.sh
-if ! source "$HOME/.config/hypr/scripts/lib/firmas.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/firmas.sh" 2>/dev/null; then
     firmas_aviso_con_boton() { notificar "$1" -u "$2" "$3" "$4" -t 0; }
 fi
 notify_sin_firmas() {   # $1 = título, $2 = cuerpo
@@ -63,7 +63,7 @@ fi
 # Opciones de clamscan y lectura de su salida. Sin la librería no se analiza: un veredicto a
 # medias podría decir «limpio» de algo que ClamAV se saltó.
 # shellcheck source=lib/clamav.sh
-if ! source "$HOME/.config/hypr/scripts/lib/clamav.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/clamav.sh" 2>/dev/null; then
     notificar analisis.sin-analizar -u critical "$APP" "Falta lib/clamav.sh: no se ha analizado $name." -t 0
     exit 3
 fi

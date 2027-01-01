@@ -82,7 +82,7 @@ local dwindle = {
 -- que lista también la pila del ratón. Fichero ausente o corrupto → `false`, o
 -- sea la opacidad de siempre; nunca una sesión con las ventanas opacas sin
 -- haberlo pedido.
-local RUTA_OPACIDAD = util.HOGAR .. "/.config/gigishell/opacidad-ventanas.json"
+local RUTA_OPACIDAD = util.CONFIG_USUARIO .. "/gigishell/opacidad-ventanas.json"
 
 local function ahorro_pide_opaco()
   local j = util.leer_json(RUTA_OPACIDAD)

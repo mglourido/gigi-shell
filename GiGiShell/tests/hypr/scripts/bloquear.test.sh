@@ -14,7 +14,17 @@ igual "bloquea tras sortear el fondo" $'fondo-bloqueo.py iniciar\ntiempo-bloqueo
 contiene "pasa los argumentos a hyprlock" '^hyprlock --grace 0$' "$(correr --grace 0)"
 
 ayudante tiempo-bloqueo.py 0
+: > "$CASA/.config/hypr/hyprlock-tiempo.conf"
 contiene "con ubicación, la config con el tiempo" '^hyprlock --config .*/hypr/hyprlock-tiempo\.conf$' "$(correr)"
+
+mkdir -p "$T/config de Hyprland"
+: > "$T/config de Hyprland/hyprlock-tiempo.conf"
+limpiar_registro
+aislado GIGISHELL_HYPR_DIR="$T/config de Hyprland" "$COPIA"
+igual "con ubicación, usa la variante del directorio activo" \
+    "hyprlock --config $T/config de Hyprland/hyprlock-tiempo.conf" "$(registro | tail -n1)"
+igual "con -c explícito conserva sus argumentos" "hyprlock -c $T/una ruta.conf" \
+    "$(correr -c "$T/una ruta.conf" | tail -n1)"
 
 ayudante fondo-bloqueo.py 1; rm -f "${T:?}/guion/tiempo-bloqueo.py"
 contiene "selector roto y sin ayudante del tiempo: bloquea igual" '^hyprlock ' "$(correr)"

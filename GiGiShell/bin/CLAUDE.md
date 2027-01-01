@@ -31,7 +31,7 @@ directorio real: avisa, y `--force` lo respalda en `~/.gigishell-backup-<fecha>`
   fueran symlinks, las apps que guardan ajustes escribirían dentro del repo). `link.sh` avisa si no
   están o difieren (`cmp`), y solo retira los symlinks viejos de `~/.config` cuando la base ya
   existe; antes dejaría las apps KDE en tema claro. Editarlas en el repo no surte efecto hasta
-  reinstalar: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>`.
+  reinstalar: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>` (o volver a pasar `install.sh`).
 - **Ficheros de las shells:** los crea `shell-local.sh` (lo invoca `link.sh` con el mismo modo). La
   config de bash, zsh y fish va partida en un compartido versionado y un local sin versionar, que es
   el que lee la shell y el que tocan los instaladores; el porqué y qué va en cada uno, en la cabecera
@@ -67,7 +67,8 @@ pasos que la instalación, no es un script aparte:
 - `compilacion-rust.conf` cuenta como fuente, así que solo se reescribe si cambia.
 - Ejecutado desde el disco, el script es el de la versión vieja: descarga y se relanza con el de origin,
   salvo que la copia local tenga cambios sin subir (`relanzar_instalador_nuevo`).
-- El `-Syu` y la copia a `/etc` se hacen siempre.
+- El `-Syu` y la copia a `/etc` se hacen siempre, salvo las bases de `/etc/xdg`: solo se actualizan si
+  coinciden con alguna versión del historial del repo (`base_xdg_es_nuestra`). Una ajena o editada se conserva.
 
 ## `dolphinrc`: `skip-worktree`
 

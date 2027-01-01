@@ -14,6 +14,7 @@ const seleccionadas: unknown[] = []
 const apunta = (nombre: string) => (...a: unknown[]) => { hecho.push([nombre, ...a]) }
 let resultado = "ok"
 GLib.file_test = (r: string) => ficheros.has(r)
+const rutaConfigApp = "/falso/config compartida/editor.conf"
 
 let panel: any
 let modulo: any
@@ -30,7 +31,9 @@ if (!sinAgs) {
         addFavorite: (f: any) => ponerFavoritos([...favorites(), f]),
         removeFavorite: (id: string) => ponerFavoritos(favorites().filter((f: any) => f.id !== id)),
       },
-      "ags/modulos/orion/data/appResolver": { rutasDeConfig: () => ["/falso/no-esta", "/falso/casa/.config/editor"] },
+      "ags/modulos/orion/data/configuracionApps": {
+        localizarConfiguracionApp: () => ficheros.has(rutaConfigApp) ? rutaConfigApp : null,
+      },
       "ags/modulos/orion/data/historial": { olvidarApp: apunta("olvidar") },
       "ags/servicios/aplicaciones/invalidacionCatalogo": { invalidarCatalogoApps: apunta("invalidar") },
       "ags/modulos/orion/data/uninstall": { desinstalarApp: async () => resultado },
@@ -67,12 +70,12 @@ test("abrir, abrir como root y mostrar ubicación actúan sobre esa app y aparta
   assert.deepEqual(hecho, [["ubicacion", "/usr/bin/editor"], ["cerrarOrion"]])
 })
 
-test("editar config abre la primera que exista; sin ninguna, lo dice en una terminal", { skip: sinAgs }, () => {
+test("editar config abre la ruta localizada; sin ninguna, lo dice en una terminal", { skip: sinAgs }, () => {
   pulsarAccion("Editar config")
   assert.equal(ejecutados[0][0], "kitty")
-  ficheros.set("/falso/casa/.config/editor", "")
+  ficheros.set(rutaConfigApp, "")
   pulsarAccion("Editar config")
-  assert.deepEqual(ejecutados, [["xdg-open", "/falso/casa/.config/editor"]])
+  assert.deepEqual(ejecutados, [["xdg-open", rutaConfigApp]])
 })
 
 test("fijar y desfijar cambian el favorito y el texto del botón", { skip: sinAgs }, () => {

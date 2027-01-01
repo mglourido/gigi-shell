@@ -20,10 +20,15 @@ fn casa(nombre: &str, seguridad: Option<&str>) -> PathBuf {
 }
 
 fn correr(casa: &PathBuf, args: &[&str], entrada: &str) -> Output {
+    correr_con_config(casa, args, entrada, None)
+}
+
+fn correr_con_config(casa: &PathBuf, args: &[&str], entrada: &str, config: Option<&PathBuf>) -> Output {
     let mut hijo = Command::new(env!("CARGO_BIN_EXE_gigishell-eventd"))
         .args(args)
         .env_clear()
         .env("HOME", casa)
+        .envs(config.map(|ruta| ("XDG_CONFIG_HOME", ruta)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -61,6 +66,20 @@ fn lo_apagado_en_ajustes_calla_y_un_fichero_roto_no_apaga_nada() {
         let texto = avisos(nombre, Some(json), &[OOM]);
         assert!(texto.contains("[kernel.oom]"), "{json}: {texto}");
     }
+}
+
+#[test]
+fn los_ajustes_xdg_tienen_precedencia_sobre_el_home() {
+    let casa = casa("xdg", Some("{}"));
+    let config = casa.join("config-personalizada");
+    std::fs::create_dir_all(config.join("gigishell")).unwrap();
+    std::fs::write(config.join("gigishell/security.json"), r#"{"oomKiller":false}"#).unwrap();
+
+    let salida = correr_con_config(&casa, &["--stdin"], &format!("{SUDO}\n{OOM}\n"), Some(&config));
+    let _ = std::fs::remove_dir_all(&casa);
+    assert!(salida.status.success(), "{salida:?}");
+    let texto = String::from_utf8(salida.stdout).unwrap();
+    assert!(texto.contains("[sudo.") && !texto.contains("[kernel.oom]"), "{texto}");
 }
 
 #[test]

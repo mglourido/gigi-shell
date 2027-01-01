@@ -27,7 +27,7 @@ funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_
     instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
     configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve generar_locale \
-    elegir_ananicy_ags instalar_regla_ananicy_ags
+    elegir_ananicy_ags instalar_regla_ananicy_ags base_xdg_es_nuestra
 sed -i -e "s|/sys/class/power_supply|$T/energia|g" -e "s|/sys/bus/pci/devices|$T/pci|g" \
     -e "s|/var/lib/pacman/db.lck|$T/db.lck|g" -e "s|/proc/\[0-9\]\*/comm|$T/proc/[0-9]*/comm|" \
     -e "s|/proc/}|$T/proc/}|" -e "s|/etc/shells|$T/shells|g" -e "s|/etc/locale.gen|$T/locale.gen|g" \
@@ -66,16 +66,50 @@ guion 'declare -A CACHES_PREVIAS=(); CACHES_ANOTADAS=0 RUST_FALLO=0; limpiar_tem
 
 # ── sudoers: nunca se instala sin validar ──
 printf '__GIGISHELL_USER__ ALL=(root) NOPASSWD: X\n' > "$T/plantilla"
+utilidades bash cp mv flock
+DESTINO_SUDOERS=$T/gigishell-prueba
 falso sudo '"$@"'
-falso install "echo \"install \$*\" >> '$REG'; cat \"\${@: -2:1}\" >> '$REG'"
+falso install "echo \"install \$*\" >> '$REG'; cp \"\${@: -2:1}\" \"\${@: -1}\""
 falso visudo 'exit 1'
-guion "instalar_sudoers '$T/plantilla' /destino aviso || echo rechazada"
+guion "GIGISHELL='$RAIZ'; instalar_sudoers '$T/plantilla' '$DESTINO_SUDOERS' aviso || echo rechazada"
 contiene "no valida: avisa" 'rechazada' "$SALIDA"
 no_contiene "y no la instala" '^install' "$(registro)"
+falso visudo "if [[ \$1 == -c ]]; then printf '%s: parsed OK\n' '$DESTINO_SUDOERS'; fi"
+guion "GIGISHELL='$RAIZ'; instalar_sudoers '$T/plantilla' '$DESTINO_SUDOERS' aviso"
+contiene "válida: con modo 440" '^install -o root -g root -m440 ' "$(registro)"
+contiene "con el usuario real" "^$(id -un) ALL" "$(cat "$DESTINO_SUDOERS")"
+echo anterior > "$DESTINO_SUDOERS"
+falso visudo '[[ $1 == -cf ]]'
+guion "GIGISHELL='$RAIZ'; instalar_sudoers '$T/plantilla' '$DESTINO_SUDOERS' aviso || echo rechazada"
+igual "si el conjunto deja de validar, restaura la regla anterior" anterior "$(cat "$DESTINO_SUDOERS")"
+rm -- "$DESTINO_SUDOERS"
 falso visudo 'exit 0'
-guion "instalar_sudoers '$T/plantilla' /destino aviso"
-contiene "válida: con modo 440" '^install -Dm440 .* /destino$' "$(registro)"
-contiene "con el usuario real" "^$(id -un) ALL" "$(registro)"
+guion "GIGISHELL='$RAIZ'; instalar_sudoers '$T/plantilla' '$DESTINO_SUDOERS' aviso || echo rechazada"
+[[ ! -e "$DESTINO_SUDOERS" ]] || fallo "si sudo no lee la regla nueva, no se deja instalada"
+falso visudo "[[ \$1 == -cf ]] && exit 0; printf '%s: parsed OK\n' '$DESTINO_SUDOERS'; exit 1"
+guion "GIGISHELL='$RAIZ'; instalar_sudoers '$T/plantilla' '$DESTINO_SUDOERS' aviso"
+[[ -f "$DESTINO_SUDOERS" ]] || fallo "un fichero ajeno con malos permisos no impide instalar la regla"
+
+# ── Bases de /etc/xdg: se actualizan las nuestras y se respetan las demás ──
+utilidades git cmp realpath stat
+BX=$T/bases; mkdir -p "$BX/casa/GiGiShell" "$BX/xdg"
+gitbx() { git --git-dir="$BX/repo" --work-tree="$BX/casa" -c user.name=x -c user.email=x@x -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+git init -q --bare "$BX/repo"
+for v in vieja nueva; do
+    echo "$v" > "$BX/casa/GiGiShell/kdeglobals"; echo "$v" > "$BX/casa/GiGiShell/mimeapps.list"
+    (cd "$BX/casa" && gitbx add GiGiShell && gitbx commit -qm "$v")
+done
+sed -n '/^    bases_xdg_ok=1$/,/^    done$/p' "$RAIZ/install.sh" > "$T/bases.sh"
+grep -q base_xdg_es_nuestra "$T/bases.sh" || fallo "el paso de las bases ya no se puede extraer"
+echo vieja > "$BX/xdg/kdeglobals"; echo editada > "$BX/xdg/mimeapps.list"
+falso install 'cp "${@: -2:1}" "${@: -1}"'
+guion "GIGISHELL='$BX/casa/GiGiShell' XDG_CONFIG_DIRS='$BX/xdg'; declare -A RUTAS_PEDIDAS=()
+gigishell() { git --git-dir='$BX/repo' --work-tree='$BX/casa' \"\$@\"; }
+source '$RAIZ/bin/config-xdg.sh'; source '$RAIZ/bin/rutas-servicios.sh'; directorio_administrado() { :; }
+cd '$BX/casa'; source '$T/bases.sh'"
+igual "una base nuestra de una versión anterior se actualiza" nueva "$(cat "$BX/xdg/kdeglobals")"
+igual "una base editada se conserva" editada "$(cat "$BX/xdg/mimeapps.list")"
+contiene "y se dice cómo reemplazarla" 'sudo install -Dm644 .*/mimeapps.list' "$SALIDA"
 
 # ── Idioma de las fechas (el LC_TIME de env.lua) ──
 utilidades tee grep sed
@@ -92,6 +126,12 @@ idioma '# otra cosa'
 igual "sin línea, la añade" "1" "$(activas)"
 idioma 'es_ES.UTF-8 UTF-8  '
 igual "activa pero sin generar: la genera sin repetirla" "1 locale-gen" "$(activas) $(registro)"
+mv "$T/locale.gen" "$T/locale alternativo"
+ln -s "$T/locale alternativo" "$T/locale.gen"
+idioma '#es_ES.UTF-8 UTF-8 '
+[[ -L "$T/locale.gen" ]] || fallo "conserva el enlace a locale.gen"
+igual "descomenta en la configuración que lee locale-gen" 'es_ES.UTF-8 UTF-8' "$(< "$T/locale alternativo")"
+rm -- "$T/locale.gen"
 falso locale 'printf "C\nes_ES.utf8\n"'
 idioma '#es_ES.UTF-8 UTF-8  '
 igual "ya generado: no toca nada ni pide permisos" "0 " "$(activas) $(registro)"
@@ -385,6 +425,8 @@ montar_sddm() {   # [sin_sesion]
 }
 paso_sddm() {   # [asignaciones]
     guion "sudo_prime() { :; }
+servicio_ve_archivo() { [[ \$1 == sddm && \$2 -ef '$DROPIN' ]]; }
+SDDM_DESTINO='$DROPIN'
 GIGISHELL='$RAIZ'; SDDM_AUTOLOGIN=1 SDDM_AUTOLOGIN_EXPLICITO=0; ${1:-:}
 source '$SDDM'"
     igual "el paso termina bien" 0 "$rc"

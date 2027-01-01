@@ -67,7 +67,7 @@ GLib.unsetenv("MALLOC_ARENA_MAX")
 // apply_css de Astal la carga con load_from_path si el fichero existe.
 const CSS = `${GLib.get_user_cache_dir()}/gigishell/out.css`
 if (!GLib.file_test(CSS, GLib.FileTest.EXISTS))
-  console.error(`Falta ${CSS}: ejecuta ~/.config/ags/scripts/compilar-css.sh`)
+  console.error(`Falta ${CSS}: ejecuta "${GLib.get_user_config_dir()}/ags/scripts/compilar-css.sh"`)
 
 app.start({
   css: CSS,

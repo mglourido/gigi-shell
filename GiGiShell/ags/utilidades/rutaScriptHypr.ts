@@ -1,4 +1,9 @@
 import GLib from "gi://GLib"
 
-/** Script de `hypr/scripts/` a través del enlace de la config del usuario (`bin/link.sh` lo crea en `~/.config`). */
-export const rutaScriptHypr = (nombre: string) => `${GLib.get_user_config_dir()}/hypr/scripts/${nombre}`
+/** Hyprland publica el directorio de la configuración activa a sus procesos hijos. */
+export function directorioHypr(): string {
+  const activo = GLib.getenv("GIGISHELL_HYPR_DIR")
+  return activo?.startsWith("/") ? activo.replace(/\/+$/, "") || "/" : `${GLib.get_user_config_dir()}/hypr`
+}
+
+export const rutaScriptHypr = (nombre: string) => `${directorioHypr().replace(/\/$/, "")}/scripts/${nombre}`

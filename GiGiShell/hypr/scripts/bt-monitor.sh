@@ -17,7 +17,7 @@
 
 NOTIF_APP="Bluetooth"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {
@@ -45,7 +45,7 @@ COALESCE=2                   # ver "Agrupación" abajo
 #   · CONECTADO → era inmediato; se retiene COALESCE segundos, lo justo para que la
 #                 cascada de reconexiones quepa en un solo aviso. Son 2 s en un popup
 #                 informativo que dura 6.
-if ! source "$HOME/.config/hypr/scripts/lib/notif-agrupar.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif-agrupar.sh" 2>/dev/null; then
     declare -A _NGF_EV=() _NGF_URG=() _NGF_TMO=() _NGF_TIT=() _NGF_PRE=()
     notif_grupo()   { _NGF_EV[$1]=$2 _NGF_URG[$1]=$3 _NGF_TMO[$1]=$4 _NGF_TIT[$1]=$5 _NGF_PRE[$1]=${7-}; }
     notif_encolar() { notificar "${_NGF_EV[$1]}" -u "${_NGF_URG[$1]}" "${_NGF_TIT[$1]}" "${_NGF_PRE[$1]}$2" -t "${_NGF_TMO[$1]}"; }

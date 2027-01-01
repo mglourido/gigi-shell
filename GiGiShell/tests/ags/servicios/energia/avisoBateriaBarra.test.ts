@@ -12,7 +12,7 @@ const [bateriaNivel, nivel] = createState(10)
 simular({
   ags: { createComputed },
   "./powerState": { bateriaCargando, bateriaNivel, bateriaPresente, powerSaveThreshold },
-  "../../modulos/ajustes/preferences": {
+  "../../estado/preferencias.ts": {
     barraAvisoBateria, barraAvisoBateriaPct, barraAvisoBateriaUsaUmbralAhorro,
   },
 })

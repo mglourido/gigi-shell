@@ -47,7 +47,7 @@ arranque de Hyprland.
   (`firmas_aviso_con_boton`); a mitad de sesión actualizar es un clic del usuario.
 - **En el arranque no se notifica NADA** (ni al empezar, ni al acabar, ni al fallar). **Tres guardas antes de
   descargar, sin red ni sudo**: (1) el booleano; (2) **antirrebote de 1 h** desde el último intento (marca
-  `~/.cache/gigishell/firmas-auto`, `<epoch> <rc>`: impide que `hyprctl reload full-reset`, que vuelve a ejecutar
+  `${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/firmas-auto`, `<epoch> <rc>`: impide que `hyprctl reload full-reset`, que vuelve a ejecutar
   el autostart, reintente en cada recarga si el arranque anterior falló); (3) la **edad de la base**:
   `daily.{cld,cvd}` con menos de 24 h no se toca. Cuando no toca, sale en ~4 ms (un `jq` y un `stat`).
 

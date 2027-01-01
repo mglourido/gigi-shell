@@ -22,7 +22,7 @@ import {
 
 export type { EntradaHistorial, EntradaApp, EntradaAtajo } from "./historial.modelo"
 
-const RUTA = `${GLib.get_home_dir()}/.local/share/orion/historial.json`
+const RUTA = `${GLib.get_user_data_dir()}/orion/historial.json`
 
 const [historial, _setHistorial] = createState<EntradaHistorial[]>(
   normalizarHistorial(cargarJsonCrudo(RUTA, "orion-historial")),

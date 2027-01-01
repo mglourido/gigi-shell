@@ -3,8 +3,7 @@
 #
 # Es la ÚNICA forma de lanzar hypridle en esta sesión: lo llaman gigishell/autostart.lua al
 # iniciar y AGS (servicios/pantalla/reinicioHypridle.ts) cada vez que cambian los tiempos o hay
-# que rearmar los listeners. Un `hypridle` a pelo arranca con los valores POR DEFECTO de
-# hypridle.conf, no con los del usuario.
+# que rearmar los listeners. El script regenera los tiempos de Ajustes en cada arranque.
 #
 # ── Por qué existe ───────────────────────────────────────────────────────────
 # Antes AGS reescribía los `timeout =` de hypr/hypridle.conf, que está versionado: cada cambio
@@ -14,9 +13,9 @@
 #
 #   ~/.config/gigishell/inactividad.json  ← LA AUTORIDAD. Lo escribe AGS
 #                                           (servicios/pantalla/inactividadAhorro.ts).
-#   ~/.cache/gigishell/hypridle.conf      ← DERIVADO: solo variables `$IDLE_*`, lo genera este
-#                                           script en cada arranque. Borrarlo no pierde nada.
-#   ~/.config/hypr/hypridle.conf          ← ESTÁTICO y versionado: hace `source =` del derivado
+#   ${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/hypridle.conf
+#                                        ← DERIVADO: variables `$IDLE_*` para hypridle.conf.
+#   $HYPR_DIR/hypridle.conf              ← ESTÁTICO y versionado: hace `source =` del derivado
 #                                           y usa las variables. Nadie lo edita en ejecución.
 #
 # Formato del JSON (todas las claves opcionales; lo que falte o no sea válido se queda con el
@@ -33,10 +32,8 @@
 # comentada con GIGISHELL-OFF. Medido, no supuesto.
 set -uo pipefail
 
-JSON="$HOME/.config/gigishell/inactividad.json"
-# Ruta FIJA, sin XDG_CACHE_HOME: hypridle.conf la escribe literal en su `source =` (hyprlang
-# expande `~`, no variables de entorno), así que las dos tienen que coincidir siempre.
-DERIVADO="$HOME/.cache/gigishell/hypridle.conf"
+JSON="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/inactividad.json"
+DERIVADO="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/hypridle.conf"
 
 mkdir -p "${DERIVADO%/*}"
 tmp="$(mktemp "${DERIVADO}.XXXXXX")" || exit 1
@@ -74,4 +71,12 @@ if pkill -x hypridle; then
   done
 fi
 
+# El directorio activo lo exporta el compositor. Fuera de la sesión se usa XDG.
+HYPR_DIR="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}"
+for arg in "$@"; do
+  case "$arg" in -c|--config) exec hypridle "$@" ;; esac
+done
+if [[ -r "$HYPR_DIR/hypridle.conf" ]]; then
+  exec hypridle --config "$HYPR_DIR/hypridle.conf" "$@"
+fi
 exec hypridle "$@"

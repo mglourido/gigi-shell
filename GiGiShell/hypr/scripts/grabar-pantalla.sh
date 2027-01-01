@@ -15,7 +15,7 @@ archivo_log="$directorio_estado/grabacion-pantalla.log"
 
 NOTIF_APP="Escritorio"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {
@@ -180,7 +180,7 @@ ruta_grabacion="$directorio_grabaciones/${prefijo_archivo}_$(date +%Y%m%d_%H%M%S
 # energía: un sobremesa (sin batería) cuenta como enchufado.
 SUMINISTROS=/sys/class/power_supply
 # shellcheck source=lib/bateria.sh
-source "$HOME/.config/hypr/scripts/lib/bateria.sh" 2>/dev/null
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/bateria.sh" 2>/dev/null
 en_bateria() {
     local fuente tipo conectada
     buscar_baterias || return 1

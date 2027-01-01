@@ -2,6 +2,9 @@
 
 Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md)). Aquí: planificador de franjas horarias y acento adaptativo.
 
+- `wallpaperConfig.ts` gestiona la configuración, el fondo activo y la cola de aplicación que
+  usan Orion y el planificador. `archivosFondos.ts` comparte un monitor por JSON entre ambos.
+  El reloj que refresca la vista de franjas vive en `modulos/orion/data/relojFranjas.ts`.
 - `servicios/fondos/planificador.ts` — **el reloj que hace que las franjas horarias de fondos sirvan
   de algo**: duerme hasta el próximo límite y entonces pide `wallpaper.sh --auto`. No decide nada (ni
   qué fondo toca ni cuándo es el próximo límite: las dos cosas se las pregunta a

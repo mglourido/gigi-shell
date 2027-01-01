@@ -34,7 +34,10 @@ function llamadas(dir: string): string[] {
     if (e.isDirectory()) return e.name === "node_modules" || e.name.startsWith("@") ? [] : llamadas(ruta)
     if (!/\.(lua|sh|ts)$/.test(e.name)) return []
     const codigo = readFileSync(`${RAIZ}${ruta}`, "utf8").replace(/^\s*(#|--|\/\/|\*|\/\*).*$/gm, "")
-    const directas = codigo.matchAll(/(?:ags request|pedir-ags\.sh"?|"\$PEDIR_AGS"|"\$pedir"|PEDIR_AGS \.\. ") +([a-z][a-z-]*[a-z])(?![-\w])/g)
+    const ordenes = codigo
+      .replace(/util\.script_hypr\("pedir-ags\.sh"\)\s*\.\.\s*"/g, "pedir-ags.sh ")
+      .replace(/\[\[%s (cuenta-atras) /g, "[[pedir-ags.sh $1 ")
+    const directas = ordenes.matchAll(/(?:ags request|pedir-ags\.sh"?|"\$PEDIR_AGS"|"\$pedir"|PEDIR_AGS \.\. ") +([a-z][a-z-]*[a-z])(?![-\w])/g)
     const vista = e.name === "vista-escritorios.lua" ? codigo.matchAll(/avisar\("([a-z-]+)"\)/g) : []
     return [...directas].map((m) => m[1]).concat([...vista].map((m) => `vista-escritorios-${m[1]}`))
   })

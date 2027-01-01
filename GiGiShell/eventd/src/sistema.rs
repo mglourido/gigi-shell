@@ -89,11 +89,28 @@ fn leer_json(ruta: &Path) -> Option<serde_json::Value> {
     serde_json::from_str(&fs::read_to_string(ruta).ok()?).ok()
 }
 
-fn directorio_configuracion() -> PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME")
+fn directorio_usuario(variable: &str, defecto: &str) -> PathBuf {
+    std::env::var_os(variable)
         .filter(|ruta| !ruta.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| home().join(".config"))
+        .unwrap_or_else(|| home().join(defecto))
+}
+
+pub fn directorio_configuracion() -> PathBuf {
+    directorio_usuario("XDG_CONFIG_HOME", ".config")
+}
+
+pub fn script_hypr(nombre: &str) -> PathBuf {
+    std::env::var_os("GIGISHELL_HYPR_DIR")
+        .map(PathBuf::from)
+        .filter(|ruta| ruta.is_absolute())
+        .unwrap_or_else(|| directorio_configuracion().join("hypr"))
+        .join("scripts")
+        .join(nombre)
+}
+
+pub fn cache_gigishell() -> PathBuf {
+    directorio_usuario("XDG_CACHE_HOME", ".cache").join("gigishell")
 }
 
 fn leer_estado_sesion() -> Option<serde_json::Value> {

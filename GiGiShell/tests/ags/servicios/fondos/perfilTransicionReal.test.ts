@@ -29,7 +29,7 @@ simular({
   },
   "gi://GLib": { default: { find_program_in_path: (p: string) => p } },
   "../../utilidades/rutas": { RAIZ_REPO: RAIZ },
-  "../../modulos/orion/data/wallpaperConfig": { listWallpapers: () => fondos },
+  "./carpetasFondos": { listWallpapers: () => fondos },
   "../../estado/shell": { seccionAjustes: seccion, settingsPanelVisible: viendo },
 })
 const p = await import("../../../../ags/servicios/fondos/perfilTransicion.ts")

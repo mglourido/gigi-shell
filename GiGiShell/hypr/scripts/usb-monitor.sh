@@ -46,20 +46,20 @@
 # camino común: un pendrive normal se calla YA, sin pagar la espera ni tocar
 # disco.
 
-EJECT="$HOME/.config/hypr/scripts/usb-eject.sh"
-OPEN="$HOME/.config/hypr/scripts/usb-open.sh"
-REPAIR="$HOME/.config/hypr/scripts/usb-repair.sh"
+EJECT="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/usb-eject.sh"
+OPEN="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/usb-open.sh"
+REPAIR="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/usb-repair.sh"
 
 # Marca de «sucio» para el menú USB de AGS (ver lib/usb-sucios.sh). Sin la librería no hay
 # marca y el menú no ofrece Reparar; el resto sigue igual.
 # shellcheck source=lib/usb-sucios.sh
-source "$HOME/.config/hypr/scripts/lib/usb-sucios.sh" 2>/dev/null || {
+source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/usb-sucios.sh" 2>/dev/null || {
     usb_marcar_sucio() { :; }; usb_desmarcar_sucio() { :; }
 }
 
 NOTIF_APP="USB"
 # shellcheck source=lib/notif.sh
-if ! source "$HOME/.config/hypr/scripts/lib/notif.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
     # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
     # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
     notificar() {
@@ -78,7 +78,7 @@ fi
 # "3 dispositivos USB conectados" con los tres nombres en el cuerpo. Ver
 # lib/notif-agrupar.sh; aquí NO se usa su ventana de calma (la espera ya la marca
 # DEFER_SECS), solo el formateo del grupo.
-if ! source "$HOME/.config/hypr/scripts/lib/notif-agrupar.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif-agrupar.sh" 2>/dev/null; then
     declare -A _NGF_EV=() _NGF_URG=() _NGF_TMO=() _NGF_TIT=()
     notif_grupo()   { _NGF_EV[$1]=$2 _NGF_URG[$1]=$3 _NGF_TMO[$1]=$4 _NGF_TIT[$1]=$5; }
     notif_encolar() { notificar "${_NGF_EV[$1]}" -u "${_NGF_URG[$1]}" "${_NGF_TIT[$1]}" "$2" -t "${_NGF_TMO[$1]}"; }

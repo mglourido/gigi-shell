@@ -28,7 +28,8 @@ warn() { printf 'AVISO   %s\n' "$*"; warnings=$((warnings + 1)); }
 # La comprobación de coherencia de más abajo impide que vuelva a colarse una ruta
 # ignorada en esta lista.
 required=(
-  install.sh bin/link.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh
+  install.sh bin/link.sh bin/config-xdg.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh
+  bin/rutas-servicios.sh bin/instalar-regla-sudoers.sh
   bin/configurar-dolphin.sh bin/configurar-vscode.sh bin/generar-hyprcursor.sh
   bin/rust-al-dia.sh
   ags/app.ts ags/estilos/style.scss
@@ -114,14 +115,12 @@ while IFS= read -r perfil; do
   [[ -f "$GIGISHELL/hypr/gigishell/gpu/$perfil.lua" ]] || fail "perfil de GPU ausente: gigishell/gpu/$perfil.lua"
 done < <(sed -nE 's/^[[:space:]]*\["([^"]+)"\][[:space:]]*=[[:space:]]*true.*/\1/p' "$GIGISHELL/hypr/gigishell/gpu.lua")
 
-while IFS= read -r reference; do
-  case "$reference" in
-    '~/.config/hypr/'*) target="$GIGISHELL/hypr/${reference#'~/.config/hypr/'}" ;;
-    '~/.config/inicializador/'*) target="$GIGISHELL/inicializador/${reference#'~/.config/inicializador/'}" ;;
-    *) continue ;;
-  esac
-  [[ -e "$target" ]] || fail "autostart ausente: $reference"
-done < <(grep -oE '~/.config/(hypr|inicializador)/[^ ;"]+' "$GIGISHELL/hypr/gigishell/autostart.lua" | sort -u)
+while IFS='|' read -r directorio reference; do
+  [[ -e "$GIGISHELL/$directorio/$reference" ]] || fail "autostart ausente: $directorio/$reference"
+done < <(grep -oE 'util\.(script_hypr|en_xdg)\("[^"]+"\)' "$GIGISHELL/hypr/gigishell/autostart.lua" | sed -E '
+  s/^util\.script_hypr\("(.*)"\)$/hypr\/scripts|\1/
+  s/^util\.en_xdg\("(.*)"\)$/.|\1/
+' | sort -u)  # grep -o: una línea puede lanzar varios scripts
 
 # El config Lua tiene que parsear: un error de sintaxis deja la sesión SIN
 # ATAJOS (solo el SUPER+Q de emergencia), así que es lo más caro que puede
@@ -184,7 +183,7 @@ elif command -v jq >/dev/null 2>&1; then
     "$avisos_sistema" >/dev/null 2>&1 \
     || fail "ags/config/avisos-sistema.json no tiene la forma esperada"
 fi
-if [[ -e "$HOME/.local/share/gigishell/face.png" ]]; then
+if [[ -e "${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png" ]]; then
   ok "avatar opcional presente"
 else
   warn "sin foto de perfil (se usarán iniciales; se pone en Ajustes > Cuenta)"
@@ -396,28 +395,31 @@ if [[ "$mode" == "--installed" ]]; then
     fi
   fi
 
-  # mimeapps.list y kdeglobals del repo son BASES instaladas en /etc/xdg; ~/.config tiene
-  # los ficheros LOCALES del usuario, que las pisan entrada a entrada. Ver "Bases de
-  # escritorio" en bin/link.sh. Sin la base instalada no hay tema oscuro en las apps KDE
-  # ni asociaciones, sin ningún error: por eso es ERROR y no aviso.
+  # Comprueba la base que encontrarían las apps con el XDG de esta sesión.
+  # shellcheck source=config-xdg.sh
+  source "$GIGISHELL/bin/config-xdg.sh"
+  config_apps="$(xdg_config_usuario)"
   for base_xdg in kdeglobals mimeapps.list; do
-    if [[ ! -r "/etc/xdg/$base_xdg" ]]; then
-      fail "falta /etc/xdg/$base_xdg (sudo install -Dm644 $GIGISHELL/$base_xdg /etc/xdg/$base_xdg)"
-    elif ! cmp -s "$GIGISHELL/$base_xdg" "/etc/xdg/$base_xdg"; then
-      warn "/etc/xdg/$base_xdg está desactualizado respecto al repo (sudo install -Dm644 $GIGISHELL/$base_xdg /etc/xdg/$base_xdg)"
+    base_activa="$(xdg_buscar_config_global "$base_xdg" || true)"
+    if [[ -z "$base_activa" ]]; then
+      if xdg_usa_base_predeterminada; then
+        fail "falta $XDG_BASE_PREDETERMINADA/$base_xdg (instálala desde GiGiShell)"
+      elif [[ ! -r "$config_apps/$base_xdg" ]]; then
+        warn "no hay $base_xdg en los directorios XDG de esta sesión"
+      fi
+    elif [[ "$base_activa" -ef "$XDG_BASE_PREDETERMINADA/$base_xdg" ]] &&
+         ! cmp -s "$GIGISHELL/$base_xdg" "$base_activa"; then
+      warn "$base_activa difiere de la base de GiGiShell"
+    else
+      ok "base de $base_xdg: $base_activa"
     fi
-    if [[ -L "$HOME/.config/$base_xdg" ]]; then
-      warn "~/.config/$base_xdg sigue siendo un symlink: las apps escribirán en él; ejecuta bin/link.sh"
+    if [[ -L "$config_apps/$base_xdg" ]]; then
+      warn "$config_apps/$base_xdg sigue siendo un symlink: las apps escribirán en él; ejecuta bin/link.sh"
     fi
   done
 
-  # La comparación es de LÍNEA EXACTA a propósito: lo que se valida no es "esta app
-  # aparece en algún sitio" sino el ORDEN, y el orden es lo que decide qué app abre el
-  # archivo. Se valida la BASE del repo. Lo que una app o el usuario cambie («Abrir con >
-  # Establecer como predeterminada», `xdg-mime default`, Ajustes > Apps predeterminadas) va
-  # a ~/.config/mimeapps.list, que es legítimo y no rompe nada: solo se avisa, para que una
-  # asociación robada por la espalda no siga siendo invisible hasta que abres el archivo.
-  mimeapps_local="$HOME/.config/mimeapps.list"
+  # Valida el orden de asociaciones de la base del repo y avisa de las del usuario.
+  mimeapps_local="$config_apps/mimeapps.list"
   [[ -L "$mimeapps_local" ]] && mimeapps_local=
   while IFS='|' read -r mime application; do
     grep -Fqx "$mime=$application;" "$GIGISHELL/mimeapps.list" \
@@ -425,7 +427,7 @@ if [[ "$mode" == "--installed" ]]; then
     if [[ -n "$mimeapps_local" && -r "$mimeapps_local" ]] \
        && local_mime="$(grep -m1 "^$mime=" "$mimeapps_local")" \
        && [[ "$local_mime" != "$mime=$application;" ]]; then
-      warn "asociación anulada en ~/.config/mimeapps.list: $local_mime (base: $application; si la elegiste en Ajustes > Apps predeterminadas, es lo esperado)"
+      warn "asociación anulada en $mimeapps_local: $local_mime (base: $application; si la elegiste en Ajustes > Apps predeterminadas, es lo esperado)"
     fi
   done <<'EOF'
 inode/directory|org.kde.dolphin.desktop

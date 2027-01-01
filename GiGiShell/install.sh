@@ -160,6 +160,30 @@ preguntar_eleccion() {
   preguntar_si_no "$@"
 }
 
+preguntar_rutas_servicios() {
+  local servicio etiqueta pedido
+  preguntar_si_no "¿Personalizar las rutas de configuración por servicio?" no || return 0
+  for servicio in kde mime udev modulos logind sddm sudoers; do
+    case "$servicio" in
+      kde) etiqueta='KDE (kdeglobals)' ;;
+      mime) etiqueta='asociaciones de archivos (mimeapps.list)' ;;
+      udev) etiqueta='udev (regla USB)' ;;
+      modulos) etiqueta='systemd-modules-load (i2c-dev)' ;;
+      logind) etiqueta='systemd-logind (botón de encendido)' ;;
+      sddm) etiqueta=SDDM ;;
+      sudoers) etiqueta=sudoers ;;
+    esac
+    read -r -p "Directorio de $etiqueta [detectar]: " pedido </dev/tty || return 0
+    [[ -n "$pedido" ]] || continue
+    if [[ "$pedido" == /* ]]; then
+      RUTAS_PEDIDAS[$servicio]="$(realpath -m -- "$pedido")" ||
+        warn "$etiqueta: no se pudo resolver el directorio; uso la detección automática."
+    else
+      warn "$etiqueta: se requiere una ruta absoluta; uso la detección automática."
+    fi
+  done
+}
+
 elegir_ananicy_ags() {
   local preferencia="$1" anterior=si
   if ! systemctl is-active --quiet ananicy-cpp.service 2>/dev/null &&
@@ -220,8 +244,11 @@ elegir_perfil() {
 # Instalado = hay repo y los enlaces llegaron a crearse. Lo que una instalación a medias dejara
 # pendiente después de eso también lo completa una actualización.
 ya_instalado() {
-  [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] \
-    && [[ "$(readlink -e "$HOME/.config/ags")" == "$(readlink -e "$GIGISHELL/ags")" ]]
+  local config="${XDG_CONFIG_HOME:-$HOME/.config}" ags
+  [[ "$config" == /* ]] || config="$HOME/.config"
+  [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] || return 1
+  ags="$(readlink -e "$GIGISHELL/ags")"
+  [[ "$(readlink -e "$config/ags")" == "$ags" || "$(readlink -e "$HOME/.config/ags")" == "$ags" ]]
 }
 
 # Ejecutado desde el disco, este script es el de la versión INSTALADA y no conoce los pasos que
@@ -461,6 +488,11 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! ACTUALIZAR )); then
   fi
 fi
 
+declare -A RUTAS_PEDIDAS=()
+if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( INTERACTIVE && ! ACTUALIZAR && ! ASSUME_YES )); then
+  preguntar_rutas_servicios
+fi
+
 # Sin este «sí», pacman y el ayudante de AUR se paran a pedir confirmación a mitad. También se
 # pregunta al actualizar, por lo mismo. Sin terminal no se da por aceptado: hace falta ASSUME_YES=1.
 if [[ "$MODO_INSTALACION" != sin-paquetes ]] && (( INTERACTIVE && ! ASSUME_YES )); then
@@ -659,15 +691,40 @@ instalar_sudoers() {
     warn "No pude preparar la regla sudoers $destino; $aviso"
     return 1
   fi
-  if sudo visudo -cf "$tmp" >/dev/null; then
-    sudo install -Dm440 "$tmp" "$destino" \
-      || { warn "No pude instalar $destino; $aviso"; resultado=1; }
-  else
-    warn "La regla sudoers de $destino no validó; no la instalo. $aviso"
+  if ! sudo bash "$GIGISHELL/bin/instalar-regla-sudoers.sh" "$tmp" "$destino"; then
+    warn "La política activa de sudo no validó $destino; $aviso"
     resultado=1
   fi
   rm -f "$tmp"
   return "$resultado"
+}
+
+instalar_regla_sudoers() {
+  local plantilla="$1" nombre="$2" aviso="$3" destino
+  destino="$(destino_servicio sudoers "$nombre" "${RUTAS_PEDIDAS[sudoers]:-}")" || {
+    warn "No hay un destino válido para sudoers ($nombre); $aviso"
+    return 1
+  }
+  instalar_sudoers "$plantilla" "$destino" "$aviso" || return 1
+  info "sudo lee $destino."
+}
+
+retirar_permiso_tlp() {
+  local destino
+  destino="$(archivo_visto_por_servicio sudoers gigishell-tlp)" || return 0
+  if sudoers_lee_regla "$destino"; then
+    sudo rm -f -- "$destino" || warn "No pude retirar el permiso sudoers anterior de TLP."
+  fi
+}
+
+# ¿Coincide el archivo con alguna versión de esa base en el historial? Entonces lo pusimos nosotros
+# y nadie lo ha editado. Solo compara identificadores: el clon es parcial y no hay que bajar nada.
+base_xdg_es_nuestra() {
+  local hash historial
+  hash="$(git hash-object --no-filters -- "$1" 2>/dev/null)" || return 1
+  historial="$(GIT_NO_LAZY_FETCH=1 gigishell log --format= --raw --no-abbrev --no-renames \
+    HEAD -- ":(top,glob)*/$2" 2>/dev/null)" || return 1
+  [[ "$historial" == *" $hash "* ]]
 }
 
 instalar_regla_ananicy_ags() {
@@ -820,7 +877,7 @@ generar_locale() {   # idioma, p. ej. es_ES.UTF-8
   [[ -f /etc/locale.gen ]] || { warn "No existe /etc/locale.gen; genera $1 a mano."; return 0; }
   info "Generando el idioma $1 ..."
   if grep -qE "^#$linea *\$" /etc/locale.gen; then
-    sudo sed -i -E "s|^#($linea) *\$|\1|" /etc/locale.gen
+    sudo sed --follow-symlinks -i -E "s|^#($linea) *\$|\1|" /etc/locale.gen
   elif ! grep -qE "^$linea *\$" /etc/locale.gen; then
     printf '%s\n' "$linea" | sudo tee -a /etc/locale.gen >/dev/null
   fi && sudo locale-gen \
@@ -1501,57 +1558,89 @@ configure_default_shell() {
     #   • sin i2c-dev no existen los nodos /dev/i2c-*, así que ddcutil no ve el monitor y el
     #     slider de brillo desaparece en un sobremesa (en un portátil da igual: usa sysfs).
     SYSTEM_DIR="$GIGISHELL/system"
+    # shellcheck source=bin/config-xdg.sh
+    source "$GIGISHELL/bin/config-xdg.sh"
+    # shellcheck source=bin/rutas-servicios.sh
+    source "$GIGISHELL/bin/rutas-servicios.sh"
+    directorios_sudoers=()
     if [ -d "$SYSTEM_DIR" ] && command -v sudo >/dev/null; then
-    info "Instalando los archivos de sistema en /etc (se solicitará la contraseña de sudo si hace falta) ..."
+    info "Instalando la configuración en las rutas de cada servicio ..."
     # Con --sin-paquetes no se pasó por install_packages, así que sudo no está
     # precalentado y el primer `sudo install` abriría un prompt de contraseña en mitad del
     # paso. Es idempotente: si ya hay credencial válida, no hace nada.
     sudo_prime
+    mapfile -t directorios_sudoers < <(sudoers_buscar_directorios)
     generar_locale es_ES.UTF-8
     if [[ "$ANANICY_AGS" == si ]]; then
       instalar_regla_ananicy_ags "$SYSTEM_DIR/ananicy/gigishell-ags.rules"
     fi
-    if sudo install -Dm644 "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" \
-         /etc/udev/rules.d/99-gigishell-usb-writeback.rules; then
+    if destino="$(destino_servicio udev 99-gigishell-usb-writeback.rules "${RUTAS_PEDIDAS[udev]:-}")" &&
+       udevadm verify "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" >/dev/null &&
+       sudo install -Dm644 "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" "$destino" &&
+       servicio_ve_archivo udev "$destino"; then
+      info "Regla de udev en $destino."
       sudo udevadm control --reload-rules \
         || warn "No pude recargar udev; la regla de USB se aplicará al reiniciar."
     else
       warn "No pude instalar la regla udev de USB. Instálala a mano (ver docs/hyprland-modulos/usb/README.md)."
     fi
-    if sudo install -Dm644 "$SYSTEM_DIR/modules-load.d/i2c-dev.conf" \
-         /etc/modules-load.d/i2c-dev.conf; then
+    if destino="$(destino_servicio modulos i2c-dev.conf "${RUTAS_PEDIDAS[modulos]:-}")" &&
+       sudo install -Dm644 "$SYSTEM_DIR/modules-load.d/i2c-dev.conf" "$destino" &&
+       modulos_lee_i2c_dev "$destino"; then
+      info "Configuración de i2c-dev en $destino."
       # modules-load.d solo actúa en el arranque: cargarlo ahora evita tener que reiniciar
       # para que el brillo por DDC/CI funcione ya en esta sesión.
       sudo modprobe i2c-dev || warn "No pude cargar i2c-dev ahora; se cargará al reiniciar."
     else
       warn "No pude instalar i2c-dev.conf; el brillo por DDC/CI no funcionará hasta hacerlo."
     fi
-    # Bases de kdeglobals (tema Breeze Dark, Kitty como terminal, iconos) y mimeapps.list
-    # (apps predeterminadas). Van a /etc/xdg y no se enlazan a ~/.config: así lo que guarden
-    # las apps (Dolphin > Preferencias, «Abrir con», `xdg-mime default`) cae en el fichero
-    # LOCAL del usuario y no dentro del repo, y la base se sigue leyendo por cascada. Ver la
-    # sección "Bases de escritorio" de bin/link.sh.
+    # Instala las bases ausentes y actualiza las que pusimos nosotros. Una ajena o editada
+    # pertenece al usuario o administrador: se conserva y se avisa.
     bases_xdg_ok=1
     for base_xdg in kdeglobals mimeapps.list; do
-      sudo install -Dm644 "$GIGISHELL/$base_xdg" "/etc/xdg/$base_xdg" || {
+      servicio_xdg=kde
+      [[ "$base_xdg" == mimeapps.list ]] && servicio_xdg=mime
+      if activa="$(xdg_buscar_config_global "$base_xdg")"; then
+        if ! cmp -s "$GIGISHELL/$base_xdg" "$activa"; then
+          if ! base_xdg_es_nuestra "$activa" "$base_xdg"; then
+            info "$activa no es una base de GiGiShell o está editada; la conservo. Para usar la nuestra: sudo install -Dm644 $GIGISHELL/$base_xdg $activa"
+          elif destino="$(destino_servicio "$servicio_xdg" "$base_xdg")" &&
+               sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino"; then
+            info "Base de escritorio actualizada en $destino."
+          else
+            warn "No pude actualizar la base $activa."
+          fi
+        fi
+        if [[ -n "${RUTAS_PEDIDAS[$servicio_xdg]:-}" ]]; then
+          info "$servicio_xdg: se conserva la base global que ya lee la sesión."
+        fi
+        continue
+      fi
+      if ! destino="$(destino_servicio "$servicio_xdg" "$base_xdg" "${RUTAS_PEDIDAS[$servicio_xdg]:-}")" ||
+         [[ -e "$destino" || -L "$destino" ]] ||
+         ! sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino" ||
+         ! servicio_ve_archivo "$servicio_xdg" "$destino"; then
         bases_xdg_ok=0
-        warn "No pude instalar /etc/xdg/$base_xdg. Reintento: sudo install -Dm644 $GIGISHELL/$base_xdg /etc/xdg/$base_xdg"
-      }
+        warn "No pude instalar una base global $base_xdg visible en XDG_CONFIG_DIRS."
+      else
+        info "Base de escritorio en $destino."
+      fi
     done
-    # link.sh ya corrió (paso 3) y, sin las bases, conservó los symlinks viejos de ~/.config;
-    # ahora que existen, otra pasada los retira. Es idempotente.
+    # Segunda pasada para retirar enlaces viejos que esperaban a las bases del sistema.
     (( bases_xdg_ok )) && { bash "$GIGISHELL/bin/link.sh" >/dev/null 2>&1 || true; }
     # Botón de encendido: se lo cedemos a Hyprland. Sin esto logind lo maneja él
     # (HandlePowerKey=poweroff de fábrica), a nivel de asiento y sin pasar por el
     # compositor, así que el bind se ejecuta pero el apagado de logind lo tapa y la
     # acción elegida en Ajustes > Energía no se nota nunca (fallo mudo).
-    if sudo install -Dm644 "$SYSTEM_DIR/logind.conf.d/99-gigishell-powerkey.conf" \
-         /etc/systemd/logind.conf.d/99-gigishell-powerkey.conf; then
+    if destino="$(destino_servicio logind 99-gigishell-powerkey.conf "${RUTAS_PEDIDAS[logind]:-}")" &&
+       sudo install -Dm644 "$SYSTEM_DIR/logind.conf.d/99-gigishell-powerkey.conf" "$destino" &&
+       logind_lee_powerkey "$destino"; then
+      info "logind lee HandlePowerKey=ignore desde $destino."
       # `reload` y no `restart`: reiniciar logind puede llevarse la sesión por delante.
       sudo systemctl reload systemd-logind \
         || warn "No pude recargar systemd-logind; el botón de encendido usará la acción de logind hasta reiniciar."
     else
-      warn "No pude ceder el botón de encendido a Hyprland; seguirá apagando el equipo (ver docs/hyprland-modulos/energia/boton-encendido.md)."
+      warn "No pude confirmar que logind lea nuestro HandlePowerKey=ignore; comprueba el orden con 'systemd-analyze cat-config systemd/logind.conf'."
     fi
     # TLP: perfiles conmutables Normal/Ahorro. Solo si TLP está instalado (en un
     # equipo sin TLP la función queda oculta en Ajustes > Energía). Todo lo que toca
@@ -1575,20 +1664,17 @@ configure_default_shell() {
         && sudo install -Dm755 "$SYSTEM_DIR/tlp/gigishell-tlp-apply.sh" /usr/local/bin/gigishell-tlp-apply \
         && sudo install -Dm644 "$SYSTEM_DIR/tlp/normal.conf" /etc/gigishell/tlp/normal.conf \
         && sudo install -Dm644 "$SYSTEM_DIR/tlp/ahorro.conf" /etc/gigishell/tlp/ahorro.conf; then
-        if ! instalar_sudoers "$SYSTEM_DIR/tlp/sudoers-gigishell-tlp" /etc/sudoers.d/gigishell-tlp \
+        if ! instalar_regla_sudoers "$SYSTEM_DIR/tlp/sudoers-gigishell-tlp" gigishell-tlp \
           "el cambio de perfil de energía pedirá contraseña."; then
-          sudo rm -f /etc/sudoers.d/gigishell-tlp \
-            || warn "No pude retirar el permiso sudoers anterior de TLP."
+          retirar_permiso_tlp
         fi
       else
         warn "No pude asegurar el directorio o instalar los perfiles TLP; no instalo el permiso sudoers."
-        sudo rm -f /etc/sudoers.d/gigishell-tlp \
-          || warn "No pude retirar el permiso sudoers anterior de TLP."
+        retirar_permiso_tlp
       fi
     else
       info "TLP no está instalado; instala 'tlp' y vuelve a ejecutar bash ~/GiGiShell/install.sh para configurar los perfiles de energía."
-      sudo rm -f /etc/sudoers.d/gigishell-tlp \
-        || warn "No pude retirar el permiso sudoers anterior de TLP."
+      retirar_permiso_tlp
     fi
     # Cámara: interruptor "Cámara bloqueada" de QuickSettings y de Ajustes > Cámara. Mismo
     # esquema que TLP y ClamAV (helper root-owned + regla sudoers acotada a los verbos exactos)
@@ -1597,14 +1683,14 @@ configure_default_shell() {
     # detector de uso) funciona igual, que por eso no va condicionado a ningún paquete.
     sudo install -Dm755 "$SYSTEM_DIR/camara/gigishell-camara.sh" /usr/local/bin/gigishell-camara \
       || warn "No pude instalar el script auxiliar de cámara; no aparecerá el interruptor de bloqueo."
-    instalar_sudoers "$SYSTEM_DIR/camara/sudoers-gigishell-camara" /etc/sudoers.d/gigishell-camara \
+    instalar_regla_sudoers "$SYSTEM_DIR/camara/sudoers-gigishell-camara" gigishell-camara \
       "bloquear la cámara pedirá contraseña." || true
     # Teclado: interruptor "F1–F12 como teclas de función" de Ajustes > Dispositivos > Teclado, para
     # los teclados que coge hid_apple (Apple y clónicos SONiX con su ID). Mismo esquema que la
     # cámara: el parámetro del módulo y /etc/modprobe.d son de root. Sin esto la fila no se pinta.
     sudo install -Dm755 "$SYSTEM_DIR/teclado/gigishell-teclado-fn.sh" /usr/local/bin/gigishell-teclado-fn \
       || warn "No pude instalar el script auxiliar del teclado; no aparecerá el ajuste de F1–F12."
-    instalar_sudoers "$SYSTEM_DIR/teclado/sudoers-gigishell-teclado-fn" /etc/sudoers.d/gigishell-teclado-fn \
+    instalar_regla_sudoers "$SYSTEM_DIR/teclado/sudoers-gigishell-teclado-fn" gigishell-teclado-fn \
       "cambiar el modo de F1–F12 pedirá contraseña." || true
     # ClamAV: botón "Actualizar firmas" de Ajustes > Seguridad > Antivirus. Mismo esquema que TLP
     # (helper root-owned + regla sudoers acotada al comando exacto) porque /var/lib/clamav es de
@@ -1613,7 +1699,7 @@ configure_default_shell() {
     if command -v freshclam >/dev/null 2>&1; then
       sudo install -Dm755 "$SYSTEM_DIR/clamav/gigishell-clamav-update.sh" /usr/local/bin/gigishell-clamav-update \
         || warn "No pude instalar el script auxiliar de ClamAV; no aparecerá el botón de firmas en Ajustes."
-      instalar_sudoers "$SYSTEM_DIR/clamav/sudoers-gigishell-clamav" /etc/sudoers.d/gigishell-clamav \
+      instalar_regla_sudoers "$SYSTEM_DIR/clamav/sudoers-gigishell-clamav" gigishell-clamav \
         "actualizar las firmas pedirá contraseña." || true
     else
       info "ClamAV no está instalado; instala 'clamav' y vuelve a ejecutar bash ~/GiGiShell/install.sh para configurar las firmas."
@@ -1627,7 +1713,7 @@ configure_default_shell() {
     # el resto (todo lo que vive bajo $HOME) sigue funcionando.
     sudo install -Dm755 "$SYSTEM_DIR/limpieza/gigishell-limpieza.sh" /usr/local/bin/gigishell-limpieza \
       || warn "No pude instalar el script auxiliar de limpieza; el sistema pedirá instalarlo al liberar espacio."
-    instalar_sudoers "$SYSTEM_DIR/limpieza/sudoers-gigishell-limpieza" /etc/sudoers.d/gigishell-limpieza \
+    instalar_regla_sudoers "$SYSTEM_DIR/limpieza/sudoers-gigishell-limpieza" gigishell-limpieza \
       "la autolimpieza quedará limitada a tu carpeta personal (sin caché de pacman ni journal)." || true
     else
     warn "No puedo configurar los archivos de /etc (falta sudo o $SYSTEM_DIR); el brillo DDC/CI y la escritura a USB quedarán sin configurar."
@@ -1643,8 +1729,8 @@ configure_default_shell() {
   sudo install -Dm755 "$GIGISHELL/system/clamav/gigishell-clamav-update.sh" \
     /usr/local/bin/gigishell-clamav-update \
     || warn "No se pudo instalar el actualizador de ClamAV; no se descargarán las firmas."
-  instalar_sudoers "$GIGISHELL/system/clamav/sudoers-gigishell-clamav" \
-    /etc/sudoers.d/gigishell-clamav "actualizar las firmas pedirá contraseña." || true
+  instalar_regla_sudoers "$GIGISHELL/system/clamav/sudoers-gigishell-clamav" \
+    gigishell-clamav "actualizar las firmas pedirá contraseña." || true
   fi
   if ! command -v freshclam >/dev/null 2>&1; then
     CLAMAV_ESTADO="no_disponible"
@@ -1685,7 +1771,7 @@ configure_default_shell() {
   if [ -d "$SYSTEM_DIR/hibernacion" ] && command -v sudo >/dev/null; then
     sudo_prime
     info "Preparando la hibernación (swapfile + resume= + NVIDIA). Esto tarda un rato ..."
-    if sudo bash "$SYSTEM_DIR/hibernacion/gigishell-hibernacion-setup.sh"; then
+    if sudo bash "$SYSTEM_DIR/hibernacion/gigishell-hibernacion-setup.sh" "${RUTAS_PEDIDAS[sudoers]:-}"; then
       HIBERNACION_LISTA=1
     else
       warn "No pude preparar la hibernación. El resto de la instalación sigue; revisa la salida de arriba."
@@ -1721,8 +1807,8 @@ configure_default_shell() {
     # y gana el último, y los dígitos van ANTES que las letras. El nombre anterior
     # (99-gigios.conf) quedaba por delante de los restos de HyDE (the_hyde_project.conf) y
     # los dejaba a ELLOS mandando, en silencio. Ver la cabecera de la plantilla.
+    SDDM_DESTINO="$(destino_servicio sddm zz-gigishell.conf "${RUTAS_PEDIDAS[sddm]:-}")" || SDDM_DESTINO=
     SDDM_PLANTILLA="$GIGISHELL/system/sddm/zz-gigishell.conf.in"
-    SDDM_DESTINO=/etc/sddm.conf.d/zz-gigishell.conf
     # Restos de instalaciones anteriores de GiGiShell con el nombre malo. No se deja: dos
     # ficheros nuestros con valores distintos es exactamente el enredo que cuesta una tarde.
     SDDM_DESTINO_VIEJO=/etc/sddm.conf.d/99-gigios.conf
@@ -1909,7 +1995,9 @@ configure_default_shell() {
              -e "s/__GIGISHELL_INPUTMETHOD__/$SDDM_INPUTMETHOD/" \
              -e "s/__GIGISHELL_THEME__/$SDDM_TEMA/" \
              "$SDDM_PLANTILLA" > "$_sddm_tmp" \
-         && sudo install -Dm644 "$_sddm_tmp" "$SDDM_DESTINO"; then
+         && [[ -n "$SDDM_DESTINO" ]] \
+         && sudo install -Dm644 "$_sddm_tmp" "$SDDM_DESTINO" \
+         && servicio_ve_archivo sddm "$SDDM_DESTINO"; then
         info "Escrito $SDDM_DESTINO (autologin: ${SDDM_USUARIO:-no}, tema: ${SDDM_TEMA:-por defecto})."
         # Solo se borra el viejo DESPUÉS de que el nuevo esté en su sitio.
         for _sddm_viejo in "$SDDM_DESTINO_VIEJO" "$SDDM_DESTINO_GIGIOS"; do
@@ -2225,7 +2313,7 @@ configure_default_shell() {
     info "Reconstruyendo la base MIME del usuario ..."
     # Sin `|| warn` esto abortaba el instalador con `set -e` cuando la base MIME del
     # usuario tenía un XML inválido: un tipo MIME roto tumbaba una instalación entera.
-    update-mime-database "$HOME/.local/share/mime" \
+    update-mime-database "${XDG_DATA_HOME:-$HOME/.local/share}/mime" \
       || warn "Falló update-mime-database; los tipos MIME propios pueden no reconocerse."
     else
     warn "No encontré update-mime-database; los tipos MIME propios no estarán disponibles."
@@ -2539,7 +2627,7 @@ cat <<'EOF'
               automática se configura allí y requiere activación explícita.
   • Sistema:  si necesitas sensores, ejecuta 'sudo sensors-detect'.
   • Sesión:   cierra la sesión y vuelve a entrar para aplicar los cambios y actualizar $SHELL;
-              después comprueba con 'ags run ~/.config/ags/app.ts'.
+              después comprueba con 'ags run "${XDG_CONFIG_HOME:-$HOME/.config}/ags/app.ts"'.
 EOF
 fi
 

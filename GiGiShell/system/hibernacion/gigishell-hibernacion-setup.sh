@@ -21,6 +21,7 @@
 #   4. initramfs regenerado si cambian las opciones de NVIDIA
 #
 # Variables: GIGISHELL_SWAP_GIB fuerza el tamaño en GiB (por defecto RAM + 2).
+# Argumento opcional: directorio de sudoers seleccionado en install.sh.
 set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "gigishell-hibernacion-setup: hay que ejecutarlo como root" >&2; exit 1; }
@@ -47,10 +48,13 @@ SUDOERS_TEMPORAL="$(mktemp)"
 trap 'rm -f "$SUDOERS_TEMPORAL"' EXIT
 sed "s/__GIGISHELL_USER__/$USUARIO_GIGISHELL/" "$PLANTILLA_SUDOERS" > "$SUDOERS_TEMPORAL"
 chmod 0440 "$SUDOERS_TEMPORAL"
-visudo -cf "$SUDOERS_TEMPORAL" >/dev/null \
-  || die "La regla sudoers de hibernación no es válida; no se instala."
+source "$DIRECTORIO_SCRIPT/../../bin/rutas-servicios.sh"
+mapfile -t directorios_sudoers < <(sudoers_buscar_directorios)
+destino_sudoers="$(destino_servicio sudoers gigishell-hibernacion "${1:-}")" \
+  || die "La política de sudo no tiene un directorio para la regla de hibernación."
 install -Dm755 "$HELPER_RUNTIME" /usr/local/bin/gigishell-hibernacion
-install -o root -g root -m 0440 "$SUDOERS_TEMPORAL" /etc/sudoers.d/gigishell-hibernacion
+bash "$DIRECTORIO_SCRIPT/../../bin/instalar-regla-sudoers.sh" "$SUDOERS_TEMPORAL" "$destino_sudoers" \
+  || die "La política activa de sudo no validó la regla de hibernación."
 
 # ── 1. Swap persistente ─────────────────────────────────────────────────────────────────────
 #

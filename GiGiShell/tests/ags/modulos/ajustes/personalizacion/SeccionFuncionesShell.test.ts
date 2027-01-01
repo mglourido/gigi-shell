@@ -27,7 +27,7 @@ if (!sinAgs) {
   const RUTA = "ags/modulos/ajustes/personalizacion"
   const comunes = await cargarComunes({
     "gi://GLib": { default: {
-      get_user_config_dir: () => "/inicio/ana/.config", get_home_dir: () => "/inicio/ana",
+      get_user_config_dir: () => "/inicio/ana/.config", get_home_dir: () => "/inicio/ana", getenv: () => null,
       file_test: (r: string) => carpetas.has(r), FileTest: { IS_DIR: 1 },
     } },
     "ags/gtk4/app": { default: { get_window: () => ventanaOrion } },

@@ -15,7 +15,7 @@
 
 local util = require("gigishell.util")
 
-local d = util.leer_json(util.HOGAR .. "/.config/gigishell/devices.json")
+local d = util.leer_json(util.CONFIG_USUARIO .. "/gigishell/devices.json")
 if type(d) ~= "table" then return end
 
 local function cadena(v, def)

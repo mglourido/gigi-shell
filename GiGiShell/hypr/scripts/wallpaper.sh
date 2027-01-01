@@ -321,7 +321,7 @@ esperar_daemon() {
 # HYPRLAND. Sin él, automática: ESPERA_AUTO_MS con algún monitor externo y 0 con solo un panel
 # interno (eDP/LVDS/DSI), el mismo criterio que enseña Ajustes (TarjetaArranque.tsx). Mientras
 # tanto awww ya enseña el fondo predeterminado.
-ESPERA_AUTO_MS=2800   # = ESPERA_ARRANQUE_AUTO de ags/modulos/ajustes/estado/preferencias.ts
+ESPERA_AUTO_MS=2800   # = ESPERA_ARRANQUE_AUTO de ags/estado/preferencias.ts
 # Con una medición pendiente (`medirEsperaArranque`), AGS enseña un aviso y guarda la espera cuando
 # el usuario responde (ags/modulos/medicion-arranque/); aquí se espera a que acabe para animar ya
 # con el valor nuevo. Tope en décimas: los 30 s del aviso más el arranque de AGS.

@@ -40,10 +40,18 @@ pidof hyprlock >/dev/null 2>&1 && exit 0
 SCRIPTS="$(dirname "$(readlink -f "$0")")"
 "$SCRIPTS/fondo-bloqueo.py" iniciar >/dev/null 2>&1 || true
 
-# El permiso de ubicación decide si hay tarjeta meteorológica. Se comprueba
-# sin red; el widget no existe cuando falta una ubicación válida.
-if "$SCRIPTS/tiempo-bloqueo.py" disponible >/dev/null 2>&1; then
-    exec hyprlock --config "$HOME/.config/hypr/hyprlock-tiempo.conf" "$@"
-fi
+# Las dos variantes usan los recursos de la configuración activa. Respeta un
+# --config explícito del llamador y conserva el bloqueo si falla el selector.
+HYPR_DIR="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}"
+for arg in "$@"; do
+  case "$arg" in -c|--config) exec hyprlock "$@" ;; esac
+done
 
+config="$HYPR_DIR/hyprlock.conf"
+if "$SCRIPTS/tiempo-bloqueo.py" disponible >/dev/null 2>&1 && [[ -r "$HYPR_DIR/hyprlock-tiempo.conf" ]]; then
+    config="$HYPR_DIR/hyprlock-tiempo.conf"
+fi
+if [[ -r "$config" ]]; then
+    exec hyprlock --config "$config" "$@"
+fi
 exec hyprlock "$@"

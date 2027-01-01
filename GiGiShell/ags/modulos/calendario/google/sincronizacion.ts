@@ -1,5 +1,4 @@
 import { createState } from "ags"
-import type { EventoCalendario } from "../dominio/tipos.ts"
 import { avisarMutacionLocal, eventos, persistirEventos, reemplazarEventos } from "../estado.ts"
 import { hayCuentaConfigurada } from "./autenticacion.ts"
 import { listarCalendarios } from "./cliente.ts"

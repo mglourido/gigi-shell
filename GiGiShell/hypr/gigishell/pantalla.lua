@@ -15,7 +15,7 @@
 
 local util = require("gigishell.util")
 
-local prefs = util.leer_json(util.HOGAR .. "/.config/gigishell/display.json")
+local prefs = util.leer_json(util.CONFIG_USUARIO .. "/gigishell/display.json")
 local monitores = prefs and prefs.monitors
 if type(monitores) ~= "table" then return end
 

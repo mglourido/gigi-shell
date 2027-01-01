@@ -194,10 +194,7 @@ fn ejecutar(nuevo: &Path, clave_de: &Path, desde_negro: bool) -> Result<(), Fall
     }
     drop((viejos_r, nuevo_r));
 
-    let cache = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default()
-        .join(".cache/gigishell/acento-fondo.json");
+    let cache = perfil::dir_xdg("XDG_CACHE_HOME", ".cache").join("gigishell/acento-fondo.json");
     let brasa = brasa::elegir(&cache, nuevo, &cargas[0].nuevo);
     let colores = gl::Colores { brasa, tinta: brasa::tinta(brasa) };
     let (nombre_modo, duracion) = match mapas_perfil {

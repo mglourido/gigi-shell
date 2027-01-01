@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,14 @@ ESPECIFICACION.loader.exec_module(modulo)
 
 
 class PruebasColaFondos(unittest.TestCase):
+    def test_rutas_del_bloqueo_en_la_cache_xdg(self):
+        for xdg, esperada in (("/cache personalizada", "/cache personalizada/gigishell"),
+                              ("", "/hogar/.cache/gigishell")):
+            with patch.dict(os.environ, {"HOME": "/hogar", "XDG_CACHE_HOME": xdg}):
+                rutas = runpy.run_path(str(RUTA))
+            for var in ("ESTADO", "ENLACE", "TINTES", "TINTE_CONF"):
+                self.assertEqual(rutas[var].parent, Path(esperada), var)
+
     def test_agota_la_vuelta_sin_repetir_y_evita_repeticion_entre_vueltas(self):
         archivos = ["a.jpg", "b.png", "c.webp"]
         estado = {}
@@ -170,10 +179,12 @@ class PruebasContratoHyprlock(unittest.TestCase):
         self.assertEqual(len(variables), 3, generado)
         for variable in variables:
             self.assertIn(f"\n{variable} = ", conf)
-        en_casa = lambda p: "~/" + str(p.relative_to(Path.home()))
-        self.assertIn(f"source = {en_casa(modulo.TINTE_CONF)}\n", conf)
-        self.assertIn(f"path = {en_casa(modulo.ENLACE)}\n", conf)
-        self.assertIn(f"reload_cmd = ~/.config/hypr/scripts/{RUTA.name} siguiente\n", conf)
+        self.assertIn("$gigishell_cache = $HOME/.cache\n", conf)
+        self.assertIn("# hyprlang if XDG_CACHE_HOME\n$gigishell_cache = $XDG_CACHE_HOME\n", conf)
+        for campo, ruta in (("source", modulo.TINTE_CONF), ("path", modulo.ENLACE)):
+            relativa = ruta.relative_to(modulo.CACHE.parent)
+            self.assertIn(f"{campo} = $gigishell_cache/{relativa}\n", conf)
+        self.assertRegex(conf, rf'reload_cmd = "\$\{{GIGISHELL_HYPR_DIR:[^\n]+/scripts/{re.escape(RUTA.name)}" siguiente')
 
 
 if __name__ == "__main__":

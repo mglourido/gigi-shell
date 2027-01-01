@@ -98,7 +98,7 @@ hl.on("hyprland.start", function()
   -- conectar un monitor en caliente. La caché se rehace con el primer `awww img`.
   -- Va con `;` para que un fallo al limpiar no deje la sesión sin daemon.
   hl.exec_cmd("awww clear-cache; exec awww-daemon")
-  hl.exec_cmd("~/.config/hypr/scripts/wallpaper.sh")
+  hl.exec_cmd(util.script_hypr("wallpaper.sh"))
 
   -- Antes esto era `pkill …; sleep 0.3; ags run`, con el sleep INCONDICIONAL: se
   -- pagaba también al iniciar sesión, que es justo cuando no hay ninguna
@@ -145,20 +145,23 @@ hl.on("hyprland.start", function()
   -- así que va aquí; app.ts lo borra después para que no lo hereden los programas que abra.
   local arenas = tonumber(util.prefs().limiteArenasMemoria) or 9
   local tope = arenas >= 1 and arenas < 9 and ("MALLOC_ARENA_MAX=%d "):format(math.floor(arenas)) or ""
-  hl.exec_cmd([[~/.config/ags/scripts/compilar-css.sh; timeout 2 ags quit 2>/dev/null; pkill -f "ags\.js$" 2>/dev/null && sleep 0.3; ~/.config/inicializador/desactivar-ahorro.sh; ]] .. tope .. "bash ~/.config/ags/scripts/arrancar.sh")
+  hl.exec_cmd(util.en_xdg("ags/scripts/compilar-css.sh")
+    .. [[; timeout 2 ags quit 2>/dev/null; pkill -f "ags\.js$" 2>/dev/null && sleep 0.3; ]]
+    .. util.en_xdg("inicializador/desactivar-ahorro.sh") .. "; " .. tope
+    .. "bash " .. util.en_xdg("ags/scripts/arrancar.sh"))
 
   -- hypridle entra por su script, nunca a pelo: el script traduce los tiempos de
   -- ~/.config/gigishell/inactividad.json a las variables de hypridle.conf (que es
   -- estático y versionado). A pelo arrancaría con los valores por defecto.
-  hl.exec_cmd("~/.config/hypr/scripts/hypridle.sh")
+  hl.exec_cmd(util.script_hypr("hypridle.sh"))
   -- Le quita a systemd-logind el interruptor de la TAPA mientras esta sesión
   -- viva, para que la acción de cerrarla la decida Ajustes > Energía. Va a t=0 y
   -- sin retardo: hasta que el inhibidor no está puesto, cerrar la tapa suspende
   -- por logind, y los primeros segundos de sesión son un momento tan bueno como
   -- otro para cerrarla. Cuesta un `pgrep` y un `tail` bloqueado en el kernel.
   -- Ver la cabecera del script: el inhibidor muere con Hyprland A PROPÓSITO.
-  hl.exec_cmd("~/.config/hypr/scripts/tapa-inhibidor.sh")
-  hl.exec_cmd("~/.config/inicializador/init.sh")
+  hl.exec_cmd(util.script_hypr("tapa-inhibidor.sh"))
+  hl.exec_cmd(util.en_xdg("inicializador/init.sh"))
   -- OJO A LA RUTA SI ALGÚN DÍA SE ACTUALIZA hyprpolkitagent. Esta es la del
   -- 0.1.3 de los repos (Qt/QML): un directorio con el ejecutable dentro. La
   -- reescritura en hyprtoolkit lo MUEVE a /usr/lib/hyprpolkitagent a secas, que
@@ -174,7 +177,9 @@ hl.on("hyprland.start", function()
   -- copió, y si esa app se cierra (Orion, rofi, un diálogo) la selección queda
   -- VACÍA aunque cliphist sí la guardara — pegar no pegaba nada. Ver
   -- docs/hyprland-modulos/utilidades/portapapeles.md.
-  hl.exec_cmd("~/.config/hypr/scripts/limpiar-portapapeles.sh al-iniciar; ~/.config/hypr/scripts/clipboard-history.sh persistir; ~/.config/hypr/scripts/clipboard-history.sh start")
+  hl.exec_cmd(util.script_hypr("limpiar-portapapeles.sh") .. " al-iniciar; "
+    .. util.script_hypr("clipboard-history.sh") .. " persistir; "
+    .. util.script_hypr("clipboard-history.sh") .. " start")
   -- Monitor de eventos de seguridad (daemon Rust, eventd/). Sin retardo: el
   -- journal se sigue sin backlog, así que arrancar tarde = ventana ciega en
   -- OOM/panic/sudo/SSH. Sus partes caras (SMART, unidades, descargas) se apartan
@@ -190,7 +195,7 @@ hl.on("hyprland.start", function()
   -- al momento; la sincronización por red va justo detrás. Las dos corren con
   -- `nice -n19 ionice -c3`, así que ceden CPU y disco al resto del arranque.
   -- Antes iba a t=5 y los iconos tardaban segundos en salir.
-  hl.exec_cmd("sleep 0.5 && ~/.config/hypr/scripts/updates-monitor.sh")
+  hl.exec_cmd("sleep 0.5 && " .. util.script_hypr("updates-monitor.sh"))
 
   -- ── t=1..3,5 · monitores dirigidos por eventos ────────────────────────────
   -- Bloquean en un socket (udev/D-Bus/nmcli/PipeWire): en reposo no cuestan
@@ -199,8 +204,8 @@ hl.on("hyprland.start", function()
   -- después del login (los emitió el kernel durante el boot, antes de que estos
   -- existieran), así que el retardo solo se saltaría algo que enchufes en esos
   -- primeros segundos.
-  hl.exec_cmd("sleep 1 && ~/.config/hypr/scripts/bt-monitor.sh")
-  hl.exec_cmd("sleep 1.5 && ~/.config/hypr/scripts/usb-monitor.sh")
+  hl.exec_cmd("sleep 1 && " .. util.script_hypr("bt-monitor.sh"))
+  hl.exec_cmd("sleep 1.5 && " .. util.script_hypr("usb-monitor.sh"))
   -- WiFi: además, arrancar tarde estrecha una carrera real — el script busca la
   -- interfaz con `nmcli` nada más nacer, y NetworkManager arranca a la vez que
   -- este autostart. El script ya no depende solo de este margen: si no hay
@@ -212,10 +217,10 @@ hl.on("hyprland.start", function()
   -- preferences.json, y con battery-monitor, que sale solo si no hay batería (su
   -- toggle ya no lo mata: solo silencia avisos, porque de él cuelga el apagado
   -- preventivo).
-  hl.exec_cmd("sleep 2 && ~/.config/hypr/scripts/wifi-monitor.sh")
+  hl.exec_cmd("sleep 2 && " .. util.script_hypr("wifi-monitor.sh"))
   -- Screencast: necesita que PipeWire haya publicado sus nodos para que
   -- `pw-dump` vea algo.
-  hl.exec_cmd("sleep 2.5 && ~/.config/hypr/scripts/screencast-monitor.sh")
+  hl.exec_cmd("sleep 2.5 && " .. util.script_hypr("screencast-monitor.sh"))
   -- Cámara en uso (el indicador de privacidad de la barra). Encaja en esta
   -- franja por lo mismo que sus vecinos: se BLOQUEA en inotify sobre los
   -- `/dev/videoN` y en reposo no cuesta nada —ni sondeo, ni timer, ni forks—,
@@ -237,7 +242,7 @@ hl.on("hyprland.start", function()
   -- huecos son de medio segundo, y la regla sigue siendo que cada arranque
   -- tenga el suyo (darles a todos el mismo sleep solo mueve la avalancha de
   -- sitio). `sleep` de coreutils acepta decimales.
-  hl.exec_cmd("sleep 3 && ~/.config/hypr/scripts/camara-monitor.sh")
+  hl.exec_cmd("sleep 3 && " .. util.script_hypr("camara-monitor.sh"))
 
   -- Apps de inicio del usuario (Ajustes > Apps al inicio). La LISTA es dato en
   -- ~/.config/gigishell/apps-inicio.json; aquí solo vive el momento en que se
@@ -256,17 +261,17 @@ hl.on("hyprland.start", function()
   -- combinas las dos cosas — con `escanerAppsInicio` activado, el escáner te
   -- lleva al escritorio de estas apps al terminar su ventana, lo que deshace en
   -- la práctica el "sin traerme a él" de una entrada silenciosa.
-  hl.exec_cmd("sleep 3.5 && ~/.config/inicializador/apps-inicio.sh")
+  hl.exec_cmd("sleep 3.5 && " .. util.en_xdg("inicializador/apps-inicio.sh"))
 
   -- ── t=4..5,5 · sondeos de estado del PC ───────────────────────────────────
   -- Ninguno es urgente al arrancar: la RAM está libre, la CPU fría y el disco
   -- tan lleno como hace un minuto. Se apartan del pico de carga.
-  hl.exec_cmd("sleep 4 && ~/.config/hypr/scripts/ram-monitor.sh")
-  hl.exec_cmd("sleep 4.5 && ~/.config/hypr/scripts/temp-monitor.sh")
-  hl.exec_cmd("sleep 4.8 && ~/.config/hypr/scripts/battery-monitor.sh")
+  hl.exec_cmd("sleep 4 && " .. util.script_hypr("ram-monitor.sh"))
+  hl.exec_cmd("sleep 4.5 && " .. util.script_hypr("temp-monitor.sh"))
+  hl.exec_cmd("sleep 4.8 && " .. util.script_hypr("battery-monitor.sh"))
   -- Disco: comprobación única (`df`) y sale. Quedarse sin espacio es cosa de
   -- una vez al año — puede esperar unos segundos.
-  hl.exec_cmd("sleep 5.5 && ~/.config/hypr/scripts/disk-monitor.sh")
+  hl.exec_cmd("sleep 5.5 && " .. util.script_hypr("disk-monitor.sh"))
 
   -- ── t=3..8 · lo caro ───────────────────────────────────────────────────────
   -- Healthcheck de arranque: es el más caro de todos (lee el journal entero del
@@ -282,7 +287,7 @@ hl.on("hyprland.start", function()
   -- retardo fijo era el peor caso pagado siempre — medido aquí, las dos
   -- condiciones se cumplen a t≈3 s y los avisos salían a t≈9,5 s. Sin red, o con
   -- una que tarde, sale al vencer el tope: lo mismo que antes. Ver su cabecera.
-  hl.exec_cmd("~/.config/hypr/scripts/esperar-arranque.sh 3 8; ~/.config/hypr/scripts/boot-healthcheck.sh")
+  hl.exec_cmd(util.script_hypr("esperar-arranque.sh") .. " 3 8; " .. util.script_hypr("boot-healthcheck.sh"))
 
   -- Firmas de ClamAV. **Este es el ÚNICO sitio del sistema que actualiza firmas solo**, y
   -- sustituye al periodo de `clamav-freshclam`: en vez de un servicio que despierta cada N
@@ -293,7 +298,7 @@ hl.on("hyprland.start", function()
   -- notifica nada** en modo `--auto`; si el interruptor está apagado, ni eso hace.
   -- Va detrás del healthcheck porque freshclam baja ~200 MB cuando sí toca, y ese es el
   -- peor compañero posible para los primeros segundos de sesión.
-  hl.exec_cmd("sleep 10 && ~/.config/hypr/scripts/actualizar-firmas.sh --auto")
+  hl.exec_cmd("sleep 10 && " .. util.script_hypr("actualizar-firmas.sh") .. " --auto")
 
   -- ── t=15 · autolimpieza de disco ──────────────────────────────────────────
   -- **No es un daemon.** Lee un JSON, decide, y o limpia o se muere: en el caso
@@ -313,7 +318,7 @@ hl.on("hyprland.start", function()
   -- así que cuando coincide con algo del usuario cede la CPU y el disco en vez
   -- de dar tirones (en un equipo modesto es lo que importa). Sigue siendo el
   -- último: detrás del healthcheck y de freshclam (t=10).
-  hl.exec_cmd("sleep 15 && ~/.config/hypr/scripts/limpieza-arranque.sh")
+  hl.exec_cmd("sleep 15 && " .. util.script_hypr("limpieza-arranque.sh"))
 
   -- (KWallet retirado) Las credenciales de Spotify viven en texto plano en
   -- ~/.config/gigishell/spotify-creds.json — no se arranca ningún ksecretd/KWallet.

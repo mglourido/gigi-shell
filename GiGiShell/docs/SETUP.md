@@ -223,10 +223,43 @@ nivel. Como con los fondos, las que ya haya no se borran ni se reemplazan al act
 
 ## Foto de perfil
 
-Es opcional y privada: vive solo en `~/.local/share/gigishell/face.png`, fuera del repo. Se pone desde
+Es opcional y privada: vive solo en `${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png`, fuera del repo. Se pone desde
 **Ajustes > Cuenta**, que la endereza, la recorta al cuadrado y la reduce a 512×512. Copiar un fichero
 a esa ruta a mano también vale, pero sin recorte. La leen `hyprlock` y el avatar de AGS; sin ella,
 AGS muestra las iniciales.
+
+## Configuración de Hyprland fuera de la ruta habitual
+
+`bin/link.sh` instala los enlaces de Hyprland, AGS e Inicializador bajo
+`${XDG_CONFIG_HOME:-$HOME/.config}`. Define `XDG_CONFIG_HOME` antes de instalar y de iniciar
+la sesión para que ambos pasos usen la misma ubicación.
+
+Si inicias Hyprland con `Hyprland -c "/ruta alternativa/mi-config.lua"`, GiGiShell usa los
+módulos y scripts que acompañan esa configuración. Si mueves solo el archivo de entrada,
+los recursos se cargan desde el enlace `hypr` instalado en XDG. Al iniciar la sesión,
+Hyprland comunica el directorio de recursos a AGS, los atajos y los servicios que lanza.
+
+## Rutas de configuración de los servicios
+
+En una instalación interactiva puedes activar «Personalizar las rutas de configuración por
+servicio». El valor predeterminado es **No**. Si respondes que sí, deja en blanco los servicios
+que quieras detectar automáticamente. Las actualizaciones y las instalaciones con `ASSUME_YES=1`
+detectan las rutas sin preguntar.
+
+- **KDE y asociaciones MIME:** la base global debe quedar en un directorio de `XDG_CONFIG_DIRS`
+  administrado por root. El instalador conserva una base que ya encuentra la sesión.
+- **udev, módulos del kernel y logind:** admiten sus drop-ins persistentes de `/etc` y
+  `/usr/local/lib`, incluidos alias del mismo directorio. Se respeta el orden de búsqueda y se
+  conserva un archivo o una máscara activa. El instalador comprueba que la regla de udev sea
+  válida y que `systemd-analyze cat-config systemd/logind.conf` muestre el ajuste efectivo.
+- **SDDM:** puedes indicar el directorio físico al que apunta `/etc/sddm.conf.d`. SDDM y Ajustes
+  deben seguir viendo el mismo archivo a través de esa ruta. SDDM conserva la precedencia de
+  su configuración principal y de otros drop-ins.
+- **sudo:** se detectan los `includedir` absolutos de la política válida. Se comprueba la política
+  completa con `visudo` y se restaura la regla anterior si la nueva falla o queda fuera de ella.
+
+Una ruta debe estar ya en la búsqueda del servicio. Los demás archivos del sistema, como
+`fstab` o la configuración de GRUB, siguen las rutas que establezca la distribución.
 
 ## Qué vive fuera del repo
 
@@ -235,13 +268,18 @@ copia estas rutas:
 
 | Ruta | Qué guarda |
 |---|---|
-| `~/.config/gigishell/` | preferencias, pantalla, notificaciones, alarmas, calendario, seguridad y `gpu-perfil` |
-| `~/.local/share/orion/` | favoritos y sesiones guardadas de Orion |
-| `~/.config/power-save/config.json` | umbral y opciones de ahorro de energía |
-| `~/.local/share/gigishell/face.png` | foto de perfil |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/` | preferencias, pantalla, notificaciones, alarmas, calendario y seguridad |
+| `~/.config/gigishell/gpu-perfil` | perfil de GPU de esta máquina |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/orion/` | favoritos e historial de Orion |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/power-save/config.json` | umbral y opciones de ahorro de energía |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png` | foto de perfil |
+
+Con directorios XDG personalizados, `bin/link.sh` recupera los almacenes persistentes que versiones
+anteriores escribían en las rutas por defecto. Conserva los originales y da prioridad a los archivos
+que ya existen en el destino.
 
 Las credenciales (`spotify-creds.json`, `google-calendar-creds.json`, `virustotal-creds.json`) están en texto plano en
-`~/.config/gigishell/` con `chmod 600`. No hay llavero a propósito: bajo Hyprland pedía la contraseña
+`${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/` con permisos `0600`. No hay llavero a propósito: bajo Hyprland pedía la contraseña
 en cada arranque. Es más limpio regenerarlas con sus scripts de autorización que copiarlas. Por la misma
 razón, el instalador fija `"password-store": "basic"` en `~/.vscode/argv.json` para que VS Code no
 pregunte por un llavero en cada arranque (`bin/configurar-vscode.sh aplicar`).

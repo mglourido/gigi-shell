@@ -63,12 +63,11 @@ hibernar, venga la orden del menú, del botón, de la tapa o de una terminal. Es
 ## Los tiempos no viven en `hypridle.conf`
 
 El `.conf` es estático y versionado: sus `timeout` y su `before_sleep_cmd` son variables `$IDLE_*` con
-un valor por defecto, pisadas por `source = ~/.cache/gigishell/hypridle.conf`. Ese derivado lo genera
-`hypr/scripts/hypridle.sh` (con `jq`) desde `~/.config/gigishell/inactividad.json` (la autoridad;
-escribe `ags/servicios/pantalla/inactividadAhorro.ts`) en cada arranque de hypridle.
+un valor por defecto. Carga el derivado de `${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/hypridle.conf`.
+El script `hypr/scripts/hypridle.sh` lo genera en cada arranque con los ajustes de
+`${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/inactividad.json`.
 
-- **hypridle se lanza siempre con `hypridle.sh`** (autostart y `reinicioHypridle.ts`). A pelo arranca
-  con los valores por defecto del `.conf`, no con los del usuario.
+- Autostart y `reinicioHypridle.ts` lanzan `hypridle.sh` para regenerar los tiempos antes de arrancar.
 - Sin derivado, hyprlang avisa (`source= globbing error`) y sigue con los por defecto; un JSON roto
   produce un derivado vacío, mismo resultado.
 - **Duplicados que deben coincidir:** los `$IDLE_*` del `.conf` e `INACTIVIDAD_POR_DEFECTO`

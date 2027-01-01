@@ -18,8 +18,8 @@
 # pkill + relanzar.
 #   screencastIndicator (bool, ausente=true)  maestro; false => borra json y sale
 
-PREFERENCIAS="$HOME/.config/gigishell/preferences.json"
-SALIDA="$HOME/.config/gigishell/screencast.json"
+PREFERENCIAS="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preferences.json"
+SALIDA="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/screencast.json"
 
 # Grabadores locales (no pasan por el portal): se detectan por proceso.
 GRABADORES=(wf-recorder gpu-screen-recorder wl-screenrec obs)
@@ -30,7 +30,7 @@ ESPERA_EVENTOS=0.3 # calma tras un evento de PipeWire antes de recalcular
 # múltiplos de INTERVALO, a la vez que el resto de monitores y el tic de AGS, en
 # vez de en una fase propia. Sin la librería, plazos fijos sin alinear.
 # shellcheck source=lib/espera.sh
-if ! source "$HOME/.config/hypr/scripts/lib/espera.sh" 2>/dev/null; then
+if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/espera.sh" 2>/dev/null; then
     esperar_alineado() { sleep "$1"; }
     segundos_hasta_alineado() { espera_alineada=$1; }
 fi

@@ -12,7 +12,7 @@ after(() => c.borrar())
 const REGLA = "/etc/ananicy.d/gigishell-ags.rules"
 assert.ok(c.leer(SCRIPT).includes(REGLA))
 c.escribir(SCRIPT, c.leer(SCRIPT).replace(REGLA, join(c.casa, "regla")))
-const carpeta = join(c.casa, ".config/ags/scripts/ananicy")
+const carpeta = join(c.casa, "config/ags/scripts/ananicy")
 mkdirSync(carpeta, { recursive: true })
 copyFileSync(new URL("../../../ags/scripts/ananicy/gjs", import.meta.url), join(carpeta, "gjs"))
 chmodSync(join(carpeta, "gjs"), 0o755)
@@ -27,7 +27,7 @@ const arrancar = (eleccion: string | null, regla = true) => {
   else rmSync(join(c.casa, "regla"), { force: true })
   const r = c.ejecutar()
   assert.equal(r.status, 0, r.stderr)
-  assert.deepEqual(c.ordenes(), [["ags", "run", `${c.casa}/.config/ags/`]])
+  assert.deepEqual(c.ordenes(), [["ags", "run", `${c.casa}/config/ags/`]])
   return r.stdout.trim().split("\n")
 }
 const PATH = join(c.casa, "bin")

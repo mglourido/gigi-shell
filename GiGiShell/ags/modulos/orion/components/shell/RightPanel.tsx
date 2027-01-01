@@ -15,7 +15,7 @@ import {
   type AppContextItem,
 } from "../../state"
 import { addFavorite, removeFavorite, isFavorite, favorites } from "../../data/favorites"
-import { rutasDeConfig } from "../../data/appResolver"
+import { localizarConfiguracionApp } from "../../data/configuracionApps"
 import { olvidarApp } from "../../data/historial"
 import { invalidarCatalogoApps } from "../../../../servicios/aplicaciones/invalidacionCatalogo"
 import { desinstalarApp } from "../../data/uninstall"
@@ -47,10 +47,6 @@ function tipoDeFichero(ruta: string): string {
   const ext = extensionDe(ruta)
   if (ext) return `.${ext.toUpperCase()}`
   return GLib.file_test(ruta, GLib.FileTest.IS_EXECUTABLE) ? "BINARIO" : "SIN EXTENSIÓN"
-}
-
-function guessConfigPath(execName: string, appId: string): string | null {
-  return rutasDeConfig(execName, appId, GLib.get_home_dir()).find(p => GLib.file_test(p, GLib.FileTest.EXISTS)) ?? null
 }
 
 export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
@@ -325,10 +321,10 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
     }
 
     agregarAccion("document-edit-symbolic", "Editar config", () => {
-      const p = guessConfigPath(app.execName, app.appId)
+      const p = localizarConfiguracionApp(app.execRaw, app.appId)
       execAsync(prioridadNormal(p
         ? ["xdg-open", p]
-        : ["kitty", "--", "bash", "-c", `echo 'No config para ${app.execName}'; sleep 3`])
+        : ["kitty", "--", "bash", "-c", 'printf "No config para %s\\n" "$1"; sleep 3', "bash", app.execName])
       ).catch(() => {})
       hidePanel()
     })

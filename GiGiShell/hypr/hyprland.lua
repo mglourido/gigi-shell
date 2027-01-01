@@ -30,6 +30,14 @@
 
 GiGiShell = {}  -- espacio de funciones invocables desde `hyprctl eval`
 
+-- Con -c se puede cargar solo el archivo de entrada desde otra carpeta.
+-- Los módulos vecinos tienen prioridad; el enlace instalado en XDG es la reserva.
+local config_usuario = os.getenv("XDG_CONFIG_HOME")
+if not config_usuario or config_usuario:sub(1, 1) ~= "/" then
+  config_usuario = (os.getenv("HOME") or "") .. "/.config"
+end
+package.path = package.path .. ";" .. config_usuario .. "/hypr/?.lua"
+
 local util = require("gigishell.util")
 
 -- Render: la gestión de color del compositor SIGUE apagada — hyprsunset es el

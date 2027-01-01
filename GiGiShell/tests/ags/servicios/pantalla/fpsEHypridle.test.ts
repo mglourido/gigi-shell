@@ -10,7 +10,7 @@ const [clienteJuegoEnFoco, enfocar] = createState<object | null>(null)
 simular({
   "gi://GLib": { default: GLib },
   "ags/process": { execAsync },
-  "../../modulos/ajustes/preferences": { fpsAnimaciones, fpsAnimacionesJuego },
+  "../../estado/preferencias.ts": { fpsAnimaciones, fpsAnimacionesJuego },
   "../juegos/registro": { clienteJuegoEnFoco },
 })
 const { topeFps, suscribirTopeFps } = await import("../../../../ags/servicios/pantalla/fps.ts")

@@ -3,8 +3,8 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createState, ficheros, GLib, simular } from "../../../servicios/energia/_falsos.ts"
 
-const RUTA = "/falso/casa/.local/share/orion/favorites.json"
-const HISTORIAL = "/falso/casa/.local/share/orion/historial.json"
+const RUTA = "/falso/datos/orion/favorites.json"
+const HISTORIAL = "/falso/datos/orion/historial.json"
 const app = (id: string, exec = id) => ({ id, name: id.toUpperCase(), exec, iconName: `i-${id}` })
 let validar: (l: any[]) => { list: any[]; anyChanged: boolean } = (list) => ({ list, anyChanged: false })
 let resolver: (a: any) => any = (a) => ({ available: true, changed: false, exec: a.exec })

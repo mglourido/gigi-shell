@@ -28,9 +28,7 @@ import preparacion_fondo  # noqa: E402
 
 
 DIRECTORIO = Path(__file__).resolve().parents[2] / "Wallpapers"
-# La ruta debe coincidir con `path` en hyprlock.conf, cuyo parser no puede
-# resolver un XDG_CACHE_HOME alternativo al cargar la imagen inicial.
-CACHE = Path.home() / ".cache" / "gigishell"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "gigishell"
 ESTADO = CACHE / "hyprlock-fondos.json"
 ENLACE = CACHE / "hyprlock-fondo"
 EXTENSIONES = (".jpg", ".jpeg", ".png", ".webp")

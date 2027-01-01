@@ -7,7 +7,7 @@ import GLib from "gi://GLib"
 import { validateFavorites, resolveExec, invalidateCache } from "./appResolver"
 import { registrarApp } from "./historial"
 
-const DISK_PATH = `${GLib.get_home_dir()}/.local/share/orion/favorites.json`
+const DISK_PATH = `${GLib.get_user_data_dir()}/orion/favorites.json`
 
 export interface FavoriteApp {
   id: string
@@ -19,7 +19,7 @@ export interface FavoriteApp {
 const DEFAULT_FAVORITES: FavoriteApp[] = []
 
 function ensureDir() {
-  GLib.mkdir_with_parents(`${GLib.get_home_dir()}/.local/share/orion`, 0o755)
+  GLib.mkdir_with_parents(`${GLib.get_user_data_dir()}/orion`, 0o755)
 }
 
 export function loadFromDisk(): FavoriteApp[] {

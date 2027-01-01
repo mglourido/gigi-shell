@@ -10,7 +10,7 @@ import { cargarComunes, estado } from "../_comunes.ts"
 import t from "../../../../../ags/textos/ajustes/wallpapers.json" with { type: "json" }
 
 const leer = (r: string) => readFileSync(new URL(`../../../../../${r}`, import.meta.url), "utf8")
-const prefs = leer("ags/modulos/ajustes/estado/preferencias.ts")
+const prefs = leer("ags/estado/preferencias.ts")
 const sh = leer("hypr/scripts/wallpaper.sh")
 const numero = (texto: string, re: RegExp) => Number(texto.match(re)![1])
 const AUTO = numero(prefs, /ESPERA_ARRANQUE_AUTO = ([\d.]+)/)

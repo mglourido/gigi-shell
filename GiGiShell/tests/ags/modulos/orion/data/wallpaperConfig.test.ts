@@ -20,8 +20,8 @@ simular({
   "gi://Gio": { default: { FileMonitorFlags: { NONE: 0 }, File: { new_for_path: (r: string) => ({
     monitor_file: () => ({ connect: (s: string, f: () => void) => { if (s === "changed") vigilados.set(r, f) } }) }) } } },
   ags: { createState }, "ags/process": { execAsync },
-  "../../../utilidades/rutas": { RAIZ_REPO: "/falso/repo" },
-  "../../../servicios/fondos/carpetasFondos": {
+  "../../utilidades/rutas": { RAIZ_REPO: "/falso/repo" },
+  "./carpetasFondos": {
     listWallpapers: () => disponibles, huellasDe: () => huellas,
     alCambiarFondos: (f: () => void) => { cambianFondos = f }, sincronizarVigilancia: () => {},
   },

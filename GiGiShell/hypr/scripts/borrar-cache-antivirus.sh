@@ -30,7 +30,7 @@
 set -u
 
 BIN="$HOME/.local/bin/gigishell-eventd"
-CACHE="$HOME/.cache/gigishell"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell"
 RUNTIME="${XDG_RUNTIME_DIR:-}"
 [[ -n "$RUNTIME" && -d "$RUNTIME" ]] || RUNTIME="$CACHE"
 PIDFILE="$RUNTIME/gigishell-eventd.pid"
