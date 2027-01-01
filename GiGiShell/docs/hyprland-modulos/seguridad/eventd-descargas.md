@@ -27,7 +27,7 @@ levantada (`CALMA_PAUSA`), para que salir del juego y volver no arranque un `cla
 firmas) que la pausa mataría enseguida. **La raíz de Descargas se vigila siempre**, también en pausa: un barrido en
 pausa no recorre nada y sin la raíz nadie despertaría el bucle.
 
-## Estado en `~/.cache/gigishell/`
+## Estado en `${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/`
 
 - **`download-index`**: binario, cabecera `GGDIDX2\n` y 24 B por fichero (XXH64 de la ruta, mtime, tamaño;
   `clave()`). Con la ruta entera el índice ocupaba ~5 MB, la arena del hilo se quedaba en ~15 MB y cada cambio
@@ -150,7 +150,7 @@ base*, y lo modificado en los últimos 15 s) y lo movido fuera durante el escane
   bucle de `pasada()`: `clamscan` escribe cada resultado al momento y en el orden de la lista. Pasarse, o
   cancelarlo, mata el proceso y **relanza los demás**.
 - **ZIP por tandas** (`avTandasZip`): los de más de 1 GB abiertos se extraen de 1 GB en 1 GB en
-  `~/.cache/gigishell/antivirus-tandas` (en disco: `/tmp` suele ser RAM). De una pieza, la RAM de `clamscan` crece con
+  `${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/antivirus-tandas` (en disco: `/tmp` suele ser RAM). De una pieza, la RAM de `clamscan` crece con
   el ZIP (1,4 GB con uno de 0,5 GB) y no admite más de 2 GB. Los nombres son números, **nunca la ruta del ZIP**, y se
   cuentan los bytes que salen, no los declarados. Una entrada de más de 2 GB, cifrada o dañada deja el ZIP
   «sin analizar» con cuántas faltan (`parcial`). Tras una pausa se repite solo la tanda a medias (`AVANCES`, en memoria).

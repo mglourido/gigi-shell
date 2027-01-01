@@ -32,7 +32,7 @@ use crate::clamav::{Motivo, TOPE_FICHERO};
 use crate::cola::{self, ControlAuto};
 use crate::motor::{self, Incierto};
 use crate::notif::{aviso_con_boton, formatear, log, notificar, recortar, Grupo, Salida};
-use crate::sistema::{directorio_configuracion, hay_juegos_abiertos, home, Config};
+use crate::sistema::{cache_gigishell, directorio_configuracion, hay_juegos_abiertos, home, Config};
 
 const DELAY: Duration = Duration::from_secs(13);
 const SETTLE: u64 = 15;
@@ -433,7 +433,7 @@ fn contenidos_limpios(lote: &[PathBuf], contenidos: &[Option<u64>], hechos: &Has
 }
 
 pub fn fichero_sellos() -> PathBuf {
-    home().join(".cache/gigishell/download-hashes")
+    cache_gigishell().join("download-hashes")
 }
 
 /// Sellos retirados que el escáner aún tiene en memoria. Su cerrojo serializa además las
@@ -625,9 +625,8 @@ fn ruta_bytes(p: &Path) -> &[u8] {
 
 impl Escaner {
     fn nuevo(salida: Salida, dir: PathBuf) -> Self {
-        let h = home();
         let persistir = salida == Salida::Real;
-        let cache = h.join(".cache/gigishell");
+        let cache = cache_gigishell();
         if persistir {
             let _ = fs::create_dir_all(&cache);
             let _ = fs::remove_file(cache.join("download-seen")); // estado viejo (ruta|tamaño)
@@ -669,7 +668,7 @@ impl Escaner {
             idx_file,
             hash_file,
             fallos_file,
-            cfg: Config::new(h.join(".config/gigishell/security.json")),
+            cfg: Config::new(directorio_configuracion().join("gigishell/security.json")),
         }
     }
 

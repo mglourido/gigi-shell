@@ -28,7 +28,7 @@ FIRMAS_SCRIPT="${FIRMAS_SCRIPT:-$HOME/.config/hypr/scripts/actualizar-firmas.sh}
 # `actualizar-firmas.sh --auto`: `hyprctl reload full-reset` vuelve a ejecutar el autostart, y sin
 # esto cada recarga reintentaría la descarga cuando el arranque anterior falló (sin red, por
 # ejemplo). No es un temporizador: nadie lo consulta si nadie arranca la sesión.
-FIRMAS_MARCA="${FIRMAS_MARCA:-$HOME/.cache/gigishell/firmas-auto}"
+FIRMAS_MARCA="${FIRMAS_MARCA:-${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/firmas-auto}"
 
 # ¿Está encendido el interruptor "actualizar las firmas al iniciar sesión"? Ausente o ilegible =
 # SÍ (es el valor por defecto en la UI, y con la base vacía el escáner de descargas no da NADA por

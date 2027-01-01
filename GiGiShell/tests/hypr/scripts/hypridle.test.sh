@@ -29,7 +29,15 @@ igual "sin JSON, el derivado viejo no sobrevive" '' "$(cat "$DERIVADO")"
 for v in IDLE_DPMS IDLE_LOCK IDLE_SUSPEND IDLE_HIBERNATE IDLE_ANTES_DE_DORMIR; do
     grep -q "^\$$v *=" "$RAIZ/hypr/hypridle.conf" || fallo "hypridle.conf no define \$$v"
 done
-grep -q '^source *= *~/.cache/gigishell/hypridle.conf' "$RAIZ/hypr/hypridle.conf" || fallo "hypridle.conf no lee el derivado"
+grep -q '^source = \$gigishell_cache/gigishell/hypridle.conf$' "$RAIZ/hypr/hypridle.conf" || fallo "hypridle.conf no lee el derivado XDG"
+igual "caché por defecto si XDG no está definido" '$IDLE_LOCK = 60' \
+    "$(echo '{"lock":{"timeout":60,"enabled":true}}' > "$JSON"
+       aislado XDG_CACHE_HOME= "$BASH_REAL" "$GUIONES/hypridle.sh"
+       cat "$DERIVADO")"
+echo '{"lock":{"timeout":80,"enabled":true}}' > "$JSON"
+aislado XDG_CACHE_HOME="$T/cache personalizada" "$BASH_REAL" "$GUIONES/hypridle.sh"
+igual "usa la caché XDG personalizada" '$IDLE_LOCK = 80' "$(cat "$T/cache personalizada/gigishell/hypridle.conf")"
+igual "la caché por defecto conserva su contenido" '$IDLE_LOCK = 60' "$(cat "$DERIVADO")"
 
 : > "$T/vivo"; correr --falso
 contiene "rearmar: mata el anterior por nombre exacto" '^pkill -x hypridle' "$(registro)"

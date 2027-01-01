@@ -36,13 +36,12 @@ mod xxh64;
 
 use std::io::{BufRead, Write};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
-use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
 use notif::{hilo, log, notificar, Salida};
 use reglas::Monitor;
-use sistema::{directorio_configuracion, home, Config, Real};
+use sistema::{directorio_configuracion, Config, Real};
 
 /// Caídas toleradas en la ventana antes de rendirse.
 const CAIDAS_MAX: usize = 5;
@@ -192,10 +191,7 @@ fn seguir_journal(m: &mut Monitor<Real>) -> Result<(), String> {
 fn instancia_unica() {
     use std::io::{Read, Seek};
     use std::os::fd::AsRawFd;
-    let dir = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .filter(|d| d.is_dir())
-        .unwrap_or_else(|| home().join(".cache/gigishell"));
+    let dir = motor::carpeta_privada();
     let _ = std::fs::create_dir_all(&dir);
     let ruta = dir.join("gigishell-eventd.pid");
     let Ok(mut f) = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&ruta) else {

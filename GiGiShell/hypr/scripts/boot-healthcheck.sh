@@ -13,7 +13,7 @@
 
 # El log es solo diagnóstico y se regenera en cada arranque: va a la caché, no a ~/.config. Se
 # recorta a las últimas LOG_MAX_LINEAS líneas (unas 5 por arranque limpio) antes de escribir.
-LOG="$HOME/.cache/gigishell/boot-healthcheck.log"
+LOG="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/boot-healthcheck.log"
 LOG_MAX_LINEAS=500
 mkdir -p "$(dirname "$LOG")"
 if [[ -f "$LOG" ]] && (( $(wc -l < "$LOG") > LOG_MAX_LINEAS )); then

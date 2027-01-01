@@ -55,7 +55,7 @@ source "$HOME/.config/hypr/scripts/lib/firmas.sh" 2>/dev/null || {
     $modo_auto && exit 0
     # A mano se sigue adelante, pero la marca tiene que existir igual (la lee el bloque de
     # abajo y `set -u` no perdona una variable sin definir).
-    FIRMAS_MARCA="$HOME/.cache/gigishell/firmas-auto"
+    FIRMAS_MARCA="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/firmas-auto"
 }
 
 NOTIF_APP="$APP"

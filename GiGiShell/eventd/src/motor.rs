@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use crate::clamav::{error_de_firmas, interpretar, Motivo, Veredicto, OPCIONES, TOPE_FICHERO};
 use crate::notif::{log, recortar};
-use crate::sistema::{en_path, home};
+use crate::sistema::{cache_gigishell, en_path};
 
 /// Lo que se descomprime de cada vez. En disco, no en /tmp: suele ser RAM.
 const TANDA: u64 = 1024 * 1024 * 1024;
@@ -141,11 +141,11 @@ pub fn carpeta_privada() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .filter(|d| d.is_dir())
-        .unwrap_or_else(|| home().join(".cache/gigishell"))
+        .unwrap_or_else(cache_gigishell)
 }
 
 fn carpeta_tandas() -> PathBuf {
-    home().join(".cache/gigishell/antivirus-tandas")
+    cache_gigishell().join("antivirus-tandas")
 }
 
 /// Lo que dejara un corte de luz o un `kill` a mitad de una tanda.

@@ -3,8 +3,7 @@
 #
 # Es la ÚNICA forma de lanzar hypridle en esta sesión: lo llaman gigishell/autostart.lua al
 # iniciar y AGS (servicios/pantalla/reinicioHypridle.ts) cada vez que cambian los tiempos o hay
-# que rearmar los listeners. Un `hypridle` a pelo arranca con los valores POR DEFECTO de
-# hypridle.conf, no con los del usuario.
+# que rearmar los listeners. El script regenera los tiempos de Ajustes en cada arranque.
 #
 # ── Por qué existe ───────────────────────────────────────────────────────────
 # Antes AGS reescribía los `timeout =` de hypr/hypridle.conf, que está versionado: cada cambio
@@ -14,8 +13,8 @@
 #
 #   ~/.config/gigishell/inactividad.json  ← LA AUTORIDAD. Lo escribe AGS
 #                                           (servicios/pantalla/inactividadAhorro.ts).
-#   ~/.cache/gigishell/hypridle.conf      ← DERIVADO: solo variables `$IDLE_*`, lo genera este
-#                                           script en cada arranque. Borrarlo no pierde nada.
+#   ${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/hypridle.conf
+#                                        ← DERIVADO: variables `$IDLE_*` para hypridle.conf.
 #   ~/.config/hypr/hypridle.conf          ← ESTÁTICO y versionado: hace `source =` del derivado
 #                                           y usa las variables. Nadie lo edita en ejecución.
 #
@@ -34,9 +33,7 @@
 set -uo pipefail
 
 JSON="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/inactividad.json"
-# Ruta FIJA, sin XDG_CACHE_HOME: hypridle.conf la escribe literal en su `source =` (hyprlang
-# expande `~`, no variables de entorno), así que las dos tienen que coincidir siempre.
-DERIVADO="$HOME/.cache/gigishell/hypridle.conf"
+DERIVADO="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/hypridle.conf"
 
 mkdir -p "${DERIVADO%/*}"
 tmp="$(mktemp "${DERIVADO}.XXXXXX")" || exit 1
