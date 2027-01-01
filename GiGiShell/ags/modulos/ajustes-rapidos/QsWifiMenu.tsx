@@ -35,6 +35,7 @@ import FilaEthernetQs from "./componentes/FilaEthernetQs"
 import { observarEstadoEthernet, refrescarEstadoEthernet, type EstadoEthernet } from "../../servicios/red/estadoEthernet"
 import QsMenuHeader from "./componentes/QsMenuHeader"
 import { handleSearchSectionKey } from "./tecladoBusqueda"
+import { netSpeed } from "./velocidadRedQs"
 
 export default function QsWifiMenu({ onBack }: { onBack: () => void }) {
   const wifi = observarPuntosAccesoWifi()

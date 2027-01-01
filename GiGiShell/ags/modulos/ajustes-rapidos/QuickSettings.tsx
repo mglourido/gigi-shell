@@ -2,7 +2,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { createState, createBinding, For, With, createComputed, onCleanup } from "ags"
 import GLib from "gi://GLib"
-import { bytesPorSegundo, formatearVelocidad, sumarBytesInterfaces } from "../../servicios/red/velocidadRed"
+import { netSpeed } from "./velocidadRedQs"
 import BarrasSenalWifi from "./componentes/BarrasSenalWifi"
 import { iniciarPreparacion, trasPreparacion } from "../../estado/relevoPaneles"
 import ProfileAvatar from "../ajustes/ProfileAvatar"
@@ -238,56 +238,6 @@ function QsHeader() {
 }
 
 // ── Section 2: Tiles ──────────────────────────────────────────────────────────
-
-// ── Network Speed Logic (Global) ──────────────────────────────────────────────
-const [netSpeed, setNetSpeed] = createState({ up: "0B", down: "0B" })
-let lastBytes = { up: 0, down: 0, time: 0 }
-
-// Lee /proc/net/dev en el propio proceso: es un fichero de kernel diminuto y
-// leerlo cuesta microsegundos, frente al `bash -c cat` que se lanzaba cada
-// segundo con el panel abierto.
-const sampleNetSpeed = () => {
-  try {
-    const [ok, contenido] = GLib.file_get_contents("/proc/net/dev")
-    if (!ok) return
-    const total = sumarBytesInterfaces(new TextDecoder().decode(contenido))
-    const now = Date.now()
-    if (lastBytes.time > 0) {
-      const segundos = (now - lastBytes.time) / 1000
-      const down = formatearVelocidad(bytesPorSegundo(lastBytes.down, total.bajada, segundos))
-      const up = formatearVelocidad(bytesPorSegundo(lastBytes.up, total.subida, segundos))
-      // Con la red en reposo el texto no cambia: sin emitir no se reevalúa el tile ni cada fila.
-      const actual = netSpeed.get()
-      if (actual.down !== down || actual.up !== up) setNetSpeed({ down, up })
-    }
-    lastBytes = { down: total.bajada, up: total.subida, time: now }
-  } catch (error) {
-    console.warn("No se pudo leer la velocidad de red:", error)
-  }
-}
-
-// El muestreo de velocidad solo corre mientras QS está abierto (se abre poco):
-// arranca al abrir y se detiene al cerrar, en vez de un timer eterno gateado que
-// despertaba la CPU 1×/s siempre. Al abrir se resiembra lastBytes para que el
-// primer tick no calcule un pico sobre todo el tiempo que estuvo cerrado.
-let netSpeedTimer: number | null = null
-// OJO: el callback de subscribe en gnim se invoca SIN argumentos, hay que leer
-// .get() dentro (no `subscribe((v) => …)`, que daría v === undefined siempre).
-quickSettingsVisible.subscribe(() => {
-  if (quickSettingsVisible.get()) {
-    if (netSpeedTimer !== null) return
-    lastBytes = { up: 0, down: 0, time: 0 }
-    sampleNetSpeed()
-    netSpeedTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
-      sampleNetSpeed()
-      return GLib.SOURCE_CONTINUE
-    })
-  } else if (netSpeedTimer !== null) {
-    GLib.source_remove(netSpeedTimer)
-    netSpeedTimer = null
-    setNetSpeed({ up: "0B", down: "0B" })
-  }
-})
 
 function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, onMicClick, onCamaraClick }: {
   onWifiClick: () => void,
