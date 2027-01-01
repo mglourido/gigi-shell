@@ -2343,7 +2343,13 @@ configure_default_shell() {
 
     [[ -f "$SCSS" ]] || die "Falta $SCSS. La copia de GiGiShell está incompleta; vuelve a ejecutar el instalador o comprueba la rama '$BRANCH'."
     source "$GIGISHELL/bin/lib/iconos-workspace.sh" || die "Falta el validador de iconos del workspace."
-    problema_iconos="$(validar_iconos_workspace "$GIGISHELL/ags/config")" || die "$problema_iconos. Comprueba el checkout de GiGiShell."
+    estado_iconos=0
+    problema_iconos="$(validar_iconos_workspace "$GIGISHELL/ags/config")" || estado_iconos=$?
+    case "$estado_iconos" in
+      0) ;;
+      2) warn "$problema_iconos." ;;
+      *) die "$problema_iconos. Comprueba el checkout de GiGiShell." ;;
+    esac
     # out.css es una caché fuera del repo (~/.cache/gigishell/): la genera
     # ags/scripts/compilar-css.sh (el mismo que corre antes de cada `ags run`). Sin sass solo es fatal si no hay ninguno previo.
     info "Compilando el CSS de AGS ..."

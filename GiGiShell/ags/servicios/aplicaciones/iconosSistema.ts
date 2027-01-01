@@ -12,12 +12,14 @@ type IconoConDatos = Gio.Icon & {
 const observadores = new Set<() => void>()
 let tema: Gtk.IconTheme | null = null
 let vigilandoCatalogo = false
+let avisoPendiente: number | null = null
 let raicesHicolor: string[] | null = null
 let raicesTemas: string[] | null = null
 const originales = new Map<string, Gio.FileIcon | null>()
 const arteSteam = new Map<string, Gio.FileIcon | null>()
 
-// Un pack ajeno al tema activo puede cambiar sin emitir señales de GTK ni de GIO.
+// Un pack ajeno al tema activo puede cambiar sin emitir señales de GTK ni de GIO. Solo caducan las
+// ausencias: un acierto se comprueba al reutilizarlo y no vuelve a recorrer el disco.
 const VIGENCIA_US = 30_000_000
 let expiraEn = 0
 
@@ -29,13 +31,28 @@ function invalidar(): void {
   expiraEn = 0
 }
 
+function olvidarAusencias(): void {
+  for (const cache of [originales, arteSteam]) {
+    for (const [nombre, icono] of cache) if (!icono) cache.delete(nombre)
+  }
+  // Un pack recién instalado añade carpetas.
+  raicesHicolor = null
+  raicesTemas = null
+}
+
 function alCambiarIconos(): void {
   invalidar()
-  for (const actualizar of [...observadores]) {
-    try { actualizar() } catch (error) {
-      console.error("[aplicaciones] No se pudieron actualizar los iconos:", error)
+  if (!observadores.size || avisoPendiente !== null) return
+  // Una instalación puede emitir varias señales seguidas; se refresca una vez.
+  avisoPendiente = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+    avisoPendiente = null
+    for (const actualizar of [...observadores]) {
+      try { actualizar() } catch (error) {
+        console.error("[aplicaciones] No se pudieron actualizar los iconos:", error)
+      }
     }
-  }
+    return GLib.SOURCE_REMOVE
+  })
 }
 
 function obtenerTema(): Gtk.IconTheme | null {
@@ -61,7 +78,13 @@ function iniciarObservacion(): void {
 export function observarCambiosIconos(actualizar: () => void): () => void {
   iniciarObservacion()
   observadores.add(actualizar)
-  return () => { observadores.delete(actualizar) }
+  return () => {
+    observadores.delete(actualizar)
+    if (!observadores.size && avisoPendiente !== null) {
+      GLib.source_remove(avisoPendiente)
+      avisoPendiente = null
+    }
+  }
 }
 
 export function existeEnTema(nombre: string): boolean {
@@ -98,13 +121,16 @@ function directoriosFlatpak(): string[] {
   ]
 }
 
+/** Sin `pixmaps`: GTK lo incluye, pero guarda imágenes sueltas y no temas. */
 function directoriosGtk(): string[] {
-  return obtenerTema()?.get_search_path() ?? []
+  return (obtenerTema()?.get_search_path() ?? [])
+    .filter((dir) => GLib.path_get_basename(dir) !== "pixmaps")
 }
 
 function obtenerRaicesHicolor(): string[] {
   return raicesHicolor ??= [...new Set([...directoriosXdg(), ...directoriosFlatpak(), ...directoriosGtk()])]
     .map((dir) => GLib.build_filenamev([dir, "hicolor"]))
+    .filter((dir) => GLib.file_test(dir, GLib.FileTest.IS_DIR))
 }
 
 function obtenerRaicesTemas(): string[] {
@@ -152,13 +178,13 @@ function buscarArchivo(
   extensiones: readonly string[],
 ): Gio.FileIcon | null {
   iniciarObservacion()
+  const previo = cache.get(nombre)
+  if (previo && archivoIconoUtilizable(previo)) return previo
   const ahora = GLib.get_monotonic_time()
   if (ahora >= expiraEn) {
-    invalidar()
+    olvidarAusencias()
     expiraEn = ahora + VIGENCIA_US
-  }
-  const previo = cache.get(nombre)
-  if (previo === null || (previo && archivoIconoUtilizable(previo))) return previo
+  } else if (previo === null) return null
 
   for (const raiz of obtenerRaices()) {
     for (const directorio of directorios) {

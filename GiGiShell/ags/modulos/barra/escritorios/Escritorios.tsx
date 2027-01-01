@@ -7,6 +7,7 @@ import { workspaceVisibleLimit, wsPreviewEnabled } from "../../ajustes/preferenc
 import { wsPreviewSuspended } from "../../../servicios/energia/powerState"
 import {
   obtenerHyprland,
+  hayOperacionEscritorios,
   suscribirDatosEscritorios,
 } from "../../../servicios/escritorios/controlador"
 import {
@@ -239,7 +240,9 @@ export default function Escritorios(
   }
 
   const dejarDatos = suscribirDatosEscritorios(actualizar)
-  const dejarIconos = observarCambiosIconos(actualizar)
+  const dejarIconos = observarCambiosIconos(() => {
+    if (!hayOperacionEscritorios()) actualizar()
+  })
   const dejarLimite = workspaceVisibleLimit.subscribe(actualizar)
   const dejarVisibilidad = visibilidad.visible.subscribe(() => {
     if (visibilidad.visible.get()) fijarEscritoriosRenderizados(escritorios.get())

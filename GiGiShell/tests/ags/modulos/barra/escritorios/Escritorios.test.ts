@@ -19,6 +19,7 @@ let clientes = [cliente("a1", 1), cliente("b2", 2), cliente("c3", 3), cliente("z
 let refrescarDatos: () => void = () => {}
 const cambiosIconos = new Set<() => void>()
 let glifo = "G"
+let operacion = false
 // Lo que contesta el compositor al preguntarle por Ctrl.
 let control = false
 let suscripciones = 0
@@ -48,6 +49,7 @@ if (!sinAgs) {
         get_workspaces: () => espacios, get_clients: () => clientes,
         focusedClient: { address: "a1", monitor: { id: 0 } },
       }),
+      hayOperacionEscritorios: () => operacion,
       suscribirDatosEscritorios: (fn: () => void) => { suscripciones++; refrescarDatos = fn; fn(); return () => { suscripciones-- } },
     },
     "ags/servicios/escritorios/operaciones": {
@@ -131,9 +133,15 @@ test("un cambio de iconos refresca la barra sin una señal de Hyprland", { skip:
   assert.ok(iconos().includes("G"))
   glifo = "Nuevo glifo"
   try {
+    // A mitad de un intercambio se vería el orden intermedio; al terminar avisa el controlador.
+    operacion = true
+    for (const cambiar of cambiosIconos) cambiar()
+    assert.ok(iconos().includes("G"))
+    operacion = false
     for (const cambiar of cambiosIconos) cambiar()
     assert.ok(iconos().includes("Nuevo glifo"))
   } finally {
+    operacion = false
     glifo = "G"
     desmontar()
   }

@@ -168,7 +168,12 @@ fi
 [[ -s "${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/out.css" ]] || warn "~/.cache/gigishell/out.css aún no está compilado (lo genera ags/scripts/compilar-css.sh al arrancar AGS)"
 if [[ -f "$GIGISHELL/bin/lib/iconos-workspace.sh" ]]; then
   source "$GIGISHELL/bin/lib/iconos-workspace.sh"
-  problema_iconos="$(validar_iconos_workspace "$GIGISHELL/ags/config")" || fail "$problema_iconos"
+  problema_iconos="$(validar_iconos_workspace "$GIGISHELL/ags/config")"
+  case $? in
+    0) ;;
+    2) warn "$problema_iconos" ;;
+    *) fail "$problema_iconos" ;;
+  esac
 fi
 # Catálogo de avisos del sistema: sin él la pestaña Sistema sale vacía y ningún aviso trae
 # sus efectos de fábrica. La validación completa (ids, alias, anulaciones) es el test

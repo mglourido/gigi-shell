@@ -83,6 +83,12 @@ export function obtenerHyprland() {
   return hyprland
 }
 
+/** Quien refresque por una señal ajena a Hyprland debe saltarse el aviso mientras dure: al terminar
+ *  se notifica a todos los suscriptores. */
+export function hayOperacionEscritorios(): boolean {
+  return operacionesEnCurso > 0
+}
+
 export function iniciarOperacionEscritorios() {
   operacionesEnCurso++
 }
