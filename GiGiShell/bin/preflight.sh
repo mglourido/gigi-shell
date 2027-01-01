@@ -110,7 +110,7 @@ while IFS= read -r modulo; do
 done < <(sed -nE 's/^[[:space:]]*util\.carga\("([^"]+)"\).*/\1/p' "$GIGISHELL/hypr/hyprland.lua")
 
 # Los perfiles de GPU no se cargan por nombre fijo (los elige el fichero local
-# ~/.config/gigishell/gpu-perfil), así que se validan contra la tabla de válidos.
+# ${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil), así que se validan contra la tabla de válidos.
 while IFS= read -r perfil; do
   [[ -f "$GIGISHELL/hypr/gigishell/gpu/$perfil.lua" ]] || fail "perfil de GPU ausente: gigishell/gpu/$perfil.lua"
 done < <(sed -nE 's/^[[:space:]]*\["([^"]+)"\][[:space:]]*=[[:space:]]*true.*/\1/p' "$GIGISHELL/hypr/gigishell/gpu.lua")

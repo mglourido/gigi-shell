@@ -1,6 +1,6 @@
 -- ============================================================
 --  GPU — LAPTOP HÍBRIDA  (Intel Arc Arrow Lake + NVIDIA RTX 5060)
---  Elegido por ~/.config/gigishell/gpu-perfil (ver gigishell/gpu.lua).
+--  Elegido por ${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil (ver gigishell/gpu.lua).
 --
 --  Modelo: el COMPOSITOR y la PANTALLA corren en Intel (el eDP cuelga
 --  de i915). La NVIDIA queda SOLO para offload de juegos/render pesado.

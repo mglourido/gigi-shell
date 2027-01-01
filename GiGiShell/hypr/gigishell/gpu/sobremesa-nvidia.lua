@@ -1,6 +1,6 @@
 -- ============================================================
 --  GPU — SOBREMESA  (NVIDIA única, sin iGPU al mando)
---  Elegido por ~/.config/gigishell/gpu-perfil (ver gigishell/gpu.lua).
+--  Elegido por ${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil (ver gigishell/gpu.lua).
 --
 --  Aquí el compositor renderiza y escanea por la NVIDIA directamente.
 --  Ver: https://wiki.hypr.land/Nvidia/

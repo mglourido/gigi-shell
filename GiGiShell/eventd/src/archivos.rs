@@ -111,16 +111,16 @@ fn es_clave_ssh(ruta: &str, home: &str) -> bool {
     ruta == format!("{home}/.ssh/authorized_keys") || ruta == format!("{home}/.ssh/authorized_keys2")
 }
 
-/// Lo que ninguna actualización debe tocar: se avisa como siempre aunque haya una en
-/// curso. Las rutas del usuario no solo por eso: «hay una actualización» lo decide
-/// también un proceso llamado `apt`, y eso lo puede fingir cualquiera sin ser root.
+/// `ld.so.preload` y todo `$HOME` avisan como siempre aunque haya una actualización en
+/// curso. `$HOME` además porque «hay una actualización» lo decide también un proceso
+/// llamado `apt`, y eso lo puede fingir cualquiera sin ser root.
 fn nunca_de_paquetes(ruta: &str, home: &str) -> bool {
     ruta == "/etc/ld.so.preload" || (!home.is_empty() && ruta.starts_with(&format!("{home}/")))
 }
 
-/// Lo que los paquetes reescriben en cada actualización suya (kernel, `gawk.sh`, los
-/// `.desktop` de Plasma): durante una no dice nada, y mantenerlo en la tarjeta la haría
-/// salir casi siempre, que es justo lo que enseña a no leerla.
+/// Lo que los paquetes reescriben en cada actualización suya (kernel, `gawk.sh`):
+/// durante una no dice nada, y mantenerlo en la tarjeta la haría salir casi siempre,
+/// que es justo lo que enseña a no leerla.
 fn esperado_en_actualizacion(ruta: &str) -> bool {
     const RUTINA: &[&str] = &[
         "/boot/", "/etc/profile.d/", "/etc/ld.so.conf.d/", "/etc/cron.d/",
@@ -129,7 +129,9 @@ fn esperado_en_actualizacion(ruta: &str) -> bool {
     RUTINA.iter().any(|p| ruta.starts_with(p))
 }
 
-/// Categoría del aviso, o `None` si este cambio no merece ninguno.
+/// Categoría del aviso, o `None` si este cambio no merece ninguno. Durante una
+/// actualización, los `autostart/` globales (los `.desktop` de Plasma) se callan y las
+/// rutas XDG del usuario avisan como siempre, aunque estén fuera de `$HOME`.
 fn destino(
     clase: &Clase, ruta: &str, home: &str, en_tx: bool, persistencia: &PersistenciaXdg,
 ) -> Option<&'static str> {
@@ -254,7 +256,7 @@ impl PersistenciaXdg {
             Raiz { dir: config.join("autostart"), arbol: false },
             Raiz { dir: config.join("systemd/user"), arbol: true },
         ];
-        // Mantener también la vigilancia histórica de /etc/xdg.
+        // Es el valor por defecto de XDG_CONFIG_DIRS: se vigila aunque la sesión no lo incluya.
         let mut bases = vec![PathBuf::from("/etc/xdg")];
         if let Some(global) = global {
             for dir in std::env::split_paths(global).filter(|dir| dir.is_absolute()) {

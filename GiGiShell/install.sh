@@ -1121,7 +1121,7 @@ install_packages() {
     (( gestor_energia_activo )) && info "Se conserva el gestor de energía activo; no se instalará TLP."
   fi
 
-  # Controlador VA-API de NVIDIA, solo si hay una NVIDIA. Los perfiles que el paso `gpu`
+  # Controlador VA-API de NVIDIA, solo si hay una NVIDIA. El perfil que el paso `gpu`
   # elige para esas máquinas (sobremesa-nvidia) exporta LIBVA_DRIVER_NAME=nvidia y
   # NVD_BACKEND=direct, y sin este paquete esa
   # variable apunta a un driver que NO EXISTE: la aceleración de vídeo por hardware no

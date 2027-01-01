@@ -12,8 +12,8 @@
 //   token. Es un **secreto**: vive fuera del repositorio, como `spotify-creds.json`, y no se
 //   escribe nunca en un log ni en un mensaje de error.
 // - `$XDG_RUNTIME_DIR/ags/google-calendar-token.json` — el access token, que caduca en una hora.
-//   Va en el directorio de ejecución, que es tmpfs y se **borra al cerrar sesión**: un token de una
-//   hora no tiene por qué sobrevivir al cierre de sesión. Sin esa ruta, se queda en memoria.
+//   Va en tmpfs y se **borra al cerrar sesión**, así no hay que caducarlo a mano. Sin una ruta
+//   absoluta en `XDG_RUNTIME_DIR`, se queda solo en memoria.
 
 import GLib from "gi://GLib"
 import { cargarJsonCrudo, rutaConfig, saveJsonAsync } from "../../../servicios/almacenamiento/json.ts"
