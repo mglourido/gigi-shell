@@ -46,7 +46,6 @@ case "${1:-}" in
         comando_miniatura="\"$scripts/miniatura-portapapeles.sh\" \"{input}\" \"{output}\" \"{size}\""
         sel="$(cliphist list | LC_ALL=C awk -F '\t' -f "$scripts/lib/filas-portapapeles.awk" |
             rofi -dmenu -display-columns 2 \
-                -no-custom \
                 -show-icons \
                 -preview-cmd "$comando_miniatura" \
                 -kb-row-select Right \
@@ -54,6 +53,9 @@ case "${1:-}" in
                 -matching fuzzy \
                 -case-smart \
                 -theme-str "$tema_busqueda")" || exit 0
+        # Rofi devuelve también lo tecleado a mano; sin «id<tab>» no se restaura, o wl-copy
+        # vaciaría el portapapeles. No lo sustituyas por -no-custom: con el historial vacío
+        # rofi saldría sin mostrar la ventana.
         [[ "$sel" =~ ^[0-9]+$'\t' ]] || exit 0
         restaurar_entrada_portapapeles "$sel"
         ;;

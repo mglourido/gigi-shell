@@ -23,6 +23,11 @@ with (base / "llamadas").open("a") as f:
     f.write(json.dumps([nombre, *args]) + "\\n")
 abierto = base / "abierto"   # línea de comando del rofi que hay en pantalla
 if nombre in ("pgrep", "pkill"):
+    propio = args[:1] == ["-u"]
+    if propio:
+        args = args[2:]
+    elif (base / "ajeno").exists():   # el rofi de otro usuario: se ve, pero no se puede matar
+        sys.exit(0 if nombre == "pgrep" else 1)
     linea = abierto.read_text() if abierto.exists() else None
     casa = linea is not None and (args[0] == "-x" or re.search(args[1], linea))
     if casa and nombre == "pkill":
@@ -32,7 +37,7 @@ if nombre in ("pgrep", "pkill"):
 
 
 class Pruebas(unittest.TestCase):
-    def correr(self, abierto=None, comando=None, estado=0):
+    def correr(self, abierto=None, comando=None, estado=0, ajeno=False):
         temporal = tempfile.TemporaryDirectory()
         self.addCleanup(temporal.cleanup)
         d = Path(temporal.name)
@@ -42,6 +47,8 @@ class Pruebas(unittest.TestCase):
         (d / "bash").symlink_to(shutil.which("bash"))
         if abierto:
             (d / "abierto").write_text(abierto)
+        if ajeno:
+            (d / "ajeno").touch()
         r = subprocess.run(comando or [sys.executable, "-B", str(SCRIPT)], timeout=30,
                            env={"PATH": str(d), "HOME": str(d), "BASE": str(d)})
         self.assertEqual(r.returncode, estado)
@@ -58,6 +65,10 @@ class Pruebas(unittest.TestCase):
         nombres = [l[0] for l in llamadas]
         self.assertEqual(len(rofi), 1)
         self.assertLess(nombres.index("pkill"), nombres.index("rofi"))
+
+    def test_el_rofi_de_otro_usuario_no_impide_abrir_el_propio(self):
+        _, rofi = self.correr(ajeno=True)
+        self.assertEqual(len(rofi), 1)
 
     def test_lanza_por_el_lanzador_anclado_y_con_el_patron_compartido(self):
         _, (rofi,) = self.correr()

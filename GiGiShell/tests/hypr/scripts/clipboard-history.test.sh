@@ -24,7 +24,8 @@ case \$1 in
         esac ;;
     wipe) echo 'cliphist wipe' >> '$REG' ;;
 esac"
-falso rofi "cat > '$T/entradas'; printf '%s\n' \"\$(< '$T/eleccion')\"; [[ ! -e '$T/cancela' ]]"
+# Como el rofi real: con -no-custom y la lista vacía sale sin mostrar la ventana.
+falso rofi "cat > '$T/entradas'; [[ \" \$* \" == *' -no-custom '* && ! -s '$T/entradas' ]] && exit 0; : > '$T/mostrado'; printf '%s\n' \"\$(< '$T/eleccion')\"; [[ ! -e '$T/cancela' ]]"
 pick() {   # $1 = lo que devuelve rofi
     printf '%s' "$1" > "$T/eleccion"
     limpiar_registro
@@ -70,6 +71,10 @@ printf '7\thola\0icon\037thumbnail://cliphist:1" "x\n' > "$T/lista"
 pick $'7\t1 hola'
 igual "un texto copiado no puede añadir opciones a su fila" 0 "$(tr -dc '\0' < "$T/entradas" | wc -c)"
 
+: > "$T/lista"; rm -f "$T/mostrado"
+pick ''
+[[ -e $T/mostrado ]] || fallo "con el historial vacío el selector se abre igualmente"
+
 # ── Preferencia ──────────────────────────────────────────────────────────────
 echo '{"clipboardHistory":false}' > "$PREFS"
 pick $'7\t1 hola mundo'; no_contiene "apagado: ni selector ni copia" 'wl-copy' "$(registro)"
@@ -87,7 +92,7 @@ limpiar_registro; correr persistir
 contiene "persistir con el historial apagado" '^setsid --fork wl-clip-persist --clipboard regular$' "$(registro)"
 
 limpiar_registro; correr stop
-no_contiene "stop conserva los otros selectores" '^pkill -x rofi$' "$(registro)"
-contiene "stop cierra el selector del historial" '^pkill -f .*rofi -dmenu -display-columns 2' "$(registro)"
+no_contiene "stop conserva los otros selectores" '^pkill .*-x rofi$' "$(registro)"
+contiene "stop cierra el selector del historial" '^pkill -u [0-9]+ -f .*rofi -dmenu -display-columns 2' "$(registro)"
 contiene "stop borra el historial" '^cliphist wipe$' "$(registro)"
 fin

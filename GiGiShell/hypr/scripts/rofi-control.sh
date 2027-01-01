@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Identidad de los selectores y relevo del proceso que tiene el pidfile de Rofi.
+# Solo procesos propios: el pidfile es por usuario y el rofi de otro no se puede cerrar.
 
 patron_selector_rofi() {
     case "$1" in
@@ -13,13 +14,13 @@ patron_selector_rofi() {
 selector_rofi_abierto() {
     local patron
     patron=$(patron_selector_rofi "$1") || return
-    pgrep -f "$patron" >/dev/null
+    pgrep -u "$UID" -f "$patron" >/dev/null
 }
 
 cerrar_selector_rofi() {
     local patron
     patron=$(patron_selector_rofi "$1") || return
-    pkill -f "$patron"
+    pkill -u "$UID" -f "$patron"
 }
 
 alternar_selector_rofi() {
@@ -28,15 +29,15 @@ alternar_selector_rofi() {
 }
 
 relevar_rofi() {
-    pgrep -x rofi >/dev/null || return 0
-    pkill -x rofi || true
+    pgrep -u "$UID" -x rofi >/dev/null || return 0
+    pkill -u "$UID" -x rofi || true
     # El siguiente selector debe esperar a que el anterior libere el pidfile.
     local intento
     for intento in {1..20}; do
-        pgrep -x rofi >/dev/null || return 0
+        pgrep -u "$UID" -x rofi >/dev/null || return 0
         sleep 0.05
     done
-    ! pgrep -x rofi >/dev/null
+    ! pgrep -u "$UID" -x rofi >/dev/null
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

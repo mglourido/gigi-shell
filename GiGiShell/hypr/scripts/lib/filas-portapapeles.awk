@@ -30,7 +30,9 @@ function ruta_de(texto) {
     if (es_imagen_binaria) {
         printf "%s\t%d%cicon%c%s\n", identificador, NR, 0, 31, "thumbnail://cliphist:" identificador
     } else if (es_ruta_imagen && (ruta = ruta_de(texto)) != "" && ruta !~ /["\\[:cntrl:]]/) {
-        # Rofi vuelve a separar en argumentos el comando de miniatura.
+        # Rofi mete esta ruta en --preview-cmd SIN escapar y luego la parte en argumentos: con
+        # una comilla, un texto copiado elegiría dónde se escribe la miniatura; con un salto
+        # de línea, partiría la fila.
         printf "%s\t%d %s%cicon%c%s\n", identificador, NR, texto, 0, 31, "thumbnail://" ruta
     } else {
         print identificador "\t" NR " " texto

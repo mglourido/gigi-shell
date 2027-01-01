@@ -1,4 +1,4 @@
-# Portapapeles (`clipboard-history.sh`, `limpiar-portapapeles.sh`, `miniatura-portapapeles.sh`)
+# Portapapeles y selectores de rofi (`clipboard-history.sh`, `limpiar-portapapeles.sh`, `miniatura-portapapeles.sh`, `rofi-control.sh`, `rofi-launch.py`, `emoji-picker.sh`)
 
 `clipboard-history.sh start` arranca el watcher (`wl-paste --watch cliphist store`) con **`setsid --fork`**, no con `exec`:
 queda reparentado a init y sobrevive a quien lo lanzó (Hyprland y AGS llaman a `start`; con `exec` moría con AGS). Dos
@@ -15,7 +15,11 @@ La preferencia se lee de `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/preference
 `rofi-control.sh` identifica el lanzador de apps, el historial y los emojis mediante los argumentos de Rofi.
 Los tres selectores comparten la espera a que el proceso anterior libere el pidfile cuando se cambia de selector.
 Orion consulta ese mismo control para relevarse con el lanzador de apps. El historial y los emojis pueden abrirse
-sobre Orion para insertar texto en su buscador. Rofi pide el teclado en exclusiva mientras está abierto.
+sobre Orion para insertar texto en su buscador.
+
+Con un rofi abierto, Orion no recibe clics: rofi pide el teclado en modo exclusivo de layer-shell y rofi 2.x no
+permite pedirlo «a demanda». La única salida es `-normal-window`, descartada porque lo convierte en una ventana
+normal (mosaico, animaciones de ventana).
 
 `lib/filas-portapapeles.awk` adapta la salida de `cliphist list` al formato de Rofi. Conserva el ID en una columna
 oculta y distingue imágenes binarias, rutas de imagen y texto. Trabaja por bytes al decodificar las rutas
