@@ -198,7 +198,7 @@ def anclaje_activado():
     degradar a "el anclaje se apagó solo" sería mudo.
     """
     ruta = os.path.join(
-        os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
         "gigishell", "preferences.json")
     try:
         with open(ruta, "rb") as f:
@@ -218,7 +218,7 @@ def traer_ventana_unica():
     que era el comportamiento fijo antes del ajuste.
     """
     ruta = os.path.join(
-        os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
         "gigishell", "preferences.json")
     try:
         with open(ruta, "rb") as f:
@@ -234,7 +234,7 @@ def limite_mosaico():
     sección de `_hueco_en` para por qué el anclaje tiene que consultarlo.
     """
     ruta = os.path.join(
-        os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
         "gigishell", "preferences.json")
     try:
         with open(ruta, "rb") as f:

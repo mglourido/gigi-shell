@@ -29,7 +29,7 @@ export function reiniciarMonitorActualizaciones() {
 export function actualizarMonitorRam(sigueActivo: () => boolean) {
   const script = rutaScriptHypr("ram-monitor.sh")
   // El patrón no casa con su propio comando. Se relanza separado de los pipes de AGS.
-  void ejecutar(["pkill", "-f", "hypr/scripts/ram-monitor[.]sh"]).catch(() => {}).then(() => {
+  void ejecutar(["pkill", "-f", "scripts/ram-monitor[.]sh"]).catch(() => {}).then(() => {
     if (!sigueActivo()) return
     void ejecutar(prioridadNormal(["setsid", "-f", "sh", "-c", 'exec "$0" </dev/null >/dev/null 2>&1', script])).catch(() => {})
   })

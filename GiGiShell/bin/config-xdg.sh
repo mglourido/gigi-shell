@@ -12,6 +12,15 @@ xdg_config_usuario() {
   fi
 }
 
+xdg_datos_usuario() {
+  local dir="${XDG_DATA_HOME:-}"
+  if [[ "$dir" == /* ]]; then
+    printf '%s\n' "$dir"
+  else
+    printf '%s\n' "$HOME/.local/share"
+  fi
+}
+
 xdg_usa_base_predeterminada() {
   local dir predeterminada
   predeterminada="$(readlink -m -- "$XDG_BASE_PREDETERMINADA")"

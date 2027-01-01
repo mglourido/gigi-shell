@@ -192,7 +192,7 @@ test("los monitores se relanzan o se matan con su interruptor", async () => {
   assert.deepEqual(ordenes(), [
     "pkill -f screencast-monitor.sh",
     "/falso/config/hypr/scripts/clipboard-history.sh stop",
-    "pkill -f hypr/scripts/ram-monitor[.]sh",
+    "pkill -f scripts/ram-monitor[.]sh",
   ])
   assert.deepEqual(borrados, ["/falso/config/gigishell/screencast.json"])
   ejecutados.length = 0

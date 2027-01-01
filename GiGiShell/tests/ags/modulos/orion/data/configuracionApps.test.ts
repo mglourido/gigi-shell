@@ -55,6 +55,7 @@ test("abre el archivo nativo de Kitty y conserva la búsqueda de archivos hereda
   assert.equal(localizarConfiguracionApp("kitty", "kitty.desktop"), "/config Kitty/kitty.conf")
   archivos.add("/global segundo/dolphinrc")
   assert.equal(localizarConfiguracionApp("dolphin", "org.kde.dolphin.desktop"), "/global segundo/dolphinrc")
+  archivos.add("/global primero/visor")
   archivos.add("/falso/casa/.visor")
   assert.equal(localizarConfiguracionApp("visor", "visor.desktop"), "/falso/casa/.visor")
   archivos.add("/falso/casa/.steam")

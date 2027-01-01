@@ -223,7 +223,7 @@ nivel. Como con los fondos, las que ya haya no se borran ni se reemplazan al act
 
 ## Foto de perfil
 
-Es opcional y privada: vive solo en `~/.local/share/gigishell/face.png`, fuera del repo. Se pone desde
+Es opcional y privada: vive solo en `${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png`, fuera del repo. Se pone desde
 **Ajustes > Cuenta**, que la endereza, la recorta al cuadrado y la reduce a 512×512. Copiar un fichero
 a esa ruta a mano también vale, pero sin recorte. La leen `hyprlock` y el avatar de AGS; sin ella,
 AGS muestra las iniciales.
@@ -272,7 +272,7 @@ copia estas rutas:
 | `~/.config/gigishell/gpu-perfil` | perfil de GPU de esta máquina |
 | `${XDG_DATA_HOME:-$HOME/.local/share}/orion/` | favoritos e historial de Orion |
 | `${XDG_CONFIG_HOME:-$HOME/.config}/power-save/config.json` | umbral y opciones de ahorro de energía |
-| `~/.local/share/gigishell/face.png` | foto de perfil |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png` | foto de perfil |
 
 Con directorios XDG personalizados, `bin/link.sh` recupera los almacenes persistentes que versiones
 anteriores escribían en las rutas por defecto. Conserva los originales y da prioridad a los archivos

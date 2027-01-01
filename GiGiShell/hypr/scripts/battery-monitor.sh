@@ -112,7 +112,7 @@ fi
 # marcha normal. El disparo se latchea hasta que el equipo cargue — un «Cancelar»
 # del usuario tiene que valer hasta entonces, no hasta el siguiente uevent.
 APAGADO_SCRIPT="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/apagado-preventivo.sh"
-APAGADO_TECHO=20            # = PREVENTIVO_MAX de ags (modulos/ajustes/estado/preferencias.ts)
+APAGADO_TECHO=20            # = PREVENTIVO_MAX de ags (estado/preferencias.ts)
 DEFAULT_APAGADO_PCT=3
 apagado_lanzado=false
 apagado_pct=0               # 0 = desactivado; lo fija leer_apagado

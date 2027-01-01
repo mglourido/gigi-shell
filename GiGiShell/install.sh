@@ -2313,7 +2313,7 @@ configure_default_shell() {
     info "Reconstruyendo la base MIME del usuario ..."
     # Sin `|| warn` esto abortaba el instalador con `set -e` cuando la base MIME del
     # usuario tenía un XML inválido: un tipo MIME roto tumbaba una instalación entera.
-    update-mime-database "$HOME/.local/share/mime" \
+    update-mime-database "${XDG_DATA_HOME:-$HOME/.local/share}/mime" \
       || warn "Falló update-mime-database; los tipos MIME propios pueden no reconocerse."
     else
     warn "No encontré update-mime-database; los tipos MIME propios no estarán disponibles."

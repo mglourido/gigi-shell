@@ -97,6 +97,7 @@ echo antes > "$CASA/.config/gigishell/calendario.json"
 echo antes > "$CASA/.config/gigishell/preferences.json"
 echo actual > "$T/xdg/gigishell/preferences.json"
 echo favoritos > "$CASA/.local/share/orion/favorites.json"
+mkdir -p "$CASA/.local/share/gigishell"; echo cara > "$CASA/.local/share/gigishell/face.png"
 SALIDA=$(aislado GIGISHELL="$ARBOL" LINK_BASES_DIFERIDAS=1 \
     XDG_CONFIG_HOME="$T/xdg" XDG_DATA_HOME="$T/datos" "$COPIA" 2>&1); rc=$?
 igual "instalación con XDG propio" 0 "$rc"
@@ -106,6 +107,14 @@ for dir in ags hypr inicializador; do
 done
 igual "recupera calendario y favoritos conservando las preferencias XDG" "antes favoritos actual" \
     "$(cat "$T/xdg/gigishell/calendario.json" "$T/datos/orion/favorites.json" "$T/xdg/gigishell/preferences.json" | xargs)"
+igual "enlaza las apps y los tipos MIME donde los buscan" "$ARBOL/rofi/emoji-grid.rasi $ARBOL/qt6ct/qt6ct.conf $ARBOL/mime/packages/text-x-codigo.xml" \
+    "$(readlink -f "$T/xdg/rofi/emoji-grid.rasi" "$T/xdg/qt6ct/qt6ct.conf" "$T/datos/mime/packages/text-x-codigo.xml" | xargs)"
+[[ ! -e "$CASA/.config/rofi" && ! -e "$CASA/.local/share/mime" ]] || fallo "quedan enlaces de apps en la raíz antigua"
+igual "recupera la foto de perfil" cara "$(cat "$T/datos/gigishell/face.png")"
+rm "$T/datos/gigishell/face.png"
+SALIDA=$(aislado GIGISHELL="$ARBOL" LINK_BASES_DIFERIDAS=1 \
+    XDG_CONFIG_HOME="$T/xdg" XDG_DATA_HOME="$T/datos" "$COPIA" 2>&1)
+[[ ! -e "$T/datos/gigishell/face.png" ]] || fallo "una foto quitada reaparece"
 igual "conserva el calendario anterior" antes "$(cat "$CASA/.config/gigishell/calendario.json")"
 
 # Las bases de /etc/xdg: el enlace viejo solo se retira con la base ya instalada.

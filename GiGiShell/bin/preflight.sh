@@ -117,10 +117,10 @@ done < <(sed -nE 's/^[[:space:]]*\["([^"]+)"\][[:space:]]*=[[:space:]]*true.*/\1
 
 while IFS='|' read -r directorio reference; do
   [[ -e "$GIGISHELL/$directorio/$reference" ]] || fail "autostart ausente: $directorio/$reference"
-done < <(sed -nE '
-  s/.*util\.script_hypr\("([^"]+)"\).*/hypr\/scripts|\1/p
-  s/.*util\.en_xdg\("([^"]+)"\).*/.|\1/p
-' "$GIGISHELL/hypr/gigishell/autostart.lua" | sort -u)
+done < <(grep -oE 'util\.(script_hypr|en_xdg)\("[^"]+"\)' "$GIGISHELL/hypr/gigishell/autostart.lua" | sed -E '
+  s/^util\.script_hypr\("(.*)"\)$/hypr\/scripts|\1/
+  s/^util\.en_xdg\("(.*)"\)$/.|\1/
+' | sort -u)  # grep -o: una línea puede lanzar varios scripts
 
 # El config Lua tiene que parsear: un error de sintaxis deja la sesión SIN
 # ATAJOS (solo el SUPER+Q de emergencia), así que es lo más caro que puede
@@ -183,7 +183,7 @@ elif command -v jq >/dev/null 2>&1; then
     "$avisos_sistema" >/dev/null 2>&1 \
     || fail "ags/config/avisos-sistema.json no tiene la forma esperada"
 fi
-if [[ -e "$HOME/.local/share/gigishell/face.png" ]]; then
+if [[ -e "${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png" ]]; then
   ok "avatar opcional presente"
 else
   warn "sin foto de perfil (se usarán iniciales; se pone en Ajustes > Cuenta)"

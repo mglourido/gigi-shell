@@ -10,18 +10,20 @@ export function localizarConfiguracionApp(exec: string, appId: string): string |
   const nombres = [bin, id, idCorto, bin && `${bin}.conf`, bin && `${bin}rc`]
     .filter((nombre) => nombre && nombre !== "." && nombre !== ".." && !nombre.includes("/"))
 
-  const directorios = new Set([GLib.get_user_config_dir(), ...GLib.get_system_config_dirs()])
   const candidatos = new Set<string>()
-  const kitty = bin === "kitty" ? GLib.getenv("KITTY_CONFIG_DIRECTORY") : null
-  if (kitty?.startsWith("/")) candidatos.add(GLib.build_filenamev([kitty, "kitty.conf"]))
-  for (const directorio of directorios) {
-    if (!directorio.startsWith("/")) continue
+  const anadirDirectorio = (directorio: string) => {
+    if (!directorio.startsWith("/")) return
     for (const nombre of nombres) candidatos.add(GLib.build_filenamev([directorio, nombre]))
   }
+  const kitty = bin === "kitty" ? GLib.getenv("KITTY_CONFIG_DIRECTORY") : null
+  if (kitty?.startsWith("/")) candidatos.add(GLib.build_filenamev([kitty, "kitty.conf"]))
+  anadirDirectorio(GLib.get_user_config_dir())
+  // Antes que las globales: esas son de root y el usuario no puede editarlas.
   const legado = bin || idCorto
   if (legado && nombres.includes(legado)) {
     candidatos.add(GLib.build_filenamev([GLib.get_home_dir(), `.${legado}`]))
   }
+  GLib.get_system_config_dirs().forEach(anadirDirectorio)
 
   for (const ruta of candidatos) {
     if (GLib.file_test(ruta, GLib.FileTest.IS_REGULAR) || GLib.file_test(ruta, GLib.FileTest.IS_DIR)) return ruta

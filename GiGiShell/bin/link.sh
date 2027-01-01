@@ -18,6 +18,7 @@ GIGISHELL="${GIGISHELL:-$(cd -- "$script_dir/.." && pwd)}"
 # shellcheck source=config-xdg.sh
 source "$GIGISHELL/bin/config-xdg.sh"
 config_usuario="$(xdg_config_usuario)"
+datos_usuario="$(xdg_datos_usuario)"
 LINK_BACKUP_EXPLICITO=0
 [[ -n "${LINK_BACKUP:-}" ]] && LINK_BACKUP_EXPLICITO=1
 LINK_BACKUP_BASE="${LINK_BACKUP:-$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)}"
@@ -30,15 +31,15 @@ LINKS=(
   "ags::$config_usuario/ags"
   "hypr::$config_usuario/hypr"
   "inicializador::$config_usuario/inicializador"
-  "rofi/config.rasi::$HOME/.config/rofi/config.rasi"
-  "rofi/emoji-grid.rasi::$HOME/.config/rofi/emoji-grid.rasi"
+  "rofi/config.rasi::$config_usuario/rofi/config.rasi"
+  "rofi/emoji-grid.rasi::$config_usuario/rofi/emoji-grid.rasi"
   # mimeapps.list y kdeglobals NO van aquí: son bases en /etc/xdg (sección "Bases de
   # escritorio", más abajo).
-  "menus/applications.menu::$HOME/.config/menus/applications.menu"
-  "qt6ct/qt6ct.conf::$HOME/.config/qt6ct/qt6ct.conf"
-  "hyprpolkitagent/hyprpolkitagent.conf::$HOME/.config/hyprpolkitagent/hyprpolkitagent.conf"
-  "mime/packages/text-x-xresources.xml::$HOME/.local/share/mime/packages/text-x-xresources.xml"
-  "mime/packages/text-x-codigo.xml::$HOME/.local/share/mime/packages/text-x-codigo.xml"
+  "menus/applications.menu::$config_usuario/menus/applications.menu"
+  "qt6ct/qt6ct.conf::$config_usuario/qt6ct/qt6ct.conf"
+  "hyprpolkitagent/hyprpolkitagent.conf::$config_usuario/hyprpolkitagent/hyprpolkitagent.conf"
+  "mime/packages/text-x-xresources.xml::$datos_usuario/mime/packages/text-x-xresources.xml"
+  "mime/packages/text-x-codigo.xml::$datos_usuario/mime/packages/text-x-codigo.xml"
 )
 
 # Orígenes que son datos de runtime y arrancan vacíos: se crean si faltan,
@@ -258,7 +259,6 @@ done
 # directamente en su ruta XDG, sin symlink de por medio; esto solo migra lo
 # que quede de instalaciones con el esquema viejo (symlink apuntando al repo,
 # o el propio directorio todavía dentro de GiGiShell) y crea la ruta si falta.
-datos_usuario="${XDG_DATA_HOME:-$HOME/.local/share}"
 MIGRATE_OUT=(
   "cache/power-save::$config_usuario/power-save"
   "state/orion::$datos_usuario/orion"
@@ -297,12 +297,12 @@ for entry in "${MIGRATE_OUT[@]}"; do
 done
 
 # ── Foto de perfil ───────────────────────────────────────────────────────────
-# Copia única en el data dir XDG (~/.local/share/gigishell/face.png); la leen AGS
+# Copia única en el data dir XDG ($datos_usuario/gigishell/face.png); la leen AGS
 # (modulos/ajustes/cuenta/avatar.ts) y hyprlock. Fuera del repo y sin versionar, porque es
 # personal — pero tampoco en ~/.cache: se elige desde Ajustes > Cuenta y no se
 # regenera desde ningún master, así que un limpiador de cache la borraría para
 # siempre. Aquí solo se migra la ubicación vieja; ponerla es cosa de Ajustes.
-face_dst="$HOME/.local/share/gigishell/face.png"
+face_dst="$datos_usuario/gigishell/face.png"
 face_old="$HOME/.cache/gigios/face.png"
 if [[ -e "$face_dst" ]]; then
   echo "OK    $face_dst"
@@ -402,6 +402,11 @@ copiar_datos_anteriores "$HOME/.config/gigishell" "$new_cfg" \
   puntosDulces.json google-calendar-creds.json google-calendar-sync.json antivirus.json \
   security.json virustotal-creds.json
 copiar_datos_anteriores "$HOME/.config/power-save" "$config_usuario/power-save" config.json
+# La foto se pudo guardar antes en la ruta por defecto, que es la que leía hyprlock.
+if [[ "$mode" != check && -f "$HOME/.local/share/gigishell/face.png" ]]; then
+  mkdir -p -- "$datos_usuario/gigishell"
+fi
+copiar_datos_anteriores "$HOME/.local/share/gigishell" "$datos_usuario/gigishell" face.png
 copiar_datos_anteriores "$HOME/.local/share/orion" "$datos_usuario/orion" favorites.json historial.json
 
 # ── Bases de escritorio ──────────────────────────────────────────────────────
