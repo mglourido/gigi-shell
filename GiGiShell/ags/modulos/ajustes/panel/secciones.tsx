@@ -18,6 +18,7 @@ import SeccionDiseno from "../personalizacion/SeccionDiseno"
 import SeccionFuncionesShell from "../personalizacion/SeccionFuncionesShell"
 import SeccionSeguridad from "../seguridad/SeccionSeguridad"
 import SeccionSistema from "../sistema/SeccionSistema"
+import RutasConfiguracion from "../sistema/RutasConfiguracion"
 import SeccionWallpapers from "../wallpapers/SeccionWallpapers"
 import protegido from "../componentes/protegido"
 import { camaras } from "../../../servicios/camara/dispositivos"
@@ -28,6 +29,7 @@ import textos from "../../../textos/ajustes/general.json" with { type: "json" }
 // es una sección nueva y así todo su idioma cae en un solo fichero.
 import textosCamara from "../../../textos/ajustes/camara.json" with { type: "json" }
 import textosActualizaciones from "../../../textos/ajustes/actualizaciones.json" with { type: "json" }
+import textosRutas from "../../../textos/ajustes/rutas.json" with { type: "json" }
 import textosWallpapers from "../../../textos/ajustes/wallpapers.json" with { type: "json" }
 
 export type IdSeccion =
@@ -37,7 +39,7 @@ export type IdSeccion =
   | "energy" | "games" | "orion" | "clipboard"
   | "startup" | "defaultApps"
   | "storage" | "cleanup"
-  | "notifications" | "monitoring" | "scans" | "proteccion" | "supervision" | "system" | "updates"
+  | "notifications" | "monitoring" | "scans" | "proteccion" | "supervision" | "rutas" | "system" | "updates"
   | "shortcuts"
 
 export type IdGrupo =
@@ -110,6 +112,7 @@ export const SECCIONES_POR_ID: Record<IdSeccion, SeccionNavegacion> = {
   scans: { id: "scans", label: textos.secciones.escaneos, icon: "󰇚" },
   proteccion: { id: "proteccion", label: textos.secciones.proteccionArchivos, icon: "󰌾" },
   supervision: { id: "supervision", label: textos.secciones.supervision, icon: "󰓅" },
+  rutas: { id: "rutas", label: textosRutas.seccion, icon: "󰉋" },
   system: { id: "system", label: textos.secciones.sistema, icon: "󰌢" },
   updates: { id: "updates", label: textosActualizaciones.seccion.titulo, icon: "󰚰" },
   shortcuts: { id: "shortcuts", label: textos.secciones.atajos, icon: "󰘳" },
@@ -132,7 +135,7 @@ export const ITEMS_NAVEGACION: ItemNavegacion[] = [
   { id: "almacenamiento", label: textos.grupos.almacenamiento, icon: "󰋊", hijos: ["storage", "cleanup"] },
   SECCIONES_POR_ID.notifications,
   { id: "seguridad", label: textos.grupos.seguridad, icon: "󰒃", hijos: ["monitoring", "scans", "proteccion"] },
-  { id: "sistema", label: textos.grupos.sistema, icon: "󰌢", hijos: ["system", "updates", "supervision", "shortcuts"] },
+  { id: "sistema", label: textos.grupos.sistema, icon: "󰌢", hijos: ["system", "updates", "supervision", "rutas", "shortcuts"] },
 ]
 
 const FABRICAS_SECCION: Record<IdSeccion, () => unknown> = {
@@ -162,6 +165,7 @@ const FABRICAS_SECCION: Record<IdSeccion, () => unknown> = {
   scans: () => <SeccionSeguridad vista="escaneos" />,
   proteccion: () => <SeccionProteccion />,
   supervision: () => <SeccionSistema vista="supervision" />,
+  rutas: () => <RutasConfiguracion />,
   system: () => <SeccionSistema vista="informacion" />,
   updates: () => <SeccionActualizaciones />,
   shortcuts: () => <SeccionAtajos />,

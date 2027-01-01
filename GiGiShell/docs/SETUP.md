@@ -241,25 +241,34 @@ Hyprland comunica el directorio de recursos a AGS, los atajos y los servicios qu
 
 ## Rutas de configuración de los servicios
 
-En una instalación interactiva puedes activar «Personalizar las rutas de configuración por
-servicio». El valor predeterminado es **No**. Si respondes que sí, deja en blanco los servicios
-que quieras detectar automáticamente. Las actualizaciones y las instalaciones con `ASSUME_YES=1`
-detectan las rutas sin preguntar.
+Se eligen en **Ajustes → Sistema → Rutas de configuración** o en una instalación interactiva, al
+activar «Personalizar las rutas de configuración por servicio» (por defecto, **No**). Los dos sitios
+guardan lo mismo, en `gigishell/rutas-servicios.json` dentro de tu directorio de configuración
+(`$XDG_CONFIG_HOME`), y las actualizaciones lo respetan. Un servicio sin ruta se detecta.
+
+Guardar una ruta **no mueve ficheros ni configura el servicio**: dice dónde buscar. El inicio de
+sesión automático (SDDM) y la preparación de la hibernación (sudo) la usan enseguida; las demás, la
+siguiente vez que actualices. En el instalador, Intro deja una ruta como está y `auto` la detecta.
+
+El instalador escribe en la ruta elegida aunque el servicio no la lea todavía, y avisa. No escribe en
+directorios que pueda modificar alguien que no sea root. En sudo, si `visudo` no confirma la regla en
+esa ruta, conserva lo que hubiera. Para que cada servicio lea su ruta:
 
 - **KDE y asociaciones MIME:** la base global debe quedar en un directorio de `XDG_CONFIG_DIRS`
-  administrado por root. El instalador conserva una base que ya encuentra la sesión.
+  administrado por root. Si la detecta, el instalador conserva la que ya encuentra la sesión.
 - **udev, módulos del kernel y logind:** admiten sus drop-ins persistentes de `/etc` y
   `/usr/local/lib`, incluidos alias del mismo directorio. Se respeta el orden de búsqueda y se
   conserva un archivo o una máscara activa. El instalador comprueba que la regla de udev sea
   válida y que `systemd-analyze cat-config systemd/logind.conf` muestre el ajuste efectivo.
 - **SDDM:** puedes indicar el directorio físico al que apunta `/etc/sddm.conf.d`. SDDM y Ajustes
-  deben seguir viendo el mismo archivo a través de esa ruta. SDDM conserva la precedencia de
+  deben ver el mismo archivo: SDDM solo lee `/etc/sddm.conf.d`. SDDM conserva la precedencia de
   su configuración principal y de otros drop-ins.
 - **sudo:** se detectan los `includedir` absolutos de la política válida. Se comprueba la política
   completa con `visudo` y se restaura la regla anterior si la nueva falla o queda fuera de ella.
 
-Una ruta debe estar ya en la búsqueda del servicio. Los demás archivos del sistema, como
-`fstab` o la configuración de GRUB, siguen las rutas que establezca la distribución.
+Los demás archivos del sistema, como `fstab` o la configuración de GRUB, siguen las rutas que
+establezca la distribución. La regla udev que bloquea la cámara tampoco se personaliza: la escribe un
+programa de root con la ruta fija.
 
 ## Qué vive fuera del repo
 

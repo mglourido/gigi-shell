@@ -69,6 +69,9 @@ pasos que la instalación, no es un script aparte:
   salvo que la copia local tenga cambios sin subir (`relanzar_instalador_nuevo`).
 - El `-Syu` y la copia a `/etc` se hacen siempre, salvo las bases de `/etc/xdg`: solo se actualizan si
   coinciden con alguna versión del historial del repo (`base_xdg_es_nuestra`). Una ajena o editada se conserva.
+- **Las rutas de servicio elegidas viven en `gigishell/rutas-servicios.json`** (`rutas-guardadas.sh`), que también
+  escribe Ajustes. Una ruta guardada manda aunque el servicio no la lea, y si no sirve no se instala nada: detectar
+  otra dejaría una segunda copia sin decirlo. sudo es la excepción: sin la confirmación de `visudo` se restaura lo anterior.
 
 ## `dolphinrc`: `skip-worktree`
 
