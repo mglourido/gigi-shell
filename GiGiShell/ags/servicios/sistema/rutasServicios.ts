@@ -2,12 +2,12 @@
 // instalador (`bin/rutas-guardadas.sh`). Aquí solo se guarda la ruta: no se mueve ningún fichero.
 import GLib from "gi://GLib"
 import { leerObjetoOApartar } from "../../utilidades/apartarRoto"
+import { rutaConfig } from "../almacenamiento/rutas"
 import {
   FICHERO_SERVICIO, directoriosPorDefecto, interpretarRutas, normalizarRuta, type ServicioRuta,
 } from "./rutasServiciosDatos"
 
-const CARPETA = `${GLib.get_user_config_dir()}/gigishell`
-const FICHERO = `${CARPETA}/rutas-servicios.json`
+const FICHERO = rutaConfig("rutas-servicios.json")
 
 export type EstadoRuta = { estado: "encontrado" | "ausente" | "sin-comprobar"; fichero: string }
 
@@ -30,7 +30,7 @@ export function guardarRuta(servicio: ServicioRuta, texto: string): boolean {
   if (ruta) datos[servicio] = ruta
   else delete datos[servicio]
   try {
-    GLib.mkdir_with_parents(CARPETA, 0o700)
+    GLib.mkdir_with_parents(GLib.path_get_dirname(FICHERO), 0o700)
     GLib.file_set_contents(FICHERO, `${JSON.stringify(datos, null, 2)}\n`)
     return true
   } catch (e) {

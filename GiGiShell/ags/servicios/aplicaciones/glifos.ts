@@ -7,11 +7,13 @@ const GLIFOS: Record<string, string> = glifos
 export function obtenerGlifoAplicacion(
   ...identificadores: Array<string | null | undefined>
 ): string | null {
-  for (const identificador of identificadores) {
-    for (const candidato of candidatosIdentificadorAplicacion(identificador)) {
-      const glifo = GLIFOS[candidato]
-      if (glifo) return glifo
-    }
+  return glifoDesdeCandidatos(identificadores.flatMap(candidatosIdentificadorAplicacion))
+}
+
+export function glifoDesdeCandidatos(candidatos: readonly string[]): string | null {
+  for (const candidato of candidatos) {
+    const glifo = GLIFOS[candidato]
+    if (glifo) return glifo
   }
   return null
 }
