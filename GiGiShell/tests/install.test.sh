@@ -100,7 +100,7 @@ for v in vieja nueva; do
     echo "$v" > "$BX/casa/GiGiShell/kdeglobals"; echo "$v" > "$BX/casa/GiGiShell/mimeapps.list"
     (cd "$BX/casa" && gitbx add GiGiShell && gitbx commit -qm "$v")
 done
-sed -n '/^    bases_xdg_ok=1$/,/^    done$/p' "$RAIZ/install.sh" > "$T/bases.sh"
+sed -n '/^    for base_xdg in kdeglobals mimeapps\.list; do$/,/^    done$/p' "$RAIZ/install.sh" > "$T/bases.sh"
 grep -q base_xdg_es_nuestra "$T/bases.sh" || fallo "el paso de las bases ya no se puede extraer"
 echo vieja > "$BX/xdg/kdeglobals"; echo editada > "$BX/xdg/mimeapps.list"
 falso install 'cp "${@: -2:1}" "${@: -1}"'

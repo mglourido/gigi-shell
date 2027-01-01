@@ -34,8 +34,7 @@ directorio real: avisa, y `--force` lo respalda en `~/.gigishell-backup-<fecha>`
 
 El paso 3 ejecuta `link.sh --force` con `LINK_BASES_DIFERIDAS=1`: las bases de `/etc/xdg` las instala
 el paso 4 (hace falta `sudo`), y sin la variable una base ausente haría fallar el paso 3 sin salida
-posible reejecutando. Tras instalarlas, el paso 4 vuelve a pasar `link.sh` para retirar los
-symlinks viejos.
+posible reejecutando.
 
 **Todas las preguntas van al principio**, antes de cambiar nada, y también la contraseña de sudo
 (`sudo_prime`, que la mantiene viva): el usuario contesta y se va. Un paso que pregunte a mitad deja la

@@ -1640,7 +1640,6 @@ configure_default_shell() {
     fi
     # Instala las bases ausentes y actualiza las que pusimos nosotros. Una ajena o editada
     # pertenece al usuario o administrador: se conserva y se avisa.
-    bases_xdg_ok=1
     for base_xdg in kdeglobals mimeapps.list; do
       servicio_xdg=kde
       [[ "$base_xdg" == mimeapps.list ]] && servicio_xdg=mime
@@ -1663,7 +1662,6 @@ configure_default_shell() {
           fi
         fi
         if ! servicio_ve_archivo "$servicio_xdg" "$activa"; then
-          bases_xdg_ok=0
           avisar_ruta_no_leida "$servicio_xdg" "$activa"
         fi
         continue
@@ -1671,17 +1669,13 @@ configure_default_shell() {
       if ! destino="$(destino_servicio "$servicio_xdg" "$base_xdg" "$pedida")" ||
          [[ -e "$destino" || -L "$destino" ]] ||
          ! sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino"; then
-        bases_xdg_ok=0
         warn "No pude instalar la base global $base_xdg."
       elif ! servicio_ve_archivo "$servicio_xdg" "$destino"; then
-        bases_xdg_ok=0
         avisar_ruta_no_leida "$servicio_xdg" "$destino"
       else
         info "Base de escritorio en $destino."
       fi
     done
-    # Segunda pasada para retirar enlaces viejos que esperaban a las bases del sistema.
-    (( bases_xdg_ok )) && { bash "$GIGISHELL/bin/link.sh" >/dev/null 2>&1 || true; }
     # Botón de encendido: se lo cedemos a Hyprland. Sin esto logind lo maneja él
     # (HandlePowerKey=poweroff de fábrica), a nivel de asiento y sin pasar por el
     # compositor, así que el bind se ejecuta pero el apagado de logind lo tapa y la

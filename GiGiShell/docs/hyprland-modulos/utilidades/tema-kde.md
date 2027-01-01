@@ -18,6 +18,5 @@ Las apps guardan cambios en archivos locales editables.
   directorios que sí consulta la sesión.
 - Las apps iniciadas por D-Bus usan el entorno de activación de la sesión. Cambiar
   `XDG_CONFIG_DIRS` solo en una terminal afecta a los procesos que arrancan desde esa terminal.
-- Si una base antigua del usuario es un enlace al repo, `link.sh` lo retira cuando encuentra
-  una base global visible. Cuando falta esa base en una sesión con directorios personalizados,
-  convierte el enlace en un archivo local para conservar sus valores.
+- La base del usuario no debe ser un enlace al repo: las apps escribirían dentro de él.
+  `preflight.sh --installed` avisa si es un enlace; `link.sh` no lo retira.
