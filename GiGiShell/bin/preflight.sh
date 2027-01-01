@@ -29,7 +29,7 @@ warn() { printf 'AVISO   %s\n' "$*"; warnings=$((warnings + 1)); }
 # ignorada en esta lista.
 required=(
   install.sh bin/link.sh bin/config-xdg.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh
-  bin/rutas-servicios.sh bin/instalar-regla-sudoers.sh
+  bin/rutas-servicios.sh bin/rutas-guardadas.sh bin/instalar-regla-sudoers.sh
   bin/configurar-dolphin.sh bin/configurar-vscode.sh bin/generar-hyprcursor.sh
   bin/rust-al-dia.sh
   ags/app.ts ags/estilos/style.scss
@@ -110,7 +110,7 @@ while IFS= read -r modulo; do
 done < <(sed -nE 's/^[[:space:]]*util\.carga\("([^"]+)"\).*/\1/p' "$GIGISHELL/hypr/hyprland.lua")
 
 # Los perfiles de GPU no se cargan por nombre fijo (los elige el fichero local
-# ~/.config/gigishell/gpu-perfil), así que se validan contra la tabla de válidos.
+# ${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil), así que se validan contra la tabla de válidos.
 while IFS= read -r perfil; do
   [[ -f "$GIGISHELL/hypr/gigishell/gpu/$perfil.lua" ]] || fail "perfil de GPU ausente: gigishell/gpu/$perfil.lua"
 done < <(sed -nE 's/^[[:space:]]*\["([^"]+)"\][[:space:]]*=[[:space:]]*true.*/\1/p' "$GIGISHELL/hypr/gigishell/gpu.lua")
@@ -398,10 +398,21 @@ if [[ "$mode" == "--installed" ]]; then
   # Comprueba la base que encontrarían las apps con el XDG de esta sesión.
   # shellcheck source=config-xdg.sh
   source "$GIGISHELL/bin/config-xdg.sh"
+  # shellcheck source=rutas-guardadas.sh
+  source "$GIGISHELL/bin/rutas-guardadas.sh"
   config_apps="$(xdg_config_usuario)"
   for base_xdg in kdeglobals mimeapps.list; do
+    servicio_xdg=kde
+    [[ "$base_xdg" == mimeapps.list ]] && servicio_xdg=mime
+    base_guardada="$(ruta_guardada_servicio "$servicio_xdg")"
     base_activa="$(xdg_buscar_config_global "$base_xdg" || true)"
-    if [[ -z "$base_activa" ]]; then
+    if [[ -n "$base_guardada" ]] && ! [[ "$base_activa" -ef "$base_guardada/$base_xdg" ]]; then
+      if [[ -r "$base_guardada/$base_xdg" ]]; then
+        warn "la sesión no lee $base_guardada/$base_xdg, la ruta elegida en Ajustes (añádela a XDG_CONFIG_DIRS)"
+      else
+        warn "falta $base_guardada/$base_xdg, la ruta elegida en Ajustes"
+      fi
+    elif [[ -z "$base_activa" ]]; then
       if xdg_usa_base_predeterminada; then
         fail "falta $XDG_BASE_PREDETERMINADA/$base_xdg (instálala desde GiGiShell)"
       elif [[ ! -r "$config_apps/$base_xdg" ]]; then
@@ -782,7 +793,7 @@ EOF
   # como el escritorio arranca igual el aviso se vuelve ruido de fondo que nadie atiende.
   # El instalador lo escribe solo (paso `gpu`); aquí sólo se comprueba que quedó puesto y
   # que el nombre existe como módulo — un nombre inválido no aplica NADA y avisa igual.
-  gpu_perfil_ruta="$HOME/.config/gigishell/gpu-perfil"
+  gpu_perfil_ruta="$(xdg_config_usuario)/gigishell/gpu-perfil"
   if [[ -s "$gpu_perfil_ruta" ]]; then
     gpu_perfil="$(tr -d '[:space:]' < "$gpu_perfil_ruta")"
     if [[ -f "$GIGISHELL/hypr/gigishell/gpu/$gpu_perfil.lua" ]]; then
@@ -979,13 +990,18 @@ EOF
     else
       ok "SDDM activado (display-manager.service -> sddm.service)"
     fi
-    if [[ -r /etc/sddm.conf.d/zz-gigishell.conf ]]; then
-      ok "configuración de SDDM de GiGiShell en /etc/sddm.conf.d/zz-gigishell.conf"
+    sddm_dir="$(ruta_guardada_servicio sddm)"
+    sddm_dir="${sddm_dir:-/etc/sddm.conf.d}"
+    if [[ "$(realpath -m -- "$sddm_dir")" != "$(realpath -m /etc/sddm.conf.d)" ]]; then
+      warn "SDDM solo lee /etc/sddm.conf.d; la ruta elegida en Ajustes es $sddm_dir"
+    fi
+    if [[ -r "$sddm_dir/zz-gigishell.conf" ]]; then
+      ok "configuración de SDDM de GiGiShell en $sddm_dir/zz-gigishell.conf"
       # Que exista NUESTRO fichero no significa que mande. conf.d se lee en orden
       # alfabético y gana el último: cualquier drop-in que ordene DESPUÉS de zz- y fije
       # una de nuestras claves nos pisa sin dar error. Y /etc/sddm.conf, pese al nombre,
       # gana sobre todo el directorio (`man 5 sddm.conf`).
-      for otro in /etc/sddm.conf.d/*; do
+      for otro in "$sddm_dir"/*; do
         [[ -f "$otro" ]] || continue
         [[ "$(basename "$otro")" > "zz-gigishell.conf" ]] || continue
         if grep -qE '^[[:space:]]*(Current|User|Session|InputMethod|Numlock)[[:space:]]*=' "$otro"; then
@@ -1020,7 +1036,7 @@ EOF
         warn "queda /etc/sddm.conf.d/99-gigios.conf, de una instalación vieja y con el nombre malo (bash ~/GiGiShell/install.sh lo retira)"
       fi
     else
-      warn "falta /etc/sddm.conf.d/zz-gigishell.conf: SDDM usará su configuración de fábrica (bash ~/GiGiShell/install.sh)"
+      warn "falta $sddm_dir/zz-gigishell.conf: SDDM usará su configuración de fábrica (bash ~/GiGiShell/install.sh)"
     fi
     # El tema del saludador. Su ausencia no rompe nada: SDDM cae a su aspecto de fábrica.
     if [[ -r /usr/share/sddm/themes/gigishell/metadata.desktop ]]; then

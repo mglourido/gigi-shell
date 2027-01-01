@@ -52,6 +52,14 @@ BRANCH="${GIGISHELL_BRANCH:-main}"
 DOTGIT="$HOME/.local/share/gigishell/repo.git"
 # GiGiShell vive en $HOME dentro del repositorio bare desplegado allí.
 GIGISHELL="$HOME/GiGiShell"
+# El instalador puede venir por curl y aún no disponer de bin/config-xdg.sh.
+ruta_gpu_perfil() {
+  local config="${XDG_CONFIG_HOME:-}"
+  [[ "$config" == /* ]] || config="$HOME/.config"
+  printf '%s/gigishell/gpu-perfil\n' "${config%/}"
+}
+
+GPU_PERFIL="$(ruta_gpu_perfil)"
 BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_BASE"
 BACKUP_RESERVADO=0
@@ -173,16 +181,36 @@ preguntar_rutas_servicios() {
       sddm) etiqueta=SDDM ;;
       sudoers) etiqueta=sudoers ;;
     esac
-    read -r -p "Directorio de $etiqueta [detectar]: " pedido </dev/tty || return 0
-    [[ -n "$pedido" ]] || continue
-    if [[ "$pedido" == /* ]]; then
-      RUTAS_PEDIDAS[$servicio]="$(realpath -m -- "$pedido")" ||
-        warn "$etiqueta: no se pudo resolver el directorio; uso la detección automática."
+    read -r -p "Directorio de $etiqueta [Intro: sin cambios, «auto»: detectar]: " pedido </dev/tty || return 0
+    case "$pedido" in
+      '') ;;
+      auto) RUTAS_PEDIDAS[$servicio]= ;;
+      *[[:cntrl:]]*) warn "$etiqueta: la ruta tiene caracteres no válidos (¿una flecha?); lo dejo sin cambios." ;;
+      /*) RUTAS_PEDIDAS[$servicio]="$(realpath -ms -- "$pedido")" ;;
+      *) warn "$etiqueta: se requiere una ruta absoluta; lo dejo sin cambios." ;;
+    esac
+  done
+}
+
+# Guarda lo respondido, que Ajustes > Sistema enseña después, y completa RUTAS_PEDIDAS con lo ya
+# guardado. Va después de los paquetes porque necesita jq.
+cargar_rutas_servicios() {
+  local servicio
+  if ! command -v jq >/dev/null 2>&1; then
+    [[ ! -e "$(fichero_rutas_servicios)" ]] || warn "Falta jq: no puedo leer las rutas de servicio guardadas."
+    return 0
+  fi
+  for servicio in kde mime udev modulos logind sddm sudoers; do
+    if [[ -v "RUTAS_PEDIDAS[$servicio]" ]]; then
+      guardar_ruta_servicio "$servicio" "${RUTAS_PEDIDAS[$servicio]}" 2>/dev/null \
+        || warn "No pude guardar la ruta de $servicio; solo vale para esta instalación."
     else
-      warn "$etiqueta: se requiere una ruta absoluta; uso la detección automática."
+      RUTAS_PEDIDAS[$servicio]="$(ruta_guardada_servicio "$servicio")"
     fi
   done
 }
+
+avisar_ruta_no_leida() { warn "$1: instalado en $2, pero el servicio no lee esa ruta todavía."; }
 
 elegir_ananicy_ags() {
   local preferencia="$1" anterior=si aviso=" (se instala el paquete si no está instalado)"
@@ -1106,7 +1134,7 @@ install_packages() {
     (( gestor_energia_activo )) && info "Se conserva el gestor de energía activo; no se instalará TLP."
   fi
 
-  # Controlador VA-API de NVIDIA, solo si hay una NVIDIA. Los perfiles que el paso `gpu`
+  # Controlador VA-API de NVIDIA, solo si hay una NVIDIA. El perfil que el paso `gpu`
   # elige para esas máquinas (sobremesa-nvidia) exporta LIBVA_DRIVER_NAME=nvidia y
   # NVD_BACKEND=direct, y sin este paquete esa
   # variable apunta a un driver que NO EXISTE: la aceleración de vídeo por hardware no
@@ -1123,8 +1151,8 @@ install_packages() {
   # laptop-hibrida NO entra aunque lleve una NVIDIA: ese perfil deja el vídeo en la
   # Intel a propósito y no toca LIBVA_DRIVER_NAME.
   perfil_gpu_efectivo=""
-  if [[ -s "$HOME/.config/gigishell/gpu-perfil" ]]; then
-    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$HOME/.config/gigishell/gpu-perfil")"
+  if [[ -s "$GPU_PERFIL" ]]; then
+    perfil_gpu_efectivo="$(tr -d '[:space:]' < "$GPU_PERFIL")"
   else
     perfil_gpu_efectivo="$(detectar_perfil_gpu 2>/dev/null || true)"
   fi
@@ -1579,6 +1607,9 @@ configure_default_shell() {
     source "$GIGISHELL/bin/config-xdg.sh"
     # shellcheck source=bin/rutas-servicios.sh
     source "$GIGISHELL/bin/rutas-servicios.sh"
+    # shellcheck source=bin/rutas-guardadas.sh
+    source "$GIGISHELL/bin/rutas-guardadas.sh"
+    cargar_rutas_servicios
     directorios_sudoers=()
     if [ -d "$SYSTEM_DIR" ] && command -v sudo >/dev/null; then
     info "Instalando la configuración en las rutas de cada servicio ..."
@@ -1593,18 +1624,24 @@ configure_default_shell() {
     fi
     if destino="$(destino_servicio udev 99-gigishell-usb-writeback.rules "${RUTAS_PEDIDAS[udev]:-}")" &&
        udevadm verify "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" >/dev/null &&
-       sudo install -Dm644 "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" "$destino" &&
-       servicio_ve_archivo udev "$destino"; then
-      info "Regla de udev en $destino."
-      sudo udevadm control --reload-rules \
-        || warn "No pude recargar udev; la regla de USB se aplicará al reiniciar."
+       sudo install -Dm644 "$SYSTEM_DIR/udev/99-gigishell-usb-writeback.rules" "$destino"; then
+      if servicio_ve_archivo udev "$destino"; then
+        info "Regla de udev en $destino."
+        sudo udevadm control --reload-rules \
+          || warn "No pude recargar udev; la regla de USB se aplicará al reiniciar."
+      else
+        avisar_ruta_no_leida udev "$destino"
+      fi
     else
       warn "No pude instalar la regla udev de USB. Instálala a mano (ver docs/hyprland-modulos/usb/README.md)."
     fi
     if destino="$(destino_servicio modulos i2c-dev.conf "${RUTAS_PEDIDAS[modulos]:-}")" &&
-       sudo install -Dm644 "$SYSTEM_DIR/modules-load.d/i2c-dev.conf" "$destino" &&
-       modulos_lee_i2c_dev "$destino"; then
-      info "Configuración de i2c-dev en $destino."
+       sudo install -Dm644 "$SYSTEM_DIR/modules-load.d/i2c-dev.conf" "$destino"; then
+      if modulos_lee_i2c_dev "$destino"; then
+        info "Configuración de i2c-dev en $destino."
+      else
+        avisar_ruta_no_leida modulos "$destino"
+      fi
       # modules-load.d solo actúa en el arranque: cargarlo ahora evita tener que reiniciar
       # para que el brillo por DDC/CI funcione ya en esta sesión.
       sudo modprobe i2c-dev || warn "No pude cargar i2c-dev ahora; se cargará al reiniciar."
@@ -1617,28 +1654,38 @@ configure_default_shell() {
     for base_xdg in kdeglobals mimeapps.list; do
       servicio_xdg=kde
       [[ "$base_xdg" == mimeapps.list ]] && servicio_xdg=mime
-      if activa="$(xdg_buscar_config_global "$base_xdg")"; then
+      pedida="${RUTAS_PEDIDAS[$servicio_xdg]:-}"
+      if [[ -n "$pedida" ]]; then
+        activa="$pedida/$base_xdg"
+        [[ -f "$activa" ]] || activa=
+      else
+        activa="$(xdg_buscar_config_global "$base_xdg")" || activa=
+      fi
+      if [[ -n "$activa" ]]; then
         if ! cmp -s "$GIGISHELL/$base_xdg" "$activa"; then
           if ! base_xdg_es_nuestra "$activa" "$base_xdg"; then
             info "$activa no es una base de GiGiShell o está editada; la conservo. Para usar la nuestra: sudo install -Dm644 $GIGISHELL/$base_xdg $activa"
-          elif destino="$(destino_servicio "$servicio_xdg" "$base_xdg")" &&
+          elif destino="$(destino_servicio "$servicio_xdg" "$base_xdg" "$pedida")" &&
                sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino"; then
             info "Base de escritorio actualizada en $destino."
           else
             warn "No pude actualizar la base $activa."
           fi
         fi
-        if [[ -n "${RUTAS_PEDIDAS[$servicio_xdg]:-}" ]]; then
-          info "$servicio_xdg: se conserva la base global que ya lee la sesión."
+        if ! servicio_ve_archivo "$servicio_xdg" "$activa"; then
+          bases_xdg_ok=0
+          avisar_ruta_no_leida "$servicio_xdg" "$activa"
         fi
         continue
       fi
-      if ! destino="$(destino_servicio "$servicio_xdg" "$base_xdg" "${RUTAS_PEDIDAS[$servicio_xdg]:-}")" ||
+      if ! destino="$(destino_servicio "$servicio_xdg" "$base_xdg" "$pedida")" ||
          [[ -e "$destino" || -L "$destino" ]] ||
-         ! sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino" ||
-         ! servicio_ve_archivo "$servicio_xdg" "$destino"; then
+         ! sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino"; then
         bases_xdg_ok=0
-        warn "No pude instalar una base global $base_xdg visible en XDG_CONFIG_DIRS."
+        warn "No pude instalar la base global $base_xdg."
+      elif ! servicio_ve_archivo "$servicio_xdg" "$destino"; then
+        bases_xdg_ok=0
+        avisar_ruta_no_leida "$servicio_xdg" "$destino"
       else
         info "Base de escritorio en $destino."
       fi
@@ -1650,14 +1697,19 @@ configure_default_shell() {
     # compositor, así que el bind se ejecuta pero el apagado de logind lo tapa y la
     # acción elegida en Ajustes > Energía no se nota nunca (fallo mudo).
     if destino="$(destino_servicio logind 99-gigishell-powerkey.conf "${RUTAS_PEDIDAS[logind]:-}")" &&
-       sudo install -Dm644 "$SYSTEM_DIR/logind.conf.d/99-gigishell-powerkey.conf" "$destino" &&
-       logind_lee_powerkey "$destino"; then
-      info "logind lee HandlePowerKey=ignore desde $destino."
-      # `reload` y no `restart`: reiniciar logind puede llevarse la sesión por delante.
-      sudo systemctl reload systemd-logind \
-        || warn "No pude recargar systemd-logind; el botón de encendido usará la acción de logind hasta reiniciar."
+       sudo install -Dm644 "$SYSTEM_DIR/logind.conf.d/99-gigishell-powerkey.conf" "$destino"; then
+      if logind_lee_powerkey "$destino"; then
+        info "logind lee HandlePowerKey=ignore desde $destino."
+        # `reload` y no `restart`: reiniciar logind puede llevarse la sesión por delante.
+        sudo systemctl reload systemd-logind \
+          || warn "No pude recargar systemd-logind; el botón de encendido usará la acción de logind hasta reiniciar."
+      elif ! servicio_ve_archivo logind "$destino"; then
+        avisar_ruta_no_leida logind "$destino"
+      else
+        warn "No pude confirmar que logind lea nuestro HandlePowerKey=ignore; comprueba el orden con 'systemd-analyze cat-config systemd/logind.conf'."
+      fi
     else
-      warn "No pude confirmar que logind lea nuestro HandlePowerKey=ignore; comprueba el orden con 'systemd-analyze cat-config systemd/logind.conf'."
+      warn "No pude instalar la configuración del botón de encendido para logind."
     fi
     # TLP: perfiles conmutables Normal/Ahorro. Solo si TLP está instalado (en un
     # equipo sin TLP la función queda oculta en Ajustes > Energía). Todo lo que toca
@@ -1993,7 +2045,9 @@ configure_default_shell() {
     # lo que el fichero diga; la variable sigue ganando siempre que se escriba.
     _sddm_quiere_autologin=$SDDM_AUTOLOGIN
     _sddm_previo="$SDDM_DESTINO"
-    [ -r "$_sddm_previo" ] || _sddm_previo="$SDDM_DESTINO_GIGIOS"
+    # Con una ruta recién elegida, lo que había está todavía donde lo lee SDDM.
+    [ -r "$_sddm_previo" ] || _sddm_previo="$(archivo_visto_por_servicio sddm zz-gigishell.conf)" \
+      || _sddm_previo="$SDDM_DESTINO_GIGIOS"
     if ((!SDDM_AUTOLOGIN_EXPLICITO)) && [ -r "$_sddm_previo" ]; then
       if [ -n "$(sddm_valor "$_sddm_previo" User)" ]; then _sddm_quiere_autologin=1; else _sddm_quiere_autologin=0; fi
       ((_sddm_quiere_autologin == SDDM_AUTOLOGIN)) \
@@ -2013,8 +2067,8 @@ configure_default_shell() {
              -e "s/__GIGISHELL_THEME__/$SDDM_TEMA/" \
              "$SDDM_PLANTILLA" > "$_sddm_tmp" \
          && [[ -n "$SDDM_DESTINO" ]] \
-         && sudo install -Dm644 "$_sddm_tmp" "$SDDM_DESTINO" \
-         && servicio_ve_archivo sddm "$SDDM_DESTINO"; then
+         && sudo install -Dm644 "$_sddm_tmp" "$SDDM_DESTINO"; then
+        servicio_ve_archivo sddm "$SDDM_DESTINO" || avisar_ruta_no_leida sddm "$SDDM_DESTINO"
         info "Escrito $SDDM_DESTINO (autologin: ${SDDM_USUARIO:-no}, tema: ${SDDM_TEMA:-por defecto})."
         # Solo se borra el viejo DESPUÉS de que el nuevo esté en su sitio.
         for _sddm_viejo in "$SDDM_DESTINO_VIEJO" "$SDDM_DESTINO_GIGIOS"; do
@@ -2041,7 +2095,7 @@ configure_default_shell() {
           fi
         done
       else
-        warn "No pude escribir $SDDM_DESTINO; SDDM se queda con la configuración que hubiera."
+        warn "No pude escribir ${SDDM_DESTINO:-la configuración de SDDM}; SDDM se queda con la configuración que hubiera."
       fi
       rm -f "$_sddm_tmp"
     else
@@ -2351,29 +2405,18 @@ configure_default_shell() {
 
 
   # --- 10. Perfil de GPU de esta máquina ---
-    # Sin este fichero, gigishell/gpu.lua avisa EN PANTALLA EN CADA INICIO DE SESIÓN («sin
-    # perfil de GPU: escribe uno en ~/.config/gigishell/gpu-perfil»). Era el único paso de
-    # docs/SETUP.md que quedaba pendiente después del instalador, y como el escritorio
-    # arranca igual, lo normal era no hacerlo nunca y convivir con el aviso.
-    #
-    # La elección NO se versiona (es estado local por máquina, igual que el perfil de
-    # Kitty o el de Firefox; ver docs/anadir-perfiles-por-equipo.md), por eso se escribe
-    # aquí y no en el repo.
-    #
-    # La detección (detectar_perfil_gpu) está definida arriba, junto a tiene_bateria:
-    # el paso `paquetes` la necesita antes que este para decidir el driver VA-API.
-    GPU_PERFIL="$HOME/.config/gigishell/gpu-perfil"
-    if [[ -s "$GPU_PERFIL" ]]; then
+  # La detección también se usa antes de instalar paquetes de vídeo.
+  if [[ -s "$GPU_PERFIL" ]]; then
     info "Perfil de GPU ya elegido ($(tr -d '[:space:]' < "$GPU_PERFIL")); no lo toco."
-    elif perfil_gpu="$(detectar_perfil_gpu)"; then
+  elif perfil_gpu="$(detectar_perfil_gpu)"; then
     if mkdir -p "$(dirname "$GPU_PERFIL")" && printf '%s\n' "$perfil_gpu" > "$GPU_PERFIL"; then
       info "Perfil de GPU detectado y escrito en $GPU_PERFIL: $perfil_gpu"
     else
-      warn "No pude escribir $GPU_PERFIL; Hyprland avisará al iniciar sesión. Escríbelo a mano: echo $perfil_gpu > $GPU_PERFIL"
+      warn "No pude escribir $GPU_PERFIL. Elige el perfil a mano (ver docs/SETUP.md)."
     fi
-    else
-    warn "No pude identificar la GPU de esta máquina; elige el perfil a mano (ver docs/SETUP.md, «Perfil de GPU»): echo <perfil> > $GPU_PERFIL"
-    fi
+  else
+    warn "No pude identificar la GPU de esta máquina. Elige el perfil en $GPU_PERFIL (ver docs/SETUP.md)."
+  fi
 
   # --- 10. Mitad hyprcursor del tema de puntero ---
     # El compositor dibuja su cursor con hyprcursor; XWayland y los toolkits siguen
@@ -2546,15 +2589,11 @@ if (( DESARROLLO )); then
   • Tests:    instalados. Para comprobar que todo funciona: ~/GiGiShell/tests/ejecutar.sh
 EOF
 fi
-GPU_PERFIL="${GPU_PERFIL:-$HOME/.config/gigishell/gpu-perfil}"
 if [[ -s "$GPU_PERFIL" ]]; then
   printf '  • GPU:      perfil «%s» en %s (consulta docs/SETUP.md, «Perfil de GPU», para cambiarlo).\n' \
     "$(tr -d '[:space:]' < "$GPU_PERFIL")" "$GPU_PERFIL"
 else
-  cat <<'EOF'
-  • GPU:      no se pudo elegir perfil. Escribe uno en ~/.config/gigishell/gpu-perfil o
-              Hyprland avisará en cada inicio de sesión; consulta docs/SETUP.md, «Perfil de GPU».
-EOF
+  printf '  • GPU:      no se pudo elegir perfil. Escribe uno en %s (consulta docs/SETUP.md).\n' "$GPU_PERFIL"
 fi
 cat <<'EOF'
   • Puntero:  elige el tema en Ajustes > Dispositivos > Puntero. Sin elegirlo, el

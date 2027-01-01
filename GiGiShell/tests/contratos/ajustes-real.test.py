@@ -493,6 +493,27 @@ class Guardado(Caso):
         self.preferencias_puestas({"barAutoHide": True})
         self.preferencias_puestas({"oomKiller": True}, self.SEGURIDAD)
 
+    def test_una_ruta_de_servicio_se_guarda_y_se_puede_quitar(self):
+        rutas = "gigishell/rutas-servicios.json"
+        (casa / rutas).write_text('{"kde": "/a"}\n')
+        textos = json.loads(leer("ags/textos/ajustes/rutas.json"))
+        self.abrir()
+        self.ir("rutas")
+        self.assertTrue(w.hay(textos["descripcion"]))
+        w.escribir("/a", "etc/x")
+        self.assertTrue(w.hay(textos["noAbsoluta"]))
+        self.assertEqual(self.json_de(rutas), {"kde": "/a"})
+        w.escribir("etc/x", "/opt/mi kde")
+        self.hasta(lambda: self.json_de(rutas) == {"kde": "/opt/mi kde"}, lambda: f"{self.json_de(rutas)}")
+        self.assertTrue(w.hay(textos["ausente"]))
+        self.cerrar()
+        self.reiniciar()
+        self.abrir()
+        self.ir("rutas")
+        self.assertTrue(w.hay(textos["descripcion"]))
+        w.escribir("/opt/mi kde", "")
+        self.hasta(lambda: self.json_de(rutas) == {}, "vaciar el campo no vuelve a detectar")
+
     def test_cambiar_de_idioma_llega_hasta_lo_que_abre_hyprland(self):
         lista = subprocess.run(["locale", "-a"], check=True, capture_output=True, text=True, timeout=20).stdout.split()
         generados = {locale.lower().replace("utf-8", "utf8") for locale in lista}

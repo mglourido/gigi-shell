@@ -128,7 +128,7 @@ AGS v2 con las librerías Astal (`aylurs-gtk-shell-git` y `libastal-meta`, de AU
 
 ## Perfil de GPU
 
-El perfil activo es el nombre escrito en `~/.config/gigishell/gpu-perfil`, un fichero local de una
+El perfil activo es el nombre escrito en `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil`, un fichero local de una
 línea que no se versiona. El instalador lo escribe leyendo las clases PCI de `/sys`, y **nunca pisa
 uno que ya exista**.
 
@@ -143,7 +143,7 @@ Para cambiarlo (por ejemplo, tras cambiar la tarjeta), escribe el nombre y **cie
 entrar**: `hyprctl reload` no quita variables de entorno ya exportadas.
 
 ```sh
-echo sobremesa-amd > ~/.config/gigishell/gpu-perfil
+printf '%s\n' sobremesa-amd > "${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil"
 hyprctl configerrors
 ```
 
@@ -242,25 +242,51 @@ Hyprland comunica el directorio de recursos a AGS, los atajos y los servicios qu
 
 ## Rutas de configuración de los servicios
 
-En una instalación interactiva puedes activar «Personalizar las rutas de configuración por
-servicio». El valor predeterminado es **No**. Si respondes que sí, deja en blanco los servicios
-que quieras detectar automáticamente. Las actualizaciones y las instalaciones con `ASSUME_YES=1`
-detectan las rutas sin preguntar.
+Se eligen en **Ajustes → Sistema → Rutas de configuración** o en una instalación interactiva, al
+activar «Personalizar las rutas de configuración por servicio» (por defecto, **No**). Los dos sitios
+guardan lo mismo, en `gigishell/rutas-servicios.json` dentro de tu directorio de configuración
+(`$XDG_CONFIG_HOME`), y las actualizaciones lo respetan. Un servicio sin ruta se detecta.
+
+Guardar una ruta **no mueve ficheros ni configura el servicio**: dice dónde buscar. El inicio de
+sesión automático (SDDM) y la preparación de la hibernación (sudo) la usan enseguida; las demás, la
+siguiente vez que actualices. En el instalador, Intro deja una ruta como está y `auto` la detecta.
+
+El instalador escribe en la ruta elegida aunque el servicio no la lea todavía, y avisa. No escribe en
+directorios que pueda modificar alguien que no sea root. En sudo, si `visudo` no confirma la regla en
+esa ruta, conserva lo que hubiera. Para que cada servicio lea su ruta:
 
 - **KDE y asociaciones MIME:** la base global debe quedar en un directorio de `XDG_CONFIG_DIRS`
-  administrado por root. El instalador conserva una base que ya encuentra la sesión.
+  administrado por root. Si la detecta, el instalador conserva la que ya encuentra la sesión.
 - **udev, módulos del kernel y logind:** admiten sus drop-ins persistentes de `/etc` y
   `/usr/local/lib`, incluidos alias del mismo directorio. Se respeta el orden de búsqueda y se
   conserva un archivo o una máscara activa. El instalador comprueba que la regla de udev sea
   válida y que `systemd-analyze cat-config systemd/logind.conf` muestre el ajuste efectivo.
 - **SDDM:** puedes indicar el directorio físico al que apunta `/etc/sddm.conf.d`. SDDM y Ajustes
-  deben seguir viendo el mismo archivo a través de esa ruta. SDDM conserva la precedencia de
+  deben ver el mismo archivo: SDDM solo lee `/etc/sddm.conf.d`. SDDM conserva la precedencia de
   su configuración principal y de otros drop-ins.
 - **sudo:** se detectan los `includedir` absolutos de la política válida. Se comprueba la política
   completa con `visudo` y se restaura la regla anterior si la nueva falla o queda fuera de ella.
 
-Una ruta debe estar ya en la búsqueda del servicio. Los demás archivos del sistema, como
-`fstab` o la configuración de GRUB, siguen las rutas que establezca la distribución.
+Los demás archivos del sistema, como `fstab` o la configuración de GRUB, siguen las rutas que
+establezca la distribución. La regla udev que bloquea la cámara tampoco se personaliza: la escribe un
+programa de root con la ruta fija.
+
+### Rutas detectadas durante la sesión
+
+- El perfil de GPU se lee de `XDG_CONFIG_HOME`.
+- El monitor de archivos de eventd vigila `autostart/` y `systemd/user/` en
+  `XDG_CONFIG_HOME`, así como los autostarts globales de `XDG_CONFIG_DIRS`.
+- Orion consulta los directorios XDG de Documentos y Descargas para buscar
+  ejecutables y conserva las carpetas adicionales elegidas en sus ajustes.
+- Google Calendar guarda el token de sesión en `XDG_RUNTIME_DIR`. Si esa variable
+  no contiene una ruta absoluta, el token se conserva en memoria.
+
+En Arch Linux y CachyOS, el instalador está preparado para los destinos de
+pacman, SDDM y los paquetes Qt de esas distribuciones. Para un layout distinto,
+comprueba `DBPath`, `CacheDir` y `LogFile` en la configuración de pacman,
+los directorios de sesiones y tema en SDDM, y las rutas de plugins y QML del
+Qt instalado. La preparación de hibernación presupone GRUB y el esquema
+`/boot/grub/grub.cfg` y `/boot/initramfs*.img`.
 
 ## Qué vive fuera del repo
 
@@ -270,7 +296,7 @@ copia estas rutas:
 | Ruta | Qué guarda |
 |---|---|
 | `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/` | preferencias, pantalla, notificaciones, alarmas, calendario y seguridad |
-| `~/.config/gigishell/gpu-perfil` | perfil de GPU de esta máquina |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil` | perfil de GPU de esta máquina |
 | `${XDG_DATA_HOME:-$HOME/.local/share}/orion/` | favoritos e historial de Orion |
 | `${XDG_CONFIG_HOME:-$HOME/.config}/power-save/config.json` | umbral y opciones de ahorro de energía |
 | `${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/face.png` | foto de perfil |

@@ -739,7 +739,8 @@ class Desplegables(Caso):
     def test_actualizaciones(self):
         datos = actualizaciones_de_ejemplo()
         self.con_fichero("updates.json", datos)
-        self.esperados = ["systemd scope"]  # la jaula no tiene systemd: la terminal abre pero avisa
+        # Al final se mata la terminal y su salida con error se registra; que abra lo comprueba el `hasta` de abajo.
+        self.esperados = ["[updates] no se pudo abrir la terminal"]
         fichero = "modulos/barra/indicadores/sistema/Actualizaciones.tsx"
         for glifo, clase, titulo in ((KERNEL, "kernel", "Actualización de kernel"),
                                      (GPU, "gpu", "Actualización de drivers de GPU"),

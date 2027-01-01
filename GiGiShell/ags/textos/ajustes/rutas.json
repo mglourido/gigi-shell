@@ -1,0 +1,24 @@
+{
+  "seccion": "Rutas de configuración",
+  "tarjeta": "Servicios",
+  "descripcion": "Indica dónde está la configuración de cada servicio. GiGiShell usará esa ruta, pero no mueve los ficheros.",
+  "detectar": "Detectar automáticamente",
+  "guardar": "Guardar",
+  "guardada": "Ruta guardada. {{estado}}",
+  "sinRuta": "Se detectará automáticamente. {{estado}}",
+  "encontrado": "Encontrado: {{fichero}}",
+  "ausente": "No hay ningún fichero de GiGiShell en esta ruta",
+  "sinComprobar": "sudo no permite comprobarlo sin contraseña",
+  "noAbsoluta": "Escribe una ruta absoluta, que empiece por /",
+  "noGuardada": "No se pudo guardar la ruta",
+  "alActualizar": "Se usa al actualizar GiGiShell",
+  "servicios": {
+    "kde": { "titulo": "KDE", "uso": "Colores e iconos de las aplicaciones KDE (kdeglobals)" },
+    "mime": { "titulo": "Asociaciones de archivos", "uso": "Con qué se abre cada tipo de archivo (mimeapps.list)" },
+    "udev": { "titulo": "udev", "uso": "Regla de escritura en memorias USB" },
+    "modulos": { "titulo": "Módulos del kernel", "uso": "Carga de i2c-dev, para el brillo de monitores externos" },
+    "logind": { "titulo": "logind", "uso": "Botón de encendido" },
+    "sddm": { "titulo": "SDDM", "uso": "Pantalla de acceso e inicio de sesión automático" },
+    "sudoers": { "titulo": "sudo", "uso": "Permisos de GiGiShell. Se usa al actualizar y al preparar la hibernación" }
+  }
+}

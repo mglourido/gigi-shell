@@ -36,6 +36,7 @@ import { createState } from "ags"
 import { abrirEnTerminal } from "../../utilidades/abrirTerminal"
 import { planificar, type AjusteHibernacion, type ModoHibernacion } from "./planHibernacion"
 import { RAIZ_REPO } from "../../utilidades/rutas"
+import { rutaGuardada } from "../sistema/rutasServicios"
 
 const ARCHIVO = `${GLib.get_user_config_dir()}/gigishell/hibernacion.json`
 const AYUDANTE = "/usr/local/bin/gigishell-hibernacion"
@@ -179,7 +180,10 @@ export function aplicarHibernacion(
 // `swapoff` antes que nada); preparar sigue sin notarse hasta reiniciar (resume= es cosa
 // del arranque), y eso ya lo explica `hibernarPrepararInfo`.
 export function prepararHibernacion(): void {
-  abrirEnTerminal(`sudo bash ${GLib.shell_quote(`${RAIZ_REPO}/system/hibernacion/gigishell-hibernacion-setup.sh`)}`, "hibernacion")
+  const sudoers = rutaGuardada("sudoers")
+  const orden = ["sudo bash", GLib.shell_quote(`${RAIZ_REPO}/system/hibernacion/gigishell-hibernacion-setup.sh`)]
+  if (sudoers) orden.push(GLib.shell_quote(sudoers))
+  abrirEnTerminal(orden.join(" "), "hibernacion")
     .then(comprobarHibernacion)
     .catch(() => {})
 }

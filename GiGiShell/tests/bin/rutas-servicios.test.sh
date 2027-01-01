@@ -25,9 +25,17 @@ alternativa="$R/usr/local/lib/systemd/logind.conf.d/$nombre"
 igual "logind usa el destino por defecto" "$normal" "$(destino_servicio logind "$nombre")"
 igual "logind admite su directorio local alternativo" "$alternativa" \
     "$(destino_servicio logind "$nombre" "${alternativa%/*}")"
-igual "ignora un directorio fuera de la búsqueda" "$normal" \
-    "$(destino_servicio logind "$nombre" "$R/no consultado" 2>/dev/null)"
+igual "respeta la ruta pedida aunque el servicio no la consulte" "$R/no consultado/$nombre" \
+    "$(destino_servicio logind "$nombre" "$R/no consultado")"
 cp "$RAIZ/system/logind.conf.d/$nombre" "$alternativa"
+igual "y aunque haya otra copia activa" "$R/no consultado/$nombre" \
+    "$(destino_servicio logind "$nombre" "$R/no consultado")"
+for mala in "$R/inseguro" relativa /run/gigishell /; do
+    if salida="$(destino_servicio logind "$nombre" "$mala" 2>/dev/null)"; then fallo "rechaza $mala"; fi
+    igual "$mala no vuelve a la detección" "" "$salida"
+done
+mkdir -p "$R/con enlace"; ln -s /dev/null "$R/con enlace/$nombre"
+if destino_servicio logind "$nombre" "$R/con enlace" >/dev/null 2>&1; then fallo "no escribe a través de un enlace"; fi
 igual "la actualización detecta la selección anterior" "$alternativa" "$(destino_servicio logind "$nombre")"
 ln -s /dev/null "$normal"
 if destino_servicio logind "$nombre" > /dev/null; then fallo "respeta la máscara de logind"; fi

@@ -280,7 +280,7 @@
     },
     "ejecutables": {
       "titulo": "Carpetas de búsqueda de archivos",
-      "ayuda": "Al escribir una extensión en Orion (.pdf, .png, .AppImage, .jar…) se buscan archivos con ella y salen antes que las apps. Los .AppImage, .jar, .sh y .py se ejecutan; el resto se abre con su app predeterminada. Siempre se mira en ~ (solo su primer nivel), Documentos, Documents, Descargas y Downloads; aquí puedes añadir más carpetas, que se recorren hasta 4 niveles.",
+      "ayuda": "Al escribir una extensión en Orion (.pdf, .png, .AppImage, .jar…) se buscan archivos con ella y salen antes que las apps. Los .AppImage, .jar, .sh y .py se ejecutan; el resto se abre con su app predeterminada. Siempre se mira en ~ (solo su primer nivel), en las carpetas de Documentos y Descargas del sistema y en Documentos, Documents, Descargas y Downloads. Aquí puedes añadir más carpetas. Todas menos ~ se recorren hasta 4 niveles.",
       "vacia": "Ninguna carpeta extra: solo se busca en las de siempre.",
       "placeholder": "Ruta de la carpeta (p. ej. ~/Juegos o ~/.local/bin)",
       "anadir": "Añadir",
