@@ -35,12 +35,9 @@ function leer(): RegistroLimpieza {
     const [ok, contenido] = GLib.file_get_contents(RUTA)
     if (!ok) return VACIO
     const g = JSON.parse(new TextDecoder().decode(contenido))
-    const ultima = marca(g.ultima)
     return {
-      ultima,
-      // Un fichero de antes de existir `ultimaAuto` solo tiene `ultima`, que casi siempre fue la
-      // del arranque: se toma como automática en vez de enseñar «nunca» hasta la siguiente.
-      ultimaAuto: "ultimaAuto" in g ? marca(g.ultimaAuto) : ultima,
+      ultima: marca(g.ultima),
+      ultimaAuto: marca(g.ultimaAuto),
       ultimaManual: marca(g.ultimaManual),
     }
   } catch (_) {

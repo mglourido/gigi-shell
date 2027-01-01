@@ -17,11 +17,8 @@ import {
 const HISTORY_PATH = `${GLib.get_user_config_dir()}/gigishell/notif-history.json`
 
 const historialCargado = cargarJson<{ entries?: HistoryEntry[] }>(HISTORY_PATH, {}, "history")
-// Se ordena AL CARGAR, no solo al escribir: los ficheros que dejaron las versiones anteriores
-// solo quedaban ordenados de rebote al desbordar el tope, así que por debajo de él se leían del
-// revés (lo más viejo arriba). `upsertEntry` mantiene el orden a partir de aquí.
 export const [historyEntries, setHistoryEntries] = createState<HistoryEntry[]>(
-  sortByRecency(sanearHistorial(historialCargado.entries, Date.now()) as unknown as HistoryEntry[]),
+  sanearHistorial(historialCargado.entries, Date.now()) as unknown as HistoryEntry[],
 )
 
 const scheduleSave = crearGuardadoJsonProgramado(

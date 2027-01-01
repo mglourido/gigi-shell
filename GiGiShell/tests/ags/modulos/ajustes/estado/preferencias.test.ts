@@ -115,15 +115,6 @@ test("los números se acotan y las listas se limpian al cargar", async () => {
     [["chat"], ["~/juegos"], ["a"], ["X"]])
 })
 
-test("claves antiguas: autoDnd y bordeRgbCaratulaSpotify", async () => {
-  const m = await cargar({ autoDnd: true, bordeRgbCaratulaSpotify: true })
-  assert.equal(m.auraCaratulaSpotify.get(), true)
-  assert.deepEqual(m.silencioAuto.get(), {
-    juego: { modo: "nada", apps: [] }, apps: { modo: "nada", apps: [] },
-    pantallaCompleta: { modo: "sistema", apps: [] },
-  })
-})
-
 test("setters: acotan, ignoran lo inválido y no reescriben sin cambios", async () => {
   const m = await cargar()
   m.setWorkspaceAppLimit(Number.NaN); m.setFpsAnimaciones(75); m.setColorBarrasSpotify("azul")
