@@ -126,7 +126,7 @@ hardware: nadie lo regenera) ni `/tmp`.
    diálogo de contraseña que aparece solo de madrugada enseña a darle a Intro sin mirar.
 
 **El helper hay que reinstalarlo tras actualizar** (`sudo install -Dm755
-~/GiGiShell/system/limpieza/gigishell-limpieza.sh /usr/local/bin/gigishell-limpieza`, o el paso 9-bis de
+~/GiGiShell/system/limpieza/gigishell-limpieza.sh /usr/local/bin/gigishell-limpieza`, o el paso `sistema` de
 `install.sh`, que instala también `/etc/sudoers.d/gigishell-limpieza` validada con `visudo -cf`). Como los helpers de
 [TLP](../energia/tlp.md) y [ClamAV](../seguridad/clamav.md), **no se symlinkea** (un comando NOPASSWD apuntando a un
 fichero escribible por el usuario es una escalada silenciosa). Sin helper, las acciones de nivel 2 devuelven

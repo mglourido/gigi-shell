@@ -10,7 +10,7 @@ actualiza **ahora**.
 
 `/var/lib/clamav` es de `clamav`, el log de freshclam está en `/var/log/clamav` y gestionar el servicio es de
 root, así que AGS no toca nada y delega en `/usr/local/bin/gigishell-clamav-update` (root-owned, desde
-`system/clamav/gigishell-clamav-update.sh`, instalado en el paso 9 de `install.sh`). Lo autoriza sin contraseña
+`system/clamav/gigishell-clamav-update.sh`, instalado en el paso `sistema` de `install.sh`). Lo autoriza sin contraseña
 `/etc/sudoers.d/gigishell-clamav` **solo** para tres verbos: `update`, `auto-off` y `purge`. No hay verbo que
 *encienda* el servicio periódico. Ni helper ni regla se symlinkean (root apuntando a un árbol escribible por el
 usuario sería una escalada silenciosa).

@@ -50,7 +50,7 @@ const DB_FILES = ["daily.cld", "daily.cvd", "main.cvd"]
 export const clamavPresent = GLib.find_program_in_path("freshclam") !== null
 
 /**
- * ¿Está el helper root-owned en su sitio (install.sh paso 9)? Sin él el botón no puede funcionar,
+ * ¿Está el helper root-owned en su sitio (install.sh paso `sistema`)? Sin él el botón no puede funcionar,
  * pero **la tarjeta se sigue pintando**, y esa es una diferencia deliberada con el selector TLP.
  * Allí "falta TLP" significa "esta función no aplica a esta máquina" y ocultarla es correcto; aquí
  * significa "te falta un paso de instalación", y esconderlo reproduce exactamente el problema que

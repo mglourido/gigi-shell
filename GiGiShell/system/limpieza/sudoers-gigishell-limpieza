@@ -1,7 +1,7 @@
 # /etc/sudoers.d/gigishell-limpieza — permite a GiGiShell liberar espacio sin contraseña.
 #
 # NO se symlinkea: sudoers.d se lee como root y apuntarlo al árbol del usuario sería una
-# escalada. Lo instala install.sh (paso 10) sustituyendo __GIGISHELL_USER__ por el usuario real
+# escalada. Lo instala install.sh (paso `sistema`) sustituyendo __GIGISHELL_USER__ por el usuario real
 # y validándolo con `visudo -cf` antes de moverlo a su sitio.
 #
 # POR QUÉ NOPASSWD Y NO pkexec: la autolimpieza corre desatendida desde

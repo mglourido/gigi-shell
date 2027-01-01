@@ -10,7 +10,7 @@
 # encuentra activo, para no dejar un actualizador periódico invisible) y `purge` (el botón «Borrar
 # firmas»). Ver "Firmas de ClamAV desde la UI" en docs/hyprland-modulos/seguridad/clamav.md.
 #
-# ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-clamav-update (install.sh paso 9).
+# ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-clamav-update (install.sh paso `sistema`).
 # NO se symlinkea desde ~/GiGiShell: corre como root vía /etc/sudoers.d/gigishell-clamav, y apuntar a un
 # script escribible por el usuario sería una escalada silenciosa (misma regla que el helper de TLP,
 # la regla udev de USB y i2c-dev; ver system/CLAUDE.md). La copia versionada en ~/GiGiShell/system/clamav/
