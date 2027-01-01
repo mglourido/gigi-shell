@@ -1982,11 +1982,8 @@ configure_default_shell() {
       warn "No se encuentra $SDDM_TEMA_ORIGEN; no se instalará el tema de inicio de sesión."
     fi
 
-    # Solo se fija si el directorio existe DE VERDAD tras el intento anterior. GiGiShell trae
-    # su propio tema, así que no hay que caer a ninguno ajeno: aquí se listaban también
-    # «Candy» y «sugar-candy», restos del instalador de HyDE que no pertenecen a ningún
-    # paquete (`pacman -Qo` no los reconoce). Preferirlos era heredar el aspecto de otro
-    # escritorio en cuanto el nuestro fallara al copiarse — mejor caer al tema empotrado
+    # Solo se fija si el directorio existe DE VERDAD tras el intento anterior. No se cae a
+    # ningún tema ajeno: heredar el aspecto de otro escritorio es peor que el tema empotrado
     # de SDDM, que al menos se ve como lo que es. Un Current= apuntando a un tema ausente
     # no da error: SDDM cae a ese tema empotrado y el aspecto cambia sin más.
     SDDM_TEMA=""

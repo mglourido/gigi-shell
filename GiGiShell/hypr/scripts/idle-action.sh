@@ -186,13 +186,6 @@ blocked() {
 # (`!m_dpmsStateOn`), y `CMonitor::setDPMS()` sale por `if (m_dpmsStatus == on)`.
 # Solo volvía forzando un commit nuevo (cambiar de workspace). Intermitente
 # porque dependía de en qué orden cayeran los dos toggles del despertar.
-#
-# Aquí hubo un fallback a la sintaxis legacy (`hyprctl dispatch dpms off`),
-# porque durante la migración la sesión viva podía seguir en config hyprlang
-# mientras este script en disco ya era el nuevo. Los `.conf` del compositor ya
-# no existen en el repo, así que esa rama era código muerto — y de las caras de
-# mantener: se decidía por el stdout ("ok") y no por el código de salida, porque
-# hyprctl bajo config legacy responde "Invalid dispatcher" con rc=0.
 dpms_off() {
   hyprctl dispatch "hl.dsp.dpms({ action = 'off' })" >/dev/null 2>&1
 }

@@ -1,11 +1,9 @@
 -- Config de GiGiShell para Hyprland. ESTE es el config vivo: desde 0.55, si existe
 -- `hyprland.lua` Hyprland lo carga y NO mira ningún `hyprland.conf` (la
--- comprobación es una sola vez, al arrancar). Los `.conf` de hyprlang ya no
--- existen en el repo — se borraron tras la migración; `git` los conserva si
--- hiciera falta consultarlos.
+-- comprobación es una sola vez, al arrancar).
 --
--- Los `.conf` que SIGUEN aquí (hypridle, hyprlock, hyprtoolkit) no son de este
--- programa: son binarios `hypr*` aparte, que mantienen hyprlang a propósito.
+-- Los `.conf` de esta carpeta (hypridle, hyprlock, hyprtoolkit) no son de este
+-- programa: son binarios `hypr*` aparte, que usan hyprlang.
 --
 -- Estructura: cada bloque vive en gigishell/*.lua y se carga con util.carga()
 -- (require + pcall). Un módulo roto avisa en pantalla y NO tumba el resto —

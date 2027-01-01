@@ -122,8 +122,7 @@ export function nombreCasaConScope(guardado: string, nombreScope: string): boole
  * sea de los prohibidos.
  *
  * El filtro de `esAppProhibida` se aplica AQUÍ y no solo en la UI a propósito. La lista vive
- * en un JSON que se puede editar a mano, puede venir de una instalación anterior a que la
- * lista negra existiera, y la comprobación de la UI es un aviso al escribir, no una garantía
+ * en un JSON que se puede editar a mano, y la comprobación de la UI es un aviso al escribir, no una garantía
  * sobre lo que hay guardado. Congelar el compositor o el servidor de sonido cuelga la sesión
  * entera, así que la red va donde se ejecuta la acción.
  */
