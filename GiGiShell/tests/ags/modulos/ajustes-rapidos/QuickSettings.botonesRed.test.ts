@@ -3,7 +3,7 @@
 // «otros dispositivos».
 import assert from "node:assert/strict"
 import test from "node:test"
-import { arbol, createState, porClase, prop, pulsar, textos, valor } from "../../_gtk.ts"
+import { arbol, createState, porClase, prop, pulsar, textos, universal, valor } from "../../_gtk.ts"
 import { Subprocess, SubprocessFlags, procesos } from "../../_procesos.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { ejecutados, sistema, turno } from "../../servicios/energia/_falsos.ts"
@@ -30,11 +30,16 @@ const conEntrada = {
 }
 
 let shell: any, wifiMenu: any, btMenu: any
+let volverWiFi = 0
 if (!sinAgs) {
-  shell = await cargarTsx("ags/estado/shell.tsx")
-  const Interruptor = await cargarTsx("ags/componentes/Interruptor.tsx")
+  const Gdk = Object.assign(universal("Gdk"), { keyval_to_unicode: (tecla: number) => tecla })
+  // En todas las cargas: la primera que importa GTK lo fija para las demás.
+  const gtk4 = { "ags/gtk4": { Gtk: universal("Gtk"), Gdk, Astal: universal("Astal") } }
+  shell = await cargarTsx("ags/estado/shell.tsx", { dobles: gtk4 })
+  const Interruptor = await cargarTsx("ags/componentes/Interruptor.tsx", { dobles: gtk4 })
   const dobles = {
-    "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),
+    ...gtk4,
+    "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx", { dobles: gtk4 }),
     "ags/estado/shell": shell,
     "ags/componentes/Interruptor": Interruptor,
     "ags/servicios/red/estadoWifi": { observarEstadoWifi: () => estadoWifi, refrescarEstadoWifi: () => {} },
@@ -49,7 +54,7 @@ if (!sinAgs) {
   }
   const QsWifiMenu = (await cargarTsx("ags/modulos/ajustes-rapidos/QsWifiMenu.tsx", { dobles })).default
   const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", { exportar: ["QsBluetoothMenu"], dobles })
-  wifiMenu = QsWifiMenu({ onBack() {} })
+  wifiMenu = QsWifiMenu({ onBack() { volverWiFi++ } })
   btMenu = modulo.QsBluetoothMenu({ onBack() {} })
 }
 
@@ -76,12 +81,23 @@ test("Wi-Fi: editor, volver a buscar, buscador, ficha y formulario de contraseñ
 
   const buscador = arbol(wifiMenu).find((n) => n.llamadas?.some(([f, a]: [string, unknown[]]) => f === "set_placeholder_text" && a[0] === "Buscar redes"))
   assert.ok(buscador, "buscador")
-  buscador.text = "lib"
+  buscador.text = "  LIB  "
   buscador.senales.get("changed")[0]()
   await asentar()
   assert.deepEqual(redes(), ["Libre"])
   buscador.text = ""
   buscador.senales.get("changed")[0]()
+
+  // Sin el foco en un campo de texto: con él, el buscador ya no toca las teclas por su cuenta.
+  const sinFoco = { get_widget: () => ({ get_root: () => ({ get_focus: () => null }) }) }
+  const teclear = () => arbol(wifiMenu).find((n) => n.tipo === "Gtk.EventControllerKey")
+    .props.onKeyPressed(sinFoco, "x".codePointAt(0)!, 0, 0)
+  assert.equal(teclear(), true)
+  assert.equal(buscador.text, "x", "teclear en la vista filtra las redes")
+  buscador.text = ""
+
+  pulsar(conIcono(wifiMenu, "󰅁"))
+  assert.equal(volverWiFi, 1, "la flecha de cabecera devuelve al menú anterior")
 
   const cafe = () => porClase(wifiMenu, "qs-wifi-item").find((b) => arbol(b).some((n) => n.tipo === "QsRowLabel" && prop(n, "title") === "Cafe"))!
   const derecho = arbol(cafe()).find((n) => n.tipo.endsWith("GestureClick") && n.props.button !== undefined)
@@ -98,6 +114,8 @@ test("Wi-Fi: editor, volver a buscar, buscador, ficha y formulario de contraseñ
   await asentar()
   const formularios = () => porClase(wifiMenu, "password-prompt")
   assert.equal(formularios().length, 1, "pide la contraseña")
+  assert.equal(teclear(), false)
+  assert.equal(buscador.text, "", "la contraseña no cambia el filtro de redes")
   procesos.vaciar()
   pulsar(porClase(formularios()[0], "qs-icon-btn")[1])
   await asentar()

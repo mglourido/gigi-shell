@@ -19,6 +19,13 @@ echo 'for i in {1..100}; do [[ -e marca ]] && break; sleep 0.02; done; sleep 0.3
 echo 'touch marca; sleep 0.1; exit 7' > "$ARBOL/tests/ags/b.test.ts"
 echo 'sleep 10' > "$ARBOL/tests/ags/c.test.ts"
 echo 'exit 0' > "$ARBOL/tests/contratos/barra-real.test.py"
+# Resúmenes reales de unittest y node --test: todo saltado (una prueba, una clase entera, node) y en parte.
+mkdir -p "$ARBOL/tests/saltos"
+printf 'printf "%%s\\n" s "Ran 1 test in 0.000s" "OK (skipped=1)"\n' > "$ARBOL/tests/saltos/una.test.py"
+printf 'printf "%%s\\n" "Ran 0 tests in 0.000s" "OK (skipped=1)"\n' > "$ARBOL/tests/saltos/clase.test.py"
+printf 'printf "%%s\\n" s. "Ran 1 test in 0.000s" "OK (skipped=1)"\n' > "$ARBOL/tests/saltos/clase-y-una.test.py"
+printf 'printf "%%s\\n" "ℹ tests 2" "ℹ skipped 2"\n' > "$ARBOL/tests/saltos/node.test.ts"
+printf 'printf "%%s\\n" "ℹ tests 2" "ℹ skipped 1"\n' > "$ARBOL/tests/saltos/Parte.test.ts"
 
 correr() {
     SALIDA=$(aislado TRABAJOS_TEST="${TRABAJOS:-1}" PLAZO_TEST="${PLAZO:-10}" \
@@ -54,6 +61,12 @@ correr --sin-binarios falla.test.sh
 igual "un fallo de prueba hace fallar el ejecutor" 1 "$rc"
 contiene "identifica el test que falló" 'FALLO +tests/falla\.test\.sh' "$SALIDA"
 contiene "resume el fallo" '0 bien, 1 con fallos, 0 omitidos' "$SALIDA"
+
+correr --sin-binarios SALTOS/
+igual "saltarse pruebas no es un fallo" 0 "$rc"
+veces "lo que se salta entero sale como omitido" 3 'OMITIDO +tests/saltos/(una\.test\.py|clase\.test\.py|node\.test\.ts)' "$SALIDA"
+veces "lo que se salta en parte sale bien y lo dice" 2 'OK +tests/saltos/(clase-y-una\.test\.py|Parte\.test\.ts) .*saltadas: 1' "$SALIDA"
+contiene "el recuento separa los omitidos, sin mirar mayúsculas en el filtro" '2 bien, 0 con fallos, 3 omitidos' "$SALIDA"
 
 TRABAJOS=2 PLAZO=2 correr --sin-binarios tests/ags/
 igual "un fallo en paralelo hace fallar el ejecutor" 1 "$rc"

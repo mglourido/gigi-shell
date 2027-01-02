@@ -55,3 +55,17 @@ test("vista previa con la clase que reconoce la regla de Hyprland, y se cierra p
   await turno()
   assert.deepEqual(ejecutados[1], ["pkill", "-f", "gigishell-camara-preview"])
 })
+
+test("vista previa: si mpv no arranca queda en el registro", async () => {
+  const errores: unknown[][] = []
+  const errorOriginal = console.error
+  console.error = (...args: unknown[]) => errores.push(args)
+  sistema.responder = () => { throw new Error("mpv ausente") }
+  try {
+    vista.abrirVistaPrevia({ nodo: "/dev/video2" })
+    await turno()
+    assert.deepEqual(errores.map(([mensaje]) => mensaje), ["[camara] vista previa:"])
+  } finally {
+    console.error = errorOriginal
+  }
+})

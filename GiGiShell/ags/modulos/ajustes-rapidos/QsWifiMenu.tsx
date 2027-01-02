@@ -32,10 +32,11 @@ import QsRowLabel from "./componentes/QsRowLabel"
 import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
 import FilaEthernetQs from "./componentes/FilaEthernetQs"
-import { observarEstadoEthernet, refrescarEstadoEthernet, type EstadoEthernet } from "../../servicios/red/estadoEthernet"
+import { observarEstadoEthernet, refrescarEstadoEthernet } from "../../servicios/red/estadoEthernet"
 import QsMenuHeader from "./componentes/QsMenuHeader"
 import { handleSearchSectionKey } from "./tecladoBusqueda"
 import { netSpeed } from "./velocidadRedQs"
+import { presentacionEthernetSinWifi } from "./presentacionEthernetSinWifi"
 
 export default function QsWifiMenu({ onBack }: { onBack: () => void }) {
   const wifi = observarPuntosAccesoWifi()
@@ -58,13 +59,7 @@ export default function QsWifiMenu({ onBack }: { onBack: () => void }) {
     // Sin Wi-Fi la vista es solo de cable. Con UN puerto Ethernet basta una frase
     // con la red conectada; con varios se listan como píldoras, igual que las redes
     // Wi-Fi, porque una frase no dice cuál de ellos está conectado.
-    const variosPuertos = estadoEthernet((e) => e.dispositivos > 1)
-    const avisoCable = (e: EstadoEthernet) => {
-      if (e.dispositivos === 0) return "Este equipo no tiene red Wi-Fi ni Ethernet"
-      if (!e.redHabilitada) return "La red está desactivada"
-      if (e.dispositivos === 1 && e.conectadas.length === 1) return `Conectado por Ethernet a ${e.conectadas[0].nombre}`
-      return e.dispositivos === 1 ? "El cable Ethernet no está conectado" : "Ninguna conexión Ethernet activa"
-    }
+    const vistaCable = estadoEthernet(presentacionEthernetSinWifi)
 
     return (
       <box cssClasses={["qs-wifi-menu"]} orientation={Gtk.Orientation.VERTICAL} spacing={8}>
@@ -76,14 +71,14 @@ export default function QsWifiMenu({ onBack }: { onBack: () => void }) {
         </QsMenuHeader>
         <ListaDesplazableQs>
           <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={variosPuertos}>
-              <For each={estadoEthernet((e) => e.redHabilitada ? e.conectadas : [])}>
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={vistaCable((v) => v.mostrarLista)}>
+              <For each={vistaCable((v) => v.conexiones)}>
                 {(conexion) => <FilaEthernetQs conexion={conexion} />}
               </For>
             </box>
             <AvisoListaQs
-              label={estadoEthernet(avisoCable)}
-              visible={estadoEthernet((e) => e.dispositivos <= 1 || !e.redHabilitada || e.conectadas.length === 0)}
+              label={vistaCable((v) => v.aviso)}
+              visible={vistaCable((v) => v.avisoVisible)}
             />
           </box>
         </ListaDesplazableQs>
