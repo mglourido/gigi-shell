@@ -127,9 +127,7 @@ done < <(find "$GIGISHELL" \( -path "$GIGISHELL/tests" -o -path "$GIGISHELL/Wall
   -prune -o -type f \( -name '*.sh' -o -perm -u+x \) -print0)
 
 while IFS= read -r script; do
-  # Lo que vive en un `lib/` se SOURCEA, no se ejecuta (hoy: lib/gaming-gate.sh),
-  # así que exigirle el bit +x era un falso positivo: el bit invitaría a ejecutar
-  # algo que ejecutado no hace nada.
+  # Lo que vive en `lib/` se sourcea, no se ejecuta: no se le exige el bit +x.
   case "$script" in */scripts/lib/*) continue ;; esac
   [[ -x "$script" ]] || fail "no es ejecutable: ${script#"$GIGISHELL"/}"
 done < <(find "$GIGISHELL/hypr/scripts" "$GIGISHELL/ags/scripts" -type f -name '*.sh' -print)

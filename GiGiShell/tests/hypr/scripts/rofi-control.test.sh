@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # rofi-control.sh: qué línea de comandos reconoce cada selector y cuánto espera el relevo al pidfile.
-# El toggle y el relevo de cada selector se prueban en los tests de quien lo usa.
+# Que cada script abra, cierre o releve su selector se prueba en su propio test.
 source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
 utilidades bash env grep
 
@@ -12,6 +12,7 @@ n=0; [[ -f '$T/consultas' ]] && read -r n < '$T/consultas'
 echo \$((n + 1)) > '$T/consultas'
 (( n < \${VIDAS:-0} ))"
 falso pkill "printf 'pkill %s\n' \"\$*\" >> '$REG'
+[[ \$1 == -u && \$2 == \$UID ]] || exit 3
 [[ \$3 == -f ]] && grep -Ev -- \"\$4\" '$T/procesos' > '$T/quedan'
 exit \${RC_PKILL:-0}"
 falso sleep "printf 'sleep %s\n' \"\$1\" >> '$REG'"
@@ -51,6 +52,7 @@ igual "alternar tolera que Rofi se cierre entre la consulta y la señal" 0 "$?"
 relevar() { limpiar_registro; rm -f "${T:?}/consultas"; aislado VIDAS="$1" "$GUIONES/rofi-control.sh" relevar; }
 relevar 2; igual "el relevo termina cuando se libera el pidfile" 0 "$?"
 veces "y espera solo mientras Rofi sigue vivo" 1 '^sleep ' "$(registro)"
+contiene "cierra solo el Rofi propio" "^pkill -u $UID -x rofi\$" "$(registro)"
 relevar 999; igual "falla si Rofi no libera el pidfile" 1 "$?"
 veces "tras veinte esperas" 20 '^sleep 0\.05$' "$(registro)"
 
