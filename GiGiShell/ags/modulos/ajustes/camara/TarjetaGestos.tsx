@@ -6,16 +6,8 @@
 // ocupada y ninguna otra aplicación puede abrirla. Verlo junto al killswitch y
 // al detector de uso es lo que hace obvio ese conflicto.
 //
-// Fichero aparte de `SeccionCamara.tsx` (que ya son 560 líneas) porque no
-// comparte nada con ella: ni servicios, ni estado, ni componentes propios.
-//
-// ── LOS DESLIZADORES SE POSAN ANTES DE GUARDAR, Y AQUÍ IMPORTA MÁS QUE NUNCA ─
-// `guardar()` REINICIA el demonio cuando el modo está encendido (ver la cabecera
-// de `servicios/gestos/control.ts`: la config se lee una sola vez, al arrancar).
-// Escribir en cada píxel del arrastre no sería "un JSON de más" como en los
-// controles V4L2 de al lado: sería apagar y encender la cámara sesenta veces por
-// segundo. Por eso el valor mostrado se actualiza en vivo pero solo se guarda
-// tras `MS_POSAR` de silencio.
+// `guardar()` reinicia el demonio si está activo; los cambios se guardan tras
+// `MS_POSAR` sin movimiento. Ver `docs/hyprland-modulos/gestos/README.md`.
 import { createComputed, createState } from "ags"
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"

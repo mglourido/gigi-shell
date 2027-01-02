@@ -1,7 +1,6 @@
 # CLAUDE.md — notif-respaldo
 
-Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUDE.md)). Diseño y
-alternativas descartadas: [`docs/superpowers/specs/2026-11-03-notif-respaldo-design.md`](../docs/superpowers/specs/2026-11-03-notif-respaldo-design.md).
+Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUDE.md)). Flujo de sesión y comportamiento cuando AGS cae: [`docs/hypr-estructura.md`](../docs/hypr-estructura.md).
 
 `notif-respaldo/` es el binario Rust `gigishell-notif-respaldo`: **guarda en disco las
 notificaciones que llegan con AGS caído**, para que AGS las meta en el panel al volver. No enseña

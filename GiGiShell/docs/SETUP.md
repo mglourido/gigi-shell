@@ -8,6 +8,8 @@ En **Arch Linux o CachyOS**, con conexión a Internet y un usuario con `sudo`:
 curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell/install.sh | bash
 ```
 
+El instalador configura también integraciones de bajo nivel desde `system/` (reglas, helpers root, SDDM y ajustes de kernel). El mapa de destinos y sus guías está en [Integración con el sistema](sistema/README.md).
+
 El instalador:
 
 - exige un ayudante de AUR (`yay` o `paru`; si no hay ninguno, pregunta cuál instalar);
@@ -191,7 +193,8 @@ cambiar la elección al reinstalar. Los paquetes ya instalados se conservan al d
 ## Documentación
 
 El instalador pregunta si quieres la carpeta `~/GiGiShell/docs/` (de fábrica, sí). El shell no la usa. Para ponerla o
-quitarla después, repite el instalador y cambia la respuesta.
+quitarla después, repite el instalador y cambia la respuesta. El índice para orientarte está en
+[`docs/README.md`](README.md): reúne instalación, uso del shell, arquitectura y guías de módulos.
 
 ## Fondos de pantalla
 

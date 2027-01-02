@@ -1,14 +1,8 @@
 // utilidades/rutas.ts
 //
-// Raíz del repositorio (`~/GiGiShell`), para lo que AGS lee directamente del árbol sin pasar
-// por una ruta XDG: `Wallpapers/`, `audio/`, `install.sh`, `system/`.
-//
-// Se DERIVA de dónde vive el propio shell en vez de escribirse a mano: `~/.config/ags` es un
-// symlink a `<raíz>/ags` (lo crea `bin/link.sh`), así que la raíz es el padre de su destino.
-// Con la ruta fija, mover o renombrar la carpeta del repo dejaba fondos y sonidos apuntando a un
-// directorio que ya no existe — sin error: la galería salía vacía y las alarmas mudas.
-// Si el symlink no está (AGS lanzado desde el árbol, instalación a medias) se cae a la ruta
-// canónica, que es donde la deja `install.sh`.
+// Raíz del repositorio para recursos que AGS lee directamente del árbol, como
+// `Wallpapers/` y `audio/`. Se deriva del destino del symlink `~/.config/ags`;
+// si AGS se ejecuta desde una copia sin symlink, usa la ruta canónica instalada.
 
 import GLib from "gi://GLib"
 

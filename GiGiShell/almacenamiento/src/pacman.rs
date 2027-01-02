@@ -112,13 +112,8 @@ pub fn partes_fichero(f: &str) -> Option<(&str, &str, &str)> {
 /// con la arquitectura con la que se instaló. Mismo criterio que el helper root
 /// (`system/limpieza/gigishell-limpieza.sh paccache`): si cambia aquí, cambiarlo allí.
 ///
-/// ── Por qué no `paccache -rk1` ──────────────────────────────────────────────
-/// paccache agrupa por NOMBRE + ARQUITECTURA, y CachyOS sirve el mismo paquete unas veces como
-/// `x86_64` y otras como `x86_64_v3` según el repo que lo tenga más nuevo. Para paccache,
-/// `firefox-155.0.1-1-x86_64` y `firefox-158.0.1-1.1-x86_64_v3` son dos paquetes con una versión
-/// cada uno: ninguno sobra y el viejo se queda para siempre. Medido en esta máquina: 52 versiones
-/// viejas que paccache daba por buenas («no candidate packages found»). Conservar justo la versión
-/// instalada es además lo que pedía `-k1`: poder reinstalarla sin red.
+/// Se compara nombre, versión y arquitectura con la base instalada. Así se conserva la versión
+/// instalada para reinstalar sin red, incluso cuando hay paquetes para varias arquitecturas.
 pub fn sobrantes_cache(dir: &Path, paquetes: &[Paquete]) -> Vec<String> {
     let idx = por_nombre(paquetes);
     let Ok(d) = fs::read_dir(dir) else { return vec![] };

@@ -6,7 +6,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 
 | Zona | Qué hay | Leer |
 |---|---|---|
-| `ags/` | el shell: arquitectura, estado global, estilos y el índice de sus áreas (`modulos/` para la interfaz, `servicios/` para la lógica) | `ags/CLAUDE.md`, y de ahí el de cada área (abajo) |
+| `ags/` | el shell: arquitectura, estado global, estilos y áreas (`modulos/` para la interfaz, `servicios/` para la lógica) | `ags/CLAUDE.md` y la guía de área para límites de edición; para el funcionamiento de cada función, empieza en el índice de [`docs/hyprland-modulos/`](docs/hyprland-modulos/README.md), [`docs/suspension-falsa.md`](docs/suspension-falsa.md) o [`docs/deteccion-juegos.md`](docs/deteccion-juegos.md) |
 | `hypr/` | config de Hyprland en **Lua** (`hyprland.lua` + `gigishell/*.lua`; un `hyprland.conf` se ignora), hypridle/hyprlock, scripts, perfiles de GPU y sus trampas | `hypr/CLAUDE.md` (obligatorio antes de tocar un `.lua`: reglas que no te puedes saltar), `docs/hypr-estructura.md` (orden de carga, qué script se dispara desde dónde), `docs/hyprland-modulos/` (el porqué de cada módulo: un documento por script o grupo, índice en su `README.md`) |
 | `inicializador/` | Arranque de la sesión: repone el estado del hardware y lanza las apps de inicio, repartido en varios scripts | `inicializador/CLAUDE.md` (lista qué hace cada script) |
 | `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara, sudoers, polkit…) | `system/CLAUDE.md` |
@@ -126,9 +126,16 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 - Evita dependencias obsoletas si hay alternativa mantenida y compatible.
 
 **Documentación: al terminar, repasa qué toca y actualízalo en el mismo cambio.**
-- **El porqué y los fallos silenciosos**, no lo que el código ya dice: un bug recurrente o una
-  decisión (tomada o descartada) que evite regresiones, en el `CLAUDE.md` de la carpeta del
-  componente (Hyprland: el documento del módulo en `docs/hyprland-modulos/`, índice en su `README.md`).
+- **El funcionamiento, el uso y las decisiones generales de diseño**, incluidos los fallos que un
+  usuario o mantenedor debe poder entender sin leer el código, viven en el documento canónico de
+  `docs/`. Amplía el documento existente o crea uno bajo el área correspondiente, y enlázalo desde
+  su índice.
+- **Los `CLAUDE.md` orientan el trabajo en el repo**: indican dónde está la fuente, qué guía leer y
+  qué restricciones especiales hay al editar. No repiten la explicación de `docs/`; enlazan a ella.
+  Conserva allí solo instrucciones concretas para quien edita que no ayuden a un usuario final.
+- **Los comentarios de código** explican invariantes locales que no se deducen del bloque y cuya
+  violación causaría un error o una regresión. Las explicaciones generales se escriben en `docs/`
+  y se enlazan desde el `CLAUDE.md` pertinente si hace falta.
 - **Lo que ve el usuario o quien instala**: función añadida o quitada → `docs/caracteristicas.md`;
   dependencias, rutas o instalación → `install.sh`, `bin/link.sh` y `docs/SETUP.md`.
 - **`README.md` y `~/.github/`** (`DEVELOPMENT.md` y plantillas): es lo que ve quien llega

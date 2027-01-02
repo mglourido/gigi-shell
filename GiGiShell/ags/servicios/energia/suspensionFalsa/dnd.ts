@@ -1,36 +1,9 @@
-// servicios/energia/suspensionFalsa/dnd.ts
+// Efector de No molestar: los ajustes de suspensión falsa gobiernan el sonido y el
+// DND manual conserva su comportamiento. Detalles de la política de alarmas en
+// docs/suspension-falsa.md.
 //
-// El efector de **No molestar** de la suspensión falsa: tapa los popups mientras el usuario
-// no está, y —esto es lo que no se ve de fuera— **decide quién gobierna el SONIDO** durante
-// ese rato. Las dos cosas van juntas en este fichero porque son la misma pregunta con dos
-// respuestas: *¿este silencio lo pidió el usuario o lo pusimos nosotros?*
-//
-// ── POR QUÉ IMPORTA TANTO: EL DESPERTADOR MUDO ────────────────────────────────────────
-// Las alarmas, el temporizador y el cronómetro NO reproducen nada por su cuenta: emiten una
-// notificación normal con los hints de sonido y decide `decidirSonido()`
-// (`modulos/notificaciones/sonido/decision.ts`). Y allí el No molestar **calla el sonido**, sin
-// que una notificación crítica se lo salte — las dos cosas son deliberadas y no se tocan.
-// Consecuencia: encender el DND normal al entrar en suspensión falsa dejaría **las alarmas
-// mudas**, y el ajuste «silenciar alarmas» no tendría nada que silenciar. Un despertador que
-// no suena porque el equipo estaba en suspensión falsa es el peor fallo posible de esta
-// función, y es completamente silencioso: no hay error, no hay log, solo un usuario que se
-// queda dormido. Ver «Alarmas, temporizador y No molestar» en docs/suspension-falsa.md.
-//
-// La salida es distinguir los dos DND. Este módulo publica `silencioDeSuspensionFalsa()`, que
-// es lo que `decidirSonido` recibe como `dndSuspensionFalsa`: con él, el sonido pasa a
-// gobernarlo los dos ajustes (`sfSilenciarNotificaciones`, `sfSilenciarReloj`) en vez del DND,
-// y el reloj suena por defecto. El DND **manual** del usuario no cambia en absoluto: si estaba
-// puesto antes de entrar, sigue callando todo, alarmas incluidas — ni lo tocamos ni lo
-// levantamos.
-//
-// ── LA DISCIPLINA `autoOwned`, Y POR QUÉ ESTÁ DUPLICADA ───────────────────────────────
-// Es la misma de `modulos/notificaciones/autoDnd/watcher.ts`: solo apagamos el DND al salir si
-// lo encendimos nosotros, y si el usuario lo apaga a mano mientras tanto, manda lo suyo. No se
-// reutiliza aquel código porque **su estado es privado del módulo y describe otra condición**
-// (juego o app a pantalla completa): un solo par de banderas compartido por dos dueños
-// independientes se pisaría en el peor momento —el auto-DND soltando el DND que puso la
-// suspensión falsa al cerrarse un juego, o al revés— y ese fallo tampoco da error, solo
-// notificaciones que aparecen cuando no debían. Dos dueños, dos banderas.
+// El estado de propiedad es independiente del auto-DND: cada módulo solo puede
+// retirar el DND que activó bajo su propio motivo.
 //
 // Efecto colateral conocido y aceptado: nuestras escrituras las ve el watcher del auto-DND por
 // `notify::dont-disturb` y las lee como manuales (pone su `autoOwned` a false y, al apagar

@@ -187,8 +187,7 @@ impl<E: Entorno> Monitor<E> {
             // Con systemd-coredump de manejador, el mismo crash llega también como coredump
             // (todas las señales, no solo SEGV) y con el nombre del proceso; esta línea trae
             // el del HILO (`QSGRenderThread`) y daba una segunda tarjeta. Solo es respaldo.
-            // Se pierde el crash de un proceso no volcable (setuid, PR_SET_DUMPABLE=0), que
-            // el kernel no pasa al manejador: raro, y antes salía duplicado en el resto.
+            // Un proceso no volcable (setuid, PR_SET_DUMPABLE=0) no llega al manejador.
             // Descartado ANTES del cooldown: no gastarlo en un crash que no se avisa.
             if self.env.coredump_systemd() || self.env.pkg_tx_activa() {
                 return;
@@ -262,9 +261,8 @@ impl<E: Entorno> Monitor<E> {
                 self.grupos.encolar("koom", &format!("{unidad} (systemd-oomd)"), ahora);
             }
         } else if ident == "sudo" {
-            // Toda línea de sudo se queda aquí: antes caía a las ramas siguientes por
-            // subcadena, y un `sudo pkexec …` correcto (COMMAND=/usr/bin/pkexec) avisaba
-            // como escalada de pkexec.
+            // Clasifica sudo aquí para que un `COMMAND=...pkexec` no parezca una invocación
+            // directa de pkexec.
             self.sudo(&l, linea, ahora);
         } else if ident == "polkitd" && has("failed to authenticate") {
             // Fallo DENTRO del diálogo de polkit: el propio diálogo ya lo dijo, no avisa.
@@ -780,7 +778,6 @@ mod tests {
     fn sudo_correcto_no_avisa() {
         let mut m = monitor(Falso::default());
         let t = Instant::now();
-        // Contiene "pkexec": antes caía a la rama de pkexec y avisaba como escalada.
         m.procesar(false, "sudo[9]: mateo : TTY=pts/1 ; PWD=/home/mateo ; USER=root ; COMMAND=/usr/bin/pkexec true", t);
         m.procesar(false, "sudo[9]: pam_unix(sudo:session): session opened for user root(uid=0) by mateo(uid=1000)", t);
         assert!(!pendientes(&m));

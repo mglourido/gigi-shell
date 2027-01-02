@@ -1,5 +1,5 @@
-//! El mapa de contagio: CUÁNDO llega el fondo nuevo a cada celda. Port de `contagion_map()` de
-//! `wallfx` (pocket-dots), sin pool ni caché: en Rust cuesta ~10–20 ms y se hace en cada cambio.
+//! El mapa de contagio indica cuándo llega el fondo nuevo a cada celda. Porta `contagion_map()`
+//! de `wallfx` (pocket-dots).
 //!
 //! Colonias que caen en sitios y momentos al azar y se comen el fondo viejo a lo largo de un
 //! campo de ruido, con grano por celda: eso da los frentes irregulares y con zarcillos. Los

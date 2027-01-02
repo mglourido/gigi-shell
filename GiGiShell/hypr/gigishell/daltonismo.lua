@@ -1,12 +1,6 @@
--- gigishell/daltonismo.lua — corrección global de color (Ajustes > Accesibilidad).
---
--- Define GiGiShell.daltonismo(modo?). Sin argumento restaura el `modoDaltonismo`
--- guardado en preferences.json; con argumento aplica ese modo (así lo invoca
--- AGS al cambiar el ajuste: `hyprctl eval 'GiGiShell.daltonismo("protanopia")'`).
--- El entry point lo llama sin argumento al final de CADA ejecución del config —
--- la semántica del `exec =` original: un `hyprctl reload` re-ejecuta el Lua y
--- descarta lo aplicado por eval, así que la restauración tiene que venir del
--- propio config.
+-- Aplica el shader de daltonismo que usa Accesibilidad y restaura la preferencia tras reload.
+-- Uso desde AGS: docs/hyprland-modulos/utilidades/atajos-cortos.md.
+
 local util = require("gigishell.util")
 
 local RAIZ = util.CONFIG_USUARIO

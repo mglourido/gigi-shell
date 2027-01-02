@@ -59,7 +59,7 @@ fije la identidad. En consumo es gratis — medido, el proceso hace **0 wakeups 
 0 ms de CPU** con el escritorio quieto, porque está bloqueado en `recv()` y no
 sondea. Acortarlo por batería no ahorraría nada.
 
-Ver diseño: docs/superpowers/specs/2026-06-13-rofi-single-instance-move-design.md
+Ver diseño: docs/hyprland-modulos/ventanas/anclaje.md
 """
 
 import json

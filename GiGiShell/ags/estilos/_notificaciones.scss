@@ -750,6 +750,7 @@ button.np-filter-chip {
   .notif-dbus-fila { padding: 6px 13px 8px; }
 }
 
+// No simplificar a `.notif-dbus-btn`: el reset `.np-panel button` es más específico y lo dejaría como texto plano.
 .np-panel button.notif-dbus-btn {
   $fondo-accion: var(--bg-shell, #{$np-bg-opaco});
 

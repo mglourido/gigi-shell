@@ -56,6 +56,9 @@ y emite `<grupo o vacío>\t<ruta>`. **Python y no jq**: el `//` ya mordió tres 
   el resaltado de Orion cambian cuando la animación empieza, no cuando acaba. Para llamadas fuera de la cola de AGS, `contagio()`
   mata la transición anterior con `pkill -f` y la ruta del binario (`-x` no casa: el `comm` se trunca a 15 caracteres).
 
+- **Preferencia de transición** (`transicionFondo`): `animada` usa `gigishell-transicion-fondo`, `awww` usa el fundido de awww y `ahorro` usa la animación salvo cuando `powerSave` está activo. `wallpaper.sh` lee la preferencia en cada cambio; `powerSave` procede de `runtime-state.json` (`ags/servicios/energia/gamingState.ts`).
+- **Espera de arranque** (`esperaArranqueFondo`): segundos desde el inicio de Hyprland para cubrir el tiempo en que la pantalla no muestra imagen tras el último modeset. `null` elige automáticamente `ESPERA_ARRANQUE_AUTO` con monitor externo y cero con panel interno solamente. La opción de medición (`medirEsperaArranque`) recoge el tiempo hasta que el usuario ve el escritorio; `wallpaper.sh` espera esa medición antes de animar.
+
 ## El reloj lo pone AGS (`ags/servicios/fondos/planificador.ts`)
 
 No decide nada: pregunta `next-change` al mismo script y llama a `wallpaper.sh --auto`.

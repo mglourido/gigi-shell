@@ -31,6 +31,17 @@ Rust da pruebas al filtro de rutas que decide un `rm -rf` (`cargo test`, que `in
 programa en vez de un enjambre de `du`/`find`/`jq` (el análisis pasó de 1,1 s a 0,33 s: las categorías van en
 paralelo). Decisiones por acción:
 
+### Mapa del código
+
+- [`main.rs`](../../../almacenamiento/src/main.rs) despacha el CLI. [`analizar.rs`](../../../almacenamiento/src/analizar.rs)
+  construye el JSON de solo lectura y [`limpiar.rs`](../../../almacenamiento/src/limpiar.rs) ejecuta las acciones.
+- Ambos caminos comparten [`plan.rs`](../../../almacenamiento/src/plan.rs), que obtiene objetivos seguros de
+  [`rutas.rs`](../../../almacenamiento/src/rutas.rs). [`pacman.rs`](../../../almacenamiento/src/pacman.rs) aporta
+  el inventario de paquetes.
+- [`medir.rs`](../../../almacenamiento/src/medir.rs) mide objetivos; [`disco.rs`](../../../almacenamiento/src/disco.rs)
+  calcula espacio recuperado; [`en_uso.rs`](../../../almacenamiento/src/en_uso.rs) evita limpiar datos activos.
+  Las operaciones root cruzan desde `limpiar.rs` al helper `system/limpieza/gigishell-limpieza.sh`.
+
 - **AUR, sin yay.** Por clon de `~/.cache/yay/<pkgbase>` (o `~/.cache/paru/clone/`): pkgbase no instalado → fuera
   entero; instalado → se conserva `.git`, lo versionado (`git ls-files`) y el `.pkg.tar*` **de la versión
   instalada**, y se borra el resto (versiones viejas, tarballs, `src/`, `pkg/`).
@@ -142,3 +153,7 @@ recién hecho); `huerfanos` quitaba las dependencias de compilación `--asdeps` 
 `yay`, `paru`) o, para `cacheDesarrollo`, de `DESARROLLO` (además `cargo`, `npm`, `npx`, `pip`, `pip3`, `go`), la acción
 sale `omitida` con el motivo y `"reintentar": true`. Vale **también para los botones de Ajustes**. Límite: no ve un
 `python -m pip` (su `comm` es `python`). La lista vive solo en Rust.
+
+## Aviso durante el análisis
+
+`ags/servicios/disco/vigilancia.ts` decide los avisos al abrir Ajustes > Almacenamiento usando el resultado del análisis existente; no inicia un sondeo ni un proceso adicional. `disk-monitor.sh` sigue comprobando una vez al inicio de sesión. Como no hay una fuente de eventos de Linux para el espacio libre, reutilizar el análisis da cobertura durante la sesión sin dejar otro vigilante activo. Ambos emisores comparten el evento `disco.casi-lleno` y el fichero de marcas: umbrales de 5 GiB libres y 6 GiB de tamaño mínimo, con una espera de seis horas por punto de montaje. El estado se reconstruye solo con montajes que siguen bajo el umbral, de modo que un disco liberado puede volver a avisar al llenarse otra vez.

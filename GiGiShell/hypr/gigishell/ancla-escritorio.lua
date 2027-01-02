@@ -1,41 +1,5 @@
--- gigishell/ancla-escritorio.lua — un escritorio "ancla" al que ir y del que volver.
---
---   SUPER + SHIFT + S  →  GiGiShell.anclar_escritorio()  (anclar / desanclar aquí)
---   SUPER + S          →  GiGiShell.saltar_ancla()       (ir al ancla / volver)
---
--- La idea: marcas un escritorio como ancla (donde tienes lo que consultas cada
--- dos por tres) y a partir de ahí SUPER+S es un vaivén. Estando FUERA del ancla
--- te lleva a ella y se apunta de dónde venías; estando YA en ella, te devuelve
--- a ese sitio apuntado.
---
---   ancla = w1.  Estás en w3 → SUPER+S → vuelta=w3, vas a w1
---                Estás en w1 → SUPER+S → vuelves a w3
---
--- `vuelta` se reescribe en CADA salto hacia el ancla, y de ahí sale el caso que
--- parece raro pero es el que se pidió: si tras saltar a w1 te vas a w2 por tu
--- cuenta y pulsas otra vez, se apunta w2 (no w3) y vas a w1 — el "volver"
--- siempre te devuelve al sitio desde el que hiciste el ÚLTIMO salto, no a un
--- historial. Verificado en vivo con los dos recorridos del ejemplo.
---
--- ── Por qué el estado va a un FICHERO y no a un local de Lua ──────────────────
--- GiGiShell.toggle_gaps() guarda su flag en un local a propósito (ver keybinds),
--- pero ahí el reload resetea a la vez el flag y los gaps, así que quedan
--- coherentes. Aquí no hay nada en el compositor que resetear: el ancla es una
--- intención del usuario, y `hyprctl reload` la borraría SIN QUE SE NOTE hasta
--- que pulsaras el atajo y no fuera a ninguna parte. Y los reloads no son raros:
--- AGS dispara uno al tocar `absorberSuperSinAtajo` en Ajustes, entre otros.
---
--- Va a $XDG_RUNTIME_DIR (tmpfs, se borra al cerrar sesión), que es justo la
--- duración que se quiere: el ancla es POR SESIÓN, como el Wake up o el menú de
--- funciones. Un fichero en ~/.config la haría sobrevivir a un reinicio y te
--- encontrarías saltando a un escritorio de ayer.
---
--- ── Fail-open hacia "el atajo no hace nada" ───────────────────────────────────
--- Todo va en pcall y cualquier error (fichero ilegible, contenido raro, la API
--- devolviendo nil) degrada a "no hay ancla": el atajo se queda mudo y se
--- arregla volviendo a anclar. Lo contrario —saltar a un escritorio cualquiera
--- por leer mal un número— sería mover al usuario de sitio sin que lo pidiera,
--- que es el fallo molesto de verdad.
+-- Implementa el vaivén del escritorio ancla (`SUPER+S`).
+-- Estado por sesión y formato: docs/hyprland-modulos/ventanas/ancla-escritorio.md.
 
 local util = require("gigishell.util")
 

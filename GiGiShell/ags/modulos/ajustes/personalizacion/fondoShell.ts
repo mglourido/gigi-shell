@@ -5,7 +5,7 @@ export type FondoShell = typeof FONDOS_SHELL[number]
 
 export const FONDO_SHELL_PREDETERMINADO: FondoShell = "negro"
 
-/** Evita que un preferences.json antiguo o editado cargue una clase inexistente. */
+/** Sustituye por el valor predeterminado cualquier tema no disponible. */
 export function normalizarFondoShell(valor: unknown): FondoShell {
   return FONDOS_SHELL.includes(valor as FondoShell)
     ? valor as FondoShell

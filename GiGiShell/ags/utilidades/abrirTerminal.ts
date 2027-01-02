@@ -10,9 +10,7 @@
 // y cada uno la declara en su `.desktop` (xdg-terminal-exec: `X-TerminalArgExec`/`ArgHold`);
 // `lanzadorTerminal()` la lee y `scripts/abrir-en-terminal.sh` la aplica.
 //
-// Extraído de `modulos/barra/indicadores/sistema/Actualizaciones.tsx` (`sudo pacman
-// -Syu` / `sudo dnf upgrade` / …), que fue el primer sitio que lo necesitó; ver también
-// Ajustes > Pantalla > Suspensión (preparar/quitar la hibernación).
+// Lo usan las acciones de actualización y de preparación de hibernación.
 import { execAsync } from "ags/process"
 import { lanzadorTerminal } from "../servicios/aplicaciones/appsPredeterminadas"
 import { RAIZ_REPO } from "./rutas"

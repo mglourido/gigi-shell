@@ -30,7 +30,7 @@ export { knownTrayApps, hiddenTrayApps }
 
 // Nº de apps (ya filtradas por las ocultas) a partir del cual el bar recoge TODOS
 // los iconos en el menú desplegable (la flecha). Con este valor o más, se agrupan.
-// Default 5 = comportamiento anterior (se agrupaban con >4). Mínimo 2.
+// El mínimo de 2 evita ocultar el menú cuando hay pocos iconos.
 const TRAY_OVERFLOW_MIN = 2
 const [trayOverflowAt, _setOverflowAt] = createState<number>(5)
 export { trayOverflowAt }

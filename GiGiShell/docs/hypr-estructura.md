@@ -1,4 +1,4 @@
-# Estructura de `hypr/`
+# Estructura de `hypr/` y la sesión
 
 Mapa de qué hay en `hypr/` y en qué orden se carga. Para el **porqué** de cada decisión (por qué el
 arranque se escalona así, qué falla si tocas X sin saber Y) ver [`../hypr/CLAUDE.md`](../hypr/CLAUDE.md)
@@ -98,7 +98,7 @@ Son binarios `hypr*` aparte, en hyprlang.
 Cuatro disparadores.
 
 **1. `autostart.lua`**, con un calendario escalonado. La tabla resume el reparto; los tiempos exactos y
-el motivo de cada uno están en la cabecera de ese módulo.
+el motivo de cada uno están en [`hyprland-modulos/config-lua/README.md`](hyprland-modulos/config-lua/README.md#arranque-escalonado).
 
 | Cuándo | Qué |
 |---|---|
@@ -148,6 +148,28 @@ usado desde Ajustes > Seguridad). `run-untrusted.sh` lanza la jaula a través de
   modo ahorro; lo usan `updates-monitor.sh` y `wallpaper.sh`, y los sondeos SMART y de unidades de
   `gigishell-eventd` aplican la misma regla en Rust. Su escáner de Descargas usa una pausa propia
   (`dlPauseWhileGaming`); ver [`../eventd/CLAUDE.md`](../eventd/CLAUDE.md).
+
+## Ciclo de sesión: quién arranca y quién mantiene estado
+
+El calendario anterior describe los procesos lanzados por Hyprland. Estos ejecutables comparten la sesión, pero tienen ciclos de vida distintos: algunos solo corren una vez, otros siguen activos sin AGS y varios aparecen únicamente mientras se usa una función de la interfaz.
+
+| Componente | Cuándo y quién lo inicia | Estado o servicio que posee | Si AGS no está disponible |
+|---|---|---|---|
+| `inicializador/` | `autostart.lua`: `init.sh` al inicio; `apps-inicio.sh` a los 3,5 s. `desactivar-ahorro.sh` corre en la cadena justo antes de AGS. Son trabajos de una sola ejecución. | `init.sh` aplica preferencias persistidas de brillo, red, Bluetooth y audio; `apps-inicio.sh` lee la lista de inicio del usuario. | No depende de AGS para restaurar el hardware ni abrir las apps. Sus ajustes se conservan en JSON de usuario. Ver [Apps al inicio](hyprland-modulos/inicio/apps-inicio.md), [Energía](hyprland-modulos/energia/README.md) y [Audio](hyprland-modulos/audio/README.md). |
+| `eventd/` (`gigishell-eventd`) | `autostart.lua` lo inicia en t=0. Su supervisor mantiene el trabajador; una nueva instancia reemplaza a la anterior. | Es dueño de sus vigilantes de seguridad, unidades, SMART y Descargas; lee las preferencias de seguridad. | Sigue vigilando. Sus avisos usan D-Bus y, si AGS cae, pueden quedar en manos del respaldo de notificaciones. No tiene respaldo si el propio eventd se detiene tras cinco caídas. Ver [eventd](hyprland-modulos/seguridad/eventd.md) y [Descargas](hyprland-modulos/seguridad/eventd-descargas.md). |
+| `notif-respaldo/` (`gigishell-notif-respaldo`) | No forma parte de autostart: el bus D-Bus lo activa cuando llega un aviso y no hay servidor. | Solo toma `org.freedesktop.Notifications` mientras AGS está ausente y guarda hasta 200 avisos en `notif-pendientes.json`. | Es precisamente el respaldo: no muestra ni reproduce sonido. Al volver AGS suelta el nombre; la ingesta de AGS importa los avisos pendientes al panel, sin popup. Ver [notificaciones](hyprland-modulos/notificaciones/README.md). |
+| `guardian/` (`gigishell-guardian`) | Servicio de sistema root, instalado pero deshabilitado. Ajustes > Seguridad lo habilita o deshabilita con autorización. No lo arranca Hyprland. | Posee la política root en `/var/lib/gigishell-guardian/` y la protección BPF/fanotify. | La protección no depende de la interfaz: si AGS cae, las operaciones protegidas se deniegan al expirar la espera. Ver [protección de archivos](hyprland-modulos/seguridad/guardian.md). |
+| `almacenamiento/` (`gigishell-almacenamiento`) | No es daemon. AGS lo invoca al analizar o limpiar; `limpieza-arranque.sh` lo usa para la autolimpieza puntual. | Ejecuta el plan de análisis/limpieza; preferencias y resultado pertenecen a los consumidores, no a un servicio persistente. | No corre ni conserva trabajo pendiente. La siguiente petición desde Ajustes o el siguiente inicio ejecuta una operación nueva. Ver [almacenamiento](hyprland-modulos/almacenamiento/README.md). |
+| `brillo/` (`gigishell-brillo`) | Solo es fallback del atajo de brillo cuando `pedir-ags.sh` no obtiene una respuesta válida de AGS. | Ajusta el hardware con backlight o DDC/CI; no posee gamma, OSD ni preferencias. | Puede ajustar brillo físico sin AGS. Al volver, AGS vuelve a leer el hardware. Ver [brillo](hyprland-modulos/energia/brillo.md). |
+| `transicion-fondo/` (`gigishell-transicion-fondo`) | `wallpaper.sh` lo lanza para cada cambio de fondo admitido, incluido el arranque. | No mantiene estado persistente: vive durante la transición; `wallpaper.sh` conserva el fondo y usa el fundido de awww si el binario falla. | El arranque llama a `wallpaper.sh` sin AGS; cambios pedidos desde Orion requieren AGS. Si el binario falla o no está, `wallpaper.sh` aplica el fundido de awww. Ver [fondos](hyprland-modulos/fondos/README.md). |
+| `vista-escritorio/` (`gigishell-vista-escritorio`) | AGS lo lanza mientras se muestra una miniatura en vivo o el menú de escritorios. | Emite capturas al consumidor por stdout y termina al cerrar su entrada; no persiste estado de sesión. | No se lanza sin la interfaz que muestra esas vistas. Ver [vista de escritorios](hyprland-modulos/ventanas/vista-escritorios.md). |
+
+### Límites de propiedad
+
+- AGS posee el estado reactivo de la interfaz y escribe preferencias de usuario; que un binario lea esos JSON no lo convierte en dueño del servicio. El proceso `guardian` es la excepción: su política privilegiada vive fuera del home y la aplica el daemon root.
+- `eventd` es un vigilante independiente de AGS; el respaldo D-Bus solo cubre la entrega temporal de avisos. No sustituye a los procesos de seguridad ni almacena el estado de sus monitores.
+- Un binario invocado bajo demanda no debe describirse como daemon: almacenamiento, brillo y transición no quedan residentes. La vista en vivo sí usa un proceso, pero su vida está ligada a la ventana que la consume.
+- Los archivos de estado y decisiones de cada subsistema están desarrollados en sus guías enlazadas; esta tabla resume únicamente el flujo entre sesión, AGS y procesos auxiliares.
 
 ## Ver también
 

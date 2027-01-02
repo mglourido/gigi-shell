@@ -95,6 +95,18 @@ TLP va antes que el registro de GameMode; al apagar, se suelta el registro y des
 lanzado con `gamemoderun` sin pulsar el botón no apaga el ahorro, y `battery-monitor.sh` sigue avisando por
 umbral sin saber del modo gaming.
 
+## Registro de GameMode
+
+El botón manual de Quick Settings une el registro de Feral GameMode con el modo gaming de GiGiShell:
+excluye el ahorro y solicita el perfil AC. La detección de ventanas (`gamingState.ts`) es independiente;
+no activa GameMode por detectar un juego.
+
+`gamemoded` mantiene GameMode activo mientras tenga un cliente registrado. AGS ejecuta `gamemoded -r`
+como proceso hijo y ese proceso es el registro: al salir, el demonio libera sus ajustes del sistema.
+El estado solo vive en RAM porque un registro no sobrevive al reinicio de AGS. Al arrancar, AGS limpia
+los hijos huérfanos con un `argv0` propio para no afectar a otros clientes de GameMode. Esa limpieza es
+`initGamemode()`, que `app.ts` llama al arrancar, sin esperar a los servicios aplazados.
+
 La pastilla de Quick Settings muestra los iconos de ahorro y GameMode (antes de Wake up y Bluetooth). El clic
 derecho desactiva el modo; en el ahorro, desactiva también la activación automática por batería baja hasta el
 próximo arranque de AGS (activar el ahorro a mano retira esa excepción). La excepción vive solo en RAM y
