@@ -8,7 +8,7 @@
 // ── POR QUÉ NO SE DETECTA DESDE AQUÍ ────────────────────────────────────────
 // El micrófono lo tiene fácil: PipeWire gestiona TODAS las capturas de audio y
 // AstalWp emite `recorder-added` al instante, así que el indicador de micro
-// (`modulos/barra/indicadores/audio/Microfono.tsx`) no gasta ni un proceso ni un
+// (`servicios/multimedia/estadoIndicadorMicrofono.ts`) no gasta ni un proceso ni un
 // temporizador. Con la cámara no hay nada de eso: Firefox, Chrome, Zoom y OBS
 // abren `/dev/videoN` DIRECTAMENTE por V4L2, sin pasar por PipeWire, así que no
 // existe ninguna señal a la que suscribirse.

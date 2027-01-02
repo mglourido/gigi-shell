@@ -31,7 +31,7 @@ export default function Red({ visibilidad }: { visibilidad: EstadoVisibilidadBar
     establecerInstantanea(dato)
     establecerCantidadBarras(dato.tipo === "wifi" ? barrasActivas(dato.intensidad) : 0)
   }
-  // Al revelar la barra, `refrescar` llega antes que `visible` (ver `Volumen.tsx`).
+  // Al revelar la barra, `refrescar` llega antes que `visible` (ver `estadoIndicadorVolumen.ts`).
   cicloVida.suscribir(visibilidad.refrescar, () => {
     if (visibilidad.refrescar.get()) { refrescarEstadoWifi(); sincronizar() }
   })

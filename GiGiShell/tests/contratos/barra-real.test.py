@@ -785,7 +785,7 @@ class Indicadores(Caso):
         original = volumen()
         self.addCleanup(lambda: (orden("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", str(original[0])),
                                  orden("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", str(int(original[1])))))
-        fichero = "modulos/barra/indicadores/audio/Volumen.tsx"
+        fichero = "servicios/multimedia/estadoIndicadorVolumen.ts"
         punto = centro(icono_de_volumen())
         e.entrada.mover(*punto)
         time.sleep(0.5)

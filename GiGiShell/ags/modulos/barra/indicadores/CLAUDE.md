@@ -2,7 +2,8 @@
 
 Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE.md)). Aquí: actualizaciones, micrófono y capturas, cadena de estado y captura de pantalla.
 
-- `audio/Volumen.tsx` sigue la salida viva mediante [`predeterminadoAudio.ts`](../../../servicios/multimedia/predeterminadoAudio.ts). Si Astal conserva la referencia a un nodo retirado, las señales de la lista permiten reengancharse a la salida vigente.
+- `audio/Volumen.tsx` dibuja el indicador y la raya de auriculares; [`estadoIndicadorVolumen.ts`](../../../servicios/multimedia/estadoIndicadorVolumen.ts) sigue y controla la salida viva mediante [`predeterminadoAudio.ts`](../../../servicios/multimedia/predeterminadoAudio.ts). La detección e iconos puros viven en `servicios/multimedia/datosVolumen.ts`.
+- `audio/Microfono.tsx` presenta el indicador; [`estadoIndicadorMicrofono.ts`](../../../servicios/multimedia/estadoIndicadorMicrofono.ts) sigue el hardware, las capturas y el mute mediante AstalWp. La clasificación de capturas y el motivo de no contar monitores de audio están en [`capturasMicrofono.ts`](../../../servicios/multimedia/capturasMicrofono.ts).
 
 - `conectividad/Red.tsx` pinta el estado que lee de [`servicios/red/conectividad.ts`](../../../servicios/red/conectividad.ts).
   NetworkManager puede tardar varios minutos en detectar que se inició sesión en un portal cautivo.

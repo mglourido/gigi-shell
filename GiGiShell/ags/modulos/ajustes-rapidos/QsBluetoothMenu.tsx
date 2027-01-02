@@ -1,6 +1,5 @@
 import { Gtk } from "ags/gtk4"
 import { createState, createBinding, For, createComputed, onCleanup } from "ags"
-import GLib from "gi://GLib"
 import AstalBluetooth from "gi://AstalBluetooth"
 import { quickSettingsVisible, qsView } from "../../estado/shell"
 import {
@@ -20,6 +19,8 @@ import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
 import QsMenuHeader from "./componentes/QsMenuHeader"
 import { handleSearchSectionKey } from "./tecladoBusqueda"
+import { crearListaDispositivosBluetooth } from "../../servicios/bluetooth/listaDispositivos"
+import { agendaIdleBluetooth } from "../../servicios/bluetooth/agendaIdle"
 
 // ── Bluetooth Menu ────────────────────────────────────────────────────────────
 // Una MAC con `:` o `-`. Constante de módulo: un literal dentro de la función se re-creaba en cada llamada.
@@ -53,78 +54,16 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
       .some((v) => v && String(v).toLowerCase().includes(query))
   }
 
-  // ── Cambios de PROPIEDAD de cada dispositivo ────────────────────────────────
-  // `notify::devices` y `device-added`/`device-removed` solo hablan de ALTAS y
-  // BAJAS en la lista: si un dispositivo YA descubierto cambia de nombre o de
-  // estado, no salta ninguna señal del objeto raíz — el mismo agujero que ya
-  // documenta el tile más arriba ("`notify::devices` no salta y el tile se
-  // quedaba en Desconectado con los cascos puestos").
-  //
-  // Durante el discovery ese caso es la NORMA, no la excepción: BlueZ publica el
-  // dispositivo en cuanto lo oye, con solo la MAC, y resuelve el nombre unos
-  // segundos más tarde. Antes eso se tapaba con un `setInterval(update, 1000)`
-  // que vivía lo que durase el escaneo. Escuchar a cada dispositivo cuesta lo
-  // mismo de escribir, no despierta a nadie cuando no pasa nada, y de paso cubre
-  // lo que el intervalo NO cubría: fuera de un escaneo no había refresco
-  // ninguno, así que conectar unos cascos desde el propio aparato no se veía en
-  // la lista hasta el siguiente escaneo.
-  //
-  // Las suscripciones se rehacen en cada `update()` (altas nuevas) y se sueltan
-  // las de los dispositivos que ya no están: sin eso, un escaneo largo en una
-  // zona concurrida deja cientos de handlers colgando de objetos muertos. Al SALIR
-  // de la vista (o perder el adaptador) se sueltan todas, `wireDevices([])`: fuera de
-  // ella `update()` no corre, así que los dispositivos dados de baja con el panel
-  // cerrado se quedaban retenidos, con sus handlers, hasta la siguiente entrada.
-  //
-  // `trusted` no está: ni la fila ni el orden lo usan, y reconstruir la lista por eso era trabajo
-  // perdido (al emparejar llega junto a `paired`/`connected`).
-  const devSignals = new Map<any, number[]>()
-  const DEV_PROPS = [
-    "notify::alias", "notify::name", "notify::icon",
-    "notify::connected", "notify::paired",
-  ]
-  const wireDevices = (lista: any[]) => {
-    const vivos = new Set(lista)
-    for (const [dev, ids] of devSignals) {
-      if (vivos.has(dev)) continue
-      for (const id of ids) { try { dev.disconnect(id) } catch {} }
-      devSignals.delete(dev)
-    }
-    for (const dev of lista) {
-      if (devSignals.has(dev)) continue
-      const ids: number[] = []
-      // El guard de `inBtView` va DENTRO de `programarUpdate`, no alrededor del connect:
-      // evaluarlo aquí lo congelaría al valor del momento del alta.
-      for (const sig of DEV_PROPS) {
-        try { ids.push(dev.connect(sig, programarUpdate)) } catch {}
-      }
-      devSignals.set(dev, ids)
-    }
-  }
-
-  const update = () => {
-    // Un `update()` directo absorbe al pendiente: haría exactamente lo mismo.
-    if (updatePendiente !== null) { GLib.source_remove(updatePendiente); updatePendiente = null }
-    if (volcandoCacheBt.get()) return
-    const lista = bt.get_devices()
-    wireDevices(lista)
-    setDevices(lista)
-  }
-
-  // Cada `update()` es caro (array nuevo → los tres bloques recalculan y cada `<For>` reordena a
-  // todos sus hijos), y un solo cambio dispara varias señales a la vez: `notify::devices` y
-  // `device-added` por la misma alta, o `paired` + `connected` al emparejar. Las señales piden
-  // el refresco con esto y se atiende UNA vez en el siguiente idle; las acciones del usuario
-  // (entrar en la vista, encender el BT) llaman a `update()` directo, que quiere ser inmediato.
-  let updatePendiente: number | null = null
-  const programarUpdate = () => {
-    if (!inBtView() || updatePendiente !== null) return
-    updatePendiente = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      updatePendiente = null
-      if (inBtView()) update()
-      return GLib.SOURCE_REMOVE
-    })
-  }
+  const inBtView = () => qsView.get() === "bluetooth"
+  const listaDispositivos = crearListaDispositivosBluetooth({
+    bluetooth: bt,
+    estaEnVista: inBtView,
+    puedeActualizar: () => !volcandoCacheBt.get(),
+    publicar: setDevices,
+    agenda: agendaIdleBluetooth,
+  })
+  const update = listaDispositivos.actualizar
+  const programarUpdate = listaDispositivos.programar
 
   // ── El discovery vive lo que dura la VISTA, no un contador ──────────────────
   // Antes el escaneo era una RÁFAGA con `duration` (5 s al entrar, 15 s desde el
@@ -193,14 +132,13 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   // Solo refrescamos la lista mientras la vista Bluetooth está visible. Con el QS
   // cerrado o en otra pestaña ignoramos las señales: antes cada notify::devices
   // reconstruía la lista aunque nadie la mirara (mismo patrón que el menú WiFi).
-  const inBtView = () => qsView.get() === "bluetooth"
   const syncAdapter = () => {
     const supported = !!bt.adapter
     setBtSupported(supported)
     if (!supported) {
       stopScan()
       clearPowerOnTimer()
-      wireDevices([])
+      listaDispositivos.desconectarTodos()
       setDevices([])
     } else if (inBtView()) {
       update()
@@ -216,8 +154,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   ciclo.registrar(() => {
     stopScan()
     clearPowerOnTimer()
-    wireDevices([])
-    if (updatePendiente !== null) GLib.source_remove(updatePendiente)
+    listaDispositivos.liberar()
   })
 
   const isMac = (str: string) => REGEX_MAC.test(str)
@@ -306,7 +243,7 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   // activo (mismo patrón que WiFi). autoScan() es idempotente y no
   // hace nada si el BT está apagado. Al salir, stopScan() lo suelta (el último en soltarlo lo corta).
   onCleanup(qsView.subscribe(() => {
-    if (qsView.get() !== "bluetooth") { stopScan(); clearPowerOnTimer(); wireDevices([]); return }
+    if (qsView.get() !== "bluetooth") { stopScan(); clearPowerOnTimer(); listaDispositivos.desconectarTodos(); return }
     // Entrar en la vista es una acción del usuario: levanta la pausa tras un fallo del escaneo.
     rearmarDescubrimiento()
     update()

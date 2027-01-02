@@ -28,6 +28,26 @@ if (!sinAgs) {
   const cabecera = await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx", {
     dobles: { "ags/gtk4": gtk4 },
   })
+  const doblesFilas = {
+    "ags/gtk4": gtk4,
+    "ags/estado/shell": await cargarTsx("ags/estado/shell.tsx"),
+    "ags/servicios/multimedia/presentacionApps": {
+      presentacionApp: () => ({ nombre: "Reproductor", icono: "audio", gicono: null, glifo: null }),
+    },
+    "ags/servicios/multimedia/escrituraVolumen": {
+      fijarVolumenEndpoint: (e: { id: number }, v: number) => espia("volumen")(e.id, v),
+    },
+    "ags/servicios/multimedia/puntosDulces": {
+      puntosDulces: marcas,
+      fijarPuntoDulce: (k: string, v: number) => { espia("marcar")(k, v); ponerMarcas({ ...marcas(), [k]: v }) },
+    },
+    "ags/utilidades/deslizador": { conectarCambioDeslizador: () => {} },
+    "ags/modulos/confirmacion/Confirmacion": {
+      pedirConfirmacion: (p: { titulo: string }) => { espia("preguntar")(p.titulo); return Promise.resolve(respuesta) },
+    },
+  }
+  const filasDispositivo = await cargarTsx("ags/modulos/ajustes-rapidos/QsAudioDeviceRow.tsx", { dobles: doblesFilas })
+  const filaMezcla = await cargarTsx("ags/modulos/ajustes-rapidos/QsAudioStreamRow.tsx", { dobles: doblesFilas })
   const m = await cargarTsx("ags/modulos/ajustes-rapidos/QsAudioMenu.tsx", {
     dobles: {
       "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": cabecera,
@@ -48,6 +68,8 @@ if (!sinAgs) {
       "ags/modulos/confirmacion/Confirmacion": {
         pedirConfirmacion: (p: { titulo: string }) => { espia("preguntar")(p.titulo); return Promise.resolve(respuesta) },
       },
+      "ags/modulos/ajustes-rapidos/QsAudioDeviceRow": filasDispositivo,
+      "ags/modulos/ajustes-rapidos/QsAudioStreamRow": filaMezcla,
     },
   })
   menu = m.default({ kind: "speaker", onBack: espia("volver") })

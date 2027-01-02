@@ -55,7 +55,7 @@ if (!sinAgs) {
       "ags/servicios/escritorios/operaciones": { enfocarEscritorio: async (id: number) => { espia("ir")(id) } },
       "ags/servicios/ventanas/emergentesX11": { filtrarVentanasDeUsuario: (x: unknown) => x },
       "ags/utilidades/blurSuave": { blurSuave: async () => {} },
-      "ags/modulos/vista-escritorios/capturaEscritorios": {
+      "ags/servicios/escritorios/capturaEscritorios": {
         iniciarCapturaEscritorios: (o: any) => ({
           anadir: (id: number) => espia("captura")(id, !!o.soloRefinado),
           quitar: (id: number) => espia("quitar")(id),

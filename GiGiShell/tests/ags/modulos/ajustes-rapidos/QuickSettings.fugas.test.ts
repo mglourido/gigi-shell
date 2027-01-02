@@ -67,6 +67,9 @@ if (!sinAgs) {
     const ruta = `ags/modulos/ajustes-rapidos/${componente}`
     dobles[ruta] = await cargarTsx(`${ruta}.tsx`, { dobles })
   }
+  dobles["ags/modulos/ajustes-rapidos/QsTiles"] = await cargarTsx(
+    "ags/modulos/ajustes-rapidos/QsTiles.tsx", { dobles },
+  )
   m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", { dobles })
 }
 

@@ -543,7 +543,7 @@ class Spotify(Aparato):
 
 # ── Micrófono ────────────────────────────────────────────────────────────────
 class Microfono(Aparato):
-    FICHERO = "modulos/barra/indicadores/audio/Microfono.tsx"
+    FICHERO = "servicios/multimedia/estadoIndicadorMicrofono.ts"
 
     def setUp(self):
         super().setUp()

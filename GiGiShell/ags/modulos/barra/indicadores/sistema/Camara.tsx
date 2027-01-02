@@ -13,7 +13,7 @@
 // fichero. `usoCamara` deriva `enUso` de la lista de cámaras ocupadas (ver
 // `servicios/camara/uso.ts`), así que "en uso" ya implica "hay cámara": un
 // `createComputed(() => hayCamara() && camaraEnUso())` sería redundante y,
-// peor, volvería a pisar la mina que documenta `audio/Microfono.tsx` — gnim
+// peor, volvería a pisar la mina que documenta `estadoIndicadorMicrofono.ts` — gnim
 // suscribe un computed solo a las dependencias que LEYÓ en su primera
 // evaluación, y montado dentro de un `<With>` (que es exactamente como lo monta
 // `RanuraCondicionalBarra`) esa lista es la definitiva. Con `hayCamara` en false

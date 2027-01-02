@@ -102,7 +102,7 @@ fn lanzar(socket: &Path, argumentos: &[&str]) -> (i32, String) {
 fn sin_compositor_las_ordenes_de_ags_se_entienden_y_salen_con_1() {
     let dir = Carpeta::nueva("ags");
     let nada = dir.0.join("no-hay");
-    // La barra (`vistaEnVivo.ts`) y el menú de escritorios (`capturaEscritorios.ts`).
+    // La barra (`vistaEnVivo.ts`) y el menú de escritorios (`servicios/escritorios/capturaEscritorios.ts`).
     let ordenes: &[&str] = &[
         "--comprobar",
         "--escritorio 3 --ancho 160 --alto 90 --intervalo-ms 200 --recorte 0,30,0,0",

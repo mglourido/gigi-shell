@@ -23,7 +23,7 @@ const notifd: any = { notifications: [], dontDisturb: false, connect: () => 0, d
 
 const deslizadores: ((v: number) => void)[] = []
 const clientes: any[] = []
-let m: any, montarReproductor: any
+let m: any, montarReproductor: any, mosaicos: any
 if (!sinAgs) {
   const hora = () => ({ format: () => "10:00", get_hour: () => 10 })
   GLib.DateTime = { new_now_local: hora, new_local: hora }
@@ -72,9 +72,11 @@ if (!sinAgs) {
   dobles["ags/modulos/ajustes-rapidos/componentes/LuzNocturnaQs"] = await cargarTsx(
     "ags/modulos/ajustes-rapidos/componentes/LuzNocturnaQs.tsx", { dobles },
   )
+  mosaicos = await cargarTsx("ags/modulos/ajustes-rapidos/QsTiles.tsx", { dobles })
+  dobles["ags/modulos/ajustes-rapidos/QsTiles"] = mosaicos
   montarReproductor = (await cargarTsx("ags/modulos/ajustes-rapidos/QsMedia.tsx", { dobles })).default
   m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsHeader", "QsFooter", "QsDisplayMenu", "QsTiles"],
+    exportar: ["QsHeader", "QsFooter", "QsDisplayMenu"],
     dobles,
   })
 }
@@ -296,7 +298,7 @@ test("reproductor: anterior, pausa, siguiente y cambio de reproductor", { skip: 
 })
 
 test("mosaicos: cada uno abre su vista", { skip: sinAgs }, () => {
-  const v = m.QsTiles(Object.fromEntries(["onWifiClick", "onAudioClick", "onDisplayClick", "onBluetoothClick", "onMicClick", "onCamaraClick"]
+  const v = mosaicos.QsTiles(Object.fromEntries(["onWifiClick", "onAudioClick", "onDisplayClick", "onBluetoothClick", "onMicClick", "onCamaraClick"]
     .map((n) => [n, espia(n)])))
   anotado()
   const mosaicos = deTipo(v, "QsTile")

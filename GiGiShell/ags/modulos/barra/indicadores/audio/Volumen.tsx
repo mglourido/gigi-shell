@@ -1,43 +1,14 @@
-import AstalWp from "gi://AstalWp"
-import { createState } from "ags"
 import { Gtk, Gdk } from "ags/gtk4"
-import { leerPredeterminadoAudio, observarPredeterminadoAudio } from "../../../../servicios/multimedia/predeterminadoAudio"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
-import { auricularSilenciado, iconoVolumen } from "./datosVolumen"
+import { crearEstadoIndicadorVolumen } from "../../../../servicios/multimedia/estadoIndicadorVolumen"
 import type { EstadoVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 import { tituloBarra } from "../../componentes/tituloBarra"
 
-// ¿La salida por defecto son auriculares/cascos (BT o cable)?
-//
-// Por cable NO basta con mirar el sink. Esto asumía el perfil UCM "HiFi" (cada
-// salida es un sink propio, con "Headphones" en el node.name), pero con el perfil
-// ALSA clásico —el de esta máquina— altavoces y auriculares COMPARTEN un único
-// sink cuyos campos son siempre genéricos (`name` null, `icon`
-// "audio-card-analog-pci", `description` "Audio Interno Estéreo analógico"): al
-// enchufar el jack no cambia ninguno de los tres, cambia el *puerto activo* del
-// dispositivo, que Astal expone como `route` ("analog-output-headphones" /
-// "Auriculares"). Sin mirar la ruta activa, el cable no se detectaba nunca.
-//
-// Por BT sí lo delata el endpoint (WirePlumber marca el icono "audio-headset"/
-// "audio-headphones"), así que la búsqueda une icon + name + description + ruta
-// activa para cubrir ambos casos. Ojo: la ruta ACTIVA (`route`), no la lista
-// `routes` — ahí los auriculares siguen figurando aunque suene por los altavoces.
 export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilidadBarra }) {
   const cicloVida = crearCicloVida()
-  const wp = AstalWp.get_default()
-  if (!wp?.audio) return (<box />)
-  const audio = wp.audio
-
-  let speaker = leerPredeterminadoAudio(audio, "speaker")
-
-  const [icon, setIcon]   = createState(iconoVolumen(speaker))
-  const [appearance, setAppearance] = createState(
-    speaker ? (speaker.mute ? "muted" : "normal") : "no-output",
-  )
-  const [tooltip, setTooltip] = createState(
-    speaker ? `${Math.round(speaker.volume * 100)}` : "Sin dispositivo de salida",
-  )
-  const [slashed, setSlashed] = createState(auricularSilenciado(speaker))
+  const estado = crearEstadoIndicadorVolumen(visibilidad)
+  if (!estado) return (<box />)
+  const { icon, appearance, tooltip, slashed } = estado
 
   // Diagonal (esquina inferior-izq → superior-der) sobre el icono de cascos.
   // Trazo con "recorte": primero una línea del color del bar (efecto de corte) y
@@ -71,52 +42,6 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
   })
   cicloVida.suscribir(slashed, () => { slashArea.set_visible(slashed.get()); slashArea.queue_draw() })
 
-  const sync = () => {
-    setIcon(iconoVolumen(speaker))
-    setAppearance(speaker ? (speaker.mute ? "muted" : "normal") : "no-output")
-    setTooltip(speaker ? `${Math.round(speaker.volume * 100)}` : "Sin dispositivo de salida")
-    setSlashed(auricularSilenciado(speaker))
-  }
-
-  // Cachea con esta barra oculta: no re-renderiza, mantiene el último estado. Por `refrescar` y
-  // no por `visible`, que al revelarse llega 200 ms tarde y se tragaba los cambios de ese hueco.
-  const update = () => { if (!visibilidad.refrescar.get()) return; sync() }
-
-  // El altavoz por defecto puede cambiar (auriculares, BT, cambio de salida en QS).
-  // Hay que re-enganchar las señales al nuevo dispositivo y actualizar la referencia
-  // `speaker`: si no, el icono quedaría del dispositivo viejo y —peor— el clic/scroll
-  // controlaría el volumen del dispositivo equivocado. La referencia se actualiza
-  // siempre (para las interacciones); el render respeta su visibilidad local.
-  let desconectarSpeaker: (() => void) | null = null
-  const bindSpeaker = (s: AstalWp.Endpoint | null) => {
-    if (s === speaker && desconectarSpeaker) return
-    desconectarSpeaker?.()
-    speaker = s
-    desconectarSpeaker = speaker ? cicloVida.conectarSenales(speaker, [
-      "notify::volume",
-      "notify::mute",
-      "notify::icon",
-      "notify::description",
-      "notify::route",
-    ], update) : null
-    update()
-  }
-  cicloVida.registrar(observarPredeterminadoAudio(audio, "speaker", bindSpeaker))
-
-  // Al arrancar, WirePlumber puede no haber poblado aún icon/name/description del
-  // endpoint, y además la barra puede ocultarse al arrancar (update() se ignora),
-  // así que la detección de cascos fallaba hasta el primer hover. Forzamos varios
-  // sync() diferidos —sync() no está condicionado por la visibilidad— para fijar el estado
-  // correcto desde el inicio.
-  const temporizadores = [400, 1200, 3000].map((retraso) => setTimeout(sync, retraso))
-  cicloVida.registrar(() => temporizadores.forEach(clearTimeout))
-
-  // Al volver visible, sincronizar con el estado real del hardware.
-  // gnim invoca el callback sin argumentos → hay que leer .get().
-  cicloVida.suscribir(visibilidad.refrescar, () => { if (visibilidad.refrescar.get()) sync() })
-
-  const toggleMute = () => { if (speaker) speaker.mute = !speaker.mute }
-
   return (
     <button
       cssClasses={appearance((state) => state === "no-output"
@@ -126,7 +51,7 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
     >
       <Gtk.GestureClick
         button={Gdk.BUTTON_SECONDARY}
-        onPressed={toggleMute}
+        onPressed={estado.toggleMute}
       />
       <Gtk.Overlay $={(self) => { self.add_overlay(slashArea) }}>
         <label
@@ -136,12 +61,7 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
       </Gtk.Overlay>
       <Gtk.EventControllerScroll
         flags={Gtk.EventControllerScrollFlags.VERTICAL}
-        onScroll={(_self, _dx, dy) => {
-          if (!speaker) return
-          // Si otra app lo dejó por encima del 100 %, ese es el tope: subir no lo recorta.
-          const tope = Math.max(1, speaker.volume)
-          speaker.volume = Math.max(0, Math.min(tope, speaker.volume - dy * 0.05))
-        }}
+        onScroll={(_self, _dx, dy) => estado.scroll(dy)}
       />
     </button>
   )

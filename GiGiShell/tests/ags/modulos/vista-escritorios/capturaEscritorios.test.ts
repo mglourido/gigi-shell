@@ -39,7 +39,7 @@ simular({
     },
   },
 })
-const { iniciarCapturaEscritorios } = await import("../../../../ags/modulos/vista-escritorios/capturaEscritorios.ts")
+const { iniciarCapturaEscritorios } = await import("../../../../ags/servicios/escritorios/capturaEscritorios.ts")
 const opciones = { ancho: 2, alto: 1, intervaloMs: 33, recorte: [0, 48, 0, 0], buferes: 3, imagenFija: false }
 
 test("cada fotograma llega con su clave, y las órdenes van una por línea", () => {
