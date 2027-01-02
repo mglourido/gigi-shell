@@ -1,6 +1,3 @@
-// Modo `--depurar`: protege un fichero y emite eventos BPF/fanotify para
-// `guardian/pruebas/riesgos.sh`. Diseño y escenarios:
-// `docs/hyprland-modulos/seguridad/guardian.md`.
 use std::cell::RefCell;
 use std::io::{self, Write};
 use std::os::fd::{AsFd, AsRawFd, RawFd};

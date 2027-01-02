@@ -13,7 +13,7 @@ carga: [`../hypr-estructura.md`](../hypr-estructura.md).
 | [`juegos/`](juegos/README.md) | Puerta de juego: congelar tareas de fondo al jugar y en modo ahorro |
 | [`notificaciones/`](notificaciones/README.md) | `lib/notif.sh` (identidad de los avisos) y `lib/notif-agrupar.sh` (ráfagas) |
 | `ventanas/` | [Reparto](ventanas/reparto.md) · [Mover de escritorio](ventanas/mover-escritorio.md) · [Opacidad](ventanas/opacidad.md) · [Tope](ventanas/limite.md) · [Anclaje](ventanas/anclaje.md) · [Steam](ventanas/traer-steam.md) · [Avisos de Steam](ventanas/avisos-steam.md) · [Binds sordos](ventanas/nop-binds.md) · [Escritorio ancla](ventanas/ancla-escritorio.md) · [Vista de escritorios](ventanas/vista-escritorios.md) |
-| `inicio/` | [Apps al inicio](inicio/apps-inicio.md) · [Escáner de apps](inicio/escaner-apps.md) |
+| `inicio/` | [Restaurar estado al iniciar](inicio/restaurar-estado.md) · [Apps al inicio](inicio/apps-inicio.md) · [Escáner de apps](inicio/escaner-apps.md) |
 | `monitores/` | [Updates](monitores/updates.md) · [Screencast](monitores/screencast.md) · [WiFi](monitores/wifi.md) · [Recursos](monitores/recursos.md) (batería, temperatura, RAM, disco, Bluetooth) · [Comprobación de arranque](monitores/boot-healthcheck.md) |
 | [`camara/`](camara/README.md) | Detector de uso, ajustes V4L2 y killswitch |
 | `gestos/` | [Modo gestos](gestos/README.md) · [Motor](gestos/motor.md) |

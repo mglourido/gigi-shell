@@ -40,3 +40,7 @@ dispositivo de clase `leds` y acaba encendiendo el LED de scroll-lock del teclad
 que la UI no puede detectar). Las teclas `XF86MonBrightness*` de `keybinds.lua` no lo llaman: van por
 `ags request brightness-up|down` vía `pedir-ags.sh` (aplica al backend que haya y enseña el OSD) con
 `gigishell-brillo` de reserva, y `inicializador/init.sh` lo llama con `-c backlight` solo si existe esa clase.
+
+El punto de entrada Rust del respaldo es [`brillo/src/main.rs`](../../../brillo/src/main.rs); sus constantes,
+espejo de [`atenuacion.ts`](../../../ags/servicios/pantalla/atenuacion.ts), se comparan en
+[`bin/preflight.sh`](../../../bin/preflight.sh).

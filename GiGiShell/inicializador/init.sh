@@ -7,6 +7,8 @@ DISPLAY_CONFIG="$CONFIG_DIR/display.json"
 STATE_CONFIG="$CONFIG_DIR/system_state.json"
 PREFS_CONFIG="$CONFIG_DIR/preferences.json"
 
+# Propiedad y precedencia al restaurar: docs/hyprland-modulos/inicio/restaurar-estado.md.
+
 # Espejo de DIM_FLOOR (ags/servicios/pantalla/atenuacion.ts); lo compara su test.
 DIM_FLOOR=0.35
 
@@ -30,7 +32,7 @@ apply_brightness() {
     if [ -f "$DISPLAY_CONFIG" ]; then
         local raw=$(jq -r '.brightness // empty' "$DISPLAY_CONFIG")
         if [ -n "$raw" ]; then
-            # El JSON guarda la posición del slider; conviértela al porcentaje del panel.
+            # Convierte la posición del slider a brillo de hardware.
             val=$(awk -v r="$raw" -v s="$DIM_FLOOR" \
                 'BEGIN{h=(r-s)/(1-s); if (h<0) h=0; if (h>1) h=1; print int(h*100+0.5)}')
         fi
@@ -39,12 +41,12 @@ apply_brightness() {
     brightnessctl -c backlight -n2 s "${val}%"
 }
 
-# AGS es el único dueño de hyprsunset y aplica el horario guardado; no restaurar aquí.
+# AGS es dueño de hyprsunset; no restaurar aquí.
 
 apply_wifi() {
     local active=$DEFAULT_WIFI
     if [ -f "$STATE_CONFIG" ]; then
-        # Conserva `false`: `// empty` lo interpretaría como ausente y encendería el wifi.
+    # `false` es válido: `// empty` lo tomaría por ausente.
         local raw=$(jq -r 'if .wifi == null then empty else .wifi end' "$STATE_CONFIG")
         [ -n "$raw" ] && active=$raw
     fi
@@ -63,7 +65,7 @@ apply_bluetooth() {
         [ -n "$raw" ] && active=$raw
     fi
 
-    # La preferencia de inicio manda; system_state.json solo sirve si aún no existe.
+    # preferences.json prevalece; system_state.json solo es respaldo.
     if [ -f "$PREFS_CONFIG" ]; then
         if [ "$(jq -r '.startupBluetoothOff // false' "$PREFS_CONFIG")" = "true" ]; then
             active=false
@@ -79,7 +81,7 @@ apply_bluetooth() {
     fi
 }
 
-# Hyprland puede lanzar este script antes de que WirePlumber publique el endpoint predeterminado.
+# WirePlumber puede publicar el endpoint después; espera 10 s como máximo.
 wait_for_audio_endpoint() {
     local endpoint=$1
     local i=0
@@ -102,7 +104,7 @@ apply_volume() {
         [ -n "$raw_vol" ] && vol=$(awk -v r="$raw_vol" 'BEGIN{print int(r*100+0.5)}')
     fi
 
-    # La preferencia de inicio tiene prioridad sobre el estado anterior.
+    # La preferencia fija el mute inicial.
     if [ -f "$PREFS_CONFIG" ]; then
         mute=$(jq -r '.startupVolumeMuted // false' "$PREFS_CONFIG")
     fi
