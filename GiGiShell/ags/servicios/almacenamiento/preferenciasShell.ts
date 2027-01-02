@@ -1,7 +1,8 @@
 import GLib from "gi://GLib"
 import { avisarSinGuardar, leerObjetoOApartar } from "../../utilidades/apartarRoto"
+import { rutaConfig } from "./rutas"
 
-const RUTA = `${GLib.get_user_config_dir()}/gigishell/preferences.json`
+const RUTA = rutaConfig("preferences.json")
 
 // Nombres en disco consumidos por Hyprland, scripts de sesión e inicializador.
 const CLAVES_PLATAFORMA: Readonly<Record<string, string>> = {

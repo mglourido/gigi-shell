@@ -4,23 +4,21 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { ILEGIBLE, instalarDobles } from "./dobles.ts"
 
-// Catálogo inventado, con un aviso renombrado.
+// Catálogo de prueba.
 const catalogo = { categorias: [{ id: "c", nombre: "C", avisos: [
-  { id: "red.caida", nombre: "Caída", origen: "r.sh", antes: ["wifi.caida"] },
+  { id: "red.caida", nombre: "Caída", origen: "r.sh" },
   { id: "disco.lleno", nombre: "Lleno", origen: "d.sh", efectos: { color: "#f38ba8" } },
 ] }] }
-const roto = () => ({ version: 1, eventos: { "wifi.caida": { suppress: true }, "mio.propio": { color: 4, noHistory: true } } })
+const roto = () => ({ version: 1, eventos: { "red.caida": { suppress: true }, "mio.propio": { color: 4, noHistory: true } } })
 
 const entorno = instalarDobles({ "notif-sistema.json": roto(), "notif-rules.json": ILEGIBLE }, {
   "../../../config/avisos-sistema.json": { json: catalogo },
-  "../store.ts": "export const appSettings = { get: () => ({ Chat: { muted: true } }) }",
 })
 console.warn = console.log = () => {}
 
 const RUTA = "../../../../../ags/modulos/notificaciones/"
 const sistema = await import(`${RUTA}rules/sistemaStore.ts`)
 const reglas = await import(`${RUTA}rules/rulesStore.ts`)
-const { runAppSettingsMigration } = await import(`${RUTA}settings/runMigration.ts`)
 
 const eventos = () => sistema.archivoSistema.get().eventos
 const enDisco = (fichero: string) => structuredClone(entorno.disco[fichero]) as any
@@ -31,7 +29,7 @@ const avisos = () => entorno.ordenes.splice(0).map((o) => {
 })
 const nueva = { id: "user.nueva", match: { app: { op: "equals", value: "Chat" } }, effects: { suppress: true } }
 
-test("al cargar se aplica lo que se entiende y no se escribe nada, ni la migración de ids", () => {
+test("al cargar se aplica lo que se entiende y no se escribe nada", () => {
   assert.deepEqual(eventos(), { "red.caida": { suppress: true }, "mio.propio": { noHistory: true } })
   assert.deepEqual(entorno.guardados, {})
   assert.deepEqual(entorno.ordenes, [], "sin cambios del usuario no hay aviso")
@@ -68,19 +66,13 @@ test("con el fichero roto, cada cambio se revierte y avisa; el fichero queda com
   assert.equal(entorno.disco["notif-rules.json"], ILEGIBLE)
 })
 
-test("la migración de apps silenciadas espera: ni se marca hecha ni repite el aviso", () => {
-  runAppSettingsMigration()
-  assert.equal(avisos().length, 1)
-  assert.equal("notif-migrated.json" in entorno.disco, false)
-})
-
 test("al arreglarlo se relee sin reiniciar y el siguiente cambio ya se guarda", () => {
-  entorno.disco["notif-sistema.json"] = { version: 1, eventos: { "wifi.caida": { dontShow: true } } }
+  entorno.disco["notif-sistema.json"] = { version: 1, eventos: { "red.caida": { dontShow: true } } }
   sistema.alternarSilencio("disco.lleno")
   // El primer cambio solo relee: se calculó sobre lo que había antes del arreglo.
   assert.equal(avisos().length, 1)
   assert.deepEqual(eventos(), { "red.caida": { dontShow: true } })
-  assert.deepEqual(enDisco("notif-sistema.json").eventos, { "red.caida": { dontShow: true } }, "ahora sí migra el id")
+  assert.deepEqual(enDisco("notif-sistema.json").eventos, { "red.caida": { dontShow: true } })
   sistema.alternarSilencio("disco.lleno")
   assert.equal(enDisco("notif-sistema.json").eventos["disco.lleno"].suppress, true)
 
@@ -91,8 +83,6 @@ test("al arreglarlo se relee sin reiniciar y el siguiente cambio ya se guarda", 
   reglas.upsertUserRule(nueva as any)
   assert.deepEqual(enDisco("notif-rules.json").userRules.map((r: any) => r.id), ["user.mano", "user.nueva"])
   assert.deepEqual(avisos(), [])
-  runAppSettingsMigration()
-  assert.equal("notif-migrated.json" in entorno.disco, true)
 })
 
 test("romperlo con el shell en marcha también lo protege; borrarlo vuelve a fábrica", () => {

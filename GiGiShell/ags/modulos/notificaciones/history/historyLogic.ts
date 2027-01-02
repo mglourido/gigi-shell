@@ -40,8 +40,7 @@ export function trimByRecency(entries: HistoryEntry[], cap: number): HistoryEntr
 }
 
 /** Más reciente primero. `upsertEntry` mantiene ese orden por su cuenta (inserta al frente);
- *  esto es para el barrido de mantenimiento y para enderezar ficheros guardados por versiones
- *  anteriores, que solo quedaban ordenados de rebote al desbordar el tope. */
+ *  esto es para el recorte y el barrido de mantenimiento. */
 export function sortByRecency(entries: HistoryEntry[]): HistoryEntry[] {
   return [...entries].sort((a, b) => b.lastSeen - a.lastSeen)
 }

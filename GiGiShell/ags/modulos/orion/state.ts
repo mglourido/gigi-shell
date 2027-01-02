@@ -354,8 +354,7 @@ export interface AppContextItem {
   appId: string
   // Ruta del `.desktop`, para poder preguntarle a pacman quién lo posee. Es la
   // pregunta que mejor identifica el paquete: el `Exec` puede ser un envoltorio
-  // (`sh -c`, `env`) y resolvería al intérprete. Vacío = no se conoce (un
-  // favorito guardado antes de que existiera este campo), y entonces la
+  // (`sh -c`, `env`) y resolvería al intérprete. Vacío = no se conoce, y entonces la
   // detección cae en el binario, que sigue funcionando en la mayoría de casos.
   desktopFile?: string
   /**

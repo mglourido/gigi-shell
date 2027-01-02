@@ -1,5 +1,5 @@
 -- Los atajos de teclado. Los nombres de app y las rutas salen de
--- gigishell/variables.lua (lo que en hyprlang eran las $variables).
+-- gigishell/variables.lua.
 --
 -- ═══════════════════════════════════════════════════════════════════════════
 -- ⚠️  TODO ATAJO DE ESTE MÓDULO PASA POR EL ENVOLTORIO bind(), NUNCA POR
@@ -124,7 +124,7 @@ bind(mod .. " + N", hl.dsp.exec_cmd("ags request toggle-notifications"))
 bind(mod .. " + K", hl.dsp.exec_cmd("ags request toggle-calendar"))
 -- menú desplegable apps (con traer-instancia-única al workspace actual)
 bind(mod .. " + SPACE", hl.dsp.exec_cmd(util.script_hypr("rofi-launch.py")))
--- maximizar ventana (el `fullscreen, 1` de hyprlang)
+-- maximizar ventana
 bind(mod .. " + SHIFT + W", hl.dsp.window.fullscreen({ mode = "maximized" }))
 -- pegar ventanas (modo compacto) — inline, ver GiGiShell.toggle_gaps abajo
 bind(mod .. " + SHIFT + E", function() GiGiShell.toggle_gaps() end)
@@ -378,7 +378,7 @@ bind("XF86Calculator", hl.dsp.exec_cmd("qalculate-gtk"))
 -- preferences.json (Ajustes > Energía), leída EN CADA PULSACIÓN por
 -- GiGiShell.boton_apagado (gigishell/boton-apagado.lua — enlace tardío, este módulo
 -- NO lo requiere: lo carga el entry point).
--- `locked = true` (el `bindl` de antes): tiene que funcionar también con la
+-- `locked = true`: tiene que funcionar también con la
 -- sesión bloqueada, que es justo cuando más se pulsa.
 -- Requiere HandlePowerKey=ignore en logind, o logind apagará el PC igualmente
 -- (system/logind.conf.d/99-gigishell-powerkey.conf).

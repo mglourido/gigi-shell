@@ -70,9 +70,17 @@ g status --short -- GiGiShell
 
 `.config/dolphinrc` está en la raíz del repo (fuera de `GiGiShell/`) y marcado `skip-worktree` a propósito: no sale en `status`, `diff` ni `add -A`, y solo se sube añadiéndolo a mano. Motivo y comandos: `bin/CLAUDE.md` § `dolphinrc`. Los fondos de `Wallpapers/` y las imágenes de `.config/fastfetch/images/` ya versionados llevan la misma marca (allí mismo).
 
+## Instalaciones admitidas
+
+Usa las rutas y formatos vigentes de GiGiShell: **sin retrocompatibilidad con instalaciones anteriores**. Si un cambio deja obsoletos datos ya guardados (formato, claves o rutas; p. ej. la configuración de notificaciones del usuario):
+
+- **Avisa en la sesión antes de hacerlo:** qué datos dejan de valer, qué se perdería, y pregunta si se quita la compatibilidad con la versión vieja.
+- **Por defecto se quita:** sin migraciones, alias ni búsquedas alternativas, y se borra lo que el cambio deje obsoleto. Solo se mantiene si lo pido.
+- Los datos de este equipo se adaptan a mano; indica qué habría que hacer en otros.
+
 ## Symlinks
 
-Los archivos reales viven aquí y las rutas XDG apuntan a ellos: una edición solo surte efecto cuando el enlace existe. `bin/link.sh` los crea o repara (`--check` solo informa; `--force` respalda lo que estorbe y enlaza; nunca pisa un archivo real sin avisar). `install.sh` es el camino de una máquina nueva: clona el repo bare en `~/.local/share/gigishell/repo.git`, hace checkout en `$HOME` y ejecuta `link.sh --force`. Detalle, migraciones y fallos silenciosos en **`bin/CLAUDE.md`** (léelo antes de tocar `link.sh` o `install.sh`).
+Los archivos reales viven aquí y las rutas XDG apuntan a ellos: una edición solo surte efecto cuando el enlace existe. `bin/link.sh` los crea o repara (`--check` solo informa; `--force` respalda lo que estorbe y enlaza; nunca pisa un archivo real sin avisar). `install.sh` es el camino de una máquina nueva: clona el repo bare en `~/.local/share/gigishell/repo.git`, hace checkout en `$HOME` y ejecuta `link.sh --force`. Detalle de las rutas y comprobaciones en **`bin/CLAUDE.md`** (léelo antes de tocar `link.sh` o `install.sh`).
 
 ## Perfiles de aplicación por equipo
 
@@ -222,5 +230,5 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 El estado de usuario y de runtime **no** se versiona. Vive en `~/.config/gigishell/` (y en `~/.config/power-save/` y `~/.local/share/orion/`, sin symlink) y lo leen y escriben widgets y scripts. Qué fichero es de quién: `ags/CLAUDE.md` § «User-editable config» para los del shell, y el `CLAUDE.md` de cada zona o el documento del módulo en `docs/hyprland-modulos/` para los de Hyprland (inactividad, hibernación, cámara, gestos).
 
 - **Al repo va lo estático** que forma parte del código (`ags/config/`: `app_icons.json`, `avisos-sistema.json`, `acento-parametros.json`); **a `~/.config/gigishell/` va lo que el usuario edita desde la UI** o el estado de sesión.
-- **Nunca escribas estado de usuario bajo `~/.config/ags/`**: es un symlink a `~/GiGiShell/ags`, así que un fichero ahí cae en el árbol versionado (por eso el calendario guarda en `calendario.json` y `reloj.json`; la migración, en `ags/CLAUDE.md`).
+- **Nunca escribas estado de usuario bajo `~/.config/ags/`**: es un symlink a `~/GiGiShell/ags`, así que un fichero ahí cae en el árbol versionado (por eso el calendario guarda en `calendario.json` y `reloj.json`).
 - **Secretos:** `spotify-creds.json`, `google-calendar-creds.json` y `virustotal-creds.json` (`~/.config/gigishell/`, texto plano, chmod 600) no pueden commitearse ni copiarse al repo. Se crean una sola vez: el de Spotify desde Ajustes > Comportamiento > Spotify (o `ags/scripts/spotify-auth.sh`), el de Google con `ags/scripts/google-calendar-auth.sh` y el de VirusTotal desde Ajustes > Seguridad > Antivirus.

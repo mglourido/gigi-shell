@@ -37,7 +37,7 @@
 import { createState } from "ags"
 import GLib from "gi://GLib"
 import type { EffectSpec, NotifRule } from "./types.ts"
-import { aliasDelCatalogo, CATALOGO_SISTEMA, eventoSistema } from "./catalogoSistema.ts"
+import { CATALOGO_SISTEMA, eventoSistema } from "./catalogoSistema.ts"
 import { crearGuardadoJsonProgramado } from "../estado/persistencia.ts"
 import { sanearEfectos, sanearMapaObjetos } from "../estado/saneado.ts"
 import { ficheroEditable } from "./ficheroEditable.ts"
@@ -71,28 +71,10 @@ const fichero = ficheroEditable<ArchivoSistema>({
       return [id, limpios]
     })) as Record<string, EffectSpec>,
   }),
-  recargar: (datos) => { aplicar(datos) },
+  recargar: (datos) => { setArchivoSistema(datos) },
 })
 
-/** Mueve la configuración guardada con un id antiguo (`antes` del catálogo) a su id vigente.
- *  Sin esto, renombrar un aviso tiraba en silencio lo que el usuario hubiera ajustado en él.
- *  Si ya hay entrada con el id nuevo, gana esa: es la más reciente. */
-function migrarAlias(eventos: Record<string, EffectSpec>): Record<string, EffectSpec> | null {
-  let migrados: Record<string, EffectSpec> | null = null
-  for (const [viejo, nuevo] of aliasDelCatalogo()) {
-    if (!Object.prototype.hasOwnProperty.call(eventos, viejo)) continue
-    migrados ??= { ...eventos }
-    if (!Object.prototype.hasOwnProperty.call(migrados, nuevo)) migrados[nuevo] = migrados[viejo]
-    delete migrados[viejo]
-  }
-  return migrados
-}
-
-const eventosMigrados = migrarAlias(fichero.inicial.eventos)
-
-export const [archivoSistema, setArchivoSistema] = createState<ArchivoSistema>(
-  eventosMigrados ? { ...fichero.inicial, eventos: eventosMigrados } : fichero.inicial,
-)
+export const [archivoSistema, setArchivoSistema] = createState<ArchivoSistema>(fichero.inicial)
 
 const programarGuardado = crearGuardadoJsonProgramado(
   SISTEMA_PATH,
@@ -100,17 +82,6 @@ const programarGuardado = crearGuardadoJsonProgramado(
   800,
   () => archivoSistema.get(),
 )
-// Se persiste la migración una sola vez; las siguientes cargas ya leen los ids vigentes. Con el
-// fichero roto se queda en memoria.
-if (eventosMigrados && !fichero.roto) programarGuardado()
-
-/** Sustituye lo de memoria por lo releído del fichero, migrando sus ids como al cargar. */
-function aplicar(datos: ArchivoSistema): void {
-  const migrados = migrarAlias(datos.eventos)
-  setArchivoSistema(migrados ? { ...datos, eventos: migrados } : datos)
-  if (migrados) programarGuardado()
-}
-
 /** Efectos finales de un aviso: los del usuario si los hay, y si no los del catálogo. */
 export function efectosEvento(id: string, archivo = archivoSistema.get()): EffectSpec {
   return archivo.eventos[id] ?? eventoSistema(id)?.efectos ?? {}

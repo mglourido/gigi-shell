@@ -38,7 +38,6 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     el `etag` nuevo y el `If-Match` no lo detectaría. No hay estado «en conflicto» que se quede en la cola.
   - **El consentimiento OAuth NO vive en el shell**: lo hace una vez `scripts/google-calendar-auth.sh` (PKCE, estado anti-CSRF, loopback en puerto que pide al kernel), igual que Spotify. `access_type=offline` + `prompt=consent` no son opcionales: sin ellos una segunda autorización devuelve código pero **no** refresh token, y el script terminaría «bien» dejando credenciales inservibles. Con el proyecto OAuth en modo *Testing*, Google caduca los refresh tokens a los **7 días**.
 
-  - **Migración del calendario.** El almacén `calendar-events.json` se busca primero junto a la configuración XDG de AGS, con la ruta histórica bajo el home como respaldo. El origen se elimina después de escribir el destino.
   - **El formulario borra la clave de `descripcion`/`ubicacion` al vaciarlas**, así que `actualizarEvento` las
     anula antes de mezclar con `{...e, ...borrador}` (con `aviso` es al revés: la clave no se borra).
   - **El PATCH de Google conserva lo que se omite**: un texto vaciado se manda como `""` y, al cambiar entre

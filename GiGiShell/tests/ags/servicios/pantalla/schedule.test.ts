@@ -69,11 +69,8 @@ test("una hora fuera del día no entra: dispararía cada minuto pasada la median
   assert.equal(normalizeRules([{ start: "22:00", end: "24:00", temp: 3000 }])[0].end, "24:00")
 })
 
-test("el formato viejo de puntos de cambio se migra a franjas y los terminadores desaparecen", () => {
-  const migradas = normalizeRules([{ time: "07:00", temp: 0 }, { time: "22:00", temp: 3500 }])
-  assert.deepEqual(migradas, [{ start: "22:00", end: "07:00", temp: 3500, brightness: null }])
-  assert.deepEqual(normalizeRules([{ time: "22:00", temp: 3500 }]), [], "un punto único no tiene final")
-  assert.deepEqual(normalizeRules(migradas), migradas, "normalizar dos veces no cambia nada")
+test("los puntos de cambio sin franja se descartan", () => {
+  assert.deepEqual(normalizeRules([{ time: "07:00", temp: 0 }, { time: "22:00", temp: 3500 }]), [])
 })
 
 test("la clave de una regla distingue franja de regla abierta", () => {

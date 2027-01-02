@@ -28,10 +28,11 @@ warn() { printf 'AVISO   %s\n' "$*"; warnings=$((warnings + 1)); }
 # La comprobación de coherencia de más abajo impide que vuelva a colarse una ruta
 # ignorada en esta lista.
 required=(
-  install.sh bin/link.sh bin/config-xdg.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh bin/lib/perfiles.sh
+  install.sh bin/link.sh bin/config-xdg.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh
+  bin/lib/perfiles.sh
   bin/rutas-servicios.sh bin/rutas-guardadas.sh bin/instalar-regla-sudoers.sh
   bin/configurar-dolphin.sh bin/configurar-vscode.sh bin/generar-hyprcursor.sh
-  bin/rust-al-dia.sh
+  bin/rust-al-dia.sh bin/lib/iconos-workspace.sh
   ags/app.ts ags/estilos/style.scss
   mimeapps.list menus/applications.menu kdeglobals qt6ct/qt6ct.conf
   mime/packages/text-x-xresources.xml mime/packages/text-x-codigo.xml
@@ -166,13 +167,14 @@ if command -v python3 >/dev/null 2>&1; then
 fi
 
 [[ -s "${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/out.css" ]] || warn "~/.cache/gigishell/out.css aún no está compilado (lo genera ags/scripts/compilar-css.sh al arrancar AGS)"
-app_icons="$GIGISHELL/ags/config/app_icons.json"
-if [[ ! -s "$app_icons" ]]; then
-  warn "sin ags/config/app_icons.json (los workspaces usarán iconos gráficos)"
-elif command -v jq >/dev/null 2>&1; then
-  jq -e 'type == "object" and length > 0 and all(to_entries[]; (.key | type == "string") and (.value | type == "string"))' \
-    "$app_icons" >/dev/null 2>&1 \
-    || warn "ags/config/app_icons.json no es un mapa válido (se usarán iconos gráficos)"
+if [[ -f "$GIGISHELL/bin/lib/iconos-workspace.sh" ]]; then
+  source "$GIGISHELL/bin/lib/iconos-workspace.sh"
+  problema_iconos="$(validar_iconos_workspace "$GIGISHELL/ags/config")"
+  case $? in
+    0) ;;
+    2) warn "$problema_iconos" ;;
+    *) fail "$problema_iconos" ;;
+  esac
 fi
 # Catálogo de avisos del sistema: sin él la pestaña Sistema sale vacía y ningún aviso trae
 # sus efectos de fábrica. La validación completa (ids, alias, anulaciones) es el test
@@ -427,7 +429,7 @@ if [[ "$mode" == "--installed" ]]; then
       ok "base de $base_xdg: $base_activa"
     fi
     if [[ -L "$config_apps/$base_xdg" ]]; then
-      warn "$config_apps/$base_xdg sigue siendo un symlink: las apps escribirán en él; ejecuta bin/link.sh"
+      warn "$config_apps/$base_xdg es un symlink: comprueba que las aplicaciones puedan editarlo fuera del repo"
     fi
   done
 
@@ -524,6 +526,8 @@ EOF
   # versionar, lo crea bin/shell-local.sh; su cabecera explica el porqué).
   "$GIGISHELL/bin/shell-local.sh" --check >/dev/null \
     || fail "ficheros locales de las shells ausentes o sin cargar el compartido (bin/shell-local.sh)"
+  zdotdir="$(xdg_zdotdir)"
+  fishdir="${config_apps%/}/fish"
   # Lo propio de una máquina no puede colarse en lo compartido: otro equipo puede
   # no tener esa herramienta, o tenerla en otra ruta o con otro usuario.
   for shared_file in "$HOME/.config/bash/bashrc" "$HOME/.config/zsh/gigishell.zshenv" \
@@ -535,16 +539,16 @@ EOF
       fail "configuración de shell compartida con rutas de este equipo: $shared_file (va en el fichero local)"
     fi
   done
-  # Con ZDOTDIR=~/.config/zsh estos no se leen; un instalador que escribe en ellos
-  # (bun usa $HOME/.zshrc fijo) deja su PATH sin aplicar y sin error. ~/.zshrc lo
-  # enlaza shell-local.sh al local (y lo comprueba arriba); los otros dos, aviso.
-  for zsh_huerfano in "$HOME/.zprofile" "$HOME/.zlogin"; do
-    [[ -f "$zsh_huerfano" ]] && grep -qvE '^[[:space:]]*(#|$)' "$zsh_huerfano" \
-      && warn "$zsh_huerfano no lo lee zsh (ZDOTDIR=~/.config/zsh): pasa sus líneas a ~/.config/zsh/.zshenv o .zshrc"
-  done
+  # shell-local.sh también comprueba ~/.zshrc y avisa sobre los otros locales.
+  if [[ "$zdotdir" != "$HOME" && ! "$zdotdir" -ef "$HOME" ]]; then
+    for zsh_huerfano in "$HOME/.zprofile" "$HOME/.zlogin"; do
+      [[ -f "$zsh_huerfano" ]] && grep -qvE '^[[:space:]]*(#|$)' "$zsh_huerfano" \
+        && warn "$zsh_huerfano no lo lee zsh (ZDOTDIR=$zdotdir): pasa sus líneas a $zdotdir/.zshenv o .zshrc"
+    done
+  fi
   bash -n "$HOME/.config/bash/bashrc" 2>/dev/null || fail "sintaxis Bash: ~/.config/bash/bashrc"
-  for zsh_file in "$HOME/.zshenv" "$HOME/.config/zsh/gigishell.zshenv" "$HOME/.config/zsh/gigishell.zshrc" \
-    "$HOME/.config/zsh/.zshenv" "$HOME/.config/zsh/.zshrc" "$HOME/.config/zsh/functions/"*.zsh; do
+  for zsh_file in "$HOME/.zshenv" "$zdotdir/gigishell.zshenv" "$zdotdir/gigishell.zshrc" \
+    "$zdotdir/.zshenv" "$zdotdir/.zshrc" "$zdotdir/functions/"*.zsh; do
     [[ -f "$zsh_file" ]] || { fail "falta configuración Zsh: $zsh_file"; continue; }
     zsh -n "$zsh_file" || fail "sintaxis Zsh: $zsh_file"
   done
@@ -578,9 +582,9 @@ EOF
     || fail "zsh-history-substring-search no está cargado (lo sourcea fish-parity.zsh)"
   [[ "$zsh_runtime" == *"globdots=globdots"* ]] \
     || fail "Tab no completa ficheros ocultos: falta '_comp_options+=(globdots)' en ~/.config/zsh/gigishell.zshrc"
-  grep -q 'p10k-instant-prompt' "$HOME/.config/zsh/gigishell.zshrc" \
-    || fail "falta el prompt instantáneo de Powerlevel10k en ~/.config/zsh/gigishell.zshrc (cada terminal espera a que cargue todo)"
-  for fish_file in "$HOME/.config/fish/conf.d/gigishell.fish" "$HOME/.config/fish/config.fish" "$HOME/.config/fish/functions/"*.fish; do
+  grep -q 'p10k-instant-prompt' "$zdotdir/gigishell.zshrc" \
+    || fail "falta el prompt instantáneo de Powerlevel10k en $zdotdir/gigishell.zshrc (cada terminal espera a que cargue todo)"
+  for fish_file in "$fishdir/conf.d/gigishell.fish" "$fishdir/config.fish" "$fishdir/functions/"*.fish; do
     [[ -f "$fish_file" ]] || { fail "falta configuración Fish: $fish_file"; continue; }
     fish -n "$fish_file" || fail "sintaxis Fish: $fish_file"
   done
@@ -1017,9 +1021,6 @@ EOF
         if [[ -n "$claves_globales" ]]; then
           warn "/etc/sddm.conf fija $claves_globales y tiene precedencia sobre zz-gigishell.conf; esos valores podrían prevalecer. Revísalo."
         fi
-      fi
-      if [[ -e /etc/sddm.conf.d/99-gigios.conf ]]; then
-        warn "queda /etc/sddm.conf.d/99-gigios.conf, de una instalación vieja y con el nombre malo (bash ~/GiGiShell/install.sh lo retira)"
       fi
     else
       warn "falta $sddm_dir/zz-gigishell.conf: SDDM usará su configuración de fábrica (bash ~/GiGiShell/install.sh)"

@@ -146,16 +146,6 @@ fn hashes_de(b: &[u8]) -> Option<HashSet<u64>> {
 /// formato de texto con la ruta entera pesaba 4 MB y había que reescribirlo en cada cambio.
 const INDICE_CABECERA: &[u8; 8] = b"GGDIDX2\n";
 
-/// Hasta `GGDIDX1` el escáner sellaba como limpio lo que ClamAV se saltaba por sus límites
-/// o por llevar contraseña, y ese sello es por contenido y permanente. Al encontrar un índice
-/// de entonces se tiran él y los hashes, y Descargas se analiza de nuevo. Los hashes primero:
-/// si se corta entre medias, el índice viejo sigue ahí y se repite.
-fn descartar_sellado_viejo(indice: &Path, hashes: &Path) {
-    if fs::read(indice).is_ok_and(|b| b.starts_with(b"GGDIDX1\n")) {
-        let _ = fs::remove_file(hashes);
-        let _ = fs::remove_file(indice);
-    }
-}
 const INDICE_REGISTRO: usize = 24;
 
 fn indice_de(b: &[u8]) -> Option<HashMap<u64, Firma>> {
@@ -273,9 +263,6 @@ pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
         .get("dlMaxScanGB")
         .and_then(|x| x.as_f64().or_else(|| x.as_str()?.parse().ok()))
         .filter(|g| *g > 0.0)
-        // Antes el valor por defecto era 1 y Ajustes lo guardaba con cualquier otro cambio:
-        // sin la marca de que se eligió después, un 1 no es una elección.
-        .filter(|g| *g != 1.0 || v.get("dlMaxScanElegido").and_then(|x| x.as_bool()) == Some(true))
         .unwrap_or(MAX_GB);
     let bytes = (gb * GIB) as u64;
     AjustesDl {
@@ -629,13 +616,9 @@ impl Escaner {
         let cache = cache_gigishell();
         if persistir {
             let _ = fs::create_dir_all(&cache);
-            let _ = fs::remove_file(cache.join("download-seen")); // estado viejo (ruta|tamaño)
         }
         let idx_file = cache.join("download-index");
         let hash_file = fichero_sellos();
-        if persistir {
-            descartar_sellado_viejo(&idx_file, &hash_file);
-        }
         // Sin índice válido no hay siembra: el primer barrido lo reconstruye sin avisar de
         // ejecutables ni de grandes, que ya estaban ahí.
         let idx = cargar_cache(&idx_file, persistir, indice_de);
@@ -1392,21 +1375,6 @@ mod tests {
     }
 
     #[test]
-    fn cache_de_antes_de_los_limites_se_descarta() {
-        let dir = carpeta_de_prueba("sellado");
-        let (idx, hashes) = (dir.join("download-index"), dir.join("download-hashes"));
-        fs::write(&idx, b"GGDIDX1\n").unwrap();
-        fs::write(&hashes, b"00000000000000ff\n").unwrap();
-        descartar_sellado_viejo(&idx, &hashes);
-        assert!(!idx.exists() && !hashes.exists());
-        fs::write(&idx, INDICE_CABECERA).unwrap();
-        fs::write(&hashes, b"00000000000000ff\n").unwrap();
-        descartar_sellado_viejo(&idx, &hashes);
-        assert!(idx.exists() && hashes.exists(), "solo una vez");
-        fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
     fn ajustes() {
         let v = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
         let a = ajustes_de(&v("{}"));
@@ -1427,9 +1395,7 @@ mod tests {
         // Basura → valores por defecto (juego activada).
         assert!(ajustes_de(&v(r#"{"dlPauseWhileGaming": "no"}"#)).pausa_juego);
         assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 0}"#)).max_bytes, (8.0 * GIB) as u64);
-        // El 1 de fábrica de antes no es una elección; el de ahora, sí.
-        assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 1}"#)).max_bytes, (8.0 * GIB) as u64);
-        assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 1, "dlMaxScanElegido": true}"#)).max_bytes, GIB as u64);
+        assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 1}"#)).max_bytes, GIB as u64);
         assert!(!ajustes_de(&v(r#"{"avAhorroForzados": false}"#)).ahorro_forzados);
         assert!(!ajustes_de(&v(r#"{"avTandasZip": false}"#)).tandas);
     }

@@ -43,8 +43,8 @@
 # línea: id, nombre, origen y, si hace falta, efectos y a qué anula). Si no, el aviso
 # funciona igual pero no aparece en Ajustes, y el test
 # `modulos/notificaciones/rules/catalogoSistema.test.ts` lo marca como huérfano.
-# Para RENOMBRAR un id, cambia `id` en ese JSON y pon el viejo en `antes`: el id viejo
-# sigue casando, así que este script se puede actualizar después sin perder nada.
+# Para RENOMBRAR un id, cambia a la vez `id` en ese JSON, quien lo emita y las `anula` que
+# lo citen. Lo que el usuario hubiera configurado con el id viejo deja de aplicarse.
 #
 # EL ID SE VALIDA AQUÍ. Un id con espacios o comillas rompería el `a{sv}` del hint sin
 # error visible: `notify-send` acepta `-h string:clave:valor` partiendo por el PRIMER

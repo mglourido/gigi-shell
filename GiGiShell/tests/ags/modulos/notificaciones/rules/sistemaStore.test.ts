@@ -2,17 +2,16 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { instalarDobles } from "./dobles.ts"
 
-// Catálogo inventado: el real no tiene hoy ningún aviso renombrado.
+// Catálogo de prueba.
 const catalogo = { categorias: [{ id: "c", nombre: "C", avisos: [
-  { id: "red.caida", nombre: "Caída", origen: "r.sh", antes: ["wifi.caida"], efectos: { popupMs: 3000 } },
-  { id: "red.vuelta", nombre: "Vuelta", origen: "r.sh", antes: ["wifi.vuelta"], anula: ["wifi.caida"] },
+  { id: "red.caida", nombre: "Caída", origen: "r.sh", efectos: { popupMs: 3000 } },
+  { id: "red.vuelta", nombre: "Vuelta", origen: "r.sh", anula: ["red.caida"] },
   { id: "disco.lleno", nombre: "Lleno", origen: "d.sh", efectos: { color: "#f38ba8" } },
 ] }] }
 
 const entorno = instalarDobles({
   "notif-sistema.json": { version: 1, eventos: {
-    "wifi.caida": { suppress: true },
-    "wifi.vuelta": { muteAudio: true },
+    "red.caida": { suppress: true },
     "red.vuelta": { dontShow: true },
     "disco.lleno": null,
     "mio.propio": { noHistory: true },
@@ -21,18 +20,16 @@ const entorno = instalarDobles({
 console.warn = () => {}
 
 const sistema = await import("../../../../../ags/modulos/notificaciones/rules/sistemaStore.ts")
-const { idCanonico, anulaA } = await import("../../../../../ags/modulos/notificaciones/rules/catalogoSistema.ts")
+const { anulaA } = await import("../../../../../ags/modulos/notificaciones/rules/catalogoSistema.ts")
 const eventos = () => sistema.archivoSistema.get().eventos
 const guardado = () => (entorno.disco["notif-sistema.json"] as any).eventos
 
-test("un aviso renombrado conserva lo que el usuario ajustó, y gana la entrada con el id nuevo", () => {
-  assert.equal(idCanonico("wifi.caida"), "red.caida")
-  assert.deepEqual(anulaA("wifi.vuelta"), ["red.caida"])
+test("los efectos se cargan por id vigente sin reescribir el archivo", () => {
+  assert.deepEqual(anulaA("red.vuelta"), ["red.caida"])
   assert.deepEqual(eventos(), {
     "red.caida": { suppress: true }, "red.vuelta": { dontShow: true }, "mio.propio": { noHistory: true },
   })
-  assert.deepEqual(guardado(), eventos())
-  assert.equal(entorno.guardados["notif-sistema.json"], 1)
+  assert.deepEqual(entorno.guardados, {})
 })
 
 test("la entrada del usuario sustituye a los efectos de fábrica, sin fundirse", () => {
@@ -40,7 +37,7 @@ test("la entrada del usuario sustituye a los efectos de fábrica, sin fundirse",
   assert.deepEqual(sistema.efectosEvento("disco.lleno"), { color: "#f38ba8" })
   assert.deepEqual(sistema.efectosEvento("no.existe"), {})
   assert.equal(sistema.reglaDeEvento("no.existe"), undefined)
-  assert.deepEqual(sistema.reglaDeEvento("wifi.caida")!.match, { event: { op: "equals", value: "red.caida" } })
+  assert.deepEqual(sistema.reglaDeEvento("red.caida")!.match, { event: { op: "equals", value: "red.caida" } })
   assert.equal(sistema.reglasSistema().length, 3)
 })
 

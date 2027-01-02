@@ -10,7 +10,6 @@ import { evaluate } from "../rules/engine.ts"
 import { applyTemplate } from "../rules/template.ts"
 import { buildNotifFields } from "../rules/notifFields.ts"
 import { getCondition } from "../rules/conditions.ts"
-import { idCanonico } from "../rules/catalogoSistema.ts"
 import type { NotifInput } from "../rules/types.ts"
 import { recordNotification } from "../history/historyStore.ts"
 import { reproducirSonidoNotificacion } from "../sonido/reproductor.ts"
@@ -83,7 +82,7 @@ export function ingest(
   n: NotifEntrante,
   esPopupDuplicado?: (notificacion: StoredNotification) => boolean,
 ): StoredNotification | null {
-  // Compatibilidad con el silencio por aplicación de las preferencias antiguas.
+  // El silencio por aplicación se guarda en las preferencias.
   // Lo que no llega al almacén (app silenciada, regla `suppress`) no tiene tarjeta desde la que
   // usar su copia de Astal: se cierra ya, o se quedaría en dconf para siempre.
   if (appSettings.get()[n.appName || "Sistema"]?.muted) { cerrarCopiaAstalAlTerminar(n.id); return null }
@@ -92,10 +91,7 @@ export function ingest(
   // `match.event`). Del primero depende la builtin que da el skin dunst a lo que sale de
   // hypr/scripts; del segundo, la configuración individual de cada aviso del sistema.
   const source = n.hint("x-gigishell-source")
-  // Un emisor que aún mande un id antiguo (`antes` en `config/avisos-sistema.json`) se traduce
-  // al vigente AQUÍ, antes de evaluar: así casa con su regla, se agrupa y se anula como el nuevo.
-  const eventoCrudo = n.hint("x-gigishell-event")
-  const event = eventoCrudo ? idCanonico(eventoCrudo) : undefined
+  const event = n.hint("x-gigishell-event")
 
   const input: NotifInput = {
     appName: n.appName || "Sistema",

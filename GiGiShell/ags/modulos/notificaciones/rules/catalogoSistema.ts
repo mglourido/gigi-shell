@@ -1,23 +1,11 @@
 // modulos/notificaciones/rules/catalogoSistema.ts
 // Cargador del CATÁLOGO de avisos del sistema. Módulo puro, sin GTK (tiene test).
 //
-// LA DEFINICIÓN NO VIVE AQUÍ: vive en `ags/config/avisos-sistema.json`, una entrada por aviso y
-// agrupadas por categoría, con TODO lo suyo junto — id, nombre visible, quién lo emite, efectos
-// por defecto, a qué otros avisos anula y qué ids tuvo antes. Antes ese mismo aviso estaba
-// repartido en cuatro sitios (este fichero, el nombre en `textos/`, `EVENTOS_QUE_ANULA` en
-// `popup/logica.ts` y el emisor), y renombrar uno obligaba a tocarlos todos sin que nada avisara
-// si se olvidaba alguno. Ahora añadir, renombrar o retocar un aviso es editar SOLO ese JSON (y
-// el emisor, si cambia el id que manda).
-//
+// El catálogo y sus efectos de fábrica viven en `ags/config/avisos-sistema.json`.
+
 // POR QUÉ HAY CATÁLOGO. El hint `x-gigishell-event` (ver `hypr/scripts/lib/notif.sh`) da
 // identidad a cada aviso, pero eso solo sirve para CASAR: sin una lista, Ajustes no podría
 // enseñar un aviso que aún no se ha disparado nunca — y ese es justo el que interesa configurar.
-//
-// RENOMBRAR UN ID: se cambia `id` y el viejo se añade a `antes`. Con eso (1) un emisor que aún
-// mande el id viejo sigue casando —`ingesta.ts` lo traduce con `idCanonico()` antes de evaluar—,
-// así que el script se puede actualizar después; y (2) la configuración del usuario guardada con
-// el id viejo en `notif-sistema.json` se migra sola al cargar (`sistemaStore.ts`). Sin `antes`,
-// las dos cosas se perderían en silencio.
 //
 // NO es la configuración del usuario: aquí van los DEFAULTS. Lo que el usuario cambia vive en
 // `~/.config/gigishell/notif-sistema.json` y reemplaza los efectos de su aviso.
@@ -42,8 +30,6 @@ export interface EventoSistema {
   efectos?: EffectSpec
   /** Avisos que este deja sin sentido: «Wi-Fi reconectado» retira «Wi-Fi desconectado». */
   anula: string[]
-  /** Ids anteriores del mismo aviso. Siguen casando y migran la configuración guardada. */
-  antes: string[]
   /** Por qué el aviso tiene los defaults que tiene. Solo documentación. */
   nota?: string
 }
@@ -69,7 +55,7 @@ export function validarCatalogo(crudo: unknown): string[] {
   if (!esObjeto(crudo) || !Array.isArray(crudo.categorias)) return ["falta el array `categorias`"]
 
   const categorias = new Set<string>()
-  const ids = new Map<string, string>() // id o alias → aviso que lo reclama
+  const ids = new Map<string, string>()
   const anulaciones: [string, string][] = []
   const reclamar = (id: string, duenio: string) => {
     if (!FORMATO_ID.test(id)) errores.push(`id con formato inválido: «${id}»`)
@@ -93,7 +79,6 @@ export function validarCatalogo(crudo: unknown): string[] {
         continue
       }
       reclamar(a.id, a.id)
-      for (const viejo of textos(a.antes)) reclamar(viejo, a.id)
       if (a.efectos !== undefined && !esObjeto(a.efectos)) errores.push(`«${a.id}»: \`efectos\` no es un objeto`)
       else if (a.efectos !== undefined) {
         // Un efecto mal escrito o con un valor imposible se descartaría en silencio al cargar:
@@ -107,8 +92,6 @@ export function validarCatalogo(crudo: unknown): string[] {
   }
 
   // Al final, con todos los ids ya conocidos: una anulación puede apuntar a un aviso posterior.
-  // Un id ANTIGUO vale como destino (`anulaA` lo traduce): así renombrar un aviso no obliga a
-  // tocar las `anula` de los demás.
   for (const [quien, aQuien] of anulaciones) {
     if (!ids.has(aQuien)) errores.push(`«${quien}» anula a «${aQuien}», que no existe`)
   }
@@ -135,7 +118,6 @@ function cargar(crudo: unknown): CategoriaCatalogo[] {
         origen: typeof a.origen === "string" ? a.origen : "",
         ...(esObjeto(a.efectos) ? { efectos: sanearEfectos(a.efectos) as EffectSpec } : {}),
         anula: textos(a.anula),
-        antes: textos(a.antes),
         ...(typeof a.nota === "string" ? { nota: a.nota } : {}),
       })
     }
@@ -152,30 +134,13 @@ const GRUPOS = cargar(datos)
 export const CATALOGO_SISTEMA: EventoSistema[] = GRUPOS.flatMap(g => g.eventos)
 
 const PORID = new Map(CATALOGO_SISTEMA.map(e => [e.id, e]))
-/** Id antiguo → id actual. Un alias nunca pisa a un id vigente. */
-const ALIAS = new Map<string, string>()
-for (const e of CATALOGO_SISTEMA) {
-  for (const viejo of e.antes) if (!PORID.has(viejo) && !ALIAS.has(viejo)) ALIAS.set(viejo, e.id)
-}
-
-/** El id vigente de un aviso: traduce un id de `antes` y deja igual todo lo demás (incluidos
- *  los ids que no están catalogados, que siguen casando con reglas escritas a mano). */
-export function idCanonico(id: string): string {
-  return ALIAS.get(id) ?? id
-}
-
 export function eventoSistema(id: string): EventoSistema | undefined {
-  return PORID.get(idCanonico(id))
+  return PORID.get(id)
 }
 
-/** Avisos que `id` deja sin sentido (ya en su id vigente). */
+/** Avisos que este id deja sin sentido. */
 export function anulaA(id: string): string[] {
-  return eventoSistema(id)?.anula.map(idCanonico) ?? []
-}
-
-/** Pares `[id antiguo, id vigente]`, para migrar configuración guardada. */
-export function aliasDelCatalogo(): [string, string][] {
-  return [...ALIAS.entries()]
+  return eventoSistema(id)?.anula ?? []
 }
 
 /** Catálogo agrupado y en el orden del JSON. Las categorías vacías no salen. */

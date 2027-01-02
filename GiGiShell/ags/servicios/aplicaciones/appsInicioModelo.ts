@@ -86,8 +86,7 @@ export function normalizarAppInicio(bruto: unknown): AppInicio | null {
     nombre,
     comando,
     icono: typeof entrada.icono === "string" ? entrada.icono : "",
-    // Ausente = activa. Una entrada guardada por una versión anterior del
-    // esquema, sin esta clave, tiene que seguir arrancando.
+    // Ausente = activa.
     activo: entrada.activo !== false,
     escritorio,
     // Sin escritorio fijado la regla `silent` no llega a emitirse; guardarlo

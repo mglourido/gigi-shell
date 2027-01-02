@@ -136,11 +136,6 @@ def dispatch(lua):
     El selector por string necesita el prefijo `address:`; un '0x…' a secas no
     casa y el dispatcher mueve la VENTANA ACTIVA. Las direcciones son hex puro,
     así que van en el literal sin escapado.
-
-    Aquí hubo un fallback a la sintaxis legacy, porque durante la migración la
-    sesión viva podía seguir en config hyprlang mientras el script en disco ya
-    era el nuevo. Los `.conf` del compositor ya no existen en el repo, así que
-    esa rama era código muerto que solo servía para tragarse errores.
     """
     subprocess.run(["hyprctl", "dispatch", lua],
                    capture_output=True, text=True)

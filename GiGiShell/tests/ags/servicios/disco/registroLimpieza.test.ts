@@ -3,15 +3,15 @@ import assert from "node:assert/strict"
 import { GLib, createState, ficheros, simular } from "../energia/_falsos.ts"
 
 const RUTA = "/falso/cache/gigishell/limpieza.json"
-ficheros.set(RUTA, `{"ultima":1000}`) // formato de antes de existir `ultimaAuto`
+ficheros.set(RUTA, `{"ultima":1000,"ultimaAuto":900}`)
 simular({
   "gi://GLib": { default: { ...GLib, get_user_cache_dir: () => "/falso/cache" } },
   "ags": { createState },
 })
 const r = await import("../../../../ags/servicios/disco/registroLimpieza.ts")
 
-test("el fichero viejo hereda la marca como automática, y uno roto es «nunca»", () => {
-  assert.deepEqual(r.registroLimpieza.get(), { ultima: 1000, ultimaAuto: 1000, ultimaManual: 0 })
+test("se leen las marcas, y un fichero roto es «nunca»", () => {
+  assert.deepEqual(r.registroLimpieza.get(), { ultima: 1000, ultimaAuto: 900, ultimaManual: 0 })
   ficheros.set(RUTA, "{ roto")
   r.releerRegistroLimpieza()
   assert.deepEqual(r.registroLimpieza.get(), { ultima: 0, ultimaAuto: 0, ultimaManual: 0 })

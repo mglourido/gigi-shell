@@ -27,9 +27,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     un fin** (franjas encadenadas `07-22` + `22-07` no restauran nada a las 22:00). `activeRuleFor`/
     `activeSetpoint` (lo que enseña la UI como «vigente») son "la regla del último disparo si fue un inicio".
     `ruleKey(r)` (`start-end`, con `∞` sin final) es la clave de los apuntes: úsala en vez de interpolar.
-    `normalizeRules` **migra** el formato viejo de puntos de cambio (`{time, temp}`) a franjas encadenadas;
-    ahí el `0` era un terminador, no un "apagar" (`tempLegacy`). Una regla sin `end` legible se guarda como
-    «en adelante»; lo que la tira es no tener `start`.
+    Una regla sin `end` legible se guarda como «en adelante»; lo que la tira es no tener `start`.
   - **Cada disparo actúa UNA vez, y al iniciar sesión se REAPLICA el estado de esa hora.** `revisado` guarda,
     por canal, el minuto (epoch) hasta el que está repasado; el tick de cada minuto dispara el último disparo solo
     si cayó después. Ese tick es el compartido de `servicios/sistema/reloj.ts` (en el segundo :00, realineado
@@ -47,8 +45,6 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     disco). Con el apunte en disco el fin pendiente se cobra en el siguiente arranque, y **ese primer repaso
     compara con el brillo GUARDADO (`config.brightness`), no con la lectura del hardware** (`brilloActual`),
     que puede ser justo ese residuo. Reiniciar dentro de una franja conserva el "antes" original del apunte.
-    `leerFranjasPendientes` migra el `brightnessWindow` del formato anterior. Mismo patrón que el bug de
-    Bluetooth de `modulos/ajustes-rapidos/CLAUDE.md`: estado que debe sobrevivir al proceso viviendo en RAM.
   - **El brillo espera al backend**: en un sobremesa el sondeo DDC tarda ~1 s, así que `repasarBrillo()` no
     hace nada (ni marca `revisado.brightness`) mientras `brightnessSupported` sea falso, e
     `initDisplayService` reintenta al confirmarse. Saldar un apunte de brillo sin backend tampoco se hace:

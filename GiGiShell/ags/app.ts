@@ -19,7 +19,6 @@ import VentanaGuardian from "./modulos/guardian/VentanaGuardian"
 import Orion from "./modulos/orion/Orion"
 import { orionEnabled } from "./modulos/ajustes/preferences"
 import { startCleanupEngine } from "./modulos/notificaciones/cleanup/cleanupEngine"
-import { runAppSettingsMigration } from "./modulos/notificaciones/settings/runMigration"
 import { initAutoDnd } from "./modulos/notificaciones/autoDnd/watcher"
 import { initNotifDaemonCheck } from "./modulos/notificaciones/daemon/comprobacion"
 import { initTrayApps } from "./modulos/ajustes/trayApps"
@@ -199,7 +198,6 @@ app.start({
     // no empiezan sus sondeos hasta más tarde — el flag lleva ahí mucho antes.
     setTimeout(() => {
       startCleanupEngine()
-      runAppSettingsMigration()
       initAutoDnd()
       initTrayApps()
       initGamingState()

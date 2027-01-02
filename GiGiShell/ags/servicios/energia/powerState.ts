@@ -126,8 +126,6 @@ const DEFAULTS: PowerConfig = {
   // medida que se ve tiene que pedirse.
   opaqueWindows: false,
   reduceBrightness: false,
-  // "fijo" por compatibilidad con lo que ya había: es el único modo que existía y el que
-  // describen los ajustes guardados de cualquier instalación anterior a este campo.
   brightnessMode: "fijo",
   brightnessPct: 40,
   brightnessDropPct: 20,

@@ -6,7 +6,7 @@ import textos from "../../../textos/ajustes/cuenta.json" with { type: "json" }
 
 // XDG_DATA_HOME, no el cache: la foto se elige en Ajustes y no se regenera desde
 // ningún master, así que en ~/.cache un limpiador la borraría para siempre. La
-// comparten hyprlock (hyprlock.conf) y bin/link.sh (que migra la ruta vieja).
+// usa también hyprlock (hyprlock.conf).
 export const AVATAR_PATH = `${GLib.get_user_data_dir()}/gigishell/face.png`
 
 // Lado de la copia que se guarda. Los consumidores pintan círculos pequeños —AGS a

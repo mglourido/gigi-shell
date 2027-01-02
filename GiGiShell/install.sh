@@ -53,13 +53,17 @@ DOTGIT="$HOME/.local/share/gigishell/repo.git"
 # GiGiShell vive en $HOME dentro del repositorio bare desplegado allí.
 GIGISHELL="$HOME/GiGiShell"
 # El instalador puede venir por curl y aún no disponer de bin/config-xdg.sh.
-ruta_gpu_perfil() {
+ruta_config_usuario() {
   local config="${XDG_CONFIG_HOME:-}"
   [[ "$config" == /* ]] || config="$HOME/.config"
-  printf '%s/gigishell/gpu-perfil\n' "${config%/}"
+  printf '%s\n' "$config"
 }
 
-GPU_PERFIL="$(ruta_gpu_perfil)"
+CONFIG_USUARIO="$(ruta_config_usuario)"
+export XDG_CONFIG_HOME="$CONFIG_USUARIO"
+CONFIG_USUARIO="${CONFIG_USUARIO%/}"
+GPU_PERFIL="$CONFIG_USUARIO/gigishell/gpu-perfil"
+
 BACKUP_BASE="$HOME/.gigishell-backup-$(date +%Y%m%d-%H%M%S)"
 BACKUP="$BACKUP_BASE"
 BACKUP_RESERVADO=0
@@ -231,18 +235,6 @@ elegir_ananicy_ags() {
   fi
 }
 
-# Compatibilidad con los selectores instalados antes de los subcomandos list/current.
-perfil_actual() {
-  local selector="$1" directorio="$2" extension="$3" destino nombre
-  [[ -L "$selector" ]] || return 1
-  destino="$(readlink -e -- "$selector")" && [[ -f "$destino" ]] || return 1
-  nombre=${destino##*/}
-  [[ "$nombre" == *."$extension" && ! "$nombre" =~ ^(auto|conservar|list|current|status)\."$extension"$ ]] || return 1
-  [[ "${nombre%.*}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || return 1
-  [[ "$destino" == "$(readlink -e -- "$directorio/$nombre")" ]] || return 1
-  printf '%s\n' "${nombre%.*}"
-}
-
 elegir_perfil() {
   local aplicacion="$1" actual="$2" respuesta i
   shift 2
@@ -271,7 +263,7 @@ elegir_perfil() {
 }
 
 preguntar_perfil() {
-  local aplicacion="$1" directorio="$2" extension="$3" selector="$4" actual listado
+  local aplicacion="$1" selector="$2" actual="" listado
   local -a opciones
   if [[ -x "$selector" ]] && listado="$("$selector" list 2>/dev/null)" && [[ -n "$listado" ]]; then
     mapfile -t opciones <<< "$listado"
@@ -279,7 +271,6 @@ preguntar_perfil() {
   else
     # El instalador también se ejecuta por pipe, antes de descargar los dotfiles.
     opciones=(laptop desktop)
-    actual="$(perfil_actual "$directorio/active-profile.$extension" "$directorio/profiles" "$extension")" || actual=
   fi
   elegir_perfil "$aplicacion" "$actual" "${opciones[@]}"
 }
@@ -314,11 +305,11 @@ aplicar_perfil() {
 # Instalado = hay repo y los enlaces llegaron a crearse. Lo que una instalación a medias dejara
 # pendiente después de eso también lo completa una actualización.
 ya_instalado() {
-  local config="${XDG_CONFIG_HOME:-$HOME/.config}" ags
-  [[ "$config" == /* ]] || config="$HOME/.config"
+  local config ags
+  config="$(ruta_config_usuario)"
   [[ -f "$DOTGIT/HEAD" && -f "$GIGISHELL/ags/app.ts" ]] || return 1
   ags="$(readlink -e "$GIGISHELL/ags")"
-  [[ "$(readlink -e "$config/ags")" == "$ags" || "$(readlink -e "$HOME/.config/ags")" == "$ags" ]]
+  [[ "$(readlink -e "$config/ags")" == "$ags" ]]
 }
 
 # Ejecutado desde el disco, este script es el de la versión INSTALADA y no conoce los pasos que
@@ -363,10 +354,10 @@ KITTY_SELECTOR="$GIGISHELL/bin/kitty-profile.sh"
 FIREFOX_SELECTOR="$GIGISHELL/bin/firefox-profile.sh"
 # Las preguntas se resuelven antes de modificar el equipo.
 if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! KITTY_PROFILE_EXPLICITO )); then
-  KITTY_PROFILE="$(preguntar_perfil Kitty "${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}" conf "$KITTY_SELECTOR")"
+  KITTY_PROFILE="$(preguntar_perfil Kitty "$KITTY_SELECTOR")"
 fi
 if [[ "$MODO_INSTALACION" != solo-paquetes ]] && (( ! FIREFOX_PROFILE_EXPLICITO )); then
-  FIREFOX_PROFILE="$(preguntar_perfil Firefox "${FIREFOX_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/firefox}" js "$FIREFOX_SELECTOR")"
+  FIREFOX_PROFILE="$(preguntar_perfil Firefox "$FIREFOX_SELECTOR")"
 fi
 
 # La hibernación crea un swapfile de varios GiB y modifica el arranque; solo se prepara
@@ -444,7 +435,7 @@ fi
 # también los `<crate>/instalar.sh` sueltos; qué se aplica, en bin/rust-optimizacion.sh.
 # Sin respuesta (curl | bash sin terminal) se conserva la elección anterior, y si no hay,
 # se compila genérico como siempre.
-RUST_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/compilacion-rust.conf"
+RUST_CONF="$CONFIG_USUARIO/gigishell/compilacion-rust.conf"
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   rust_nativo_previo="$(sed -n 's/^nativo=//p' "$RUST_CONF" 2>/dev/null | tail -n1 || true)"
   if [[ -z "$RUST_NATIVO" ]]; then
@@ -469,7 +460,7 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
     "$tests_previo" || EJECUTAR_TESTS=0
 fi
 
-ANANICY_AGS_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/ananicy-ags"
+ANANICY_AGS_CONF="$CONFIG_USUARIO/gigishell/ananicy-ags"
 ANANICY_AGS=
 if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   ANANICY_AGS="$(elegir_ananicy_ags "$ANANICY_AGS_CONF")"
@@ -1170,7 +1161,7 @@ install_packages() {
   # sobremesa-nvidia exporta LIBVA_DRIVER_NAME=nvidia: sin libva-nvidia-driver se pierde la aceleración
   # de vídeo sin ningún aviso. El módulo del kernel y nvidia-utils no se tocan: elegir mal el módulo
   # deja el equipo sin sesión gráfica. laptop-hibrida no entra porque deja el vídeo en la Intel.
-  perfil_gpu_efectivo=""
+  local perfil_gpu_efectivo
   if [[ -s "$GPU_PERFIL" ]]; then
     perfil_gpu_efectivo="$(tr -d '[:space:]' < "$GPU_PERFIL")"
   else
@@ -1564,17 +1555,6 @@ configure_default_shell() {
       || die "Git sigue sin poder actualizar los archivos; revisa $BACKUP."
     fi
     gigishell branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null 2>&1 || true
-    # La respuesta rápida se retiró. Una copia sin seguimiento puede quedar de una
-    # instalación anterior y sigue entrando en el árbol de fuentes de notificaciones.
-    respuesta_antigua="GiGiShell/ags/modulos/notificaciones/panel/item/Respuesta.tsx"
-    if [[ -f "$HOME/$respuesta_antigua" || -L "$HOME/$respuesta_antigua" ]] &&
-      ! gigishell ls-files --error-unmatch -- "$respuesta_antigua" >/dev/null 2>&1; then
-      reservar_backup
-      mkdir -p "$BACKUP/$(dirname "$respuesta_antigua")"
-      mv -- "$HOME/$respuesta_antigua" "$BACKUP/$respuesta_antigua" \
-        || die "No pude respaldar el fichero obsoleto: $HOME/$respuesta_antigua"
-      info "Copia de seguridad (archivo obsoleto): $BACKUP/$respuesta_antigua"
-    fi
     for carpeta in "${CARPETAS_IMAGENES[@]}"; do
       mkdir -p "$HOME/$carpeta"
       copia="$(copia_imagenes "$carpeta")"
@@ -1660,7 +1640,6 @@ configure_default_shell() {
     fi
     # Instala las bases ausentes y actualiza las que pusimos nosotros. Una ajena o editada
     # pertenece al usuario o administrador: se conserva y se avisa.
-    bases_xdg_ok=1
     for base_xdg in kdeglobals mimeapps.list; do
       servicio_xdg=kde
       [[ "$base_xdg" == mimeapps.list ]] && servicio_xdg=mime
@@ -1683,7 +1662,6 @@ configure_default_shell() {
           fi
         fi
         if ! servicio_ve_archivo "$servicio_xdg" "$activa"; then
-          bases_xdg_ok=0
           avisar_ruta_no_leida "$servicio_xdg" "$activa"
         fi
         continue
@@ -1691,17 +1669,13 @@ configure_default_shell() {
       if ! destino="$(destino_servicio "$servicio_xdg" "$base_xdg" "$pedida")" ||
          [[ -e "$destino" || -L "$destino" ]] ||
          ! sudo install -Dm644 "$GIGISHELL/$base_xdg" "$destino"; then
-        bases_xdg_ok=0
         warn "No pude instalar la base global $base_xdg."
       elif ! servicio_ve_archivo "$servicio_xdg" "$destino"; then
-        bases_xdg_ok=0
         avisar_ruta_no_leida "$servicio_xdg" "$destino"
       else
         info "Base de escritorio en $destino."
       fi
     done
-    # Segunda pasada para retirar enlaces viejos que esperaban a las bases del sistema.
-    (( bases_xdg_ok )) && { bash "$GIGISHELL/bin/link.sh" >/dev/null 2>&1 || true; }
     # Botón de encendido: se lo cedemos a Hyprland. Sin esto logind lo maneja él
     # (HandlePowerKey=poweroff de fábrica), a nivel de asiento y sin pasar por el
     # compositor, así que el bind se ejecuta pero el apagado de logind lo tapa y la
@@ -1882,19 +1856,9 @@ configure_default_shell() {
     # materializa desde la plantilla system/sddm/zz-gigishell.conf.in sustituyendo los campos
     # que son de cada máquina (usuario, sesión, tema, método de entrada).
     #
-    # EL NOMBRE ES "zz-" A PROPÓSITO, no es un capricho: conf.d se lee en orden alfabético
-    # y gana el último, y los dígitos van ANTES que las letras. El nombre anterior
-    # (99-gigios.conf) quedaba por delante de los restos de HyDE (the_hyde_project.conf) y
-    # los dejaba a ELLOS mandando, en silencio. Ver la cabecera de la plantilla.
+    # El prefijo zz ordena este drop-in después de los nombres habituales.
     SDDM_DESTINO="$(destino_servicio sddm zz-gigishell.conf "${RUTAS_PEDIDAS[sddm]:-}")" || SDDM_DESTINO=
     SDDM_PLANTILLA="$GIGISHELL/system/sddm/zz-gigishell.conf.in"
-    # Restos de instalaciones anteriores de GiGiShell con el nombre malo. No se deja: dos
-    # ficheros nuestros con valores distintos es exactamente el enredo que cuesta una tarde.
-    SDDM_DESTINO_VIEJO=/etc/sddm.conf.d/99-gigios.conf
-    # El drop-in de antes del renombrado del proyecto (GiGiOS -> GiGiShell). Se lee para
-    # conservar el autologin que el usuario tuviera y se retira igual que el anterior.
-    SDDM_DESTINO_GIGIOS=/etc/sddm.conf.d/zz-gigios.conf
-
     # Último valor no comentado de una clave en un .conf de SDDM. Vale para comprobar si
     # /etc/sddm.conf —que tiene MÁS precedencia que todo /etc/sddm.conf.d/, ver
     # `man 5 sddm.conf`— nos está pisando lo que acabamos de escribir.
@@ -2018,11 +1982,8 @@ configure_default_shell() {
       warn "No se encuentra $SDDM_TEMA_ORIGEN; no se instalará el tema de inicio de sesión."
     fi
 
-    # Solo se fija si el directorio existe DE VERDAD tras el intento anterior. GiGiShell trae
-    # su propio tema, así que no hay que caer a ninguno ajeno: aquí se listaban también
-    # «Candy» y «sugar-candy», restos del instalador de HyDE que no pertenecen a ningún
-    # paquete (`pacman -Qo` no los reconoce). Preferirlos era heredar el aspecto de otro
-    # escritorio en cuanto el nuestro fallara al copiarse — mejor caer al tema empotrado
+    # Solo se fija si el directorio existe DE VERDAD tras el intento anterior. No se cae a
+    # ningún tema ajeno: heredar el aspecto de otro escritorio es peor que el tema empotrado
     # de SDDM, que al menos se ve como lo que es. Un Current= apuntando a un tema ausente
     # no da error: SDDM cae a ese tema empotrado y el aspecto cambia sin más.
     SDDM_TEMA=""
@@ -2056,8 +2017,7 @@ configure_default_shell() {
     _sddm_quiere_autologin=$SDDM_AUTOLOGIN
     _sddm_previo="$SDDM_DESTINO"
     # Con una ruta recién elegida, lo que había está todavía donde lo lee SDDM.
-    [ -r "$_sddm_previo" ] || _sddm_previo="$(archivo_visto_por_servicio sddm zz-gigishell.conf)" \
-      || _sddm_previo="$SDDM_DESTINO_GIGIOS"
+    [ -r "$_sddm_previo" ] || _sddm_previo="$(archivo_visto_por_servicio sddm zz-gigishell.conf)" || _sddm_previo=
     if ((!SDDM_AUTOLOGIN_EXPLICITO)) && [ -r "$_sddm_previo" ]; then
       if [ -n "$(sddm_valor "$_sddm_previo" User)" ]; then _sddm_quiere_autologin=1; else _sddm_quiere_autologin=0; fi
       ((_sddm_quiere_autologin == SDDM_AUTOLOGIN)) \
@@ -2080,12 +2040,6 @@ configure_default_shell() {
          && sudo install -Dm644 "$_sddm_tmp" "$SDDM_DESTINO"; then
         servicio_ve_archivo sddm "$SDDM_DESTINO" || avisar_ruta_no_leida sddm "$SDDM_DESTINO"
         info "Escrito $SDDM_DESTINO (autologin: ${SDDM_USUARIO:-no}, tema: ${SDDM_TEMA:-por defecto})."
-        # Solo se borra el viejo DESPUÉS de que el nuevo esté en su sitio.
-        for _sddm_viejo in "$SDDM_DESTINO_VIEJO" "$SDDM_DESTINO_GIGIOS"; do
-          if [ -e "$_sddm_viejo" ]; then
-            sudo rm -f "$_sddm_viejo" && info "Retirado $_sddm_viejo (nombre antiguo)."
-          fi
-        done
         # /etc/sddm.conf gana sobre TODO el directorio conf.d pese a lo que sugiere el
         # nombre. Si trae una de nuestras claves con otro valor, lo que acabamos de
         # escribir no se aplica y no hay forma de notarlo mirando el fichero correcto.
@@ -2340,16 +2294,16 @@ configure_default_shell() {
   # --- 7. Generar el CSS que carga app.ts ---
     SCSS="$GIGISHELL/ags/estilos/style.scss"
     CSS="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell/out.css"
-    APP_ICONS="$GIGISHELL/ags/config/app_icons.json"
 
     [[ -f "$SCSS" ]] || die "Falta $SCSS. La copia de GiGiShell está incompleta; vuelve a ejecutar el instalador o comprueba la rama '$BRANCH'."
-    if [[ ! -s "$APP_ICONS" ]]; then
-    warn "Falta $APP_ICONS o está vacío; los workspaces usarán iconos gráficos."
-    elif command -v jq >/dev/null 2>&1; then
-    jq -e 'type == "object" and length > 0 and all(to_entries[]; (.key | type == "string") and (.value | type == "string"))' \
-      "$APP_ICONS" >/dev/null \
-      || warn "$APP_ICONS no contiene un mapa válido; los workspaces usarán iconos gráficos."
-    fi
+    source "$GIGISHELL/bin/lib/iconos-workspace.sh" || die "Falta el validador de iconos del workspace."
+    estado_iconos=0
+    problema_iconos="$(validar_iconos_workspace "$GIGISHELL/ags/config")" || estado_iconos=$?
+    case "$estado_iconos" in
+      0) ;;
+      2) warn "$problema_iconos." ;;
+      *) die "$problema_iconos. Comprueba el checkout de GiGiShell." ;;
+    esac
     # out.css es una caché fuera del repo (~/.cache/gigishell/): la genera
     # ags/scripts/compilar-css.sh (el mismo que corre antes de cada `ags run`). Sin sass solo es fatal si no hay ninguno previo.
     info "Compilando el CSS de AGS ..."

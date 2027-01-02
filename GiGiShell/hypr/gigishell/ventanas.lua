@@ -14,7 +14,7 @@ local aspecto = {
   -- Espaciado UNIFORME de 4 px: `gaps_in` es MEDIO hueco (se aplica a cada uno
   -- de los dos lados que se tocan), así que 2 aquí son los mismos 4 px que deja
   -- `gaps_out` contra los bordes de la pantalla y contra la zona exclusiva de la
-  -- barra. Antes eran 2.5/8 (el 2.5 venía de hyprlang y se truncaba a 2), y el
+  -- barra. Antes eran 2.5/8 (el 2.5 se truncaba a 2), y el
   -- resultado medido era 4 px entre ventanas contra 8 px en todo lo demás: el
   -- doble, que es justo lo que se veía descuadrado.
   gaps_in  = 2,

@@ -1,7 +1,6 @@
 -- Selector del perfil de GPU por máquina.
 --
--- En hyprlang esto era "descomenta la línea de tu equipo" en hyprland.conf. Aquí
--- la elección es ESTADO LOCAL, no código versionado (mismo criterio que
+-- La elección es ESTADO LOCAL, no código versionado (mismo criterio que
 -- docs/anadir-perfiles-por-equipo.md: la elección de cada máquina no viaja en
 -- git): un fichero de texto plano con el nombre del perfil, fuera del repo.
 --

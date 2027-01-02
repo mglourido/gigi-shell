@@ -237,7 +237,7 @@ Runtime JSON lives **outside the repo** in `~/.config/gigishell/` (`notification
 
 Los tres `notif-*` no son intercambiables y conviene no confundirlos: **`notif-rules.json`** son las reglas que escribe el usuario para las apps (`userRules` + `builtinOverrides`); **`notif-sistema.json`** es la configuración por aviso del sistema (`{version, eventos: {id: efectos}}`, ver `modulos/notificaciones/CLAUDE.md`); **`notif-history.json`** es el índice de "Detectadas". Solo el segundo está pensado para editarse a mano con comodidad.
 
-`config/avisos-sistema.json` es el catálogo de avisos del sistema (ver `modulos/notificaciones/CLAUDE.md`): dato versionado, como `app_icons.json`, y por eso también en el `KEEP_IN_REPO` de `bin/link.sh`. `config/tipos-amenaza.json` (tipo de amenaza según la firma) lo es igual, y lo lee además `hypr/scripts/amenazas.py`. El mapa versionado de glifos de aplicaciones vive en `config/app_icons.json`; se importa desde el propio módulo y no depende de la ubicación del checkout. No es estado runtime y `bin/link.sh` lo excluye de la migración a `~/.config/gigishell/`. Orion guarda sus perfiles en `~/.local/share/orion/`.
+Los JSON de `ags/config/` son datos versionados. Incluyen el catálogo de avisos del sistema, el mapa de glifos de aplicaciones y `tipos-amenaza.json`, que también lee `hypr/scripts/amenazas.py`. Orion guarda sus perfiles en `$XDG_DATA_HOME/orion/`.
 
 `antivirus.json` (historial del antivirus: sin analizar, amenazas, ignorados) lo escribe SOLO `gigishell-eventd` (`eventd/src/cola.rs`); el shell lo lee y pide los cambios con `gigishell-eventd --pedir`. `security.json` is written by `servicios/seguridad/preferencias.ts` and read (hot-reloaded) by the Rust daemon `gigishell-eventd` — see `modulos/ajustes/seguridad/CLAUDE.md` and `eventd/` (`src/reglas.rs`, `src/descargas.rs`) for the full list of scanned events and the sandboxed-launch flow.
 
@@ -245,4 +245,4 @@ Los tres `notif-*` no son intercambiables y conviene no confundirlos: **`notif-r
 
 `rutas-servicios.json` (Ajustes > Sistema > Rutas de configuración) lo comparten `servicios/sistema/rutasServicios.ts` y el instalador (`bin/rutas-guardadas.sh`): servicio → directorio absoluto; sin clave, se detecta. AGS solo usa `sddm` (inicio automático) y `sudoers` (preparar la hibernación), y lee el disco cada vez. La lista de servicios y sus directorios se repite en `bin/rutas-servicios.sh`. La regla udev de la cámara no es personalizable a propósito: la escribe un helper de root.
 
-`calendario.json` (eventos + configuración) y `reloj.json` (alarmas) los escribe el panel de calendario. **Sustituyen a `~/.config/ags/calendar-events.json`, que caía dentro del repositorio** porque `~/.config/ags` es un symlink a `~/GiGiShell/ags`; `modulos/calendario/persistencia/repositorio.ts` lo migra una vez y borra el original.
+`calendario.json` guarda los eventos y su configuración. `reloj.json` guarda las alarmas.

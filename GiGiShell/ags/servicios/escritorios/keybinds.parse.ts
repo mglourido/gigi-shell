@@ -2,19 +2,16 @@
 // `hypr/gigishell/keybinds.lua` (+ `gigishell/variables.lua`) en grupos legibles.
 // Sin acceso a disco ni a GI, para que los tests de node puedan ejecutarla;
 // el envoltorio con IO y estado reactivo es `keybinds.ts`.
-// Antes se parseaba `keybinds.conf` + `variables.conf`. Con la migración de
-// Hyprland a config Lua esos ficheros dejaron de ser el config vivo y se
-// borraron; el origen es ahora el módulo Lua, que trae DOS formas que hyprlang
-// no tenía y que este parser sí debe entender:
+// El origen es el módulo Lua, que trae DOS formas que este parser debe entender:
 //
 //   1. **Expresiones**, no literales: la tecla se escribe `mod .. " + SHIFT + F"`,
-//      con `mod`/`vars.*` viniendo de `gigishell/variables.lua` (el sustituto de
-//      las `$variables`). `evaluarConcat` las resuelve.
+//      con `mod`/`vars.*` viniendo de `gigishell/variables.lua`.
+//      `evaluarConcat` las resuelve.
 //   2. **Bucles**: los 20 binds de workspace y los 8 de movimiento/foco ya no
 //      están escritos uno a uno, sino en un `for`. `expandirBucles` los
 //      despliega — sin eso, la lista perdería 28 de los 67 atajos en silencio.
 //
-// El modo de fallo a vigilar sigue siendo el de antes: esto parsea CÓDIGO
+// El modo de fallo a vigilar: esto parsea CÓDIGO
 // FUENTE, así que una forma nueva en keybinds.lua (un tercer tipo de bucle, un
 // dispatcher no contemplado) no da error — solo hace que ese atajo salga con
 // una descripción genérica o no salga. Los tests de node cubren el recuento.

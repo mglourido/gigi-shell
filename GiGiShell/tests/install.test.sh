@@ -23,8 +23,8 @@ funcion() {
     done
 }
 funcion info warn die reservar_backup preguntar_si_no preguntar_eleccion elegir_perfil aplicar_perfil \
-    tiene_bateria detectar_perfil_gpu ruta_gpu_perfil caches_paquetes anotar_caches limpiar_temporales \
-    instalar_sudoers paquetes_instalar run_interactive perfil_actual ya_instalado relanzar_instalador_nuevo \
+    tiene_bateria detectar_perfil_gpu ruta_config_usuario caches_paquetes anotar_caches limpiar_temporales \
+    instalar_sudoers paquetes_instalar run_interactive ya_instalado relanzar_instalador_nuevo \
     comprobar_pacman_libre asegurar_ayudante_aur rust_listo asegurar_rust shell_de_login_es \
     configure_default_shell esperar_descargas_de_fondo resumen_degradado venv_sirve generar_locale \
     elegir_ananicy_ags instalar_regla_ananicy_ags install_packages base_xdg_es_nuestra \
@@ -100,7 +100,7 @@ for v in vieja nueva; do
     echo "$v" > "$BX/casa/GiGiShell/kdeglobals"; echo "$v" > "$BX/casa/GiGiShell/mimeapps.list"
     (cd "$BX/casa" && gitbx add GiGiShell && gitbx commit -qm "$v")
 done
-sed -n '/^    bases_xdg_ok=1$/,/^    done$/p' "$RAIZ/install.sh" > "$T/bases.sh"
+sed -n '/^    for base_xdg in kdeglobals mimeapps\.list; do$/,/^    done$/p' "$RAIZ/install.sh" > "$T/bases.sh"
 grep -q base_xdg_es_nuestra "$T/bases.sh" || fallo "el paso de las bases ya no se puede extraer"
 echo vieja > "$BX/xdg/kdeglobals"; echo editada > "$BX/xdg/mimeapps.list"
 falso install 'cp "${@: -2:1}" "${@: -1}"'
@@ -280,11 +280,10 @@ for p in laptop-hibrida sobremesa-nvidia sobremesa-amd integrada; do
     [[ -f $RAIZ/hypr/gigishell/gpu/$p.lua ]] || fallo "perfil detectable sin módulo: $p"
 done
 
-guion "XDG_CONFIG_HOME='$T/config GPU'; ruta_gpu_perfil"
-igual "el perfil vive en XDG_CONFIG_HOME" "$T/config GPU/gigishell/gpu-perfil" "$SALIDA"
-guion 'XDG_CONFIG_HOME=relativo; ruta_gpu_perfil'
-igual "ignora un XDG_CONFIG_HOME relativo" "$CASA/.config/gigishell/gpu-perfil" "$SALIDA"
-
+guion "XDG_CONFIG_HOME='$T/config GPU'; ruta_config_usuario"
+igual "la configuración vive en XDG_CONFIG_HOME" "$T/config GPU" "$SALIDA"
+guion 'XDG_CONFIG_HOME=relativo; ruta_config_usuario'
+igual "ignora un XDG_CONFIG_HOME relativo" "$CASA/.config" "$SALIDA"
 # Copia de lib/bateria.sh (esto corre antes de clonar): tienen que decidir lo mismo.
 source "$RAIZ/hypr/scripts/lib/bateria.sh"
 for caso in 'Battery System 1' 'Battery - -' 'Battery Device 1' 'Battery - 0' 'Mains - -'; do
@@ -312,22 +311,6 @@ no_contiene "sin ejecutar la orden" '^hecho$' "$SALIDA"
 
 # ── Perfil ya elegido ──
 utilidades readlink ln touch cut mv
-mkdir -p "$T/perfiles"; touch "$T/perfiles/"{laptop,desktop,laptop-silencioso}.conf
-leer_perfil() {
-    guion "perfil_actual '$1' '$T/perfiles' conf || echo ninguno"
-}
-for par in laptop:laptop desktop:desktop laptop-silencioso:laptop-silencioso ausente:ninguno; do
-    ln -sfn "$T/perfiles/${par%:*}.conf" "$T/activo.conf"
-    leer_perfil "$T/activo.conf"
-    igual "perfil que apunta a ${par%:*}" "${par#*:}" "$SALIDA"
-done
-mkdir -p "$T/mi-laptop"; touch "$T/mi-laptop/desktop.conf"
-ln -sfn "$T/mi-laptop/desktop.conf" "$T/activo.conf"
-leer_perfil "$T/activo.conf"
-igual "un destino fuera del catálogo no cuenta" ninguno "$SALIDA"
-leer_perfil "$T/perfiles/laptop.conf"
-igual "un fichero suelto no es una elección" ninguno "$SALIDA"
-
 falso selector 'case "$1" in current|status) exit 1 ;; *) echo "seleccionado: $1" ;; esac'
 guion "ACTUALIZAR=1 INTERACTIVE=0; KITTY_PROFILE=conservar
 aplicar_perfil Kitty '$BIN/selector' KITTY_PROFILE 0"
@@ -558,11 +541,8 @@ igual "sin sesión ni teclado en pantalla, no se inventan" "  " "$(clave User) $
 
 montar_sddm
 printf '[Autologin]\nUser=otro\n' > "$R/etc/sddm.conf"
-for viejo in 99-gigios zz-gigios; do printf '[Autologin]\nUser=\n' > "$R/etc/sddm.conf.d/$viejo.conf"; done
 paso_sddm
 contiene "/etc/sddm.conf pisa lo nuestro: se avisa" 'fija User=otro' "$SALIDA"
-igual "los nombres antiguos se retiran" zz-gigishell.conf "$(ls "$R/etc/sddm.conf.d")"
-igual "conservando lo que decía el anterior" "" "$(clave User)"
 
 # ── Final de la instalación ──
 guion 'CLAMAV_ESTADO=descargando PKGFILE_PID= CLAMAV_PID=

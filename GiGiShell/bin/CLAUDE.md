@@ -9,42 +9,32 @@ Una edición en el repo solo surte efecto cuando la ruta XDG canónica apunta de
 enlaces están en su array `LINKS` (no los copies aquí). Es idempotente y nunca pisa un fichero o
 directorio real: avisa, y `--force` lo respalda en `~/.gigishell-backup-<fecha>` antes de enlazar.
 
-- **Un destino que cae dentro del repo destruye el origen.** Pasa si algún ancestro del destino es
-  un symlink hacia `GiGiShell` (típico al afinar una entrada de directorio a archivo suelto): `ln` y
-  el respaldo de `--force` escriben sobre el origen. `link.sh` retira esos enlaces heredados, aborta
-  si el destino sigue resolviendo dentro y restaura desde git un origen que quedó como symlink.
-- **Las migraciones se hacen una sola vez y no pisan lo ya migrado:** `gigios` → `gigishell` (queda
-  un symlink en la ruta vieja porque una sesión abierta sigue escribiendo allí),
-  `~/.config/ags/config/` → `~/.config/gigishell/` y la foto de perfil desde `~/.cache/gigios/`.
-  - `ags/config/` **no** se migra entero: `app_icons.json`, `tamanos_iconos.json`,
-    `avisos-sistema.json` y `acento-parametros.json` son datos versionados del shell. Migrarlos deja AGS sin iconos ni avisos.
-  - El `calendar-events.json` antiguo lo migra AGS al arrancar (`modulos/calendario/persistencia/
-    repositorio.ts`), no `link.sh`: solo AGS sabe convertirlo al esquema nuevo.
+- **Enlaces fuera del checkout.** `link.sh` rechaza destinos que resuelvan dentro de
+  `GiGiShell`, incluso con `--force`. El origen debe ser un archivo o directorio real del repo.
 - **Foto de perfil:** una sola copia en `~/.local/share/gigishell/face.png`, nunca versionada (es
   personal). Va en `XDG_DATA_HOME` y no en la caché porque nada la regenera: un limpiador de caché la
   borraría para siempre. Ajustes la endereza por EXIF, la recorta cuadrada y la guarda a 1024 px
   (`ags/modulos/ajustes/cuenta/avatar.ts`).
 - **`power-save` y `orion`** viven directamente en su ruta XDG (`~/.config/power-save/`,
   `~/.local/share/orion/`), sin symlink: dentro del árbol, un `git clean` o un reset los borraría.
-  `link.sh` solo migra los restos del esquema viejo.
+  `link.sh` crea los directorios de datos en esas rutas.
 - **`kdeglobals` y `mimeapps.list` no son symlinks:** son bases que se copian a `/etc/xdg/` (si
   fueran symlinks, las apps que guardan ajustes escribirían dentro del repo). `link.sh` avisa si no
-  están o difieren (`cmp`), y solo retira los symlinks viejos de `~/.config` cuando la base ya
-  existe; antes dejaría las apps KDE en tema claro. Editarlas en el repo no surte efecto hasta
+  están o difieren (`cmp`). Editarlas en el repo no surte efecto hasta
   reinstalar: `sudo install -Dm644 ~/GiGiShell/<f> /etc/xdg/<f>` (o volver a pasar `install.sh`).
 - **Ficheros de las shells:** los crea `shell-local.sh` (lo invoca `link.sh` con el mismo modo). La
   config de bash, zsh y fish va partida en un compartido versionado y un local sin versionar, que es
   el que lee la shell y el que tocan los instaladores; el porqué y qué va en cada uno, en la cabecera
-  del script. Lo propio de una máquina (`PATH`, `source` de herramientas) no puede ir en el compartido:
-  `preflight --installed` falla si lo ve.
+  del script. Zsh usa `ZDOTDIR` o `$XDG_CONFIG_HOME/zsh`, y Fish usa `$XDG_CONFIG_HOME/fish`.
+  Si el checkout y la ruta activa difieren, se enlazan los compartidos que faltan desde `~/.config`.
+  Lo propio de una máquina (`PATH`, `source` de herramientas) va en el local.
 - **`core.hooksPath`** se re-aplica hacia `GiGiShell/.githooks/` y **`core.excludesFile`** hacia `GiGiShell/gitignore-home`: son configuración local y no viajan en el repo. Esas reglas (credenciales, binarios, ficheros locales de las shells) eran un `~/.gitignore`; en la raíz de `$HOME` el repo ya solo rastrea `.github/`, que GitHub exige ahí. `~/.gitconfig` y `~/.zshenv` no se versionan: el primero lleva datos personales y el segundo lo crea `shell-local.sh`.
 
 ### Con `install.sh`
 
 El paso 3 ejecuta `link.sh --force` con `LINK_BASES_DIFERIDAS=1`: las bases de `/etc/xdg` las instala
 el paso 4 (hace falta `sudo`), y sin la variable una base ausente haría fallar el paso 3 sin salida
-posible reejecutando. Tras instalarlas, el paso 4 vuelve a pasar `link.sh` para retirar los
-symlinks viejos.
+posible reejecutando.
 
 **Todas las preguntas van al principio**, antes de cambiar nada, y también la contraseña de sudo
 (`sudo_prime`, que la mantiene viva): el usuario contesta y se va. Un paso que pregunte a mitad deja la

@@ -188,7 +188,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("~/.local/bin/gigishell-eventd")
   -- (el escáner de apps de inicio vive en gigishell/escaner-apps.lua, que escucha
   -- `window.open` nativo desde su propio hl.on("hyprland.start") — misma ventana
-  -- de 30 s, sin socket ni nc. Su .sh ya no existe: se borró con la migración.)
+  -- de 30 s, sin socket ni nc.)
   -- Monitor de actualizaciones (SO + drivers GPU). Casi sin retardo para que los
   -- iconos estén ya cuando aparece la barra: su primera pasada es local
   -- (`checkupdates --nosync`, BD temporal de la sesión anterior, sin red) y pinta

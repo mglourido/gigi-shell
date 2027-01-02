@@ -69,9 +69,7 @@ IFS=$'\t' read -r auto intervalo umbral ultima ultimaAuto ultimaManual notificar
           ($cfg.intervaloHoras // 24),
           ($cfg.umbralUso // 0),
           ($est.ultima // 0),
-          # Un fichero de antes de existir `ultimaAuto` solo trae `ultima`: se hereda como automática
-          # (igual que hace `servicios/disco/registroLimpieza.ts`) en vez de reescribirla a 0.
-          (if ($est | has("ultimaAuto")) then $est.ultimaAuto else ($est.ultima // 0) end),
+          ($est.ultimaAuto // 0),
           ($est.ultimaManual // 0),
           (if ($cfg | has("notificar")) then $cfg.notificar else true end),
           (($cfg.acciones // {}) | to_entries
