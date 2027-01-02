@@ -24,10 +24,10 @@ Beyond the documentation, there’s a page of text written by the lead developer
 
 ## 📏 Size of the repository (01/01/2026)
 
-- Total lines (excluding images): **220,952**
-- Documentation lines (.md): **9,445**
-- Test lines (.test*): **55,139**
-- Real code lines (excluding docs, tests, lock files, log files...): **152,585**
+- Total lines (excluding images): **220,687**
+- Documentation lines (.md): **9,475**
+- Test lines (.test*): **55,734**
+- Real code lines (excluding docs, tests, lock files, log files...): **151,637**
 
 **→ Full feature list: [`GiGiShell/docs/caracteristicas.md`](../GiGiShell/docs/caracteristicas.md)**
 
