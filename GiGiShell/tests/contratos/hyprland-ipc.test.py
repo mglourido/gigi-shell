@@ -32,6 +32,12 @@ class Base(unittest.TestCase):
             self.assertTrue(isinstance(valor, tipo) and (tipo is bool or not isinstance(valor, bool)),
                             f"`{campo}` ahora es {type(valor).__name__} ({valor!r}). {rompe(*ficheros)}")
 
+    def omitir_sin_monitores(self):
+        monitores = hyprctl_json("monitors", rompera=PANTALLA)
+        self.assertIsInstance(monitores, list, rompe(*PANTALLA))
+        if not monitores:
+            self.skipTest("la sesión de Hyprland no tiene monitores activos")
+
 
 class Consultas(Base):
     def test_version(self):
@@ -39,10 +45,11 @@ class Consultas(Base):
                     ["ags/servicios/sistema/informacionLinux.ts"])
 
     def test_monitores(self):
+        hay_monitores = False
         for orden in (("monitors",), ("monitors", "all")):
             monitores = hyprctl_json(*orden, rompera=PANTALLA)
             self.assertIsInstance(monitores, list, rompe(*PANTALLA))
-            self.assertTrue(monitores, "sin monitores en `hyprctl -j monitors`. " + rompe(*PANTALLA))
+            hay_monitores |= bool(monitores)
             for m in monitores:
                 self.campos(m, {"id": int, "name": str, "description": str, "width": int, "height": int,
                                 "refreshRate": NUMERO, "x": int, "y": int, "scale": NUMERO, "transform": int,
@@ -58,6 +65,8 @@ class Consultas(Base):
                 for modo in m["availableModes"]:
                     self.assertRegex(modo, r"^\d+x\d+@\d+(\.\d+)?Hz$",
                                      "cambió el formato de `availableModes`. " + rompe(*PANTALLA))
+        if not hay_monitores:
+            self.skipTest("la sesión de Hyprland no tiene monitores")
 
     def test_ventanas(self):
         ventanas = hyprctl_json("clients", rompera=VENTANAS)
@@ -78,11 +87,18 @@ class Consultas(Base):
         self.assertIsInstance(activa, dict, rompe("hypr/scripts/gestos/hypr.py"))
         if activa:
             self.assertIn("address", activa, rompe("hypr/scripts/gestos/hypr.py"))
-        self.campos(hyprctl_json("activeworkspace"), {"id": int}, ["hypr/scripts/anclaje.py"])
+        escritorio = hyprctl_json("activeworkspace")
+        self.assertIsInstance(escritorio, dict, rompe("hypr/scripts/anclaje.py"))
+        if not escritorio:
+            self.omitir_sin_monitores()
+        self.campos(escritorio, {"id": int}, ["hypr/scripts/anclaje.py"])
 
     def test_escritorios(self):
         escritorios = hyprctl_json("workspaces", rompera=ESCRITORIOS)
-        self.assertTrue(isinstance(escritorios, list) and escritorios, rompe(*ESCRITORIOS))
+        self.assertIsInstance(escritorios, list, rompe(*ESCRITORIOS))
+        if not escritorios:
+            self.omitir_sin_monitores()
+        self.assertTrue(escritorios, rompe(*ESCRITORIOS))
         for e in escritorios:
             self.campos(e, {"id": int, "monitorID": int, "windows": int}, ESCRITORIOS)
 
@@ -111,12 +127,14 @@ class Socket(Base):
         from hypr import Hypr
         cliente = Hypr()
         monitores = cliente.json("monitors")
-        self.assertTrue(isinstance(monitores, list) and monitores,
-                        "el socket ya no contesta `j/monitors`. " + rompe("hypr/scripts/gestos/hypr.py"))
+        self.assertIsInstance(monitores, list,
+                              "el socket ya no contesta `j/monitors`. " + rompe("hypr/scripts/gestos/hypr.py"))
+        self.assertIsInstance(cliente.json("workspaces"), list, rompe("hypr/scripts/gestos/hypr.py"))
+        if not monitores:
+            self.skipTest("la sesión de Hyprland no tiene monitores activos")
         rect = cliente.geometria_monitor(monitores[0]["id"])
         self.assertTrue(rect and rect[2] > 100 and rect[3] > 100,
                         f"geometría imposible: {rect}. " + rompe("hypr/scripts/gestos/hypr.py"))
-        self.assertIsInstance(cliente.json("workspaces"), list, rompe("hypr/scripts/gestos/hypr.py"))
 
     def test_el_socket_de_eventos_esta_donde_se_busca(self):
         ruta = Path(os.environ["XDG_RUNTIME_DIR"], "hypr", os.environ["HYPRLAND_INSTANCE_SIGNATURE"],
