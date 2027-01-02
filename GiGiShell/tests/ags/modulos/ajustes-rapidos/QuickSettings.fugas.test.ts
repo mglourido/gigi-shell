@@ -1,5 +1,6 @@
 // Hay un Ajustes rápidos por monitor y se monta y desecha con él: nada de lo que se suscribe, conecta
 // o programa puede sobrevivirle. Se monta el panel entero, con todos sus submenús.
+import assert from "node:assert/strict"
 import test from "node:test"
 import { createState, universal, widget } from "../../_gtk.ts"
 import { cargarTsx, GLib, sinAgs } from "../../_tsx.ts"
@@ -96,7 +97,7 @@ test("cada mosaico abre su sección y Escape vuelve al menú principal", { skip:
   assert.equal(mosaicos.length, secciones.length)
 
   mosaicos.forEach((mosaico, i) => {
-    mosaico.props.onClicked()
+    mosaico.props.onToggle()
     assert.equal(shell.qsView.get(), secciones[i])
     assert.equal(teclas.props.onKeyPressed(teclas, 65307), true)
     assert.equal(shell.qsView.get(), "main")

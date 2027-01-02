@@ -1,7 +1,7 @@
 import { beforeEach, test } from "node:test"
 import assert from "node:assert/strict"
 import { basename, dirname } from "node:path"
-import { simular } from "../energia/_falsos.ts"
+import { createState, simular } from "../energia/_falsos.ts"
 
 const ruta = "/falso/config/gigishell/updates.json"
 const ficheros = new Map<string, { ok: boolean; texto: string }>()
@@ -32,13 +32,6 @@ const Gio = {
       return { connect: (_senal: string, changed: (...args: any[]) => void) => { monitor.changed = changed; return 1 } }
     },
   }),
-}
-
-const createState = (inicial: unknown) => {
-  let valor = inicial
-  const leer = (() => valor) as (() => unknown) & { get: () => unknown }
-  leer.get = () => valor
-  return [leer, (nuevo: unknown) => { valor = nuevo }] as const
 }
 
 simular({

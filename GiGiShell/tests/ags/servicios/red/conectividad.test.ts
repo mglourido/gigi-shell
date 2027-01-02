@@ -1,18 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { emisor } from "../../modulos/_dobles.ts"
 import { createState, simular } from "../energia/_falsos.ts"
-
-class Emisor {
-  senales = new Map<number, [string, (...args: any[]) => void]>()
-  siguiente = 1
-  connect(nombre: string, fn: (...args: any[]) => void) {
-    this.senales.set(this.siguiente, [nombre, fn])
-    return this.siguiente++
-  }
-  emitir(nombre: string) {
-    for (const [senal, fn] of [...this.senales.values()]) if (senal === nombre) fn(this)
-  }
-}
 
 const estadoWifi = createState({ conectada: false, ssid: "", intensidad: 0 })
 const temporizadores = new Map<number, () => unknown>()
@@ -20,10 +9,10 @@ const retirados: number[] = []
 let siguienteTemporizador = 1
 let fallaAlFinalizar = false
 const conectividad = { UNKNOWN: 0, NONE: 1, PORTAL: 2, LIMITED: 3, FULL: 4 }
-const red = Object.assign(new Emisor(), {
+const red = emisor({
   primary: 0,
   connectivity: conectividad.UNKNOWN,
-  wired: Object.assign(new Emisor(), { state: 0 }),
+  wired: emisor({ state: 0 }),
   client: {
     comprobaciones: [] as Array<(_cliente: unknown, resultado: unknown) => void>,
     finales: 0,
@@ -85,7 +74,7 @@ test("conectividad combina enlace y calidad, sondea portal sin solapar y para al
   assert.equal(red.client.comprobaciones.length, 1, "hace una comprobación inicial al conectar")
 
   red.connectivity = conectividad.PORTAL
-  red.emitir("notify::connectivity")
+  red.avisar("notify::connectivity")
   assert.equal(observador.leer().calidad, "portal")
   assert.equal(temporizadores.size, 1, "el portal arma un solo sondeo compartido")
   const [id, sondear] = [...temporizadores.entries()][0]
@@ -94,11 +83,11 @@ test("conectividad combina enlace y calidad, sondea portal sin solapar y para al
   assert.equal(red.client.comprobaciones.length, 2, "no solapa consultas si la anterior sigue en curso")
 
   red.connectivity = conectividad.LIMITED
-  red.emitir("notify::connectivity")
+  red.avisar("notify::connectivity")
   assert.equal(observador.leer().calidad, "limited")
   assert.equal(temporizadores.size, 1, "portal y conectividad limitada comparten el sondeo")
   red.connectivity = conectividad.FULL
-  red.emitir("notify::connectivity")
+  red.avisar("notify::connectivity")
   assert.equal(observador.leer().calidad, "connected")
   assert.equal(temporizadores.size, 0)
   assert.deepEqual(retirados, [id])
@@ -108,10 +97,10 @@ test("conectividad combina enlace y calidad, sondea portal sin solapar y para al
   assert.equal(red.client.finales, 2)
 
   red.connectivity = conectividad.NONE
-  red.emitir("notify::connectivity")
+  red.avisar("notify::connectivity")
   assert.equal(observador.leer().calidad, "limited", "NONE todavía representa una red limitada")
   red.connectivity = conectividad.LIMITED
-  red.emitir("notify::connectivity")
+  red.avisar("notify::connectivity")
   const [idReintento, reintentar] = [...temporizadores.entries()][0]
   reintentar()
   assert.equal(red.client.comprobaciones.length, 3)
@@ -132,11 +121,16 @@ test("conectividad combina enlace y calidad, sondea portal sin solapar y para al
   }
   red.client.comprobaciones[3](null, {})
   red.connectivity = conectividad.FULL
-  red.emitir("notify::connectivity")
+  red.avisar("notify::connectivity")
   assert.deepEqual(retirados, [id, idReintento])
 
   estadoWifi[1]({ conectada: false, ssid: "", intensidad: 0 })
   assert.deepEqual(observador.leer(), { tipo: "none", calidad: "offline", ssid: "", intensidad: 0 })
   assert.ok(avisos.length >= 2)
-  assert.ok(señales.some(({ nombres }) => nombres.includes("notify::wired")))
+  assert.deepEqual(señales.map(({ nombres }) => nombres), [
+    ["notify::state", "notify::internet"], ["notify::connectivity", "notify::primary"], ["notify::wired"],
+  ])
+  red.wired = emisor({ state: 0 })
+  señales[2].fn()
+  assert.equal(señales.at(-1)!.destino, red.wired, "un adaptador de cable nuevo se vuelve a vigilar")
 })

@@ -1,24 +1,12 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { emisor } from "../../modulos/_dobles.ts"
 import { simular, turno } from "../energia/_falsos.ts"
-
-class Emisor {
-  senales = new Map<number, [string, (...args: any[]) => void]>()
-  siguiente = 1
-  connect(nombre: string, fn: (...args: any[]) => void) {
-    this.senales.set(this.siguiente, [nombre, fn])
-    return this.siguiente++
-  }
-  emitir(nombre: string) {
-    for (const [senal, fn] of [...this.senales.values()]) if (senal === nombre) fn(this)
-  }
-}
 
 const temporizadores = new Map<number, { ms: number; fn: () => unknown }>()
 const inactivos = new Map<number, () => unknown>()
 let siguiente = 1
-const adaptadorInicial = {}
-const bluetooth = Object.assign(new Emisor(), { adapter: adaptadorInicial as object | null, isPowered: false })
+const bluetooth = emisor({ adapter: {} as object | null, isPowered: false })
 const cambiosEnergia: boolean[] = []
 let leerEnergia: () => Promise<string | null | undefined> = async () => bluetooth.isPowered ? "on" : "off"
 const GLib = {
@@ -56,49 +44,73 @@ simular({
 const { leerIntencionBluetooth, vigilarEstadoBluetooth } =
   await import("../../../../ags/servicios/bluetooth/restauracion.ts")
 
-test("la intención se mantiene al asentarse BlueZ y vuelve a aplicarse tras reenumerar el adaptador", async () => {
-  const cambios: number[] = []
-  vigilarEstadoBluetooth(false, () => cambios.push(cambios.length + 1))
-  const inicial = [...inactivos.values()][0]
-  inactivos.clear()
-  inicial()
-
-  assert.equal(temporizadores.size, 1)
-  assert.equal([...temporizadores.values()][0].ms, 5000)
-  assert.equal(cambiosEnergia.length, 0, "espera el asentamiento aunque ya coincida el estado")
-  assert.equal(leerIntencionBluetooth(), false, "no adopta un encendido tardío como preferencia")
-
-  const temporizadorInicial = [...temporizadores.entries()][0]
-  temporizadores.delete(temporizadorInicial[0])
-  temporizadorInicial[1].fn()
+// El módulo guarda su estado: los tests siguen una misma sesión, en orden.
+let cambios = 0
+const asentar = async () => {
+  const [[id, { ms, fn }]] = [...temporizadores]
+  assert.equal(ms, 5000)
+  temporizadores.delete(id)
+  fn()
   await turno()
-  assert.equal(leerIntencionBluetooth(), false)
-
+}
+/** La intención guardada: con adaptador y restauración cerrada, la lectura da el estado real. */
+const intencionGuardada = () => {
+  const { adapter } = bluetooth
   bluetooth.adapter = null
-  bluetooth.emitir("adapter-removed")
+  try { return leerIntencionBluetooth() } finally { bluetooth.adapter = adapter }
+}
+
+test("al iniciar, un encendido tardío de BlueZ se corrige y no se adopta como preferencia", async () => {
+  vigilarEstadoBluetooth(false, () => cambios++)
+  for (const fn of inactivos.values()) fn()
+  inactivos.clear()
+  assert.equal(temporizadores.size, 1)
+  assert.deepEqual(cambiosEnergia, [], "coincidir no basta para actuar ni para cerrar")
+
+  bluetooth.isPowered = true
+  assert.equal(leerIntencionBluetooth(), false)
+  bluetooth.avisar("notify::is-powered")
+  await turno()
+  assert.deepEqual(cambiosEnergia, [false])
+  await asentar()
+  assert.equal(intencionGuardada(), false)
+})
+
+test("un adaptador reenumerado vuelve a recibir la intención", async () => {
+  cambiosEnergia.length = 0
+  bluetooth.adapter = null
+  bluetooth.avisar("adapter-removed")
   bluetooth.adapter = {}
   bluetooth.isPowered = true
-  bluetooth.emitir("adapter-added")
+  bluetooth.avisar("adapter-added")
   await turno()
+  assert.deepEqual(cambiosEnergia, [false])
+  assert.equal(temporizadores.size, 1, "cada generación abre otra ventana de asentamiento")
+  await asentar()
+  assert.equal(intencionGuardada(), false)
+})
 
-  assert.deepEqual(cambiosEnergia, [false], "vuelve a apagar el adaptador nuevo que BlueZ encendió")
-  assert.equal(leerIntencionBluetooth(), false)
-  assert.equal(temporizadores.size, 1, "cada generación nueva abre otra ventana de asentamiento")
+test("asentado, adopta lo que haga el usuario y descarta lecturas de energía viejas o sin confirmar", async () => {
+  const lecturas: ((estado: string) => void)[] = []
+  leerEnergia = () => new Promise((resolver) => { lecturas.push(resolver) })
+  const energia = (encendido: boolean) => { bluetooth.isPowered = encendido; bluetooth.avisar("notify::is-powered") }
 
-  const temporizadorNuevo = [...temporizadores.entries()][0]
-  temporizadores.delete(temporizadorNuevo[0])
-  temporizadorNuevo[1].fn()
+  energia(true)
+  assert.equal(intencionGuardada(), true)
+  energia(false)
+  energia(true)
+  energia(false)
+  lecturas[0]("off")
   await turno()
-  assert.equal(leerIntencionBluetooth(), false)
-  assert.ok(cambios.length >= 2)
-
-  let entregarLectura!: (estado: string) => void
-  leerEnergia = () => new Promise((resolver) => { entregarLectura = resolver })
-  bluetooth.isPowered = false
-  bluetooth.emitir("notify::is-powered")
-  bluetooth.isPowered = true
-  bluetooth.emitir("notify::is-powered")
-  entregarLectura("off")
+  assert.equal(intencionGuardada(), true, "una lectura vieja no vale para el apagado actual")
+  lecturas[1]("off-enabling")
   await turno()
-  assert.equal(leerIntencionBluetooth(), true, "una lectura vieja no pisa un cambio de energía más reciente")
+  assert.equal(intencionGuardada(), true, "un reinicio del adaptador no es un apagado del usuario")
+
+  energia(false)
+  const antes = cambios
+  lecturas[2]("off")
+  await turno()
+  assert.equal(intencionGuardada(), false)
+  assert.equal(cambios, antes + 1, "el apagado confirmado se guarda")
 })

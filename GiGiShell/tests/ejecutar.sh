@@ -3,7 +3,7 @@
 #
 #   tests/ejecutar.sh             todos: los de esta carpeta (TypeScript, Python, Bash y Lua) y el
 #                                 `cargo test` de cada binario de tests/binarios.txt (compila)
-#   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta
+#   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta (da igual mayúsculas o minúsculas)
 #   tests/ejecutar.sh --solo-binarios   solo los de los binarios
 #   tests/ejecutar.sh --sin-binarios    todo menos los de los binarios
 #   tests/ejecutar.sh --sin-jaulas   omite las pruebas que usan jaulas de escritorio
@@ -105,28 +105,39 @@ lanzar() {   # $1 nombre; el resto, la orden
   lanzados=$((lanzados + 1))
 }
 
+# Deja en `ejecutadas` y `saltadas` lo que dice el resumen de unittest o de node --test. Con `ejecutadas=0`
+# no se comprobó nada, aunque el proceso saliera bien.
+contar_pruebas() {
+  local salida="$1" total
+  ejecutadas=1 saltadas=0
+  case "$2" in
+    *.test.py*)
+      total="$(sed -n 's/^Ran \([0-9]*\) tests\{0,1\} in .*/\1/p' "$salida" | tail -n 1)"
+      saltadas="$(sed -n 's/^OK (.*skipped=\([0-9]*\).*/\1/p' "$salida" | tail -n 1)"
+      # Una clase omitida entera suma un salto y ninguna prueba: el punto de una que pasó desempata.
+      if (( ${saltadas:-0} > 0 && saltadas >= ${total:-0} )) \
+          && [[ -z "$(sed -n '/^[sx.]*\.[sx.]*$/p' "$salida")" ]]; then ejecutadas=0; fi ;;
+    *.test.ts)
+      total="$(sed -n 's/^[^ ]* tests \([0-9]*\)$/\1/p' "$salida" | tail -n 1)"
+      saltadas="$(sed -n 's/^[^ ]* skipped \([0-9]*\)$/\1/p' "$salida" | tail -n 1)"
+      if (( ${saltadas:-0} > 0 && saltadas == ${total:-0} )); then ejecutadas=0; fi ;;
+  esac
+  saltadas="${saltadas:-0}"
+}
+
 informar() {
-  local id="$1" codigo="$2" python_ejecutadas="" python_omitidas=0
+  local id="$1" codigo="$2" ejecutadas saltadas detalle=""
   unset 'pids[id]'
 
-  if [[ "${nombres[id]}" == *.test.py ]]; then
-    python_ejecutadas=$(sed -n 's/^Ran \([0-9][0-9]*\) tests in .*/\1/p' "$resultados/$id" | tail -n 1)
-    python_omitidas=$(sed -n 's/^OK (skipped=\([0-9][0-9]*\)).*/\1/p' "$resultados/$id" | tail -n 1)
-    python_omitidas="${python_omitidas:-0}"
-  fi
-
-  if (( codigo == 0 )) && [[ -n "$python_ejecutadas" ]] \
-      && (( python_ejecutadas == python_omitidas )); then
-    printf 'OMITIDO  %s (Python no ejecutó ninguna prueba)\n' "${nombres[id]}"
-    tail -n 8 -- "$resultados/$id" | sed 's/^/         /'
-    omitidos=$((omitidos + 1))
-  elif (( codigo == 0 )); then
-    if (( python_omitidas > 0 )); then
-      printf 'OK       %s (%d s, %d pruebas omitidas)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))" "$python_omitidas"
+  if (( codigo == 0 )); then
+    contar_pruebas "$resultados/$id" "${nombres[id]}"
+    if (( ejecutadas )); then
+      if (( saltadas )); then detalle=", saltadas: $saltadas"; fi
+      printf 'OK       %s (%d s%s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))" "$detalle"
+      bien=$((bien + 1))
     else
-      printf 'OK       %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"
+      omitir "${nombres[id]}" "se saltó todas sus pruebas"
     fi
-    bien=$((bien + 1))
   else
     printf 'FALLO    %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"
     tail -n 40 -- "$resultados/$id" | sed 's/^/         /'
