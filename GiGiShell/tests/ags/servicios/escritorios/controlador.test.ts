@@ -68,6 +68,16 @@ test("un suscriptor que falla no deja a los demás sin aviso", () => {
   dejar1(); dejar2()
 })
 
+test("una actualización inicial fallida libera las señales y permite suscribirse de nuevo", () => {
+  assert.throws(() => c.suscribirDatosEscritorios(() => { throw new Error("inicial") }))
+  assert.deepEqual([hypr.oyentes.size, izquierda.oyentes.size, derecha.oyentes.size], [0, 0, 0])
+  let avisos = 0
+  const dejar = c.suscribirDatosEscritorios(() => avisos++)
+  hypr.emitir("notify::clients")
+  assert.equal(avisos, 2)
+  dejar()
+})
+
 test("pantalla completa: solo la real, en el escritorio visible de esa salida", () => {
   const vistos: boolean[] = []
   const dejar = pc.suscribirPantallaCompleta(gdk("DP-1"), (v) => vistos.push(v))

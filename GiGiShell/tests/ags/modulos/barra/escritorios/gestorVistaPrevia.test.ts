@@ -87,6 +87,28 @@ test("salir da un margen para volver antes de cerrar", async () => {
   assert.deepEqual([ventana.visible, visibilidad], [false, [false, true, false]])
 })
 
+test("una apertura fallida libera la captura y permite volver a abrir", async () => {
+  const setChild = ventana.set_child
+  let fallo = true
+  ventana.set_child = function (h: unknown) {
+    if (h && fallo) { fallo = false; throw new Error("fallo al montar") }
+    return setChild.call(this, h)
+  }
+  const anterior = console.error
+  console.error = () => {}
+  try {
+    gestor.mostrar(ancla(100), 4, "4"); await abrir()
+    assert.equal(ventana.visible, false)
+    assert.deepEqual(vivos, ["vivo 4", "fuera fondo", "fin 4"])
+    gestor.mostrar(ancla(100), 5, "5"); await abrir()
+    assert.equal(ventana.visible, true)
+    assert.equal(vivos.at(-1), "vivo 5")
+  } finally {
+    ventana.set_child = setChild
+    console.error = anterior
+  }
+})
+
 test("eliminado ya no abre", async () => {
   gestor.eliminar()
   gestor.mostrar(ancla(1), 9, "9"); await abrir()

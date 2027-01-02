@@ -51,7 +51,13 @@ export function iniciarVistaEnVivo(
 
   // Con el búfer del tamaño de un fotograma, `fill` lo acumula en C y `read_bytes` lo entrega como
   // un GBytes: ningún array de JS de cientos de KB por fotograma.
-  const entrada = Gio.BufferedInputStream.new_sized(proceso.salida, bytesFotograma)
+  let entrada: Gio.BufferedInputStream
+  try {
+    entrada = Gio.BufferedInputStream.new_sized(proceso.salida, bytesFotograma)
+  } catch (error) {
+    proceso.detener()
+    throw error
+  }
 
   const leer = () => esperarBytesBinarios(entrada, bytesFotograma, GLib.PRIORITY_DEFAULT, cancelable, lectura)
   // Fuera de `leer`: así no se crean de nuevo en cada fotograma.
@@ -68,12 +74,20 @@ export function iniciarVistaEnVivo(
         ))
         if (++fotogramas % FOTOGRAMAS_ENTRE_RECOLECCIONES === 0) System.gc()
         leer()
-      } catch (error) { console.error("Vista previa de escritorio:", error) }
+      } catch (error) {
+        console.error("Vista previa de escritorio:", error)
+        cancelable.cancel()
+        proceso.detener()
+      }
     },
     alFin: () => { if (fotogramas === 0 && !cancelable.is_cancelled()) eventos.alNoDisponible() },
     alError: () => {}, // Cancelado al cerrar, o el tubo se rompió: se conserva la última miniatura.
   }
-  leer()
+  try { leer() } catch (error) {
+    cancelable.cancel()
+    proceso.detener()
+    throw error
+  }
 
   return () => {
     cancelable.cancel()
