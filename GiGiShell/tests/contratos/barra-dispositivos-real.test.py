@@ -663,12 +663,13 @@ def nodo_de_bloque():
 
 if __name__ == "__main__":
     opciones = ()
+    nodo = None
     if not os.environ.get("GIGI_JAULA"):
         nodo = nodo_de_bloque()
-        if not nodo:
-            sys.exit("FALTA un nodo de bloque que prestar a los discos falsos (zram o loop)")
-        opciones = ("--dev-bind", nodo, "/dev/gigi-bloque")
+        if nodo:
+            opciones = ("--dev-bind", nodo, "/dev/gigi-bloque")
     # El espacio de montajes propio deja simular /sys y montar los discos falsos sin salir de la jaula.
     ejecutar_en_jaula(__file__, PROGRAMAS, exigir=True, opciones=opciones,
-                      envoltorio=("unshare", "--user", "--map-current-user", "--keep-caps", "--mount", "--"))
+                      envoltorio=("unshare", "--user", "--map-current-user", "--keep-caps", "--mount", "--"),
+                      requisitos=(("nodo de bloque zram o loop", nodo is not None),))
     unittest.main(verbosity=2)
