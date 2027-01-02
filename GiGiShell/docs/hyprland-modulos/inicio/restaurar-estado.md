@@ -12,7 +12,7 @@ editables desde AGS. `init.sh` combina esos datos así:
 
 | Estado | Valor restaurado |
 |---|---|
-| Brillo | `display.json` guarda la posición del slider. `init.sh` la convierte a porcentaje de hardware con el mismo `DIM_FLOOR` que AGS y solo aplica el valor si existe `/sys/class/backlight`. El monitor externo conserva su brillo DDC/CI en firmware; AGS es quien gestiona `hyprsunset` y la luz nocturna. Ver [Brillo](../energia/brillo.md). |
+| Brillo | `display.json` guarda la posición del slider. `init.sh` la convierte a porcentaje de hardware con el mismo `DIM_FLOOR` que AGS y solo aplica el valor si existe `/sys/class/backlight`; si falta `display.json` o la clave, pone el 50 %. El monitor externo conserva su brillo DDC/CI en firmware; AGS es quien gestiona `hyprsunset` y la luz nocturna. Ver [Brillo](../energia/brillo.md). |
 | Wi-Fi | `system_state.json` → `wifi`; si falta, se enciende por defecto. Se conserva `false` como un valor válido. |
 | Bluetooth | `preferences.json` → `startupBluetoothOff` tiene prioridad: `true` apaga y cualquier otro valor enciende. `system_state.json` → `bluetooth` solo se usa si aún no existe `preferences.json`. |
 | Volumen del altavoz | `system_state.json` → `volume`, convertido de 0–1 a porcentaje; si falta, 50 %. `preferences.json` → `startupVolumeMuted` decide el mute inicial, por defecto apagado. No se repone el mute de la sesión anterior. |

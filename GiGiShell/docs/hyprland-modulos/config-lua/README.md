@@ -57,6 +57,14 @@ cambie algo sin que nadie lo pida en otra máquina).
   todos, la avalancha solo se movería unos segundos.
 - **Son `sleep N &&`, no `hl.timer`**: un `hyprctl reload` cancela los timers pendientes (medido), y
   una recarga en los primeros segundos se llevaría el arranque sin un solo error.
+- **El fondo va delante del shell, por gusto y no por coste**: se prefiere ver el escritorio vestido y
+  que la barra entre encima, antes que una barra flotando sobre el vacío. El orden inverso se probó y
+  se descartó. Tiene un peaje: `awww-daemon` y el primer render de GTK4 (GSK) inicializan la GPU a la
+  vez (medido en caliente: 935 ms del `exec` a la barra, unos 500 de ellos en GSK). Lanzar AGS antes
+  lo recupera, a cambio de ver la barra antes que el fondo. No merece la pena buscar ahí el CSS, los
+  indicadores de la barra ni los paneles: medidos, apenas pesan. La espera de `wallpaper.sh` antes de
+  animar (con monitor externo la barra sale antes que el fondo de la sesión) está en
+  [`transicion-fondo/CLAUDE.md`](../../../transicion-fondo/CLAUDE.md).
 - **El retardo vive en la llamada, no en el script**: AGS relanza `screencast-monitor` y
   `updates-monitor` desde sus interruptores de Ajustes, y un `sleep` interno haría que encender el
   interruptor pareciera roto. Excepción: `gigishell-eventd` se escalona por dentro (sus monitores del
@@ -84,3 +92,7 @@ cambie algo sin que nadie lo pida en otra máquina).
   si encuentra una instancia viva actúa como cliente y puede devolver código cero sin reemplazarla.
 - El `sleep 0.3` solo corre cuando `pkill` encontró un proceso. `MALLOC_ARENA_MAX` se prepara antes
   del lanzamiento porque glibc lo lee al arrancar; AGS lo quita después para que no pase a sus hijos.
+- El tope de arenas sale de Ajustes > Personalización > Comportamiento (`limiteArenasMemoria`; 9 = sin
+  límite) y **de fábrica va sin tope**. Medido paginando apps en Ajustes: 254 MB sin tope, 211 con 3 y
+  195 con 2; pero con 2 hay microtirones al abrir Orion, Ajustes y las notificaciones, que el banco a
+  60 Hz no detectó.

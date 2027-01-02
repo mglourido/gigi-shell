@@ -1,6 +1,6 @@
 //! Implementa las transiciones «contagio» y «perfil» que orquesta `wallpaper.sh`. El diseño está
-//! en `docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md`; el contrato y las
-//! alternativas de respaldo están en `docs/hyprland-modulos/fondos/README.md`.
+//! en `transicion-fondo/CLAUDE.md`; el contrato y las alternativas de respaldo, en
+//! `docs/hyprland-modulos/fondos/README.md`.
 
 mod animacion;
 mod awww;
