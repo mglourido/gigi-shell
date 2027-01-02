@@ -31,8 +31,8 @@ export function crearReglaAplicacion(tipo: TipoReglaAplicacion, aplicacion: stri
     id: idReglaAplicacion(tipo, aplicacion),
     name: formatearTexto(configuracion.nombre, { app: aplicacion }),
     enabled: true,
-    // Por encima de las reglas de usuario por defecto (100): a igualdad ganaba la más antigua, y
-    // su `suppress: false` (queda al apagar el interruptor en el editor) anulaba el botón.
+    // Sobre el 100 de una regla de usuario: a igualdad gana la más antigua, y su `suppress: false`
+    // (queda al apagar el interruptor en el editor) anularía el botón.
     priority: 101,
     source: "user",
     match: { app: { op: "equals", value: aplicacion } },

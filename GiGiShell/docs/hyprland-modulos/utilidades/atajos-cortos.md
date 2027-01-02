@@ -10,7 +10,7 @@
   compactar). Al ser Lua síncrono el resultado está disponible al volver (0,2 ms), sin la carrera que tenía el script.
 - **`GiGiShell.toggle_orion()`** (`gigishell/orion.lua`) lee en vivo el ajuste `orion` de `preferences.json`. Si está
   desactivado, omite la petición. Si falta la preferencia o falla la lectura, el atajo sigue disponible. El bind ejecuta
-  `pedir-ags.sh toggle-orion` de forma asíncrona con un límite de espera de dos segundos.
+  `pedir-ags.sh toggle-orion` de forma asíncrona (el callback tiene 100 ms y esperar a AGS lo bloquearía) con un límite de espera de dos segundos.
 - **`GiGiShell.toggle_gaps()`** (`gigishell/keybinds.lua`, junto a su bind): alterna gaps/borde/rounding a 0 (modo compacto) y
   de vuelta. **Los valores de vuelta se LEEN de `gigishell/ventanas.lua`**, que exporta la tabla `aspecto` (`gaps_in`,
   `gaps_out`, `border_size`, `rounding`) con la que se configura y es el **único escritor** de esas cuatro claves (una

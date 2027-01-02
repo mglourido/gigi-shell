@@ -62,8 +62,8 @@ function texto(v: unknown): string {
 }
 
 /**
- * Sanea las entradas del objeto que escribe Orion en disco.
- * Si una entrada es inválida, se conservan las demás.
+ * Sanea lo leído de `historial.json` (`{ version, entradas }`). Puede venir editado a mano: una
+ * entrada inválida se descarta sin tirar las demás.
  */
 export function normalizarHistorial(bruto: unknown): EntradaHistorial[] {
   const entradas = (bruto as { entradas?: unknown } | null)?.entradas

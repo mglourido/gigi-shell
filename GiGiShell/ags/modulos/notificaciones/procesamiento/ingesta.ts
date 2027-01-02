@@ -1,7 +1,6 @@
-// Punto único de entrada para las notificaciones recibidas.
-// Single entry point for incoming notifications: classify via rules → apply on-receive cleanup
-// (suppress, dedup) → store → schedule dynamic conditions. Lo llaman solo el handler de "notified"
-// (`procesamiento/recepcion.ts`, en vivo) y `drenado.ts` (lo que guardó el respaldo con AGS caído).
+// Punto único de entrada de las notificaciones: evalúa las reglas, descarta o deduplica, guarda y
+// vigila sus condiciones. Lo llaman solo `recepcion.ts` (en vivo) y `drenado.ts` (lo que guardó el
+// respaldo con AGS caído).
 import { noMolestarActivo } from "../daemon/astal.ts"
 import type { NotifEntrante } from "./entrante.ts"
 import { notifications, setNotifications, removeNotification, scheduleStoreSave, NOTIF_CAP, type StoredNotification } from "../store.ts"
@@ -97,7 +96,7 @@ export function ingest(
     event,
   }
   const { meta, suppress, rewrite, soundFile: sonidoRegla } = evaluate(input, ruleIndex.get(), n.timestamp)
-  // Una notificación bloqueada tampoco conserva su copia de Astal en dconf.
+  // Lo descartado no tiene tarjeta que cierre su copia de Astal: se cierra ya o se queda en dconf.
   if (suppress) { cerrarCopiaAstalAlTerminar(n.id); return null }
 
   // Text rewriting: placeholders resolve against the ORIGINAL notification fields + its hints.
