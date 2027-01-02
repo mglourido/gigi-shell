@@ -72,14 +72,14 @@ test("cada ajuste guardado vuelve a disco tal cual", async () => {
 test("un valor roto cae a fábrica o se recorta, sin arrastrar a los demás", async () => {
   const m = await cargar({
     ...PERSONAL, thresholdPct: 250, brightnessPct: -4, brightnessDropPct: "12", refreshHz: 0,
-    brightnessMode: "otro", idleDpms: { min: 0 }, idleLock: "no", sfTlp: "turbo", sfPpd: "performance",
+    brightnessMode: "otro", idleDpms: { min: 0, on: false }, idleLock: "no", sfTlp: "turbo", sfPpd: "performance",
     sfFreezeApps: ["  app-uno ", "", 3, "app-uno"], sfSuspendMin: 99999, brightnessBefore: 4,
     pauseWsPreview: "si",
   })
   m.guardarBrilloAntesDelAhorro(m.leerBrilloAntesDelAhorro())
   assert.deepEqual(disco(), {
     ...PERSONAL, thresholdPct: 100, brightnessPct: 0, brightnessDropPct: 20, refreshHz: 60,
-    brightnessMode: "fijo", idleDpms: { min: 2, on: true }, idleLock: { min: 3, on: false },
+    brightnessMode: "fijo", idleDpms: { min: 2, on: false }, idleLock: { min: 3, on: false },
     sfTlp: "no-tocar", sfPpd: "no-tocar", sfFreezeApps: ["app-uno"], sfSuspendMin: 1440,
     brightnessBefore: 1, pauseWsPreview: true,
   })

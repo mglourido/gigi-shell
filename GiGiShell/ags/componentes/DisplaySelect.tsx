@@ -31,7 +31,7 @@ export interface OpcionDisplaySelect {
 }
 
 export function DisplaySelect({ current, options, onSelect, compact = true, buscador, anchoCaracteres, ajustarAlContenido = false, listaFija = !compact }: {
-  current: Accessor<string>, options: Accessor<OpcionDisplaySelect[]>,
+  current: string | Accessor<string>, options: Accessor<OpcionDisplaySelect[]>,
   onSelect: (value: string) => void, compact?: boolean, buscador?: string,
   anchoCaracteres?: number,
   ajustarAlContenido?: boolean,

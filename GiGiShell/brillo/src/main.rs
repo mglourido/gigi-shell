@@ -80,12 +80,13 @@ fn guardar_cache(d: Ddc) {
     let _ = fs::write(ruta_cache(), format!("{} {} {}\n", d.bus, d.max, d.actual));
 }
 
-/// Interpreta `getvcp 10 --terse`: "VCP 10 C <actual> <max>".
+/// Interpreta `getvcp 10 --terse`: "VCP 10 C <actual> <max>". Un actual por encima del máximo
+/// vale, igual que en `brightness.ts`: `paso` lo recorta.
 fn parsear_vcp(s: &str) -> Option<(f64, f64)> {
     let f: Vec<&str> = s.split_whitespace().collect();
     if f.first() != Some(&"VCP") || f.get(1) != Some(&VCP) { return None }
     let (a, m): (f64, f64) = (f.get(3)?.parse().ok()?, f.get(4)?.parse().ok()?);
-    (a.is_finite() && a >= 0.0 && m.is_finite() && m > 0.0 && a <= m).then_some((a, m))
+    (a.is_finite() && a >= 0.0 && m.is_finite() && m > 0.0).then_some((a, m))
 }
 
 fn leer_vcp(bus: u32) -> Option<(f64, f64)> {

@@ -266,15 +266,18 @@ fn cache_ddc_incompleta_o_fuera_de_rango_se_relee() {
 }
 
 #[test]
-fn lectura_ddc_con_actual_mayor_que_maximo_no_escribe() {
+fn lectura_ddc_con_actual_mayor_que_maximo_parte_del_maximo() {
     let Some(mesa) = Mesa::nueva("ddc-vcp-raro", Equipo::Sobremesa) else { return };
     mesa.monitor_vcp(7, 110, 100);
-    assert_eq!(mesa.pulsar(&["up"]), 1);
+    assert_eq!(mesa.pulsar(&["down"]), 0);
     assert_eq!(
         mesa.ordenes(),
-        ["ddcutil detect --terse", "ddcutil --bus 7 getvcp 10 --terse"]
+        [
+            "ddcutil detect --terse",
+            "ddcutil --bus 7 getvcp 10 --terse",
+            "ddcutil --bus 7 --noverify setvcp 10 85",
+        ]
     );
-    assert_eq!(mesa.cache(), None, "no guardar datos DDC inválidos");
 }
 
 #[test]

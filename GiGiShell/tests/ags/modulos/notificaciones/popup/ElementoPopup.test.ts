@@ -76,20 +76,17 @@ test("con acciones, el botón y el clic derecho invocan antes de descartar", { s
 })
 
 test("sin acciones, el clic derecho enfoca la app sin ejecutar nada de lo que traiga su nombre", { skip: sinAgs }, async () => {
-  const enfocar = async (appName: string, respuesta: string) => {
-    sistema.responder = () => respuesta
+  // El paso de la clase al título lo cubre `servicios/ventanas/acciones.test.ts`.
+  sistema.responder = () => "ok"
+  const enfocar = async (appName: string) => {
     tarjeta({ appName }).soltar(3)
     await turno()
     // Directo a hyprctl: un shell en medio volvería a interpretar el nombre.
     assert.ok(ejecutados.every((argv) => argv.length === 3 && argv[0] === "hyprctl" && argv[1] === "dispatch"))
     return ejecutados.map((argv) => argv[2])
   }
-  const porClaseVentana = (n: string) => `hl.dsp.focus({window='class:(?i)${n}'})`
-  assert.deepEqual(await enfocar("Editor", "ok"), [porClaseVentana("editor")])
-  assert.deepEqual(await enfocar("Editor", "warning: window not found"),
-    [porClaseVentana("editor"), "hl.dsp.focus({window='title:(?i)editor'})"])
-  assert.deepEqual(await enfocar(`a'"; $(touch malo) \`touch malo\``, "ok"), [porClaseVentana("atouchmalotouchmalo")])
-  assert.deepEqual(await enfocar("$()'", "ok"), [])
+  assert.deepEqual(await enfocar(`a'"; $(touch malo) \`touch malo\``), ["hl.dsp.focus({window='class:(?i)atouchmalotouchmalo'})"])
+  assert.deepEqual(await enfocar("$()'"), [])
   assert.deepEqual(hecho, [])
 })
 
