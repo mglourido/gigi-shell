@@ -1,35 +1,8 @@
 // servicios/energia/hibernacion.ts
 //
-// UN solo número en Ajustes ("hibernar tras N minutos de inactividad") y DOS mecanismos
-// distintos por debajo. Este fichero es el que elige cuál, y conviene saber por qué existe la
-// elección antes de tocar nada:
-//
-//   • Durante una suspensión (S3) el userspace está CONGELADO. hypridle no cuenta, AGS no
-//     cuenta, ningún script cuenta. Un `listener { timeout = 3000 }` de hibernación con la
-//     suspensión puesta a los 20 min NO SE DISPARA JAMÁS — y sin un solo error: el equipo se
-//     duerme a los 20 y ahí se queda. Es exactamente el fallo mudo que este repo evita.
-//   • Lo único que sí puede contar con el equipo dormido es el RELOJ DE LA PLACA. Eso es
-//     `systemctl suspend-then-hibernate`: antes de dormirse arma una alarma RTC a
-//     `HibernateDelaySec`, el equipo despierta solo al vencer y se hiberna.
-//
-// De ahí las dos rutas, que se eligen solas a partir del número que puso el usuario:
-//
-//   modo "retardo"   (el normal): hay suspensión y el total es MAYOR que ella.
-//                    → HibernateDelaySec = total − suspensión, y idle-action.sh suspende con
-//                      `suspend-then-hibernate`. El listener de hibernación queda APAGADO.
-//                      Regalo de este camino: también cubre las suspensiones que no vienen de
-//                      la inactividad (tapa, botón, menú de energía).
-//   modo "listener"  (minoritario): no hay suspensión, o el total es MENOR o igual que ella.
-//                    → listener de hypridle a `total`, hibernando directo sin pasar por el S3.
-//
-// Quién guarda qué:
-//   ~/.config/gigishell/hibernacion.json   ← LA AUTORIDAD (enabled + totalSeconds + modo).
-//                                          Lo lee idle-action.sh para saber si suspende con
-//                                          alarma o sin ella.
-//   inactividad.json, listener `hibernate` ← espejo del total; solo está ENCENDIDO en modo listener
-//                                          (hypridle.conf lo lee vía hypr/scripts/hypridle.sh).
-//   /etc/systemd/sleep.conf.d/99-gigishell-hibernacion.conf ← HibernateDelaySec (lo escribe el
-//                                          helper root, ver system/hibernacion/).
+// Aplica al sistema el plazo único que configura el usuario. `planificar()` elige
+// entre `suspend-then-hibernate` y el listener de hypridle; autoridad, espejos y
+// límites de ambos mecanismos: docs/hyprland-modulos/energia/hibernacion.md.
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
 import { createState } from "ags"

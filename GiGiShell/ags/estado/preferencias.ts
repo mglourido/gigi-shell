@@ -280,23 +280,11 @@ export { clipboardHistoryEnabled }
 const [limpiezaPortapapelesAlIniciar, _setLimpiezaPortapapelesAlIniciar] = createState(false)
 export { limpiezaPortapapelesAlIniciar }
 
-// Anclaje de ventanas al escritorio de lanzamiento (hypr/scripts/anclaje.py).
-// La consumen los DOS lanzadores que usan ese motor: rofi-launch.py (SUPER+SPACE)
-// y lanzar-anclado.py (por el que Orion abre sus apps, modulos/orion/data/launch.ts).
-// Es una sola clave porque para quien la usa es una única función. Ninguno de los
-// dos lanzadores es un daemon: nacen de cero en cada lanzamiento,
-// leen esta clave al arrancar y el cambio se aplica en el siguiente — sin pkill ni
-// re-exec, al revés que los monitores.
-// Default: activado.
+// Preferencias del motor de anclaje; contratos y consumidores: docs/hyprland-modulos/ventanas/anclaje.md.
 const [anclarVentanasRofi, _setAnclarVentanasRofi] = createState(true)
 export { anclarVentanasRofi }
 
-// Traer la ventana de una app de una sola ventana ya abierta al relanzarla desde
-// Orion o rofi: la rama `urgent` de hypr/scripts/anclaje.py, que la lee en cada
-// lanzamiento (mismo modelo que anclarVentanasRofi: sin pkill ni re-exec).
-// Independiente del anclaje a propósito: uno decide dónde nace una ventana NUEVA,
-// este qué pasa cuando la app no crea ninguna y reutiliza la que ya tenía.
-// Default: activado.
+// La diferencia entre anclaje y recuperación de ventana existente está documentada junto al motor.
 const [traerVentanaUnica, _setTraerVentanaUnica] = createState(true)
 export { traerVentanaUnica }
 
@@ -434,45 +422,19 @@ export { updatesIntervalHours }
 const [updatesWatchList, _setUpdatesWatchList] = createState<string[]>([])
 export { updatesWatchList }
 
-// Congelar tareas de fondo mientras juegas. Lo leen los scripts bash a través de
-// hypr/scripts/lib/gaming-gate.sh, que retiene el sondeo PRESCINDIBLE (monitor de
-// actualizaciones, SMART y unidades systemd) mientras haya un juego delante y lo
-// reanuda al cerrarlo. Se lee EN VIVO (con caché de 30 s), no una sola vez al
-// arrancar como los toggles de evento: es un control de recursos, así que apagarlo
-// descongela sin reiniciar nada. NO afecta a los seguidores de eventos de seguridad
-// ni al termómetro — ver la cabecera de gaming-gate.sh. Default: activado.
+// Preferencias y efectos de detección/juegos: docs/deteccion-juegos.md.
 const [gamingFreezeEnabled, _setGamingFreezeEnabled] = createState(true)
 export { gamingFreezeEnabled }
 
-// Detección de juegos en marcha (servicios/juegos/registro.ts). Es lo que alimenta la
-// pastilla de juegos de la barra, el auto-DND por juego, la onda de Spotify y el
-// `gaming` de runtime-state.json. Al apagarlo el registro suelta las señales por
-// ventana (`notify::title/class/fullscreen`) y deja de recoger evidencia de /proc y de
-// los `.desktop`: quien no juega se ahorra ese trabajo por completo, y `gaming` pasa a
-// ser `false` de forma permanente para todos los que leen el fichero (ver gamingState.ts
-// y hypr/scripts/lib/gaming-gate.sh). Se aplica EN CALIENTE en los dos sentidos.
-// Default: activado.
+// Interruptor maestro; consumidores y efectos al apagarlo: docs/deteccion-juegos.md.
 const [escanerJuegos, _setEscanerJuegos] = createState(true)
 export { escanerJuegos }
 
-// Pausar la luz nocturna mientras haya un juego abierto (servicios/pantalla/service.ts).
-// Se mira que el juego EXISTA, no que tenga el foco: "no me la enciendas hasta que salga
-// del juego" — irse al escritorio un momento a mitad de partida no debe teñir la pantalla
-// de naranja y volver a quitarlo al hacer alt-tab. Depende del registro de juegos, así que
-// con `escanerJuegos` apagado no hay nada que detectar y la pausa no se dispara nunca (su
-// tarjeta se retira de Ajustes, igual que la de congelar tareas). Default: activado, como
-// "congelar tareas al jugar": las dos son lo mismo —el equipo se aparta mientras juegas—.
+// Pausa mientras haya un juego abierto; dependencias y efecto del escáner: docs/deteccion-juegos.md.
 const [pausaLuzNocturnaJuegos, _setPausaLuzNocturnaJuegos] = createState(true)
 export { pausaLuzNocturnaJuegos }
 
-// Clases de ventana que pausan la luz nocturna igual que un juego, para lo que el
-// detector no reconoce (un emulador, un juego sin `.desktop`, un launcher propio) o
-// simplemente no es un juego. Se guardan como subcadenas en minúsculas y se comparan
-// contra class/initialClass — mismo formato y mismo comparador que
-// `autoDndFullscreenApps` (`servicios/ventanas/coincidenciaClases.ts`), pero SIN exigir
-// pantalla completa: aquí el contrato es "mientras la ventana esté abierta", el mismo que
-// para los juegos. Cuelga del interruptor de arriba, pero NO del escáner de juegos: se
-// compara clase contra clase, así que funciona con la detección apagada. Default: vacía.
+// Clases adicionales para la pausa manual de luz nocturna; contrato en docs/deteccion-juegos.md.
 const [pausaLuzNocturnaApps, _setPausaLuzNocturnaApps] = createState<string[]>([])
 export { pausaLuzNocturnaApps }
 
@@ -556,13 +518,7 @@ export { accionTapa }
 const [tapaIgnorarConPantallaExterna, _setTapaIgnorarConPantallaExterna] = createState(true)
 export { tapaIgnorarConPantallaExterna }
 
-// Apagado preventivo (Ajustes > Energía): al bajar a este porcentaje descargando,
-// hypr/scripts/battery-monitor.sh lanza apagado-preventivo.sh (aviso con cuenta atrás
-// cancelable, cierre ordenado de ventanas y poweroff). El monitor relee las dos claves
-// (y la acción, más abajo) en vivo por debajo del 20 %, así que los setters solo persisten. De fábrica ENCENDIDO al
-// 3 %: justo por encima de la acción crítica de UPower (`PercentageAction`, 2 %), que es
-// un corte sin aviso — por debajo de ese mínimo el ajuste nunca llegaría a actuar.
-// El máximo tiene que coincidir con APAGADO_TECHO de battery-monitor.sh.
+// APAGADO_PREVENTIVO_MAX debe coincidir con APAGADO_TECHO en battery-monitor.sh; flujo en docs/hyprland-modulos/monitores/recursos.md.
 export const APAGADO_PREVENTIVO_MIN = 3
 export const APAGADO_PREVENTIVO_MAX = 20
 const [apagadoPreventivo, _setApagadoPreventivo] = createState(true)
@@ -573,10 +529,7 @@ export { apagadoPreventivoPct }
 const clampApagadoPreventivoPct = (valor: number): number =>
   Math.max(APAGADO_PREVENTIVO_MIN, Math.min(APAGADO_PREVENTIVO_MAX, Math.round(valor)))
 
-// Qué hace el apagado preventivo al llegar: apagar (cerrando antes las ventanas) o
-// hibernar. De fábrica "apagar", que funciona en cualquier equipo; hibernar necesita
-// el paso `hibernacion` del instalador. Si se elige sin estar disponible, el script
-// lo comprueba antes del aviso y apaga — nunca se queda sin hacer nada.
+// Acción y fallback del apagado preventivo: docs/hyprland-modulos/monitores/recursos.md.
 export type AccionApagadoPreventivo = "apagar" | "hibernar"
 const normalizarAccionApagadoPreventivo = (valor: unknown): AccionApagadoPreventivo =>
   valor === "hibernar" ? "hibernar" : "apagar"
@@ -584,23 +537,14 @@ const [apagadoPreventivoAccion, _setApagadoPreventivoAccion] =
   createState<AccionApagadoPreventivo>("apagar")
 export { apagadoPreventivoAccion }
 
-// Cómo cambia el fondo de escritorio (Ajustes > Wallpapers). "animada" son las
-// transiciones del binario `gigishell-transicion-fondo` («contagio» y «perfil»);
-// "awww", el fundido de awww de siempre; "ahorro", las animadas salvo con el modo
-// ahorro activo. La lee `hypr/scripts/wallpaper.sh` en cada cambio, y con el modo
-// ahorro de por medio mira `powerSave` en runtime-state.json (gamingState.ts).
+// Modos y relación con el ahorro: docs/hyprland-modulos/fondos/README.md.
 export type TransicionFondo = "animada" | "awww" | "ahorro"
 const normalizarTransicionFondo = (valor: unknown): TransicionFondo =>
   valor === "awww" || valor === "ahorro" ? valor : "animada"
 const [transicionFondo, _setTransicionFondo] = createState<TransicionFondo>("animada")
 export { transicionFondo }
 
-// Espera del fondo al iniciar sesión (Ajustes > Wallpapers), en segundos DESDE QUE ARRANCA
-// HYPRLAND: tras el último modeset el monitor tarda en volver a enseñar imagen y ningún programa
-// se entera, así que la animación de arranque espera este tiempo. `null` = automático (lo decide
-// `wallpaper.sh`: con monitor externo, ESPERA_ARRANQUE_AUTO; con solo un panel interno, 0).
-// `medirEsperaArranque` pide medirla en el próximo inicio (modulos/medicion-arranque/): el aviso la
-// rellena con lo que tarda el usuario en verlo, y `wallpaper.sh` espera a que acabe antes de animar.
+// Espera posterior al modeset y medición de arranque: docs/hyprland-modulos/fondos/README.md.
 export const ESPERA_ARRANQUE_MAX = 10
 export const ESPERA_ARRANQUE_AUTO = 2.8
 const normalizarEsperaArranque = (valor: unknown): number | null =>
