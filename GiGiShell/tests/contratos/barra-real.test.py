@@ -1418,5 +1418,5 @@ class Reinicios(Caso):
 if __name__ == "__main__":
     ejecutar_en_jaula(__file__, ("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session", "ags", "awww",
                                  "xdg-dbus-proxy", "busctl", "nmcli", "lsblk", "wpctl", "pkill", "notify-send",
-                                 "fc-list", "python3"), bus_real=True, exigir=True)
+                                 "fc-list", "python3"), bus_real=True, exigir=True, requiere_atspi=True)
     probar_grupos(("Bandeja", "Indicadores", "Escritorios", "Reinicios"))

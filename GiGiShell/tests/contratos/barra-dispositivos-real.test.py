@@ -671,6 +671,5 @@ if __name__ == "__main__":
     # El espacio de montajes propio deja simular /sys y montar los discos falsos sin salir de la jaula.
     ejecutar_en_jaula(__file__, PROGRAMAS, exigir=True, opciones=opciones,
                       envoltorio=("unshare", "--user", "--map-current-user", "--keep-caps", "--mount", "--"),
-                      requisitos=(("nodo de bloque zram o loop", nodo is not None),
-                                  ("módulo Python gi", importlib.util.find_spec("gi") is not None)))
+                      requisitos=(("nodo de bloque zram o loop", nodo is not None),), requiere_atspi=True)
     unittest.main(verbosity=2)

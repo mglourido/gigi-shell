@@ -57,14 +57,35 @@ def _nodo_render():
     return None, denegado
 
 
+def _atspi_disponible():
+    """Prueba PyGObject y el typelib de Atspi con el entorno limpio que verá la jaula."""
+    codigo = """\
+try:
+    import gi
+    gi.require_version('Atspi', '2.0')
+    from gi.repository import Atspi
+except (ImportError, ValueError):
+    raise SystemExit(3)
+"""
+    try:
+        r = subprocess.run([sys.executable, "-c", codigo], env={"PATH": PATH_JAULA},
+                           capture_output=True, text=True, timeout=5)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("la comprobación de PyGObject/Atspi no terminó en 5 s") from None
+    if r.returncode not in (0, 3):
+        raise RuntimeError(f"falló la comprobación de PyGObject/Atspi: {r.stderr.strip()}")
+    return r.returncode == 0
+
+
 def _bus_de_solo_lectura(carpeta):
     """El proxy del bus del sistema escuchando en `carpeta/bus`, o None si aquí no se puede.
     Vive mientras viva este proceso: se cierra solo al cerrarse el descriptor que se le pasa.
     Espera como máximo cinco segundos a que el proxy confirme que está listo."""
     real = "/run/dbus/system_bus_socket"
-    if not shutil.which("xdg-dbus-proxy") or not os.path.exists(real):
+    proxy = shutil.which("xdg-dbus-proxy", path=PATH_JAULA)
+    if not proxy or not os.path.exists(real):
         return None
-    orden = ["xdg-dbus-proxy", f"unix:path={real}", str(carpeta / "bus"), "--filter"]
+    orden = [proxy, f"unix:path={real}", str(carpeta / "bus"), "--filter"]
     for servicio in SERVICIOS:
         orden += [f"--see={servicio}", f"--broadcast={servicio}=*@/*"]
         propias = [f"{servicio}.{m}" for m in LECTURAS_PROPIAS.get(servicio, ())]
@@ -91,10 +112,11 @@ def _bus_de_solo_lectura(carpeta):
 
 
 def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session"),
-                      bus_real=False, exigir=False, opciones=(), envoltorio=(), requisitos=()):
+                      bus_real=False, exigir=False, opciones=(), envoltorio=(), requisitos=(), requiere_atspi=False):
     """En el proceso de fuera: relanza `fichero` dentro de la jaula y sale con su resultado. Con `exigir`,
     que falte algo es un fallo y no un salto; `opciones` son de bwrap, `envoltorio` va delante de Python y
-    `requisitos` añade condiciones del test como pares (descripción, disponible)."""
+    `requisitos` añade condiciones del test como pares (descripción, disponible). `requiere_atspi` verifica
+    PyGObject y el typelib que usan los tests de accesibilidad antes de arrancar Hyprland."""
     if os.environ.get("GIGI_JAULA"):
         return
     nodo, sin_permiso = _nodo_render()
@@ -104,6 +126,8 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
         faltan.append("permiso para abrir un nodo de render DRM" if sin_permiso else
                       "un nodo de render DRM (/dev/dri/renderD*)")
     faltan.extend(nombre for nombre, disponible in requisitos if not disponible)
+    if requiere_atspi and not _atspi_disponible():
+        faltan.append("PyGObject/Atspi-2.0")
     if bus_real and not os.path.exists("/run/dbus/system_bus_socket"):
         faltan.append("/run/dbus/system_bus_socket")
     if faltan:
