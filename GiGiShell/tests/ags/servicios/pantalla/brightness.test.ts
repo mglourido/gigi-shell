@@ -50,7 +50,6 @@ const casi = (real: number, esperado: number) => assert.ok(Math.abs(real - esper
 
 test("portátil: escribe siempre sobre la clase backlight", async () => {
   const b = await portatil(0.5)
-  assert.equal(b.brightnessBackend(), "backlight")
   casi(b.brightness.get(), 0.675)
   b.applyBrightness(1)
   assert.deepEqual(ejecutados.at(-1), ["brightnessctl", "-c", "backlight", "-n2", "s", "100%"])
@@ -97,7 +96,6 @@ async function sobremesa(detect: string, getvcp = "VCP 10 C 50 100\n") {
 
 test("sobremesa: lee bus y valor de ddcutil y todo va bajo timeout", async () => {
   const b = await sobremesa(DETECT(BUENO))
-  assert.equal(b.brightnessBackend(), "ddc")
   assert.equal(b.brightnessSupported.get(), true)
   casi(b.brightness.get(), 0.675)
   assert.ok(ejecutados.every((a) => a[0] === "timeout"))
@@ -105,7 +103,8 @@ test("sobremesa: lee bus y valor de ddcutil y todo va bajo timeout", async () =>
 
 test("sobremesa: un monitor sin DDC delante no oculta al que sí lo tiene", async () => {
   const b = await sobremesa(DETECT(`${MUDO}\n${BUENO}`))
-  assert.equal(b.brightnessBackend(), "ddc")
+  assert.equal(b.brightnessSupported.get(), true)
+  casi(b.brightness.get(), 0.675)
 })
 
 test("sobremesa: sin DDC/CI utilizable no hay backend", async () => {

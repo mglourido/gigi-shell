@@ -13,10 +13,9 @@ import { abrirDesdeFuera, cerrarDesdeFuera } from "./modulos/cuenta-atras/puente
 import { showOSD } from "./modulos/osd/OSD"
 import { showMicOSD } from "./modulos/osd/MicOSD"
 import { togglePanel as alternarPanelOrion } from "./modulos/orion/state"
-import { toggleGamemode } from "./servicios/energia/gamemode"
 import { fijarBloquearApagado } from "./servicios/energia/mantenerDespierto"
 import { alternarSuspensionFalsa, entrarSuspensionFalsa } from "./servicios/energia/suspensionFalsa"
-import { alternarBarPorTecla, alternarMenuEnergia, alternarPanelAjustes, alternarPanelNotificaciones, alternarQuickSettings, showBrightnessOSD, stepBrightness, toggleCalendar } from "./estado/shell"
+import { alternarBarPorTecla, alternarMenuEnergia, alternarPanelAjustes, alternarPanelNotificaciones, alternarQuickSettings, stepBrightness, toggleCalendar } from "./estado/shell"
 import { avisarVistaEscritorios } from "./modulos/vista-escritorios/estado"
 import { mostrarPopupsTrasCaptura, ocultarPopupsParaCaptura } from "./modulos/notificaciones/popup/ocultacionCaptura"
 
@@ -38,16 +37,11 @@ const PUENTES = new Map<string, Atender>([
 
   ["volume-osd", sinRespuesta(showOSD)],
   ["mic-osd", sinRespuesta(showMicOSD)],
-  ["brightness-osd", sinRespuesta(showBrightnessOSD)],
   // Las teclas de brillo pasan por aquí en vez de llamar a `brightnessctl` desde el
   // keybind: así funcionan con los dos backends (panel interno o DDC/CI) y el estado
   // del shell no se desincroniza del monitor. Ver `servicios/pantalla/brightness.ts`.
   ["brightness-up", sinRespuesta(() => stepBrightness(0.1))],
   ["brightness-down", sinRespuesta(() => stepBrightness(-0.1))],
-
-  // Mismo interruptor que el botón de mando de Quick Settings, por si algún día
-  // se quiere una tecla. La respuesta dice en qué estado queda.
-  ["toggle-gamemode", () => (toggleGamemode() ? "on" : "off")],
 
   ["suspend", solicitarSuspension],
   // Lo pide apagado-preventivo.sh con la batería en el límite. Solo quita «Bloquear

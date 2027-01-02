@@ -896,7 +896,10 @@ class Indicadores(Caso):
             raton(centro(nodos(AHORRO)[0]), "mouse:273")
             self.hasta(lambda: not se_ve(AHORRO), "clic derecho no desactiva el ahorro. " + rompe(fichero))
         for _ in range(2):
-            orden("ags", "request", "toggle-gamemode")
+            accion(capsula())
+            self.hasta(lambda: capa("quick-settings"), "no se abren los ajustes rápidos")
+            Widgets(AHORRO, e).pulsar(JUEGO)
+            accion(capsula())
             self.hasta(lambda: nodos(JUEGO, "label"), "el modo gaming no se indica. " + rompe(fichero))
             apartar()
             raton(centro(nodos(JUEGO, "label")[0]), "mouse:273")

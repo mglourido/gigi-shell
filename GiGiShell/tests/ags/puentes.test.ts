@@ -15,13 +15,12 @@ simular({
   "./modulos/osd/OSD": { showOSD: () => { if (explota) throw new Error("rota") } },
   "./modulos/osd/MicOSD": { showMicOSD: nada },
   "./modulos/orion/state": { togglePanel: nada },
-  "./servicios/energia/gamemode": { toggleGamemode: () => true },
   "./servicios/energia/mantenerDespierto": { fijarBloquearApagado: nada },
   "./servicios/energia/suspensionFalsa": { alternarSuspensionFalsa: () => false, entrarSuspensionFalsa: () => Promise.resolve() },
   "./powerState": { sfSustituirReal: { get: () => !real } },
   "./suspensionFalsa": { alternarSuspensionFalsa: () => false, entrarSuspensionFalsa: async () => {} },
   "./estado/shell": Object.fromEntries(["alternarBarPorTecla", "alternarMenuEnergia", "alternarPanelAjustes",
-    "alternarPanelNotificaciones", "alternarQuickSettings", "showBrightnessOSD", "stepBrightness", "toggleCalendar"].map((n) => [n, nada])),
+    "alternarPanelNotificaciones", "alternarQuickSettings", "stepBrightness", "toggleCalendar"].map((n) => [n, nada])),
   "./modulos/vista-escritorios/estado": { avisarVistaEscritorios: nada },
   "./modulos/notificaciones/popup/ocultacionCaptura": { mostrarPopupsTrasCaptura: nada, ocultarPopupsParaCaptura: nada },
 })
@@ -47,6 +46,8 @@ test("contrato: todo lo que piden Hyprland y los scripts está atendido", () => 
   const nombres = new Set([...llamadas("hypr"), ...llamadas("ags/modulos"), ...llamadas("ags/servicios")])
   assert.ok(nombres.size >= 20, `solo se han encontrado ${nombres.size}: ¿cambió la forma de llamar?`)
   for (const n of nombres) assert.notEqual(pedir(n), "unknown request", n)
+  const registradas = [...readFileSync(`${RAIZ}ags/puentes.ts`, "utf8").matchAll(/^  \["([a-z-]+)"/gm)].map((m) => m[1])
+  assert.deepEqual(registradas.filter((n) => !nombres.has(n)), [], "peticiones que nadie envía")
 })
 
 test("desconocido, argumentos y errores: siempre hay respuesta", () => {

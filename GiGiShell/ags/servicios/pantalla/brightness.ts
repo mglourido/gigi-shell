@@ -24,7 +24,7 @@ import { repartirBrillo, componerBrillo } from "./atenuacion"
 // encarga la regla udev que trae el propio ddcutil (`TAG+="uaccess"`), sin tocar grupos.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type BrightnessBackend = "backlight" | "ddc" | "none"
+type BrightnessBackend = "backlight" | "ddc" | "none"
 
 export const [brightness, setBrightness] = createState(0.5)
 /** Falso mientras no haya un backend confirmado. El sondeo DDC es asíncrono (~1 s), así
@@ -37,7 +37,6 @@ export const [brightnessSupported, setBrightnessSupported] = createState(false)
 export const [softwareDim, setSoftwareDim] = createState(1)
 
 let _backend: BrightnessBackend = "none"
-export function brightnessBackend(): BrightnessBackend { return _backend }
 
 // ── Backend 1: panel interno ────────────────────────────────────────────────
 
@@ -234,7 +233,7 @@ export function applyBrightness(ratio: number) {
 export function stepBrightness(delta: number) {
   if (_backend === "none") return
   applyBrightness(brightness.get() + delta)
-  // `releerHardware: false` NO es una optimización, es lo que hace que las teclas funcionen.
+  // Enseñarlo sin releer sysfs NO es una optimización, es lo que hace que las teclas funcionen.
   // `applyBrightness` acaba de fijar el valor nuevo y ha lanzado `brightnessctl` de forma
   // ASÍNCRONA: en este instante sysfs todavía tiene el valor VIEJO. Releerlo aquí adoptaba
   // ese valor viejo como estado del shell —deshaciendo el salto que acabábamos de dar— y el
@@ -242,7 +241,7 @@ export function stepBrightness(delta: number) {
   // si udev aún no había hecho eco, así que restaba el mismo salto otra vez y la pantalla no
   // se movía. De ahí el «a veces cambia y a veces no» y el 100% clavado en la UI mientras el
   // panel sí bajaba. Del cambio real ya nos avisa el watcher de udev cuando ocurre de verdad.
-  showBrightnessOSD(false, false)
+  showBrightnessOSD()
 }
 
 // ── OSD ─────────────────────────────────────────────────────────────────────
@@ -256,12 +255,10 @@ function hideBrightnessOSD() {
   _osdTimer = null
 }
 
-/** Enseña el OSD del brillo.
- *  `releerHardware` solo tiene sentido cuando el OSD lo pide alguien que NO acaba de
- *  escribir el brillo (`ags request brightness-osd`, el resumen del arranque): ahí sysfs es
- *  la única fuente fiable. Quien acaba de llamar a `applyBrightness` debe pasarlo en falso
- *  — ver `stepBrightness`. */
-export function showBrightnessOSD(startup = false, releerHardware = true) {
+/** Enseña el OSD del brillo. Solo el resumen del arranque (`startup`) relee sysfs: no acaba
+ *  de escribir el brillo, así que ahí es la única fuente fiable. Tras `applyBrightness` no
+ *  se puede releer — ver `stepBrightness`. */
+export function showBrightnessOSD(startup = false) {
   if (_backend === "none") {
     hideBrightnessOSD()
     return
@@ -273,7 +270,7 @@ export function showBrightnessOSD(startup = false, releerHardware = true) {
     hideBrightnessOSD()
     return
   }
-  if (releerHardware && _backend === "backlight") {
+  if (startup && _backend === "backlight") {
     // Cambio hecho fuera del shell: sysfs manda y udev puede tardar en avisar.
     const current = readBacklight()
     if (current !== null) {

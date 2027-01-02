@@ -137,7 +137,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 
 - `servicios/pantalla/brightness.ts` — **el brillo, con DOS backends: son dos hardwares distintos, no uno
   con dos rutas.** El estado (`brightness`), el OSD y las escrituras viven aquí; `state.tsx` solo los
-  **reexporta** (es el hub, y así `OSD.tsx`/`app.ts` no cambian). `brightnessBackend()` decide una vez
+  **reexporta** (es el hub, y así `OSD.tsx`/`app.ts` no cambian). El backend (`_backend`) se decide una vez
   al arrancar:
   - **`backlight`** (portátil): la GPU maneja la retroiluminación del panel interno y el kernel la
     publica en `/sys/class/backlight` → `brightnessctl`. Barato, y **udev avisa** de los cambios los
@@ -205,7 +205,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   el OSD. Si `ags request` falla (AGS caído), el bind cae a `brillo/` (`gigishell-brillo`, solo tramo hardware, sin OSD ni gamma). `inicializador/init.sh` **no restaura brillo en un sobremesa** (sale si `/sys/class/backlight`
   está vacío) y tampoco hace falta: el monitor guarda su brillo en su propia firmware.
 
-  **⚠️ `showBrightnessOSD()` RELEE sysfs, y llamarlo justo después de `applyBrightness` deshacía el
+  **⚠️ Releer sysfs en `showBrightnessOSD()` justo después de `applyBrightness` deshacía el
   salto — era el bug de «las teclas van a veces sí y a veces no».** `applyBrightness` fija el estado
   y lanza `brightnessctl` con `execAsync`, o sea de forma **asíncrona**: en el mismo turno síncrono
   sysfs todavía tiene el valor VIEJO. La relectura del OSD lo adoptaba (`adoptarLecturaHardware` →
@@ -213,9 +213,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   clavado en la UI y en el OSD con la pantalla ya más oscura. Peor, la pulsación siguiente partía de
   ese valor rancio si udev aún no había hecho eco, así que restaba el mismo salto y **la pantalla no
   se movía**. Ningún error por medio, y solo pasa en el camino `backlight`: por DDC no se relee nada,
-  que es por qué el sobremesa nunca lo vio. Por eso `stepBrightness` llama a
-  `showBrightnessOSD(false, false)` — la relectura es **solo** para quien pide el OSD sin haber
-  escrito el brillo (`ags request brightness-osd`, el resumen del arranque). Del cambio real ya avisa
+  que es por qué el sobremesa nunca lo vio. Por eso la relectura es **solo**
+  para el resumen del arranque (`showBrightnessOSD(true)`), que no acaba de escribir el brillo. Del cambio real ya avisa
   el watcher de udev cuando ocurre de verdad. El slider de Quick Settings no pasaba por aquí (llama a
   `applyBrightness` a secas), que es por qué el panel funcionaba bien y solo fallaba el atajo.
 
