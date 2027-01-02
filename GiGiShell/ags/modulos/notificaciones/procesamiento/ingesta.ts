@@ -120,6 +120,7 @@ export function ingest(
   const stored: StoredNotification = {
     id: n.id,
     appName: appName,
+    appOriginal: appName !== input.appName ? input.appName : undefined,
     appIcon: n.appIcon,
     summary: summary,
     body: body,

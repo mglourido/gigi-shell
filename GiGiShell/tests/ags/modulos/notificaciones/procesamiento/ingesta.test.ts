@@ -92,6 +92,20 @@ test("el bloqueo gana a una regla anterior de la app que dejó «Descartar» apa
   removeUserRule("user.previa")
 })
 
+test("si una regla renombra u oculta la app, se guarda el nombre con el que casan las reglas", () => {
+  vaciar()
+  for (const [id, nombre] of [[26, "Otro"], [27, ""]] as const) {
+    upsertUserRule({
+      id: "user.nombre", name: "nombre", enabled: true, priority: 100, source: "user",
+      match: { app: { op: "equals", value: "Renombrada" } }, effects: { rewrite: { appName: nombre } },
+    })
+    const n = ingest(entrante(id, "Renombrada"))
+    assert.deepEqual([n?.appName, n?.appOriginal], [nombre, "Renombrada"])
+  }
+  removeUserRule("user.nombre")
+  assert.equal(ingest(entrante(28, "Renombrada"))?.appOriginal, undefined)
+})
+
 test("la que repite título sustituye a la anterior y suelta su copia", () => {
   vaciar()
   ingest(entrante(30, "Editor", "Guardado")); ingest(entrante(31, "Editor", "Guardado"))

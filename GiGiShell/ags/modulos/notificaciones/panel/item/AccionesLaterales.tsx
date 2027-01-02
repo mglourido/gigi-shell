@@ -17,7 +17,7 @@ export default function AccionesLateralesItemNotificacion({
   accionesAbiertas,
   alDescartar,
 }: PropiedadesAccionesLaterales) {
-  const app = notificacion.appName || "Sistema"
+  const app = notificacion.appOriginal ?? (notificacion.appName || "Sistema")
   const bloqueada = rulesFile(() => reglaAplicacionActiva("bloqueo", app))
 
   return (

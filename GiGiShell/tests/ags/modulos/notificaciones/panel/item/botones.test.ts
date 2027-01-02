@@ -90,3 +90,16 @@ test("contenido: pulsarlo avisa al que lo monta y expandido enseña el cuerpo en
   assert.ok(tiene(boton, "expanded"))
   assert.ok(textos(v).includes("ahora"))
 })
+
+test("la campana bloquea la app original aunque una regla le cambie u oculte el nombre", { skip: sinAgs }, () => {
+  archivoReglas.poner({ userRules: [] })
+  anotado()
+  for (const appName of ["Otro", ""]) {
+    const v = laterales.default({
+      notificacion: { id: 4, appName, appOriginal: "Chat", read: true }, accionesAbiertas: estado(true),
+      alDescartar: espia("descartar"),
+    })
+    pulsar(porClase(v, "notif-action-btn")[0])
+    assert.equal((anotado()[0][1] as any).id, "user.mute.Chat")
+  }
+})

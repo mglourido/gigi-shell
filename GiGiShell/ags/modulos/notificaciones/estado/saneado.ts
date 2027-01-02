@@ -110,6 +110,7 @@ export function sanearNotificaciones(valor: unknown, ahora: number): Objeto[] {
     salida.push({
       ...n,
       appName,
+      appOriginal: typeof n.appOriginal === "string" ? n.appOriginal : undefined,
       appIcon: texto(n.appIcon),
       summary,
       body: texto(n.body),

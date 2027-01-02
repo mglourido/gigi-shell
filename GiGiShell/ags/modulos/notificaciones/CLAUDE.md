@@ -77,7 +77,8 @@ déficit *a medias* con el título; acotado a 14 (con `tooltipText` para no perd
   La regla `user.mute.<app>` descarta los avisos mediante `suppress` y se guarda en `notif-rules.json`.
   Ambas nacen con prioridad 101: con 100 ganaba una regla de usuario anterior de la misma app que
   tuviera `suppress: false` o `muteAudio: false`, y el botón salía activo sin hacer nada. Una regla
-  con prioridad mayor sigue imponiéndose.
+  con prioridad mayor sigue imponiéndose. La campana usa `appOriginal` si una regla reescribió el
+  nombre: las reglas casan con el original, y con el oculto (`""`) bloqueaba «Sistema».
   La regla `user.muteaudio.<app>` permite conservar los avisos sin sonido. Los colores por aplicación
   se guardan en `notifications.json`.
 - **UI**: `settings/SistemaTab.tsx` (fila por aviso, agrupadas por categoría, con buscador que mira nombre **e id**) y el propio `RuleEditor`, que reconoce `source: "system"` y esconde el nombre y todo el bloque "Cuándo aplica" — editar ese `match` apuntaría a otro aviso o a ninguno. **El interruptor "Activa/Inactiva" tampoco se pinta ahí**: en un aviso del sistema la regla existe siempre (la genera el catálogo), así que desactivarla no significaría "no me avises" sino "ignora tu propia configuración". Lo que silencia es el efecto `suppress`. Y `RulesTab` **filtra `source !== "system"`**: sin eso las cien entradas entierran lo que esa pestaña existe para enseñar.

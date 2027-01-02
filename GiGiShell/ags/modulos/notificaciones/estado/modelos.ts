@@ -3,6 +3,8 @@ import type { NotifMeta } from "../rules/types.ts"
 export interface StoredNotification {
   id: number
   appName: string
+  /** Nombre con el que llegó, solo si una regla lo reescribió: es con el que casan las reglas. */
+  appOriginal?: string
   appIcon: string
   summary: string
   body: string
