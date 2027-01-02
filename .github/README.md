@@ -21,7 +21,7 @@
 - Total lines (excluding images): **220,687**
 - Documentation lines (.md): **9,475**
 - Test lines (.test*): **55,734**
-- Real code lines (excluding docs, tests, lock files, log files...): **151,637**
+- Real code lines (excluding docs, tests, lock files, log files...): **151,637 (121,989 lines of code, not comments)**
 
 **→ Full feature list: [`GiGiShell/docs/caracteristicas.md`](../GiGiShell/docs/caracteristicas.md)**
 
