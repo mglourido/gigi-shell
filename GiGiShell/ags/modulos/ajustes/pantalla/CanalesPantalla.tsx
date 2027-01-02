@@ -1,6 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import { createMemo, type Accessor } from "ags"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 import { brightnessSupported } from "../../../servicios/pantalla/brightness"
 import { TextoInformativo } from "../componentes"
 import textos from "../../../textos/ajustes/pantalla.json" with { type: "json" }

@@ -5,7 +5,7 @@ import { Gtk } from "ags/gtk4"
 import Interruptor from "../../../componentes/Interruptor"
 import { BotonAjustes, EntradaTextoAjustes, FilaAjuste, TarjetaAjustes, TextoInformativo, TituloAjuste } from "../componentes"
 import { createComputed, createState, For, onCleanup, With } from "ags"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 import {
   timeFormat, setTimeFormat, type TimeFormat,
   relojBarraSegundos, setRelojBarraSegundos, relojQsSegundos, setRelojQsSegundos,

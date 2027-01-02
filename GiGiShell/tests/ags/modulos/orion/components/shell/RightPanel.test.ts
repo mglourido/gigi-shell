@@ -4,17 +4,17 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createState, emitir, porClase, textos, widget } from "../../../../_gtk.ts"
 import { cargarTsx, GLib, sinAgs } from "../../../../_tsx.ts"
-import { ejecutados, ficheros, turno } from "../../../../servicios/energia/_falsos.ts"
+import { ficheros, turno } from "../../../../servicios/energia/_falsos.ts"
 import { sinRestos } from "../../../_dobles.ts"
 
 const [rightPanelApp, ponerApp] = createState(null as any)
 const [favorites, ponerFavoritos] = createState([] as any[])
 const hecho: unknown[][] = []
 const seleccionadas: unknown[] = []
+const ediciones: unknown[][] = []
 const apunta = (nombre: string) => (...a: unknown[]) => { hecho.push([nombre, ...a]) }
 let resultado = "ok"
 GLib.file_test = (r: string) => ficheros.has(r)
-const rutaConfigApp = "/falso/config compartida/editor.conf"
 
 let panel: any
 let modulo: any
@@ -31,8 +31,8 @@ if (!sinAgs) {
         addFavorite: (f: any) => ponerFavoritos([...favorites(), f]),
         removeFavorite: (id: string) => ponerFavoritos(favorites().filter((f: any) => f.id !== id)),
       },
-      "ags/modulos/orion/data/configuracionApps": {
-        localizarConfiguracionApp: () => ficheros.has(rutaConfigApp) ? rutaConfigApp : null,
+      "ags/modulos/orion/data/editorConfiguracion": {
+        editarConfiguracionApp: (...args: unknown[]) => { ediciones.push(args) },
       },
       "ags/modulos/orion/data/historial": { olvidarApp: apunta("olvidar") },
       "ags/servicios/aplicaciones/invalidacionCatalogo": { invalidarCatalogoApps: apunta("invalidar") },
@@ -56,7 +56,7 @@ const nombres = () => porClase(panel, "rp-action").map((b) => textos(b)[0])
 function pulsarAccion(nombre: string) {
   const boton = porClase(panel, "rp-action").find((b) => textos(b)[0] === nombre)
   assert.ok(boton, `no está «${nombre}»: ${nombres()}`)
-  hecho.length = 0; ejecutados.length = 0
+  hecho.length = 0
   emitir(boton, "clicked")
 }
 
@@ -70,12 +70,11 @@ test("abrir, abrir como root y mostrar ubicación actúan sobre esa app y aparta
   assert.deepEqual(hecho, [["ubicacion", "/usr/bin/editor"], ["cerrarOrion"]])
 })
 
-test("editar config abre la ruta localizada; sin ninguna, lo dice en una terminal", { skip: sinAgs }, () => {
+test("editar config delega la app seleccionada al adaptador de configuración", { skip: sinAgs }, () => {
+  ponerApp(app("a.desktop"))
+  ediciones.length = 0
   pulsarAccion("Editar config")
-  assert.equal(ejecutados[0][0], "kitty")
-  ficheros.set(rutaConfigApp, "")
-  pulsarAccion("Editar config")
-  assert.deepEqual(ejecutados, [["xdg-open", rutaConfigApp]])
+  assert.deepEqual(ediciones, [["editor --nuevo", "a.desktop", "editor"]])
 })
 
 test("fijar y desfijar cambian el favorito y el texto del botón", { skip: sinAgs }, () => {

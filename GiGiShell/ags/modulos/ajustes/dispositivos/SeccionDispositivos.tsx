@@ -1,6 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import { createState, onCleanup } from "ags"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 import { conectarCambioDeslizador } from "../../../utilidades/deslizador"
 import Interruptor from "../../../componentes/Interruptor"
 import { EncabezadoAjuste, FilaAjuste, TarjetaAjustes } from "../componentes"

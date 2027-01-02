@@ -6,7 +6,6 @@
 
 import { readFile } from "ags/file"
 import { createState } from "ags"
-import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { directorioHypr } from "../../utilidades/rutaScriptHypr"
 import { parseKeybindsFrom } from "./keybinds.parse"

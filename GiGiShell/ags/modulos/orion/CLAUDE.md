@@ -20,7 +20,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   **El panel derecho (`components/shell/RightPanel.tsx`) puede DESINSTALAR la app**, además de
   abrirla, editar su config y fijarla. Lo que decide y ejecuta es
   `hypr/scripts/desinstalar-app.sh` (pacman/AUR, Flatpak, Steam o borrado de ficheros, con `pkexec`
-  para el diálogo gráfico de contraseña); aquí solo hay E/S (`data/uninstall.ts`) y la lectura del
+  para el diálogo gráfico de contraseña); aquí solo hay el flujo (`data/uninstall.ts`), la E/S (`data/uninstall.system.ts`) y la lectura del
   desenlace (`data/uninstall.parse.ts`, **puro y con test**). Detalle del script en `docs/hyprland-modulos/almacenamiento/desinstalar-app.md`.
   - **Se confirma UNA vez, nunca dos.** Cuando hay diálogo de contraseña de polkit, ese diálogo es la
     confirmación (no se puede saltar) y no se pregunta antes. Cuando no lo hay —Flatpak de usuario,

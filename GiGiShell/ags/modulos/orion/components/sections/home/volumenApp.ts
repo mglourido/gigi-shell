@@ -13,7 +13,8 @@ import { Gtk, Gdk } from "ags/gtk4"
 import TextoCentradoPorTinta from "../../../../../componentes/TextoCentradoPorTinta"
 import conMarcaEnPista from "../../../../../componentes/conMarcaEnPista"
 import GLib from "gi://GLib"
-import AstalWp from "gi://AstalWp"
+import type AstalWp from "gi://AstalWp"
+import { obtenerAudioWirePlumber } from "../../../../../servicios/multimedia/wireplumber"
 import { orionVisible } from "../../../state"
 import {
   propsDeStream, nombreDeProps, clavePreset, audioPresets, setAudioPresets, guardarAudioPresets,
@@ -35,8 +36,7 @@ export interface VolumenApp {
 
 /** `filtrar` recibe todos los streams de audio y devuelve los de la app de la tarjeta. */
 export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp {
-  let audioWp: AstalWp.Audio | null = null
-  try { audioWp = AstalWp.get_default()?.audio ?? null } catch (_) {}
+  const audioWp: AstalWp.Audio | null = obtenerAudioWirePlumber()
 
   const volumen = new Gtk.Scale({
     orientation: Gtk.Orientation.HORIZONTAL, cssClasses: ["fs-volumen"], widthRequest: 50,

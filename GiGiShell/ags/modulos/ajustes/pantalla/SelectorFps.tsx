@@ -1,4 +1,4 @@
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 import { FilaSelector } from "../componentes"
 import { OPCIONES_FPS_ANIMACIONES } from "../preferences"
 import textos from "../../../textos/ajustes/pantalla.json" with { type: "json" }

@@ -9,6 +9,7 @@ const leidas: string[] = []
 const texturas: unknown[] = []
 let trozos: number[] = [], disponibles = 0, fallaLanzar = false, matado = 0, gc = 0
 const lanzados: string[][] = []
+let tubos = 0
 class Cancelable { c = false; cancel() { this.c = true } is_cancelled() { return this.c } }
 simular({
   "gi://Gdk": { default: {
@@ -23,10 +24,10 @@ simular({
   "gi://Gio": { default: {
     Cancellable: Cancelable, SubprocessFlags: { STDIN_PIPE: 1, STDOUT_PIPE: 2, STDERR_SILENCE: 4 },
     File: { new_for_path: (r: string) => ({ read_async: (_p: number, _c: unknown, cb: any) => { leidas.push(r); cb({ read_finish: () => "flujo" }, {}) } }) },
-    Subprocess: { new: (argv: string[]) => {
+    Subprocess: { new: (argv: string[], opciones: number) => {
       if (fallaLanzar) throw new Error("no está")
-      lanzados.push(argv)
-      return { get_stdout_pipe: () => ({}), force_exit: () => matado++ }
+      lanzados.push(argv); tubos = opciones
+      return { get_stdin_pipe: () => ({}), get_stdout_pipe: () => ({}), force_exit: () => matado++ }
     } },
     BufferedInputStream: { new_sized: () => ({
       get_available: () => disponibles,
@@ -73,6 +74,7 @@ test("lanza el ayudante con su orden y junta fotogramas completos", () => {
   const parar = iniciarVistaEnVivo("3", 4, 2, [1, 2, 3, 4], eventos)
   assert.deepEqual(lanzados[0], ["/falso/casa/.local/bin/gigishell-vista-escritorio", "--escritorio", "3",
     "--ancho", "4", "--alto", "2", "--intervalo-ms", "33", "--recorte", "1,2,3,4"])
+  assert.equal(tubos, 1 | 2 | 4, "sin el tubo de stdin el ayudante no se entera de que AGS ha muerto")
   assert.deepEqual([texturas.length, texturas[0], gc], [15, "4x2/16", 1])
   parar()
   assert.equal(matado, 1)

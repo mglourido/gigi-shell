@@ -6,7 +6,7 @@
 import { Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import { createState, createComputed, For, onCleanup } from "ags"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 import { AjusteInterruptor, FilaSelector, TarjetaAjustes, TextoInformativo } from "../componentes"
 import {
   monitors, monitorPrefs, monitorCaps, applyPatch, acquirePoll, releasePoll,

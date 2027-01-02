@@ -65,6 +65,9 @@ simular({
       return Promise.resolve()
     },
   },
+  "../almacenamiento/rutas.ts": {
+    rutaConfig: (nombre: string) => `/falso/config/gigishell/${nombre}`,
+  },
   "../juegos/registro": { hayJuegosAbiertos: juegos.leer, revisionVentanas: ventanas.leer },
   "../sistema/reloj": { ticReloj: tic.leer },
   "../../estado/preferencias.ts": {

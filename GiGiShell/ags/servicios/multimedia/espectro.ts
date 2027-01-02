@@ -34,13 +34,10 @@ import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { createState } from "ags"
 import { observarFuenteEspectroSpotify } from "./fuenteEspectroSpotify"
-import { ESCALA_ESPECTRO, NormalizadorEspectro } from "./normalizarEspectro"
+import { NormalizadorEspectro } from "./normalizarEspectro"
+import { BANDAS, configuracionCava, parsearFrameCava } from "./cavaFormato"
 
-/** Número de barras. Es el contrato con cava (`bars`) y con el widget. */
-export const BANDAS = 13
-
-/** Frames por segundo que se le piden a cava. */
-const FPS = 30
+export { BANDAS } from "./cavaFormato"
 
 /** Por debajo de esto una banda se considera silencio. */
 const SUELO_SENAL = 0.02
@@ -62,38 +59,6 @@ export const [nivelesEspectro, _setNiveles] = createState<number[]>(new Array(BA
 
 /** ¿Estamos recibiendo audio de verdad ahora mismo? */
 export const [espectroConSenal, _setConSenal] = createState(false)
-
-/**
- * `channels = mono` NO es opcional: el default de cava es `stereo`, que EXIGE un número PAR
- * de barras. Con BANDAS impar (13) cava se niega a arrancar —"must have even number of bars
- * with stereo output" por stderr— y además escupe basura por STDOUT, que es justo el flujo de
- * datos. Medido: sin esa clave no sale ni una línea parseable.
- *
- * Ojo al editar: esto es un template literal, así que aquí dentro no puede ir un backtick.
- */
-const configuracion = (serial: number) => `
-[general]
-framerate = ${FPS}
-bars = ${BANDAS}
-autosens = 0
-
-[input]
-method = pipewire
-source = ${serial}.monitor
-active = 0
-sample_rate = 48000
-sample_bits = 32
-
-[output]
-method = raw
-raw_target = /dev/stdout
-data_format = ascii
-ascii_max_range = ${ESCALA_ESPECTRO}
-channels = mono
-
-[smoothing]
-noise_reduction = 0
-`.trimStart()
 
 let usuarios = 0
 let proceso: Gio.Subprocess | null = null
@@ -117,24 +82,12 @@ function rutaConfig(serial: number): string | null {
     const directorio = GLib.build_filenamev([GLib.get_user_runtime_dir(), "ags"])
     GLib.mkdir_with_parents(directorio, 0o700)
     const ruta = GLib.build_filenamev([directorio, "cava.conf"])
-    GLib.file_set_contents(ruta, configuracion(serial))
+    GLib.file_set_contents(ruta, configuracionCava(serial))
     return ruta
   } catch (e) {
     console.error("[espectro] no se pudo escribir el config de cava:", e)
     return null
   }
-}
-
-function parsear(linea: string): number[] | null {
-  const trozos = linea.split(";")
-  const valores: number[] = []
-  for (const trozo of trozos) {
-    if (trozo === "") continue
-    const numero = Number(trozo)
-    if (!Number.isFinite(numero)) return null
-    valores.push(Math.min(1, Math.max(0, numero / ESCALA_ESPECTRO)))
-  }
-  return valores.length === BANDAS ? valores : null
 }
 
 /**
@@ -166,7 +119,7 @@ function leer(flujo: Gio.DataInputStream, propio: Gio.Subprocess): void {
     if (proceso !== propio) return   // ya lo hemos reemplazado
     if (linea === null) { detener(); return }   // EOF: cava se ha ido
 
-    const valores = parsear(linea)
+    const valores = parsearFrameCava(linea)
     const ahoraUs = GLib.get_monotonic_time()
     if (valores && ganancia > 0 && ahoraUs < ignorarHastaUs && espectroConSenal.get()) {
       // Arrastrar durante más que la gracia no debe conmutar a las ondas simuladas.

@@ -85,7 +85,7 @@ reenvíe `children` tiene que hacer lo mismo.
 2. Una línea en `rules/condiciones/index.ts` (el orden es el de los botones del editor).
 3. Sus textos.
 4. Si necesita un servicio que aún no existe, añádelo a `ServiciosCondicion` (`tipos.ts`) y a su
-   implementación real en `rules/conditions.ts`, el único fichero del motor con `gi://`.
+   adaptador en `rules/conditions.ts`; el descriptor sigue dependiendo solo de esa interfaz pura.
 
 Sin `etiqueta`, la condición funciona pero no se ofrece en el editor (como `update-applied`).
 

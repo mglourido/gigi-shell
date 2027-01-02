@@ -1,7 +1,8 @@
-import AstalWp from "gi://AstalWp"
+import type AstalWp from "gi://AstalWp"
 import { leerPredeterminadoAudio, observarPredeterminadoAudio } from "./predeterminadoAudio.ts"
 import type { TipoMezcla } from "./presetsApps.ts"
 import { claveDispositivo } from "./presetsDispositivos.ts"
+import { obtenerAudioWirePlumber } from "./wireplumber"
 
 export interface EstadoAudioPredeterminado {
   volumen: number
@@ -18,12 +19,12 @@ function datos(tipo: TipoMezcla, endpoint: AstalWp.Endpoint | null): EstadoAudio
 }
 
 export function leerEstadoAudioPredeterminado(tipo: TipoMezcla): EstadoAudioPredeterminado | null {
-  const audio = AstalWp.get_default()?.audio
+  const audio = obtenerAudioWirePlumber()
   return audio ? datos(tipo, leerPredeterminadoAudio(audio, tipo)) : null
 }
 
 export function alternarSilencioPredeterminado(tipo: TipoMezcla): void {
-  const audio = AstalWp.get_default()?.audio
+  const audio = obtenerAudioWirePlumber()
   const endpoint = audio && leerPredeterminadoAudio(audio, tipo)
   if (endpoint) endpoint.mute = !endpoint.mute
 }
@@ -32,7 +33,7 @@ export function observarEstadoAudioPredeterminado(
   tipo: TipoMezcla,
   actualizar: (estado: EstadoAudioPredeterminado | null) => void,
 ): () => void {
-  const audio = AstalWp.get_default()?.audio
+  const audio = obtenerAudioWirePlumber()
   if (!audio) {
     actualizar(null)
     return () => {}

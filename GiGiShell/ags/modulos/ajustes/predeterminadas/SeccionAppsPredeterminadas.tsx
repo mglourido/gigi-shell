@@ -40,7 +40,7 @@ import {
 import textos from "../../../textos/ajustes/predeterminadas.json" with { type: "json" }
 import textosGenerales from "../../../textos/ajustes/general.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 
 const MAX_RESULTADOS = 5
 /** Alto de una fila de «Abrir con» (44 + 1 de filete) y filas que reserva la lista: con 2 apps

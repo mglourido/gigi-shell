@@ -55,6 +55,15 @@ cargo build --release --quiet [$crate] $objetivo" "$(grep '^cargo' "$REG")"
         (( codigo != 0 )) || fallo "$crate: falla cargo $paso y sale con 0"
         igual "$crate: falla cargo $paso y el binario anterior sigue" viejo "$(< "$destino")"
     done
+
+    # Un fallo al copiar tampoco debe quitar el binario que seguía funcionando.
+    falso install 'exit 1'
+    printf viejo > "$destino"
+    aislado "$BASH_REAL" "$ARBOL/$crate/instalar.sh" >/dev/null 2>&1; codigo=$?
+    (( codigo != 0 )) || fallo "$crate: falla install y sale con 0"
+    igual "$crate: falla install y el binario anterior sigue" viejo "$(< "$destino")"
+    rm -f "${BIN:?}/install"
+    utilidades install
 done
 
 # ── notif-respaldo: además, la activación D-Bus ──────────────────────────────

@@ -4,6 +4,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 
 ## Mapa de módulos
 
+- `fuenteBateria.ts` — única puerta de AGS a `AstalBattery`: lecturas planas y suscripciones con función de baja. Una vista no llama a `AstalBattery.get_default()` ni retiene el objeto GI.
+- `powerConfig.ts` — forma, valores por defecto y saneado de la configuración de ahorro; puro y con test.
 - `powerState.ts` — configuración y estado derivado de ahorro y suspensión falsa.
 - `brilloAhorro.ts`, `tlpAuto.ts`, `tlpPerfil.ts`, `opacidadAhorro.ts`, `opacidadVentanas.ts`, `refrescoAhorro.ts` — medidas del ahorro y coordinación de perfiles.
 - `botonEncendido.ts` — estado y diagnóstico del botón físico. Comportamiento: [`boton-encendido.md`](../../../docs/hyprland-modulos/energia/boton-encendido.md).

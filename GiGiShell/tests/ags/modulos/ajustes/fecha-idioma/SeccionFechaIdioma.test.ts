@@ -19,7 +19,7 @@ let m: any
 if (!sinAgs) {
   const comunes = await cargarComunes({
     "ags/modulos/ajustes/preferences": prefs,
-    "ags/servicios/pantalla/controls": { DisplaySelect: (p: any) => widget("DisplaySelect", p) },
+    "ags/componentes/DisplaySelect": { DisplaySelect: (p: any) => widget("DisplaySelect", p) },
     "ags/modulos/ajustes/fecha-idioma/fechaHora": {
       snapshot, prefs: guardadas, busy, refresh: espia("refrescar"),
       listLocales: async () => ["es_ES.UTF-8", "en_US.UTF-8", "xx"], listTimezones: async () => ["Europa/Inventada", "Asia/Inventada"],
