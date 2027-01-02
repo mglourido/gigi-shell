@@ -192,10 +192,7 @@ _gg_gaming_from() {
         (( EPOCHSECONDS - last < GAMING_FOCUS_GRACE )) && return 0
         return 1                                          # aparcado hace rato → a trabajar
     fi
-    # Fichero de un AGS anterior (sin las claves de foco): se conserva el
-    # comportamiento de antes —congelar mientras el juego viva— en vez de inventar.
-    # Se auto-corrige en cuanto AGS reescriba el fichero.
-    return 0
+    return 1
 }
 
 # ── API ───────────────────────────────────────────────────────────────────────
@@ -225,8 +222,7 @@ escaner_juegos_activo() {
 #
 # El valor ya viene decidido y combinado por AGS (ahorro activo Y el interruptor de
 # Ajustes > Energía). Aquí solo se lee, con la misma guarda de pid y el mismo fail-open
-# que `gaming_active`: si AGS no está, se trabaja. Una clave ausente (fichero de un AGS
-# anterior) es "no congelar", que es el comportamiento de antes de esta función.
+# que `gaming_active`: solo congela si el estado solicita explícitamente `powerSaveFreeze`.
 powersave_freeze_active() {
     local raw
     _gg_read_state raw || return 1

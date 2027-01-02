@@ -31,8 +31,8 @@ prefijo aleatorio que no se versiona. `bin/firefox-profile.sh` lo descubre así:
    `profiles.ini`.
 
 El almacén de perfiles es `~/.config/mozilla/firefox` (Firefox ≥ 147) o
-`~/.mozilla/firefox` si ya existe o la versión instalada es anterior; se puede
-forzar con `FIREFOX_PROFILE_STORE`.
+`~/.mozilla/firefox` si solo existe ese; se puede forzar con
+`FIREFOX_PROFILE_STORE`.
 
 Un `user.js` real previo se conserva como `user.js.pre-gigishell`.
 

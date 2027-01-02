@@ -53,11 +53,19 @@ name="$(basename -- "$f")"
 [[ "$name" == -* ]] && name="«$name»"
 [[ -n "$f" && -e "$f" ]] || { notificar analisis.sin-archivo -u critical "$APP" "No existe: $f" -t 8000; exit 1; }
 
-# Lo normal es que lo analice gigishell-eventd: lo pone en su cola (uno a la vez, visible y
-# cancelable en Ajustes), parte los ZIP grandes y avisa del resultado. Solo si no hay monitor que
-# atienda (código 3, o un binario anterior a --pedir) se analiza aquí, de una pieza.
-if "$HOME/.local/bin/gigishell-eventd" --pedir analizar "$f" 2>/dev/null; then
-    exit 0
+# La cola de eventd recibe el análisis cuando hay un monitor atendiendo.
+# Solo el código 1 es un rechazo suyo, con el motivo en stderr. Con cualquier otro (3: no hay
+# monitor; 101, 127, 132…: el binario no funciona) se analiza aquí: un eventd roto no puede
+# dejar el archivo sin analizar.
+eventd="$HOME/.local/bin/gigishell-eventd"
+if [[ -x "$eventd" ]]; then
+    motivo=$("$eventd" --pedir analizar "$f" 2>&1 >/dev/null)
+    case $? in
+        0) exit 0 ;;
+        1) notificar analisis.sin-analizar -u critical "$APP" \
+               "El monitor no aceptó el análisis de $name${motivo:+: $motivo}" -t 8000
+           exit 1 ;;
+    esac
 fi
 
 # Opciones de clamscan y lectura de su salida. Sin la librería no se analiza: un veredicto a

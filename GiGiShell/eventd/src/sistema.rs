@@ -144,7 +144,7 @@ pub fn congelar_ahora(estado: &serde_json::Value, congelar_al_jugar: bool, ahora
     if es("gaming") && congelar_al_jugar {
         let ultimo = estado.get("lastGameFocus").and_then(|v| v.as_u64());
         let jugando = es("gameFocused")
-            || ultimo.is_none_or(|l| l == 0 || ahora_epoch.saturating_sub(l) < GRACIA_FOCO);
+            || ultimo.is_some_and(|l| l == 0 || ahora_epoch.saturating_sub(l) < GRACIA_FOCO);
         if jugando {
             let mut espera = POLL_PUERTA;
             if let (false, Some(l)) = (es("gameFocused"), ultimo.filter(|l| *l > 0)) {
@@ -475,6 +475,9 @@ mod tests {
         assert!(congelar_ahora(&e(r#"{"pid":PID,"gaming":true,"lastGameFocus":9000}"#), true, t).is_none());
         // Aparcado hace 100 s → congela y espera lo que falta de gracia (200 s).
         assert_eq!(congelar_ahora(&e(r#"{"pid":PID,"gaming":true,"lastGameFocus":9900}"#), true, t), Some(Duration::from_secs(200)));
+        // Foco aún sin sellar → como jugando; sin claves de foco → no congela (igual que gaming-gate.sh).
+        assert!(congelar_ahora(&e(r#"{"pid":PID,"gaming":true,"lastGameFocus":0}"#), true, t).is_some());
+        assert!(congelar_ahora(&e(r#"{"pid":PID,"gaming":true}"#), true, t).is_none());
         // Ahorro, aunque gamingFreeze esté apagado.
         assert!(congelar_ahora(&e(r#"{"pid":PID,"powerSaveFreeze":true}"#), false, t).is_some());
         // AGS muerto → fail-open.

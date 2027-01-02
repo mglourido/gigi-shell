@@ -11,15 +11,14 @@ actualiza **ahora**.
 `/var/lib/clamav` es de `clamav`, el log de freshclam está en `/var/log/clamav` y gestionar el servicio es de
 root, así que AGS no toca nada y delega en `/usr/local/bin/gigishell-clamav-update` (root-owned, desde
 `system/clamav/gigishell-clamav-update.sh`, instalado en el paso `sistema` de `install.sh`). Lo autoriza sin contraseña
-`/etc/sudoers.d/gigishell-clamav` **solo** para tres verbos: `update`, `auto-off` y `purge`. No hay verbo que
+`/etc/sudoers.d/gigishell-clamav` para `update` y `purge`. No hay verbo que
 *encienda* el servicio periódico. Ni helper ni regla se symlinkean (root apuntando a un árbol escribible por el
 usuario sería una escalada silenciosa).
 
 - **El helper PARA el servicio antes de actualizar.** `clamav-freshclam` mantiene `freshclam.log` bloqueado y un
   `freshclam` suelto con el demonio vivo aborta con «locked by another process». `systemctl restart` actualiza pero
   es **asíncrono**: sin código de salida ni salida, el botón no distinguiría «actualizado» de «sigue sin firmas».
-  Se para, se actualiza en primer plano y se deja como estaba (segundos sin demonio). Sigue haciendo falta aunque
-  ya no sea el actualizador: puede quedar corriendo de una instalación anterior.
+  Se para si está activo, se actualiza en primer plano y se deja como estaba.
 - **`purge`** borra los ficheros regulares de primer nivel de `/var/lib/clamav` (también `freshclam.dat`) con
   `find -maxdepth 1 -type f -delete`, sin seguir enlaces (corre como root sobre un directorio de `clamav`). **Borra y
   no repone**, por decisión del usuario: desde ahí ClamAV sale con rc 2 y los escáneres avisan con botón hasta
@@ -27,12 +26,9 @@ usuario sería una escalada silenciosa).
   (`modulos/ajustes/componentes/BotonConfirmar.tsx`). El helper instalado es una copia: uno anterior a `purge` ni
   lo conoce ni lo autoriza la regla, así que `clamavPurgeDisponible` lee el helper (world-readable) una vez y, sin
   el verbo, el botón cede el sitio a la orden de reinstalar.
-- **`auto-off`** tiene un consumidor: si `clamav-freshclam` quedó corriendo (etapa anterior, reinstalación del
-  paquete), `refreshClamavState` lo detecta y lo **apaga una vez, en silencio**; si no, habría un actualizador
-  periódico invisible. `install.sh` **no habilita el servicio**: baja las firmas una vez con el helper y deja el
-  resto al booleano.
+La tarjeta informa si `clamav-freshclam` está activo. Gestionarlo corresponde al administrador.
 
-## «Actualizar al iniciar sesión» es un booleano: no queda ningún temporizador de ClamAV
+## Actualizar al iniciar sesión
 
 El interruptor es `clamavAutoUpdate` en `~/.config/gigishell/security.json` (activado por defecto). Quien
 actualiza es **`hypr/scripts/actualizar-firmas.sh --auto`**, lanzado desde **un solo sitio**:
@@ -40,8 +36,7 @@ actualiza es **`hypr/scripts/actualizar-firmas.sh --auto`**, lanzado desde **un 
 arranque de Hyprland.
 
 - **Por qué basta con el arranque**: una sesión empieza casi a diario y para reconocer lo que importa sirve una
-  base de menos de 24 h. Se gana que **durante la sesión no hay nada corriendo**: ni reloj, ni servicio, ni
-  reintento por barrido. Un reintento a mitad de sesión sería un temporizador con otro nombre.
+  base de menos de 24 h. Se gana que **GiGiShell no arranca ningún temporizador ni servicio de firmas durante la sesión**. Un reintento a mitad de sesión sería un temporizador con otro nombre.
 - **Los escáneres no actualizan por su cuenta**: convertiría un barrido de fondo en un disparador de 200 MB y
   reintentarlo barrido tras barrido sería el periodo que se quitó. Los tres consumidores solo **avisan con botón**
   (`firmas_aviso_con_boton`); a mitad de sesión actualizar es un clic del usuario.

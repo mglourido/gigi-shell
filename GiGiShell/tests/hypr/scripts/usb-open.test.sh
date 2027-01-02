@@ -54,8 +54,13 @@ igual "el montaje falla: solo el aviso" "usb.abrir-fallo-montaje" "$(eventos)"
 no_contiene "y no abre" '^gio' "$(registro)"
 rm -f "$T/no-monta"
 
-falso gio 'exit 1'
+falso udisksctl "echo 'Mounted /dev/sdz2 at $T/media/OTRO.'"
 abrir "$varias" '' sdz
+igual "sin montaje visible no toma la ruta del mensaje" usb.abrir-fallo-montaje "$(eventos)"
+no_contiene "y no abre el gestor" '^(gio|dolphin)' "$(registro)"
+
+falso gio 'exit 1'
+abrir "$varias" '/dev/sdz2 '"$T"/media/MI'\040USB ext4 rw 0 0'$'\n' sdz
 contiene "sin app para carpetas cae en dolphin" "^dolphin $T/media/MI USB\$" "$(sleep 0.5; registro)"
 
 abrir "$varias" '' sdq

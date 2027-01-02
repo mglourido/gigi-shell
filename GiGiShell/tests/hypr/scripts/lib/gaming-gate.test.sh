@@ -24,7 +24,7 @@ estado false false 0 false; igual "sin juego" no "$(congela)"
 estado true false $(( AHORA - 100 )) false; igual "alt-tab dentro de la gracia" si "$(congela)"
 estado true false $(( AHORA - 301 )) false; igual "juego aparcado" no "$(congela)"
 estado true false 0 false; igual "foco aún sin sellar" si "$(congela)"
-echo "{\"gaming\":true,\"pid\":$$}" > "$ESTADO"; igual "fichero sin claves de foco" si "$(congela)"
+echo "{\"gaming\":true,\"pid\":$$}" > "$ESTADO"; igual "fichero sin claves de foco" no "$(congela)"
 estado false false 0 true; igual "modo ahorro" si "$(congela)"
 
 # gamingFreeze apagado anula el motivo «juego», no el del ahorro.

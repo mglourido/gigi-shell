@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# gigishell-clamav-update — helper interno de AGS para actualizar las firmas de ClamAV y apagar el
-# servicio periódico heredado `clamav-freshclam`.
-#
-# OJO AL LEER LO DE ABAJO: desde el cambio a un interruptor booleano, "mantener las firmas al día"
-# ya NO es este servicio. Lo hace `hypr/scripts/actualizar-firmas.sh --auto` cuando hace falta (al
-# iniciar sesión, o cuando un análisis se encuentra la base ausente o vieja), leyendo
-# `clamavAutoUpdate` de ~/.config/gigishell/security.json. Este helper solo expone tres verbos
-# internos: `update` (los dos botones y el arranque), `auto-off` (AGS apaga el servicio si lo
-# encuentra activo, para no dejar un actualizador periódico invisible) y `purge` (el botón «Borrar
-# firmas»). Ver "Firmas de ClamAV desde la UI" en docs/hyprland-modulos/seguridad/clamav.md.
-#
+# gigishell-clamav-update — helper interno para actualizar o borrar las firmas de ClamAV.
+# `hypr/scripts/actualizar-firmas.sh --auto` llama a update al iniciar sesión según clamavAutoUpdate.
+
 # ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-clamav-update (install.sh paso `sistema`).
 # NO se symlinkea desde ~/GiGiShell: corre como root vía /etc/sudoers.d/gigishell-clamav, y apuntar a un
 # script escribible por el usuario sería una escalada silenciosa (misma regla que el helper de TLP,
@@ -18,12 +10,11 @@
 #
 # POR QUÉ ROOT: /var/lib/clamav es de `clamav:clamav` y el log de freshclam está en /var/log/clamav.
 # freshclam suelta privilegios él solo (DatabaseOwner), pero necesita poder escribir ahí; detener,
-# iniciar y deshabilitar el servicio son operaciones de root.
+# y volver a iniciar el servicio son operaciones de root.
 #
-# Uso interno: gigishell-clamav-update {update|auto-off|purge}
+# Uso interno: gigishell-clamav-update {update|purge}
 #   update        detiene el servicio (si corre), actualiza SÍNCRONAMENTE con freshclam y lo deja
 #                 COMO ESTABA. Imprime el resultado; sale != 0 si la actualización falló.
-#   auto-off      deshabilita y detiene el servicio periódico heredado.
 #   purge         borra la base de firmas entera (todos los ficheros de primer nivel de
 #                 $DB_DIR, incluido freshclam.dat) y NO la vuelve a bajar: ClamAV queda sin motor
 #                 hasta el próximo `update`. No toca el servicio: si alguien mantiene
@@ -52,12 +43,6 @@ case "${1:-}" in
   # El servicio periódico no es el interruptor de AGS: la actualización automática ocurre al
   # iniciar sesión cuando el booleano está activo. `update` solo respeta el estado previo del servicio.
   update) ;;
-  auto-off)
-    unit_exists || { echo "no existe $UNIT en esta distro" >&2; exit 1; }
-    # `disable --now` para y deshabilita: "que no se actualice solo" incluye no dejar el timer
-    # interno del demonio corriendo hasta el próximo reinicio.
-    systemctl disable --now "$UNIT" >/dev/null 2>&1 || { echo "no pude deshabilitar $UNIT" >&2; exit 1; }
-    echo disabled; exit 0 ;;
   purge)
     [[ -d "$DB_DIR" && ! -L "$DB_DIR" ]] || { echo "no existe $DB_DIR" >&2; exit 1; }
     # Solo ficheros regulares de primer nivel, sin seguir enlaces: el directorio es de `clamav`,
@@ -67,7 +52,7 @@ case "${1:-}" in
     find "$DB_DIR" -mindepth 1 -maxdepth 1 -type f -delete \
       || { echo "no pude borrar la base de firmas de $DB_DIR" >&2; exit 1; }
     echo "base de firmas borrada"; exit 0 ;;
-  *) echo "uso interno: $0 {update|auto-off|purge}" >&2; exit 2 ;;
+  *) echo "uso interno: $0 {update|purge}" >&2; exit 2 ;;
 esac
 
 command -v freshclam >/dev/null 2>&1 || { echo "freshclam no está instalado" >&2; exit 1; }

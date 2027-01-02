@@ -41,6 +41,16 @@ analizar '' 0 "$T/d/carpeta"
 igual "lo encola eventd" "eventd --pedir analizar $T/d/carpeta" "$(registro)"
 printf '#!%s\nexit 3\n' "$BASH_REAL" > "$CASA/.local/bin/gigishell-eventd"
 analizar '' 0; igual "eventd sin monitor: se analiza aquí" analisis.limpio "$(final)"
+for rc in 101 127 132; do
+    printf '#!%s\nexit %s\n' "$BASH_REAL" "$rc" > "$CASA/.local/bin/gigishell-eventd"
+    analizar '' 0; igual "eventd roto ($rc): se analiza aquí" analisis.limpio "$(final)"
+done
+printf '#!%s\necho "motivo de prueba" >&2; exit 1\n' "$BASH_REAL" > "$CASA/.local/bin/gigishell-eventd"
+analizar '' 0
+igual "si eventd rechaza la petición avisa" analisis.sin-analizar "$(eventos)"
+contiene "y dice el motivo" 'motivo de prueba' "$(registro)"
+no_contiene "y no lanza un análisis local" '^clamscan' "$(registro)"
+printf '#!%s\nexit 3\n' "$BASH_REAL" > "$CASA/.local/bin/gigishell-eventd"
 
 analizar '' 0 "$T/d/no-existe"; igual "ruta inexistente" analisis.sin-archivo "$(eventos)"
 rm "$LIB/clamav.sh"

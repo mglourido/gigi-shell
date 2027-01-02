@@ -55,10 +55,22 @@ igual "dos instalaciones con perfiles distintos: no elige a ciegas" "1 no no" \
     "$rc $(enlazado vieja.default) $(enlazado nueva.default-release)"
 
 montar
+limpiar_registro
 correr laptop
 igual "sin Firefox abierto nunca: crea el perfil" "0 si" "$rc $(enlazado gigishell.default-release)"
 correr status
 igual "el perfil creado se reconoce después" 0 "$rc"
+no_contiene "la ruta para un almacén nuevo no pregunta la versión" '^firefox' "$(registro)"
+
+# Firefox actual puede conservar un almacén de perfiles creado antes del cambio a XDG.
+montar
+STORE=$CASA/.mozilla/firefox
+perfil existente.default-release
+printf '%s\n' '[Install0123456789ABCDEF]' 'Default=existente.default-release' > "$STORE/profiles.ini"
+correr laptop
+igual "reutiliza un almacén existente" "0 si" "$rc $(enlazado existente.default-release)"
+STORE=$CASA/.config/mozilla/firefox
+rm -r -- "$CASA/.mozilla"
 
 montar; de_fabrica
 echo '// mío' > "$STORE/vieja.default/user.js"

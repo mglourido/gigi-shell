@@ -25,9 +25,6 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/gigishell"
 CSS="$CACHE/out.css"
 MAPA="$CACHE/out.css.map"
 
-# Resto del sitio antiguo (ags/estilos/out.css, dentro del repo): ya no lo lee nadie.
-rm -f "$AGS/estilos/out.css"
-
 if [[ "${1:-}" != "--forzar" && -s "$CSS" ]] \
   && [[ -z "$(find "$AGS" -path "$AGS/node_modules" -prune -o -name '*.scss' -newer "$CSS" -print -quit)" ]]; then
   exit 0

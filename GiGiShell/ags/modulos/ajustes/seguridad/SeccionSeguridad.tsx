@@ -266,10 +266,6 @@ function Firmas() {
         <TituloSubseccion label={textos.firmas.titulo} halign={Gtk.Align.START} />
         <TextoInformativo label={textos.firmas.descripcion} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
         <TextoInformativo label={fecha} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
-        {/* El actualizador periódico heredado. Con el interruptor encendido, `refreshClamavState`
-            ya lo apaga solo, así que esta línea solo aparece si el usuario lo tiene apagado y el
-            servicio sigue vivo — o sea, cuando de verdad hay dos actualizadores. `null` (no se
-            pudo consultar) no pinta nada: afirmar aquí sería inventarse el estado del sistema. */}
         <TextoInformativo
           label={textos.firmas.servicioPeriodico}
           visible={clamavServicioPeriodico((v) => v === true)}
