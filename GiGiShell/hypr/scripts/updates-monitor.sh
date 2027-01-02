@@ -118,6 +118,26 @@ is_kernel() {
 }
 
 # ── Obtención de pendientes ───────────────────────────────────────────────────
+# `pacman -Qu` sale con 1 tanto sin pendientes como al fallar: solo el fallo escribe en stderr.
+# Con rc 0 los avisos mezclados no estorban: collect_updates filtra por formato.
+consultar_pacman() {
+    local out
+    if out=$(pacman -Qu 2>&1); then printf '%s\n' "$out"; return 0; fi
+    [[ -z "$out" ]] || return 1
+    # En local, la BD del sistema puede ser anterior a la de checkupdates que publicó el aviso:
+    # que no vea pendientes no prueba que se hayan instalado.
+    [[ "$1" != local ]] || ! aviso_sin_instalar
+}
+
+# ¿Algún paquete con icono sigue instalado en la versión que tenía al publicarse?
+aviso_sin_instalar() {
+    local name from
+    while IFS=$'\t' read -r name from; do
+        [[ "$(pacman -Q -- "$name" 2>/dev/null)" == "$name $from" ]] && return 0
+    done < <(jq -r '.kernel[]?, .gpu[]?, .watched[]? | [.name, .from] | @tsv' "$OUT" 2>/dev/null)
+    return 1
+}
+
 # Emite por stdout líneas "nombre<TAB>versión_vieja<TAB>versión_nueva" (vieja/nueva
 # pueden ir vacías si el gestor no las expone). Va a prioridad baja para no molestar.
 collect_updates() {
@@ -128,17 +148,17 @@ collect_updates() {
             [[ "$modo" == local ]] && opciones=(--nosync)
             if [[ "$modo" == local && ! -d "$cache_bd/sync" ]]; then
                 # /tmp puede vaciarse entre sesiones; --nosync no detecta ese error.
-                out=$(pacman -Qu 2>/dev/null) || return 1
+                out=$(consultar_pacman "$modo") || return 1
             elif command -v checkupdates >/dev/null 2>&1; then
                 out=$(nice -n19 ionice -c3 checkupdates "${opciones[@]}" 2>/dev/null)
                 rc=$?
                 # 2 significa que no quedan pendientes; un error no debe borrar avisos.
                 if (( rc != 0 && rc != 2 )); then
                     [[ "$modo" == local ]] || return 1
-                    out=$(pacman -Qu 2>/dev/null) || return 1
+                    out=$(consultar_pacman "$modo") || return 1
                 fi
             else
-                out=$(pacman -Qu 2>/dev/null) || return 1
+                out=$(consultar_pacman "$modo") || return 1
             fi
             # Formato: "name oldver -> newver"
             awk 'NF>=4 && $3=="->" {print $1"\t"$2"\t"$4}' <<< "$out"

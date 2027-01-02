@@ -319,6 +319,37 @@ printf '%s:%s\\n' "$have_inotify" "$?"
         self.assertEqual((datos["kernel"], datos["systemSample"]), ([], ["mesa"]))
         self.assertEqual((self.base / "llamadas").read_text().splitlines(), ["--nosync", "-Qu"])
 
+    def test_pacman_sin_pendientes_retira_el_aviso_solo_si_ya_se_instalo(self):
+        # Como el real: sin pendientes sale con 1 y en silencio; un fallo también sale con 1, pero lo dice.
+        pacman = self.bin / "pacman"
+        pacman.write_text("""#!/usr/bin/env bash
+if [[ "$1" == -Q ]]; then echo "${@: -1} $INSTALADA"; exit; fi
+printf '%s' "$ERROR_PACMAN" >&2
+exit 1
+""")
+        pacman.chmod(0o755)
+        self.simular_gestor()
+        (self.base / "cache" / "sync").rmdir()
+        sin_checkupdates = 'command() { [[ "$2" != checkupdates ]] && builtin command "$@"; }; '
+        salida = self.base / "updates.json"
+        aviso = '{"kernel":[{"name":"linux","from":"1","to":"2"}],"gpu":[],"watched":[]}'
+        for caso, programa, instalada, error, se_retira in (
+            ("local, ya instalado", "run_check local", "2", "", True),
+            # La BD del sistema puede ser anterior a la consulta que publicó el aviso.
+            ("local, sin instalar", "run_check local || :", "1", "", False),
+            ("local, pacman falla", "run_check local || :", "2", "error: bd", False),
+            ("red sin checkupdates", sin_checkupdates + "run_check red", "1", "", True),
+            ("red sin checkupdates, falla", sin_checkupdates + "run_check red || :", "2", "error: bd", False),
+        ):
+            with self.subTest(caso):
+                salida.write_text(aviso)
+                self.entorno.update(INSTALADA=instalada, ERROR_PACMAN=error)
+                self.ejecutar(programa)
+                if se_retira:
+                    self.assertEqual(json.loads(salida.read_text())["kernel"], [])
+                else:
+                    self.assertEqual(salida.read_text(), aviso)
+
     def revisar(self, previo="", **entorno):
         self.entorno.update(entorno)
         r = self.ejecutar(f'enabled=true; REPO_SHELL="$2/repo.git"; {previo}\nrevisar')
