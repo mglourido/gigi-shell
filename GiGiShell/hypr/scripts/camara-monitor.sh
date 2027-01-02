@@ -73,9 +73,7 @@ nodos_captura() {
         [[ -c $nodo ]] || continue
         caps=$(udevadm info --query=property --name="$nodo" 2>/dev/null \
                | sed -n 's/^ID_V4L_CAPABILITIES=//p')
-        # Sin la propiedad no se descarta: udev antiguo o regla desactivada. Es
-        # preferible vigilar de más que dejar una cámara sin indicador.
-        [[ -z $caps || $caps == *:capture:* ]] && printf '%s\n' "$nodo"
+        [[ $caps == *:capture:* ]] && printf '%s\n' "$nodo"
     done
 }
 

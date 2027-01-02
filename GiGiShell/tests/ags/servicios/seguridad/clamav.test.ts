@@ -24,14 +24,13 @@ simular({
       lanzados.push(argv)
       return {
         communicate_utf8_async: (_i: unknown, _c: unknown, cb: (p: unknown, r: unknown) => void) => {
-          const p = { communicate_utf8_finish: () => [true, "inactive\n", ""], get_successful: () => true }
+          const p = { communicate_utf8_finish: () => [true, "active\n", ""], get_successful: () => true }
           terminar.push(() => cb(p, null))
         },
       }
     } },
   } },
   "ags": { createState },
-  "./preferencias": { clamavAutoUpdatePref: { get: () => false } },
 })
 const c = await import("../../../../ags/servicios/seguridad/clamav.ts")
 const sudo = () => lanzados.filter((a) => a[0] === "sudo")
@@ -52,7 +51,7 @@ test("un helper cada vez, con sudo -n", () => {
 })
 
 test("contrato con sudoers: cada verbo que se pide está autorizado y el helper lo conoce", () => {
-  for (const verbo of ["update", "auto-off", "purge"]) {
+  for (const verbo of ["update", "purge"]) {
     assert.match(leer("sudoers-gigishell-clamav"), new RegExp(`${HELPER} ${verbo}\\b`), verbo)
     assert.match(leer("gigishell-clamav-update.sh"), new RegExp(`^\\s*${verbo}\\)`, "m"), verbo)
   }
@@ -64,7 +63,8 @@ test("el estado sale de preguntar al sistema, y sin ClamAV o sin helper la tarje
   c.refreshClamavState()
   assert.deepEqual(lanzados.at(-1), ["systemctl", "is-active", "clamav-freshclam.service"])
   terminar.pop()!()
-  assert.equal(c.clamavServicioPeriodico.get(), false)
+  assert.equal(c.clamavServicioPeriodico.get(), true)
+  assert.deepEqual(lanzados.at(-1), ["systemctl", "is-active", "clamav-freshclam.service"])
   c.notificarAntivirus("critical", "texto")
   const aviso = lanzados.at(-1)!
   assert.deepEqual([aviso[0], aviso.at(-1)], ["notify-send", "texto"])

@@ -37,9 +37,8 @@ destruye al quedarse vacío (`misc.close_special_on_empty`), así que una app en
 
 ## Lanzamiento
 
-- **Tres caminos, los tres medidos**: `hyprctl` no señala un dispatch rechazado en su código de salida
-  (responde por stdout y sale 0), así que se mira la **salida**: forma Lua → `dispatch exec "[reglas]
-  cmd"` legacy → `setsid sh -c` sin regla. «La app se abre donde sea» es mejor que «no se abre».
+- `hyprctl dispatch` usa Lua y comprueba la respuesta en stdout, porque un dispatcher rechazado
+  puede devolver código 0. Si falla, `setsid sh -c` abre la app sin regla de escritorio.
 - **El comando viaja byte a byte**: cada entrada sale de `jq` en **base64** y se reparsea (con `@tsv`, una
   barra invertida o un tabulador llegarían alterados sin error); después va en un literal de cadena Lua
   escapando `\` y `'` (misma función que `lanzar-anclado.py`).

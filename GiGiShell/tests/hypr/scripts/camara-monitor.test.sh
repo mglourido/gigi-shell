@@ -22,7 +22,7 @@ ESTADO=$CASA/.config/gigishell/camara-uso.json
 driver() { printf 'source %q\n%s\n' "$COPIA" "$1" > "$T/driver.sh"; aislado "$BASH_REAL" "$T/driver.sh" 2>"$T/err"; }
 
 nodos=$(driver 'nodos_captura'); nodos=${nodos//"$T/dev/"/}
-igual "vigila captura y lo dudoso, no los metadatos" $'video0\nvideo2' "$nodos"
+igual "vigila solo nodos identificados como captura" video0 "$nodos"
 
 limpiar_registro
 driver "

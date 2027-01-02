@@ -108,11 +108,7 @@ if [[ -z "$ruta" ]]; then
             "No se pudo montar /dev/$part: ${out##*: }"
         exit 1
     fi
-    # La ruta se relee de /proc/mounts en vez de parsearse del "Mounted … at …":
-    # ese texto ha cambiado de forma entre versiones de udisks (con y sin punto
-    # final) y aquí un carácter de más deja una ruta que no existe.
     ruta=$(punto_de_montaje "/dev/$part")
-    [[ -z "$ruta" ]] && ruta=$(sed -e 's/\.$//' -e 's/^.* at //' <<<"$out")
 fi
 
 if [[ -z "$ruta" || ! -d "$ruta" ]]; then

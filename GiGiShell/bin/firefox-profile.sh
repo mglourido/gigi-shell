@@ -83,7 +83,7 @@ compose_user_js() {
 }
 
 choose_profile_store() {
-  local xdg_store legacy_store major
+  local xdg_store legacy_store
   if [[ -n "${FIREFOX_PROFILE_STORE:-}" ]]; then
     printf '%s\n' "$FIREFOX_PROFILE_STORE"
     return
@@ -91,20 +91,11 @@ choose_profile_store() {
 
   xdg_store="${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox"
   legacy_store="$HOME/.mozilla/firefox"
-  if [[ -f "$xdg_store/profiles.ini" ]]; then
-    printf '%s\n' "$xdg_store"
-  elif [[ -f "$legacy_store/profiles.ini" ]]; then
+  # Firefox actual puede seguir usando un almacén existente de antes de XDG.
+  if [[ ! -f "$xdg_store/profiles.ini" && -f "$legacy_store/profiles.ini" ]]; then
     printf '%s\n' "$legacy_store"
   else
-    # Firefox 147 migró las instalaciones nuevas de Linux a XDG. Las versiones
-    # anteriores siguen usando ~/.mozilla; conservar ambos casos facilita usar
-    # el mismo repo con una versión ESR antigua.
-    major="$(firefox --version 2>/dev/null | sed -nE 's/.* ([0-9]+)(\..*)?$/\1/p' | head -n1)"
-    if [[ -n "$major" && "$major" -lt 147 ]]; then
-      printf '%s\n' "$legacy_store"
-    else
-      printf '%s\n' "$xdg_store"
-    fi
+    printf '%s\n' "$xdg_store"
   fi
 }
 

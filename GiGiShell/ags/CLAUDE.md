@@ -120,8 +120,7 @@ NO lo recompila** (`ags run` solo carga el `out.css` que haya): sin pasar antes 
 `scripts/compilar-css.sh` ves los estilos viejos sin ningún error, y los cambios de `.ts`/`.tsx`
 sí se aplican, lo que despista (verificando un cambio de interfaz mezclado salen medias
 verdades: el texto nuevo con el CSS viejo); `install.sh` (paso `css`) lo llama con `--forzar`. Si sass falla, conserva
-el `out.css` anterior y avisa con `notify-send`. El script borra el `estilos/out.css` que pudiera
-quedar del sitio antiguo.
+el `out.css` anterior y avisa con `notify-send`.
 
 **Por eso `app.ts` no hace `import style from "…/out.css"`**: un import se resuelve al empaquetar y
 obliga a que el fichero esté junto a las fuentes. Se pasa la **ruta** a `app.start({ css })`, y el

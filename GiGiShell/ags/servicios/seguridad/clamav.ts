@@ -10,7 +10,7 @@
 // /var/lib/clamav es de `clamav` y gestionar el servicio es de root, así que AGS no actualiza
 // nada por su cuenta: delega en un helper root-owned instalado por install.sh
 // (/usr/local/bin/gigishell-clamav-update), autorizado sin contraseña por /etc/sudoers.d/gigishell-clamav
-// SOLO para sus verbos fijos (update, auto-off, purge). Mismo esquema que servicios/energia/tlp.ts; ver la sección
+// SOLO para sus verbos fijos (update y purge). Mismo esquema que servicios/energia/tlp.ts; ver la sección
 // "Firmas de ClamAV" de docs/hyprland-modulos/seguridad/clamav.md.
 //
 // LEER el estado, en cambio, NO necesita sudo y por eso no pasa por el helper: la fecha sale del
@@ -30,14 +30,10 @@
 // una orden del helper — no hay `setInterval` ni `Gio.FileMonitor`. Si se añade uno algún día,
 // será el primer temporizador de ClamAV del sistema y hay que justificarlo aquí.
 //
-// Se consulta `systemctl is-active`: solo se avisa y se limpia si el servicio está corriendo ahora;
-// que esté habilitado para futuros arranques no basta. Con el booleano encendido, el servicio activo
-// se apaga UNA vez, en silencio, vía el helper (`auto-off`, ya autorizado en la regla sudoers). Si
-// el usuario lo reactiva a mano, se le enseña el estado y se le deja en paz hasta la siguiente lectura.
+// Se consulta `systemctl is-active` para mostrar si el servicio periódico está corriendo.
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { createState } from "ags"
-import { clamavAutoUpdatePref } from "./preferencias"
 
 const HELPER = "/usr/local/bin/gigishell-clamav-update"
 const DB_DIR = "/var/lib/clamav"
@@ -138,10 +134,6 @@ export function refreshClamavState(): void {
       // `is-active` informa de ejecución actual; estados de habilitación como `static` no cuentan.
       const activo = estado === "active" || estado === "reloading"
       _setClamavServicioPeriodico(activo)
-      // Un solo actualizador. Si el booleano de GiGiShell está encendido, el servicio periódico
-      // sobra: se apaga una vez y en silencio (el usuario no ha pedido esto, así que no se le
-      // notifica; y si falla, tampoco pasa nada grave: solo quedan dos actualizadores).
-      if (activo && clamavAutoUpdatePref.get()) apagarServicioPeriodico()
     } catch (e) {
       _setClamavServicioPeriodico(null)
       console.error("[clamav] no se pudo leer el estado del servicio:", e)
@@ -219,36 +211,4 @@ export function borrarFirmasClamav(): void {
   runHelper("purge",
     "Firmas de ClamAV borradas. El antivirus no analizará nada hasta que las vuelvas a descargar.",
     "No se pudieron borrar las firmas de ClamAV.")
-}
-
-/**
- * Apaga el servicio periódico heredado (`clamav-freshclam`) EN SILENCIO. No pasa por `runHelper`
- * a propósito: aquello notifica el resultado y reconcilia el estado, y aquí no hay nada que
- * contarle a nadie — el usuario no ha pedido esta orden, es limpieza de la etapa anterior. Ni
- * siquiera toma `clamavBusy`: bloquear el botón "Actualizar ahora" por una tarea de fondo que el
- * usuario no ve sería un botón muerto sin explicación.
- */
-function apagarServicioPeriodico(): void {
-  if (!clamavHelperInstalled) return
-  try {
-    const proc = Gio.Subprocess.new(
-      ["sudo", "-n", HELPER, "auto-off"],
-      Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE,
-    )
-    proc.wait_async(null, (p, res) => {
-      try {
-        const sub = p as Gio.Subprocess
-        sub.wait_finish(res)
-        if (sub.get_successful()) {
-          _setClamavServicioPeriodico(false)
-        } else {
-          console.error("[clamav] el helper no pudo apagar el servicio periódico")
-        }
-      } catch (e) {
-        console.error("[clamav] no se pudo confirmar que el servicio periódico se apagó:", e)
-      }
-    })
-  } catch (e) {
-    console.error("[clamav] no se pudo apagar el servicio periódico:", e)
-  }
 }

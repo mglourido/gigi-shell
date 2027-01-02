@@ -24,9 +24,8 @@ const SALIDA = "cache/gigishell/out.css"
 test("compila a la caché y no repite si ningún .scss es más nuevo", () => {
   css.falso("sass", SASS); css.falso("notify-send")
   css.escribir("ags/estilos/style.scss", "a{}")
-  css.escribir("ags/estilos/out.css", "resto antiguo")
   assert.equal(css.ejecutar().status, 0)
-  assert.deepEqual([css.leer(SALIDA), css.leer(`${SALIDA}.map`), css.existe("ags/estilos/out.css")], ["nuevo\n", "mapa\n", false])
+  assert.deepEqual([css.leer(SALIDA), css.leer(`${SALIDA}.map`)], ["nuevo\n", "mapa\n"])
   const [, ...args] = css.ordenes()[0]
   assert.deepEqual(args.slice(0, 3), ["--no-charset", "--source-map-urls=absolute", join(css.casa, "ags/estilos/style.scss")])
 

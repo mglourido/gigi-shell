@@ -8,17 +8,12 @@ source "$scripts/lib/portapapeles.sh" || exit 1
 source "$scripts/rofi-control.sh" || exit 1
 
 limite_historial=500
-# Reconoce watchers con límites anteriores para relevarlos sin borrar el historial.
-watch_re="(^|/)wl-paste --watch cliphist store([[:space:]]+-max-items[[:space:]]+[0-9]+)?$"
-watch_re_actual="(^|/)wl-paste --watch cliphist store[[:space:]]+-max-items[[:space:]]+$limite_historial$"
+watch_re="(^|/)wl-paste --watch cliphist store[[:space:]]+-max-items[[:space:]]+$limite_historial$"
 
 case "${1:-}" in
     start)
         preferencia_portapapeles_es clipboardHistory false && exit 0
-        pgrep -f "$watch_re_actual" >/dev/null && exit 0
-        # Si quedó un watcher con un límite anterior, sustituirlo sin borrar la
-        # base. `stop` no sirve aquí porque también ejecuta `cliphist wipe`.
-        pkill -f "$watch_re" 2>/dev/null || true
+        pgrep -f "$watch_re" >/dev/null && exit 0
         # setsid --fork: nueva sesión + fork, el watcher queda reparentado a init
         # y NO muere aunque AGS/Hyprland reinicien.
         setsid --fork wl-paste --watch cliphist store \
