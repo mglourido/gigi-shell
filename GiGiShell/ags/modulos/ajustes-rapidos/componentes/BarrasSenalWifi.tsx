@@ -1,6 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import { Accessor, createComputed } from "ags"
-import { barrasActivas } from "./nivelBarrasWifi"
+import { barrasActivas } from "../../../servicios/red/barrasSenal"
 
 const BARRAS = 4
 
