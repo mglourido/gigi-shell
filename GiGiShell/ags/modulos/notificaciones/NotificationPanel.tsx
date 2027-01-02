@@ -52,6 +52,22 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
   let listoPreparacion: (() => void) | null = null
   let cancelarSalidaDiferida: (() => void) | null = null
 
+  // Ante una entrada o salida interrumpida, devolver el panel a cerrado permite
+  // que la siguiente pulsación vuelva a empezar la animación desde cero.
+  function recuperarPanel(error: unknown): void {
+    console.error("[notificaciones] falló la transición del panel:", error)
+    try { cancelarAnimacion() } catch (e) { console.error("[notificaciones] no se pudo cancelar la animación:", e) }
+    entrancePending = false
+    entradaActiva = false
+    try { setPanelKeyboardActive(false) } catch (_) {}
+    try { setPanelRendered(false) } catch (_) {}
+    try { closeNotifPanel() } catch (e) { console.error("[notificaciones] no se pudo cerrar el panel:", e) }
+  }
+
+  function protegerTransicion(accion: () => void): void {
+    try { accion() } catch (error) { recuperarPanel(error) }
+  }
+
   function cancelHoverClose(): void {
     if (hoverCloseTimer === null) return
     GLib.source_remove(hoverCloseTimer)
@@ -87,16 +103,17 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
 
   /** Suelta el tick y el techo de la preparación, ganen o pierdan. */
   function cancelPrepare(): void {
-    if (enterTickId !== null) {
-      animationRef?.remove_tick_callback(enterTickId)
-      enterTickId = null
-    }
-    if (enterCapTimer !== null) {
-      GLib.source_remove(enterCapTimer)
-      enterCapTimer = null
-    }
-    listoPreparacion?.()
+    const tick = enterTickId
+    const techo = enterCapTimer
+    const listo = listoPreparacion
+    enterTickId = null
+    enterCapTimer = null
     listoPreparacion = null
+    try { if (tick !== null) animationRef?.remove_tick_callback(tick) }
+    catch (error) { console.error("[notificaciones] no se pudo retirar el tick:", error) }
+    try { if (techo !== null) GLib.source_remove(techo) }
+    catch (error) { console.error("[notificaciones] no se pudo retirar el plazo:", error) }
+    listo?.()
   }
 
   function cancelarAnimacion(): void {
@@ -126,7 +143,7 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
     temporizadorAnimacion = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_ENTER_MS, () => {
       temporizadorAnimacion = null
       entradaActiva = false
-      reclipInput?.()
+      protegerTransicion(() => reclipInput?.())
       return GLib.SOURCE_REMOVE
     })
   }
@@ -152,13 +169,13 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
       if ((widget.get_height?.() ?? 0) <= 0) return GLib.SOURCE_CONTINUE
       if (++framesSeen < 2) return GLib.SOURCE_CONTINUE
       enterTickId = null   // ya nos vamos: que cancelPrepare no lo quite dos veces
-      startEntrance()
+      protegerTransicion(startEntrance)
       return GLib.SOURCE_REMOVE
     }) ?? null
 
     enterCapTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_PREPARE_CAP_MS, () => {
       enterCapTimer = null
-      startEntrance()
+      protegerTransicion(startEntrance)
       return GLib.SOURCE_REMOVE
     })
   }
@@ -166,7 +183,7 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
   // La ventana permanece creada mientras está oculta, así que la clase debe
   // retirarse al cerrar y añadirse de nuevo en cada apertura para reiniciar CSS.
   // `panelRendered` retrasa el ocultado hasta que acaba la animación de salida.
-  const bajaVisibilidad = notifPanelVisible.subscribe(() => {
+  const bajaVisibilidad = notifPanelVisible.subscribe(() => protegerTransicion(() => {
     cancelHoverClose()
     setPanelKeyboardActive(false)
     if (notifPanelVisible.get()) {
@@ -177,19 +194,21 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
     cancelarAnimacion()
     // La salida arranca cuando el panel que llega (si llega alguno) ya se ha preparado:
     // ver `estado/relevoPaneles.ts`. Sin relevo, en el idle siguiente.
-    cancelarSalidaDiferida = trasPreparacion(() => {
+    cancelarSalidaDiferida = trasPreparacion(() => protegerTransicion(() => {
       cancelarSalidaDiferida = null
       animationRef?.remove_css_class("np-preparing")
       animationRef?.remove_css_class("np-entering")
       animationRef?.add_css_class("np-leaving")
       temporizadorAnimacion = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_EXIT_MS, () => {
         temporizadorAnimacion = null
-        setPanelRendered(false)
-        animationRef?.remove_css_class("np-leaving")
+        protegerTransicion(() => {
+          setPanelRendered(false)
+          animationRef?.remove_css_class("np-leaving")
+        })
         return GLib.SOURCE_REMOVE
       })
-    })
-  })
+    }))
+  }))
 
   onCleanup(() => {
     bajaVisibilidad()
@@ -263,6 +282,6 @@ export default function NotificationPanel(gdkmonitor: Gdk.Monitor) {
     // Tras el layout se corrige la silueta; en reposo no se piden más frames.
     seguirAsignacion: true,
   })
-  if (notifPanelVisible.get()) beginEntrance()
+  if (notifPanelVisible.get()) protegerTransicion(beginEntrance)
   return win
 }

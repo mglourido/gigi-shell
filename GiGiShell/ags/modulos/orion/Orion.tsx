@@ -44,6 +44,7 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
   let preparacionPendiente = false
   let temporizadorFinEntrada: number | null = null
   let idFrameSalida: number | null = null
+  let temporizadorSalida: number | null = null
   let refVentana: any = null
   const navegacion = new NavegacionBusqueda()
   // El transform de entrada altera temporalmente compute_bounds(); el recorte
@@ -92,9 +93,14 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
   ) as unknown as Gtk.Widget
 
   function cancelarEsperaSalida(): void {
-    if (idFrameSalida === null) return
-    panelContainer.remove_tick_callback(idFrameSalida)
-    idFrameSalida = null
+    if (idFrameSalida !== null) {
+      panelContainer.remove_tick_callback(idFrameSalida)
+      idFrameSalida = null
+    }
+    if (temporizadorSalida !== null) {
+      GLib.source_remove(temporizadorSalida)
+      temporizadorSalida = null
+    }
   }
 
   /** Suelta el tick y el techo de la preparación, ganen o pierdan. */
@@ -154,15 +160,25 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
       if ((widget.get_height?.() ?? 0) <= 0) return true
       if (++framesVistos < 2) return true
       idFramePreparacion = null   // ya nos vamos: que cancelarPreparacion no lo quite dos veces
-      arrancarEntrada()
+      entradaSegura()
       return false
     })
 
     temporizadorTechoPreparacion = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TECHO_PREPARACION_MS, () => {
       temporizadorTechoPreparacion = null
-      arrancarEntrada()
+      entradaSegura()
       return GLib.SOURCE_REMOVE
     })
+  }
+
+  function entradaSegura(): void {
+    try { arrancarEntrada() } catch (error) {
+      console.error("[orion] no se pudo animar la entrada:", error)
+      preparacionPendiente = false
+      try { cancelarPreparacion() } catch (_) {}
+      establecerCssAnimacionOrion(".orion-wrapper {}")
+      establecerOrionRenderizado(true)
+    }
   }
 
   /** Arranca el deslizamiento visible. Idempotente: la gana el tick o el techo, no ambos. */
@@ -198,8 +214,8 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
   }
 
   function terminarSalida(): void {
+    cancelarEsperaSalida()
     establecerOrionRenderizado(false)
-    idFrameSalida = null
     // Restablecer la sección después de aplicar visible=false evita cambios de
     // contenido o anchura en el último fotograma de la animación.
     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
@@ -243,8 +259,14 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
         return true
       }
 
+      idFrameSalida = null
       terminarSalida()
       return false
+    })
+    temporizadorSalida = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ESPERA_DESMAPEO_MS + 120, () => {
+      temporizadorSalida = null
+      terminarSalida()
+      return GLib.SOURCE_REMOVE
     })
   }
 
@@ -360,8 +382,17 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
   // Mantener la ventana mapeada durante la salida permite completar el recorrido
   // hacia abajo antes de ocultarla realmente.
   onCleanup(orionVisible.subscribe(() => {
-    if (orionVisible.get()) iniciarEntrada()
-    else iniciarSalida()
+    try {
+      if (orionVisible.get()) iniciarEntrada()
+      else iniciarSalida()
+    } catch (error) {
+      console.error("[orion] no se pudo cambiar la visibilidad:", error)
+      try { cancelarEsperaSalida() } catch (_) {}
+      try { cancelarTemporizadoresEntrada() } catch (_) {}
+      establecerCssAnimacionOrion(".orion-wrapper {}")
+      if (orionVisible.get()) establecerOrionRenderizado(true)
+      else terminarSalida()
+    }
   }))
 
   recalcularRegionEntrada = clipWindowInputToContent(win, panelInner, {

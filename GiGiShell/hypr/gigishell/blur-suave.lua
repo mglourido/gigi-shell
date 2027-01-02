@@ -9,12 +9,27 @@ local BLUR_SUAVE = { size = 3, passes = 2 }
 local ESPERA_REPONER_MS = 200
 local activas = {}
 local base = nil
+local util = require("gigishell.util")
+
+local function intentar(nombre, accion)
+  local ok, resultado = pcall(accion)
+  if not ok then
+    util.notificar("no se pudo " .. nombre .. ": " .. tostring(resultado):sub(1, 120))
+  end
+  return ok, resultado
+end
+
+local function restaurar_base()
+  if base == nil then return end
+  if intentar("restaurar el blur", function() hl.config({ decoration = { blur = base } }) end) then
+    base = nil
+  end
+end
 
 local function reponer()
   -- Puede haberse abierto otra vista durante la espera.
-  if next(activas) ~= nil or base == nil then return end
-  hl.config({ decoration = { blur = base } })
-  base = nil
+  if next(activas) ~= nil then return end
+  restaurar_base()
 end
 
 -- Vistas que además quitan la transparencia de las ventanas sin foco mientras están abiertas
@@ -25,12 +40,17 @@ local OPACAS = { escritorios = true }
 local function opacidad(quien, activar)
   if not OPACAS[quien] or not GiGiShell.opacidad_forzada then return end
   if activar then
-    GiGiShell.opacidad_forzada(quien, true)
+    intentar("ajustar la opacidad", function() GiGiShell.opacidad_forzada(quien, true) end)
   else
     -- Mismo retraso que el blur: devolverla durante el fundido de salida también salta.
-    hl.timer(function()
-      if not activas[quien] then GiGiShell.opacidad_forzada(quien, false) end
-    end, { timeout = ESPERA_REPONER_MS, type = "oneshot" })
+    local function liberar()
+      if not activas[quien] then
+        intentar("restaurar la opacidad", function() GiGiShell.opacidad_forzada(quien, false) end)
+      end
+    end
+    if not intentar("programar la restauración de opacidad", function()
+      hl.timer(liberar, { timeout = ESPERA_REPONER_MS, type = "oneshot" })
+    end) then liberar() end
   end
 end
 
@@ -39,12 +59,21 @@ function GiGiShell.blur_suave(quien, activar)
   opacidad(quien, activar)
   local alguna = next(activas) ~= nil
   if alguna and base == nil then
-    local size = hl.get_config("decoration.blur.size")
-    local passes = hl.get_config("decoration.blur.passes")
+    local ok, valores = intentar("leer el blur", function()
+      return { hl.get_config("decoration.blur.size"), hl.get_config("decoration.blur.passes") }
+    end)
+    if not ok then return end
+    local size, passes = valores[1], valores[2]
     if type(size) ~= "number" or type(passes) ~= "number" then return end
     base = { size = size, passes = passes }
-    hl.config({ decoration = { blur = BLUR_SUAVE } })
+    if not intentar("aplicar el blur suave", function()
+      hl.config({ decoration = { blur = BLUR_SUAVE } })
+    end) then
+      restaurar_base()
+    end
   elseif not alguna and base ~= nil then
-    hl.timer(reponer, { timeout = ESPERA_REPONER_MS, type = "oneshot" })
+    if not intentar("programar la restauración del blur", function()
+      hl.timer(reponer, { timeout = ESPERA_REPONER_MS, type = "oneshot" })
+    end) then reponer() end
   end
 end

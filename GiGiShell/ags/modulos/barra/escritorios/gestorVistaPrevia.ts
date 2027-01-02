@@ -63,12 +63,13 @@ export function crearGestorVistaPreviaEscritorios(
   const cerrar = () => {
     secuenciaApertura++
     cancelarCierre()
-    detenerVista()
+    const detener = detenerVista
     detenerVista = () => {}
-    ventana.set_visible(false)
-    ventana.set_child(null)
     ancla = null
-    alCambiarVisibilidad(false)
+    try { detener() } catch (error) { console.error("[vista-previa] error al detener captura:", error) }
+    try { ventana.set_visible(false) } catch (error) { console.error("[vista-previa] error al ocultar:", error) }
+    try { ventana.set_child(null) } catch (error) { console.error("[vista-previa] error al retirar contenido:", error) }
+    try { alCambiarVisibilidad(false) } catch (error) { console.error("[vista-previa] error al liberar visibilidad:", error) }
   }
 
   const alEntrar = () => cancelarCierre()
@@ -109,16 +110,20 @@ export function crearGestorVistaPreviaEscritorios(
     const cancelarFondo = nombreSalida
       ? cargarFondoMiniatura(nombreSalida, anchoFisico, altoFisico, (textura) => fondo.set_paintable(textura))
       : () => {}
+    detenerVista = cancelarFondo
     const detenerAyudante = iniciarVistaEnVivo(nombreEscritorio, anchoFisico, altoFisico, area?.recorte ?? [0, 0, 0, 0], {
       alFotograma: pintar,
       // El fondo taparía la etiqueta «Escritorio N», que es lo único que queda por enseñar.
       alNoDisponible: () => fondo.set_visible(false),
     })
+    detenerVista = () => {
+      try { cancelarFondo() } finally { detenerAyudante() }
+    }
     const liberarRepintado = adquirirRepintadoCaptura(idEscritorio)
     detenerVista = () => {
-      liberarRepintado()
-      cancelarFondo()
-      detenerAyudante()
+      try { liberarRepintado() } finally {
+        try { cancelarFondo() } finally { detenerAyudante() }
+      }
     }
     return exterior
   }
@@ -136,6 +141,9 @@ export function crearGestorVistaPreviaEscritorios(
     void obtenerAreaUtilSalida(nombreSalida).then((area) => {
       if (eliminado || apertura !== secuenciaApertura) return
       abrir(nuevaAncla, idEscritorio, nombreEscritorio, area)
+    }).catch((error) => {
+      console.error("[vista-previa] no se pudo abrir:", error)
+      if (!eliminado && apertura === secuenciaApertura) cerrar()
     })
   }
 

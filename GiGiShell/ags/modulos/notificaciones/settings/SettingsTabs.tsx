@@ -7,9 +7,10 @@ import HistoryTab from "./HistoryTab.tsx"
 import RulesTab from "./RulesTab.tsx"
 import SistemaTab from "./SistemaTab.tsx"
 import GeneralTab from "./GeneralTab.tsx"
-import RuleEditor from "./RuleEditor.tsx"
+import EditorProtegido from "./EditorProtegido.tsx"
 import { reglaEnEdicion, cerrarEdicionNotificacion } from "./edicionDirecta.ts"
 import { TituloSeccion } from "../../ajustes/componentes"
+import protegido from "../../ajustes/componentes/protegido.tsx"
 import textos from "../../../textos/ajustes/notificaciones.json" with { type: "json" }
 
 type TabId = "general" | "apps" | "sistema" | "history" | "rules"
@@ -51,11 +52,11 @@ export default function SettingsTabs({ mostrarTitulo = true }: { mostrarTitulo?:
       </box>
       <With value={tab}>
         {(current: TabId) => {
-          if (current === "general") return <GeneralTab />
-          if (current === "apps") return <AppsTab />
-          if (current === "sistema") return <SistemaTab />
-          if (current === "history") return <HistoryTab />
-          return <RulesTab />
+          if (current === "general") return protegido("notificaciones / general", () => <GeneralTab />)
+          if (current === "apps") return protegido("notificaciones / apps", () => <AppsTab />)
+          if (current === "sistema") return protegido("notificaciones / sistema", () => <SistemaTab />)
+          if (current === "history") return protegido("notificaciones / detectadas", () => <HistoryTab />)
+          return protegido("notificaciones / reglas", () => <RulesTab />)
         }}
       </With>
     </box>
@@ -66,8 +67,8 @@ export default function SettingsTabs({ mostrarTitulo = true }: { mostrarTitulo?:
       {mostrarTitulo && <TituloSeccion titulo={textos.seccion.titulo} />}
       <With value={reglaEnEdicion}>
         {(regla: NotifRule | null) => regla
-          ? <RuleEditor rule={regla} onClose={cerrarEdicionNotificacion} />
-          : contenido() as unknown as any}
+          ? <EditorProtegido nombre="notificación" rule={regla} onClose={cerrarEdicionNotificacion} />
+          : protegido("pestañas de notificaciones", contenido) as unknown as any}
       </With>
     </box>
   )

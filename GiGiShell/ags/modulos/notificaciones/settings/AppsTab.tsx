@@ -10,6 +10,7 @@ import EmptyState from "../../../componentes/EmptyState.tsx"
 import textos from "../../../textos/ajustes/notificaciones.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear.ts"
 import { alternarReglaAplicacion, reglaAplicacionActiva } from "./controlesAplicacion.ts"
+import protegido from "../../ajustes/componentes/protegido.tsx"
 
 export default function AppsTab() {
   const computeApps = (): string[] => {
@@ -52,7 +53,7 @@ export default function AppsTab() {
           : <Gtk.ScrolledWindow hscrollbarPolicy={Gtk.PolicyType.NEVER} vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC} hexpand vexpand>
               <box orientation={Gtk.Orientation.VERTICAL} spacing={4} hexpand>
                 <For each={apps}>
-                  {(app: string) => (
+                  {(app: string) => protegido(`ajustes de notificación para ${app}`, () => (
                     <box orientation={Gtk.Orientation.VERTICAL} spacing={0} hexpand>
                       <box cssClasses={["ns-app-row"]} spacing={8} valign={Gtk.Align.CENTER} hexpand>
                         <box cssClasses={["ns-app-icon-wrap"]} hexpand={false} css={appSettings((s) => `background: rgba(${hexToRgb(resolveAppColor(app, s))}, 0.15);`)}>
@@ -100,7 +101,7 @@ export default function AppsTab() {
                         </With>
                       </box>
                     </box>
-                  )}
+                  ))}
                 </For>
               </box>
             </Gtk.ScrolledWindow>

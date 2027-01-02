@@ -7,6 +7,7 @@ export interface DescargaCalendario {
   remotos: EventoCalendario[]
   eliminados: string[]
   completa: boolean
+  parcial: boolean
   token?: string
 }
 
@@ -29,6 +30,7 @@ export async function descargarCalendario(
   const timeMin = `${sumarDias(hoyISO(), -DIAS_ATRAS)}T00:00:00Z`
   const paginasVistas = new Set<string>()
   let pageToken: string | undefined
+  let parcial = false
 
   for (let pagina = 0; pagina < MAX_PAGINAS; pagina++) {
     const respuesta = await listarEventos(calendario.id, { syncToken, pageToken, timeMin })
@@ -40,10 +42,16 @@ export async function descargarCalendario(
         (id) => idsConocidos.get(id), calendario.avisoPorDefecto)
       if (resultado.tipo === "evento") remotos.push(resultado.evento)
       else if (resultado.tipo === "eliminado") eliminados.push(resultado.remotoId)
+      else parcial = true
     }
 
     pageToken = respuesta.datos.nextPageToken
-    if (!pageToken) return { remotos, eliminados, completa: !syncToken, token: respuesta.datos.nextSyncToken }
+    // Un evento ilegible no cuenta como borrado ni debe quedarse detrás del cursor.
+    if (!pageToken) return {
+      remotos, eliminados, parcial,
+      completa: !syncToken && !parcial,
+      token: parcial ? syncToken : respuesta.datos.nextSyncToken,
+    }
     if (paginasVistas.has(pageToken)) return null
     paginasVistas.add(pageToken)
   }

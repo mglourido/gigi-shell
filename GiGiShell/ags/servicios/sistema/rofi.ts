@@ -13,14 +13,27 @@ export const estaCapaRofiAbierta = observadorCapaRofi.estaAbierta
 export const marcarCapaRofiCerrada = observadorCapaRofi.marcarCerrada
 export const observarEventosCapaRofi = observadorCapaRofi.suscribir
 
-export function estaAbiertoElLanzadorRofi(): Promise<boolean> {
-  return ejecutar([control(), "abierto", "apps"]).then(() => true, () => false)
+export async function estaAbiertoElLanzadorRofi(): Promise<boolean> {
+  try {
+    await ejecutar([control(), "abierto", "apps"])
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function cerrarLanzadorRofi(): void {
-  void ejecutar([control(), "cerrar", "apps"]).catch(() => {})
+  try {
+    void ejecutar([control(), "cerrar", "apps"]).catch(() => {})
+  } catch (e) {
+    console.error("[rofi] no se pudo cerrar el lanzador:", e)
+  }
 }
 
 export function cerrarRofiActivo(): void {
-  void ejecutar(["pkill", "-x", "rofi"]).catch(() => {})
+  try {
+    void ejecutar(["pkill", "-x", "rofi"]).catch(() => {})
+  } catch (e) {
+    console.error("[rofi] no se pudo cerrar Rofi:", e)
+  }
 }

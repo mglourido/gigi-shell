@@ -8,7 +8,7 @@ const URL_PRUEBA = `https://www.virustotal.com/api/v3/files/${CONOCIDO}`
 export async function probarClave(clave: string): Promise<number> {
   try {
     const salida = await curlSecreto([
-      "-q", "-s", "--proto", "=https", "--connect-timeout", "5", "--max-time", "20",
+      "-s", "--max-time", "20",
       "-o", "/dev/null", "-w", "%{http_code}", URL_PRUEBA,
     ], [], [`x-apikey: ${clave}`])
     return Number(salida) || 0

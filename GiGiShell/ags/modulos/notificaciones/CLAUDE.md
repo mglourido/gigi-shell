@@ -19,6 +19,7 @@ Guía de área dentro de [AGS](../../CLAUDE.md). La guía funcional para quien u
 - Pango aplica lines por párrafo: aplanar saltos antes de limitar líneas. Si cambia tipografía o padding del popup, volver a medir ALTURA_POPUP_LLENO.
 - Los hints D-Bus deben leerse de forma selectiva. extractHints recorre y desempaqueta todos los valores; no usarlo para una clave suelta cuando el aviso puede llevar image-data.
 - Los cambios de reglas deben pasar por el saneado al leer y escribir. Antes de calcular un cambio sobre notif-rules.json o notif-sistema.json, comprobar que el fichero editable se puede guardar sin perder datos.
+- El saneado de disco no sustituye al aislamiento del render: cada notificación activa, fila de historial, regla y app se construye dentro de `protegido()` para que una entrada mala no quite las demás. Los editores que se rompen muestran una salida para volver a la lista, y las pestañas siguen accesibles.
 - Mantener la regla de efectos declarativa en rules/efectos/; su descriptor define tipo, combinación, validación, resumen y control. Consultar rules/efectos/README.md al añadir uno.
 - AstalNotifd conserva copias propias de las notificaciones. Cerrar una copia dentro de la emisión puede modificar la lista durante la señal; usar el cierre diferido ya centralizado.
 - Para investigar una pestaña vacía, revisar primero quién posee org.freedesktop.Notifications. El aviso de conflicto y el procedimiento de recuperación están descritos en docs/SETUP.md §2.

@@ -14,9 +14,9 @@ export function openNotifPanel(): void {
 }
 
 export function closeNotifPanel(): void {
-  setNotifPanelVisible(false)
-  setSelectionMode(false)
-  setSelectedIds(new Set())
+  try { setNotifPanelVisible(false) } finally {
+    try { setSelectionMode(false) } finally { setSelectedIds(new Set()) }
+  }
 }
 
 let temporizadorTiempo: number | null = null

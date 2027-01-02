@@ -54,33 +54,43 @@ local function decidir(nuevas)
 end
 
 hl.on("hyprland.start", function()
-  -- Preferencia: comparación estricta con true — ausente = desactivado.
-  if util.prefs().escanerAppsInicio ~= true then return end
+  local sub
+  local ok, err = pcall(function()
+    -- Preferencia: comparación estricta con true — ausente = desactivado.
+    if util.prefs().escanerAppsInicio ~= true then return end
 
-  local segs = tonumber(os.getenv("GIGISHELL_ESCANER_SEGS") or "") or 30
+    local segs = tonumber(os.getenv("GIGISHELL_ESCANER_SEGS") or "") or 30
 
-  -- Línea base: lo que ya está abierto en el arranque no cuenta.
-  local conocidas = {}
-  for _, v in ipairs(hl.get_windows()) do
-    conocidas[v.address] = true
-  end
-
-  local nuevas = {}
-  local sub = hl.on("window.open", function(ventana)
-    -- Callback verificado en la anidada: recibe la HL.Window recién abierta.
-    local addr = ventana and ventana.address
-    if addr and not conocidas[addr] then
-      conocidas[addr] = true
-      nuevas[#nuevas + 1] = addr
+    -- Línea base: lo que ya está abierto en el arranque no cuenta.
+    local conocidas = {}
+    for _, v in ipairs(hl.get_windows()) do
+      conocidas[v.address] = true
     end
+
+    local nuevas = {}
+    sub = hl.on("window.open", function(ventana)
+      -- Callback verificado en la anidada: recibe la HL.Window recién abierta.
+      local addr = ventana and ventana.address
+      if addr and not conocidas[addr] then
+        conocidas[addr] = true
+        nuevas[#nuevas + 1] = addr
+      end
+    end)
+
+    hl.timer(function()
+      -- El .sh moría a los 30 s; el equivalente aquí es dejar de escuchar.
+      pcall(function() sub:remove() end)
+      local ok_decidir, err_decidir = pcall(decidir, nuevas)
+      if not ok_decidir then
+        pcall(util.notificar, "escaner-apps: " .. tostring(err_decidir):sub(1, 200))
+      end
+    end, { timeout = segs * 1000, type = "oneshot" })
   end)
 
-  hl.timer(function()
-    -- El .sh moría a los 30 s; el equivalente aquí es dejar de escuchar.
-    pcall(function() sub:remove() end)
-    local ok, err = pcall(decidir, nuevas)
-    if not ok then
-      util.notificar("escaner-apps: " .. tostring(err):sub(1, 200))
-    end
-  end, { timeout = segs * 1000, type = "oneshot" })
+  if not ok then
+    if sub then pcall(function() sub:remove() end) end
+    -- La preferencia, los clientes o la creación del temporizador pueden fallar
+    -- durante el arranque de Hyprland; el fallo no debe tumbar los otros módulos.
+    pcall(util.notificar, "escaner-apps: " .. tostring(err):sub(1, 200))
+  end
 end)

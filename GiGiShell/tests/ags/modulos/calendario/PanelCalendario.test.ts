@@ -44,7 +44,7 @@ if (!sinAgs) {
       "ags/modulos/calendario/calendario/FormularioEvento": { FormularioEvento: vista("formulario") },
       "ags/modulos/calendario/reloj/VistaReloj": { VistaReloj: vista("reloj") },
       "ags/modulos/calendario/google/EstadoGoogle": { EstadoGoogle: vista("google") },
-      "ags/modulos/calendario/formularioEnOverlay": { crearFormularioEnOverlay: () => ({ montar: espia("montar"), desmontar: espia("desmontar") }) },
+      "ags/modulos/calendario/formularioEnOverlay": { crearFormularioEnOverlay: () => ({ montar: espia("montar"), desmontar: espia("desmontar"), montado: () => false }) },
       "ags/modulos/calendario/estado": {
         seccionActiva: seccion, establecerSeccionActiva: (s: string) => seccion.poner(s),
         edicion, cerrarEdicion: () => { espia("cerrarEdicion")(); edicion.poner(null) },

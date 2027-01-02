@@ -9,7 +9,7 @@ const comillas = (v: string) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"'
 export function curlSecreto(args: string[], datos: string[], cabeceras: string[] = []): Promise<string> {
   return new Promise((resolver, rechazar) => {
     const curl = Gio.Subprocess.new(
-      ["curl", ...args, "-K", "-"],
+      ["curl", "-q", "--proto", "=https", "--connect-timeout", "5", ...args, "-K", "-"],
       Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
     )
     const configuracion = [

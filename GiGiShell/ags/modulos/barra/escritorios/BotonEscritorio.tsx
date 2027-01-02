@@ -73,114 +73,119 @@ export default function BotonEscritorio({
   }
 
   const botonIcono = (indice: number) => {
-    // El revealer necesita conservar el dibujo mientras se cierra. Si el icono
-    // lee directamente `clientes()[indice]`, desaparece antes de la animación.
-    let ultimoCliente = clientes.get()[indice]
-    const clienteMostrado = createComputed(() => {
-      const actual = clientes()[indice]
-      if (actual) ultimoCliente = actual
-      return ultimoCliente
-    })
+    try {
+      // El revealer necesita conservar el dibujo mientras se cierra. Si el icono
+      // lee directamente `clientes()[indice]`, desaparece antes de la animación.
+      let ultimoCliente = clientes.get()[indice]
+      const clienteMostrado = createComputed(() => {
+        const actual = clientes()[indice]
+        if (actual) ultimoCliente = actual
+        return ultimoCliente
+      })
 
-    return (
-      <button
-        cssClasses={clienteMostrado((cliente) => [
-          "ws-icon-btn",
-          ...(indice === 0 ? ["ws-primer-icono"] : []),
-          cliente?.esGlifo ? "ws-glyph-btn" : "ws-image-btn",
-        ])}
-        // El hueco sigue al icono: 4 px de aire a los lados de una imagen (24 con 20 px, antes del
-        // tamaño por app) y al menos 16 para un glifo.
-        widthRequest={clienteMostrado((cliente) => cliente?.esGlifo
-          ? Math.max(16, cliente.tamano)
-          : (cliente?.tamano ?? TAMANO_IMAGEN) + 4)}
-        // Función y no accessor: el texto —lo único que hay que construir para el
-        // icono— se arma al abrir el título y no en cada señal de Hyprland. Vacío deja
-        // el título sin abrir (títulos desactivados o icono ya sin cliente).
-        $={(self: Gtk.Widget) => tituloBarra(self, () =>
-          titulosAppsWorkspaceActivos.get() ? clientes()[indice]?.descripcion() : null)}
-      >
-        <Gtk.GestureClick
-          button={Gdk.BUTTON_SECONDARY}
-          onPressed={() => {
-            const cliente = clientes()[indice]
-            if (cliente) alternarModoVentana(cliente.direccion, "fullscreen")
-          }}
-        />
-        <Gtk.GestureClick
-          button={Gdk.BUTTON_MIDDLE}
-          onPressed={() => {
-            const cliente = clientes()[indice]
-            if (cliente) alternarModoVentana(cliente.direccion, "maximized")
-          }}
-        />
-        {/* Overlay para el puntito de «flotante»: va superpuesto bajo el icono y no
-            en la caja, para no cambiar la métrica del botón (el icono sigue donde estaba). */}
-        <Gtk.Overlay
-          $={(self: Gtk.Overlay) => self.add_overlay(
-            <box
-              cssClasses={["ws-flotante-punto"]}
-              halign={Gtk.Align.CENTER}
-              valign={Gtk.Align.END}
-              canTarget={false}
-              visible={clienteMostrado((cliente) => !!cliente?.flotante)}
-            /> as Gtk.Widget,
-          )}
+      return (
+        <button
+          cssClasses={clienteMostrado((cliente) => [
+            "ws-icon-btn",
+            ...(indice === 0 ? ["ws-primer-icono"] : []),
+            cliente?.esGlifo ? "ws-glyph-btn" : "ws-image-btn",
+          ])}
+          // El hueco sigue al icono: 4 px de aire a los lados de una imagen (24 con 20 px, antes del
+          // tamaño por app) y al menos 16 para un glifo.
+          widthRequest={clienteMostrado((cliente) => cliente?.esGlifo
+            ? Math.max(16, cliente.tamano)
+            : (cliente?.tamano ?? TAMANO_IMAGEN) + 4)}
+          // Función y no accessor: el texto —lo único que hay que construir para el
+          // icono— se arma al abrir el título y no en cada señal de Hyprland. Vacío deja
+          // el título sin abrir (títulos desactivados o icono ya sin cliente).
+          $={(self: Gtk.Widget) => tituloBarra(self, () =>
+            titulosAppsWorkspaceActivos.get() ? clientes()[indice]?.descripcion() : null)}
         >
-          <box
-            cssClasses={indiceClienteActivo((indiceActivo) => {
-              const cliente = clienteMostrado()
-              return [
-                "ws-icon-wrap",
-                cliente?.esGlifo ? "ws-glyph-wrap" : "ws-image-wrap",
-                indiceActivo === indice ? "active-client" : "",
-              ].filter(Boolean)
-            })}
-            halign={Gtk.Align.CENTER}
-            valign={Gtk.Align.CENTER}
-            hexpand={false}
-            vexpand={false}
+          <Gtk.GestureClick
+            button={Gdk.BUTTON_SECONDARY}
+            onPressed={() => {
+              const cliente = clientes()[indice]
+              if (cliente) alternarModoVentana(cliente.direccion, "fullscreen")
+            }}
+          />
+          <Gtk.GestureClick
+            button={Gdk.BUTTON_MIDDLE}
+            onPressed={() => {
+              const cliente = clientes()[indice]
+              if (cliente) alternarModoVentana(cliente.direccion, "maximized")
+            }}
+          />
+          {/* Overlay para el puntito de «flotante»: va superpuesto bajo el icono y no
+              en la caja, para no cambiar la métrica del botón (el icono sigue donde estaba). */}
+          <Gtk.Overlay
+            $={(self: Gtk.Overlay) => self.add_overlay(
+              <box
+                cssClasses={["ws-flotante-punto"]}
+                halign={Gtk.Align.CENTER}
+                valign={Gtk.Align.END}
+                canTarget={false}
+                visible={clienteMostrado((cliente) => !!cliente?.flotante)}
+              /> as Gtk.Widget,
+            )}
           >
-            <label
-              cssClasses={clienteMostrado((cliente) => [
-                "ws-icons",
-                "ws-glyph-icon",
-                cliente?.esGlifo
-                  ? `ws-glyph-${claseAplicacionCssSegura(cliente.claseAplicacion)}`
-                  : "",
-                cliente?.esGlifo ? `ws-tam-${cliente.tamano}` : "",
-              ].filter(Boolean))}
-              label={clienteMostrado((cliente) => cliente?.esGlifo ? cliente.icono : "")}
-              visible={clienteMostrado((cliente) => !!cliente?.esGlifo)}
+            <box
+              cssClasses={indiceClienteActivo((indiceActivo) => {
+                const cliente = clienteMostrado()
+                return [
+                  "ws-icon-wrap",
+                  cliente?.esGlifo ? "ws-glyph-wrap" : "ws-image-wrap",
+                  indiceActivo === indice ? "active-client" : "",
+                ].filter(Boolean)
+              })}
               halign={Gtk.Align.CENTER}
               valign={Gtk.Align.CENTER}
-            />
-            <Gtk.Image
-              cssClasses={["ws-app-icon", "ws-image-icon"]}
-              gicon={clienteMostrado((cliente) => cliente?.iconoGio ?? null)}
-              pixelSize={clienteMostrado((cliente) => cliente?.tamano ?? TAMANO_IMAGEN)}
-              visible={clienteMostrado((cliente) => !!(
-                cliente && !cliente.esGlifo && cliente.iconoGio
-              ))}
-              halign={Gtk.Align.CENTER}
-              valign={Gtk.Align.CENTER}
-            />
-            <Gtk.Image
-              cssClasses={["ws-app-icon", "ws-image-icon"]}
-              iconName={clienteMostrado((cliente) =>
-                cliente?.esGlifo ? "" : (cliente?.icono ?? "")
-              )}
-              pixelSize={clienteMostrado((cliente) => cliente?.tamano ?? TAMANO_IMAGEN)}
-              visible={clienteMostrado((cliente) => !!(
-                cliente && !cliente.esGlifo && !cliente.iconoGio
-              ))}
-              halign={Gtk.Align.CENTER}
-              valign={Gtk.Align.CENTER}
-            />
-          </box>
-        </Gtk.Overlay>
-      </button>
-    )
+              hexpand={false}
+              vexpand={false}
+            >
+              <label
+                cssClasses={clienteMostrado((cliente) => [
+                  "ws-icons",
+                  "ws-glyph-icon",
+                  cliente?.esGlifo
+                    ? `ws-glyph-${claseAplicacionCssSegura(cliente.claseAplicacion)}`
+                    : "",
+                  cliente?.esGlifo ? `ws-tam-${cliente.tamano}` : "",
+                ].filter(Boolean))}
+                label={clienteMostrado((cliente) => cliente?.esGlifo ? cliente.icono : "")}
+                visible={clienteMostrado((cliente) => !!cliente?.esGlifo)}
+                halign={Gtk.Align.CENTER}
+                valign={Gtk.Align.CENTER}
+              />
+              <Gtk.Image
+                cssClasses={["ws-app-icon", "ws-image-icon"]}
+                gicon={clienteMostrado((cliente) => cliente?.iconoGio ?? null)}
+                pixelSize={clienteMostrado((cliente) => cliente?.tamano ?? TAMANO_IMAGEN)}
+                visible={clienteMostrado((cliente) => !!(
+                  cliente && !cliente.esGlifo && cliente.iconoGio
+                ))}
+                halign={Gtk.Align.CENTER}
+                valign={Gtk.Align.CENTER}
+              />
+              <Gtk.Image
+                cssClasses={["ws-app-icon", "ws-image-icon"]}
+                iconName={clienteMostrado((cliente) =>
+                  cliente?.esGlifo ? "" : (cliente?.icono ?? "")
+                )}
+                pixelSize={clienteMostrado((cliente) => cliente?.tamano ?? TAMANO_IMAGEN)}
+                visible={clienteMostrado((cliente) => !!(
+                  cliente && !cliente.esGlifo && !cliente.iconoGio
+                ))}
+                halign={Gtk.Align.CENTER}
+                valign={Gtk.Align.CENTER}
+              />
+            </box>
+          </Gtk.Overlay>
+        </button>
+      )
+    } catch (error) {
+      console.error(`[escritorios] no se pudo construir el icono ${indice} del escritorio ${escritorio.id}`, error)
+      return <box />
+    }
   }
 
   onCleanup(() => {

@@ -3,9 +3,9 @@
 // conserva su scroll y su estado interno (filtros, vista mosaico/lista…) al
 // volver a ella.
 
-import { onCleanup } from "ags"
+import { createRoot, onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
-import { activeSection, onSectionChange } from "../../state"
+import { activeSection, onSectionChange, orionVisible } from "../../state"
 import { SECTION_COMPONENTS } from "../sections"
 import { ALTURA_FRANJA_SISTEMA, alturaFranjaInicio } from "../sections/HomeSection"
 import type { NavegacionBusqueda } from "../shared/NavegacionBusqueda"
@@ -19,6 +19,9 @@ interface NavSectionsProps {
 
 export default function NavSections({ navegacion }: NavSectionsProps) {
   const widgets: Record<string, Gtk.Widget> = {}
+  const componentes: Partial<Record<string, (navegacion: NavegacionBusqueda) => unknown>> = SECTION_COMPONENTS
+  const fallidas = new Set<string>()
+  const ambitos: Array<() => void> = []
 
   const outer = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: ["section-content"] })
   const scroll = new Gtk.ScrolledWindow({ cssClasses: ["orion-content-scroll"], vexpand: true })
@@ -35,11 +38,30 @@ export default function NavSections({ navegacion }: NavSectionsProps) {
   scroll.set_propagate_natural_height(false)
   scroll.set_child(outer)
 
-  for (const [id, Component] of Object.entries(SECTION_COMPONENTS)) {
-    const w = Component(navegacion) as unknown as Gtk.Widget
+  for (const [id, Component] of Object.entries(componentes)) {
+    if (!Component) continue
+    const w = construir(id, Component)
     w.visible = false
     widgets[id] = w
     outer.append(w)
+  }
+
+  function construir(id: string, Component: (navegacion: NavegacionBusqueda) => unknown): Gtk.Widget {
+    let desechar: (() => void) | undefined
+    try {
+      const widget = createRoot((dispose) => {
+        desechar = dispose
+        return Component(navegacion) as Gtk.Widget
+      })
+      if (desechar) ambitos.push(desechar)
+      fallidas.delete(id)
+      return widget
+    } catch (error) {
+      try { desechar?.() } catch (limpieza) { console.error("[orion] error al limpiar sección:", limpieza) }
+      console.error(`[orion] no se pudo abrir la sección ${id}:`, error)
+      fallidas.add(id)
+      return new Gtk.Box()
+    }
   }
 
   function ajustarAltura(id: string) {
@@ -57,6 +79,15 @@ export default function NavSections({ navegacion }: NavSectionsProps) {
   }
 
   function show(id: string) {
+    const componente = componentes[id]
+    if (fallidas.has(id) && componente) {
+      const anterior = widgets[id]
+      const previo = anterior.get_prev_sibling()
+      const nuevo = construir(id, componente)
+      outer.remove(anterior)
+      outer.insert_child_after(nuevo, previo)
+      widgets[id] = nuevo
+    }
     for (const [wid, w] of Object.entries(widgets)) w.visible = wid === id
     ajustarAltura(id)
     scroll.get_vadjustment().set_value(0)
@@ -64,8 +95,16 @@ export default function NavSections({ navegacion }: NavSectionsProps) {
 
   show(activeSection.get())
   onCleanup(onSectionChange(show))
+  onCleanup(orionVisible.subscribe(() => {
+    if (orionVisible.get() && fallidas.has(activeSection.get())) show(activeSection.get())
+  }))
   // Sin resetear el desplazamiento: esto no es un cambio de sección.
   onCleanup(alturaFranjaInicio.subscribe(() => ajustarAltura(activeSection.get())))
+  onCleanup(() => {
+    for (const desechar of ambitos) {
+      try { desechar() } catch (error) { console.error("[orion] error al cerrar sección:", error) }
+    }
+  })
 
   return scroll
 }

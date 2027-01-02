@@ -3,11 +3,13 @@ import { crearEspera } from "../../../../utilidades/espera.ts"
 import { msHastaSiguienteTick, msHastaSiguienteTickAscendente } from "../../../../utilidades/intervalos.ts"
 import { createState, createEffect } from "ags"
 import { Gtk } from "ags/gtk4"
+import GLib from "gi://GLib"
 import { toggleCalendar } from "../../../../estado/shell.tsx";
 import { timeFormat, formatClock, relojBarraSegundos } from "../../../ajustes/preferences"
 import { ticReloj } from "../../../../servicios/sistema/reloj"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
 import IndicadorAlarma from "./IndicadorAlarma"
+import { crearHoraRespaldo } from "./horaRespaldo"
 import type { EstadoVisibilidadBarra } from "../../../../estado/visibilidadBarra"
 import {
   cronometro,
@@ -29,6 +31,17 @@ import {
  */
 export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadBarra }) {
   const cicloVida = crearCicloVida()
+  const horaRespaldo = crearHoraRespaldo()
+  let horaEnRespaldo = false
+  let segundosHora: number | null = null
+  let ultimoTiempo = 0
+  const tiempoDisponible = () => {
+    try {
+      const actual = tiempoTranscurridoMs()
+      if (Number.isFinite(actual)) ultimoTiempo = actual
+    } catch { /* los contadores conservan el último valor disponible */ }
+    return ultimoTiempo
+  }
 
   /**
    * Lo que hay que pintar. La hora está SIEMPRE; `null` en un contador significa «no ocupa sitio».
@@ -48,11 +61,21 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
   const vistaActual = (): Vista => {
     const t = temporizador.get()
     const c = cronometro.get()
-    const ahora = tiempoTranscurridoMs()
+    const ahora = tiempoDisponible()
+    const segundos = relojBarraSegundos.get()
+    const hora = horaRespaldo.leer(() => {
+      const fecha = GLib.DateTime.new_now_local()
+      return {
+        hora: fecha.get_hour(), minuto: fecha.get_minute(), segundo: fecha.get_second(),
+        texto: formatClock(fecha, undefined, segundos),
+      }
+    }, tiempoTranscurridoMs, timeFormat.get(), segundos)
+    horaEnRespaldo = hora.respaldo
+    segundosHora = hora.segundosDia
     return {
       temporizador: t.estado === "parado" ? null : formatearRestante(restanteTemporizador(t, ahora)),
       cronometro: c.estado === "corriendo" ? formatearCronometroCorto(transcurrido(c, ahora)) : null,
-      hora: formatClock(undefined, undefined, relojBarraSegundos.get()),
+      hora: hora.texto,
     }
   }
 
@@ -69,7 +92,7 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
 
   // Cada cifra se realinea con su próximo cambio visible.
   function esperaTick(): number | null {
-    const ahora = tiempoTranscurridoMs()
+    const ahora = tiempoDisponible()
     const t = temporizador.get()
     const c = cronometro.get()
     const esperas: number[] = []
@@ -77,7 +100,17 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
     if (c.estado === "corriendo") esperas.push(msHastaSiguienteTickAscendente(transcurrido(c, ahora), 1000))
     // Con segundos en la hora, al próximo segundo de pared. Sin ellos la hora no añade tick: la
     // mueve el del minuto (`ticReloj`).
-    if (relojBarraSegundos.get()) esperas.push(msHastaSiguienteTickAscendente(Date.now(), 1000))
+    if (horaEnRespaldo) {
+      // Reintenta incluso si el tic global se detuvo. El contador propio solo vive
+      // mientras se ve la barra, igual que los demás contadores.
+      const resolucion = relojBarraSegundos.get() ? 1000 : 60_000
+      const fase = segundosHora === null ? 0 : segundosHora * 1000
+      esperas.push(msHastaSiguienteTickAscendente(fase, resolucion))
+    } else if (relojBarraSegundos.get()) {
+      let pared = 0
+      try { pared = Date.now() } catch { /* se reintenta en un segundo */ }
+      esperas.push(Number.isFinite(pared) ? msHastaSiguienteTickAscendente(pared, 1000) : 1000)
+    }
     return esperas.length === 0 ? null : Math.min(...esperas)
   }
 
@@ -86,7 +119,10 @@ export default function Reloj({ visibilidad }: { visibilidad: EstadoVisibilidadB
     // `refrescar` se activa durante la animación de entrada, antes que `visible`.
     const espera = visibilidad.refrescar.get() ? esperaTick() : null
     if (espera === null) tick.cancelar()
-    else tick.programar(espera, sincronizar)
+    else tick.programar(espera, () => {
+      if (horaEnRespaldo) horaRespaldo.avanzar(espera)
+      sincronizar()
+    })
   }
 
   // Repinta al instante cuando el usuario cambia el formato en Ajustes > Región, fecha y hora.

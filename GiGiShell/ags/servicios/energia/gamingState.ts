@@ -70,7 +70,6 @@ function publicarEstado(): void {
 
 export function initGamingState(): void {
   if (iniciado) return
-  iniciado = true
   iniciarRegistroJuegos()
   pid = obtenerPid()
   // Reiniciar con un juego ya abierto comienza una gracia nueva, como antes.
@@ -84,4 +83,5 @@ export function initGamingState(): void {
   // Tiene suscripción propia: cambiar el escáner sin juegos abiertos no modifica
   // el booleano, pero los lectores deben ver gameScanner actualizado igualmente.
   escanerJuegos.subscribe(publicarEstado)
+  iniciado = true
 }

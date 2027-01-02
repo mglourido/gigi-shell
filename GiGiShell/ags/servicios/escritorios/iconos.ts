@@ -47,51 +47,65 @@ function construirDescripcion(cliente: ClienteEscritorio): string {
 export function obtenerIconosClientesEscritorio(
   clientes: readonly ClienteEscritorio[],
 ): IconoClienteEscritorio[] {
-  return clientes
-    .filter((cliente) => !!cliente.class)
-    .map((cliente) => {
-      const claseAplicacion = cliente.class ?? ""
-      const comunes = {
-        direccion: cliente.address,
-        claseAplicacion,
-        flotante: !!cliente.floating,
-        // Se lee el cliente al pasar el puntero: el título sigue vivo y el foco no recalcula tooltips.
-        descripcion: () => construirDescripcion(cliente),
-      }
-      const claseInicial = cliente.initialClass ?? cliente.initial_class
-      const candidatos = [claseAplicacion, claseInicial].flatMap(candidatosIdentificadorAplicacion)
-      const propio = tamanoPersonalizado(candidatos)
-      const tamanoGlifo = propio ?? TAMANO_GLIFO
-      const tamanoImagen = propio ?? TAMANO_IMAGEN
-      const glifo = glifoDesdeCandidatos(candidatos)
-      if (glifo) {
-        return { ...comunes, icono: glifo, iconoGio: null, esGlifo: true, tamano: tamanoGlifo }
-      }
+  return clientes.flatMap((cliente) => {
+    try {
+      if (!cliente.class) return []
+      return [crearIcono(cliente)]
+    } catch (error) {
+      console.error("[escritorios] no se pudo resolver un icono", error)
+      return []
+    }
+  })
+}
 
-      const iconoOriginal = obtenerIconoOriginalAplicacion(cliente)
-      if (iconoOriginal) {
-        return {
-          ...comunes,
-          icono: iconoOriginal.to_string() ?? claseAplicacion,
-          iconoGio: iconoOriginal,
-          esGlifo: false,
-          tamano: tamanoImagen,
-        }
+function crearIcono(cliente: ClienteEscritorio): IconoClienteEscritorio {
+  const claseAplicacion = cliente.class ?? ""
+  const comunes = {
+    direccion: cliente.address,
+    claseAplicacion,
+    flotante: !!cliente.floating,
+    // Se lee el cliente al pasar el puntero: el título sigue vivo y el foco no recalcula tooltips.
+    descripcion: () => {
+      try { return construirDescripcion(cliente) }
+      catch (error) {
+        console.error("[escritorios] no se pudo obtener el título de un icono", error)
+        return ""
       }
+    },
+  }
+  const claseInicial = cliente.initialClass ?? cliente.initial_class
+  const candidatos = [claseAplicacion, claseInicial].flatMap(candidatosIdentificadorAplicacion)
+  const propio = tamanoPersonalizado(candidatos)
+  const tamanoGlifo = propio ?? TAMANO_GLIFO
+  const tamanoImagen = propio ?? TAMANO_IMAGEN
+  const glifo = glifoDesdeCandidatos(candidatos)
+  if (glifo) {
+    return { ...comunes, icono: glifo, iconoGio: null, esGlifo: true, tamano: tamanoGlifo }
+  }
 
-      const nombreIcono = obtenerNombreIconoAplicacion(cliente)
-      if (nombreIcono) {
-        return { ...comunes, icono: nombreIcono, iconoGio: null, esGlifo: false, tamano: tamanoImagen }
-      }
-      if (esClienteJuego(cliente)) {
-        return { ...comunes, icono: GLIFO_JUEGO, iconoGio: null, esGlifo: true, tamano: tamanoGlifo }
-      }
-      return {
-        ...comunes,
-        icono: obtenerIconoGenericoAplicacion(cliente),
-        iconoGio: null,
-        esGlifo: false,
-        tamano: tamanoImagen,
-      }
-    })
+  const iconoOriginal = obtenerIconoOriginalAplicacion(cliente)
+  if (iconoOriginal) {
+    return {
+      ...comunes,
+      icono: iconoOriginal.to_string() ?? claseAplicacion,
+      iconoGio: iconoOriginal,
+      esGlifo: false,
+      tamano: tamanoImagen,
+    }
+  }
+
+  const nombreIcono = obtenerNombreIconoAplicacion(cliente)
+  if (nombreIcono) {
+    return { ...comunes, icono: nombreIcono, iconoGio: null, esGlifo: false, tamano: tamanoImagen }
+  }
+  if (esClienteJuego(cliente)) {
+    return { ...comunes, icono: GLIFO_JUEGO, iconoGio: null, esGlifo: true, tamano: tamanoGlifo }
+  }
+  return {
+    ...comunes,
+    icono: obtenerIconoGenericoAplicacion(cliente),
+    iconoGio: null,
+    esGlifo: false,
+    tamano: tamanoImagen,
+  }
 }

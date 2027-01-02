@@ -13,14 +13,19 @@ export { ticReloj }
 const espera = crearEspera()
 
 function alinear() {
-  espera.programar(msHastaSiguienteTickAscendente(Date.now(), MINUTO_MS), refrescar)
+  let plazo = MINUTO_MS
+  try {
+    const ahora = Date.now()
+    if (Number.isFinite(ahora)) plazo = msHastaSiguienteTickAscendente(ahora, MINUTO_MS)
+  } catch { /* se vuelve a intentar en el siguiente minuto */ }
+  espera.programar(plazo, refrescar)
 }
 
 function refrescar() {
   // GJS guarda la zona horaria de `Date` y no ve un cambio de /etc/localtime (`GLib.DateTime` sí).
-  System.clearDateCaches()
+  try { System.clearDateCaches() } catch (error) { console.warn("[reloj] no se pudo actualizar la zona horaria:", error) }
   // Antes de avisar: quien repinta con el tic ya cuenta la suspensión.
-  actualizarTiempoSuspendido()
+  try { actualizarTiempoSuspendido() } catch (error) { console.warn("[reloj] no se pudo actualizar la suspensión:", error) }
   // Cada tic corrige la fase tras cambios externos y retrasos del bucle.
   alinear()
   establecerTicReloj(ticReloj.get() + 1)

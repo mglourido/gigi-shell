@@ -15,6 +15,12 @@ export const CREDS_FILE = rutaConfig("spotify-creds.json")
 
 let credsCache: Creds | null | undefined
 let enVuelo: Promise<string | null> | null = null
+let versionCredenciales = 0
+
+export function versionCuentaSpotify(): number {
+  credencialesActuales()
+  return versionCredenciales
+}
 
 function leerCredenciales(): Creds | null {
   try {
@@ -38,6 +44,7 @@ export function hayCredenciales(): boolean {
 }
 
 export function credencialesCambiaron(): void {
+  versionCredenciales++
   credsCache = undefined
   enVuelo = null
   try { GLib.unlink(TOKEN_CACHE) } catch { /* sin caché */ }
@@ -77,11 +84,13 @@ function writeTokenCache(t: TokenCache) {
 }
 
 /** Comparte una renovación entre las consultas simultáneas de la misma cuenta. */
-export function getAccessToken(): Promise<string | null> {
+export function getAccessToken(tokenRechazado?: string): Promise<string | null> {
   const creds = credencialesActuales()
   if (!creds) return Promise.resolve(null)
   const cached = readTokenCache()
-  if (cached && !tokenExpired(cached.expires_at)) return Promise.resolve(cached.access_token)
+  if (cached && cached.access_token !== tokenRechazado && !tokenExpired(cached.expires_at)) {
+    return Promise.resolve(cached.access_token)
+  }
   if (enVuelo) return enVuelo
 
   const solicitud = refrescar(creds).finally(() => {
@@ -103,7 +112,8 @@ async function refrescar(creds: Creds): Promise<string | null> {
     if (credsCache !== creds || typeof json?.access_token !== "string" || !json.access_token) return null
     const cache: TokenCache = {
       access_token: json.access_token,
-      expires_at: Math.floor(Date.now() / 1000) + (json.expires_in || 3600),
+      expires_at: Math.floor(Date.now() / 1000)
+        + (Number.isFinite(json.expires_in) && json.expires_in > 0 ? json.expires_in : 3600),
     }
     writeTokenCache(cache)
     return cache.access_token

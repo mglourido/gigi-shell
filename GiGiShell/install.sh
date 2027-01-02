@@ -45,6 +45,7 @@
 set -euo pipefail
 
 REPO_URL="${GIGISHELL_REPO:-https://github.com/mglourido/gigi-shell.git}"
+GIT_LIMITE_HTTP=(-c http.lowSpeedLimit=1 -c http.lowSpeedTime=60)
 BRANCH="${GIGISHELL_BRANCH:-main}"
 # El repo bare vive fuera de la raíz de $HOME y se maneja con `gigishell <orden git>`, no con el
 # `~/.dotfiles` + `dotfiles` de siempre: ese nombre es el que usa casi cualquiera para SU
@@ -320,7 +321,7 @@ relanzar_instalador_nuevo() {
   local -a opciones=(--actualizar)
   [[ -f "$propio" ]] && command -v git >/dev/null 2>&1 || return 0
   info "Buscando actualizaciones ..."
-  gigishell fetch --prune origin "+refs/heads/*:refs/remotes/origin/*" \
+  gigishell "${GIT_LIMITE_HTTP[@]}" fetch --prune origin "+refs/heads/*:refs/remotes/origin/*" \
     || die "Falló la actualización desde origin. Comprueba la conexión y vuelve a ejecutar el instalador."
   hash="$(git hash-object --no-filters "$propio")" || return 0
   [[ "$hash" == "$(gigishell rev-parse --verify --quiet "HEAD:$ruta")" ]] || return 0
@@ -1163,36 +1164,36 @@ configure_default_shell() {
   zsh_path="$(command -v zsh 2>/dev/null || true)"
   [[ -n "$zsh_path" ]] || {
     warn "Zsh no está instalado; el shell predeterminado se queda como estaba."
-    return
+    return 1
   }
   # Sin esta línea en /etc/shells, chsh lo rechaza para un usuario sin privilegios (y
   # login/SDDM tratarían la cuenta como restringida). El paquete `zsh` la añade solo;
   # comprobarlo distingue "falta el paquete a medio instalar" de "no pude cambiarlo".
   grep -Fxq "$zsh_path" /etc/shells || {
     warn "$zsh_path no figura en /etc/shells; no puedo activarlo como shell predeterminado."
-    return
+    return 1
   }
 
   current_user="$(id -un)"
   current_shell="$(getent passwd "$current_user" | cut -d: -f7)"
   if shell_de_login_es "$current_user" "$zsh_path"; then
     info "Zsh ya es el shell predeterminado de $current_user."
-    return
+    return 0
   fi
 
   if (( ! CAMBIAR_SHELL )); then
     info "Se conserva el shell de inicio actual ($current_shell)."
-    return
+    return 0
   fi
 
   info "Estableciendo Zsh como shell predeterminado de $current_user (shell actual: $current_shell) ..."
-  sudo chsh -s "$zsh_path" "$current_user" || true
-  if shell_de_login_es "$current_user" "$zsh_path"; then
+  if sudo chsh -s "$zsh_path" "$current_user" && shell_de_login_es "$current_user" "$zsh_path"; then
     info "Zsh quedó como shell predeterminado de $current_user; surte efecto al volver a iniciar sesión."
-    return
+    return 0
   fi
   warn "No se pudo cambiar el shell a Zsh (sigue siendo $current_shell). Ejecuta: chsh -s '$zsh_path'"
-  }
+  return 1
+}
 
   case "$MODO_INSTALACION" in
   solo-paquetes) info "Modo: solo instalar paquetes." ;;
@@ -1245,7 +1246,7 @@ configure_default_shell() {
     # Sin esto, un clon fallido deja el directorio a medias y la siguiente ejecución
     # tropieza con él en vez de reintentar limpio.
     # blob:none: el checkout descarga solo los archivos que despliega, sin versiones antiguas.
-    git clone --bare --filter=blob:none "$REPO_URL" "$DOTGIT" || {
+    git "${GIT_LIMITE_HTTP[@]}" clone --bare --filter=blob:none "$REPO_URL" "$DOTGIT" || {
       rm -rf "$DOTGIT"
       die "No se pudo clonar $REPO_URL. Comprueba la conexión y la URL y vuelve a ejecutar el instalador."
     }
@@ -1257,7 +1258,8 @@ configure_default_shell() {
     # Reglas de ignore de $HOME: viven en GiGiShell/ para no ensuciar la raíz del usuario.
     gigishell config core.excludesFile "$GIGISHELL/gitignore-home"
     info "Fetch de origin ..."
-    gigishell fetch --prune origin || die "Falló la actualización desde origin. Comprueba la conexión y vuelve a ejecutar el instalador."
+    gigishell "${GIT_LIMITE_HTTP[@]}" fetch --prune origin \
+      || die "Falló la actualización desde origin. Comprueba la conexión y vuelve a ejecutar el instalador."
 
     gigishell rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" >/dev/null \
     || die "La rama '$BRANCH' no existe en origin. Prueba con GIGISHELL_BRANCH=<rama>."
@@ -1988,7 +1990,8 @@ configure_default_shell() {
     # A un temporal y solo entonces al sitio: una descarga cortada dejaría un .task
     # truncado que MediaPipe rechaza al arrancar con un error de FlatBuffer que no dice
     # nada, y el usuario no tendría forma de saber que hay que volver a bajarlo.
-    if curl -fsSL --retry 3 -o "$GESTOS_MODELO.parcial" "$GESTOS_URL"; then
+    if curl -fsSL --connect-timeout 10 --max-time 120 --retry 3 --retry-max-time 180 \
+      -o "$GESTOS_MODELO.parcial" "$GESTOS_URL"; then
       mv -f "$GESTOS_MODELO.parcial" "$GESTOS_MODELO"
     else
       rm -f "$GESTOS_MODELO.parcial"
@@ -2252,7 +2255,6 @@ configure_default_shell() {
     fi
 
   # --- 11. Verificación y notas finales ---
-  if (( ! ACTUALIZAR )); then configure_default_shell; fi
 
 # La validación ya no aborta con `die`. Morir aquí imprimía "la instalación no está
 # completa" y CORTABA antes de las notas finales, que es justo donde se explica qué hacer
@@ -2267,11 +2269,22 @@ if (( ! DESARROLLO )); then limpiar_temporales; fi
 preflight_fallo=0
 if [ -x "$GIGISHELL/bin/preflight.sh" ]; then
   info "Validando la instalación ..."
-  HOME="$HOME" GIGISHELL="$GIGISHELL" "$GIGISHELL/bin/preflight.sh" --installed \
-    || preflight_fallo=1
+  if (( ! ACTUALIZAR && CAMBIAR_SHELL )); then
+    # Primero comprueba que Zsh y sus ficheros arrancan bien. Solo tras pasar
+    # preflight cambia el shell de login, para no dejar al usuario en una shell
+    # recién seleccionada cuya configuración esté rota.
+    HOME="$HOME" GIGISHELL="$GIGISHELL" PREFLIGHT_DEFER_LOGIN_SHELL=1 \
+      "$GIGISHELL/bin/preflight.sh" --installed || preflight_fallo=1
+  else
+    HOME="$HOME" GIGISHELL="$GIGISHELL" "$GIGISHELL/bin/preflight.sh" --installed \
+      || preflight_fallo=1
+  fi
 else
   warn "No se encontró bin/preflight.sh; no puedo validar la instalación."
   preflight_fallo=1
+fi
+if (( ! preflight_fallo && ! ACTUALIZAR && CAMBIAR_SHELL )); then
+  configure_default_shell || preflight_fallo=1
 fi
 # Los de los binarios Rust ya se han pasado al compilarlos.
 if (( DESARROLLO && EJECUTAR_TESTS )) && [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]; then

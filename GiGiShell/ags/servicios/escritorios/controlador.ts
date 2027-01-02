@@ -37,25 +37,29 @@ function conectarSenales() {
     reconectarSenalesMonitores()
     notificarSuscriptores()
   }
-  idsSenales = [
-    hyprland.connect("notify::workspaces", notificarSuscriptores),
-    hyprland.connect("notify::clients", notificarSuscriptores),
-    hyprland.connect("client-moved", notificarSuscriptores),
-    hyprland.connect("notify::focused-client", notificarSuscriptores),
-    hyprland.connect("notify::monitors", reconectar),
+  const conectar = (id: number) => idsSenales.push(id)
+  try {
+    conectar(hyprland.connect("notify::workspaces", notificarSuscriptores))
+    conectar(hyprland.connect("notify::clients", notificarSuscriptores))
+    conectar(hyprland.connect("client-moved", notificarSuscriptores))
+    conectar(hyprland.connect("notify::focused-client", notificarSuscriptores))
+    conectar(hyprland.connect("notify::monitors", reconectar))
     // Pasar una ventana a flotante (o devolverla al mosaico) no cambia la lista de
     // clientes ni el foco: sin esta señal, el puntito de «flotante» de la barra no
     // se enteraría. Astal la emite con el cliente ya actualizado.
-    hyprland.connect("floating", notificarSuscriptores),
+    conectar(hyprland.connect("floating", notificarSuscriptores))
     // Entrar o salir de pantalla completa no altera la lista de clientes ni el foco,
     // así que ninguna de las señales de arriba se entera. `Workspace.has-fullscreen`
     // tampoco sirve: medido, no emite `notify::` — y además vale `true` para una
     // ventana solo MAXIMIZADA, que no es el caso que interesa. Queda el evento crudo
     // de Hyprland; quien lo consuma decide el modo mirando el cliente.
-    hyprland.connect("event", (_origen: unknown, evento: string) => {
+    conectar(hyprland.connect("event", (_origen: unknown, evento: string) => {
       if (evento === "fullscreen") notificarSuscriptores()
-    }),
-  ]
+    }))
+  } catch (error) {
+    desconectarSenales()
+    throw error
+  }
   reconectarSenalesMonitores()
 }
 
@@ -71,8 +75,14 @@ function desconectarSenales() {
  * Las vistas siguen siendo locales: cada suscriptor filtra por su salida. */
 export function suscribirDatosEscritorios(suscriptor: () => void): () => void {
   suscriptores.add(suscriptor)
-  if (suscriptores.size === 1) conectarSenales()
-  suscriptor()
+  try {
+    if (suscriptores.size === 1) conectarSenales()
+    suscriptor()
+  } catch (error) {
+    suscriptores.delete(suscriptor)
+    if (suscriptores.size === 0) desconectarSenales()
+    throw error
+  }
   return () => {
     suscriptores.delete(suscriptor)
     if (suscriptores.size === 0) desconectarSenales()

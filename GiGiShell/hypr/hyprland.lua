@@ -36,12 +36,34 @@ if not config_usuario or config_usuario:sub(1, 1) ~= "/" then
 end
 package.path = package.path .. ";" .. config_usuario .. "/hypr/?.lua"
 
-local util = require("gigishell.util")
+local util_ok, util = pcall(require, "gigishell.util")
+if not util_ok then
+  -- util es la base de los módulos propios. Si una edición futura lo rompe, al
+  -- menos deja un aviso y una vía para abrir terminal; un require sin capturar
+  -- perdería también el resto del config.
+  local detalle = tostring(util):sub(1, 180)
+  pcall(function()
+    hl.notification.create({
+      text = "[GiGiShell Lua] no se pudo cargar gigishell.util: " .. detalle,
+      timeout = 10000,
+      color = "0xffcc4444",
+    })
+  end)
+  pcall(function() hl.bind("SUPER + Q", hl.dsp.exec_cmd("kitty")) end)
+  return
+end
 
 -- Render: la gestión de color del compositor SIGUE apagada — hyprsunset es el
 -- único dueño del CTM del KMS (luz nocturna + atenuación); con las dos activas
 -- la imagen se lava. Ver hypr/CLAUDE.md.
-hl.config({ render = { cm_enabled = false } })
+-- Una versión nueva de Hyprland podría retirar esta opción. No dejes que eso
+-- corte la carga de los módulos ni los atajos del resto del escritorio.
+local render_ok, render_error = pcall(function()
+  hl.config({ render = { cm_enabled = false } })
+end)
+if not render_ok then
+  util.notificar("no se pudo aplicar render.cm_enabled: " .. tostring(render_error):sub(1, 160))
+end
 
 util.carga("gigishell.env")            -- variables de entorno (Qt, toolkits, idioma)
 util.carga("gigishell.monitores")      -- regla comodín de monitores (el fallback)

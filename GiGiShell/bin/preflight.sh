@@ -700,8 +700,12 @@ EOF
   current_user="$(id -un)"
   login_shell="$(getent passwd "$current_user" | cut -d: -f7)"
   # Lee /etc/passwd: $SHELL heredado puede quedar obsoleto tras chsh hasta el siguiente login.
-  [[ "$(readlink -f "$login_shell" 2>/dev/null)" == "$(readlink -f "$(command -v zsh)")" ]] \
-    || fail "Zsh no es el shell predeterminado de $current_user (actual: $login_shell); corré: chsh -s \"$(command -v zsh)\" y volvé a iniciar sesión"
+  if [[ ${PREFLIGHT_DEFER_LOGIN_SHELL:-0} == 1 ]]; then
+    ok "comprobación del shell de login aplazada hasta validar el inicio de Zsh"
+  else
+    [[ "$(readlink -f "$login_shell" 2>/dev/null)" == "$(readlink -f "$(command -v zsh)")" ]] \
+      || fail "Zsh no es el shell predeterminado de $current_user (actual: $login_shell); corré: chsh -s \"$(command -v zsh)\" y volvé a iniciar sesión"
+  fi
   if pacman -Si cachyos-fish-config >/dev/null 2>&1; then
     [[ -r /usr/share/cachyos-fish-config/cachyos-config.fish ]] \
       || fail "falta el perfil Fish de CachyOS (sudo pacman -S --needed cachyos-fish-config)"

@@ -6,13 +6,14 @@ import { cleanHistory, clearHistory, historyEntries } from "../history/historySt
 import type { HistoryEntry } from "../history/historyLogic.ts"
 import { getRelativeTime } from "../store.ts"
 import { ruleFromHistoryEntry } from "./ruleFactory.ts"
-import RuleEditor from "./RuleEditor.tsx"
+import EditorProtegido from "./EditorProtegido.tsx"
 import AppFilterBar from "./AppFilterBar.tsx"
 import EmptyState from "../../../componentes/EmptyState.tsx"
 import { notifDaemonConflict, type DaemonConflict } from "../daemon/comprobacion.ts"
 import BannerConflicto from "../daemon/BannerConflicto.tsx"
 import textos from "../../../textos/ajustes/notificaciones.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear.ts"
+import protegido from "../../ajustes/componentes/protegido.tsx"
 
 export default function HistoryTab() {
   // Barrido al montar: sin él la pestaña enseñaba entradas que ya casan con una regla — entre
@@ -43,7 +44,7 @@ export default function HistoryTab() {
     <box orientation={Gtk.Orientation.VERTICAL} spacing={0} hexpand vexpand>
       <With value={editing}>
         {(e: NotifRule | null) => e
-          ? <RuleEditor rule={e} onClose={cerrarEditor} />
+          ? <EditorProtegido nombre="regla detectada" rule={e} onClose={cerrarEditor} />
           : <box orientation={Gtk.Orientation.VERTICAL} spacing={6} hexpand vexpand>
               <box spacing={8} valign={Gtk.Align.CENTER} hexpand>
                 <label cssClasses={["st-tab-hint"]} label={textos.sinReglas.cabecera} hexpand wrap={true} />
@@ -100,7 +101,7 @@ export default function HistoryTab() {
                               vuelvan a pintar. Con `id={dedupKey}` la fila se congelaría en los
                               valores del primer avistamiento. */}
                           <For each={historyEntries}>
-                            {(entry: HistoryEntry) => (
+                            {(entry: HistoryEntry) => protegido(`notificación detectada ${entry.dedupKey}`, () => (
                               <box cssClasses={["re-row"]} spacing={8} valign={Gtk.Align.CENTER} visible={filter((f) => f === "all" || f === entry.app)} hexpand>
                                 <box orientation={Gtk.Orientation.VERTICAL} spacing={2} hexpand halign={Gtk.Align.START}>
                                   <box spacing={6}>
@@ -122,7 +123,7 @@ export default function HistoryTab() {
                                   <label label={textos.sinReglas.crearRegla} />
                                 </button>
                               </box>
-                            )}
+                            ))}
                           </For>
                         </box>
                       </Gtk.ScrolledWindow>

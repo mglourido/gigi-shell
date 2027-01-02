@@ -1,6 +1,6 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
-import { createComputed, createState, onCleanup } from "ags"
+import { createComputed, createRoot, createState, onCleanup } from "ags"
 import GLib from "gi://GLib"
 import { calendarVisible, setCalendarVisible, panelAutoClose } from "../../estado/shell"
 import { barTopMargin, clasesFondoShell } from "../ajustes/preferences"
@@ -35,14 +35,50 @@ export default function PanelCalendario(gdkmonitor: Gdk.Monitor) {
   const DURACION_SALIDA_MS = 300
   const TOPE_PREPARACION_MS = 120
 
-  const vistaMes = VistaMes()
-  const agenda = AgendaDia()
+  // Mantiene montada cada sección que funciona y vuelve a intentar la que falle
+  // al abrir el panel, sin bloquear la otra pestaña.
+  const pendientes: Array<() => void> = []
+  const ambitos: Array<() => void> = []
+  function seccionRecuperable(nombre: string, construir: () => Gtk.Widget, expandir = false): Gtk.Box {
+    const contenedor = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, hexpand: true })
+    let montada = false
+    const intentar = () => {
+      if (montada) return
+      let desechar: (() => void) | undefined
+      try {
+        const hijo = createRoot((dispose) => {
+          desechar = dispose
+          return construir()
+        })
+        hijo.set_hexpand(true)
+        hijo.set_vexpand(expandir)
+        contenedor.append(hijo)
+        if (desechar) ambitos.push(desechar)
+        montada = true
+      } catch (error) {
+        try { desechar?.() } catch (limpieza) { console.error("[calendario] error al limpiar sección:", limpieza) }
+        console.error(`[calendario] no se pudo abrir ${nombre}:`, error)
+      }
+    }
+    pendientes.push(intentar)
+    intentar()
+    return contenedor
+  }
+  onCleanup(() => {
+    for (const desechar of ambitos) {
+      try { desechar() } catch (error) { console.error("[calendario] error al cerrar sección:", error) }
+    }
+  })
+
+  const vistaMes = seccionRecuperable("el mes", () => VistaMes())
+  const agenda = seccionRecuperable("la agenda", () => AgendaDia(), true)
   vistaMes.set_hexpand(true)
   agenda.set_hexpand(true)
   agenda.set_vexpand(true)
 
   const relojVisible = createComputed(() => calendarVisible() && seccionActiva() === "reloj")
-  const vistaReloj = VistaReloj({ visible: relojVisible })
+  const vistaReloj = seccionRecuperable("el reloj", () => VistaReloj({ visible: relojVisible }), true)
+  vistaReloj.set_vexpand(true)
 
   const pila = new Gtk.Stack()
   pila.set_hexpand(true)
@@ -81,6 +117,7 @@ export default function PanelCalendario(gdkmonitor: Gdk.Monitor) {
   botonReloj.connect("clicked", () => establecerSeccionActiva("reloj"))
 
   function sincronizarPestanas() {
+    for (const intentar of pendientes) intentar()
     const activa = seccionActiva.get()
     pila.set_visible_child_name(activa)
     botonCalendario.set_css_classes(activa === "calendario" ? ["cal-view-tab", "active"] : ["cal-view-tab"])
@@ -98,10 +135,14 @@ export default function PanelCalendario(gdkmonitor: Gdk.Monitor) {
   // borrador, y reconstruir el formulario en cada tecleo destruiría el widget que tiene el foco.
   const hayEdicion = createComputed(() => edicion() !== null)
   function sincronizarEditor() {
-    if (hayEdicion.get()) {
-      editor.montar(() => FormularioEvento())
-    } else {
-      editor.desmontar()
+    try {
+      if (hayEdicion.get()) {
+        if (!editor.montado()) editor.montar(() => FormularioEvento())
+      } else {
+        editor.desmontar()
+      }
+    } catch (error) {
+      console.error("[calendario] no se pudo abrir o cerrar el editor:", error)
     }
   }
   const bajaEdicion = hayEdicion.subscribe(sincronizarEditor)
@@ -160,6 +201,20 @@ export default function PanelCalendario(gdkmonitor: Gdk.Monitor) {
     )
   }
 
+  function iniciarEntradaSegura(): void {
+    try { iniciarEntrada() } catch (error) {
+      console.error("[calendario] no se pudo animar la entrada:", error)
+      entradaPendiente = false
+      entradaActiva = false
+      try { cancelarPreparacion() } catch (_) {}
+      try {
+        envoltorioAnimado?.remove_css_class("cal-preparing")
+        envoltorioAnimado?.remove_css_class("cal-entering")
+        establecerPanelRenderizado(true)
+      } catch (limpieza) { console.error("[calendario] no se pudo mostrar el panel:", limpieza) }
+    }
+  }
+
   function prepararEntrada(): void {
     entradaActiva = true
     entradaPendiente = false
@@ -183,7 +238,7 @@ export default function PanelCalendario(gdkmonitor: Gdk.Monitor) {
       if ((widget.get_height?.() ?? 0) <= 0) return GLib.SOURCE_CONTINUE
       if (++fotogramasVistos < 2) return GLib.SOURCE_CONTINUE
       idTickEntrada = null
-      iniciarEntrada()
+      iniciarEntradaSegura()
       return GLib.SOURCE_REMOVE
     }) ?? null
 
@@ -192,15 +247,18 @@ export default function PanelCalendario(gdkmonitor: Gdk.Monitor) {
       TOPE_PREPARACION_MS,
       () => {
         temporizadorPreparacion = null
-        iniciarEntrada()
+        iniciarEntradaSegura()
         return GLib.SOURCE_REMOVE
       },
     )
   }
 
   const bajaVisibilidad = calendarVisible.subscribe(() => {
+    try {
     establecerTecladoActivo(false)
     if (calendarVisible.get()) {
+      for (const intentar of pendientes) intentar()
+      sincronizarEditor()
       if (temporizadorSalida !== null) {
         GLib.source_remove(temporizadorSalida)
         temporizadorSalida = null
@@ -228,6 +286,18 @@ export default function PanelCalendario(gdkmonitor: Gdk.Monitor) {
       temporizadorSalida = null
       return GLib.SOURCE_REMOVE
     })
+    } catch (error) {
+      console.error("[calendario] no se pudo animar la visibilidad:", error)
+      entradaActiva = false
+      entradaPendiente = false
+      try { cancelarPreparacion() } catch (_) {}
+      try {
+        envoltorioAnimado?.remove_css_class("cal-preparing")
+        envoltorioAnimado?.remove_css_class("cal-entering")
+        envoltorioAnimado?.remove_css_class("cal-leaving")
+        establecerPanelRenderizado(calendarVisible.get())
+      } catch (limpieza) { console.error("[calendario] no se pudo actualizar la visibilidad:", limpieza) }
+    }
   })
 
   onCleanup(() => {

@@ -165,8 +165,8 @@ export function desdeGoogle(
     const f = typeof finCrudo.dateTime === "string" ? desdeRFC3339(finCrudo.dateTime) : null
     inicio = { fecha: i.fecha, hora: i.hora }
     fin = f ? { fecha: f.fecha, hora: f.hora } : { fecha: i.fecha, hora: i.hora }
-    if (inicioCrudo.timeZone) inicio.zonaHoraria = inicioCrudo.timeZone
-    if (finCrudo.timeZone) fin.zonaHoraria = finCrudo.timeZone
+    if (typeof inicioCrudo.timeZone === "string") inicio.zonaHoraria = inicioCrudo.timeZone
+    if (typeof finCrudo.timeZone === "string") fin.zonaHoraria = finCrudo.timeZone
   } else {
     return { tipo: "ignorado", motivo: "sin fechas" }
   }
@@ -177,7 +177,9 @@ export function desdeGoogle(
     inicio,
     fin,
     todoElDia,
-    color: (crudo.colorId && COLOR_DESDE_GOOGLE[crudo.colorId]) || COLOR_POR_DEFECTO,
+    color: typeof crudo.colorId === "string" && Object.hasOwn(COLOR_DESDE_GOOGLE, crudo.colorId)
+      ? COLOR_DESDE_GOOGLE[crudo.colorId]
+      : COLOR_POR_DEFECTO,
     origen: "google",
     calendarioId,
     remotoId,

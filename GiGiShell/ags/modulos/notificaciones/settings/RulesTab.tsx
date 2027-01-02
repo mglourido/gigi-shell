@@ -4,8 +4,9 @@ import { createState, For, With, onCleanup } from "ags"
 import type { NotifRule } from "../rules/types.ts"
 import { rulesFile, allRules, upsertUserRule, setBuiltinOverride } from "../rules/rulesStore.ts"
 import { blankRule, summarizeRule } from "./ruleFactory.ts"
-import RuleEditor from "./RuleEditor.tsx"
+import EditorProtegido from "./EditorProtegido.tsx"
 import AppFilterBar from "./AppFilterBar.tsx"
+import protegido from "../../ajustes/componentes/protegido.tsx"
 import textos from "../../../textos/ajustes/notificaciones.json" with { type: "json" }
 
 export default function RulesTab() {
@@ -29,7 +30,7 @@ export default function RulesTab() {
     <box orientation={Gtk.Orientation.VERTICAL} spacing={0} hexpand vexpand>
       <With value={editing}>
         {(e: NotifRule | null) => e
-          ? <RuleEditor rule={e} onClose={() => setEditing(null)} />
+          ? <EditorProtegido nombre="regla" rule={e} onClose={() => setEditing(null)} />
           : <box orientation={Gtk.Orientation.VERTICAL} spacing={6} hexpand vexpand>
               <box spacing={6} valign={Gtk.Align.CENTER} hexpand>
                 <label cssClasses={["st-tab-hint"]} label={textos.reglas.cabecera} hexpand halign={Gtk.Align.START} />
@@ -43,7 +44,7 @@ export default function RulesTab() {
               <Gtk.ScrolledWindow hscrollbarPolicy={Gtk.PolicyType.NEVER} vscrollbarPolicy={Gtk.PolicyType.AUTOMATIC} hexpand vexpand>
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={4} hexpand>
                   <For each={rules}>
-                    {(r: NotifRule) => (
+                    {(r: NotifRule) => protegido(`regla ${r.id}`, () => (
                       <box cssClasses={["re-row"]} spacing={8} valign={Gtk.Align.CENTER} visible={filter((f) => f === "all" || r.match.app?.value === f)} hexpand>
                         <button
                           cssClasses={r.enabled ? ["re-toggle", "active"] : ["re-toggle"]}
@@ -62,7 +63,7 @@ export default function RulesTab() {
                         </box>
                         <button cssClasses={["re-edit-btn"]} tooltipText={textos.reglas.editar} onClicked={() => setEditing(r)}><label label="󰏫" /></button>
                       </box>
-                    )}
+                    ))}
                   </For>
                 </box>
               </Gtk.ScrolledWindow>

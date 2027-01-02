@@ -175,8 +175,11 @@ function aplicarEscaner(hypr: AstalHyprland.Hyprland, activo: boolean) {
 
 export function iniciarRegistroJuegos(): void {
   if (iniciado) return
-  iniciado = true
   const hypr = AstalHyprland.get_default()
+  // Si Astal todavía no tiene cliente, deja que el siguiente consumidor vuelva
+  // a intentarlo en lugar de fijar para toda la sesión un registro vacío.
+  if (!hypr) return
+  iniciado = true
   escanerActivo = escanerJuegos.get()
   escanerJuegos.subscribe(() => aplicarEscaner(hypr, escanerJuegos.get()))
 

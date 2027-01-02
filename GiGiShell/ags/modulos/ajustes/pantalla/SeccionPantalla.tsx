@@ -78,12 +78,36 @@ export default function SeccionPantalla() {
   // etiquetas de una ventana oculta. Se gatean juntos porque los dos existen solo para
   // pintar algo que nadie está mirando cuando el panel está cerrado.
   let holding = false
+  let unsub: unknown
+  let unsubMon: unknown
+  const liberarRecursos = () => {
+    if (!holding) return
+    holding = false
+    try { releasePoll() } finally { liberarRelojHorario() }
+  }
+  // Se registra antes de adquirir los recursos: si la construcción falla a
+  // medias, al cerrar la sección se liberan también las suscripciones previas.
+  onCleanup(() => {
+    try { liberarRecursos() } catch (error) { console.error("[ajustes] no se pudo liberar Pantalla:", error) }
+    try { if (typeof unsub === "function") unsub() }
+    catch (error) { console.error("[ajustes] no se pudo soltar la visibilidad de Pantalla:", error) }
+    try { if (typeof unsubMon === "function") unsubMon() }
+    catch (error) { console.error("[ajustes] no se pudo soltar los monitores de Pantalla:", error) }
+  })
   const evalPoll = () => {
     const want = settingsPanelVisible.get()
-    if (want && !holding) { acquirePoll(); adquirirRelojHorario(); holding = true }
-    else if (!want && holding) { releasePoll(); liberarRelojHorario(); holding = false }
+    if (want && !holding) {
+      acquirePoll()
+      try {
+        adquirirRelojHorario()
+        holding = true
+      } catch (error) {
+        releasePoll()
+        throw error
+      }
+    } else if (!want) liberarRecursos()
   }
-  const unsub = settingsPanelVisible.subscribe(evalPoll)
+  unsub = settingsPanelVisible.subscribe(evalPoll)
   evalPoll()
 
   // Qué está aplicando el horario AHORA. Es la respuesta visible a "¿por qué se ha
@@ -112,15 +136,8 @@ export default function SeccionPantalla() {
       setSelectedName(f ? f.name : "")
     }
   }
-  const unsubMon = monitors.subscribe(fixSelection)
+  unsubMon = monitors.subscribe(fixSelection)
   fixSelection()
-
-  const cleanup = () => {
-    if (holding) { releasePoll(); liberarRelojHorario(); holding = false }
-    if (typeof unsub === "function") unsub()
-    if (typeof unsubMon === "function") unsubMon()
-  }
-  onCleanup(cleanup)
 
   const selected = createComputed(() => monitors().find((m: any) => m.name === selectedName()) || null)
 

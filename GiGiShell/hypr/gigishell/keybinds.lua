@@ -59,17 +59,43 @@ end
 
 local usados = {}
 
-local function bind(keys, dsp, opts)
+-- Una versión nueva puede retirar un dispatcher o rechazar una combinación.
+-- Aísla solo el registro de cada atajo: así no se pierden los siguientes binds
+-- ni se propaga el error al entry point de Hyprland. Los fallidos no entran en
+-- `usados`, para que nop-binds pueda dejar esa tecla absorbida como respaldo.
+local fallo_bind_avisado = false
+local function registrar_bind(keys, crear_dsp, opts)
+  local ok, dsp = pcall(crear_dsp)
+  if ok then
+    ok, dsp = pcall(function() return hl.bind(keys, dsp, opts) end)
+  end
+  if not ok then
+    if not fallo_bind_avisado then
+      fallo_bind_avisado = true
+      pcall(util.notificar, "un atajo de Hyprland no se pudo registrar («" .. keys .. "»): " .. tostring(dsp):sub(1, 150))
+    end
+    return false
+  end
   usados[normalizar(keys)] = true
-  return hl.bind(keys, dsp, opts)
+  return true
+end
+
+local function bind(keys, dsp, opts)
+  return registrar_bind(keys, function() return dsp end, opts)
+end
+
+local function bind_dsp(keys, crear_dsp, opts)
+  return registrar_bind(keys, crear_dsp, opts)
 end
 
 ---------------------------------------------------------------------aplicaciones
 --discord
-hl.bind(mod .. "+ CTRL + SHIFT + ntilde ", hl.dsp.global("discord:discord-toggle-mute"))
+bind_dsp(mod .. "+ CTRL + SHIFT + ntilde ", function()
+  return hl.dsp.global("discord:discord-toggle-mute")
+end)
 
 --------------------------------------------------------------------- ventanas
-bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen())
+bind_dsp(mod .. " + SHIFT + F", function() return hl.dsp.window.fullscreen() end)
 -- compactar workspaces (elimina huecos, te sigue al nuevo ID). Enlace TARDÍO a
 -- propósito: GiGiShell.compactar la define gigishell/compactar.lua y el orden de
 -- carga no debe importar aquí — si ese módulo no cargó, el atajo calla (el
@@ -98,10 +124,12 @@ end)
 -- Las dos pasan por captura-pantalla.sh, que emite el aviso «Captura guardada» (con
 -- «Abrir ubicación») en vez del de hyprshot. La completa además oculta los popups de
 -- notificaciones mientras captura; la de recorte no: ahí el usuario elige la zona.
-bind(mod .. " + Z", hl.dsp.exec_cmd(util.script_hypr("captura-pantalla.sh") .. " region "
-  .. vars.ruta_captura_pantalla))
-bind(mod .. " + X", hl.dsp.exec_cmd(util.script_hypr("captura-pantalla.sh") .. " monitor "
-  .. vars.ruta_captura_pantalla))
+bind_dsp(mod .. " + Z", function()
+  return hl.dsp.exec_cmd(util.script_hypr("captura-pantalla.sh") .. " region " .. vars.ruta_captura_pantalla)
+end)
+bind_dsp(mod .. " + X", function()
+  return hl.dsp.exec_cmd(util.script_hypr("captura-pantalla.sh") .. " monitor " .. vars.ruta_captura_pantalla)
+end)
 
 -- modo gestos por cámara (toggle). La MISMA tecla enciende y apaga, como las
 -- grabaciones: es un modo, y un modo que se enciende con una combinación y se
@@ -112,20 +140,20 @@ bind(mod .. " + X", hl.dsp.exec_cmd(util.script_hypr("captura-pantalla.sh") .. "
 -- modo NO se autoarranca (no hay línea suya en gigishell/autostart.lua) — enciende
 -- la webcam y la deja ocupada para el resto de apps, así que se pide a
 -- propósito. Ver docs/hyprland-modulos/gestos/README.md.
-bind(mod .. " + SHIFT + G", hl.dsp.exec_cmd(util.script_hypr("gestos.sh")))
+bind_dsp(mod .. " + SHIFT + G", function() return hl.dsp.exec_cmd(util.script_hypr("gestos.sh")) end)
 
 -- portapapeles
-bind(mod .. " + V", hl.dsp.exec_cmd(util.script_hypr("clipboard-history.sh") .. " picker"))
+bind_dsp(mod .. " + V", function() return hl.dsp.exec_cmd(util.script_hypr("clipboard-history.sh") .. " picker") end)
 -- selector de emojis al estilo Windows; `period` es la tecla física "."
-bind(mod .. " + period", hl.dsp.exec_cmd(util.script_hypr("emoji-picker.sh")))
+bind_dsp(mod .. " + period", function() return hl.dsp.exec_cmd(util.script_hypr("emoji-picker.sh")) end)
 -- panel de notificaciones (toggle)
-bind(mod .. " + N", hl.dsp.exec_cmd("ags request toggle-notifications"))
+bind_dsp(mod .. " + N", function() return hl.dsp.exec_cmd("ags request toggle-notifications") end)
 -- panel del calendario (toggle)
-bind(mod .. " + K", hl.dsp.exec_cmd("ags request toggle-calendar"))
+bind_dsp(mod .. " + K", function() return hl.dsp.exec_cmd("ags request toggle-calendar") end)
 -- menú desplegable apps (con traer-instancia-única al workspace actual)
-bind(mod .. " + SPACE", hl.dsp.exec_cmd(util.script_hypr("rofi-launch.py")))
+bind_dsp(mod .. " + SPACE", function() return hl.dsp.exec_cmd(util.script_hypr("rofi-launch.py")) end)
 -- maximizar ventana
-bind(mod .. " + SHIFT + W", hl.dsp.window.fullscreen({ mode = "maximized" }))
+bind_dsp(mod .. " + SHIFT + W", function() return hl.dsp.window.fullscreen({ mode = "maximized" }) end)
 -- pegar ventanas (modo compacto) — inline, ver GiGiShell.toggle_gaps abajo
 bind(mod .. " + SHIFT + E", function() GiGiShell.toggle_gaps() end)
 
@@ -134,19 +162,25 @@ bind(mod .. " + SHIFT + E", function() GiGiShell.toggle_gaps() end)
 -- Toggle: la misma tecla inicia y detiene (ver grabar-pantalla.sh). Pareja de las
 -- capturas de arriba: SHIFT + la misma tecla de alcance.
 -- Ventana seleccionada con audio del sistema.
-bind(mod .. " + SHIFT + Z", hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh") .. " ventana"))
+bind_dsp(mod .. " + SHIFT + Z", function()
+  return hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh") .. " ventana")
+end)
 -- Monitor activo con audio del sistema.
-bind(mod .. " + SHIFT + X", hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh")))
+bind_dsp(mod .. " + SHIFT + X", function() return hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh")) end)
 
 -- Región arbitraria sin audio, con parada manual.
-bind(mod .. " + SHIFT + P", hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh") .. " region"))
+bind_dsp(mod .. " + SHIFT + P", function()
+  return hl.dsp.exec_cmd(util.script_hypr("grabar-pantalla.sh") .. " region")
+end)
 
 -- otros
 -- El terminal y el gestor de archivos siguen Ajustes > Apps predeterminadas y se
 -- resuelven al PULSAR, no al cargar el config (cambiarlos no pide un reload).
 -- `vars.*` queda detrás de `||` por si el script o gio fallan.
-bind(mod .. " + Q", hl.dsp.exec_cmd(util.script_hypr("abrir-terminal.sh") .. " || " .. vars.terminal))
-bind(mod .. " + SHIFT + C", hl.dsp.window.close()) -- killactive
+bind_dsp(mod .. " + Q", function()
+  return hl.dsp.exec_cmd(util.script_hypr("abrir-terminal.sh") .. " || " .. vars.terminal)
+end)
+bind_dsp(mod .. " + SHIFT + C", function() return hl.dsp.window.close() end) -- killactive
 -- Cierra una instantánea de las ventanas del workspace activo. Cada cierre se
 -- dirige a su ventana original para que el cambio de foco entre cierres no
 -- afecte al siguiente; un cliente que falle tampoco impide cerrar los demás.
@@ -163,11 +197,13 @@ bind(mod .. " + CTRL + SHIFT + C", function()
     end)
   end
 end)
-bind(mod .. " + M", hl.dsp.exec_cmd("ags request toggle-quicksettings"))
+bind_dsp(mod .. " + M", function() return hl.dsp.exec_cmd("ags request toggle-quicksettings") end)
 -- Carpeta personal con la app de `inode/directory` en mimeapps.list (Dolphin
 -- mientras no se cambie), siempre en ventana nueva: ver el script.
-bind(mod .. " + E", hl.dsp.exec_cmd(util.script_hypr("abrir-gestor-archivos.sh") .. " || " .. vars.fileManager))
-bind(mod .. " + SHIFT + Q", hl.dsp.window.float({ action = "toggle" }))
+bind_dsp(mod .. " + E", function()
+  return hl.dsp.exec_cmd(util.script_hypr("abrir-gestor-archivos.sh") .. " || " .. vars.fileManager)
+end)
+bind_dsp(mod .. " + SHIFT + Q", function() return hl.dsp.window.float({ action = "toggle" }) end)
 
 -- mover ventanas con teclado / mover el foco
 --
@@ -194,12 +230,13 @@ bind(mod .. " + SHIFT + Q", hl.dsp.window.float({ action = "toggle" }))
 -- tocar el árbol y lo dejaría puesto: la SIGUIENTE ventana que abrieras nacería
 -- en esa dirección sin que nadie la haya pedido.
 for _, d in ipairs({ "left", "right", "up", "down" }) do
+  local direccion = d
   bind(mod .. " + SHIFT + " .. d, function()
-    hl.dispatch(hl.dsp.layout("preselect " .. d))
-    hl.dispatch(hl.dsp.window.move({ direction = d }))
+    hl.dispatch(hl.dsp.layout("preselect " .. direccion))
+    hl.dispatch(hl.dsp.window.move({ direction = direccion }))
     hl.dispatch(hl.dsp.layout("preselect none"))
   end)
-  bind(mod .. " + " .. d, hl.dsp.focus({ direction = d }))
+  bind_dsp(mod .. " + " .. direccion, function() return hl.dsp.focus({ direction = direccion }) end)
 end
 
 -- Mover la ventana activa a otro escritorio, yendo o no con ella según
@@ -228,9 +265,10 @@ end
 -- cuadrante del cursor, que aquí no señala nada (has pulsado una tecla, no
 -- soltado un ratón). Ver gigishell/ventanas.lua.
 for i = 1, 10 do
-  local tecla = tostring(i % 10) -- la tecla 0 es el workspace 10
-  bind(mod .. " + " .. tecla, hl.dsp.focus({ workspace = i }))
-  bind(mod .. " + SHIFT + " .. tecla, function() mover_ventana(i) end)
+  local workspace = i
+  local tecla = tostring(workspace % 10) -- la tecla 0 es el workspace 10
+  bind_dsp(mod .. " + " .. tecla, function() return hl.dsp.focus({ workspace = workspace }) end)
+  bind(mod .. " + SHIFT + " .. tecla, function() mover_ventana(workspace) end)
 end
 
 -- Escritorio ancla
@@ -244,8 +282,8 @@ bind(mod .. " + SHIFT + S", function()
 end)
 
 -- recorrer workspaces existentes con mod + rueda
-bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-bind(mod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+bind_dsp(mod .. " + mouse_down", function() return hl.dsp.focus({ workspace = "e+1" }) end)
+bind_dsp(mod .. " + mouse_up", function() return hl.dsp.focus({ workspace = "e-1" }) end)
 
 -- con ALT además, recorrido completo: del 1 al 10 aunque estén vacíos, más
 -- cualquier otro normal (id > 0) que exista fuera de ese rango, en orden y en
@@ -303,8 +341,8 @@ bind(mod .. " + SHIFT + mouse_up", function() mover_ventana("r-1") end)
 --
 -- El { mouse = true } del ejemplo oficial no vale como alternativa: hl.bind no
 -- lee esa clave (ver la cabecera del módulo).
-bind(mod .. " + mouse:272", hl.dsp.window.drag())
-bind(mod .. " + mouse:273", hl.dsp.window.resize())
+bind_dsp(mod .. " + mouse:272", function() return hl.dsp.window.drag() end)
+bind_dsp(mod .. " + mouse:273", function() return hl.dsp.window.resize() end)
 
 -- Dos binds MÁS sobre la misma combinación que el arrastre: gigishell/reparto-ventanas.lua
 -- necesita saber cuándo empieza y cuándo acaba para, si la ventana cayó en un
@@ -331,18 +369,18 @@ bind("mouse:274", function()
 end, { non_consuming = true })
 
 -------------------------------------------------------- teclas multimedia (bindel)
-bind("XF86AudioRaiseVolume",
-  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+; timeout 2 ags request volume-osd"),
-  { repeating = true, locked = true })
-bind("XF86AudioLowerVolume",
-  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; timeout 2 ags request volume-osd"),
-  { repeating = true, locked = true })
-bind("XF86AudioMute",
-  hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; timeout 2 ags request volume-osd"),
-  { repeating = true, locked = true })
-bind("XF86AudioMicMute",
-  hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; timeout 2 ags request mic-osd"),
-  { repeating = true, locked = true })
+bind_dsp("XF86AudioRaiseVolume", function()
+  return hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+; timeout 2 ags request volume-osd")
+end, { repeating = true, locked = true })
+bind_dsp("XF86AudioLowerVolume", function()
+  return hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; timeout 2 ags request volume-osd")
+end, { repeating = true, locked = true })
+bind_dsp("XF86AudioMute", function()
+  return hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; timeout 2 ags request volume-osd")
+end, { repeating = true, locked = true })
+bind_dsp("XF86AudioMicMute", function()
+  return hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; timeout 2 ags request mic-osd")
+end, { repeating = true, locked = true })
 -- El brillo lo aplica AGS (servicios/pantalla/brightness.ts), no brightnessctl
 -- desde aquí: el hardware depende de la máquina — panel interno (sysfs) en el
 -- portátil, DDC/CI sobre el cable de vídeo en el sobremesa — y AGS además
@@ -355,13 +393,13 @@ bind("XF86AudioMicMute",
 -- cuenta y mueve solo el tramo de hardware, sin OSD ni gamma. Va por pedir-ags.sh
 -- y no por `ags request … ||` a pelo: esos tres casos salen con código 0 y el `||`
 -- no se enteraría (ver «Puente con AGS» en hypr/CLAUDE.md). Ver brillo/CLAUDE.md.
-bind("XF86MonBrightnessUp",
-  hl.dsp.exec_cmd(util.script_hypr("pedir-ags.sh") .. " brightness-up >/dev/null || ~/.local/bin/gigishell-brillo up"),
-  { repeating = true, locked = true })
-bind("XF86MonBrightnessDown",
-  hl.dsp.exec_cmd(util.script_hypr("pedir-ags.sh") .. " brightness-down >/dev/null || ~/.local/bin/gigishell-brillo down"),
-  { repeating = true, locked = true })
-bind("XF86Calculator", hl.dsp.exec_cmd("qalculate-gtk"))
+bind_dsp("XF86MonBrightnessUp", function()
+  return hl.dsp.exec_cmd(util.script_hypr("pedir-ags.sh") .. " brightness-up >/dev/null || ~/.local/bin/gigishell-brillo up")
+end, { repeating = true, locked = true })
+bind_dsp("XF86MonBrightnessDown", function()
+  return hl.dsp.exec_cmd(util.script_hypr("pedir-ags.sh") .. " brightness-down >/dev/null || ~/.local/bin/gigishell-brillo down")
+end, { repeating = true, locked = true })
+bind_dsp("XF86Calculator", function() return hl.dsp.exec_cmd("qalculate-gtk") end)
 
 -- Botón de encendido físico. La acción la decide `botonApagado` de
 -- preferences.json (Ajustes > Energía), leída EN CADA PULSACIÓN por
@@ -408,22 +446,22 @@ bind("switch:off:Lid Switch", function()
 end, { locked = true })
 
 -- Requiere playerctl (los bindl de multimedia)
-bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
-bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+bind_dsp("XF86AudioNext", function() return hl.dsp.exec_cmd("playerctl next") end, { locked = true })
+bind_dsp("XF86AudioPause", function() return hl.dsp.exec_cmd("playerctl play-pause") end, { locked = true })
+bind_dsp("XF86AudioPlay", function() return hl.dsp.exec_cmd("playerctl play-pause") end, { locked = true })
+bind_dsp("XF86AudioPrev", function() return hl.dsp.exec_cmd("playerctl previous") end, { locked = true })
 
 ------------------------------------------------------------------------ paneles
 -- panel de ajustes (toggle)
-bind(mod .. " + J", hl.dsp.exec_cmd("ags request toggle-settings"))
-bind(mod .. " + SHIFT + J", hl.dsp.layout("togglesplit")) -- dwindle
+bind_dsp(mod .. " + J", function() return hl.dsp.exec_cmd("ags request toggle-settings") end)
+bind_dsp(mod .. " + SHIFT + J", function() return hl.dsp.layout("togglesplit") end) -- dwindle
 -- Orion. Enlace TARDÍO como los demás GiGiShell.*: lo define gigishell/orion.lua, que
 -- comprueba la preferencia `orion` antes de mandar el toggle a AGS.
 bind(mod .. " + ALT + SPACE", function()
   if GiGiShell.toggle_orion then GiGiShell.toggle_orion() end
 end)
 -- toggle de la barra (muestra/oculta; se auto-oculta al pasar el mouse)
-bind(mod .. " + B", hl.dsp.exec_cmd("ags request toggle-bar"))
+bind_dsp(mod .. " + B", function() return hl.dsp.exec_cmd("ags request toggle-bar") end)
 
 -- Suspensión falsa: entrar y salir (el mismo atajo hace las dos cosas, como el
 -- resto de los toggles de aquí). El punto de entrada es el `requestHandler` de
@@ -444,8 +482,9 @@ bind(mod .. " + B", hl.dsp.exec_cmd("ags request toggle-bar"))
 -- Restaura brillo, opacidad, DND, perfil TLP y descongela las apps, pero
 -- hyprlock sigue delante pidiendo la contraseña — que es justo lo que se quiere
 -- de una función que asume que el usuario no está delante.
-bind(mod .. " + SHIFT + D", hl.dsp.exec_cmd("ags request toggle-suspension-falsa"),
-  { locked = true })
+bind_dsp(mod .. " + SHIFT + D", function()
+  return hl.dsp.exec_cmd("ags request toggle-suspension-falsa")
+end, { locked = true })
 
 ---------------------------------------------------------------------------------
 -- GiGiShell.toggle_gaps() — inline de scripts/toggle-gaps-borders.sh.

@@ -42,4 +42,9 @@ if [[ -z "$dir" ]]; then
     exit 1
 fi
 
+if [[ ! -x "$SCAN_FILE" ]]; then
+    notificar analisis.sin-analizar -u critical "$APP" "Falta o no se puede ejecutar scan-file.sh: no se ha analizado Descargas." -t 0
+    exit 3
+fi
+
 exec "$SCAN_FILE" "$dir"

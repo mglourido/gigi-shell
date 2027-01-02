@@ -11,7 +11,7 @@ import { obtenerHyprland, suscribirDatosEscritorios } from "../../servicios/escr
 import { esEscritorioEspecial } from "../../servicios/escritorios/especiales"
 import { enfocarEscritorio } from "../../servicios/escritorios/operaciones"
 import { blurSuave } from "../../utilidades/blurSuave"
-import { filtrarVentanasDeUsuario } from "../../servicios/ventanas/emergentesX11"
+import { esVentanaEmergenteX11 } from "../../servicios/ventanas/emergentesX11"
 import { obtenerIconosClientesEscritorio } from "../../servicios/escritorios/iconos"
 import type { ClienteEscritorio, IconoClienteEscritorio } from "../../servicios/escritorios/modelo"
 import { ordenarClientesEscritorio } from "../../servicios/escritorios/orden"
@@ -250,64 +250,78 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
     })
 
     const soltarGrande = () => {
-      detenerGrande()
+      const detener = detenerGrande
       detenerGrande = () => {}
-      if (idGrande !== null) miniaturas.get(idGrande)?.raiz.remove_css_class("ve-seleccionada")
+      const anterior = idGrande
       idGrande = null
       fondoGrande = null
-      contenedorGrande.set_visible(false)
-      const hijo = contenedorGrande.get_first_child()
-      if (hijo) contenedorGrande.remove(hijo)
+      try { detener() } finally {
+        try {
+          if (anterior !== null) miniaturas.get(anterior)?.raiz.remove_css_class("ve-seleccionada")
+        } finally {
+          contenedorGrande.set_visible(false)
+          const hijo = contenedorGrande.get_first_child()
+          if (hijo) contenedorGrande.remove(hijo)
+        }
+      }
     }
 
     const abrirGrande = (id: number) => {
-      soltarGrande()
-      idGrande = id
-      // La miniatura se queda en su sitio y en vivo: solo se marca cuál está abierta.
-      miniaturas.get(id)?.raiz.add_css_class("ve-seleccionada")
-      const tam = tamanoVistaGrande(proporcion, ancho, alto, geometria.height, SEPARACION, MARGEN)
-      const marco = new Gtk.Overlay({ width_request: tam.ancho, height_request: tam.alto, overflow: Gtk.Overflow.HIDDEN })
-      marco.add_css_class("ve-grande")
-      const fondo = new Gtk.Picture({ can_shrink: true, content_fit: Gtk.ContentFit.COVER })
-      if (texturaFondo) fondo.set_paintable(texturaFondo)
-      fondoGrande = fondo
-      const imagen = new Gtk.Picture({ can_shrink: true, content_fit: Gtk.ContentFit.FILL })
-      // Todo en overlays: una textura mayor que el marco (monitor escalado) lo ensancharía si
-      // participara en la medida.
-      marco.set_child(new Gtk.Box())
-      marco.add_overlay(fondo)
-      marco.add_overlay(imagen)
-      alPulsar(marco, (boton) => {
-        if (boton === Gdk.BUTTON_PRIMARY) irA(id)
-        else if (boton === Gdk.BUTTON_SECONDARY) soltarGrande()
-      })
-      contenedorGrande.append(marco)
-      contenedorGrande.set_visible(true)
+      try {
+        soltarGrande()
+        idGrande = id
+        // La miniatura se queda en su sitio y en vivo: solo se marca cuál está abierta.
+        miniaturas.get(id)?.raiz.add_css_class("ve-seleccionada")
+        const tam = tamanoVistaGrande(proporcion, ancho, alto, geometria.height, SEPARACION, MARGEN)
+        const marco = new Gtk.Overlay({ width_request: tam.ancho, height_request: tam.alto, overflow: Gtk.Overflow.HIDDEN })
+        marco.add_css_class("ve-grande")
+        const fondo = new Gtk.Picture({ can_shrink: true, content_fit: Gtk.ContentFit.COVER })
+        if (texturaFondo) fondo.set_paintable(texturaFondo)
+        fondoGrande = fondo
+        const imagen = new Gtk.Picture({ can_shrink: true, content_fit: Gtk.ContentFit.FILL })
+        // Todo en overlays: una textura mayor que el marco (monitor escalado) lo ensancharía si
+        // participara en la medida.
+        marco.set_child(new Gtk.Box())
+        marco.add_overlay(fondo)
+        marco.add_overlay(imagen)
+        alPulsar(marco, (boton) => {
+          if (boton === Gdk.BUTTON_PRIMARY) irA(id)
+          else if (boton === Gdk.BUTTON_SECONDARY) soltarGrande()
+        })
+        contenedorGrande.append(marco)
+        contenedorGrande.set_visible(true)
 
-      const refresco = hyprland.get_focused_monitor()?.refresh_rate ?? 60
-      const a60 = refresco >= REFRESCO_PARA_60_FPS
-      // `detener()` puede dejar un último fotograma en camino.
-      let grandeVigente = true
-      const capturaGrande = iniciarCapturaEscritorios({
-        ancho: Math.round(tam.ancho * escala),
-        alto: Math.round(tam.alto * escala),
-        intervaloMs: a60 ? INTERVALO_GRANDE_MS : INTERVALO_GRANDE_RESPALDO_MS,
-        intervaloRespaldoMs: a60 ? INTERVALO_GRANDE_RESPALDO_MS : undefined,
-        recorte,
-        buferes: BUFERES_GRANDE,
-        imagenFija,
-        soloRefinado: true,
-        alFotograma: (_clave, textura) => {
-          if (grandeVigente) imagen.set_paintable(textura)
-        },
-      })
-      capturaGrande.anadir(id, nombres.get(id) ?? String(id))
-      const liberarRepintado = imagenFija ? undefined :
-        adquirirRepintadoCaptura(id, a60 ? FPS_GRANDE : FPS_CAPTURA_NORMAL)
-      detenerGrande = () => {
-        grandeVigente = false
-        liberarRepintado?.()
-        capturaGrande.detener()
+        const refresco = hyprland.get_focused_monitor()?.refresh_rate ?? 60
+        const a60 = refresco >= REFRESCO_PARA_60_FPS
+        // `detener()` puede dejar un último fotograma en camino.
+        let grandeVigente = true
+        const capturaGrande = iniciarCapturaEscritorios({
+          ancho: Math.round(tam.ancho * escala),
+          alto: Math.round(tam.alto * escala),
+          intervaloMs: a60 ? INTERVALO_GRANDE_MS : INTERVALO_GRANDE_RESPALDO_MS,
+          intervaloRespaldoMs: a60 ? INTERVALO_GRANDE_RESPALDO_MS : undefined,
+          recorte,
+          buferes: BUFERES_GRANDE,
+          imagenFija,
+          soloRefinado: true,
+          alFotograma: (_clave, textura) => {
+            if (grandeVigente) imagen.set_paintable(textura)
+          },
+        })
+        detenerGrande = () => {
+          grandeVigente = false
+          capturaGrande.detener()
+        }
+        capturaGrande.anadir(id, nombres.get(id) ?? String(id))
+        const liberarRepintado = imagenFija ? undefined :
+          adquirirRepintadoCaptura(id, a60 ? FPS_GRANDE : FPS_CAPTURA_NORMAL)
+        detenerGrande = () => {
+          grandeVigente = false
+          try { liberarRepintado?.() } finally { capturaGrande.detener() }
+        }
+      } catch (error) {
+        console.error(`[vista-escritorios] no se pudo abrir la vista grande de ${id}:`, error)
+        try { soltarGrande() } catch (limpieza) { console.error("[vista-escritorios] limpieza de vista grande:", limpieza) }
       }
     }
 
@@ -324,68 +338,98 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
     const actualizarIconos = () => {
       const porEscritorio = new Map<number, ClienteEscritorio[]>()
       try {
-        for (const cliente of filtrarVentanasDeUsuario(hyprland.get_clients() as ClienteEscritorio[])) {
-          const id = cliente.workspace?.id ?? cliente.get_workspace?.()?.id
-          if (typeof id !== "number" || !miniaturas.has(id) || !cliente.class) continue
-          const lista = porEscritorio.get(id) ?? []
-          lista.push(cliente)
-          porEscritorio.set(id, lista)
+        for (const cliente of hyprland.get_clients() as ClienteEscritorio[]) {
+          try {
+            if (esVentanaEmergenteX11(cliente)) continue
+            const id = cliente.workspace?.id ?? cliente.get_workspace?.()?.id
+            if (typeof id !== "number" || !miniaturas.has(id) || !cliente.class) continue
+            const lista = porEscritorio.get(id) ?? []
+            lista.push(cliente)
+            porEscritorio.set(id, lista)
+          } catch (error) { console.error("[vista-escritorios] cliente inválido:", error) }
         }
       } catch (e) {
         console.error("[vista-escritorios] no se pudieron leer las ventanas:", e)
         return
       }
       for (const [id, miniatura] of miniaturas) {
-        const clientes = ordenarClientesEscritorio(porEscritorio.get(id))
-        const firma = clientes
-          .map((c) => `${c.address}|${c.class}|${c.initialClass ?? c.initial_class ?? ""}`)
-          .join(",")
-        if (firma === miniatura.firmaIconos) continue
-        miniatura.firmaIconos = firma
-        // Si falla la resolución, la miniatura se queda con su número.
         try {
-          const iconos = obtenerIconosClientesEscritorio(clientes.slice(0, maxIconos))
-          for (let hijo = miniatura.iconos.get_first_child(); hijo; hijo = miniatura.iconos.get_first_child()) {
-            miniatura.iconos.remove(hijo)
+          const clientes = ordenarClientesEscritorio(porEscritorio.get(id))
+          const firma = clientes
+            .map((c) => `${c.address}|${c.class}|${c.initialClass ?? c.initial_class ?? ""}`)
+            .join(",")
+          if (firma === miniatura.firmaIconos) continue
+          // Si falla la resolución, la miniatura se queda con su número.
+          try {
+            const iconos = obtenerIconosClientesEscritorio(clientes.slice(0, maxIconos))
+            for (let hijo = miniatura.iconos.get_first_child(); hijo; hijo = miniatura.iconos.get_first_child()) {
+              miniatura.iconos.remove(hijo)
+            }
+            let fallo = false
+            for (const icono of iconos) {
+              try { miniatura.iconos.append(crearIconoVentana(icono)) }
+              catch (error) {
+                fallo = true
+                console.error(`[vista-escritorios] icono del escritorio ${id}:`, error)
+              }
+            }
+            if (!fallo) miniatura.firmaIconos = firma
+          } catch (e) {
+            console.error(`[vista-escritorios] iconos del escritorio ${id}:`, e)
           }
-          for (const icono of iconos) miniatura.iconos.append(crearIconoVentana(icono))
-        } catch (e) {
-          console.error(`[vista-escritorios] iconos del escritorio ${id}:`, e)
-        }
+        } catch (error) { console.error(`[vista-escritorios] no se pudo actualizar el escritorio ${id}:`, error) }
       }
     }
 
     const actualizar = () => {
-      const propios = hyprland.get_workspaces()
-        .filter((e) => e.get_monitor()?.name === nombreSalida && !esEscritorioEspecial(e.id))
-        .sort((a, b) => a.id - b.id)
+      const propios = hyprland.get_workspaces().filter((e) => {
+        try { return e.get_monitor()?.name === nombreSalida && !esEscritorioEspecial(e.id) }
+        catch (error) {
+          console.error("[vista-escritorios] no se pudo leer un escritorio:", error)
+          return false
+        }
+      }).sort((a, b) => a.id - b.id)
       const ids = propios.map((e) => e.id)
       if (ids.join() === filasActuales.join()) {
         actualizarIconos()
         return
       }
-      for (const e of propios) nombres.set(e.id, e.name)
+      for (const e of propios) {
+        try { nombres.set(e.id, e.name) }
+        catch (error) { console.error("[vista-escritorios] no se pudo leer el nombre:", error) }
+      }
       for (const id of [...miniaturas.keys()]) {
         if (!ids.includes(id)) {
-          captura.quitar(id)
-          miniaturas.get(id)?.liberarRepintado?.()
+          try { captura.quitar(id) } catch (error) { console.error("[vista-escritorios] error al quitar captura:", error) }
+          try { miniaturas.get(id)?.liberarRepintado?.() } catch (error) {
+            console.error("[vista-escritorios] error al liberar repintado:", error)
+          }
           miniaturas.delete(id)
-          if (idGrande === id) soltarGrande()
+          if (idGrande === id) {
+            try { soltarGrande() } catch (error) { console.error("[vista-escritorios] error al cerrar vista grande:", error) }
+          }
         }
       }
       for (const id of ids) {
         if (miniaturas.has(id)) continue
-        const miniatura = crearMiniatura(id, ancho, alto, (boton) => {
-          if (boton === Gdk.BUTTON_PRIMARY) irA(id)
-          else if (boton === Gdk.BUTTON_SECONDARY) {
-            if (idGrande === id) soltarGrande()
-            else abrirGrande(id)
-          }
-        })
-        if (texturaFondo) miniatura.fondo.set_paintable(texturaFondo)
-        miniaturas.set(id, miniatura)
-        if (!imagenFija) miniatura.liberarRepintado = adquirirRepintadoCaptura(id)
-        captura.anadir(id, nombres.get(id) ?? String(id))
+        try {
+          const miniatura = crearMiniatura(id, ancho, alto, (boton) => {
+            if (boton === Gdk.BUTTON_PRIMARY) irA(id)
+            else if (boton === Gdk.BUTTON_SECONDARY) {
+              if (idGrande === id) soltarGrande()
+              else abrirGrande(id)
+            }
+          })
+          if (texturaFondo) miniatura.fondo.set_paintable(texturaFondo)
+          miniaturas.set(id, miniatura)
+          if (!imagenFija) miniatura.liberarRepintado = adquirirRepintadoCaptura(id)
+          captura.anadir(id, nombres.get(id) ?? String(id))
+        } catch (error) {
+          console.error(`[vista-escritorios] no se pudo crear la miniatura ${id}:`, error)
+          try { miniaturas.get(id)?.liberarRepintado?.() } catch (_) {}
+          miniaturas.delete(id)
+          captura.quitar(id)
+        }
       }
       for (let hijo = cuadricula.get_first_child(); hijo; hijo = cuadricula.get_first_child()) {
         for (let m = (hijo as Gtk.Box).get_first_child(); m; m = (hijo as Gtk.Box).get_first_child()) {
@@ -393,26 +437,35 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
         }
         cuadricula.remove(hijo)
       }
-      for (const fila of repartirFilas(ids)) {
+      for (const fila of repartirFilas(ids.filter((id) => miniaturas.has(id)))) {
         const caja = new Gtk.Box({ spacing: SEPARACION, halign: Gtk.Align.CENTER })
         for (const id of fila) caja.append(miniaturas.get(id)!.raiz)
         cuadricula.append(caja)
       }
-      filasActuales = ids
+      // Si falló una miniatura, el siguiente aviso de Hyprland vuelve a intentarla.
+      filasActuales = ids.filter((id) => miniaturas.has(id))
       actualizarIconos()
     }
 
     // Antes de suscribir nada: si algo de lo que sigue falla, `abrir` aún puede soltar lo ya creado.
     liberar = () => {
       liberar = () => {}
-      dejarDatos()
-      cancelarFondo()
-      soltarGrande()
-      captura.detener()
-      for (const miniatura of miniaturas.values()) miniatura.liberarRepintado?.()
-      blurSuave("escritorios", false)
+      const intentar = (accion: () => void) => {
+        try { accion() } catch (error) { console.error("[vista-escritorios] error de limpieza:", error) }
+      }
+      intentar(dejarDatos)
+      intentar(cancelarFondo)
+      intentar(soltarGrande)
+      intentar(captura.detener)
+      for (const miniatura of miniaturas.values()) {
+        if (miniatura.liberarRepintado) intentar(miniatura.liberarRepintado)
+      }
+      intentar(() => { void blurSuave("escritorios", false).catch((error) =>
+        console.error("[vista-escritorios] no se pudo quitar el blur:", error)) })
       miniaturas.clear()
-      for (let hijo = cuadricula.get_first_child(); hijo; hijo = cuadricula.get_first_child()) cuadricula.remove(hijo)
+      intentar(() => {
+        for (let hijo = cuadricula.get_first_child(); hijo; hijo = cuadricula.get_first_child()) cuadricula.remove(hijo)
+      })
       // Las recolecciones de la captura van por bytes: sin esta, lo último quedaría retenido con
       // el menú cerrado. Fuera de la señal, con los widgets ya soltados.
       setTimeout(() => System.gc(), 0)
@@ -421,8 +474,12 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
     if (nombreSalida) {
       cancelarFondo = cargarFondoMiniatura(nombreSalida, fisico.ancho, fisico.alto, (textura) => {
         texturaFondo = textura
-        for (const m of miniaturas.values()) m.fondo.set_paintable(textura)
-        fondoGrande?.set_paintable(textura)
+        for (const m of miniaturas.values()) {
+          try { m.fondo.set_paintable(textura) }
+          catch (error) { console.error("[vista-escritorios] error al pintar un fondo:", error) }
+        }
+        try { fondoGrande?.set_paintable(textura) }
+        catch (error) { console.error("[vista-escritorios] error al pintar el fondo grande:", error) }
       })
     }
 
@@ -445,7 +502,7 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
       void abrir(apertura).catch((e) => {
         console.error("[vista-escritorios] no se pudo abrir:", e)
         if (apertura !== secuenciaApertura) return
-        ventana.set_visible(false)
+        try { ventana.set_visible(false) } catch (error) { console.error("[vista-escritorios] no se pudo ocultar:", error) }
         liberar()
         cerrarVistaEscritorios()
       })

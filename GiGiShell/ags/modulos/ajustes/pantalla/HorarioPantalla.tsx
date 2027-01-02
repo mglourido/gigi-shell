@@ -25,20 +25,23 @@ let idReloj: number | null = null
 let referenciasReloj = 0
 
 export function adquirirRelojHorario(): void {
-  referenciasReloj++
   establecerHoraHorario(horaActual())
-  if (idReloj !== null) return
-  idReloj = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
-    establecerHoraHorario(horaActual())
-    return GLib.SOURCE_CONTINUE
-  })
+  if (idReloj === null) {
+    idReloj = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
+      try { establecerHoraHorario(horaActual()) }
+      catch (error) { console.error("[ajustes] no se pudo actualizar la hora del horario:", error) }
+      return GLib.SOURCE_CONTINUE
+    })
+  }
+  referenciasReloj++
 }
 
 export function liberarRelojHorario(): void {
   referenciasReloj = Math.max(0, referenciasReloj - 1)
   if (referenciasReloj > 0 || idReloj === null) return
-  GLib.source_remove(idReloj)
+  const anterior = idReloj
   idReloj = null
+  GLib.source_remove(anterior)
 }
 
 // Franja con final vs. "solo la hora a la que empieza" (`end: null`). El segundo existe

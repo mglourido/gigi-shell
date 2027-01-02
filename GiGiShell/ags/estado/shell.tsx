@@ -136,8 +136,8 @@ export function panelAutoClose(close: () => void, graceMs = 300, visible?: BoolA
       if (visible && !hasEntered) return           // aún no se ha pasado el ratón por encima
       if (visible && !visible.get()) return         // el panel ya se está cerrando
       timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, graceMs, () => {
-        close()
         timer = null
+        try { close() } catch (error) { console.error("[paneles] no se pudo cerrar el panel:", error) }
         return GLib.SOURCE_REMOVE
       })
     },
@@ -146,29 +146,34 @@ export function panelAutoClose(close: () => void, graceMs = 300, visible?: BoolA
   }
 }
 
+/** Un panel que falle al cerrarse no debe impedir cerrar los demás ni abrir otro. */
+function cerrarSinInterrumpir(nombre: string, cerrar: () => void) {
+  try { cerrar() } catch (error) { console.error(`[paneles] no se pudo cerrar ${nombre}:`, error) }
+}
+
 export function openPowerMenu() {
-  setQuickSettingsVisible(false)
-  setFunctionsMenuVisible(false)
-  setTrayMenuVisible(false)
-  closeNotifPanel()
-  setCalendarVisible(false)
+  cerrarSinInterrumpir("ajustes rápidos", () => setQuickSettingsVisible(false))
+  cerrarSinInterrumpir("funciones", () => setFunctionsMenuVisible(false))
+  cerrarSinInterrumpir("bandeja", () => setTrayMenuVisible(false))
+  cerrarSinInterrumpir("notificaciones", closeNotifPanel)
+  cerrarSinInterrumpir("calendario", () => setCalendarVisible(false))
   setPowerMenuVisible(true)
 }
 
 export function openQuickSettings() {
-  setPowerMenuVisible(false)
-  setFunctionsMenuVisible(false)
-  setTrayMenuVisible(false)
+  cerrarSinInterrumpir("energía", () => setPowerMenuVisible(false))
+  cerrarSinInterrumpir("funciones", () => setFunctionsMenuVisible(false))
+  cerrarSinInterrumpir("bandeja", () => setTrayMenuVisible(false))
   setQuickSettingsVisible(true)
-  closeNotifPanel()
+  cerrarSinInterrumpir("notificaciones", closeNotifPanel)
 }
 
 export function closeAllPanels() {
-  setPowerMenuVisible(false)
-  setQuickSettingsVisible(false)
-  setFunctionsMenuVisible(false)
-  setTrayMenuVisible(false)
-  closeNotifPanel()
+  cerrarSinInterrumpir("energía", () => setPowerMenuVisible(false))
+  cerrarSinInterrumpir("ajustes rápidos", () => setQuickSettingsVisible(false))
+  cerrarSinInterrumpir("funciones", () => setFunctionsMenuVisible(false))
+  cerrarSinInterrumpir("bandeja", () => setTrayMenuVisible(false))
+  cerrarSinInterrumpir("notificaciones", closeNotifPanel)
 }
 
 /** Cierra los paneles que NO están en `closeAllPanels`: el calendario y Orion.
@@ -178,8 +183,8 @@ export function closeAllPanels() {
  * desde el reloj), así que hay que cerrarlos aparte.
  */
 export function cerrarPanelesNoBarra() {
-  setCalendarVisible(false)
-  if (orionVisible.get()) cerrarOrion()
+  cerrarSinInterrumpir("calendario", () => setCalendarVisible(false))
+  cerrarSinInterrumpir("Orion", () => { if (orionVisible.get()) cerrarOrion() })
 }
 
 /** Deja la pantalla libre antes de abrir la ventana de ajustes.
@@ -191,11 +196,7 @@ export function cerrarPanelesNoBarra() {
  * Orion y el calendario no forman parte de él.
  */
 export function cerrarPanelesParaAjustes() {
-  setPowerMenuVisible(false)
-  setQuickSettingsVisible(false)
-  setFunctionsMenuVisible(false)
-  setTrayMenuVisible(false)
-  closeNotifPanel()
+  closeAllPanels()
   cerrarPanelesNoBarra()
 }
 

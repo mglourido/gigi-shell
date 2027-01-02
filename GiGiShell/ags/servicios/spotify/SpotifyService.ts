@@ -1,7 +1,7 @@
 // Cliente de la Web API de Spotify. Las credenciales y los tokens viven en autenticacion.ts.
 import { curlSecreto } from "../../utilidades/curlSecreto.ts"
 import { parsearDispositivoConnect, type DispositivoConnect } from "./dispositivoConnect"
-import { getAccessToken } from "./autenticacion"
+import { getAccessToken, versionCuentaSpotify } from "./autenticacion"
 
 export { credencialesCambiaron, getAccessToken, hayCredenciales } from "./autenticacion"
 
@@ -21,33 +21,47 @@ function trackUri(trackId: string): string {
 /** `denied` (401/403) = ocultar el corazón hasta volver a vincular; `unavailable` (red/parseo) = solo en esta pista. */
 export type LikeState = "liked" | "unliked" | "denied" | "unavailable"
 
+async function consultar(argumentos: string[]): Promise<{ body: string; code: number }> {
+  const cuenta = versionCuentaSpotify()
+  const sinRespuesta = { body: "", code: 0 }
+  const token = await getAccessToken()
+  if (!token || cuenta !== versionCuentaSpotify()) return sinRespuesta
+
+  const enviar = async (accessToken: string) => splitHttpCode(await curlSecreto(
+    [...argumentos, "-w", "\n%{http_code}"], [], [`Authorization: Bearer ${accessToken}`],
+  ))
+  const respuesta = await enviar(token)
+  if (cuenta !== versionCuentaSpotify()) return sinRespuesta
+  if (respuesta.code !== 401) return respuesta
+
+  const renovado = await getAccessToken(token)
+  if (!renovado || renovado === token || cuenta !== versionCuentaSpotify()) return sinRespuesta
+  const reintento = await enviar(renovado)
+  return cuenta === versionCuentaSpotify() ? reintento : sinRespuesta
+}
+
 /** Consulta si el track está en la biblioteca. Nunca lanza. */
 export async function isLiked(trackId: string): Promise<LikeState> {
-  const token = await getAccessToken()
-  if (!token) return "unavailable"
   try {
-    const out = await curlSecreto(["-s", "--max-time", "10", "-w", "\n%{http_code}",
+    const { body, code } = await consultar(["-s", "--max-time", "10",
       `${LIBRARY}/contains?uris=${trackUri(trackId)}`,
-    ], [], [`Authorization: Bearer ${token}`])
-    const { body, code } = splitHttpCode(out)
+    ])
     if (code === 401 || code === 403) return "denied"
     if (code !== 200) return "unavailable"
     const json = JSON.parse(body)
-    return Array.isArray(json) && json[0] === true ? "liked" : "unliked"
+    if (!Array.isArray(json) || typeof json[0] !== "boolean") return "unavailable"
+    return json[0] ? "liked" : "unliked"
   } catch (e) { return "unavailable" }
 }
 
 /** Guarda (PUT) o quita (DELETE) el track de la biblioteca. true si tuvo éxito. */
 export async function setLiked(trackId: string, liked: boolean): Promise<boolean> {
-  const token = await getAccessToken()
-  if (!token) return false
   try {
-    const out = await curlSecreto(["-s", "--max-time", "10", "-o", "/dev/null", "-w", "%{http_code}",
+    const { code } = await consultar(["-s", "--max-time", "10", "-o", "/dev/null",
       "-X", liked ? "PUT" : "DELETE",
       `${LIBRARY}?uris=${trackUri(trackId)}`,
       "-H", "Content-Length: 0",
-    ], [], [`Authorization: Bearer ${token}`])
-    const code = parseInt(out.trim(), 10)
+    ])
     return code >= 200 && code < 300
   } catch (e) { return false }
 }
@@ -66,13 +80,10 @@ function splitHttpCode(out: string): { body: string; code: number } {
  * PC», que es lo único que dice el MPRIS local. Nunca lanza.
  */
 export async function leerDispositivoActivo(): Promise<DispositivoConnect | null> {
-  const token = await getAccessToken()
-  if (!token) return null
   try {
-    const out = await curlSecreto(["-s", "-m", "5", "-w", "\n%{http_code}",
+    const { body, code } = await consultar(["-s", "-m", "5",
       "https://api.spotify.com/v1/me/player",
-    ], [], [`Authorization: Bearer ${token}`])
-    const { body, code } = splitHttpCode(out)
+    ])
     return code === 200 ? parsearDispositivoConnect(body) : null
   } catch (e) { return null }
 }

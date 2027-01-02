@@ -26,6 +26,21 @@ local function capa(capas, nombre)
   return r
 end
 
+T.caso("un blur rechazado no corta las reglas de las demás capas", function()
+  local m = T.nuevo()
+  local registrar = m.hl.layer_rule
+  m.hl.layer_rule = function(spec)
+    if spec.name == "orion-acrilico" then error("blur no disponible") end
+    registrar(spec)
+  end
+  m.cargar("reglas")
+  local nombres = {}
+  for _, regla in ipairs(m.capas) do nombres[regla.name] = true end
+  T.igual(nombres["quick-settings-acrilico"], true)
+  T.igual(nombres["osd-acrilico"], true)
+  assert(#m.avisos > 0)
+end)
+
 T.caso("los nombres de regla no se repiten (la segunda sustituiría a la primera)", function()
   local m = cargar()
   local vistos = {}

@@ -48,7 +48,13 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
     return { anadir: () => {}, quitar: () => {}, detener: () => {} }
   }
 
-  const entrada = Gio.BufferedInputStream.new_sized(proceso.salida, BYTES_CABECERA + bytesFotograma)
+  let entrada: Gio.BufferedInputStream
+  try {
+    entrada = Gio.BufferedInputStream.new_sized(proceso.salida, BYTES_CABECERA + bytesFotograma)
+  } catch (error) {
+    proceso.detener()
+    throw error
+  }
   const stdin = proceso.entrada
   const codificador = new TextEncoder()
   let bytesDesdeRecoleccion = 0
@@ -77,12 +83,20 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
           System.gc()
         }
         leer()
-      } catch (error) { console.error("Vista de escritorios:", error) }
+      } catch (error) {
+        console.error("Vista de escritorios:", error)
+        cancelable.cancel()
+        proceso.detener()
+      }
     },
     alFin: () => {},
     alError: (error: unknown) => { if (!cancelable.is_cancelled()) console.error("Vista de escritorios:", error) },
   }
-  leer()
+  try { leer() } catch (error) {
+    cancelable.cancel()
+    proceso.detener()
+    throw error
+  }
 
   const orden = (texto: string) => {
     try {

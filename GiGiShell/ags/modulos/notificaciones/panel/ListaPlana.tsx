@@ -6,6 +6,7 @@ import {
   type StoredNotification,
 } from "../store"
 import ItemNotificacion from "./item/ItemNotificacion"
+import protegido from "../../ajustes/componentes/protegido.tsx"
 
 export interface PropiedadesListaNotificaciones {
   conservarScroll: (actualizar: () => void) => void
@@ -31,12 +32,12 @@ export default function ListaPlana({
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
       <For each={montadas}>
-        {(notificacion: StoredNotification) => (
+        {(notificacion: StoredNotification) => protegido(`notificación ${notificacion.id}`, () => (
           <box visible={activeAppFilter((filtro) =>
             filtro === "all" || filtro === notificacion.appName)}>
             <ItemNotificacion notif={notificacion} />
           </box>
-        )}
+        ))}
       </For>
     </box>
   )
