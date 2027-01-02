@@ -58,7 +58,7 @@ import {
   nightOn,
   toggleNightNow,
 } from "../../servicios/pantalla/service"
-import { DisplaySelect } from "../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../componentes/DisplaySelect"
 import { InlineEditableValue } from "../../componentes/InlineEditableValue"
 import { getBluetoothTileInfo } from "../../servicios/bluetooth/tileState"
 import {

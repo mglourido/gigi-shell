@@ -35,9 +35,10 @@
 // arreglo y arregla de paso un hueco: unos cascos USB enchufados a mitad de sesión no
 // recuperaban su volumen hasta que abrías el submenú.
 
-import AstalWp from "gi://AstalWp"
+import type AstalWp from "gi://AstalWp"
 import { audioPresets, recordarPreset, type TipoMezcla } from "./presetsApps"
 import { aplicarAlInicializar, olvidarEndpoint } from "./escrituraVolumen"
+import { obtenerAudioWirePlumber } from "./wireplumber"
 import { VOLUMEN_MAX } from "./volumenAmplificado"
 import { crudoDesdePorcentajeMic } from "./volumenMicrofono"
 
@@ -127,8 +128,7 @@ export function initPresetsDispositivos() {
   if (iniciado) return
   iniciado = true
 
-  let audio: AstalWp.Audio | null = null
-  try { audio = AstalWp.get_default()?.audio ?? null } catch { audio = null }
+  const audio: AstalWp.Audio | null = obtenerAudioWirePlumber()
   if (!audio) {
     console.error("[presetsDispositivos] AstalWp no disponible: los presets por dispositivo no se aplicarán")
     return

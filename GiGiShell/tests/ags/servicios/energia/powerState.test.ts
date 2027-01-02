@@ -13,7 +13,7 @@ const bateria = {
 }
 simular({
   "gi://GLib": { default: GLib },
-  "gi://AstalBattery": { default: { get_default: () => bateria } },
+  "gi://AstalBattery": { default: { State: { FULLY_CHARGED: 4 }, get_default: () => bateria } },
   ags: { createState },
 })
 const RAIZ = "../../../../ags/servicios/energia/powerState.ts"

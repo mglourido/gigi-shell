@@ -6,7 +6,7 @@ import { cargarJson, saveJsonAsync } from "../almacenamiento/json"
 import { rutaConfig, rutaXdgConfig } from "../almacenamiento/rutas.ts"
 import { sanearComando } from "./appsInicioModelo"
 import { sincronizarTerminalKde } from "./integracionKde"
-import type { AppCandidata } from "./appsPredeterminadas.modelo"
+import { aCandidata, type AppCandidata } from "./appsPredeterminadas.modelo"
 
 const ETIQUETA = "apps-predeterminadas"
 const RUTA = rutaConfig("apps-predeterminadas.json")
@@ -14,14 +14,6 @@ const VERSION = 1
 const TERMINAL_POR_DEFECTO = "kitty.desktop"
 
 let terminalElegida: string | null = null
-
-function aCandidata(app: Gio.AppInfo): AppCandidata {
-  return {
-    id: app.get_id() ?? "",
-    nombre: app.get_display_name() || app.get_name() || app.get_id() || "",
-    icono: app.get_icon()?.to_string() ?? "",
-  }
-}
 
 function categoriasDe(app: Gio.AppInfo): string {
   return (app as unknown as { get_categories?: () => string | null }).get_categories?.() ?? ""
@@ -39,6 +31,8 @@ export function candidatasTerminal(): AppCandidata[] {
 /** La guardada si sigue instalada; si no, kitty (lo que ya lanzaba SUPER+Q); si no, la primera. */
 function appTerminalActual(): Gio.AppInfo | null {
   const instaladas = terminalesInstaladas()
+  // La memoria va primero porque el JSON se escribe asíncrono: releerlo justo
+  // después de `fijarTerminal` devolvería todavía la elección anterior.
   terminalElegida ??= cargarJson<{ terminal?: { id?: string } }>(RUTA, {}, ETIQUETA).terminal?.id ?? null
   return instaladas.find((a) => a.get_id() === terminalElegida)
     ?? instaladas.find((a) => a.get_id() === TERMINAL_POR_DEFECTO)
@@ -54,7 +48,7 @@ export function actualTerminal(): AppCandidata | null {
 export interface LanzadorTerminal {
   /** Comando del terminal (`Exec` sin códigos de campo), ya partido en argumentos. */
   argv: string[]
-  /** `X-TerminalArgExec`: separa el terminal de lo que ejecuta. */
+  /** `X-TerminalArgExec`: separa el terminal de lo que ejecuta. La especificación fija `-e` por defecto. */
   argExec: string
   /** `X-TerminalArgHold`: bandera para mantener la ventana abierta, si existe. */
   argHold: string

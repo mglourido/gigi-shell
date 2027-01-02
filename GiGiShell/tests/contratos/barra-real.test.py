@@ -647,7 +647,7 @@ class Desplegables(Caso):
         self.hasta(lambda: not capa("functions-menu"), "el logo de Arch no cierra su menú")
 
     def test_funciones_cpu_y_ram(self):
-        self.instalado("btop", "modulos/barra/indicadores/sistema/Recursos.tsx")
+        self.instalado("btop", "servicios/sistema/monitorRecursos.ts")
         self.esperados = ["Could not move child process into a systemd scope"]  # la jaula no tiene systemd
         menu = self.abrir_funciones()
         menu.pulsar("CPU / RAM OFF")
@@ -1052,7 +1052,7 @@ class Bandeja(Caso):
 
 
 class Escritorios(Caso):
-    FICHEROS = ("modulos/barra/escritorios/BotonEscritorio.tsx",)
+    FICHEROS = ("modulos/barra/escritorios/BotonEscritorio.tsx", "servicios/ventanas/acciones.ts")
 
     def ir(self, ident):
         e.evaluar(f"hl.dispatch(hl.dsp.focus({{ workspace = {ident} }}))")

@@ -11,9 +11,10 @@ let altavoz: any = {
   description: "Tarjeta interna", name: "alsa_output.falso",
   get_pw_property: () => "Auriculares inventados",
 }
+const wireplumber = { audio: { get defaultSpeaker() { return altavoz } } }
 simular({
   "gi://GLib": { default: { ...GLib, get_monotonic_time: () => us, get_host_name: () => "equipo-falso" } },
-  "gi://AstalWp": { default: { get_default: () => ({ audio: { defaultSpeaker: altavoz } }) } },
+  "gi://AstalWp": { default: { get_default: () => wireplumber } },
   ags: { createState },
   "../multimedia/mpris": { estadoSpotify },
   "./SpotifyService": {

@@ -1,5 +1,4 @@
 import { Gtk, Gdk } from "ags/gtk4"
-import { execAsync } from "ags/process"
 import { panelAutoClose } from "../../../../estado/shell"
 import {
   adquirirDetalleProcesos,
@@ -9,11 +8,11 @@ import {
   ramUsadaGiB,
   usoCpu,
 } from "../../../../servicios/sistema/recursos"
+import { abrirMonitorDeRecursos } from "../../../../servicios/sistema/monitorRecursos"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
 import { colgarDeBarra } from "../../componentes/anclaBarra"
 import { crearControlPopoverAnclado } from "../../componentes/controlPopoverAnclado"
 import type { ControlVisibilidadBarra } from "../../../../estado/visibilidadBarra"
-import { prioridadNormal } from "../../../../utilidades/prioridadNormal"
 
 export default function Recursos({ visibilidad }: { visibilidad: ControlVisibilidadBarra }) {
   const cicloVida = crearCicloVida()
@@ -126,7 +125,7 @@ export default function Recursos({ visibilidad }: { visibilidad: ControlVisibili
       />
       <Gtk.GestureClick
         button={Gdk.BUTTON_SECONDARY}
-        onPressed={() => execAsync(prioridadNormal(["kitty", "--class", "floating_terminal", "-e", "btop"])).catch(console.error)}
+        onPressed={() => { void abrirMonitorDeRecursos().catch(console.error) }}
       />
       <label cssClasses={["icon"]} label="󰻠" />
       <label cssClasses={["label"]} label={usoCpu((uso) => `${uso}%`)} />

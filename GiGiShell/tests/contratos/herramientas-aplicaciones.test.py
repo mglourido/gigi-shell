@@ -40,7 +40,7 @@ class Ayuda(unittest.TestCase):
     def test_curl(self):
         self.ofrece(["curl", "--help", "all"],
                     ["--proto", "--connect-timeout", "--max-time", "--config", "--write-out", "--disable"],
-                    "ags/servicios/seguridad/virustotal.ts", "eventd/src/virustotal.rs")
+                    "ags/utilidades/curlSecreto.ts", "ags/servicios/seguridad/virustotalCliente.ts", "eventd/src/virustotal.rs")
 
     def test_cli_de_ags(self):
         self.ofrece(["ags", "--help"], ["run", "request", "toggle", "quit", "bundle", "types"],
@@ -52,7 +52,7 @@ class Ayuda(unittest.TestCase):
 
     def test_kitty(self):
         self.ofrece(["kitty", "--help"], ["--class", "--hold"],
-                    "ags/modulos/barra/indicadores/sistema/Recursos.tsx",
+                    "ags/servicios/sistema/monitorRecursos.ts",
                     "ags/modulos/orion/data/ejecutables.modelo.ts")
 
     def test_rofimoji_con_lo_que_pasa_el_selector_de_emojis(self):
@@ -203,9 +203,9 @@ class Jaula(unittest.TestCase):
 class Multimedia(unittest.TestCase):
     def test_cava_con_la_configuracion_del_shell(self):
         exigir("cava", "timeout")
-        fichero = "ags/servicios/multimedia/espectro.ts"
+        fichero = "ags/servicios/multimedia/cavaFormato.ts"
         fuente = leer(fichero)
-        plantilla = re.search(r"const configuracion = .*? => `\n(.*?)`\.trimStart\(\)", fuente, re.S)
+        plantilla = re.search(r"function configuracionCava\(.*?return `\n(.*?)`\.trimStart\(\)", fuente, re.S)
         bandas = int(re.search(r"export const BANDAS = (\d+)", fuente)[1])
         escala = int(re.search(r"ESCALA_ESPECTRO = ([\d_]+)",
                                leer("ags/servicios/multimedia/normalizarEspectro.ts"))[1].replace("_", ""))
@@ -213,7 +213,7 @@ class Multimedia(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             audio, config = Path(tmp, "audio"), Path(tmp, "cava.conf")
             os.mkfifo(audio)
-            texto = plantilla[1].replace("${BANDAS}", str(bandas)).replace("${FPS}", "30")
+            texto = plantilla[1].replace("${BANDAS}", str(bandas)).replace("${FPS_CAVA}", "30")
             texto = texto.replace("${ESCALA_ESPECTRO}", str(escala))
             # Sin servidor de audio: la entrada es una tubería con ruido.
             texto = re.sub(r"(?s)\[input\].*?(?=\[output\])", f"[input]\nmethod = fifo\nsource = {audio}\n\n", texto)

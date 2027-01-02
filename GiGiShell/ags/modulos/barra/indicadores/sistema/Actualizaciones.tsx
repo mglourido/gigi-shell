@@ -5,9 +5,9 @@
 // actualizaciones normales de paquetes/dependencias NO hacen aparecer ningún icono
 // (son ruido); se listan como contexto al abrir el popover.
 //
-// No hay polling aquí: hypr/scripts/updates-monitor.sh escribe
-// ~/.config/gigishell/updates.json y esto lo observa con un Gio.FileMonitor, igual que
-// el bar-toggle de state.tsx.
+// No hay polling en la vista: el script escribe `updates.json` y
+// `servicios/sistema/actualizaciones.ts` publica sus cambios con la fuente
+// compartida `fuenteArchivoJson.ts`.
 import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 import { panelAutoClose } from "../../../../estado/shell"

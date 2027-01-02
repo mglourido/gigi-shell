@@ -59,7 +59,7 @@ OBJETOS = {
                       "ags/servicios/red/"),
     "AstalBattery.Device": ([], ["percentage", "charging", "is-present", "time-to-empty", "time-to-full",
                                  "state", "energy-rate", "native-path"], [],
-                            "ags/servicios/energia/powerState.ts"),
+                            "ags/servicios/energia/fuenteBateria.ts"),
     "AstalBluetooth.Bluetooth": (["adapter-added", "adapter-removed", "device-added", "device-removed"],
                                  ["adapter", "devices", "is-powered"], ["get_devices"], "ags/servicios/bluetooth/"),
     "AstalBluetooth.Adapter": ([], ["discovering"], ["start_discovery"], "ags/servicios/bluetooth/"),

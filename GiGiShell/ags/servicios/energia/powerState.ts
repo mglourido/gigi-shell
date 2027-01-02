@@ -7,7 +7,6 @@
 // namespace: ~/.config/power-save/config.json.
 import { createState } from "ags"
 import GLib from "gi://GLib"
-import AstalBattery from "gi://AstalBattery"
 import textos from "../../textos/ajustes/energia.json" with { type: "json" }
 import { formatearTexto } from "../../textos/formatear.ts"
 import { rutaXdgConfig } from "../almacenamiento/rutas.ts"
@@ -16,6 +15,7 @@ import {
   type BrilloAhorroModo, type SfPpd, type SfTlp, type TiempoAhorro,
 } from "./powerConfig.ts"
 export type { BrilloAhorroModo, SfPpd, SfTlp, TiempoAhorro } from "./powerConfig.ts"
+import { leerDatosBateria, observarBateria } from "./fuenteBateria.ts"
 
 const POWER_CONFIG_PATH = rutaXdgConfig("power-save/config.json")
 
@@ -365,8 +365,6 @@ export const [bateriaCargando, _setBateriaCargando] = createState(false)
 /** Carga en porcentaje ENTERO (0..100), no la fracción 0..1 de AstalBattery. */
 export const [bateriaNivel, _setBateriaNivel] = createState(0)
 
-const bat = (() => { try { return AstalBattery.get_default() } catch { return null } })()
-
 // Segundo motivo de las suspensiones del shell, además del ahorro: la SUSPENSIÓN FALSA.
 // Es una variable suelta y no un `createState` importado de `suspensionFalsa.ts` para no
 // cerrar un ciclo de importación (aquel módulo lee los ajustes `sf*` de este). Vive en
@@ -402,9 +400,10 @@ export function fijarModoGaming(v: boolean): void {
 }
 
 function recompute() {
-  const present = !!(bat && bat.isPresent)
-  const charging = present ? bat!.charging : false
-  const pct = present ? Math.round(bat!.percentage * 100) : 0
+  const bateria = leerDatosBateria()
+  const present = !!bateria?.presente
+  const charging = present && !!bateria?.cargando
+  const pct = present ? bateria?.porcentaje ?? 0 : 0
   _setBateriaPresente(present)
   _setBateriaCargando(charging)
   _setBateriaNivel(pct)
@@ -439,9 +438,5 @@ function recompute() {
   _setOpacidadVentanasForzada(sf || (active && opaqueWindowsInPowerSave.get()))
 }
 
-if (bat) {
-  bat.connect("notify::percentage", recompute)
-  bat.connect("notify::charging", recompute)
-  bat.connect("notify::is-present", recompute)
-}
+observarBateria(["notify::percentage", "notify::charging", "notify::is-present"], recompute)
 recompute()

@@ -95,6 +95,7 @@ export type SfTlp = "no-tocar" | "ahorro" | "normal"
  *  MENOS con el equipo desatendido. Ofrecer el perfil que gasta más sería un pie de foto sin
  *  ningún caso de uso detrás. */
 export type SfPpd = "no-tocar" | "power-saver" | "balanced"
+
 const DEFAULTS: PowerConfig = {
   thresholdPct: 15,
   forcePowerSave: false,
@@ -152,7 +153,6 @@ const DEFAULTS: PowerConfig = {
   sfBluetooth: false,
   sfMuteAudio: false,
 }
-
 
 export function crearPowerConfigPredeterminada(): PowerConfig {
   return {

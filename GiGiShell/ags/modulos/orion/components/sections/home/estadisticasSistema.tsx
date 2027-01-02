@@ -4,7 +4,6 @@
 // más allá de montarse en la misma sección — ver `../HomeSection.tsx`.
 
 import { Gtk } from "ags/gtk4"
-import { execAsync } from "ags/process"
 import { ticInicio } from "../../../data/ticInicio"
 import { readFile } from "ags/file"
 import { createState, type Accessor, onCleanup } from "ags"
@@ -16,6 +15,7 @@ import {
   repartirGpus, lectorDe, estaEnUso, usoDesdeReposo, formatearVram, sufijoFabricante,
   type GpuDetectada,
 } from "../../../data/gpus.modelo"
+import { leerNvidiaSmi } from "../../../../../servicios/sistema/nvidiaSmi"
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
@@ -204,20 +204,15 @@ async function actualizarDedicada(conNvidiaSmi: boolean) {
   if (lectorDe(g) === "nvidia-smi") {
     // nvidia-smi es un proceso entero: va a un tic de cada dos (ver `tick`).
     if (!conNvidiaSmi) return
-    try {
-      const out = await execAsync([
-        "nvidia-smi", "-i", g.pci,
-        "--query-gpu=utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits",
-      ])
-      const [pct, usadaMb, totalMb] = out.trim().split(", ").map(s => parseFloat(s.trim()))
-      if (![pct, usadaMb, totalMb].every(Number.isFinite)) throw new Error(out)
-      setDGpu({ visible: true, pct: Math.round(pct), texto: `${Math.round(pct)}%` })
-      setVram({ visible: true, pct: Math.round((usadaMb / totalMb) * 100), texto: formatearVram(usadaMb) })
-    } catch (_) {
+    const medida = await leerNvidiaSmi(g.pci)
+    if (!medida) {
       // Driver ausente o roto: sin dato que enseñar.
       setDGpu(GPU_OCULTA)
       setVram(GPU_OCULTA)
+      return
     }
+    setDGpu({ visible: true, pct: Math.round(medida.usoPct), texto: `${Math.round(medida.usoPct)}%` })
+    setVram({ visible: true, pct: Math.round((medida.vramUsadaMb / medida.vramTotalMb) * 100), texto: formatearVram(medida.vramUsadaMb) })
     return
   }
   const uso = leerUsoSysfs(g)

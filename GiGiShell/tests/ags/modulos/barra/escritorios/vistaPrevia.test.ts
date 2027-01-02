@@ -26,7 +26,7 @@ simular({
     Subprocess: { new: (argv: string[]) => {
       if (fallaLanzar) throw new Error("no está")
       lanzados.push(argv)
-      return { get_stdout_pipe: () => ({}), force_exit: () => matado++ }
+      return { get_stdin_pipe: () => ({}), get_stdout_pipe: () => ({}), force_exit: () => matado++ }
     } },
     BufferedInputStream: { new_sized: () => ({
       get_available: () => disponibles,

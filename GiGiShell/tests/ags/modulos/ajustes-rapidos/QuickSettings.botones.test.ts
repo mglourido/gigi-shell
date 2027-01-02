@@ -56,7 +56,7 @@ if (!sinAgs) {
       setManualTemp: espia("temperatura"), toggleNightNow: espia("luz"),
     },
     "ags/servicios/pantalla/brightness": { applyBrightness: espia("brillo"), brightnessSupported: true },
-    "ags/servicios/pantalla/controls": { DisplaySelect: (p: any) => widget("DisplaySelect", p) },
+    "ags/componentes/DisplaySelect": { DisplaySelect: (p: any) => widget("DisplaySelect", p) },
     "ags/utilidades/deslizador": { conectarCambioDeslizador: (_e: unknown, f: (v: number) => void) => { deslizadores.push(f) } },
     "ags/modulos/ajustes-rapidos/componentes/QsTile": { default: (p: any) => widget("QsTile", p) },
     "ags/componentes/InlineEditableValue": { InlineEditableValue: (p: any) => widget("Valor", p) },

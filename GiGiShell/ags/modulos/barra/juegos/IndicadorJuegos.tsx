@@ -1,13 +1,11 @@
-import AstalHyprland from "gi://AstalHyprland"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import { For, onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
-import { execAsync } from "ags/process"
 
 import { describirJuego, GLIFO_JUEGO } from "../../../servicios/juegos/iconos"
-import { PANTALLA_COMPLETA_REAL } from "../../../servicios/juegos/deteccion"
 import { clientesJuego, iniciarRegistroJuegos } from "../../../servicios/juegos/registro"
+import { cerrarVentana, enfocarJuego as enfocarVentanaJuego } from "../../../servicios/ventanas/acciones"
 import { panelAutoClose } from "../../../estado/shell"
 import { vaciarArbol } from "../../../utilidades/vaciarWidget"
 import { colgarDeBarra } from "../componentes/anclaBarra"
@@ -56,37 +54,17 @@ function nombreParaAyuda(nombre: string): string {
 }
 
 export default function IndicadorJuegos({ visibilidad }: { visibilidad: ControlVisibilidadBarra }) {
-  const hyprland = AstalHyprland.get_default()
   iniciarRegistroJuegos()
   const juegos = clientesJuego((clientes) => clientes.map(crearEntradaJuego))
 
   // Ir al juego: enfocar su ventana (lo que te lleva a su workspace) y, si no está ya
   // en pantalla completa de verdad, ponerla (estado leído en vivo de la caché).
   const enfocarJuego = (direccion: string, activarPantallaCompleta: boolean) => {
-    const direccionNormalizada = direccion.startsWith("0x") ? direccion : `0x${direccion}`
-    execAsync(["hyprctl", "dispatch", `hl.dsp.focus({window='address:${direccionNormalizada}'})`])
-      .then(() => {
-        if (!activarPantallaCompleta) return
-        const clienteActual = hyprland.get_clients().find(
-          (cliente: any) => cliente.address === direccion,
-        )
-        // `fullscreen` es un modo, no un bool: 1 es MAXIMIZADO. Solo saltamos a
-        // fullscreen de verdad si no lo está ya (con la guarda, toggle == poner).
-        // Dirigido con `window=` y con el focus repetido después: si en su escritorio
-        // hay otra ventana maximizada, `on_focus_under_fullscreen = 0` ignora el focus
-        // de arriba y un toggle sin destino maximizaba la otra (issue #337).
-        if (clienteActual && (clienteActual.fullscreen ?? 0) < PANTALLA_COMPLETA_REAL) {
-          return execAsync(["hyprctl", "dispatch", `hl.dsp.window.fullscreen({mode='fullscreen', action='toggle', window='address:${direccionNormalizada}'})`])
-            .then(() => execAsync(["hyprctl", "dispatch", `hl.dsp.focus({window='address:${direccionNormalizada}'})`]))
-        }
-      })
-      .catch(() => {})
+    void enfocarVentanaJuego(direccion, activarPantallaCompleta)
   }
 
   const cerrarJuego = (direccion: string) => {
-    const direccionNormalizada = direccion.startsWith("0x") ? direccion : `0x${direccion}`
-    execAsync(["hyprctl", "dispatch", `hl.dsp.window.close({window='address:${direccionNormalizada}'})`])
-      .catch(() => {})
+    void cerrarVentana(direccion)
   }
 
   // Un botón por juego: icono real de la app y, con el clic derecho, sus acciones.

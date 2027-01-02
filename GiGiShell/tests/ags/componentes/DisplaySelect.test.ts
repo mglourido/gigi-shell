@@ -2,16 +2,16 @@
 // la vez, cierre con clic fuera o al desplazar, y sin señales colgadas al desmontar.
 import assert from "node:assert/strict"
 import test from "node:test"
-import { arbol, createState, emitir, pulsar, textos, tiene, widget } from "../../_gtk.ts"
-import { cargarTsx, sinAgs } from "../../_tsx.ts"
-import { relojes, vencer } from "../energia/_falsos.ts"
-import { desmontar, emisor } from "../../modulos/_dobles.ts"
+import { arbol, createState, pulsar, textos, tiene, widget } from "../_gtk.ts"
+import { cargarTsx, sinAgs } from "../_tsx.ts"
+import { relojes, vencer } from "../servicios/energia/_falsos.ts"
+import { desmontar, emisor } from "../modulos/_dobles.ts"
 
 class Overlay { static toString() { return "Gtk.Overlay" } }
 class ScrolledWindow { static toString() { return "Gtk.ScrolledWindow" } }
 class Viewport { static toString() { return "Gtk.Viewport" } }
 
-const m = sinAgs ? null : await cargarTsx("ags/servicios/pantalla/controls.tsx", {
+const m = sinAgs ? null : await cargarTsx("ags/componentes/DisplaySelect.tsx", {
   dobles: {
     "ags/gtk4": { Gtk: new Proxy({ Overlay, ScrolledWindow, Viewport } as any, {
       get: (t, p: string) => p in t ? t[p] : (globalThis as any).__universal(`Gtk.${p}`),

@@ -11,7 +11,6 @@ import {
 
 export type { AppDesinstalable, ResultadoDesinstalacion } from "./uninstall.system"
 
-
 // ── Cederle la pantalla al diálogo de contraseña ─────────────────────────────
 
 const SONDEO_MS = 40

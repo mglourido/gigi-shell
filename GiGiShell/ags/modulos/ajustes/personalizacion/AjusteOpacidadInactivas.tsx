@@ -3,7 +3,7 @@
 // Desplegable de tres valores de la transparencia de las ventanas al perder el foco.
 // Solo toca la opacidad INACTIVA; lo aplica hypr/gigishell/ventanas.lua.
 import { FilaSelector } from "../componentes"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 import {
   opacidadVentanasInactivas,
   setOpacidadVentanasInactivas,

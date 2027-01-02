@@ -5,10 +5,12 @@ import { interpretarDeteccion, interpretarSalida, type Deteccion, type Resultado
 import { rutaScriptHypr } from "../../../utilidades/rutaScriptHypr"
 import { prioridadNormal } from "../../../utilidades/prioridadNormal"
 
+// Por la ruta canónica del symlink (~/.config/hypr), no por la del repo.
 const SCRIPT = rutaScriptHypr("desinstalar-app.sh")
 
 export interface AppDesinstalable {
   appId: string
+  /** Ruta del `.desktop`; cadena vacía si no se conoce. */
   desktopFile: string
   execRaw: string
   name: string

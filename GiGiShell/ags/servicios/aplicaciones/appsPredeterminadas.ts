@@ -34,7 +34,7 @@
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import { programarRefrescoAsociacionesKde } from "./integracionKde"
-import type { AppCandidata } from "./appsPredeterminadas.modelo"
+import { aCandidata, type AppCandidata } from "./appsPredeterminadas.modelo"
 
 export { actualTerminal, candidatasTerminal, fijarTerminal, lanzadorTerminal } from "./terminalesPredeterminados"
 export type { AppCandidata } from "./appsPredeterminadas.modelo"
@@ -54,6 +54,7 @@ export interface CategoriaMime {
   /** El primero es el representante (candidatas y app actual). */
   mimes: string[]
 }
+
 export const CATEGORIAS: (CategoriaMime & { id: IdCategoria })[] = [
   {
     id: "navegador", icono: "󰖟",
@@ -216,14 +217,6 @@ export function categoriaDeTipo(mime: string): CategoriaMime {
   return { id: mime, icono: "󰈔", mimes: [mime] }
 }
 
-function aCandidata(app: Gio.AppInfo): AppCandidata {
-  return {
-    id: app.get_id() ?? "",
-    nombre: app.get_display_name() || app.get_name() || app.get_id() || "",
-    icono: app.get_icon()?.to_string() ?? "",
-  }
-}
-
 /**
  * Apps que declaran abrir `mime`. Una oculta (`NoDisplay=true`) entra solo si es
  * el AYUDANTE de una app visible instalada —mismo nombre— que no anuncia el tipo
@@ -280,6 +273,7 @@ export function fijarCategoria(categoria: CategoriaMime, idApp: string): boolean
     return false
   }
 }
+
 // ── La lista de «Abrir con» ──────────────────────────────────────────────────
 // Las candidatas de una categoría SON la lista que enseñan Dolphin («Abrir
 // con») y los diálogos GTK: sale de las mismas tres secciones de mimeapps.list

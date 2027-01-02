@@ -9,6 +9,19 @@ const pendientes: (() => void)[] = []
 const invocadas: [number, string][] = []
 const mostradas: string[] = []
 const vigiladas: unknown[] = []
+const oyentesBateria = new Map<number, () => void>()
+let siguienteOyenteBateria = 0
+const bateria = {
+  isPresent: true,
+  charging: false,
+  percentage: 0.42,
+  state: 4,
+  timeToFull: 0,
+  timeToEmpty: 0,
+  energyRate: 0,
+  connect(_senal: string, fn: () => void) { const id = ++siguienteOyenteBateria; oyentesBateria.set(id, fn); return id },
+  disconnect(id: number) { oyentesBateria.delete(id) },
+}
 const conSelector = (leer: any, poner: any) => [Object.assign((f?: (v: any) => unknown) => (f ? { get: () => f(leer.get()) } : leer.get()), leer), poner] as const
 simular({
   ags: { createState: <T>(v: T) => conSelector(...(createState(v) as unknown as [any, any])), onCleanup: (f: () => void) => limpiezas.push(f) },
@@ -21,7 +34,7 @@ simular({
   } }) } },
   "./procesamiento/ubicacionArchivo": { ACCION_MOSTRAR_UBICACION: "gigishell-ubicacion" },
   "../../utilidades/mostrarUbicacion": { mostrarUbicacion: (r: string) => mostradas.push(r) },
-  "gi://AstalBattery": { default: { get_default: () => "bateria-falsa" } },
+  "gi://AstalBattery": { default: { State: { FULLY_CHARGED: 4 }, get_default: () => bateria } },
   "./condiciones/index.ts": { condicion: (n: string) => (n === "x" ? { vigilar: (...a: unknown[]) => (vigiladas.push(a), () => "baja") } : undefined) },
 })
 const base = "../../../../../../ags/modulos/notificaciones"
@@ -74,5 +87,13 @@ test("una condición se vigila con sus servicios; una desconocida no existe", ()
   const resolver = () => {}
   assert.equal(condiciones.getCondition("x")!.watch({ id: 1 } as any, resolver)() as unknown, "baja")
   const [notif, fn, servicios] = vigiladas[0] as any[]
-  assert.deepEqual([notif, fn === resolver, servicios.bateria()], [{ id: 1 }, true, "bateria-falsa"])
+  assert.deepEqual([notif, fn === resolver], [{ id: 1 }, true])
+  const fuente = servicios.bateria()
+  assert.equal(fuente.leerPorcentaje(), 0.42)
+  let cambios = 0
+  const baja = fuente.observarPorcentaje(() => cambios++)
+  oyentesBateria.values().next().value?.()
+  assert.equal(cambios, 1)
+  baja()
+  assert.equal(oyentesBateria.size, 0)
 })

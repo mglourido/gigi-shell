@@ -8,7 +8,7 @@ por nivel de carga, aunque sí puede forzarse.
 
 La página de Ajustes permite configurar el umbral, el brillo objetivo, el refresco y qué medidas se aplican.
 Las medidas que cambian el aspecto o el comportamiento del sistema nacen desactivadas salvo que se indique
-lo contrario. La detección de batería y el estado común viven en `ags/servicios/energia/powerState.ts`.
+lo contrario. La batería se lee en `ags/servicios/energia/fuenteBateria.ts` y el estado común vive en `powerState.ts`.
 
 ## Medidas
 

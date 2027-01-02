@@ -2,9 +2,9 @@ import Gdk from "gi://Gdk"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import System from "system"
+import { iniciarProcesoCapturaEscritorio } from "../../servicios/escritorios/procesoCaptura"
 import { esperarBytesBinarios } from "../../utilidades/leerBloqueBinario"
 
-const RUTA_AYUDANTE = `${GLib.get_home_dir()}/.local/bin/gigishell-vista-escritorio`
 const BYTES_CABECERA = 4
 /** El recolector de JS no percibe el peso de las texturas: ver `modulos/barra/CLAUDE.md`. Se cuenta
  * en bytes porque aquí una textura mide de 1 a 11 MB. */
@@ -28,7 +28,7 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
   const cancelable = new Gio.Cancellable()
   const bytesFotograma = o.ancho * o.alto * 4
   const argumentos = [
-    RUTA_AYUDANTE, "--sesiones",
+    "--sesiones",
     "--ancho", String(o.ancho),
     "--alto", String(o.alto),
     "--intervalo-ms", String(o.intervaloMs),
@@ -39,24 +39,24 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
   if (o.imagenFija) argumentos.push("--imagen-fija")
   if (o.soloRefinado) argumentos.push("--solo-refinado")
 
-  let proceso: Gio.Subprocess
+  let proceso: ReturnType<typeof iniciarProcesoCapturaEscritorio>
   try {
     // stdin queda en un tubo abierto: el ayudante termina cuando se cierra, también si AGS muere.
-    proceso = Gio.Subprocess.new(
-      argumentos,
-      Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
-    )
+    proceso = iniciarProcesoCapturaEscritorio(argumentos)
   } catch (_) {
     // Sin binario las miniaturas se quedan con el fondo y su rótulo.
     return { anadir: () => {}, quitar: () => {}, detener: () => {} }
   }
 
-  const entrada = Gio.BufferedInputStream.new_sized(proceso.get_stdout_pipe()!, BYTES_CABECERA + bytesFotograma)
-  const stdin = proceso.get_stdin_pipe()!
+  const entrada = Gio.BufferedInputStream.new_sized(proceso.salida, BYTES_CABECERA + bytesFotograma)
+  const stdin = proceso.entrada
   const codificador = new TextEncoder()
   let bytesDesdeRecoleccion = 0
 
-  const leer = () => esperarBytesBinarios(entrada, BYTES_CABECERA + bytesFotograma, GLib.PRIORITY_DEFAULT, cancelable, {
+  const leer = () =>
+    esperarBytesBinarios(entrada, BYTES_CABECERA + bytesFotograma, GLib.PRIORITY_DEFAULT, cancelable, lectura)
+  // Fuera de `leer`: así no se crean de nuevo en cada fotograma.
+  const lectura = {
     alDisponible: () => {
       try {
         // Cabecera y datos por separado: `get_data` copia, y copiar 11 MB a JS es lo que se evita.
@@ -80,8 +80,8 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
       } catch (error) { console.error("Vista de escritorios:", error) }
     },
     alFin: () => {},
-    alError: (error) => { if (!cancelable.is_cancelled()) console.error("Vista de escritorios:", error) },
-  })
+    alError: (error: unknown) => { if (!cancelable.is_cancelled()) console.error("Vista de escritorios:", error) },
+  }
   leer()
 
   const orden = (texto: string) => {
@@ -99,7 +99,7 @@ export function iniciarCapturaEscritorios(o: OpcionesCapturaEscritorios) {
     quitar: (clave: number) => orden(`-${clave}`),
     detener: () => {
       cancelable.cancel()
-      proceso.force_exit()
+      proceso.detener()
     },
   }
 }

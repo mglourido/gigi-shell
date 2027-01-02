@@ -1,6 +1,7 @@
-import AstalWp from "gi://AstalWp"
+import type AstalWp from "gi://AstalWp"
 import { createState } from "ags"
 import { Gtk, Gdk } from "ags/gtk4"
+import { obtenerAudioWirePlumber } from "../../../../servicios/multimedia/wireplumber"
 import { leerPredeterminadoAudio, observarPredeterminadoAudio } from "../../../../servicios/multimedia/predeterminadoAudio"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
 import { auricularSilenciado, iconoVolumen } from "./datosVolumen"
@@ -24,9 +25,8 @@ import { tituloBarra } from "../../componentes/tituloBarra"
 // `routes` — ahí los auriculares siguen figurando aunque suene por los altavoces.
 export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilidadBarra }) {
   const cicloVida = crearCicloVida()
-  const wp = AstalWp.get_default()
-  if (!wp?.audio) return (<box />)
-  const audio = wp.audio
+  const audio = obtenerAudioWirePlumber()
+  if (!audio) return (<box />)
 
   let speaker = leerPredeterminadoAudio(audio, "speaker")
 

@@ -52,7 +52,8 @@ pasos que la instalación, no es un script aparte:
   predeterminado. **Una pregunta nueva debe usarla y proponer lo elegido antes**: con `preguntar_si_no`
   volvería a preguntar en cada actualización, y con un valor fijo desharía la elección sin avisar.
 - **No se guarda qué versión se instaló.** `rust-al-dia.sh` compara la fecha del binario con la de su
-  código; un fallo de compilación se reintenta solo. Comparar commits olvidaría lo que falló. Si un crate
+  código, y el contenido de los ficheros instalados junto a él (servicio D-Bus, categorías y unidad de
+  Guardian) con el del repo; un fallo de compilación se reintenta solo. Comparar commits olvidaría lo que falló. Si un crate
   pasa a depender de algo fuera de su carpeta, añádelo a `fuentes`, o no se recompilará al cambiar.
 - `compilacion-rust.conf` cuenta como fuente, así que solo se reescribe si cambia.
 - Ejecutado desde el disco, el script es el de la versión vieja: descarga y se relanza con el de origin,

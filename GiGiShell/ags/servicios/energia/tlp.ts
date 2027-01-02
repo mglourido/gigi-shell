@@ -5,9 +5,9 @@
 
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
-import AstalBattery from "gi://AstalBattery"
 import { createState } from "ags"
 import type { TlpMode, PerfilTlp } from "./tlpPerfilCalculo"
+import { leerDatosBateria } from "./fuenteBateria"
 
 export type { TlpMode, PerfilTlp }
 
@@ -19,12 +19,7 @@ const AVISO_REINSTALAR = "Si el permiso sudo o el ayudante son de una versión a
   + "`bash ~/GiGiShell/install.sh --sin-paquetes` (pedirá la contraseña una vez)."
 
 function batteryPresent(): boolean {
-  try {
-    const bat = AstalBattery.get_default()
-    return !!(bat && bat.isPresent)
-  } catch {
-    return false
-  }
+  return leerDatosBateria()?.presente ?? false
 }
 
 /**

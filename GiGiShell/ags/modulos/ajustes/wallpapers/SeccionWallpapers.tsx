@@ -24,7 +24,7 @@ import {
 } from "../../../servicios/fondos/perfilTransicion"
 import { formatearBytes } from "../../../servicios/disco/formato"
 import { setTransicionFondo, transicionFondo, type TransicionFondo } from "../preferences"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 import TarjetaArranque from "./TarjetaArranque"
 import { crearMiniaturasEnVista } from "./miniaturasEnVista"
 import textos from "../../../textos/ajustes/wallpapers.json" with { type: "json" }
