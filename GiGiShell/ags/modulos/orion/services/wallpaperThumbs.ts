@@ -2,26 +2,10 @@
 //
 // Caché de miniaturas en disco para la rejilla de fondos (RiceSection).
 //
-// El problema: los fondos son enormes (hasta 8192x6144 PNG, ~200 MB la carpeta).
-// Para pintar una miniatura de 168x96, GdkPixbuf tiene que descomprimir la
-// imagen COMPLETA en RAM y luego escalarla — el coste no depende del tamaño al
-// que se muestre, sino del original. Haciéndolo en el hilo principal
-// (`new_from_file_at_scale`) el shell se congelaba ~3,8 s al abrir la sección en
-// cada sesión nueva.
-//
-// Aquí, en tres pasos:
-//   1. Cada fondo tiene su miniatura en ~/.cache/gigishell/wp-thumbs/, con clave =
-//      hash(ruta|tamaño|mtime|dimensiones). La caché es por fichero, así que se
-//      genera SOLO lo que falta: añadir un fondo nuevo, o borrar media caché a
-//      mano, solo cuesta regenerar eso. Y si un fondo se edita, cambian tamaño y
-//      mtime => cambia la clave => la miniatura se rehace sola.
-//   2. Lo cacheado se carga con Gdk.Texture sobre un JPEG de 336x192 — 30 ms los
-//      42 fondos, contra 3813 ms del código anterior. Este es el caso normal.
-//   3. Lo que falta se genera en un SUBPROCESO (`magick`), no en el hilo del
-//      shell: la primera pasada baja a ~2,2 s y, sobre todo, el main loop se
-//      queda libre al 97% (medido) en vez de bloqueado, así que la UI sigue
-//      fluida mientras las miniaturas van apareciendo. Sin ImageMagick se cae al
-//      decodificado asíncrono de GdkPixbuf (más lento, pero sin dependencias).
+// Cada miniatura se guarda en ~/.cache/gigishell/wp-thumbs/ con una clave basada
+// en ruta, tamaño, mtime y dimensiones; solo se regeneran las entradas ausentes
+// o caducadas. La generación corre en un subproceso (`magick`) para no bloquear
+// el hilo de UI, con decodificación asíncrona de GdkPixbuf como alternativa.
 //
 // Tolerancia a caché corrupta: una miniatura ilegible (0 bytes, escritura a
 // medias por un apagón, PNG truncado…) hace que Gdk.Texture lance; se captura,

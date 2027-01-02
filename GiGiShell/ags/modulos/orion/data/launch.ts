@@ -1,12 +1,8 @@
 import { lanzarAnclado } from "../../../utilidades/lanzarAnclado"
 import { registrarApp, type IdentidadApp } from "./historial"
 
-// Punto ÚNICO por el que Orion abre una app. Antes cada sitio (Apps, Inicio,
-// buscador, panel derecho) hacía su propio `sh -c <exec>`, y por eso las apps
-// abiertas desde Orion aparecían en el escritorio donde estuvieras al terminar
-// de cargar en vez de en el que las lanzaste — al contrario que rofi, que sí
-// ancla. El anclaje (y su caída al `sh -c` si falta el script) es la utilidad
-// compartida `utilidades/lanzarAnclado.ts`; aquí se añade el historial.
+// Punto único de lanzamiento de Orion: delega el anclaje al escritorio en
+// `utilidades/lanzarAnclado.ts` y registra la actividad en el historial.
 
 /**
  * Lanza `exec` (una línea de shell, como el `Exec` de un `.desktop`) anclando

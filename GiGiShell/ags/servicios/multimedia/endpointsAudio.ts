@@ -28,12 +28,10 @@
  * es algo que el ordenador pueda saber. Para esas manda el usuario: clic derecho
  * sobre la tarjeta la aparta, y reaparece plegada en "Ocultos" para devolverla.
  *
- * Hubo un intento anterior de resolverlo automáticamente —un interruptor global
- * que escondía TODO lo que casara con `esSalidaDigital`— y se retiró: acertaba
- * en esta máquina por casualidad, pero es una regla por clase para un problema
- * que es por aparato (una TV o una barra de sonido por HDMI sí valen, y una
- * salida analógica que no uses no la tocaba). `esSalidaDigital` sigue viva
- * porque el switch-on-connect la necesita para no adoptar nunca una pantalla.
+ * La detección por clase no basta para decidir qué salidas ocultar: una TV o
+ * barra de sonido por HDMI sí puede usarse, y una salida analógica puede estar
+ * desconectada. Por eso las salidas digitales se ocultan por elección del usuario.
+ * `esSalidaDigital` se usa para que switch-on-connect no adopte una pantalla.
  */
 
 /** Espejo de `AstalWp.Available`. Se replica para no importar GI desde código puro. */
@@ -145,23 +143,10 @@ export function repartirEndpoints<T>(
   return reparto
 }
 
-/** Etiqueta legible y DISTINGUIBLE, partida en dos líneas.
- *
- * `description` es lo que enseñan Discord y pavucontrol ("SIMGOT EW300 DSP
- * Estéreo analógico") y es lo correcto, pero en una fila estrecha con
- * `ellipsize` al final se recorta justo la mitad única cuando varias salidas
- * comparten tarjeta. La versión anterior resolvía eso quedándose SOLO con
- * `device.profile.description`, y el remedio salió peor que la enfermedad: las
- * filas pasaron a llamarse "Estéreo analógico", "Estéreo digital (HDMI)" y
- * "Mono" — sin una palabra sobre QUÉ aparato es, y con dos filas distintas
- * (los cascos USB y la entrada de la placa) leyéndose las dos "Estéreo
- * analógico". De ahí las dos líneas: arriba el aparato, abajo el perfil.
- *
- * `node.nick` es el nombre corto del aparato ("SIMGOT EW300 DSP", "ALC897
- * Digital") y en el HDMI trae además el modelo del monitor leído del EDID
- * ("XG27AQDMES"), que es bastante más útil que "GA106 High Definition Audio
- * Controller". Si falta, se recompone quitándole a `description` el sufijo del
- * perfil, que es literalmente cómo la construye WirePlumber. */
+/** Etiqueta legible y distinguible en dos líneas: aparato arriba y perfil abajo.
+ * `node.nick` incluye el modelo cuando está disponible; `description` permite
+ * reconstruir el nombre del aparato si falta `nick`.
+ */
 export function etiquetaEndpoint(campos: {
   nick?: string | null
   descripcion?: string | null

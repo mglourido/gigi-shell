@@ -61,8 +61,12 @@ Los controles no viven en la cámara sino en el **driver del kernel**: se pierde
   control `inactive` y se descarta en silencio.
 - **`flags=inactive` llega hasta la UI**: un control encadenado a un automático encendido acepta la escritura,
   `v4l2-ctl` sale con 0 y el valor no cambia. La UI lo deshabilita.
+- **Ajustes limita las escrituras mientras se arrastra un control** (`ags/modulos/ajustes/camara/SeccionCamara.tsx`):
+  muestra el valor en vivo, escribe de inmediato y agrupa las escrituras siguientes con un intervalo de 120 ms.
+  Cada escritura ejecuta `v4l2-ctl` y relee los controles, así que mandar una por píxel saturaría el hilo del shell.
+  Tras 400 ms sin movimiento, escribe el valor final, lo persiste en `camara.json` y vuelve a leer los controles.
 - **No existe «cámara por defecto» en Linux** (a diferencia del audio, donde WirePlumber tiene
-  `default.configured.audio.source`; ver `ags/servicios/multimedia/CLAUDE.md`). La «preferida» de GiGiShell vale
+  `default.configured.audio.source`; ver la [guía de audio](../audio/README.md)). La «preferida» de GiGiShell vale
   para vista previa, ajustes e indicador, y la UI lo dice. Resolución y fps los negocia la app al abrir el
   stream (`VIDIOC_S_FMT`): `formatos.ts` es una **ficha informativa**, nunca un desplegable que se aplique.
 - La vista previa («Probar cámara») lanza un `mpv` aparte (clase `gigishell-camara-preview`, regla en

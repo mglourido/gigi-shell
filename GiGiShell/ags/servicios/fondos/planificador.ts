@@ -1,46 +1,7 @@
-// servicios/fondos/planificador.ts
-//
-// El reloj que hace que las franjas horarias de fondos SIRVAN de algo: duerme
-// hasta el próximo límite que de verdad le afecta al fondo que hay puesto y
-// entonces pide `wallpaper.sh --auto`.
-//
-// NO DECIDE NADA. Ni qué fondo toca (eso es `hypr/scripts/lib/seleccion_fondos.py`,
-// el único dueño de esa decisión porque también la toma el arranque de la sesión,
-// en bash y antes de que AGS exista) ni cuándo es el próximo límite (se lo
-// pregunta al mismo script con `next-change`). Aquí solo vive el temporizador,
-// que es lo único que bash no puede tener sin convertirse en un daemon más.
-//
-// UN SOLO TEMPORIZADOR, ARMADO EXACTO, Y NADA DE SONDEO
-// ----------------------------------------------------
-// No hay tick periódico: se duerme el tiempo exacto que falta y punto. Entre dos
-// cambios de franja el coste es literalmente cero — ni un despertar, ni un fork.
-// Y el "tiempo que falta" es el del próximo límite RELEVANTE, no el de cualquier
-// franja definida: con un grupo puesto mandan solo los tramos de ESE grupo (sus
-// variantes no miran las franjas globales), y con un fondo suelto, solo las
-// franjas globales. Los tramos de los demás grupos no pueden cambiar nada de lo
-// que hay en pantalla, así que despertar por ellos sería trabajo tirado.
-//
-// El temporizador se REARMA (no se acumula) ante las tres cosas que cambian esa
-// cuenta atrás: al vencer, al editarse la config de franjas/grupos, y al cambiar
-// el fondo puesto — esto último es nuevo y obligatorio desde que el cálculo
-// depende del estado: aplicar un grupo desde Orion cambia por completo cuáles son
-// los límites que importan, y sin releerlo el planificador seguiría dormido hasta
-// un límite que ya no viene al caso.
-//
-// ⚠️ LA SUSPENSIÓN SE RESUELVE CON UNA SEÑAL, NO TROCEANDO EL TEMPORIZADOR.
-// `GLib.timeout_add` cuenta sobre el reloj MONOTÓNICO, que no avanza mientras el
-// equipo está suspendido: una espera de ocho horas armada de una tacada sonaría
-// ocho horas de ACTIVIDAD después, y el caso real es justo ese (suspendes de día
-// y despiertas de noche con un fondo claro, que es lo que esta función existe
-// para evitar). La primera versión lo cubría troceando a 15 min, o sea
-// despertando 96 veces al día para no hacer nada casi ninguna. Se cubre igual —y
-// además con precisión de segundos en vez de un cuarto de hora de desfase—
-// escuchando `PrepareForSleep` de logind: al volver se reevalúa contra el reloj de
-// pared y se rearma. Cuesta una suscripción D-Bus y ningún despertar.
-//
-// FAIL-OPEN hacia "las franjas no cambian el fondo": si el script falla o no
-// existe, no se arma nada y no pasa nada más. Lo contrario —insistir, o sortear a
-// ciegas— cambiaría el fondo a destiempo y sin motivo visible.
+// Reprograma un único temporizador según el próximo cambio de franja relevante.
+// `wallpaper-select.py` decide el fondo y el límite; este módulo lo aplica y se
+// rearma al cambiar la configuración, el fondo o el estado de suspensión. Diseño
+// y fallos tolerados: docs/hyprland-modulos/fondos/README.md.
 
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"

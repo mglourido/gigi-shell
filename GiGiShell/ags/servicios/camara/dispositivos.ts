@@ -1,29 +1,5 @@
-// servicios/camara/dispositivos.ts
-//
-// Qué cámaras hay, con hotplug. Todo por udev; ni un sondeo.
-//
-// ── UNA WEBCAM NO ES UN `/dev/videoN`, SON VARIOS ────────────────────────────
-// Una UVC corriente registra DOS o TRES nodos: el de vídeo y uno (o dos) de
-// METADATOS (`Video Capture Metadata`), que existen desde el kernel 4.16 para
-// exponer las cabeceras UVC. Abrir el de metadatos no da imagen — devuelve un
-// stream que ninguna app sabe pintar — y `v4l2-ctl --list-ctrls` sobre él
-// contesta con la lista VACÍA, sin error. O sea: enumerar `/dev/video*` a pelo
-// y quedarse con el primero es una moneda al aire que en la mitad de las
-// máquinas deja la sección de ajustes en blanco "sin motivo".
-//
-// El filtro correcto NO es el nombre (los dos nodos comparten `name` en sysfs)
-// sino la propiedad de udev **`ID_V4L_CAPABILITIES`**, que trae `:capture:`
-// solo en los nodos que de verdad capturan imagen. La rellena la regla
-// `60-persistent-v4l.rules` de systemd llamando a `v4l_id`, así que está en
-// cualquier distro con udev y no depende de que tengamos `v4l2-ctl`.
-//
-// ── POR QUÉ GUdev Y NO Gio.FileMonitor SOBRE /dev ───────────────────────────
-// Un monitor de directorio avisaría de que aparece `/dev/video2`, pero llega
-// ANTES de que udev haya procesado el dispositivo: en ese instante todavía no
-// existen `ID_V4L_CAPABILITIES` ni `ID_V4L_PRODUCT`, así que habría que sondear
-// esperando a que aparezcan. La señal `uevent` de GUdev se emite justo DESPUÉS
-// de que udev termine, con todas las propiedades ya puestas. Es el mismo
-// cliente que ya usa `servicios/pantalla/brightness.ts` para el backlight.
+// Enumera dispositivos de captura V4L2 con GUdev. `uevent` llega después de que
+// udev publique sus propiedades, así que no hace falta sondear `/dev`.
 import { createState } from "ags"
 import GUdev from "gi://GUdev"
 

@@ -143,10 +143,7 @@ export function irAHoy() {
   establecerFechaSeleccionada(fecha)
 }
 
-/**
- * Seleccionar un día. **No abre el formulario** — el store antiguo lo hacía, y entonces no había
- * forma de mirar la agenda de un día sin que saltara el editor encima.
- */
+/** Selecciona un día sin abrir el formulario. */
 export function seleccionarFecha(fecha: string) {
   establecerFechaSeleccionada(fecha)
   const partes = desdeFechaISO(fecha)

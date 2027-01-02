@@ -36,7 +36,7 @@
 //
 // El fichero se escribe SÍNCRONO y ANTES del eval, por lo mismo que `saveDisplayConfigNow`:
 // con un debounce de por medio, un `hyprctl reload` disparado justo después de entrar en
-// ahorro releería el fichero viejo y desharía el cambio.
+// ahorro releería el valor anterior y desharía el cambio.
 //
 // NO HAY APUNTE DE RECUPERACIÓN, y aquí no hace falta (al revés que en `brilloAhorro.ts` o
 // `inactividadAhorro.ts`): esto no aparta ningún valor del usuario. El estado al que se

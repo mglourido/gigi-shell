@@ -1,47 +1,5 @@
-// servicios/energia/suspensionFalsa.ts
-//
-// "Suspensión falsa": apagar todo lo que se puede apagar SIN detener el kernel. La red
-// sigue viva, los procesos siguen corriendo y el reloj no da un salto — pero la pantalla
-// está negra, el escritorio quieto y la batería no se evapora. Es el punto medio para
-// dejar el equipo desatendido sin matar una descarga, una compilación o un backup a medias.
-//
-// **El porqué largo, con las trampas medidas, está en docs/suspension-falsa.md. Léelo
-// antes de tocar este fichero.** Aquí solo va lo que hay que tener delante:
-//
-// ── ESTE MÓDULO ES UN ORQUESTADOR, NO UN SUBSISTEMA ───────────────────────────────────
-// Casi todo lo que hace falta ya estaba escrito: `idle-action.sh` apaga la pantalla con la
-// forma correcta del dispatcher, `powerState.ts` tiene los flags que callan cava, la
-// mascota, la preview y el sondeo de fondo, `brilloAhorro.ts` sabe bajar el brillo dejando
-// apunte en disco. Lo nuevo es el ORDEN y el estado. Si algo parece que falta, buscarlo
-// antes de escribirlo.
-//
-// ── EL ESTADO VIVE EN RAM, Y ESO ES EL DISEÑO ─────────────────────────────────────────
-// La tentación evidente es encender `forcePowerSave` y dejar que el modo ahorro haga el
-// resto. Ese interruptor es manual y lo desactiva el autostart de Hyprland; la suspensión falsa
-// necesita su propio ciclo de vida y aplicar sus medidas aunque los ajustes de ahorro
-// estén apagados, sin alterar lo que el usuario haya activado a mano.
-// Con el estado en RAM, un crash devuelve el escritorio a su sitio, que es el modo de fallo
-// que se quiere. Las dos excepciones son las que dejan residuo FÍSICO (el brillo, que por
-// DDC se graba en la firmware del monitor, y el perfil TLP, que escribe /etc): esas ya
-// tienen apunte en disco y restauración diferida en su propio módulo.
-//
-// ── EL FICHERO DE ESTADO ES PARA BASH, Y LLEVA GUARDA DE PID ──────────────────────────
-// `~/.config/gigishell/suspension-falsa.json`, mismo contrato que `wakeup.json`, porque el
-// consumidor es el mismo: `blocked()` de `hypr/scripts/idle-action.sh`, que sin esto
-// suspendería de verdad a los 20 min con las descargas que se quería proteger. El `pid` no
-// es información, es la mitad de una guarda: sin él un AGS caído dejaría la suspensión real
-// vetada PARA SIEMPRE, en silencio y sin UI donde apagarlo. La otra mitad es la reescritura
-// del fichero al arrancar (`initSuspensionFalsa`), porque los pid se reciclan.
-//
-// ── EL ORDEN DE LA SECUENCIA IMPORTA ──────────────────────────────────────────────────
-// Apagar la pantalla es lo PRIMERO, no lo último: con DPMS off el compositor deja de emitir
-// frame callbacks y todo cliente Wayland bien educado deja de pintar solo. Es el ahorro más
-// grande y es gratis; todo lo que venga después ya corre con el sistema medio dormido.
-// (Ocultar las ventanas de AGS sigue mereciendo la pena, pero por otra cosa: son timers y
-// wakeups de CPU, no GPU. Ojo con la trampa que costó lo suyo: DESMAPEAR LA VENTANA NO PARA
-// LOS TIMERS — cuelgan del proceso, no de la superficie. Quien los suelta es `refrescar` de
-// `estado/visibilidadBarra.ts`, y por eso `Barra.tsx` mira la suspensión falsa en la primera
-// rama de `checkVisibility()`. Ver «El lever más grande» en el documento.)
+// Orquesta la entrada y salida de la suspensión falsa. El diseño, el contrato de
+// estado y el orden de los efectores están en docs/suspension-falsa.md.
 
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"

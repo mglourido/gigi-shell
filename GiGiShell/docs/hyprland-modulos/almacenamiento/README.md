@@ -153,3 +153,7 @@ recién hecho); `huerfanos` quitaba las dependencias de compilación `--asdeps` 
 `yay`, `paru`) o, para `cacheDesarrollo`, de `DESARROLLO` (además `cargo`, `npm`, `npx`, `pip`, `pip3`, `go`), la acción
 sale `omitida` con el motivo y `"reintentar": true`. Vale **también para los botones de Ajustes**. Límite: no ve un
 `python -m pip` (su `comm` es `python`). La lista vive solo en Rust.
+
+## Aviso durante el análisis
+
+`ags/servicios/disco/vigilancia.ts` decide los avisos al abrir Ajustes > Almacenamiento usando el resultado del análisis existente; no inicia un sondeo ni un proceso adicional. `disk-monitor.sh` sigue comprobando una vez al inicio de sesión. Como no hay una fuente de eventos de Linux para el espacio libre, reutilizar el análisis da cobertura durante la sesión sin dejar otro vigilante activo. Ambos emisores comparten el evento `disco.casi-lleno` y el fichero de marcas: umbrales de 5 GiB libres y 6 GiB de tamaño mínimo, con una espera de seis horas por punto de montaje. El estado se reconstruye solo con montajes que siguen bajo el umbral, de modo que un disco liberado puede volver a avisar al llenarse otra vez.

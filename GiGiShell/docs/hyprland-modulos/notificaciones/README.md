@@ -1,7 +1,36 @@
-# Notificaciones de los scripts
+# Notificaciones
+
+GiGiShell recibe avisos por el servicio de escritorio D-Bus mediante AstalNotifd. Los scripts del sistema usan `notify-send` y adjuntan un origen y un id de evento estables; las apps normales pueden enviar notificaciones directamente. Cuando AGS no está disponible, los scripts que usan el respaldo guardan avisos pendientes para procesarlos al volver.
+
+Cada aviso pasa por una única ingesta. Ahí se normaliza, se evalúan las reglas, se aplican los efectos, se agrupan duplicados y se actualizan el almacén activo y, si corresponde, el historial. Las reglas pueden filtrar por app, texto, origen, evento, urgencia y condiciones de ventana; también pueden cambiar estilo, duración, sonido, visibilidad, agrupación o texto.
+
+## Dónde aparecen y cómo se configuran
+
+- **Popup:** aviso transitorio, con acciones cuando el emisor las ofrece. Los avisos que se guardan siguen disponibles en el panel aunque el popup desaparezca.
+- **Panel de notificaciones:** muestra los avisos activos y permite consultar, marcar, descartar o ejecutar acciones.
+- **Ajustes > Notificaciones:** reúne las pestañas General, Apps, Sistema, Detectadas y Reglas. General contiene duración y sonido; Apps ajusta el tratamiento por aplicación; Sistema edita el catálogo de avisos de GiGiShell; Detectadas muestra avisos que aún no gestiona una regla; Reglas permite crear y ordenar reglas. Se puede abrir una notificación en su editor desde su tarjeta en el panel.
+- **No molestar:** el control manual y las condiciones automáticas son independientes. La política automática se configura por juego, app y pantalla completa. Para cada ventana se aplica su condición más específica: juego, app marcada o pantalla completa. Solo silencia popup y sonido; los avisos se siguen procesando y guardando.
+
+Los avisos de scripts se identifican con `x-gigishell-source:system` y `x-gigishell-event:<id>`. El origen activa una regla del sistema que aplica el estilo dunst, visible y editable en Ajustes; el evento permite configurar avisos concretos sin depender de títulos variables. Los avisos cubiertos por reglas no entran en Detectadas. El catálogo Sistema ofrece sus entradas incluso antes de que se hayan recibido.
+
+## Popup: acciones, cola y duración
+
+Las acciones visibles se reparten entre el clic derecho y botones. Con una acción se mantiene el gesto y se muestra una pista; con dos o tres se muestran botones y la primera acción sigue siendo la principal del gesto. El límite de tres evita ensanchar el popup.
+
+La pila ordena de crítica o alarma a baja urgencia, con avisos que incluyen acciones entre medias. Si no caben más tarjetas, una crítica puede desplazar a la menos prioritaria. Avisos idénticos a uno visible o en cola no repiten popup ni sonido; los eventos repetidos y conversaciones se actualizan en su tarjeta. Los avisos no críticos que esperan más de 30 segundos se descartan de la cola, pero permanecen en el panel. Al volver de suspensión, los avisos no urgentes recibidos durante la pausa se resumen.
+
+Los valores generales, del sistema y con acciones son suelos configurables (5,5 s, 10 s y 20 s de fábrica). Para avisos del sistema y con acciones se respeta el timeout del emisor dentro de esos límites, con un máximo de 60 s. Una duración `popupMs` configurada por regla prevalece sobre esos valores y el timeout del emisor, acotada entre 1 y 60 s. El skin dunst no afecta la duración. Cambiar una preferencia modifica los popups siguientes.
+
+## Sonido e historial
+
+El árbitro de sonido agrupa avisos que llegan en una ráfaga corta y reproduce el sonido de mayor prioridad; deja al menos dos segundos entre sonidos. El botón Probar de Ajustes reproduce directamente el sonido seleccionado.
+
+Detectadas conserva hasta 100 avisos no gestionados por reglas, en orden de actividad reciente. Crear una regla hace que el aviso deje de formar parte de esa lista. Borrar el historial solo limpia Detectadas; no borra el panel activo, las reglas ni la configuración del catálogo.
+
+## Emisores de scripts
 
 Dos capas ortogonales en `hypr/scripts/lib/`: `notif.sh` da **identidad** al aviso y
-`notif-agrupar.sh` decide **cuándo y cuántos** salen. Las reglas y la UI viven en
+`notif-agrupar.sh` decide **cuándo y cuántos** salen. El mapa de módulos y las trampas de edición de AGS están en
 [`ags/modulos/notificaciones/CLAUDE.md`](../../../ags/modulos/notificaciones/CLAUDE.md).
 
 ## Identidad: `notificar <id> …` (`lib/notif.sh`)

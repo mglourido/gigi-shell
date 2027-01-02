@@ -47,13 +47,7 @@ const PUENTES = new Map<string, Atender>([
   // Lo pide apagado-preventivo.sh con la batería en el límite. Solo quita «Bloquear
   // apagado»: el Wake up sigue.
   ["desbloquear-apagado", sinRespuesta(() => fijarBloquearApagado(false))],
-  // Entrada SIN alternar. La pide la TAPA del portátil («Suspensión falsa» en
-  // Ajustes > Energía, hypr/gigishell/tapa.lua): cerrar la tapa estando ya dentro
-  // tiene que dejarla puesta, y `toggle-suspension-falsa` haría justo lo
-  // contrario — sacar de ella con la tapa cerrada y nadie delante de la pantalla.
-  // Es un request aparte y no un parámetro del de arriba porque `suspend` significa
-  // otra cosa: allí la falsa solo entra si el usuario la ha puesto a sustituir a la
-  // real, y aquí la ha pedido por su nombre.
+  // La tapa requiere una petición idempotente: véase docs/hyprland-modulos/energia/tapa.md.
   ["suspension-falsa-entrar", sinRespuesta(() =>
     entrarSuspensionFalsa().catch((e) => console.error("[suspension-falsa] entrada falló:", e)))],
   ["toggle-suspension-falsa", () => (alternarSuspensionFalsa() ? "on" : "off")],
@@ -66,8 +60,7 @@ const PUENTES = new Map<string, Atender>([
   ["toggle-quicksettings", sinRespuesta(alternarQuickSettings)],
   ["toggle-settings", sinRespuesta(alternarPanelAjustes)],
   ["toggle-notifications", sinRespuesta(alternarPanelNotificaciones)],
-  // El calendario era el único panel sin `request`: solo se abría pinchando el reloj de la barra.
-  // Con la barra autoocultada eso obliga a ir a buscarla, y no había forma de atarlo a una tecla.
+  // Request IPC para abrir o cerrar el calendario desde Hyprland.
   ["toggle-calendar", sinRespuesta(toggleCalendar)],
 
   // Los manda hypr/scripts/captura-pantalla.sh antes y después de la captura completa.
