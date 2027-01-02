@@ -75,8 +75,9 @@ curl -fsSL https://raw.githubusercontent.com/mglourido/gigi-shell/main/GiGiShell
 
 ## 🏠 What it leaves in your home directory
 
-Everything is kept out of the root of `$HOME` except what a tool requires to be there. These are
-always there:
+Everything is kept out of the root of `$HOME` except what a tool requires to be there. 
+
+If you are using an OS where the `.local` paths (and others) have been modified, the installer allows you to edit them. While the shell itself automatically adapts to some of these—such as `.config`—it does not actually move the existing files, so you will need to relocate them yourself if you want the shell to continue using them. Additionally, there is a section in the settings that lets you edit these paths manually, without relying on the automatic configuration or needing to reinstall.
 
 | Path | What it is |
 |---|---|
