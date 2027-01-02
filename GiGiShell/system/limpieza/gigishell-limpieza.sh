@@ -87,10 +87,13 @@ case "${1:-}" in
         # nombre → «versión arquitectura» instalada, leído de la base local (no de la salida
         # traducida de pacman).
         declare -A instalada=()
-        while IFS=$'\t' read -r n v a; do
-            [[ -n "$n" ]] && instalada[$n]="$v $a"
-        done < <(awk '/^%NAME%$/{getline; n=$0} /^%VERSION%$/{getline; v=$0} /^%ARCH%$/{getline; a=$0}
-                      ENDFILE{ if (n != "") print n "\t" v "\t" a; n = v = a = "" }' /var/lib/pacman/local/*/desc)
+        for desc in /var/lib/pacman/local/*/desc; do
+            [[ -f "$desc" ]] || continue
+            while IFS=$'\t' read -r n v a; do
+                [[ -n "$n" ]] && instalada[$n]="$v $a"
+            done < <(awk '/^%NAME%$/{getline; n=$0} /^%VERSION%$/{getline; v=$0} /^%ARCH%$/{getline; a=$0}
+                          END{ if (n != "") print n "\t" v "\t" a }' "$desc")
+        done
         # Sin base local legible TODO parecería sobrante: vaciar la caché entera por un fallo de
         # lectura es justo lo que este verbo no debe hacer nunca.
         ((${#instalada[@]} > 0)) || { echo "no se pudo leer la base de datos local de pacman" >&2; exit 1; }
