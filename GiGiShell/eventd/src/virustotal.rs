@@ -87,16 +87,27 @@ fn interpretar(codigo: u16, cuerpo: &[u8]) -> Respuesta {
     }
     let v: Value = serde_json::from_slice(cuerpo).unwrap_or(Value::Null);
     let a = &v["data"]["attributes"];
-    let n = |k: &str| a["last_analysis_stats"][k].as_u64().unwrap_or(0);
-    let (detectan, sospechan) = (n("malicious"), n("suspicious"));
-    let motores = detectan + sospechan + n("harmless") + n("undetected");
+    let stats = &a["last_analysis_stats"];
+    let (Some(detectan), Some(sospechan), Some(inofensivos), Some(indetectados)) = (
+        stats["malicious"].as_u64(),
+        stats["suspicious"].as_u64(),
+        stats["harmless"].as_u64(),
+        stats["undetected"].as_u64(),
+    ) else {
+        return Respuesta::SinVeredicto;
+    };
+    let Some(motores) = detectan.checked_add(sospechan)
+        .and_then(|n| n.checked_add(inofensivos))
+        .and_then(|n| n.checked_add(indetectados)) else {
+        return Respuesta::SinVeredicto;
+    };
     if detectan >= DETECCIONES_MINIMAS {
         let firma = a["popular_threat_classification"]["suggested_threat_label"].as_str().unwrap_or("Malware");
         return Respuesta::Amenaza { firma: firma.into(), detectan, motores };
     }
     // Con contraseña los motores no ven el contenido y todos dicen que no detectan nada.
     let cifrado = a["tags"].as_array().is_some_and(|t| t.iter().any(|t| t == "encrypted"));
-    if detectan + sospechan > 0 || motores < MOTORES_MINIMOS || cifrado {
+    if detectan > 0 || sospechan > 0 || motores < MOTORES_MINIMOS || cifrado {
         return Respuesta::SinVeredicto;
     }
     Respuesta::Limpio

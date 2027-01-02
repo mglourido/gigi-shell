@@ -106,12 +106,11 @@ async function refrescar(): Promise<string | null> {
       `refresh_token=${creds.refreshToken}`,
     ])
 
-    const datos = JSON.parse(salida) as Record<string, unknown>
-    if (typeof datos.access_token !== "string") {
+    const datos = JSON.parse(salida) as Record<string, unknown> | null
+    if (typeof datos?.access_token !== "string" || !datos.access_token) {
       // Nunca se vuelca la respuesta entera: puede traer el token o pistas del secreto.
-      const error = typeof datos.error === "string" ? datos.error : "respuesta sin access_token"
-      console.warn(`[google-calendar] refresco rechazado: ${error}`)
-      if (error === "invalid_grant") {
+      console.warn("[google-calendar] refresco rechazado o respuesta sin access_token")
+      if (datos?.error === "invalid_grant") {
         console.warn(
           "[google-calendar] el refresh token ya no vale. Si el proyecto OAuth sigue en modo " +
             "«Testing», Google los caduca a los 7 días: vuelve a ejecutar scripts/google-calendar-auth.sh",
@@ -120,7 +119,8 @@ async function refrescar(): Promise<string | null> {
       return null
     }
 
-    const duracion = typeof datos.expires_in === "number" ? datos.expires_in : 3600
+    const duracion = typeof datos.expires_in === "number" && Number.isFinite(datos.expires_in) && datos.expires_in > 0
+      ? datos.expires_in : 3600
     const token: TokenCacheado = {
       accessToken: datos.access_token,
       expiraEn: Math.floor(Date.now() / 1000) + duracion,
@@ -129,8 +129,8 @@ async function refrescar(): Promise<string | null> {
     if (ruta) saveJsonAsync(ruta, token, "google-calendar token", 0o600)
     else tokenEnMemoria = token
     return token.accessToken
-  } catch (e) {
-    console.warn("[google-calendar] no se pudo refrescar el token:", e)
+  } catch {
+    console.warn("[google-calendar] no se pudo refrescar el token")
     return null
   }
 }

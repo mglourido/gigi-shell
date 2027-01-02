@@ -118,8 +118,10 @@ except (json.JSONDecodeError, ValueError):
     datos = {}
 if not isinstance(datos, dict):
     datos = {}
-print(json.dumps({"refresh_token": datos.get("refresh_token", ""),
-                  "error": datos.get("error", "")}))')
+token = datos.get("refresh_token")
+error = datos.get("error")
+print(json.dumps({"refresh_token": token if isinstance(token, str) else "",
+                  "error": error if isinstance(error, str) else ""}))')
 # Los tokens y el secreto van a python por la entrada o el entorno, no como argumentos.
 REFRESH=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("refresh_token", ""))' <<<"$TOKEN_DATA")
 if [[ -z "$REFRESH" ]]; then

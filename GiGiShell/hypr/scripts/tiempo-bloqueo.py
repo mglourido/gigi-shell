@@ -33,8 +33,8 @@ def descripcion(codigo: int) -> str:
     return "Tiempo actual"
 
 
-def ubicacion_permitida(config: dict) -> tuple[float, float] | None:
-    if config.get("locationAllowed") is not True:
+def ubicacion_permitida(config: object) -> tuple[float, float] | None:
+    if not isinstance(config, dict) or config.get("locationAllowed") is not True:
         return None
     ubicacion = config.get("location")
     if not isinstance(ubicacion, dict):
@@ -62,7 +62,11 @@ def main() -> None:
             "timezone": "auto",
         })
         with urllib.request.urlopen(f"https://api.open-meteo.com/v1/forecast?{parametros}", timeout=4) as respuesta:
-            actual = json.load(respuesta).get("current", {})
+            datos = json.load(respuesta)
+        actual = datos.get("current") if isinstance(datos, dict) else None
+        if not isinstance(actual, dict):
+            print("Tiempo no disponible")
+            return
         temperatura = actual.get("temperature_2m")
         codigo = actual.get("weather_code")
         if not isinstance(temperatura, (int, float)) or not math.isfinite(temperatura):

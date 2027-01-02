@@ -10,6 +10,7 @@ export interface RespuestaApi<T> {
   ok: boolean
   estado: number
   datos: T | null
+  respuestaInvalida?: boolean
   /** `true` cuando Google invalida el `syncToken` (410) y toca reconstruir la caché. */
   syncTokenCaducado: boolean
 }
@@ -72,7 +73,7 @@ async function peticion<T>(
   }
 
   if (estado < 200 || estado >= 300) {
-    console.warn(`[google-calendar] ${metodo} ${ruta} → HTTP ${estado}`)
+    console.warn(`[google-calendar] ${metodo} → HTTP ${estado}`)
     return { ok: false, estado, datos: null, syncTokenCaducado: false }
   }
 
@@ -80,8 +81,7 @@ async function peticion<T>(
   try {
     return { ok: true, estado, datos: JSON.parse(texto) as T, syncTokenCaducado: false }
   } catch (e) {
-    console.warn(`[google-calendar] respuesta no era JSON en ${ruta}`)
-    return { ok: false, estado, datos: null, syncTokenCaducado: false }
+    return respuestaInvalida(estado)
   }
 }
 
@@ -91,8 +91,34 @@ export interface PaginaEventos {
   nextSyncToken?: string
 }
 
+function respuestaInvalida<T>(estado: number): RespuestaApi<T> {
+  console.warn("[google-calendar] formato de respuesta inesperado")
+  return { ok: false, estado, datos: null, respuestaInvalida: true, syncTokenCaducado: false }
+}
+
+async function validarRespuesta<T>(pendiente: Promise<RespuestaApi<T>>, valida: (datos: T) => boolean) {
+  const respuesta = await pendiente
+  if (!respuesta.ok) return respuesta
+  return respuesta.datos !== null && valida(respuesta.datos) ? respuesta : respuestaInvalida<T>(respuesta.estado)
+}
+
+function paginaValida(datos: PaginaEventos, tipo: string): boolean {
+  return typeof datos === "object" && !Array.isArray(datos)
+    && (Array.isArray(datos.items)
+      || (datos.items === undefined && (datos as { kind?: unknown }).kind === tipo))
+    && (datos.nextPageToken === undefined || typeof datos.nextPageToken === "string")
+    && (datos.nextSyncToken === undefined || typeof datos.nextSyncToken === "string")
+}
+
+function eventoValido(datos: Record<string, unknown>): boolean {
+  return typeof datos.id === "string" && datos.id.length > 0
+}
+
 export function listarCalendarios() {
-  return peticion<{ items?: unknown[] }>("GET", "/users/me/calendarList", { minAccessRole: "reader" }, null)
+  return validarRespuesta(
+    peticion<PaginaEventos>("GET", "/users/me/calendarList", { minAccessRole: "reader" }, null),
+    (datos) => paginaValida(datos, "calendar#calendarList"),
+  )
 }
 
 /**
@@ -108,7 +134,7 @@ export function listarEventos(
   opciones: { syncToken?: string; pageToken?: string; timeMin?: string },
 ) {
   const incremental = opciones.syncToken !== undefined && opciones.syncToken !== ""
-  return peticion<PaginaEventos>("GET", `/calendars/${encodeURIComponent(calendarioId)}/events`, {
+  return validarRespuesta(peticion<PaginaEventos>("GET", `/calendars/${encodeURIComponent(calendarioId)}/events`, {
     maxResults: "250",
     singleEvents: "true", // las series llegan ya expandidas en instancias: esta versión no edita recurrencias
     showDeleted: "true",
@@ -116,16 +142,18 @@ export function listarEventos(
     pageToken: opciones.pageToken,
     timeMin: incremental ? undefined : opciones.timeMin,
     orderBy: incremental ? undefined : "startTime",
-  }, null)
+  }, null), (datos) => paginaValida(datos, "calendar#events")
+    // Google devuelve un cursor de página o, en la última, el cursor de sincronización.
+    && Boolean(datos.nextPageToken || datos.nextSyncToken))
 }
 
 export function crearEventoRemoto(calendarioId: string, cuerpo: Record<string, unknown>) {
-  return peticion<Record<string, unknown>>(
+  return validarRespuesta(peticion<Record<string, unknown>>(
     "POST",
     `/calendars/${encodeURIComponent(calendarioId)}/events`,
     {},
     cuerpo,
-  )
+  ), eventoValido)
 }
 
 function rutaEvento(calendarioId: string, eventoId: string): string {
@@ -133,7 +161,8 @@ function rutaEvento(calendarioId: string, eventoId: string): string {
 }
 
 export function obtenerEventoRemoto(calendarioId: string, eventoId: string) {
-  return peticion<Record<string, unknown>>("GET", rutaEvento(calendarioId, eventoId), {}, null)
+  return validarRespuesta(peticion<Record<string, unknown>>("GET", rutaEvento(calendarioId, eventoId), {}, null),
+    (datos) => datos.id === eventoId)
 }
 
 export function actualizarEventoRemoto(
@@ -142,7 +171,8 @@ export function actualizarEventoRemoto(
   cuerpo: Record<string, unknown>,
   etag: string,
 ) {
-  return peticion<Record<string, unknown>>("PATCH", rutaEvento(calendarioId, eventoId), {}, cuerpo, etag)
+  return validarRespuesta(peticion<Record<string, unknown>>("PATCH", rutaEvento(calendarioId, eventoId), {}, cuerpo, etag),
+    (datos) => datos.id === eventoId)
 }
 
 export function eliminarEventoRemoto(calendarioId: string, eventoId: string, etag?: string) {

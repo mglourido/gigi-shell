@@ -60,7 +60,11 @@ async function sincronizarAhora(opciones: Opciones): Promise<void> {
     const listado = await listarCalendarios()
     if (!listado.ok) {
       posponerAuto(MIN_INTERVALO_FALLO_MS)
-      establecerEstadoSync(listado.estado === 0 ? { fase: "sin-conexion" } : { fase: "error", mensaje: `HTTP ${listado.estado}` })
+      if (listado.estado === 0) establecerEstadoSync({ fase: "sin-conexion" })
+      else establecerEstadoSync({
+        fase: "error",
+        mensaje: listado.respuestaInvalida ? "respuesta no válida de Google Calendar" : `HTTP ${listado.estado}`,
+      })
       return
     }
 
@@ -92,6 +96,7 @@ async function sincronizarAhora(opciones: Opciones): Promise<void> {
       const datos = await descargarCalendario(calendario, token, eventos.get())
       if (datos === null) huboError = true
       else {
+        if (datos.parcial) huboError = true
         descargas.push({ calendario, datos })
         if (datos.token) tokens[calendario.id] = datos.token
         else delete tokens[calendario.id]
