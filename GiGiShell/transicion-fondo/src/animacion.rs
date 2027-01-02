@@ -9,10 +9,7 @@
 //!    (`relevo_ok = false`); main.rs espera entonces al hijo y sale con 0 si awww acaba bien.
 //! 5. fundido de salida y fin.
 
-// pocket-dots usa 1,8 s; aquí 0,8 s, a petición del usuario (se hacía lenta).
 pub const DURACION_CONTAGIO: f64 = 0.8;
-// pocket-dots usa 2 s. El perfil va por fases (trazo, relleno, mundo) y con 0,8 s el trazo
-// duraría un cuarto de segundo. Valor de partida, sin medir con el usuario.
 pub const DURACION_PERFIL: f64 = 1.2;
 pub const FUNDIDO: f64 = 0.13;
 pub const MARGEN_RELEVO: f64 = 0.04;

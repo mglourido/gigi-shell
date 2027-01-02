@@ -1,13 +1,6 @@
-// gigishell-guardian: el motor de decisiones — máquina de estados PURA. Recibe
-// hechos (una apertura, una respuesta del usuario, el paso del tiempo, AGS que
-// se conecta o se va) y devuelve efectos que el daemon ejecuta (responder a
-// fanotify, mandar una pregunta a AGS, conceder en el BPF, apuntar en el
-// historial). No toca el kernel, el disco ni el socket: así cada regla se
-// prueba con un test normal, sin root.
-//
-// Tiempos: milisegundos desde epoch (`ahora`); el historial guarda segundos.
-// Descriptores: el `RawFd` del evento de fanotify es solo un identificador aquí;
-// el `OwnedFd` de verdad lo guarda el daemon hasta ejecutar `Responder`.
+// Motor puro de decisiones: recibe eventos y devuelve efectos para que el daemon los ejecute.
+// `ahora` está en milisegundos; el historial guarda segundos. `RawFd` solo identifica el evento:
+// el daemon conserva el `OwnedFd` hasta ejecutar `Responder`.
 use std::collections::{BTreeMap, HashMap};
 use std::os::fd::RawFd;
 

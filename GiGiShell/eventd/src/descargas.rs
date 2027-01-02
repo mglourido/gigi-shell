@@ -1,20 +1,7 @@
-//! Escáner de Descargas. Decisiones de fondo: memo por mtime|tamaño + hash de CONTENIDO, un
-//! solo clamscan por lote, pausas, y un `clamscan` que no acaba en 0/1 solo marca lo que
-//! trae su línea de resultado (rc 2 también es un fichero borrado a mitad, no solo «sin firmas»).
-//!
-//! - inotify es solo el DESPERTADOR, con watches propios (recursivos, se reponen en cada
-//!   barrido).
-//! - El hash (XXH64, idéntico a `xxh64sum`) se calcula en proceso, en un hilo con
-//!   prioridad `nice 19` + E/S idle creado para cada lote. Un hilo aparte y no este:
-//!   la prioridad se hereda, y el botón «Lanzar aislado» lanza la app del usuario
-//!   desde aquí — no puede salir con prioridad idle.
-//! - `clamscan` sigue siendo un proceso (`nice -n 19 ionice -c 3` si existen).
-//! - **Las rutas son BYTES (`PathBuf`), nunca texto.** Un nombre que no es UTF-8 (un
-//!   `.zip` de Windows extraído sin `-O`, un torrent en Latin-1) convertido a `String`
-//!   pasa a llevar U+FFFD y deja de existir: no se hasheaba, no se avisaba y ClamAV no
-//!   lo veía NUNCA, en silencio. Solo se pasa a texto lo que se enseña en un aviso.
-//! - Con `--simular` no se escribe ningún estado en disco (índice, hashes): así puede
-//!   correr junto a la instancia real sin pisarle el índice.
+//! Escáner de Descargas. Usa inotify para despertar el barrido, hashea el contenido y ejecuta
+//! ClamAV por lotes. Mantiene las rutas como bytes para no perder nombres no UTF-8; `--simular`
+//! no escribe el índice ni los hashes. El diseño y sus límites están en
+//! `docs/hyprland-modulos/seguridad/eventd-descargas.md`.
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
@@ -48,15 +35,11 @@ const RED_LARGA: Duration = Duration::from_secs(3600);
 const REVISION_PAUSA: Duration = Duration::from_secs(30);
 /// Tiempo mínimo con la pausa levantada antes de retomar el análisis.
 const CALMA_PAUSA: Duration = Duration::from_secs(15);
-/// Enlazar descargas: con una descarga aún en curso, lo ya listo espera para ir en el mismo
-/// `clamscan` (cada uno carga la base entera: ~1 GB de RAM y ~5 s de CPU, medido). Sin
-/// sondear: el fin de la descarga (renombrar el temporal) despierta por inotify; esto es
-/// solo la revisión por si se para sin renombrar, y el tope para no retrasar lo listo.
+/// Enlaza las descargas simultáneas para analizarlas en el mismo proceso de ClamAV. Inotify
+/// detecta el cierre normal; este seguimiento cubre descargas que no renombraron el temporal.
 const SEGUIMIENTO: Duration = Duration::from_secs(15);
 const ENLACE_TOPE: Duration = Duration::from_secs(45);
-/// RAM mínima para lanzar `clamscan`: cargar la base son ~970 MB de pico (medido, ClamAV
-/// 1.5.4). Con menos DISPONIBLE se aplaza; con menos TOTAL el escáner no corre (Ajustes
-/// tampoco deja activarlo, `RAM_MINIMA_ANTIVIRUS` en preferencias.ts).
+/// Memoria disponible mínima para lanzar `clamscan`; con menos se aplaza el análisis.
 const RAM_MINIMA: u64 = 1536 * 1024 * 1024;
 const GIB: f64 = 1_073_741_824.0;
 const CAP_LISTA: usize = 300;
@@ -176,11 +159,8 @@ fn indice_a_bytes(idx: &HashMap<u64, Firma>) -> Vec<u8> {
     s
 }
 
-/// Clave de una ruta en el índice: el XXH64 de sus BYTES. 8 B en vez de la ruta entera
-/// (~170 B de media aquí): con 22 000 ficheros el índice pasó de ~5 MB en memoria, más lo
-/// que dejaba fragmentado cada barrido, a menos de 1 MB. Una colisión solo haría saltarse
-/// un fichero si además coincidieran su mtime y su tamaño; y el memo de contenido ya
-/// confía en este mismo hash.
+/// Clave de una ruta en el índice: XXH64 de sus bytes. Una colisión también tendría que coincidir
+/// en mtime y tamaño para saltarse un fichero; el memo de contenido usa el mismo hash.
 pub fn clave(ruta: &[u8]) -> u64 {
     let mut h = crate::xxh64::Xxh64::default();
     h.update(ruta);
@@ -253,8 +233,7 @@ pub fn ajustes_actuales() -> AjustesDl {
     ajustes_de(&leer_json(&directorio_configuracion().join("gigishell/security.json")))
 }
 
-/// Peso máximo de lo automático. A la mejor velocidad medida (~26 MB/s), en los 5 minutos de
-/// tope por fichero caben ~7,5 GB.
+/// Peso máximo de un fichero en el análisis automático.
 const MAX_GB: f64 = 8.0;
 
 pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
@@ -792,8 +771,7 @@ impl Escaner {
                 continue;
             }
             if hash == Some(None) {
-                // No se pudo leer para el hash: clamscan, que corre como el mismo usuario,
-                // tampoco podrá. Cuenta como fallo sin cargar la base (~1 GB, ~5 s).
+                // ClamAV corre como el mismo usuario, así que tampoco podrá leerlo.
                 ilegibles.push(f);
                 continue;
             }
@@ -979,8 +957,7 @@ impl Escaner {
 
     /// Analiza el lote, o nada si no es el momento: `barrer` lo ve sin analizar y vuelve.
     fn analizar(&mut self, lote: &[(PathBuf, u64)], ajustes: &AjustesDl) -> motor::Analisis {
-        // El hash de arriba puede haber tardado (ficheros grandes): si en ese rato se abrió
-        // un juego, ni se lanza. Cargar la base son ~1 GB que el juego necesita.
+        // El hash puede tardar; comprueba de nuevo la pausa antes de lanzar ClamAV.
         let pausado = || motivo_pausa(ajustes).is_some();
         if pausado() || cola::forzado_trabajando() {
             return Default::default();
@@ -1203,9 +1180,8 @@ impl Despertador {
 }
 
 pub fn correr(salida: Salida) {
-    // El más caro del arranque (hash + ClamAV de lo nuevo), así que es el último de
-    // eventd (t=13, antes 60: issue #367). Lo descargado mientras espera lo ve igual el
-    // primer barrido, y el hash ya corre con nice 19 + E/S idle y clamscan con nice/ionice.
+    // El análisis inicial puede competir con el arranque; las descargas que lleguen durante
+    // la espera se incluyen en el primer barrido.
     std::thread::sleep(DELAY);
     let Some(dir) = carpeta_descargas(&home()) else { return };
     let mut e = Escaner::nuevo(salida, dir.clone());

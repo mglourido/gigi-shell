@@ -1,17 +1,7 @@
-//! El planificador: para cada acción, QUÉ se borraría exactamente y cuánto ocupa.
-//!
-//! ── Por qué existe ──────────────────────────────────────────────────────────
-//! Un analizador y un limpiador con dos ideas distintas de lo que hace cada acción harían que
-//! la cifra de Ajustes no coincidiera con lo liberado. El caso peor era la caché del
-//! AUR: el análisis prometía la carpeta ENTERA y el borrado delegaba en `yay -Sc`, que se lleva
-//! otra cosa (y que, además, por dentro lanza `sudo pacman -Sc`, se quedaba 5 minutos esperando
-//! una contraseña en una TTY que nadie ve y abortaba sin limpiar nada del AUR).
-//!
-//! Aquí el análisis y la limpieza llaman a la MISMA función. Para las acciones que borra este
-//! binario, `liberable` es la suma de `objetivos`, y limpiar es borrar esos objetivos: lo que se
-//! promete y lo que se borra son la misma lista. Solo las acciones de root (paccache, journal,
-//! /var/tmp, huérfanos) y Flatpak se ejecutan fuera; para esas, la estimación simula el criterio
-//! de la herramienta que borra, no el tamaño de la carpeta.
+//! Plan común para estimar y ejecutar limpiezas. En las acciones propias, `liberable` se calcula
+//! a partir de los mismos objetivos que borra la limpieza; las acciones delegadas usan el criterio
+//! de la herramienta que las ejecuta. El detalle por acción está en
+//! `docs/hyprland-modulos/almacenamiento/README.md`.
 
 use crate::disco;
 use crate::medir::{asignado, Medidor};

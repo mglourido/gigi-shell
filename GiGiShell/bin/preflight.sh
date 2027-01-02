@@ -23,10 +23,7 @@ ok() { printf 'OK      %s\n' "$*"; }
 fail() { printf 'ERROR   %s\n' "$*" >&2; errors=$((errors + 1)); }
 warn() { printf 'AVISO   %s\n' "$*"; warnings=$((warnings + 1)); }
 
-# SOLO FICHEROS VERSIONADOS QUE SE INSTALAN SIEMPRE. Ninguno de `tests/`: es opcional
-# (install.sh lo pregunta) y exigirlo haría fallar el instalador a quien respondió que no.
-# La comprobación de coherencia de más abajo impide que vuelva a colarse una ruta
-# ignorada en esta lista.
+# Exige solo ficheros versionados e instalados siempre; `tests/` es opcional.
 required=(
   install.sh bin/link.sh bin/config-xdg.sh bin/shell-local.sh bin/kitty-profile.sh bin/firefox-profile.sh
   bin/lib/perfiles.sh
@@ -77,13 +74,7 @@ for path in "${required[@]}"; do
   [[ -f "$GIGISHELL/$path" ]] || fail "falta $path"
 done
 
-# Guardia contra la regresión que rompió el instalador: una ruta IGNORADA por git no
-# puede exigirse, porque en la máquina de desarrollo existe (y pasa) y en un checkout
-# limpio no existe nunca (y falla). El fallo no se ve donde se edita la lista, sólo en
-# la máquina nueva, que es el peor sitio posible para descubrirlo. Se comprueba contra
-# el mismo git que versiona GiGiShell: el repo bare ~/.local/share/gigishell/repo.git (lo normal) o un clon
-# corriente. Sin git no se comprueba nada — es una guardia de desarrollo, no un
-# requisito de instalación.
+# No exijas rutas ignoradas por Git: pueden existir solo en el árbol de desarrollo.
 PREFLIGHT_GIT=()
 if command -v git >/dev/null 2>&1; then
   if git --git-dir="$HOME/.local/share/gigishell/repo.git" --work-tree="$HOME" rev-parse --git-dir >/dev/null 2>&1; then
@@ -99,12 +90,7 @@ if ((${#PREFLIGHT_GIT[@]})); then
   done
 fi
 
-# Todos los módulos que carga el config Lua deben formar parte del checkout.
-# Bajo hyprlang un `source =` ausente sacaba el overlay de error de Hyprland; en
-# Lua un `require` que falla lo captura `util.carga` y solo avisa en pantalla, así
-# que un módulo perdido en el checkout es MÁS silencioso que antes — de ahí que se
-# valide aquí. Ya no hay excepciones: AGS dejó de generar chunks Lua
-# (monitor-settings/input-settings), así que todo lo que se carga está versionado.
+# Valida todos los módulos Lua cargados por el config; `require` fallido solo muestra un aviso.
 while IFS= read -r modulo; do
   relative="${modulo//.//}"
   [[ -f "$GIGISHELL/hypr/$relative.lua" ]] || fail "módulo Lua de Hyprland ausente: $relative.lua"
@@ -123,10 +109,7 @@ done < <(grep -oE 'util\.(script_hypr|en_xdg)\("[^"]+"\)' "$GIGISHELL/hypr/gigis
   s/^util\.en_xdg\("(.*)"\)$/.|\1/
 ' | sort -u)  # grep -o: una línea puede lanzar varios scripts
 
-# El config Lua tiene que parsear: un error de sintaxis deja la sesión SIN
-# ATAJOS (solo el SUPER+Q de emergencia), así que es lo más caro que puede
-# colarse en un commit. `--verify-config` no detecta errores de EJECUCIÓN, pero
-# los de parseo sí, que son los que introduce una edición a mano.
+# Verifica sintaxis Lua: un error de parseo deja solo el atajo de emergencia.
 if command -v Hyprland >/dev/null 2>&1; then
   Hyprland --verify-config -c "$GIGISHELL/hypr/hyprland.lua" 2>&1 | grep -q 'config ok' \
     || fail "hypr/hyprland.lua no pasa --verify-config"
@@ -155,10 +138,7 @@ done
 
 bash -n "$GIGISHELL/bin/lib/perfiles.sh" || fail "sintaxis Bash: bin/lib/perfiles.sh"
 
-# Los scripts de Python no los cubría nada. Un error de sintaxis aquí no es
-# ruidoso: `wallpaper.sh` se repliega a su sorteo plano y el anclaje de ventanas
-# cae a `sh -c`, o sea que la función se apaga en silencio y parece que "ya no
-# hace nada". Compilar es instantáneo y lo destapa.
+# Comprueba la sintaxis de lanzadores Python; un fallo puede desactivar su alternativa en silencio.
 if command -v python3 >/dev/null 2>&1; then
   while IFS= read -r script; do
     python3 -c 'import sys, tokenize; path = sys.argv[1]; compile(tokenize.open(path).read(), path, "exec")' \
@@ -226,11 +206,7 @@ if [[ "$mode" == "--installed" ]]; then
     # explícito en vez de confiar en que libcanberra llegue como dependencia transitiva de otra
     # cosa: sin él, una alarma se ve pero no suena, y el fallo es silencioso por diseño.
     canberra-gtk-play:libcanberra
-    # Las DOS mitades del generador de punteros (bin/generar-hyprcursor.sh). xcur2png va
-    # explícito porque es la que se olvida: hyprcursor-util lo llama para leer los
-    # XCursor y sin él aborta con "missing dependency: -x requires xcur2png", pero el
-    # paquete hyprcursor no lo arrastra. Cuando falta, el compositor no dibuja el tema
-    # elegido: libhyprcursor coge el primer tema con manifest.hl que encuentre.
+    # hyprcursor-util --extract necesita xcur2png, que el paquete hyprcursor no instala.
     hyprcursor-util:hyprcursor xcur2png:xcur2png
   )
   if [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]; then
@@ -248,10 +224,7 @@ if [[ "$mode" == "--installed" ]]; then
   python3 -c 'import PIL' >/dev/null 2>&1 \
     || fail "falta el módulo Python 'PIL' (Arch/CachyOS: sudo pacman -S --needed python-pillow)"
 
-  # Binarios Rust del shell: todos obligatorios (no hay respaldo en bash ni TypeScript),
-  # así que su ausencia es FALLO. Igual de importante es que no estén DESACTUALIZADOS:
-  # uno compilado antes de un cambio en su src/ seguiría con el comportamiento viejo sin
-  # ningún síntoma.
+  # Los binarios Rust no tienen respaldo en shell; exige que correspondan al código fuente.
   eventd_bin="$HOME/.local/bin/gigishell-eventd"
   if [[ ! -x "$eventd_bin" ]]; then
     fail "gigishell-eventd no instalado: no hay monitor de seguridad (bash $GIGISHELL/eventd/instalar.sh)"
@@ -382,15 +355,7 @@ if [[ "$mode" == "--installed" ]]; then
   fc-match 'Noto Color Emoji' 2>/dev/null | grep -qi 'NotoColorEmoji' \
     || fail "falta Noto Color Emoji (sudo pacman -S --needed noto-fonts-emoji)"
 
-  # No basta con que el binario exista: el tramo bajo del slider de brillo atenúa por
-  # SOFTWARE reduciendo el gamma (la CTM del KMS), y eso lo aplica hyprsunset. Sin soporte
-  # de `--gamma` el fallo es MUDO — `execAsync(...).catch(() => {})` en
-  # `ags/servicios/pantalla/brightness.ts` se traga el error y el slider simplemente deja de
-  # oscurecer por debajo del suelo del monitor, sin nada que lo delate. La luz nocturna sigue
-  # funcionando, así que es degradación y no instalación rota: aviso, no error.
-  # Se mira el `--help` a propósito: no exige que hyprsunset esté corriendo, al contrario que
-  # consultar el IPC (`hyprctl hyprsunset gamma`), que sin demonio vivo no distingue "esta
-  # versión no sabe de gamma" de "ahora mismo no hay luz nocturna encendida".
+  # Consulta --help, no IPC: la capacidad debe comprobarse aunque hyprsunset no esté ejecutándose.
   if command -v hyprsunset >/dev/null 2>&1; then
     if hyprsunset --help 2>&1 | grep -q -- '--gamma'; then
       ok "hyprsunset soporta --gamma (atenuación por software del brillo)"
@@ -562,12 +527,7 @@ EOF
     (( ${preexec_functions[(I)_fish_ctrl_c_for_commands]} ))
   ' >/dev/null 2>&1 || fail "Zsh no cargó los bindings o la paleta de Fish"
 
-  # La comprobación de arriba mira $ZSH_HIGHLIGHT_STYLES, que fish-parity.zsh
-  # RELLENA A MANO: pasaba igual de bien con zsh-syntax-highlighting sin cargar.
-  # Lo mismo con las sugerencias. Durante meses ambos plugins estuvieron muertos
-  # porque .zshrc los buscaba en $ZSH/plugins (de Oh My Zsh) cuando Arch los pone
-  # en /usr/share/zsh/plugins: ni un error, solo una terminal sin sugerencias en
-  # gris y sin colores. Aquí se interroga el RUNTIME, no la configuración.
+  # Comprueba el estado real del plugin; fish-parity.zsh rellena esas variables de configuración.
   zsh_runtime="$(zsh -ic '
     print -r -- "autosuggest=${+functions[_zsh_autosuggest_start]}"
     print -r -- "highlight=${ZSH_HIGHLIGHT_VERSION:-no}"
@@ -723,11 +683,7 @@ EOF
     fail "perfil de Firefox: ${firefox_diagnostic#ERROR: }"
   fi
 
-  # VS Code sin almacén de secretos fijado = un cartel modal pidiendo el llavero del
-  # sistema en cada arranque, porque esta sesión no ofrece org.freedesktop.secrets (ver
-  # bin/configurar-vscode.sh). Es AVISO y no ERROR: ~/.vscode/argv.json no existe hasta
-  # que VS Code se abre por primera vez, así que en una instalación recién hecha faltar
-  # es lo normal y el paso `vscode` lo dejará puesto en cuanto haya fichero.
+  # argv.json aparece tras abrir VS Code por primera vez; si falta, es un aviso.
   if command -v code >/dev/null 2>&1; then
     "$GIGISHELL/bin/configurar-vscode.sh" --check >/dev/null 2>&1 \
       || warn "VS Code no tiene password-store fijado (pedirá el llavero del sistema en cada arranque): bin/configurar-vscode.sh aplicar"
@@ -738,11 +694,7 @@ EOF
     || fail "falta CaskaydiaCove Nerd Font (sudo pacman -S --needed ttf-cascadia-code-nerd)"
   current_user="$(id -un)"
   login_shell="$(getent passwd "$current_user" | cut -d: -f7)"
-  # El shell de login es Zsh, no Fish: Fish está instalado como referencia de la paridad
-  # que reproduce fish-parity.zsh (de ahí que arriba solo se le compruebe la sintaxis).
-  # Se mira /etc/passwd y no $SHELL: $SHELL lo hereda el proceso que lanzó el preflight
-  # del login, así que sigue valiendo lo de antes durante toda la sesión en la que se
-  # corrió el chsh, y daba OK con el cambio sin aplicar (y al revés).
+  # Lee /etc/passwd: $SHELL heredado puede quedar obsoleto tras chsh hasta el siguiente login.
   [[ "$(readlink -f "$login_shell" 2>/dev/null)" == "$(readlink -f "$(command -v zsh)")" ]] \
     || fail "Zsh no es el shell predeterminado de $current_user (actual: $login_shell); corré: chsh -s \"$(command -v zsh)\" y volvé a iniciar sesión"
   if pacman -Si cachyos-fish-config >/dev/null 2>&1; then
@@ -779,26 +731,13 @@ EOF
     fi
     rm -f "$bundle"
   fi
-  # Perfil de GPU. Sin él gigishell/gpu.lua avisa en pantalla EN CADA INICIO DE SESIÓN, y
-  # como el escritorio arranca igual el aviso se vuelve ruido de fondo que nadie atiende.
-  # El instalador lo escribe solo (paso `gpu`); aquí sólo se comprueba que quedó puesto y
-  # que el nombre existe como módulo — un nombre inválido no aplica NADA y avisa igual.
+  # Exige un perfil GPU conocido para que el inicio no repita un aviso sin resolver.
   gpu_perfil_ruta="$(xdg_config_usuario)/gigishell/gpu-perfil"
   if [[ -s "$gpu_perfil_ruta" ]]; then
     gpu_perfil="$(tr -d '[:space:]' < "$gpu_perfil_ruta")"
     if [[ -f "$GIGISHELL/hypr/gigishell/gpu/$gpu_perfil.lua" ]]; then
       ok "perfil de GPU: $gpu_perfil"
-      # Que el nombre EXISTA no quiere decir que CORRESPONDA a esta máquina. El paso
-      # `gpu` del instalador nunca pisa un perfil ya escrito (correcto: la elección es
-      # del usuario), asi que un perfil que se queda obsoleto lo sigue estando para
-      # siempre — cambiar de tarjeta o mover el disco a otro equipo basta. Y el fallo es
-      # mudo: sobremesa-nvidia sobre una máquina sin NVIDIA exporta GBM_BACKEND=nvidia-drm
-      # y LIBVA_DRIVER_NAME=nvidia sobre Mesa, que es justo lo que gpu/integrada.lua
-      # describe como "rompen la aceleración de vídeo en vez de mejorarla".
-      #
-      # Es warn y no fail a propósito: el usuario puede tener una razón para forzar un
-      # perfil (una tarjeta que la detección no clasifica bien), y esto no debe tumbar
-      # una instalación por lo demás correcta.
+      # Avisa si el perfil no coincide con el hardware, pero puede ser una elección intencionada.
       gpu_hay_nvidia=0
       gpu_hay_integrada=0
       gpu_hay_amd=0
@@ -815,14 +754,7 @@ EOF
       done
       case "$gpu_perfil" in
         laptop-hibrida)
-          # Un portátil híbrido puede tener la NVIDIA APAGADA (MUX o BIOS en modo
-          # «solo integrada»): entonces desaparece del bus PCI y `NVRM: No NVIDIA GPU
-          # found` sale en el kernel, pero vuelve al cambiar el modo. No es un perfil
-          # obsoleto, y laptop-hibrida.lua no exporta nada: sobre la iGPU sola se
-          # comporta igual que `integrada`, sin coste de rendimiento. Avisar aquí era
-          # un falso positivo en cada arranque con la dGPU apagada (issue #369).
-          # Solo se avisa si ni siquiera hay módulo `nvidia`: eso sí apunta a un
-          # perfil que viajó de otra máquina. El perfil lo cambia el usuario, nunca esto.
+          # Un portátil híbrido puede ocultar la dGPU por MUX/BIOS; avisa solo si falta el módulo nvidia.
           if (( ! gpu_hay_nvidia )); then
             if modinfo -n nvidia >/dev/null 2>&1; then
               ok "la NVIDIA no está en el bus (¿dGPU apagada por MUX/BIOS?); 'laptop-hibrida' no exporta nada y funciona igual sobre la iGPU"
@@ -877,13 +809,7 @@ EOF
     warn "sin perfil de GPU en $gpu_perfil_ruta (Hyprland avisará en cada inicio; ejecutá install.sh)"
   fi
 
-  # Cámara bloqueada SIN forma de desbloquearla. Es la única trampa del killswitch, y es
-  # de las que dejan al usuario encerrado: el bloqueo es la PRESENCIA de un fichero de regla
-  # udev, así que sobrevive a reinstalar el sistema de ficheros del repo, a reiniciar y a
-  # borrar la configuración de GiGiShell. Si en esa situación falta el helper root-owned —una
-  # instalación nueva donde el paso `sistema` no llegó a correr, o un /usr/local limpiado— el
-  # interruptor de la UI no puede apagarlo y la cámara se queda muerta sin que nada explique
-  # por qué. Se comprueba el par entero, no cada mitad por su lado.
+  # Comprueba junta la regla persistente y el helper root; sin este último la UI no puede desbloquear.
   if [[ -f /etc/udev/rules.d/71-gigishell-camara-bloqueada.rules ]]; then
     if [[ -x /usr/local/bin/gigishell-camara ]]; then
       ok "cámara bloqueada a propósito (el interruptor de Ajustes > Cámara puede desbloquearla)"
@@ -892,14 +818,7 @@ EOF
     fi
   fi
 
-  # Entorno del MODO GESTOS. Es OPCIONAL —el resto del escritorio funciona igual sin él— así
-  # que ausente es AVISO y no error; lo que sí sería un error mudo es tenerlo a medias.
-  #
-  # Se comprueban las dos mitades por separado porque fallan por separado y se arreglan
-  # distinto, y sobre todo se comprueba que el intérprete IMPORTE: un venv creado con un
-  # Python que ya no existe (Arch sube de versión mayor y el enlace del venv queda colgando)
-  # conserva todos sus ficheros y pasa cualquier test de existencia, pero no arranca. Ese es
-  # justo el fallo que este bloque existe para cazar, porque desde fuera parece instalado.
+  # Los gestos son opcionales; valida ambas partes y que Python pueda importar para detectar un venv obsoleto.
   gestos_dir="${XDG_DATA_HOME:-$HOME/.local/share}/gigishell/gestos"
   if [[ -e "$gestos_dir/venv" || -e "$gestos_dir/hand_landmarker.task" ]]; then
     if [[ ! -x "$gestos_dir/venv/bin/python" ]]; then
@@ -915,11 +834,7 @@ EOF
     warn "sin entorno del modo gestos; SUPER+SHIFT+G no hará nada (opcional: bash ~/GiGiShell/install.sh)"
   fi
 
-  # TLP. Sólo aplica donde hay batería del sistema: el instalador no instala TLP en un
-  # sobremesa a propósito. La trampa que esto destapa es que el paquete puede estar
-  # instalado y la unidad NO activada — el selector de Ajustes > Energía sigue
-  # funcionando (el helper hace `tlp start` en caliente) y por eso nadie lo nota, pero
-  # cada arranque empieza sin gestión de energía y el portátil consume de más.
+  # En equipos con batería, verifica que TLP esté habilitado; tener el paquete no basta para el arranque.
   SUMINISTROS=/sys/class/power_supply
   # shellcheck source=../hypr/scripts/lib/bateria.sh
   if source "$GIGISHELL/hypr/scripts/lib/bateria.sh" 2>/dev/null && buscar_baterias; then
@@ -936,16 +851,7 @@ EOF
     fi
   fi
 
-  # Hibernación. Solo se comprueba si el usuario la tiene ENCENDIDA en Ajustes: montarla es un
-  # paso opcional del instalador (crea un swapfile de varios GiB), así que no tenerla no es un
-  # fallo. Encenderla y que no funcione hay que avisarlo: `systemctl hibernate` falla al vencer
-  # el temporizador, de madrugada, sin nadie delante y sin dejar más rastro que una línea en el
-  # journal. La UI ya se apaga sola si logind dice que no; esto es para el caso en que se apagó
-  # DESPUÉS (alguien quitó el swapfile, o un cambio de bootloader se llevó el resume= por
-  # delante) y el ajuste quedó encendido creyendo que sigue valiendo.
-  # Es AVISO y no error: la hibernación es opcional, el resto del escritorio funciona sin ella y
-  # justo tras prepararla logind dice «na» hasta reiniciar, así que como error tumbaba la
-  # validación de una instalación que había ido bien.
+  # Comprueba solo la hibernación activada; logind la confirma tras reiniciar después de prepararla.
   archivo_hibernacion="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/hibernacion.json"
   if [[ -r "$archivo_hibernacion" ]] && command -v jq >/dev/null 2>&1 &&
      jq -e '.enabled == true' "$archivo_hibernacion" >/dev/null 2>&1; then
@@ -967,10 +873,7 @@ EOF
     fi
   fi
 
-  # SDDM. Lo que se comprueba es el SYMLINK de activación, no que el paquete esté: sin
-  # /etc/systemd/system/display-manager.service el arranque se para en un TTY, con todo
-  # lo demás perfectamente instalado y sin un solo error que lo explique. Es el fallo más
-  # caro de diagnosticar de la lista, porque no deja rastro en ningún log del escritorio.
+  # Comprueba el symlink activo del gestor de pantalla; tener el paquete puede dejar el arranque en TTY.
   if command -v sddm >/dev/null 2>&1 || pacman -Qq sddm >/dev/null 2>&1; then
     gestor_sesion="$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null || true)"
     if [[ -z "$gestor_sesion" ]]; then
@@ -987,10 +890,7 @@ EOF
     fi
     if [[ -r "$sddm_dir/zz-gigishell.conf" ]]; then
       ok "configuración de SDDM de GiGiShell en $sddm_dir/zz-gigishell.conf"
-      # Que exista NUESTRO fichero no significa que mande. conf.d se lee en orden
-      # alfabético y gana el último: cualquier drop-in que ordene DESPUÉS de zz- y fije
-      # una de nuestras claves nos pisa sin dar error. Y /etc/sddm.conf, pese al nombre,
-      # gana sobre todo el directorio (`man 5 sddm.conf`).
+      # Los drop-ins posteriores y /etc/sddm.conf prevalecen sobre este fichero.
       for otro in "$sddm_dir"/*; do
         [[ -f "$otro" ]] || continue
         [[ "$(basename "$otro")" > "zz-gigishell.conf" ]] || continue

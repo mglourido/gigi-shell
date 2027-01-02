@@ -1,8 +1,5 @@
-//! Reducción de calidad del menú de escritorios: filtro separable repartido entre hilos, y la
-//! firma barata con la que se decide si un escritorio ha cambiado.
-//!
-//! Medidas con capturas reales en `ags/modulos/vista-escritorios/CLAUDE.md`. Lo caro es calcular el
-//! filtro, no leer la memoria: copiar la imagen entera son 3,6 ms en 1440p.
+//! Filtrado separable de las miniaturas y firma usada para detectar cambios en una captura.
+//! El comportamiento de la vista está en `docs/hyprland-modulos/ventanas/vista-escritorios.md`.
 
 use crate::reducir::Recorte;
 

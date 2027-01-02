@@ -270,12 +270,9 @@ pub fn abrir_opath(ruta: &std::path::Path) -> io::Result<OwnedFd> {
 /// general y, en btrfs, el dev anónimo del SUBVOLUMEN (`root->anon_dev`), que
 /// es justo lo que `btrfs_getattr` informa.
 ///
-/// Historia (para no repetirla): antes se usaba el dev del SUPERBLOQUE,
-/// sacado de `statx(STATX_MNT_ID)` + `/proc/self/mountinfo`, porque el BPF leía
-/// `i_sb->s_dev`. Casaban entre sí, pero en btrfs todos los subvolúmenes
-/// comparten superbloque y los números de inodo solo son únicos dentro de cada
-/// uno: `(s_dev, ino)` identificaba a la vez ficheros sin relación de `@`,
-/// `@home`… Proteger uno protegía (y concedía permisos sobre) inodos ajenos.
+/// Debe coincidir con `clave_de_inodo()` del BPF: en btrfs se usa el `dev` del
+/// subvolumen, no el del superbloque, para que inodos de subvolúmenes distintos
+/// no compartan identidad.
 pub fn clave_de_fd(fd: BorrowedFd<'_>) -> io::Result<(ClaveInodo, u64)> {
     let st = statx_por_fd(fd)?;
     Ok((

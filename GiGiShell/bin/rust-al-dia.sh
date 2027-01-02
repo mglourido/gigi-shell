@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-# ¿El binario instalado de un crate es posterior a todo lo que lo genera? Lo usa install.sh al
-# actualizar para no repetir los tests ni la compilación de lo que no ha cambiado.
-#
-#   bin/rust-al-dia.sh <crate>   sale con 0 si está al día y con 1 si hay que (re)instalarlo
-#
-# Compara fechas, como make, y no guarda ningún estado: git solo reescribe los ficheros que cambian,
-# y `instalar.sh` solo reemplaza el binario si pasan los tests. Por eso un binario que falta o cuya
-# última compilación falló sale siempre como pendiente.
+# Uso: `bin/rust-al-dia.sh <crate>` (0 si está al día; 1 si necesita instalarse).
+# Compara fechas de fuentes y binario; los binarios ausentes o fallidos quedan pendientes.
 set -euo pipefail
 
 CRATE="${1:?Uso: rust-al-dia.sh <crate>}"

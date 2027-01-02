@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# GiGiShell — instalador/mantenedor de symlinks.
-# Enlaza las rutas canónicas XDG a los archivos reales dentro de ~/GiGiShell.
-# Idempotente. No pierde datos.
+# Enlaza rutas XDG al checkout; es idempotente y nunca pisa archivos reales.
 #
 # Uso:
 #   bin/link.sh            crea/repara symlinks; NO pisa dirs/archivos reales

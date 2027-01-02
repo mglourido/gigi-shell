@@ -1,27 +1,6 @@
 #!/usr/bin/env bash
-# gigishell-hibernacion-setup — deja la máquina CAPAZ de hibernar. Se ejecuta como root desde
-# install.sh o desde Ajustes > Pantalla > Suspensión. No se instala en /usr/local/bin: prepara
-# el sistema y también instala el helper de runtime.
-#
-# Hibernar no es "otro modo de suspender": es volcar la RAM entera a un dispositivo de swap
-# PERSISTENTE y apagar. En esta máquina, tal cual venía, era IMPOSIBLE, y de la peor manera: sin
-# ningún error a la vista.
-#
-#   swapon --show  → solo /dev/zram0   ← zram vive EN LA RAM. Volcar la RAM a la RAM no es nada.
-#   /proc/cmdline  → sin resume=       ← sin eso el kernel arranca en frío y la imagen se pierde.
-#
-# `systemctl hibernate` habría respondido "Sleep verb 'hibernate' is not supported" y el timer de
-# Ajustes habría sido un interruptor decorativo. Por eso el paso existe y por eso `estado` del
-# helper pregunta a logind en vez de fiarse de que esto se haya corrido.
-#
-# Lo que hace, todo idempotente:
-#   1. swapfile persistente (subvolumen propio en btrfs) + entrada en /etc/fstab
-#   2. resume= / resume_offset= en la línea de comandos del kernel (GRUB) + grub.cfg
-#   3. opciones y servicios de NVIDIA para conservar la VRAM
-#   4. initramfs regenerado si cambian las opciones de NVIDIA
-#
-# Variables: GIGISHELL_SWAP_GIB fuerza el tamaño en GiB (por defecto RAM + 2).
-# Argumento opcional: directorio de sudoers seleccionado en install.sh.
+# Prepara swap, resume= y NVIDIA para hibernar; pasos, requisitos y uso: docs/hyprland-modulos/energia/hibernacion.md.
+# Se ejecuta como root desde install.sh o Ajustes; también instala el helper runtime.
 set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "gigishell-hibernacion-setup: hay que ejecutarlo como root" >&2; exit 1; }
@@ -34,8 +13,7 @@ info() { printf '\033[1;36m  ::\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m  !!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m  xx\033[0m %s\n' "$*" >&2; exit 1; }
 
-# Este script también se puede ejecutar desde Ajustes sin pasar por install.sh. Instala el
-# helper y su regla sudoers aquí para que ambas vías de preparación dejen el mismo estado.
+# Asegura que la instalación desde Ajustes deje el mismo helper y sudoers que install.sh.
 DIRECTORIO_SCRIPT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 USUARIO_GIGISHELL="${SUDO_USER:-}"
 [[ -n "$USUARIO_GIGISHELL" && "$USUARIO_GIGISHELL" != root ]] \
@@ -57,18 +35,12 @@ bash "$DIRECTORIO_SCRIPT/../../bin/instalar-regla-sudoers.sh" "$SUDOERS_TEMPORAL
   || die "La política activa de sudo no validó la regla de hibernación."
 
 # ── 1. Swap persistente ─────────────────────────────────────────────────────────────────────
-#
-# El tamaño es RAM + 2 GiB. La imagen de hibernación son las páginas EN USO, no la RAM entera, pero
-# aquí hay zram: sus páginas comprimidas también están en RAM y también viajan en la imagen, así que
-# el margen no es supersticioso. Quedarse corto no da un error al configurarlo — da un
-# `systemctl hibernate` que falla el día que la RAM está llena, que es justo el día que importa.
+# Reserva RAM + 2 GiB para incluir las páginas de zram en la imagen de hibernación.
 ram_kib=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
 swap_gib=${GIGISHELL_SWAP_GIB:-$(( (ram_kib + 1048575) / 1048576 + 2 ))}
 [[ $swap_gib =~ ^[0-9]+$ ]] \
   || die "GIGISHELL_SWAP_GIB debe ser un entero decimal positivo expresado en GiB."
-# Quitar ceros iniciales antes de usar aritmética: Bash interpretaría, por ejemplo, 08 como
-# octal. El máximo es técnico, no una política de tamaño: es el mayor número de GiB cuyo tamaño
-# en bytes cabe en el entero con signo de 64 bits usado por la aritmética de Bash.
+# Quita ceros iniciales antes de aritmética Bash, que interpretaría 08 como octal.
 while [[ ${#swap_gib} -gt 1 && ${swap_gib:0:1} == 0 ]]; do swap_gib=${swap_gib:1}; done
 [[ $swap_gib != 0 ]] || die "GIGISHELL_SWAP_GIB debe ser mayor que cero."
 (( ${#swap_gib} <= 10 )) \
@@ -81,12 +53,7 @@ uuid_raiz=$(findmnt -no UUID /)
 [[ -n "$uuid_raiz" ]] || die "No pude averiguar el UUID de la partición raíz."
 
 crear_swapfile_btrfs() {
-  # Subvolumen PROPIO, y no un fichero suelto dentro de @, por dos razones que muerden:
-  #   • un snapshot de @ (snapper está configurado en esta máquina) capturaría el swapfile entero,
-  #     y btrfs se niega a activar un swapfile con más de una referencia: `swapon` empezaría a
-  #     fallar el día que se tome el primer snapshot, no hoy;
-  #   • los snapshots son de subvolumen y NO son recursivos, así que un subvolumen anidado dentro
-  #     de @ queda fuera por construcción. No hace falta montar el nivel superior.
+  # Mantén el swapfile en un subvolumen propio para que los snapshots de @ no lo capturen.
   if ! btrfs subvolume show "$SWAP_SUBVOL" >/dev/null 2>&1; then
     info "Creando el subvolumen $SWAP_SUBVOL ..."
     btrfs subvolume create "$SWAP_SUBVOL" >/dev/null

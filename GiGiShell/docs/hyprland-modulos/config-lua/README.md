@@ -44,8 +44,8 @@ cambie algo sin que nadie lo pida en otra máquina).
 
 ## Arranque escalonado
 
-`hypr/gigishell/autostart.lua` es el único sitio donde se lee el calendario entero (tiempos y motivo
-de cada uno, en su cabecera). Las ideas que no se deben perder:
+`hypr/gigishell/autostart.lua` es la fuente del calendario; la tabla de tiempos está en
+[`../hypr-estructura.md`](../../hypr-estructura.md). Las decisiones que condicionan su orden están aquí:
 
 - **Todo cuelga de `hl.on("hyprland.start")`**, equivalente exacto de `exec-once`: se dispara una vez
   por sesión y un `hyprctl reload` no lo repite. El código de nivel superior de un módulo sí se
@@ -74,3 +74,13 @@ de cada uno, en su cabecera). Las ideas que no se deben perder:
   `hyprctl reload full-reset`. Ojo al comprobar: `battery-monitor` y `temp-monitor` salen solos con
   su toggle a `false` en `preferences.json`; `disk-monitor` es de una sola pasada y `wifi-monitor`
   sale en silencio sin hardware wifi. Que no salgan en `ps` no significa que fallen.
+
+### Relanzar AGS
+
+- La cadena compila `out.css` antes de iniciar AGS: el shell lo carga desde la caché y `ags run` no
+  lo recompila.
+- `ags quit` confirma el cierre cuando responde, pero puede quedar bloqueado si la instancia no
+  atiende IPC. `timeout 2` limita esa espera; `pkill` es el respaldo antes del nuevo `ags run`, que
+  si encuentra una instancia viva actúa como cliente y puede devolver código cero sin reemplazarla.
+- El `sleep 0.3` solo corre cuando `pkill` encontró un proceso. `MALLOC_ARENA_MAX` se prepara antes
+  del lanzamiento porque glibc lo lee al arrancar; AGS lo quita después para que no pase a sus hijos.

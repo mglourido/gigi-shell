@@ -1,27 +1,5 @@
 #!/usr/bin/env bash
-# Fija el almacén de secretos de VS Code en ~/.vscode/argv.json (fuera del repo: es
-# estado de usuario, y el fichero lleva además el crash-reporter-id de la máquina).
-#
-# EL PORQUÉ. VS Code guarda sus secretos (tokens de GitHub, cuentas de extensiones,
-# Settings Sync) cifrados con la clave del keyring del escritorio, que pide por D-Bus
-# como `org.freedesktop.secrets`. En una sesión de GiGiShell NO HAY NADIE que ofrezca ese
-# nombre: KWallet/ksecretd está retirado a propósito (ver hypr/gigishell/autostart.lua,
-# pedía la contraseña del monedero en CADA arranque) y gnome-keyring no se instala. Con
-# autologin tampoco serviría: PAM no ve ninguna contraseña con la que desbloquear el
-# llavero, así que gnome-keyring volvería a preguntar una vez por sesión.
-#
-# El resultado, en una instalación recién hecha, es un cartel modal en cada arranque de
-# VS Code ("An OS keyring couldn't be identified...") con dos botones, ninguno de los
-# cuales recuerda la respuesta de forma fiable. `password-store=basic` es el segundo de
-# esos botones, pero escrito de forma permanente: VS Code cifra con una clave fija en vez
-# de con el keyring. Es el mismo modelo de amenaza que el resto de credenciales del
-# sistema (~/.config/gigishell/spotify-creds.json y google-calendar-creds.json, en texto
-# plano con chmod 600): quien pueda leer tu $HOME puede leerlas.
-#
-# OJO CON EL FORMATO: argv.json es JSONC — JSON *con comentarios*, y VS Code los escribe
-# él mismo con explicaciones de cada clave. Por eso aquí no se usa jq (que aborta ante un
-# `//`) ni se regenera el fichero: se inserta la clave respetando lo que ya hubiera,
-# incluido el crash-reporter-id, que si se pierde VS Code genera otro distinto.
+# Fija password-store de VS Code sin reemplazar el JSONC de usuario; contexto: docs/SETUP.md.
 set -euo pipefail
 
 modo="${1:-aplicar}"
@@ -33,12 +11,7 @@ esac
 archivo="${VSCODE_ARGV_JSON:-$HOME/.vscode/argv.json}"
 almacen="${VSCODE_PASSWORD_STORE:-basic}"
 
-# El valor actual, o vacío si la clave no está. Se ignoran las líneas comentadas para que
-# el ejemplo comentado que trae VS Code de fábrica no cuente como valor puesto.
-# El `|| true` NO es decorativo y el `return 0` tampoco: con `set -euo pipefail`, un grep
-# sin coincidencias (el caso normal: la clave todavía no está) hace fallar el pipeline
-# entero, y `actual="$(valor_actual)"` mata el script AHÍ MISMO, sin un solo mensaje. El
-# efecto era que sobre un argv.json de fábrica esto no hacía nada y no lo decía.
+# Ignora ejemplos comentados; con `set -e`, grep sin coincidencias debe devolver éxito.
 valor_actual() {
   [[ -f "$archivo" ]] || return 0
   sed -e 's://.*::' "$archivo" \
@@ -69,9 +42,7 @@ fi
 
 mkdir -p "${archivo%/*}"
 
-# VS Code crea argv.json la primera vez que arranca. Si todavía no existe se escribe uno
-# mínimo: uno con solo esta clave es válido y VS Code le añade sus comentarios y su
-# crash-reporter-id cuando lo reescriba.
+# VS Code completará este JSONC mínimo con sus comentarios y crash-reporter-id al arrancar.
 if [[ ! -f "$archivo" ]]; then
   printf '{\n\t"password-store": "%s"\n}\n' "$almacen" > "$archivo"
   echo "Creado $archivo con password-store=$almacen."
@@ -84,12 +55,9 @@ if [[ -n "$actual" ]]; then
   # La clave está con otro valor: se sustituye en su sitio, sin mover nada más.
   sed -i 's/\("password-store"[[:space:]]*:[[:space:]]*\)"[^"]*"/\1"'"$almacen"'"/' "$archivo"
 else
-  # No está: se inserta antes de la llave de cierre final, poniendo la coma que falte en
-  # la última línea con contenido (que puede no ser la anterior: VS Code deja comentarios
-  # y líneas en blanco entre medias).
+  # Inserta antes de la llave final y coloca la coma tras el último código, no tras comentarios.
   awk -v almacen="$almacen" '
-    # Dónde acaba el código de una línea: lo último que no es blanco ni comentario. Las
-    # cadenas pueden llevar // y /*; `bloque` pasa de una línea a la siguiente.
+    # Localiza el último carácter de código; JSONC permite comentarios dentro del fichero.
     function fin_codigo(t,   i, c, par, cadena, fin) {
       for (i = 1; i <= length(t); i++) {
         c = substr(t, i, 1); par = substr(t, i, 2)
@@ -120,16 +88,14 @@ else
       }
       for (i = 1; i < cierre; i++) {
         codigo = substr(lineas[i], 1, fin[i])
-        # La coma va al final del código, no de la línea: detrás de un comentario no cuenta.
+        # La coma debe preceder a cualquier comentario final.
         if (i == ultima && codigo !~ /[,{]$/)
           print codigo "," substr(lineas[i], fin[i] + 1)
         else
           print lineas[i]
       }
       print ""
-      print "\t// Fijado por GiGiShell (bin/configurar-vscode.sh): esta sesión no ofrece"
-      print "\t// org.freedesktop.secrets, así que sin esto VS Code pide el llavero del"
-      print "\t// sistema en cada arranque. Ver el porqué en la cabecera de ese script."
+      print "\t// Fijado por GiGiShell; contexto: docs/SETUP.md."
       print "\t\"password-store\": \"" almacen "\""
       for (i = cierre; i <= NR; i++) print lineas[i]
     }

@@ -98,7 +98,7 @@ Son binarios `hypr*` aparte, en hyprlang.
 Cuatro disparadores.
 
 **1. `autostart.lua`**, con un calendario escalonado. La tabla resume el reparto; los tiempos exactos y
-el motivo de cada uno están en la cabecera de ese módulo.
+el motivo de cada uno están en [`hyprland-modulos/config-lua/README.md`](hyprland-modulos/config-lua/README.md#arranque-escalonado).
 
 | Cuándo | Qué |
 |---|---|

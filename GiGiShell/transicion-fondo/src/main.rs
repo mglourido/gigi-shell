@@ -1,18 +1,6 @@
-//! Transiciones «contagio» y «perfil» entre fondos de escritorio, dibujadas encima de awww. Vive
-//! solo lo que dura un cambio (~1–1,5 s). Diseño: docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md
-//!
-//!   gigishell-transicion-fondo --nuevo RUTA                 anima de lo que muestra awww a RUTA
-//!   … --clave-de FONDO                                      los mapas de «perfil» y la exclusión
-//!                                                           salen de FONDO, no de RUTA (un vídeo,
-//!                                                           cuya RUTA es su primer fotograma)
-//!   gigishell-transicion-fondo --nuevo RUTA --desde-negro   arranque: anima desde negro
-//!   gigishell-transicion-fondo --comprobar                  ¿hay layer-shell y EGL/GLES 3? (preflight)
-//!
-//! Perfil si RUTA tiene sus mapas en caché (los prepara perfil.py desde Ajustes > Wallpapers) y no
-//! está en la lista de exclusión; contagio en cualquier otro caso.
-//!
-//! Códigos de salida: 0 completada (awww ya muestra RUTA) · 1 fallo (wallpaper.sh aplica el
-//! fundido de awww) · 2 uso incorrecto · 3 el compositor no ofrece layer-shell o no hay EGL.
+//! Implementa las transiciones «contagio» y «perfil» que orquesta `wallpaper.sh`. El diseño está
+//! en `docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md`; el contrato y las
+//! alternativas de respaldo están en `docs/hyprland-modulos/fondos/README.md`.
 
 mod animacion;
 mod awww;
