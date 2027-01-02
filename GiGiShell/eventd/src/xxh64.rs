@@ -1,9 +1,8 @@
 //! XXH64 (semilla 0) en streaming, para no forkear `xxh64sum` por fichero.
 //!
-//! Tiene que dar EXACTAMENTE lo mismo que `xxh64sum`: `~/.cache/gigishell/download-hashes`
-//! guarda hashes escritos con esa herramienta, y un formato distinto haría que todo lo
-//! ya analizado se volviera a pasar por ClamAV. El test lo fija contra los
-//! vectores de referencia y contra el propio binario cuando está instalado.
+//! `~/.cache/gigishell/download-hashes` y `download-index` persisten estos hashes: un
+//! resultado distinto haría que todo lo ya analizado se volviera a pasar por ClamAV. El
+//! test lo fija contra los vectores de referencia y contra `xxh64sum` si está instalado.
 
 const P1: u64 = 0x9E37_79B1_85EB_CA87;
 const P2: u64 = 0xC2B2_AE3D_27D4_EB4F;
