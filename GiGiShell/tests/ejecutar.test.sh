@@ -23,6 +23,7 @@ echo 'exit 0' > "$ARBOL/tests/contratos/barra-real.test.py"
 mkdir -p "$ARBOL/tests/saltos"
 printf 'printf "%%s\\n" s "Ran 1 test in 0.000s" "OK (skipped=1)"\n' > "$ARBOL/tests/saltos/una.test.py"
 printf 'printf "%%s\\n" "Ran 0 tests in 0.000s" "OK (skipped=1)"\n' > "$ARBOL/tests/saltos/clase.test.py"
+printf 'printf "%%s\\n" "Ran 0 tests in 0.000s" "OK"\n' > "$ARBOL/tests/saltos/cero.test.py"
 printf 'printf "%%s\\n" s. "Ran 1 test in 0.000s" "OK (skipped=1)"\n' > "$ARBOL/tests/saltos/clase-y-una.test.py"
 printf 'printf "%%s\\n" "SALTADO: falta bwrap, Hyprland"\n' > "$ARBOL/tests/saltos/jaula.test.py"
 printf 'printf "%%s\\n" "ℹ tests 2" "ℹ skipped 2"\n' > "$ARBOL/tests/saltos/node.test.ts"
@@ -65,10 +66,11 @@ contiene "resume el fallo" '0 bien, 1 con fallos, 0 omitidos' "$SALIDA"
 
 correr --sin-binarios SALTOS/
 igual "saltarse pruebas no es un fallo" 0 "$rc"
-veces "lo que se salta entero sale como omitido" 4 'OMITIDO +tests/saltos/(una\.test\.py|clase\.test\.py|jaula\.test\.py|node\.test\.ts)' "$SALIDA"
+veces "lo que se salta entero sale como omitido" 5 'OMITIDO +tests/saltos/(una\.test\.py|clase\.test\.py|cero\.test\.py|jaula\.test\.py|node\.test\.ts)' "$SALIDA"
+contiene "cero pruebas no es un éxito" 'OMITIDO +tests/saltos/cero\.test\.py \(unittest no ejecutó ninguna prueba\)' "$SALIDA"
 contiene "la jaula omitida explica sus dependencias" 'OMITIDO +tests/saltos/jaula\.test\.py \(falta bwrap, Hyprland\)' "$SALIDA"
 veces "lo que se salta en parte sale bien y lo dice" 2 'OK +tests/saltos/(clase-y-una\.test\.py|Parte\.test\.ts) .*saltadas: 1' "$SALIDA"
-contiene "el recuento separa los omitidos, sin mirar mayúsculas en el filtro" '2 bien, 0 con fallos, 4 omitidos' "$SALIDA"
+contiene "el recuento separa los omitidos, sin mirar mayúsculas en el filtro" '2 bien, 0 con fallos, 5 omitidos' "$SALIDA"
 
 TRABAJOS=2 PLAZO=2 correr --sin-binarios tests/ags/
 igual "un fallo en paralelo hace fallar el ejecutor" 1 "$rc"

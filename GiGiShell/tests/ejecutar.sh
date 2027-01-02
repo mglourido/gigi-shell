@@ -121,6 +121,11 @@ contar_pruebas() {
       fi
       total="$(sed -n 's/^Ran \([0-9]*\) tests\{0,1\} in .*/\1/p' "$salida" | tail -n 1)"
       saltadas="$(sed -n 's/^OK (.*skipped=\([0-9]*\).*/\1/p' "$salida" | tail -n 1)"
+      if [[ "$total" == 0 ]]; then
+        ejecutadas=0
+        motivo_omision="unittest no ejecutó ninguna prueba"
+        return
+      fi
       # Una clase omitida entera suma un salto y ninguna prueba: el punto de una que pasó desempata.
       if (( ${saltadas:-0} > 0 && saltadas >= ${total:-0} )) \
           && [[ -z "$(sed -n '/^[sx.]*\.[sx.]*$/p' "$salida")" ]]; then ejecutadas=0; fi ;;

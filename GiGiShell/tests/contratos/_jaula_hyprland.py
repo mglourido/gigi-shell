@@ -23,6 +23,7 @@ from pathlib import Path
 from comun import RAIZ
 
 NODO = "/dev/dri/renderD128"
+PATH_JAULA = "/usr/local/bin:/usr/bin"
 APUNTADAS = ("brightnessctl", "ddcutil", "playerctl", "systemctl", "loginctl", "hyprlock",
              "qalculate-gtk", "shutdown", "poweroff")
 
@@ -83,7 +84,8 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
     if os.environ.get("GIGI_JAULA"):
         return
     nodo = _nodo_render()
-    faltan = [p for p in ("bwrap", "dbus-daemon", *programas) if not shutil.which(p)]
+    faltan = [] if shutil.which("bwrap") else ["bwrap"]
+    faltan.extend(p for p in ("dbus-daemon", *programas) if not shutil.which(p, path=PATH_JAULA))
     if not nodo:
         faltan.append("un nodo de render DRM (/dev/dri/renderD*)")
     faltan.extend(nombre for nombre, disponible in requisitos if not disponible)
@@ -135,7 +137,7 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
                  "--bind", str(casa), str(casa_real), "--ro-bind", str(RAIZ), str(RAIZ),
                  "--clearenv", *montajes, "--ro-bind", str(sin_arranque), str(repo / "hypr/gigishell/autostart.lua"),
                  "--setenv", "GIGI_JAULA", "1", "--setenv", "HOME", str(casa_real),
-                 "--setenv", "PATH", "/usr/local/bin:/usr/bin", "--setenv", "LANG", "es_ES.UTF-8",
+                 "--setenv", "PATH", PATH_JAULA, "--setenv", "LANG", "es_ES.UTF-8",
                  "--setenv", "XDG_RUNTIME_DIR", "/run/u", *opciones,
                  "dbus-run-session", "--", *envoltorio, sys.executable, "-B", str(Path(fichero).resolve()), *sys.argv[1:]]
         try:
