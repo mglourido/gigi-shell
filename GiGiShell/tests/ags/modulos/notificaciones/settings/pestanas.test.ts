@@ -15,7 +15,7 @@ const regla = (id: string, app: string, extra = {}) => ({
   effects: { suppress: true }, ...extra,
 })
 let reglas: any[] = []
-const archivoReglas = estado(0)
+const archivoReglas = estado({ userRules: [] as any[] })
 const historial = estado([] as any[])
 const appAjustes = estado({} as Record<string, any>)
 const conflicto = estado(null as any)
@@ -92,7 +92,7 @@ test("reglas: activar, desactivar, editar, filtrar y nueva; las de sistema no sa
   pulsar(porClase(fila(v, "Regla b"), "re-toggle")[0])
   assert.deepEqual(anotado(), [["guardar", { ...reglas[0], enabled: false }], ["sobrescribir", "b", { enabled: true }]])
   reglas = [...reglas, regla("d", "Chat")]
-  archivoReglas.poner(1)
+  archivoReglas.poner({ userRules: reglas })
   assert.ok(textos(v).includes("Regla d"), "se refresca al cambiar el fichero")
   pulsar(porClase(v, "np-filter-chip").find((c) => textos(c, false).includes("Correo")))
   assert.equal(valor(fila(v, "Regla a").props.visible), false)
@@ -110,6 +110,7 @@ test("reglas: activar, desactivar, editar, filtrar y nueva; las de sistema no sa
 
 test("apps: silenciar y bloquear crean su regla y repetir la quita; el color se guarda", { skip: sinAgs }, () => {
   reglas = []
+  archivoReglas.poner({ userRules: reglas })
   historial.poner([])
   const v = m.AppsTab.default()
   assert.ok(textos(v).includes(t.apps.vacio))
@@ -125,7 +126,7 @@ test("apps: silenciar y bloquear crean su regla y repetir la quita; el color se 
   assert.ok(bloqueo.effects.suppress)
   assert.deepEqual(silencio.match.app, { op: "equals", value: "Chat" })
   reglas = [silencio, bloqueo]
-  archivoReglas.poner(2)
+  archivoReglas.poner({ userRules: reglas })
   assert.ok(tiene(botones()[0], "muted") && tiene(botones()[1], "muted"))
   pulsar(botones()[0])
   pulsar(botones()[1])

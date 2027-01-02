@@ -75,7 +75,6 @@ pub struct Fichero {
     /// que `dev` no hace (los devs anónimos de btrfs se reparten al montar). Es
     /// lo que decide si un fichero ausente se borró o solo tiene el disco
     /// desmontado (ver arranque.rs). 0 = desconocido.
-    #[serde(default)]
     pub fsid: u64,
     pub estado: Estado,
     pub anadido: u64,
@@ -420,14 +419,13 @@ mod tests {
             serde_json::to_value(&p).unwrap(),
             serde_json::from_str::<serde_json::Value>(EN_DISCO).unwrap()
         );
-        // Las políticas anteriores a `fsid` siguen valiendo.
-        assert_eq!(cargada(&EN_DISCO.replace("\"fsid\": 99,", "")).unwrap().por_id(4).unwrap().fsid, 0);
     }
 
     #[test]
     fn otra_version_o_un_fichero_a_medias_no_dan_una_politica_vacia() {
         assert!(cargada(&EN_DISCO.replace("\"version\": 1", "\"version\": 2")).is_err());
         assert!(cargada(&EN_DISCO[..EN_DISCO.len() / 2]).is_err());
+        assert!(cargada(&EN_DISCO.replace("\"fsid\": 99,", "")).is_err());
         assert!(cargada("").is_err());
         assert!(cargada("{}").is_err());
     }

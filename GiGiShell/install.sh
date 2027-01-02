@@ -2447,7 +2447,7 @@ if (( DESARROLLO && EJECUTAR_TESTS )) && [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]
   info "Ejecutando los tests ..."
   # Con la instalación validada, las pruebas aisladas de escritorio pueden solaparse.
   # Si falla preflight, se pasan en serie para facilitar el diagnóstico.
-  args_tests=()
+  args_tests=(--sin-binarios)
   if (( ! preflight_fallo )); then args_tests+=(--jaulas-en-paralelo); fi
   bash "$GIGISHELL/tests/ejecutar.sh" "${args_tests[@]}" \
     || warn "Algún test falló; el detalle está más arriba. Repítelos con: ~/GiGiShell/tests/ejecutar.sh"

@@ -58,6 +58,9 @@ BPF anclado sigue denegando). El historial va aparte (`historial.jsonl`, 500 ent
    ausente se borró o solo tiene el disco desmontado. Eso lo decide el `f_fsid` de `statvfs` (en btrfs sale del
    UUID y del id del subvolumen), guardado en la política: la carpeta existente más cercana con el mismo fsid ⇒ el
    disco está ⇒ se retira. fsid desconocido nunca retira (queda «no disponible»).
+   **La firma de los hooks LSM cambia con el kernel**: entre 6.18 y 7.4 se añadió `mnt_idmap` a `inode_link` y, como `ret` va detrás
+   del último argumento, el verificador rechazaba el objeto entero y el daemon no arrancaba. Hay un programa por
+   firma y `bpf.rs` carga el que casa con el BTF; `tests/contratos/kernel.test.py` avisa si cambia otro hook.
 3. **Tras una caída, los mapas anclados siguen diciendo `marcado = 1`** pero las marcas de fanotify murieron con el
    proceso: el BPF dejaba pasar aperturas esperando una respuesta que nunca llegaba. `Bpf::cargar` desmarca todo y
    vacía `pendientes` antes de nada; cada fichero vuelve a preguntarse cuando el daemon lo re-marca.
@@ -100,7 +103,8 @@ BPF anclado sigue denegando). El historial va aparte (`historial.jsonl`, 500 ent
 ## Verificación
 
 `sudo bash guardian/pruebas/riesgos.sh` (BPF + fanotify con `--depurar`: orden LSM/fanotify, caída/reenganche/parada,
-guardado atómico, btrfs con mismo ino en dos subvolúmenes) y `sudo bash guardian/pruebas/servicio.sh` (daemon a mano y
+guardado atómico, btrfs con mismo ino en dos subvolúmenes), `sudo bash guardian/pruebas/relevo.sh` (relevo del
+daemon con mapas compatibles e incompatibles) y `sudo bash guardian/pruebas/servicio.sh` (daemon a mano y
 servicio instalado: socket 600, rechazo de un cliente que no es AGS, reinicio tras `kill -9`, `stop` que
 desengancha). Coste medido del LSM sobre ficheros que no son el protegido: unos 45 µs por apertura en el peor caso,
 y solo con el servicio encendido.

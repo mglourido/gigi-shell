@@ -18,6 +18,8 @@ use std::fs;
 use std::mem::MaybeUninit;
 use std::path::{Path, PathBuf};
 
+use libbpf_rs::btf::types::{Func, FuncProto};
+use libbpf_rs::btf::{Btf, ReferencesType};
 use libbpf_rs::skel::{OpenSkel, SkelBuilder};
 use libbpf_rs::{Error as ErrorBpf, ErrorKind, MapCore, MapFlags, MapHandle, OpenObject};
 use libbpf_rs::{Link, RingBuffer, RingBufferBuilder};
@@ -33,7 +35,7 @@ use crate::tipos::{
 mod skel {
     include!(concat!(env!("OUT_DIR"), "/guardian.skel.rs"));
 }
-use skel::{GuardianSkel, GuardianSkelBuilder};
+use skel::{GuardianSkel, GuardianSkelBuilder, OpenGuardianSkel};
 
 /// Raíz de bpffs donde se anclan mapas y enlaces de guardian. Un mapa vive en
 /// `RAIZ/<nombre-del-mapa>`, un enlace en `RAIZ/enlaces/<programa>_<pid>_<nanos>`.
@@ -174,6 +176,9 @@ impl Bpf {
             mapa.set_pin_path(Path::new(RAIZ).join(&nombre))?;
         }
 
+        let con_idmap = enlace_con_idmap()?;
+        elegir_enlace(&mut skel_abierto, con_idmap);
+
         // Un `load()` que falla (p.ej. un mapa anclado de una versión anterior
         // de `guardian.bpf.c` con otro tamaño de clave/valor, incompatible con
         // el que se acaba de compilar) deja los mapas VIEJOS tal cual estaban,
@@ -225,7 +230,8 @@ impl Bpf {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         let mut enlaces = Vec::with_capacity(PROGRAMAS.len());
-        for nombre in PROGRAMAS {
+        for &nombre in PROGRAMAS {
+            let nombre = if nombre == "g_link" && con_idmap { "g_link_idmap" } else { nombre };
             let enlace_nuevo = enganchar_programa(&skel, nombre)?;
             let mut enlace_nuevo = enlace_nuevo;
             // Separado por `_`: bpffs rechaza con EPERM cualquier nombre con `.`.
@@ -508,6 +514,7 @@ fn enganchar_programa(skel: &GuardianSkel<'_>, nombre: &str) -> Resultado<Link> 
         "g_file_open" => skel.progs.g_file_open.attach_lsm(),
         "g_unlink" => skel.progs.g_unlink.attach_lsm(),
         "g_link" => skel.progs.g_link.attach_lsm(),
+        "g_link_idmap" => skel.progs.g_link_idmap.attach_lsm(),
         "g_rename" => skel.progs.g_rename.attach_lsm(),
         "g_setattr" => skel.progs.g_setattr.attach_lsm(),
         "g_path_truncate" => skel.progs.g_path_truncate.attach_lsm(),
@@ -517,6 +524,24 @@ fn enganchar_programa(skel: &GuardianSkel<'_>, nombre: &str) -> Resultado<Link> 
         _ => unreachable!("PROGRAMAS solo lista los nueve nombres de arriba"),
     }?;
     Ok(enlace)
+}
+
+/// `true` si el hook `inode_link` de este kernel recibe el `mnt_idmap` (4 argumentos en vez de 3).
+fn enlace_con_idmap() -> Resultado<bool> {
+    let btf = Btf::from_vmlinux()?;
+    let proto = btf
+        .type_by_name::<Func>("bpf_lsm_inode_link")
+        .and_then(|f| FuncProto::try_from(f.referenced_type()).ok())
+        .ok_or_else(|| {
+            Error::Io(std::io::Error::new(std::io::ErrorKind::NotFound, "el BTF del kernel no describe bpf_lsm_inode_link"))
+        })?;
+    Ok(proto.len() == 4)
+}
+
+/// De los dos programas de `inode_link`, deja que se cargue solo el de la firma de este kernel.
+fn elegir_enlace(skel: &mut OpenGuardianSkel<'_>, con_idmap: bool) {
+    skel.progs.g_link.set_autoload(!con_idmap);
+    skel.progs.g_link_idmap.set_autoload(con_idmap);
 }
 
 /// Deja el programa BPF ya anclado (posiblemente huérfano, sin daemon vivo)
@@ -549,4 +574,49 @@ pub fn tras_parada() -> Result<(), String> {
     mapa.update(como_bytes(&clave), como_bytes(&valor), MapFlags::ANY)
         .map_err(|e| format!("desactivando el control anclado en {}: {e}", ruta.display()))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use libbpf_rs::AsRawLibbpf;
+
+    /// Abrir el objeto no pide root (cargarlo sí): basta para ver qué se cargaría.
+    fn se_cargan(con_idmap: bool) -> Vec<String> {
+        let mut objeto = MaybeUninit::uninit();
+        let mut skel = GuardianSkelBuilder::default().open(&mut objeto).unwrap();
+        elegir_enlace(&mut skel, con_idmap);
+        skel.open_object()
+            .progs()
+            // SAFETY: el puntero es de un programa del objeto abierto, vivo aquí.
+            .filter(|p| unsafe { libbpf_rs::libbpf_sys::bpf_program__autoload(p.as_libbpf_object().as_ptr()) })
+            .map(|p| p.name().to_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn se_carga_un_solo_programa_de_enlace_y_los_demas_siempre() {
+        for (con_idmap, enlace, otro) in [(false, "g_link", "g_link_idmap"), (true, "g_link_idmap", "g_link")] {
+            let cargados = se_cargan(con_idmap);
+            assert_eq!(cargados.len(), PROGRAMAS.len(), "{cargados:?}");
+            assert!(cargados.iter().any(|p| p == enlace) && !cargados.iter().any(|p| p == otro), "{cargados:?}");
+            for p in PROGRAMAS.iter().filter(|p| **p != "g_link") {
+                assert!(cargados.iter().any(|c| c == p), "falta {p}");
+            }
+        }
+    }
+
+    /// El BTF se cruza con `bpftool`, que no comparte código con la detección.
+    #[test]
+    fn la_firma_de_inode_link_se_lee_del_kernel_en_marcha() {
+        let salida = std::process::Command::new("bpftool")
+            .args(["btf", "dump", "file", "/sys/kernel/btf/vmlinux"])
+            .output()
+            .unwrap();
+        let btf = String::from_utf8_lossy(&salida.stdout);
+        let linea = btf.lines().find(|l| l.contains("FUNC 'bpf_lsm_inode_link'")).unwrap();
+        let id = linea.split("type_id=").nth(1).unwrap().split(' ').next().unwrap();
+        let proto = btf.lines().skip_while(|l| !l.starts_with(&format!("[{id}] FUNC_PROTO"))).nth(1).unwrap();
+        assert_eq!(enlace_con_idmap().unwrap(), proto.contains("'idmap'"), "{proto}");
+    }
 }

@@ -1,8 +1,8 @@
 //! `analizar`: el inventario de Ajustes > Almacenamiento, como JSON por stdout. No borra nada.
 //!
-//! Formato versión 3 = el de la versión 2 (`bytes` lo que ocupa, `liberable` lo que liberaría) más
-//! `nota` por categoría y `compresion` arriba. `null` sigue significando «no se ha podido medir» y
-//! nunca debe pintarse como 0.
+//! Por categoría, `bytes` es lo que ocupa, `liberable` lo que liberaría y `nota` el motivo si algo
+//! lo limita; `compresion` va en la raíz. `null` significa «no se ha podido medir» y nunca debe
+//! pintarse como 0. Al cambiar el formato, sube `VERSION` y `VERSION_CACHE` (`analisis.ts`).
 
 use crate::disco;
 use crate::pacman;

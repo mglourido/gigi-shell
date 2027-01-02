@@ -46,7 +46,6 @@ export default function ItemNotificacion({ notif }: { notif: StoredNotification 
   const cuerpo = aMarcadoPango(notif.body)
   const necesitaExpansion = necesitaExpansionCuerpo(limpiarMarcado(notif.body))
   const seleccionada = selectedIds((ids) => ids?.has(notif.id) ?? false)
-  const silenciada = appSettings((ajustes) => ajustes?.[notif.appName]?.muted ?? false)
 
   function alternarSeleccion(): void {
     const siguientes = new Set(selectedIds.get())
@@ -129,7 +128,6 @@ export default function ItemNotificacion({ notif }: { notif: StoredNotification 
         <AccionesLateralesItemNotificacion
           notificacion={notif}
           accionesAbiertas={accionesAbiertas}
-          silenciada={silenciada}
           alDescartar={descartar}
         />
       </box>

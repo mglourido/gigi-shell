@@ -240,5 +240,47 @@ class Varios(unittest.TestCase):
                                   f"{modulo} ya no tiene {parametro}. {rompe(str(conf.relative_to(RAIZ)))}")
 
 
+def tipos_de(argumentos):
+    """`const struct path *path` → `struct path *`: sin nombre ni `const`, que no cambian la posición."""
+    return tuple(re.sub(r"\bconst\b|\w+$", "", " ".join(a.split())).strip().replace("  ", " ")
+                 for a in argumentos.split(","))
+
+
+class HooksLsm(unittest.TestCase):
+    def test_guardian_casa_con_los_argumentos_de_cada_kernel_instalado(self):
+        """Por las cabeceras: avisa antes de reiniciar al kernel nuevo, y cubre el LTS si también está."""
+        fuente = "guardian/src/bpf/guardian.bpf.c"
+        cabeceras = glob.glob("/usr/lib/modules/*/build/include/linux/lsm_hook_defs.h")
+        if not cabeceras:
+            self.skipTest("sin cabeceras de ningún kernel")
+        declarados = {}
+        for hook, argumentos in re.findall(r'SEC\("lsm/(\w+)"\)\s*int BPF_PROG\(\w+,([^)]*)\)', leer(fuente)):
+            declarados.setdefault(hook, set()).add(tipos_de(argumentos)[:-1])  # sin `ret`
+        for cabecera in cabeceras:
+            texto = Path(cabecera).read_text()
+            for hook, programas in declarados.items():
+                with self.subTest(kernel=cabecera.split("/")[4], hook=hook):
+                    firma = re.search(rf"LSM_HOOK\(int, 0, {hook},([^)]*)\)", texto)
+                    self.assertIsNotNone(firma, rompe(fuente))
+                    self.assertIn(tipos_de(firma[1]), programas, rompe(fuente))
+
+    def test_guardian_tiene_un_programa_para_la_firma_de_cada_hook(self):
+        """Un argumento de más o de menos en el kernel y el verificador rechaza el programa entero: guardian no
+        arranca, y solo se ve al encenderlo como root."""
+        fuente = "guardian/src/bpf/guardian.bpf.c"
+        declarados = {}
+        for hook, argumentos in re.findall(r'SEC\("lsm/(\w+)"\)\s*int BPF_PROG\(\w+,([^)]*)\)', leer(fuente)):
+            declarados.setdefault(hook, set()).add(argumentos.count(","))  # sin contar `ret`, el último
+        self.assertTrue(declarados)
+        exigir("bpftool")
+        btf = salida("bpftool", "btf", "dump", "file", "/sys/kernel/btf/vmlinux")
+        tipos = dict(re.findall(r"(?m)^\[(\d+)\] (.*(?:\n\t.*)*)", btf))
+        for hook, cuantos in declarados.items():
+            funcion = re.search(rf"(?m)^\[\d+\] FUNC 'bpf_lsm_{hook}' type_id=(\d+)", btf)
+            self.assertIsNotNone(funcion, f"el kernel no tiene el hook {hook}. {rompe(fuente)}")
+            del_kernel = int(re.search(r"vlen=(\d+)", tipos[funcion[1]])[1])
+            self.assertIn(del_kernel, cuantos, f"{hook} tiene {del_kernel} argumentos en este kernel. {rompe(fuente)}")
+
+
 if __name__ == "__main__":
     unittest.main()

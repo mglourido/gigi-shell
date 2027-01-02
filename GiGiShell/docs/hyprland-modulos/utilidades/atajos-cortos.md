@@ -8,13 +8,9 @@
   moviendo ventanas en silencio y siguiendo al escritorio activo. Sale sin hacer nada si no hay ventanas. Es el motor del
   [escáner de apps](../inicio/escaner-apps.md) con dos o más escritorios destino (los IDs deben releerse **después** de
   compactar). Al ser Lua síncrono el resultado está disponible al volver (0,2 ms), sin la carrera que tenía el script.
-- **`GiGiShell.toggle_orion()`** (`gigishell/orion.lua`): comprueba el ajuste maestro `orion` de `preferences.json` y, si
-  está desactivado, no manda nada (no hay ventana registrada que responda). Luego `pedir-ags.sh toggle-orion` y solo si falla
-  cae a `ags toggle orion` (cubre la ventana de una recarga en que el config en disco ya cambió y la instancia de AGS aún
-  no). Era `toggle-orion.sh`; el inline ahorra un fork de bash y otro de jq por pulsación. La llamada a AGS **sigue saliendo
-  a un shell** (`hl.exec_cmd`, asíncrono): un `ags request` en el callback del bind lo bloquearía y los callbacks tienen
-  100 ms. Ausente = activado, así que la comprobación es `== false` explícito (un `nil` debe dejar pasar). Fail-open hacia
-  «el atajo funciona».
+- **`GiGiShell.toggle_orion()`** (`gigishell/orion.lua`) lee en vivo el ajuste `orion` de `preferences.json`. Si está
+  desactivado, omite la petición. Si falta la preferencia o falla la lectura, el atajo sigue disponible. El bind ejecuta
+  `pedir-ags.sh toggle-orion` de forma asíncrona (el callback tiene 100 ms y esperar a AGS lo bloquearía) con un límite de espera de dos segundos.
 - **`GiGiShell.toggle_gaps()`** (`gigishell/keybinds.lua`, junto a su bind): alterna gaps/borde/rounding a 0 (modo compacto) y
   de vuelta. **Los valores de vuelta se LEEN de `gigishell/ventanas.lua`**, que exporta la tabla `aspecto` (`gaps_in`,
   `gaps_out`, `border_size`, `rounding`) con la que se configura y es el **único escritor** de esas cuatro claves (una

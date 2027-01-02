@@ -261,7 +261,7 @@ pub fn ajustes_de(v: &serde_json::Value) -> AjustesDl {
     let b = |k: &str, def: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(def);
     let gb = v
         .get("dlMaxScanGB")
-        .and_then(|x| x.as_f64().or_else(|| x.as_str()?.parse().ok()))
+        .and_then(|x| x.as_f64())
         .filter(|g| *g > 0.0)
         .unwrap_or(MAX_GB);
     let bytes = (gb * GIB) as u64;
@@ -1396,6 +1396,8 @@ mod tests {
         assert!(ajustes_de(&v(r#"{"dlPauseWhileGaming": "no"}"#)).pausa_juego);
         assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 0}"#)).max_bytes, (8.0 * GIB) as u64);
         assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": 1}"#)).max_bytes, GIB as u64);
+        // Como en Ajustes, que tampoco lee un texto: los dos muestran y aplican el mismo tope.
+        assert_eq!(ajustes_de(&v(r#"{"dlMaxScanGB": "2"}"#)).max_bytes, (8.0 * GIB) as u64);
         assert!(!ajustes_de(&v(r#"{"avAhorroForzados": false}"#)).ahorro_forzados);
         assert!(!ajustes_de(&v(r#"{"avTandasZip": false}"#)).tandas);
     }

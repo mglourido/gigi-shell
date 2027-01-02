@@ -10,6 +10,10 @@ T.caso("solo un false explícito lo apaga, leído en cada pulsación", function(
     m.olvidar()
     GiGiShell.toggle_orion()
     T.igual(#m.ordenes, paso[2], tostring(paso[1]))
+    if paso[2] == 1 then
+      T.igual(m.ordenes[1]:match("pedir%-ags%.sh[^ ]* toggle%-orion >/dev/null$") ~= nil, true,
+              "el atajo delega en una única petición de AGS")
+    end
   end
 end)
 
