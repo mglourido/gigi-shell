@@ -104,8 +104,8 @@ no activa GameMode por detectar un juego.
 `gamemoded` mantiene GameMode activo mientras tenga un cliente registrado. AGS ejecuta `gamemoded -r`
 como proceso hijo y ese proceso es el registro: al salir, el demonio libera sus ajustes del sistema.
 El estado solo vive en RAM porque un registro no sobrevive al reinicio de AGS. Al arrancar, AGS limpia
-los hijos huérfanos con un `argv0` propio para no afectar a otros clientes de GameMode. El inicializador
-se ejecuta en `t=0`, antes de los servicios aplazados, para resolver ese caso cuanto antes.
+los hijos huérfanos con un `argv0` propio para no afectar a otros clientes de GameMode. Esa limpieza es
+`initGamemode()`, que `app.ts` llama al arrancar, sin esperar a los servicios aplazados.
 
 La pastilla de Quick Settings muestra los iconos de ahorro y GameMode (antes de Wake up y Bluetooth). El clic
 derecho desactiva el modo; en el ahorro, desactiva también la activación automática por batería baja hasta el

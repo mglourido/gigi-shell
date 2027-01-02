@@ -126,8 +126,7 @@ def candidatos(ruta: str) -> list[tuple[int, int, int]]:
             # `draft()` es GRATIS y ahorra un tercio del coste en los JPEG: le pide
             # al decodificador que descomprima ya reducido (la escala 1/2, 1/4 o 1/8
             # del propio DCT), así que el 4K nunca llega a existir entero en RAM. En
-            # PNG no hace nada —no hay decodificado parcial que pedir— y por eso el
-            # PNG no admite esa reducción durante la decodificación.
+            # PNG no hace nada: no hay decodificado parcial que pedir.
             im.draft("RGB", (160, 160))
             # El convert va ANTES del thumbnail a propósito: reducir una imagen en
             # modo P (paleta) resampla ÍNDICES, que Pillow resuelve con NEAREST, y

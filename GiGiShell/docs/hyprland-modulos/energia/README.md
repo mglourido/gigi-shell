@@ -50,6 +50,8 @@ registra GameMode, y este se activa desde su control manual.
 - Ajusta el umbral y las medidas desde Ajustes > Energía.
 - Para probar las medidas sin depender del nivel de batería, activa «Forzar modo ahorro»; el inicio de una
   sesión nueva borra ese forzado.
+- El clic derecho sobre el icono de ahorro de la barra lo desactiva, también la activación por batería
+  baja, hasta que AGS vuelva a arrancar (forzarlo a mano retira esa excepción).
 - Si un cambio visible no te conviene, desactiva su medida individual. El perfil SAV de TLP puede seguir
   activo independientemente de la conmutación automática Normal/Ahorro.
 - Para configurar la respuesta a inactividad, botón de encendido y tapa, consulta [Inactividad](inactividad.md),

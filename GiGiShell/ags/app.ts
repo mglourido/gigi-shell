@@ -57,7 +57,8 @@ import { seguirMonitores } from "./servicios/pantalla/porMonitor"
 import { atenderRequest } from "./puentes"
 import { iniciarMedicionArranque } from "./modulos/medicion-arranque/MedicionArranque"
 
-// Limita las arenas solo para AGS; el entorno se configura en autostart de Hyprland.
+// El tope de arenas (lo pone hypr/gigishell/autostart.lua) es solo para este proceso, y glibc ya lo
+// leyó al arrancar: se quita para que no lo hereden los programas que abra el shell.
 GLib.unsetenv("MALLOC_ARENA_MAX")
 
 // La hoja compilada vive en la caché. Se pasa su ruta para que Astal la cargue
@@ -134,7 +135,8 @@ app.start({
     }, 1200)
     // Cierra Ajustes al cambiar de escritorio.
     iniciarCierreAjustesAlCambiarEscritorio()
-    // Limpia estado de sesión que podría vetar la suspensión sin indicarlo en la UI.
+    // Estado heredado peligroso de un AGS anterior, sin UI donde verlo: no se aplaza. Un Wake up
+    // vetaría la suspensión y un registro de GameMode dejaría la CPU en `performance`.
     inicializarMantenerDespierto()
     initGamemode()
     initSuspensionFalsa()
