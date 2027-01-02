@@ -199,28 +199,37 @@ hl.window_rule({
     pin   = true,
 })
 
-hl.layer_rule({
+-- Si una versión de Hyprland rechaza el blur, se omite solo esa regla.
+-- El resto de reglas de capa debe seguir cargando.
+local function regla_acrilica(spec)
+    local ok, err = pcall(hl.layer_rule, spec)
+    if not ok then
+        util.notificar("no se pudo aplicar el blur de " .. spec.name .. ": " .. tostring(err):sub(1, 120))
+    end
+end
+
+regla_acrilica({
     name  = "orion-acrilico",
     match = { namespace = "orion" },
     blur  = true,
     ignore_alpha = 0.1,
 })
 
-hl.layer_rule({
+regla_acrilica({
     name  = "quick-settings-acrilico",
     match = { namespace = "quick-settings" },
     blur  = true,
     ignore_alpha = 0.1,
 })
 
-hl.layer_rule({
+regla_acrilica({
     name  = "notificaciones-acrilico",
     match = { namespace = "notification-panel" },
     blur  = true,
     ignore_alpha = 0.1,
 })
 
-hl.layer_rule({
+regla_acrilica({
     name  = "calendario-acrilico",
     match = { namespace = "calendar-panel" },
     blur  = true,
@@ -314,7 +323,7 @@ hl.layer_rule({
     animation = "none",
 })
 
-hl.layer_rule({
+regla_acrilica({
     name  = "osd-acrilico",
     match = { namespace = "osd" },
     blur  = true,

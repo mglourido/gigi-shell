@@ -60,4 +60,25 @@ T.caso("el menú de escritorios además quita la transparencia mientras está", 
   T.igual(pedidos[#pedidos], "escritorios=false")
 end)
 
+T.caso("un fallo de API no impide volver a aplicar y restaurar el blur", function()
+  local m = mundo()
+  local leer = m.hl.get_config
+  m.hl.get_config = function() error("API retirada") end
+  GiGiShell.blur_suave("ajustes", true)
+  m.hl.get_config = leer
+  GiGiShell.blur_suave("ajustes", true)
+  T.igual(blur(m), { 3, 2 })
+  GiGiShell.blur_suave("ajustes", false)
+  m.vencer()
+  T.igual(blur(m), { 6, 3 })
+end)
+
+T.caso("si no se puede programar el cierre, restaura inmediatamente", function()
+  local m = mundo()
+  GiGiShell.blur_suave("ajustes", true)
+  m.hl.timer = function() error("sin temporizador") end
+  GiGiShell.blur_suave("ajustes", false)
+  T.igual(blur(m), { 6, 3 })
+end)
+
 T.fin()
