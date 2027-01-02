@@ -102,6 +102,10 @@ test("Wi-Fi: editor, volver a buscar, buscador, ficha y formulario de contraseñ
   await asentar()
   const formularios = () => porClase(wifiMenu, "password-prompt")
   assert.equal(formularios().length, 1, "pide la contraseña")
+  const teclas = arbol(wifiMenu).find((n) => n.tipo === "Gtk.EventControllerKey")
+  const busquedaAntesDeClave = buscador.text
+  assert.equal(teclas.props.onKeyPressed(teclas, "x".codePointAt(0)!, 0, 0), false)
+  assert.equal(buscador.text, busquedaAntesDeClave, "la contraseña no cambia el filtro de redes")
   procesos.vaciar()
   pulsar(porClase(formularios()[0], "qs-icon-btn")[1])
   await asentar()

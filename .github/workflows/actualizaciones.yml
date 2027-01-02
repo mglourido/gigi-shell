@@ -29,6 +29,7 @@ jobs:
           TRABAJOS_TEST=2 ./tests/ejecutar.sh listaWifi
           TRABAJOS_TEST=2 ./tests/ejecutar.sh tecladoBusqueda
           TRABAJOS_TEST=2 ./tests/ejecutar.sh velocidadRedQs
+          TRABAJOS_TEST=2 ./tests/ejecutar.sh carrusel
       - name: Probar adaptadores de sistema, red, Bluetooth, cámara y audio
         working-directory: GiGiShell
         run: |
