@@ -241,4 +241,3 @@ export function normalizarListaApps(bruto: unknown): string[] {
   }
   return [...vistas]
 }
-
