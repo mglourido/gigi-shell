@@ -156,7 +156,10 @@ export const SONIDO_ALARMA = "alarm-clock-elapsed"
 /** Nombre de tema para el fin del temporizador. */
 export const SONIDO_TEMPORIZADOR = "complete"
 
-/** Valor del hint `x-gigishell-source` con el que el reloj emite sus alertas (`estadoReloj.ts`).
+/** Recordatorio de un evento del calendario: más suave que el despertador. */
+export const SONIDO_AVISO = "bell"
+
+/** Valor del hint `x-gigishell-source` con el que el reloj emite sus alertas (`notificarAviso.ts`).
  *  No es `system` a propósito: eso activaría el skin dunst de los avisos de `hypr/scripts`. */
 export const ORIGEN_RELOJ = "alarm"
 

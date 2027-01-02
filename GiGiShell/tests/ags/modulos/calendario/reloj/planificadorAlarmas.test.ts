@@ -41,11 +41,11 @@ test("revisión: (desde, hasta], las simultáneas suenan todas y lo muy atrasado
   const lista = [semanal("07:00", TODOS, "a"), puntual("2027-01-01", "07:00", "b")]
   const t = local("2027-01-01 07:00")
   const ids = (r: Alarma[]) => r.map((a) => a.id)
-  assert.deepEqual(ids(p.revisarAlarmas(lista, t - 60_000, t).suenan), ["a", "b"])
-  assert.deepEqual(ids(p.revisarAlarmas(lista, t, t + 60_000).suenan), [])
-  assert.deepEqual(ids(p.revisarAlarmas(lista, t - 60_000, t + p.TOLERANCIA_ALARMA_MS).suenan), ["a", "b"])
+  assert.deepEqual(ids(p.revisarAlarmas(lista, t - 60_000, t).suenan.map(({ alarma }) => alarma)), ["a", "b"])
+  assert.deepEqual(ids(p.revisarAlarmas(lista, t, t + 60_000).suenan.map(({ alarma }) => alarma)), [])
+  assert.deepEqual(ids(p.revisarAlarmas(lista, t - 60_000, t + p.TOLERANCIA_ALARMA_MS).suenan.map(({ alarma }) => alarma)), ["a", "b"])
   const tarde = p.revisarAlarmas(lista, t - 60_000, t + 3_600_000)
-  assert.deepEqual([ids(tarde.suenan), ids(tarde.perdidas)], [[], ["a", "b"]])
+  assert.deepEqual([ids(tarde.suenan.map(({ alarma }) => alarma)), ids(tarde.perdidas)], [[], ["a", "b"]])
 })
 
 test("tras días suspendido, la de hoy que aún está a tiempo suena", () => {

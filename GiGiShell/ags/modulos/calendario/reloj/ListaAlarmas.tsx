@@ -1,6 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import { createState, onCleanup } from "ags"
 import Interruptor from "../../../componentes/Interruptor.tsx"
+import { ticReloj } from "../../../servicios/sistema/reloj.ts"
 import { crearReconstruccionCoalescida } from "../../../utilidades/coalescer.ts"
 import { alarmas, alternarAlarma, eliminarAlarma } from "./estadoReloj.ts"
 import { textoProximaActivacion, textoRepeticion } from "./planificadorAlarmas.ts"
@@ -8,26 +9,24 @@ import type { Alarma } from "./tipos.ts"
 import type { Visible } from "./visible.ts"
 
 /**
- * Lista de alarmas, con las activas arriba.
- *
- * Se reconstruye entera al cambiar la lista, como el resto de listas del panel. Aquí además evita un
- * problema propio: el texto «En 3 h 12 min» es derivado del reloj, y si cada fila lo mantuviera vivo
- * con su propio temporizador tendríamos una alarma por fila tickeando para actualizar una frase
- * aproximada. Se recalcula al reconstruir y al abrir la sección, que es cuando se mira.
- *
- * **Lo de «al abrir la sección» hay que hacerlo, no solo decirlo.** Esta lista solo se suscribía a
- * `alarmas`, así que el «En 3 h 12 min» era el que se calculó cuando se construyó el panel — al
- * arrancar la sesión— y ahí se quedaba mientras no se tocara ninguna alarma. Por eso recibe ahora
- * `visible`: al hacerse visible la sección se reconstruye, que sigue sin costar ningún temporizador.
+ * Agrupa las alarmas por estado y actualiza su vencimiento visible. El «En 3 h 12 min» va con el tic
+ * del minuto y al mostrarse la sección, sin un temporizador por fila.
  */
 export function ListaAlarmas(
   { visible, alEditar }: { visible: Visible; alEditar: (alarma: Alarma) => void },
 ): Gtk.Widget {
   const lista = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 6 })
   lista.set_css_classes(["reloj-lista-alarmas"])
+  const repintarProximas: ((ahora: number) => void)[] = []
 
   function fila(alarma: Alarma): Gtk.Widget {
-    const proxima = textoProximaActivacion(alarma, Date.now())
+    const proxima = new Gtk.Label({ halign: Gtk.Align.START })
+    proxima.set_css_classes(["reloj-alarma-proxima"])
+    repintarProximas.push((ahora) => {
+      const texto = textoProximaActivacion(alarma, ahora)
+      proxima.set_label(texto ?? "")
+      proxima.set_visible(texto !== null)
+    })
     const [activa] = createState(alarma.activa)
 
     return (
@@ -47,12 +46,7 @@ export function ListaAlarmas(
           </box>
           <box spacing={6}>
             <label cssClasses={["reloj-alarma-chip"]} label={textoRepeticion(alarma)} halign={Gtk.Align.START} />
-            <label
-              cssClasses={["reloj-alarma-proxima"]}
-              label={proxima ?? ""}
-              visible={proxima !== null}
-              halign={Gtk.Align.START}
-            />
+            {proxima}
           </box>
         </box>
         <box spacing={4} valign={Gtk.Align.CENTER}>
@@ -69,6 +63,7 @@ export function ListaAlarmas(
   }
 
   function reconstruir() {
+    repintarProximas.length = 0
     let hijo = lista.get_first_child()
     while (hijo) {
       const siguiente = hijo.get_next_sibling()
@@ -101,17 +96,25 @@ export function ListaAlarmas(
       )
       for (const alarma of inactivas) lista.append(fila(alarma))
     }
+    actualizarProximas()
+  }
+
+  function actualizarProximas() {
+    const ahora = Date.now()
+    for (const repintar of repintarProximas) repintar(ahora)
   }
 
   const repintado = crearReconstruccionCoalescida(reconstruir)
   const bajas = [
     alarmas.subscribe(repintado.programar),
+    ticReloj.subscribe(() => { if (visible.get()) actualizarProximas() }),
     // Al ocultarse no se reconstruye: sería levantar filas para nadie. `programar` colapsa además
     // el caso de abrir la sección justo cuando cambia la lista.
     visible.subscribe(() => { if (visible.get()) repintado.programar() }),
   ]
   onCleanup(() => {
     repintado.cancelar()
+    repintarProximas.length = 0
     for (const baja of bajas) if (typeof baja === "function") baja()
   })
   repintado.ahora()

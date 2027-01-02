@@ -1,3 +1,4 @@
+import * as intervalos from "../../../../../ags/utilidades/intervalos.ts"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import * as t from "../../../../../ags/modulos/calendario/reloj/tiempos.ts"
@@ -47,8 +48,8 @@ test("formato: la cuenta atrás redondea hacia arriba y el cronómetro hacia aba
 })
 
 test("el siguiente tick cae donde cambia la cifra, contando hacia abajo y hacia arriba", () => {
-  assert.equal(t.msHastaSiguienteTick(5300), 300)
-  assert.equal(t.msHastaSiguienteTick(5000), 1000)
-  assert.equal(t.msHastaSiguienteTickAscendente(5300, 1000), 700)
-  assert.equal(t.msHastaSiguienteTickAscendente(5000, 1000), 1000)
+  assert.equal(intervalos.msHastaSiguienteTick(5300), 300)
+  assert.equal(intervalos.msHastaSiguienteTick(5000), 1000)
+  assert.equal(intervalos.msHastaSiguienteTickAscendente(5300, 1000), 700)
+  assert.equal(intervalos.msHastaSiguienteTickAscendente(5000, 1000), 1000)
 })

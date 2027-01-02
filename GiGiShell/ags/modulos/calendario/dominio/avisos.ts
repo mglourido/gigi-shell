@@ -1,5 +1,5 @@
 // Recordatorios de eventos: cuándo avisa cada uno y con qué texto. Puro, sin GLib: el planificador
-// que arma el temporizador y manda la notificación vive en `../avisos.ts`.
+// vive en `../avisos.ts`.
 //
 // **`aviso` son minutos ANTES del inicio, con la misma convención que Google Calendar**, para que el
 // valor viaje tal cual en los dos sentidos sin tabla de conversión:

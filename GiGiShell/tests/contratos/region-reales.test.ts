@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, chmodSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createState, ejecutados, execAsync, ficheros, GLib, simular, sistema } from "../ags/servicios/energia/_falsos.ts"
+import { createState, ejecutados, execAsync, ficheros, Gio, GLib, simular, sistema } from "../ags/servicios/energia/_falsos.ts"
 
 const CATALOGO = "/usr/share/i18n/SUPPORTED"
 const LOCALE_GEN = "/etc/locale.gen"
@@ -15,6 +15,7 @@ const rompe = "Rompería: ags/modulos/ajustes/fecha-idioma/fechaHora.ts"
 
 simular({
   "gi://GLib": { default: { ...GLib, getenv: (v: string) => process.env[v] ?? null } },
+  "gi://Gio": { default: Gio },
   ags: { createState }, "ags/process": { execAsync },
   "../../../estado/shell": { withPrivilegedPrompt: <T>(f: () => T) => f() },
 })

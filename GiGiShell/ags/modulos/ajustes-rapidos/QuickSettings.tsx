@@ -15,7 +15,8 @@ import {
   timeFormat,
   relojQsSegundos,
 } from "../ajustes/preferences"
-import { msHastaSiguienteTickAscendente } from "../calendario/reloj/tiempos.ts"
+import { crearEspera } from "../../utilidades/espera.ts"
+import { msHastaSiguienteTickAscendente } from "../../utilidades/intervalos.ts"
 import { porcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
 import { alternarSilencioPredeterminado, observarEstadoAudioPredeterminado, type EstadoAudioPredeterminado } from "../../servicios/multimedia/estadoAudioPredeterminado"
 import AstalNetwork from "gi://AstalNetwork"
@@ -119,40 +120,22 @@ function QsHeader() {
   // el reloj, y solo vale mientras el panel está abierto (ver `sincronizarReloj`).
   const [segundosForzados, setSegundosForzados] = createState<boolean | null>(null)
   // La lógica lee los estados directamente (`.get()`): un derivado de gnim se invalida en el mismo
-  // recorrido de suscriptores que las suscripciones de abajo, y a una que corra antes le daría la caché
-  // vieja. El derivado solo alimenta el tooltip.
+  // recorrido de suscriptores que las suscripciones de abajo, y a una que corra antes le daría la caché vieja.
   const segundosActivos = () => segundosForzados.get() ?? relojQsSegundos.get()
   const [time, setTime] = createState(formatClock(undefined, undefined, segundosActivos()))
   const [date, setDate] = createState(obtenerFecha())
   const notifs = createBinding(notifd, "notifications")
   const dnd = createBinding(notifd, "dontDisturb")
 
-  // Reloj alineado al minuto y COMPARTIDO con el de la barra
-  // (`servicios/sistema/reloj.ts`): sin segundos, el `setInterval` de 1 s de
-  // antes recalculaba la misma cadena 59 de cada 60 veces (y por monitor).
-  // `ticReloj` ya es un único temporizador de sesión, armado exacto al
-  // siguiente cambio de minuto — sin segundos solo hace falta suscribirse.
-  //
-  // CON segundos sí hay un temporizador propio, de 1 s alineado al segundo de
-  // pared, y **solo existe mientras el panel está abierto**: cerrado, el
-  // panel no se ve y el siguiente tic del minuto basta. Al cerrarse además se
-  // suelta la inversión del clic derecho y el reloj vuelve a lo fijado en Ajustes.
-  let tickSegundos: number | null = null
-  const pararTickSegundos = () => {
-    if (tickSegundos === null) return
-    GLib.source_remove(tickSegundos)
-    tickSegundos = null
-  }
+  // El tic global basta para los minutos. Los segundos se repintan con el panel abierto.
+  const tickSegundos = crearEspera()
   const sincronizarReloj = () => {
-    pararTickSegundos()
     setTime(formatClock(undefined, timeFormat.get(), segundosActivos()))
-    if (!quickSettingsVisible.get() || !segundosActivos()) return
-    // Se realinea contra `Date.now()` en cada vuelta: con `SOURCE_CONTINUE` el retraso se acumula.
-    tickSegundos = GLib.timeout_add(GLib.PRIORITY_DEFAULT, msHastaSiguienteTickAscendente(Date.now(), 1000), () => {
-      tickSegundos = null
-      sincronizarReloj()
-      return GLib.SOURCE_REMOVE
-    })
+    if (quickSettingsVisible.get() && segundosActivos()) {
+      tickSegundos.programar(msHastaSiguienteTickAscendente(Date.now(), 1000), sincronizarReloj)
+    } else {
+      tickSegundos.cancelar()
+    }
   }
   onCleanup(ticReloj.subscribe(() => {
     sincronizarReloj()
@@ -165,7 +148,8 @@ function QsHeader() {
   onCleanup(segundosForzados.subscribe(sincronizarReloj))
   onCleanup(relojQsSegundos.subscribe(sincronizarReloj))
   onCleanup(timeFormat.subscribe(sincronizarReloj))
-  onCleanup(pararTickSegundos)
+  onCleanup(tickSegundos.cancelar)
+  sincronizarReloj()
 
   return (
     <box cssClasses={["qs-header"]} spacing={0}>

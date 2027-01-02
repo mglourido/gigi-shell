@@ -20,7 +20,7 @@ let m: any
 if (!sinAgs) {
   const dobles: Record<string, any> = {
     "ags/modulos/calendario/reloj/estadoReloj": {
-      cronometro: crono, temporizador: tempo, alarmas,
+      cronometro: crono, temporizador: tempo, alarmas, restanteTemporizadorAhora: () => 5,
       iniciarCronometro: espia("iniciarCrono"), pausarCronometro: espia("pausarCrono"), reiniciarCronometro: espia("reiniciarCrono"),
       iniciarTemporizador: espia("iniciar"), pausarTemporizador: espia("pausar"), continuarTemporizador: espia("continuar"),
       cancelarTemporizador: espia("cancelar"), fijarDuracionTemporizador: espia("duracion"),
@@ -30,8 +30,8 @@ if (!sinAgs) {
       textoProximaActivacion: (a: any) => a.activa ? "mañana" : null, textoRepeticion: () => "Una vez",
     },
     "ags/modulos/calendario/reloj/tiempos": {
-      formatearCronometro: (ms: number) => `crono ${ms}`, transcurrido: () => 0, msHastaSiguienteTickAscendente: () => 10,
-      formatearRestante: (ms: number) => `resta ${ms}`, msHastaSiguienteTick: () => 10, restanteTemporizador: () => 5,
+      formatearCronometro: (ms: number) => `crono ${ms}`, transcurrido: () => 0,
+      formatearRestante: (ms: number) => `resta ${ms}`,
     },
     "ags/modulos/calendario/calendario/campos": {
       crearCampoDuracion: (ms: number, cambiar: (ms: number) => void) => {
@@ -45,6 +45,7 @@ if (!sinAgs) {
       crearFormularioEnOverlay: () => ({ montar: (f: () => any) => { formulario = f() }, desmontar: () => { formulario = null } }),
     },
     "ags/modulos/calendario/estado": { hoyReactivo: estado("2030-01-01") },
+    "ags/servicios/sistema/reloj": { ticReloj: estado(0) },
     "ags/modulos/calendario/dominio/fechas": { formatearFechaLarga: (f: string) => f },
     "gi://GLib": { default: (globalThis as any).GLib },
   }

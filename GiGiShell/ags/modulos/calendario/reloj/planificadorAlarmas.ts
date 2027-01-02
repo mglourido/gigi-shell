@@ -1,9 +1,7 @@
-// Planificador de alarmas. Puro: decide CUÁNDO debe sonar cada cosa; quién arma el temporizador y
-// quién notifica vive en `estadoReloj.ts`.
+// Planificador de alarmas. Puro: decide CUÁNDO debe sonar cada cosa; quién avisa es `estadoReloj.ts`.
 //
-// **Se guarda un único vencimiento: el más próximo de todas las alarmas.** No hay un bucle que
-// repase la lista: al cambiar cualquier alarma se recalcula ese número, y el tic global del minuto
-// solo lo compara con la hora (`estadoReloj.ts`).
+// **Se guarda un único vencimiento: el más próximo de todas las alarmas.** El tic global del minuto
+// solo lo compara con la hora, sin repasar la lista.
 //
 // La aritmética aquí SÍ usa fechas locales (`new Date(y, m, d, h, min)`), al revés que
 // `dominio/fechas.ts`. Es lo correcto: una alarma es hora de pared. «Las 7:00» tienen que ser las
@@ -81,7 +79,7 @@ export const TOLERANCIA_ALARMA_MS = 90_000
 
 export interface RevisionAlarmas {
   /** Vencen en `(desde, hasta]` dentro de la tolerancia: suenan. */
-  suenan: Alarma[]
+  suenan: Vencimiento[]
   /** Vencieron en `(desde, hasta]` pero hace demasiado: no suenan, y las puntuales se dan por hechas. */
   perdidas: Alarma[]
 }
@@ -99,7 +97,7 @@ export function revisarAlarmas(
   hastaMs: number,
   toleranciaMs: number = TOLERANCIA_ALARMA_MS,
 ): RevisionAlarmas {
-  const suenan: Alarma[] = []
+  const suenan: Vencimiento[] = []
   const perdidas: Alarma[] = []
   for (const alarma of alarmas) {
     const cuando = proximaActivacion(alarma, desdeMs)
@@ -107,7 +105,8 @@ export function revisarAlarmas(
     // Se mira aparte si hay una activación dentro de la tolerancia: tras varios días suspendido, la
     // primera desde `desde` es antigua y taparía la de una semanal que toca ahora mismo.
     const reciente = proximaActivacion(alarma, Math.max(desdeMs, hastaMs - toleranciaMs - 1))
-    ;(reciente !== null && reciente <= hastaMs ? suenan : perdidas).push(alarma)
+    if (reciente !== null && reciente <= hastaMs) suenan.push({ alarma, cuando: reciente })
+    else perdidas.push(alarma)
   }
   return { suenan, perdidas }
 }
