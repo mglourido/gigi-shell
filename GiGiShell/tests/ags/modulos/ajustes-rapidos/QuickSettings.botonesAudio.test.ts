@@ -28,8 +28,10 @@ if (!sinAgs) {
   const cabecera = await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx", {
     dobles: { "ags/gtk4": gtk4 },
   })
+  // Las filas cargan WirePlumber por sus servicios y los dobles quedan fijados en la primera carga.
   const doblesFilas = {
     "ags/gtk4": gtk4,
+    "gi://AstalWp": { default: { get_default: () => ({ audio }) } },
     "ags/estado/shell": await cargarTsx("ags/estado/shell.tsx"),
     "ags/servicios/multimedia/presentacionApps": {
       presentacionApp: () => ({ nombre: "Reproductor", icono: "audio", gicono: null, glifo: null }),

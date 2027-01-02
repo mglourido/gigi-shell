@@ -1,27 +1,42 @@
 import { Gtk } from "ags/gtk4"
-import { onCleanup } from "ags"
 import GLib from "gi://GLib"
 import TextoCentradoPorTinta from "../../../../../componentes/TextoCentradoPorTinta"
+import { onCleanup } from "ags"
 import { orionVisible, activeSection } from "../../../state"
+import { vaciarCaja } from "../../shared/gtkUtils"
+import { escalaDeWidget, hzDeWidget, intervaloPorPixel } from "../../../../../utilidades/fpsRecorrido"
 import { clientesJuego } from "../../../../../servicios/juegos/registro"
+import { ticInicio } from "../../../data/ticInicio"
 import {
-  reproductoresMultimedia, revisionMultimedia, obtenerEstadoReproductor, type EstadoReproductor,
+  reproductoresMultimedia,
+  revisionMultimedia,
+  obtenerEstadoReproductor,
+  type EstadoReproductor,
 } from "../../../../../servicios/multimedia/mpris"
 import { alternarReproduccion } from "../../../../../servicios/multimedia/controlReproductor"
 import { findMediaClient } from "../../../../../servicios/multimedia/mediaClient"
-import { resolveMediaLengthSeconds, safeMediaPosition, formatMediaTime } from "../../../../../servicios/multimedia/mediaProgress"
-import { ACENTO_MEDIA_PREDETERMINADO, semillaDeCaratula, tonosDeAcento } from "../../../../../servicios/multimedia/colorCaratula"
-import { cambiosDispositivo, describirDispositivo, pedirDispositivo } from "../../../../../servicios/multimedia/dispositivoActual"
+import {
+  resolveMediaLengthSeconds,
+  safeMediaPosition,
+  formatMediaTime,
+} from "../../../../../servicios/multimedia/mediaProgress"
+import {
+  ACENTO_MEDIA_PREDETERMINADO,
+  semillaDeCaratula,
+  tonosDeAcento,
+} from "../../../../../servicios/multimedia/colorCaratula"
+import {
+  cambiosDispositivo,
+  describirDispositivo,
+  pedirDispositivo,
+} from "../../../../../servicios/multimedia/dispositivoActual"
 import { enfocarVentana } from "../../../../../servicios/ventanas/acciones"
-import { obtenerHyprland } from "../../../../../servicios/escritorios/controlador"
 import { streamEsDeReproductor } from "../../../../../servicios/multimedia/streamDeReproductor"
 import { propsDeStream } from "../../../../../servicios/multimedia/presetsApps"
 import { crearVolumenApp } from "./volumenApp"
-import { vaciarCaja } from "../../shared/gtkUtils"
 import { vaciarArbol } from "../../../../../utilidades/vaciarWidget"
-import { escalaDeWidget, hzDeWidget, intervaloPorPixel } from "../../../../../utilidades/fpsRecorrido"
-import { ticInicio } from "../../../data/ticInicio"
-import { cajaFija, etiqueta, SIN_RECORTE, conReconstruccionPerezosa } from "./utilidadesFranja"
+import { obtenerHyprland } from "../../../../../servicios/escritorios/controlador"
+import { SIN_RECORTE, cajaFija, conReconstruccionPerezosa, etiqueta, hayJuegos } from "./utilidadesFranja"
 
 const hypr = obtenerHyprland()
 
@@ -36,12 +51,8 @@ const hypr = obtenerHyprland()
 // `bus_name`, no por índice: si un reproductor aparece o se va mientras miras
 // otro, sigues viendo el mismo.
 
-export type FiltroSonando = "todos" | "spotify" | "otros"
-export type LadoSonando = "izq" | "der"
-
-export const hayJuegos = () => clientesJuego.get().length > 0
-export const hayReproductor = () => reproductoresMultimedia.get().length > 0
-export const hayPisoAhora = () => hayJuegos() || hayReproductor()
+type FiltroSonando = "todos" | "spotify" | "otros"
+type LadoSonando = "izq" | "der"
 
 /** Los reproductores con pista que entran en un filtro. «todos» lleva Spotify delante: es el que
  *  da nombre a la tarjeta cuando los demás se meten en su paginador. */

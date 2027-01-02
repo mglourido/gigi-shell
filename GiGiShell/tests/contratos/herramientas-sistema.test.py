@@ -207,8 +207,13 @@ class Pacman(unittest.TestCase):
 
     def test_formato_de_las_actualizaciones_pendientes(self):
         # Con la base ya sincronizada del sistema: no usa la red. checkupdates imprime lo mismo.
-        lineas = correr("pacman", "-Qu").stdout.splitlines()
+        # El monitor distingue «nada pendiente» de un fallo por stderr: los dos salen con 1.
+        self.assertTrue(correr("pacman", "-Qu", "--config", "/noexiste").stderr.strip(),
+                        rompe("hypr/scripts/updates-monitor.sh"))
+        r = correr("pacman", "-Qu")
+        lineas = r.stdout.splitlines()
         if not lineas:
+            self.assertEqual((r.returncode, r.stderr.strip()), (1, ""), rompe("hypr/scripts/updates-monitor.sh"))
             self.skipTest("sin actualizaciones pendientes")
         for linea in lineas:
             self.assertRegex(linea, r"^\S+ \S+ -> \S+( \[ignored\])?$", rompe("hypr/scripts/updates-monitor.sh"))

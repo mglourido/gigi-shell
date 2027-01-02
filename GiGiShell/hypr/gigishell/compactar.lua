@@ -1,29 +1,6 @@
--- gigishell/compactar.lua — renumera los escritorios ocupados a IDs consecutivos.
---
--- GiGiShell.compactar() renumera los escritorios OCUPADOS a IDs consecutivos desde
--- 1, moviendo ventanas en silencio y siguiendo al escritorio activo hasta su
--- nuevo número. Sin ventanas en ningún escritorio no hace nada. Los especiales
--- (id < 0) se ignoran.
---
--- Frente al script, todo ocurre SÍNCRONO dentro de la llamada (cero forks: el
--- .sh lanzaba un hyprctl+jq por escritorio a mover) — por eso
--- gigishell/escaner-apps.lua puede re-resolver escritorios justo después de
--- llamarlo, sin timers de por medio. Medido en la anidada: 3 ventanas en 3
--- escritorios ≈ 0,2 ms.
---
--- Firma verificada en instancia anidada (no supuesta — las dos formas obvias
--- fallan EN SILENCIO): `window` tiene que ser el OBJETO HL.Window, no su
--- address en string (con string el selector no casa y el dispatcher mueve la
--- ventana activa), y el "silent" se dice `follow = false` (un `silent = true`
--- se ignora y el foco se va detrás de la ventana):
---   hl.dsp.window.move({ workspace = N, window = <HL.Window>, follow = false })
---
--- VA ENTERO DENTRO DE `sin_smart_split`, y es el caso que más lo necesita: aquí
--- no se mueve una ventana, se VACÍA un escritorio en otro. El destino se
--- reconstruye ventana a ventana, así que con smart_split el eje de CADA corte
--- salía del cuadrante del cursor sobre la anterior — y como el cursor no se
--- mueve entre iteraciones, el mismo eje se repetía y el escritorio compactado
--- salía en tiras en vez de en la rejilla que tenías. Ver gigishell/ventanas.lua.
+-- Renumera escritorios ocupados a IDs consecutivos y sigue al escritorio activo.
+-- Efectos al mover escritorios: docs/hyprland-modulos/utilidades/atajos-cortos.md y docs/hyprland-modulos/ventanas/mover-escritorio.md.
+
 local util = require("gigishell.util")
 
 -- pcall + repliegue: si ventanas.lua fallara, compactar mal es mejor que no

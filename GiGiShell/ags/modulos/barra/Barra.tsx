@@ -295,7 +295,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   bajas.push(powerSaveActive.subscribe(sincronizarCongelada))
   sincronizarCongelada()
 
-    const hyprland = obtenerHyprland()
+  const hyprland = obtenerHyprland()
   const nombreMonitor = gdkmonitor.get_connector() ?? ""
   const esMonitorEnfocado = () => {
     const enfocado = (hyprland as any).focusedMonitor ?? (hyprland as any).get_focused_monitor?.()

@@ -51,7 +51,7 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
     >
       <Gtk.GestureClick
         button={Gdk.BUTTON_SECONDARY}
-        onPressed={estado.toggleMute}
+        onPressed={estado.alternarSilencio}
       />
       <Gtk.Overlay $={(self) => { self.add_overlay(slashArea) }}>
         <label
@@ -61,7 +61,7 @@ export default function Volumen({ visibilidad }: { visibilidad: EstadoVisibilida
       </Gtk.Overlay>
       <Gtk.EventControllerScroll
         flags={Gtk.EventControllerScrollFlags.VERTICAL}
-        onScroll={(_self, _dx, dy) => estado.scroll(dy)}
+        onScroll={(_self, _dx, dy) => estado.desplazar(dy)}
       />
     </button>
   )

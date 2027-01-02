@@ -9,8 +9,8 @@ import type { EscritorioVisible, IconoClienteEscritorio } from "../../../servici
 import { TAMANO_IMAGEN } from "../../../servicios/escritorios/iconos"
 import { claseAplicacionCssSegura, etiquetaEscritorio } from "../../../servicios/escritorios/modelo"
 import { idEscritorioAncla } from "../../../servicios/escritorios/ancla"
-import { controlPulsado, enfocarEscritorio } from "../../../servicios/escritorios/operaciones"
-import { alternarMaximizarVentana, alternarPantallaCompletaVentana } from "../../../servicios/ventanas/acciones"
+import { controlPulsado } from "../../../servicios/escritorios/operaciones"
+import { alternarModoVentanaEnEscritorio } from "../../../servicios/ventanas/acciones"
 import type { GestorVistaPreviaEscritorios } from "./gestorVistaPrevia"
 import { tituloBarra } from "../componentes/tituloBarra"
 
@@ -69,22 +69,7 @@ export default function BotonEscritorio({
 
   // Clic derecho → pantalla completa; clic central → maximizado. Los dos alternan.
   const alternarModoVentana = (direccion: string, modo: "fullscreen" | "maximized") => {
-    // Formas Lua de los dispatchers legacy (workspace / fullscreen 0|1 / focuswindow);
-    // `mode='fullscreen'` + toggle = `fullscreen 0`, `mode='maximized'` = `fullscreen 1`.
-    // El primer salto va por `enfocarEscritorio` y no por un `focus` a pelo: en un
-    // escritorio especial el focus por id no hace nada (y responde `ok`), así que
-    // el resto de la cadena caía sobre la ventana equivocada.
-    // La pantalla completa va DIRIGIDA a la ventana (`window=`), no a la enfocada, y
-    // ANTES del focus (issue #337): con `misc.on_focus_under_fullscreen = 0`
-    // (`hypr/gigishell/ventanas.lua`) Hyprland ignora el focus a otra ventana mientras
-    // haya una maximizada, y el toggle sin destino caía sobre la maximizada. Dirigido,
-    // Hyprland le quita el maximizado a la otra (medido en 0.57.1); el focus de después
-    // ya no lo bloquea nada y deja el teclado en la ventana elegida.
-    enfocarEscritorio(escritorio.id, escritorio.nombre)
-      .then(() => modo === "fullscreen"
-        ? alternarPantallaCompletaVentana(direccion)
-        : alternarMaximizarVentana(direccion))
-      .catch(() => {})
+    void alternarModoVentanaEnEscritorio(direccion, modo, escritorio.id, escritorio.nombre)
   }
 
   const botonIcono = (indice: number) => {

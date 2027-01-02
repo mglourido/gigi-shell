@@ -5,23 +5,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 - `wallpaperConfig.ts` gestiona la configuración, el fondo activo y la cola de aplicación que
   usan Orion y el planificador. `archivosFondos.ts` comparte un monitor por JSON entre ambos.
   El reloj que refresca la vista de franjas vive en `modulos/orion/data/relojFranjas.ts`.
-- `servicios/fondos/planificador.ts` — **el reloj que hace que las franjas horarias de fondos sirvan
-  de algo**: duerme hasta el próximo límite y entonces pide `wallpaper.sh --auto`. No decide nada (ni
-  qué fondo toca ni cuándo es el próximo límite: las dos cosas se las pregunta a
-  `wallpaper-select.py`), y va con el resto de `init*` de fondo del `setTimeout` de 4 s porque lee el
-  reloj de pared y no siembra de eventos.
-  - **Un solo temporizador, armado exacto y sin sondeo**: entre dos cambios de franja no hay ni un
-    despertar. El tiempo que se duerme es el del próximo límite **relevante**, que depende del estado
-    — con un grupo puesto solo cuentan **sus** tramos (sus variantes no miran las franjas globales),
-    y con un fondo suelto solo las franjas globales. Sin límites relevantes no se arma nada.
-  - **Se rearma con el fichero de ESTADO, no solo con el de config**: aplicar un grupo cambia por
-    completo qué límites importan, así que `wallpaper.json` se vigila igual que `wallpapers.json`.
-  - **⚠️ La suspensión se cubre con `PrepareForSleep` de logind, no troceando el temporizador.**
-    `GLib.timeout_add` cuenta sobre el reloj monotónico, que no avanza dormido: una espera de ocho
-    horas sonaría ocho horas de *actividad* después (suspendes de día, despiertas de noche). La
-    primera versión troceaba a 15 min — 96 despertares diarios para no hacer nada casi ninguno — y la
-    señal lo resuelve mejor y sin coste. Si algún día se quita, hay que devolver el troceo.
-  - Fail-open hacia "las franjas no cambian el fondo". Detalle completo en `docs/hyprland-modulos/fondos/README.md`.
+- `servicios/fondos/planificador.ts` — programa una única llamada a `wallpaper.sh --auto` en el próximo límite relevante y reevalúa al reanudar tras suspensión. Contrato, límites relevantes y comportamiento de error: [guía de fondos](../../../docs/hyprland-modulos/fondos/README.md).
 - `servicios/fondos/acento.ts` + `acentoCss.ts` + `acentoCache.ts` + `scripts/acento-fondo.py` —
   **el acento adaptativo**: los tres colores de acento del tema salen del fondo de escritorio. El
   reparto es: el script (Pillow) extrae la paleta, `acentoCss.ts` la valida y la convierte en una

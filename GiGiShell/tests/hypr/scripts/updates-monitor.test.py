@@ -76,13 +76,13 @@ class PruebasMonitorActualizaciones(unittest.TestCase):
         self.assertTrue(linea, "el monitor terminó antes de responder")
         return linea
 
-    def simular_gestor(self, nombre="checkupdates"):
+    def simular_gestor(self, nombre="checkupdates", codigo="${CODIGO_GESTOR:-0}"):
         ruta = self.bin / nombre
         ruta.write_text("""#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$REGISTRO_GESTOR"
 cat "$PENDIENTES_PRUEBA"
-exit "${CODIGO_GESTOR:-0}"
-""")
+exit CODIGO
+""".replace("CODIGO", f'"{codigo}"'))
         ruta.chmod(0o755)
 
     def guardar_estado_juego(self, **cambios):
@@ -275,6 +275,8 @@ printf '%s:%s\\n' "$have_inotify" "$?"
 
     def test_un_error_no_borra_el_ultimo_estado_y_codigo_dos_si_lo_limpia(self):
         self.simular_gestor()
+        # Un pacman que responde «nada pendiente»: por red no se le puede preguntar.
+        self.simular_gestor("pacman", codigo="0")
         salida = self.base / "updates.json"
         salida.write_text('{"kernel":[{"name":"linux"}]}')
         self.entorno["CODIGO_GESTOR"] = "1"
@@ -285,6 +287,7 @@ printf '%s:%s\\n' "$have_inotify" "$?"
         datos = json.loads(salida.read_text())
         self.assertEqual(datos["kernel"], [])
         self.assertEqual(datos["system"], 0)
+        self.assertEqual((self.base / "llamadas").read_text().splitlines(), ["", "--nosync"])
 
     def test_sin_cache_temporal_consulta_la_bd_del_sistema(self):
         self.simular_gestor()
@@ -304,6 +307,48 @@ printf '%s:%s\\n' "$have_inotify" "$?"
         datos = json.loads((self.base / "updates.json").read_text())
         self.assertEqual(datos["kernel"][0]["name"], "kernel")
         self.assertEqual((self.base / "llamadas").read_text().strip(), "-q --cacheonly check-update")
+
+    def test_arch_si_checkupdates_falla_en_local_responde_pacman(self):
+        self.simular_gestor()
+        self.simular_gestor("pacman", codigo="0")
+        self.entorno["CODIGO_GESTOR"] = "1"
+        (self.base / "updates.json").write_text('{"kernel":[{"name":"linux"}]}')
+        (self.base / "pendientes").write_text("mesa 1 -> 2\n")
+        self.ejecutar("run_check local")
+        datos = json.loads((self.base / "updates.json").read_text())
+        self.assertEqual((datos["kernel"], datos["systemSample"]), ([], ["mesa"]))
+        self.assertEqual((self.base / "llamadas").read_text().splitlines(), ["--nosync", "-Qu"])
+
+    def test_pacman_sin_pendientes_retira_el_aviso_solo_si_ya_se_instalo(self):
+        # Como el real: sin pendientes sale con 1 y en silencio; un fallo también sale con 1, pero lo dice.
+        pacman = self.bin / "pacman"
+        pacman.write_text("""#!/usr/bin/env bash
+if [[ "$1" == -Q ]]; then echo "${@: -1} $INSTALADA"; exit; fi
+printf '%s' "$ERROR_PACMAN" >&2
+exit 1
+""")
+        pacman.chmod(0o755)
+        self.simular_gestor()
+        (self.base / "cache" / "sync").rmdir()
+        sin_checkupdates = 'command() { [[ "$2" != checkupdates ]] && builtin command "$@"; }; '
+        salida = self.base / "updates.json"
+        aviso = '{"kernel":[{"name":"linux","from":"1","to":"2"}],"gpu":[],"watched":[]}'
+        for caso, programa, instalada, error, se_retira in (
+            ("local, ya instalado", "run_check local", "2", "", True),
+            # La BD del sistema puede ser anterior a la consulta que publicó el aviso.
+            ("local, sin instalar", "run_check local || :", "1", "", False),
+            ("local, pacman falla", "run_check local || :", "2", "error: bd", False),
+            ("red sin checkupdates", sin_checkupdates + "run_check red", "1", "", True),
+            ("red sin checkupdates, falla", sin_checkupdates + "run_check red || :", "2", "error: bd", False),
+        ):
+            with self.subTest(caso):
+                salida.write_text(aviso)
+                self.entorno.update(INSTALADA=instalada, ERROR_PACMAN=error)
+                self.ejecutar(programa)
+                if se_retira:
+                    self.assertEqual(json.loads(salida.read_text())["kernel"], [])
+                else:
+                    self.assertEqual(salida.read_text(), aviso)
 
     def revisar(self, previo="", **entorno):
         self.entorno.update(entorno)

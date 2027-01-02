@@ -1,6 +1,24 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { crearListaDispositivosBluetooth } from "../../../../ags/servicios/bluetooth/listaDispositivos.ts"
+import { simular } from "../energia/_falsos.ts"
+
+// Los idles de GLib, a mano: `tareas` son los pendientes y `canceladas` los `source_remove`.
+const tareas = new Map<number, () => boolean>()
+const canceladas: number[] = []
+let siguienteTarea = 0
+simular({ "gi://GLib": { default: {
+  PRIORITY_DEFAULT_IDLE: 200, SOURCE_REMOVE: false,
+  idle_add: (_prioridad: number, tarea: () => boolean) => { tareas.set(++siguienteTarea, tarea); return siguienteTarea },
+  source_remove: (id: number) => { canceladas.push(id); return tareas.delete(id) },
+} } })
+const { crearListaDispositivosBluetooth } = await import("../../../../ags/servicios/bluetooth/listaDispositivos.ts")
+
+/** Vence el idle pendiente: GLib lo retira al devolver `SOURCE_REMOVE`. */
+function correrIdle() {
+  const [[id, tarea]] = tareas
+  tareas.delete(id)
+  assert.equal(tarea(), false)
+}
 
 function dispositivo() {
   let siguienteId = 0
@@ -21,25 +39,6 @@ function dispositivo() {
   }
 }
 
-function crearAgenda() {
-  let siguienteId = 0
-  const tareas = new Map<number, () => boolean>()
-  const canceladas: number[] = []
-  return {
-    tareas,
-    canceladas,
-    programar: (callback: () => boolean) => {
-      const id = ++siguienteId
-      tareas.set(id, callback)
-      return id
-    },
-    cancelar: (id: number) => {
-      canceladas.push(id)
-      tareas.delete(id)
-    },
-  }
-}
-
 test("suscribe propiedades y desconecta dispositivos retirados o al liberar", () => {
   const primero = dispositivo()
   const segundo = dispositivo()
@@ -50,7 +49,6 @@ test("suscribe propiedades y desconecta dispositivos retirados o al liberar", ()
     estaEnVista: () => true,
     puedeActualizar: () => true,
     publicar: (dispositivos) => publicadas.push(dispositivos),
-    agenda: crearAgenda(),
   })
 
   lista.actualizar()
@@ -70,30 +68,38 @@ test("suscribe propiedades y desconecta dispositivos retirados o al liberar", ()
 })
 
 test("agrupa señales en un idle y una lectura inmediata cancela el pendiente", () => {
-  const agenda = crearAgenda()
-  const dispositivoActual = dispositivo()
+  tareas.clear()
+  canceladas.length = 0
+  const aparato = dispositivo()
   let vistas = true
   let lecturas = 0
   const publicadas: any[][] = []
   const lista = crearListaDispositivosBluetooth({
-    bluetooth: { get_devices: () => { lecturas++; return [dispositivoActual] } },
+    bluetooth: { get_devices: () => { lecturas++; return [aparato] } },
     estaEnVista: () => vistas,
     puedeActualizar: () => true,
     publicar: (dispositivos) => publicadas.push(dispositivos),
-    agenda,
   })
 
   lista.programar()
   lista.programar()
-  assert.equal(agenda.tareas.size, 1, "varias señales comparten un solo idle")
+  assert.equal(tareas.size, 1, "varias señales comparten un solo idle")
   lista.actualizar()
-  assert.equal(agenda.canceladas.length, 1)
+  assert.equal(canceladas.length, 1)
   assert.equal(lecturas, 1)
+
+  // Una señal del propio aparato pide la lectura, y el idle ya vencido no se vuelve a cancelar.
+  for (const avisar of aparato.callbacks.values()) avisar()
+  assert.equal(tareas.size, 1)
+  correrIdle()
+  assert.equal(lecturas, 2)
+  lista.actualizar()
+  assert.equal(canceladas.length, 1)
 
   lista.programar()
   vistas = false
-  const [idle] = agenda.tareas.values()
-  idle()
-  assert.equal(lecturas, 1, "un idle tardío no lee dispositivos con la vista cerrada")
-  assert.equal(publicadas.length, 1)
+  correrIdle()
+  assert.equal(lecturas, 3, "un idle tardío no lee dispositivos con la vista cerrada")
+  assert.equal(publicadas.length, 3)
+  lista.liberar()
 })

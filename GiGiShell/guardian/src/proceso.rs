@@ -3,7 +3,7 @@
 //
 // Por qué por /proc y no por una syscall directa: fanotify con FAN_REPORT_TID
 // entrega el TID del HILO que abrió el fichero, no el TGID del proceso — pero los
-// permisos por ejecutable/proceso de los mapas BPF (Tarea 2) se conceden por TGID.
+// permisos por ejecutable/proceso de los mapas BPF se conceden por TGID.
 // `tgid_de` hace esa traducción leyendo `/proc/<tid>/status` (campo `Tgid:`): no
 // hay una syscall que responda "tgid del hilo X" vista desde otro proceso, /proc
 // es la única fuente.

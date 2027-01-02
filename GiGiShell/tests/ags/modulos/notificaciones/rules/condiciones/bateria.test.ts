@@ -6,8 +6,11 @@ test("la batería baja se retira cuando la batería sube, y se deja de vigilar",
   const senales = new Map<number, () => void>()
   const falsa = {
     percentage: 0.15,
-    connect(_s: string, cb: () => void) { senales.set(1, cb); return 1 },
-    disconnect(id: number) { senales.delete(id) },
+    leerPorcentaje() { return this.percentage },
+    observarPorcentaje(cb: () => void) {
+      senales.set(1, cb)
+      return () => { senales.delete(1) }
+    },
   }
   let resueltas = 0
   const soltar = bateria.vigilar({} as any, () => resueltas++, { bateria: () => falsa })

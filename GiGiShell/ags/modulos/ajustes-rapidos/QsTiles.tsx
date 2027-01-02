@@ -1,31 +1,37 @@
 import { Gtk } from "ags/gtk4"
 import { createState, createComputed, onCleanup } from "ags"
+import { netSpeed } from "./velocidadRedQs"
+import BarrasSenalWifi from "./componentes/BarrasSenalWifi"
+import { porcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
+import {
+  alternarSilencioPredeterminado,
+  observarEstadoAudioPredeterminado,
+  type EstadoAudioPredeterminado,
+} from "../../servicios/multimedia/estadoAudioPredeterminado"
 import AstalNetwork from "gi://AstalNetwork"
 import AstalBluetooth from "gi://AstalBluetooth"
-import BarrasSenalWifi from "./componentes/BarrasSenalWifi"
-import QsTile from "./componentes/QsTile"
-import { netSpeed } from "./velocidadRedQs"
-import { porcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
-import { alternarSilencioPredeterminado, observarEstadoAudioPredeterminado, type EstadoAudioPredeterminado } from "../../servicios/multimedia/estadoAudioPredeterminado"
-import { obtenerHyprland } from "../../servicios/escritorios/controlador"
-import { nombreMonitorEnfocado } from "../../servicios/escritorios/monitor"
 import { quickSettingsVisible } from "../../estado/shell"
 import { fijarRadioWifi } from "../../servicios/red/accionesWifi"
-import { crearCicloVida } from "../../utilidades/cicloVida"
-import { observarEstadoWifi, refrescarEstadoWifi } from "../../servicios/red/estadoWifi"
-import { fijarEnergiaBluetooth } from "../../servicios/bluetooth/restauracion"
-import { getBluetoothTileInfo } from "../../servicios/bluetooth/tileState"
-import { gamemodeAvailable, gamemodeActive, toggleGamemode } from "../../servicios/energia/gamemode"
-import { forcePowerSave, setForcePowerSave } from "../../servicios/energia/powerState"
-import { GLIFO_JUEGO as GAME_GLYPH } from "../../servicios/juegos/iconos"
 import { nightOn, toggleNightNow } from "../../servicios/pantalla/service"
+import { getBluetoothTileInfo } from "../../servicios/bluetooth/tileState"
 import { camaras, hayCamara } from "../../servicios/camara/dispositivos"
 import { estadoCamara } from "../../servicios/camara/persistencia"
 import { usoCamara } from "../../servicios/camara/uso"
-import { alternarBloqueo, bloqueoDisponible, bloqueoOcupado, camaraBloqueada } from "../../servicios/camara/bloqueo"
+import {
+  alternarBloqueo,
+  bloqueoDisponible,
+  bloqueoOcupado,
+  camaraBloqueada,
+} from "../../servicios/camara/bloqueo"
 import { resumenTileCamara } from "./camaraQsDatos"
+import { crearCicloVida } from "../../utilidades/cicloVida"
+import { observarEstadoWifi, refrescarEstadoWifi } from "../../servicios/red/estadoWifi"
+import QsTile from "./componentes/QsTile"
+import { fijarEnergiaBluetooth } from "../../servicios/bluetooth/restauracion"
+import { obtenerHyprland } from "../../servicios/escritorios/controlador"
+import { nombreMonitorEnfocado } from "../../servicios/escritorios/monitor"
 
-// ── Section 2: Tiles ──────────────────────────────────────────────────────────
+// ── Mosaicos ──────────────────────────────────────────────────────────────────
 
 export function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudioClick, onMicClick, onCamaraClick }: {
   onWifiClick: () => void,
@@ -119,10 +125,10 @@ export function QsTiles({ onWifiClick, onBluetoothClick, onDisplayClick, onAudio
   onCleanup(observarEstadoAudioPredeterminado("mic", setMic))
 
   // Icono, subtítulo y resaltado del tile de cámara, del MISMO objeto y el mismo
-    // cómputo (la lección del tile de Bluetooth). Las cuatro dependencias van en la
-    // forma de ARRAY: con la forma de función y un `&&` por medio, `createComputed`
-    // solo se suscribe a lo que leyó en la primera pasada — ver el comentario largo
-    // de `servicios/multimedia/estadoIndicadorMicrofono.ts`.
+  // cómputo (la lección del tile de Bluetooth). Las cuatro dependencias van en la
+  // forma de ARRAY: con la forma de función y un `&&` por medio, `createComputed`
+  // solo se suscribe a lo que leyó en la primera pasada — ver el comentario largo
+  // de `servicios/multimedia/estadoIndicadorMicrofono.ts`.
   const infoCamara = createComputed(
     [camaras, estadoCamara, usoCamara, camaraBloqueada],
     (lista, estado, uso, bloqueada) => resumenTileCamara(lista, estado.preferida, uso, bloqueada),

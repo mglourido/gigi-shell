@@ -1,15 +1,15 @@
 import { Gtk, Gdk } from "ags/gtk4"
 import { createState } from "ags"
-import { showAppContext } from "../../../state"
+import { orionVisible, showAppContext } from "../../../state"
 import { idEscritorioEnfocado } from "../../../../../servicios/escritorios/escritorioEnfocado"
+import { crearIconoApp } from "../../shared/tarjetaApp"
+import { vaciarCaja } from "../../shared/gtkUtils"
 import { suscribirDatosEscritorios, obtenerHyprland } from "../../../../../servicios/escritorios/controlador"
 import { filtrarVentanasDeUsuario } from "../../../../../servicios/ventanas/emergentesX11"
 import { obtenerEntradaEscritorio } from "../../../../../servicios/aplicaciones/entradasEscritorio"
 import { obtenerIconosClientesEscritorio } from "../../../../../servicios/escritorios/iconos"
 import type { IconoClienteEscritorio } from "../../../../../servicios/escritorios/modelo"
-import { crearIconoApp } from "../../shared/tarjetaApp"
-import { vaciarCaja } from "../../shared/gtkUtils"
-import { etiqueta, SIN_RECORTE, conReconstruccionPerezosa } from "./utilidadesFranja"
+import { SIN_RECORTE, conReconstruccionPerezosa, etiqueta } from "./utilidadesFranja"
 
 const hypr = obtenerHyprland()
 
@@ -41,7 +41,7 @@ interface GrupoVentanas {
 }
 
 const [gruposVentanas, setGruposVentanas] = createState<GrupoVentanas[]>([])
-const [hayVentanas, setHayVentanas] = createState(false)
+export const [hayVentanas, setHayVentanas] = createState(false)
 let firmaVentanas = ""
 
 function etiquetaEscritorioDe(ws: any): string {

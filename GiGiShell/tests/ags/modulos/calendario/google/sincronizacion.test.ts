@@ -25,6 +25,9 @@ simular({
     obtenerAccessToken: async () => "token-falso",
     invalidarToken: () => {},
   },
+  "../../../utilidades/curlSecreto.ts": {
+    curlSecreto: (argumentos: string[]) => execAsync(["curl", ...argumentos]),
+  },
   "../../../servicios/almacenamiento/json.ts": {
     cargarJsonCrudo: (ruta: string) => disco.get(ruta) ?? null,
     saveJsonAsync: (ruta: string, datos: unknown, _etiqueta: string, _modo: unknown, terminar: (ok: boolean) => void) => {

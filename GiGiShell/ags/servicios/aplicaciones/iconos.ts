@@ -22,7 +22,7 @@ function clasesCliente(cliente: ClienteAplicacionLike | null | undefined): strin
   const exactas = [cliente?.class, cliente?.initialClass ?? cliente?.initial_class]
     .map(normalizarIdentificadorAplicacion)
     .filter(Boolean)
-  // Prioridad visual histórica: clases exactas actual/inicial antes que sus bases.
+  // Las clases exactas tienen prioridad sobre sus nombres base.
   return [...new Set([...exactas, ...exactas.map(nombreBaseAplicacion)].filter(Boolean))]
 }
 

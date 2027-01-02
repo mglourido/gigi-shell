@@ -1,46 +1,6 @@
--- gigishell/limite-ventanas.lua — tope de ventanas EN MOSAICO por escritorio.
---
--- A partir de cierto número de ventanas en mosaico un escritorio deja de ser
--- útil: dwindle sigue partiendo el espacio y acabas con columnas de 200 px que
--- ni se leen ni se pueden usar. Esto pone un techo (`maxVentanasEscritorio`, 8
--- por defecto) y, cuando una ventana nueva lo rebasaría, la MUEVE al primer
--- escritorio con sitio en vez de dejarla apretujar a las que ya estaban.
---
--- Hyprland NO trae esta opción — no hay ningún `max_tiled_windows` en el
--- compositor (ni en 0.56 ni en el stub de la API Lua). Lo que sí trae ahora es
--- lo que hace falta para implementarla desde el config: el evento tipado
--- `window.open` y `hl.dsp.window.move` con selector por objeto. Sin ellos
--- esto habría sido un daemon leyendo el socket de eventos y cruzando
--- direcciones con `hyprctl clients` (el mismo montaje que tenía
--- escaner-apps.sh, con su trampa de las address sin `0x`); aquí son 40 líneas
--- dentro del propio config, sin ningún proceso vivo.
---
--- QUÉ CUENTA Y QUÉ NO — el límite es del MOSAICO, no de ventanas:
---   · Flotantes: ni cuentan ni se mueven. No compiten por el espacio del
---     layout, que es lo único que este tope protege; mover un diálogo o un
---     Picture-in-Picture "porque el escritorio está lleno" sería absurdo.
---   · Ocultas (`hidden`): tampoco cuentan. Es el estado de una terminal
---     tragada por `swallow` — existe, pero no ocupa un hueco del layout.
---   · Especiales (id < 0): fuera. El scratchpad no es un escritorio donde
---     dejar al usuario ni donde imponer un tope.
---
--- LA VENTANA SE SIGUE (`follow = true`), al revés que en compactar.lua y en el
--- anclaje. Es deliberado: aquí el usuario ACABA de lanzar la app, y el peor
--- fallo posible sería que su ventana desapareciera en silencio a un escritorio
--- que no sabe cuál es. El escritorio lleno se queda como estaba y tú vas donde
--- fue la ventana. Cambiarlo es poner SEGUIR = false, pero entonces conviene
--- avisar de algún modo o la app parecerá no haber arrancado.
---
--- Interacción con el anclaje (`anclaje.py` / `lanzar-anclado.py`): el anclaje
--- decide DÓNDE nace la ventana; esto decide si ahí cabe. Si el escritorio de
--- lanzamiento está lleno, este módulo gana — es el que sabe algo que el
--- lanzador no puede saber en el momento de lanzar.
---
--- Ajuste: `maxVentanasEscritorio` en ~/.config/gigishell/preferences.json.
--- AUSENTE = 8 (activado). Un valor <= 0 lo DESACTIVA — es la forma de apagarlo
--- sin borrar la clave, y hace falta una porque el default es "encendido". Se
--- lee por `util.prefs()`, o sea una vez por ejecución del config: cambiarlo
--- pide un `hyprctl reload` (que no reinicia nada — no hay proceso detrás).
+-- Mueve una ventana nueva al primer escritorio con sitio cuando supera el tope de mosaicos.
+-- Recuento y arbitraje con anclaje: docs/hyprland-modulos/ventanas/limite.md.
+
 local util = require("gigishell.util")
 
 -- El traslado va envuelto: la ventana se REINSERTA en el árbol del escritorio

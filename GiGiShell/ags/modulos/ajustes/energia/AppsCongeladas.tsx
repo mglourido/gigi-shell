@@ -1,32 +1,11 @@
 // modulos/ajustes/energia/AppsCongeladas.tsx — el allowlist de apps que congela la
 // suspensión falsa (Ajustes > Energía).
 //
-// ── Por qué esto tiene tarjeta propia y tanto texto de aviso ───────────────────────────
-// Es lo ÚNICO de toda la suspensión falsa que puede perder datos del usuario. Una app
-// congelada con la red viva cierra su ventana TCP y su descarga muere por timeout — o sea,
-// exactamente el fallo que la suspensión falsa existe para evitar, reintroducido por la
-// puerta de atrás. Por eso la lista nace vacía, no se llena por heurística y el aviso va
-// arriba del todo y no escondido en un tooltip. Ver `docs/suspension-falsa.md`,
-// «Congelar apps».
-//
-// ── Lo que se guarda es el NOMBRE, y los candidatos son solo una ayuda ─────────────────
-// El scope de systemd lleva el pid en el nombre (`app-discord-17743.scope`), así que
-// guardar la unidad sería guardar algo que caduca al cerrar la app. Se guarda `discord` y
-// el scope se resuelve en el momento de congelar. Que una app no salga en «apps abiertas
-// ahora» no impide ponerla: el campo de texto libre es el camino principal, la lista de
-// candidatos existe solo para no tener que salir a una terminal a mirar cómo se llama —
-// que es justo el paso que deja una función así sin usar (mismo razonamiento que el botón
-// «ventana actual» de `componentes/ListaClasesVentana.tsx`).
-//
-// ── Los candidatos se piden UNA vez por visita, no en cada tecla ───────────────────────
-// `refrescar()` corre al construir la tarjeta y desde su botón. La sección se construye al
-// abrirla y se desmonta al cerrar Ajustes, así que ese "una vez" es una vez por visita.
-// Sondear sería meter un subproceso en el camino de escribir, y la lista de scopes cambia
-// poco: para lo que cambia, está el botón.
-//
-// ── El Gtk.Entry vive FUERA de cualquier lista que se reconstruya ──────────────────────
-// Misma precaución que en Apps al inicio (`inicio/CLAUDE.md`): en este repositorio,
-// reconstruir una lista que contiene el widget con el foco acaba en SIGSEGV, no en un warning.
+// La lista explícita y el riesgo de congelar procesos con red se explican en
+// `docs/suspension-falsa.md`, § «Congelar apps». Los nombres se guardan; los scopes
+// que llevan PID se resuelven al congelar.
+// Se cargan candidatos al abrir la tarjeta y a petición, no con cada tecla.
+// El Gtk.Entry queda fuera de las listas reconstruidas para preservar el foco.
 
 import { For, createState } from "ags"
 import { Gtk } from "ags/gtk4"

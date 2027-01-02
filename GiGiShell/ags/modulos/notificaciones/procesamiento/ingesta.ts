@@ -76,6 +76,8 @@ function scheduleConditions(stored: StoredNotification): void {
  * respaldo con AGS caído): es el mismo camino para las dos. Devuelve la notificación almacenada
  * para que el popup la enseñe, o null si se suprimió, no debe verse o es diferida (esas van solo
  * al panel, sin popup ni sonido).
+ *
+ * Diferirla durante un juego se descartó: cuesta menos de 1 ms de JS, y al salir llegaría todo de golpe.
  */
 export function ingest(
   n: NotifEntrante,

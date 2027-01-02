@@ -1,12 +1,5 @@
--- gigishell/blur-suave.lua — blur más suave mientras esté abierta una vista a pantalla completa.
---
--- Hyprland 0.57 no tiene intensidad de blur por capa: `decoration.blur` es global, así que se baja
--- mientras dure. El radio crece con size * 2^passes, y con los valores normales (6 y 3) las ventanas
--- de detrás no se distinguen. Cada vista (menú de escritorios, Ajustes, menú de energía) se registra
--- con su nombre, porque pueden coincidir: cerrar una no debe devolver el blur fuerte con otra abierta.
---
--- `base` guarda los valores vigentes para devolverlos. Un `hyprctl reload` reaplica el config y
--- recarga este módulo, así que `base` vuelve a nil y no queda nadie registrado.
+-- Reduce temporalmente el blur global mientras una vista a pantalla completa está abierta.
+-- Registro concurrente y restauración en reload: docs/hyprland-modulos/ventanas/opacidad.md.
 
 local BLUR_SUAVE = { size = 3, passes = 2 }
 -- Reponer al instante hace PARPADEAR el cierre: el fundido de salida de la capa dura unos 150 ms

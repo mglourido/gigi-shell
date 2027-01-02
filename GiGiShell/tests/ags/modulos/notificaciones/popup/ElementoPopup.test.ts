@@ -1,10 +1,10 @@
 // La tarjeta del popup: qué hace cada clic, en qué orden, y que el nombre de la app (lo pone quien
-// manda la notificación) se delegue al adaptador de ventanas.
+// manda la notificación) no llegue como código a la orden que enfoca su ventana.
 import assert from "node:assert/strict"
 import test from "node:test"
 import { arbol, emitir, porClase, pulsar, textos } from "../../../_gtk.ts"
 import { cargarTsx, GLib, sinAgs } from "../../../_tsx.ts"
-import { ejecutados, relojes, vencer } from "../../../servicios/energia/_falsos.ts"
+import { ejecutados, relojes, sistema, turno, vencer } from "../../../servicios/energia/_falsos.ts"
 
 let microsegundos = 0
 GLib.get_monotonic_time = () => microsegundos
@@ -17,9 +17,6 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/notificaciones/popup/Elem
     },
     "ags/modulos/notificaciones/acciones": {
       invocarAccion: (n: any, id: string) => { hecho.push(`invocar ${n.id} ${id}`) },
-    },
-    "ags/servicios/ventanas/acciones": {
-      enfocarAplicacionPorNombre: (nombre: string) => ejecutados.push(["enfocar-app", nombre]),
     },
   },
 })
@@ -78,12 +75,21 @@ test("con acciones, el botón y el clic derecho invocan antes de descartar", { s
   assert.deepEqual([hecho, ejecutados], [["invocar 7 abrir"], []])
 })
 
-test("sin acciones, el clic derecho delega el foco de la app al servicio de ventanas", { skip: sinAgs }, () => {
-  const appName = "a'\"; $(touch malo)"
-  tarjeta({ appName }).soltar(3)
-  assert.deepEqual(ejecutados, [["enfocar-app", appName]])
+test("sin acciones, el clic derecho enfoca la app sin ejecutar nada de lo que traiga su nombre", { skip: sinAgs }, async () => {
+  // El paso de la clase al título lo cubre `servicios/ventanas/acciones.test.ts`.
+  sistema.responder = () => "ok"
+  const enfocar = async (appName: string) => {
+    tarjeta({ appName }).soltar(3)
+    await turno()
+    // Directo a hyprctl: un shell en medio volvería a interpretar el nombre.
+    assert.ok(ejecutados.every((argv) => argv.length === 3 && argv[0] === "hyprctl" && argv[1] === "dispatch"))
+    return ejecutados.map((argv) => argv[2])
+  }
+  assert.deepEqual(await enfocar(`a'"; $(touch malo) \`touch malo\``), ["hl.dsp.focus({window='class:(?i)atouchmalotouchmalo'})"])
+  assert.deepEqual(await enfocar("$()'"), [])
   assert.deepEqual(hecho, [])
 })
+
 test("el puntero encima retiene la tarjeta, y la fila de botones no deja pasar el clic", { skip: sinAgs }, () => {
   const t = tarjeta({ actions: acciones })
   emitir(t.motion, "enter"); emitir(t.motion, "leave")

@@ -1,6 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
+import { enfocarVentanaDeAplicacion } from "../../../servicios/ventanas/acciones"
 import {
   getAppIcon,
   openNotifPanel,
@@ -8,7 +9,6 @@ import {
   type StoredNotification,
 } from "../store"
 import { invocarAccion } from "../acciones"
-import { enfocarAplicacionPorNombre } from "../../../servicios/ventanas/acciones"
 import IconoAppNotificacion from "../panel/item/IconoAplicacion"
 import { aMarcadoPango, aplanarParrafos, limpiarMarcado } from "../marcado"
 import { resolverAccionesPopup } from "./logica.ts"
@@ -223,7 +223,7 @@ export default function ElementoPopup({
     if (clicPrematuro()) return
     if (accionPrincipal) invocarYDescartar(accionPrincipal.id)
     else {
-      void enfocarAplicacionPorNombre(notificacion.appName)
+      void enfocarVentanaDeAplicacion(notificacion.appName)
       descartar()
     }
   })

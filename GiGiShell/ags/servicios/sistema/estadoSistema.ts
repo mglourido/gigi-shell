@@ -1,9 +1,10 @@
 import AstalNetwork from "gi://AstalNetwork"
-import AstalWp from "gi://AstalWp"
 import GLib from "gi://GLib"
+import type AstalWp from "gi://AstalWp"
 import { fijarRadioWifi } from "../red/accionesWifi"
 import { cargarJson } from "../almacenamiento/json"
 import { leerIntencionBluetooth, vigilarEstadoBluetooth } from "../bluetooth/restauracion"
+import { obtenerAudioWirePlumber } from "../multimedia/wireplumber"
 
 const RUTA = `${GLib.get_user_config_dir()}/gigishell/system_state.json`
 let iniciado = false
@@ -21,7 +22,7 @@ export function iniciarEstadoSistema() {
       temporizador = null
       try {
         GLib.mkdir_with_parents(GLib.path_get_dirname(RUTA), 0o755)
-        const altavoz = AstalWp.get_default()?.audio?.defaultSpeaker
+        const altavoz = obtenerAudioWirePlumber()?.defaultSpeaker
         GLib.file_set_contents(RUTA, JSON.stringify({
           wifi: AstalNetwork.get_default()?.wifi?.enabled ?? true,
           bluetooth: leerIntencionBluetooth(),
@@ -47,7 +48,7 @@ export function iniciarEstadoSistema() {
     console.warn("[estadoSistema] No se pudo vigilar el Bluetooth:", error)
   }
   try {
-    const audio = AstalWp.get_default()?.audio
+    const audio = obtenerAudioWirePlumber()
     if (audio) {
       let altavoz: AstalWp.Endpoint | null = null
       let senales: number[] = []

@@ -63,7 +63,7 @@ import {
   tapaCedidaAHyprland,
   type AccionTapa,
 } from "../../../servicios/energia/tapaPortatil.ts"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 import { monitors, acquirePoll, releasePoll } from "../../../servicios/pantalla/service.ts"
 import { formatearTexto } from "../../../textos/formatear.ts"
 
@@ -395,7 +395,7 @@ export default function SeccionEnergia() {
   )
 
   // El overlay es el ancla que DisplaySelect busca para desplegar su lista sin
-  // crear otra superficie (ver servicios/pantalla/controls.tsx).
+  // crear otra superficie (ver componentes/DisplaySelect.tsx).
   // `vexpand` en el overlay + `valign START` en su hijo: la LISTA del select se dibuja
   // como overlay de ESTE widget, así que su alto útil es el del overlay menos lo que baja
   // el desplegable. En una sección corta (Idioma es un título y una tarjeta) el overlay

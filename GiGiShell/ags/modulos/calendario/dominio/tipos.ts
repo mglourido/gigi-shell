@@ -1,16 +1,10 @@
 // Modelo de dominio del calendario. Sin dependencias de GTK: se puede probar con `node --test`.
 //
-// Dos decisiones que condicionan todo lo demás:
+// Las fechas se representan como cadenas `YYYY-MM-DD` en hora local. Las operaciones viven en
+// `fechas.ts` y usan `Date.UTC` para evitar cambios de zona horaria y horario de verano.
 //
-// 1. **Las fechas son cadenas `YYYY-MM-DD` en hora LOCAL, no objetos `Date`.** `new Date("2026-07-21")`
-//    parsea como UTC y en Europa/Madrid devuelve el día 20 a las 22:00; el store antiguo lo hacía así
-//    y por eso comparaba mal las fechas de la agenda. Todas las operaciones de calendario viven en
-//    `fechas.ts` y trabajan sobre la cadena o sobre `Date.UTC`, nunca sobre el constructor local.
-//
-// 2. **`fin` es INCLUSIVO**: `{inicio: 2026-07-21, fin: 2026-07-23}` ocupa tres días, y un evento de
-//    un solo día tiene `inicio.fecha === fin.fecha`. Google Calendar usa fin exclusivo para los
-//    eventos de día completo; esa conversión pertenece al mapeo de `google/`, no al dominio, porque
-//    aquí lo que se pregunta siempre es «¿qué días ocupa esto?».
+// `fin` es inclusivo: un evento del 21 al 23 ocupa tres días. La conversión al fin exclusivo de
+// Google Calendar queda en `google/`.
 
 export const COLORES_EVENTO = ["purple", "teal", "red", "amber", "blue", "pink"] as const
 export type ColorEvento = (typeof COLORES_EVENTO)[number]
@@ -18,16 +12,8 @@ export type ColorEvento = (typeof COLORES_EVENTO)[number]
 /**
  * Clase CSS que pinta un color de evento.
  *
- * **El hex ya no vive aquí, y eso no es un traslado cosmético.** Antes había un `COLOR_HEX` y cada
- * punto, franja y muestra se pintaba con `css={...}` inline; en gnim eso construye un
- * `Gtk.CssProvider` por widget, lo parsea y lo añade al contexto de estilo de ese widget. La
- * cuadrícula del mes son hasta cuatro puntos por celda × 42 celdas × 3 monitores, y se reconstruye
- * entera en cada cambio de mes, de día o de evento: cientos de providers creados y tirados por
- * clic. Con una clase estática, GTK resuelve el color con el resto de la hoja y no se crea nada.
- *
- * ⚠️ Es la mitad de un par: `$colores-evento` en `estilos/_colores.scss` genera las seis clases.
- * Añadir un color a `COLORES_EVENTO` sin añadirlo allí **no da error**, solo deja el punto sin
- * pintar — y hay que recompilar `out.css`, que es el que lee AGS.
+ * Las clases se generan desde `$colores-evento` en `estilos/_colores.scss`. Al añadir un color,
+ * actualiza ambas listas y recompila `out.css`.
  */
 export function claseColor(color: ColorEvento): string {
   return `cal-ev-${color}`

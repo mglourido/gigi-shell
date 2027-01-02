@@ -3,7 +3,7 @@
 #
 #   tests/ejecutar.sh             todos: los de esta carpeta (TypeScript, Python, Bash y Lua) y el
 #                                 `cargo test` de cada binario de tests/binarios.txt (compila)
-#   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta
+#   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta (da igual mayúsculas o minúsculas)
 #   tests/ejecutar.sh --solo-binarios   solo los de los binarios
 #   tests/ejecutar.sh --sin-binarios    todo menos los de los binarios
 #   tests/ejecutar.sh --sin-jaulas   omite las pruebas que usan jaulas de escritorio
@@ -37,6 +37,7 @@ if (( solo_binarios && sin_binarios )); then
   echo "--solo-binarios y --sin-binarios se contradicen." >&2
   exit 2
 fi
+filtro="${filtro,,}"
 
 trabajos="${TRABAJOS_TEST:-}"
 if [[ -z "$trabajos" ]]; then
@@ -104,13 +105,39 @@ lanzar() {   # $1 nombre; el resto, la orden
   lanzados=$((lanzados + 1))
 }
 
+# Deja en `ejecutadas` y `saltadas` lo que dice el resumen de unittest o de node --test. Con `ejecutadas=0`
+# no se comprobó nada, aunque el proceso saliera bien.
+contar_pruebas() {
+  local salida="$1" total
+  ejecutadas=1 saltadas=0
+  case "$2" in
+    *.test.py*)
+      total="$(sed -n 's/^Ran \([0-9]*\) tests\{0,1\} in .*/\1/p' "$salida" | tail -n 1)"
+      saltadas="$(sed -n 's/^OK (.*skipped=\([0-9]*\).*/\1/p' "$salida" | tail -n 1)"
+      # Una clase omitida entera suma un salto y ninguna prueba: el punto de una que pasó desempata.
+      if (( ${saltadas:-0} > 0 && saltadas >= ${total:-0} )) \
+          && [[ -z "$(sed -n '/^[sx.]*\.[sx.]*$/p' "$salida")" ]]; then ejecutadas=0; fi ;;
+    *.test.ts)
+      total="$(sed -n 's/^[^ ]* tests \([0-9]*\)$/\1/p' "$salida" | tail -n 1)"
+      saltadas="$(sed -n 's/^[^ ]* skipped \([0-9]*\)$/\1/p' "$salida" | tail -n 1)"
+      if (( ${saltadas:-0} > 0 && saltadas == ${total:-0} )); then ejecutadas=0; fi ;;
+  esac
+  saltadas="${saltadas:-0}"
+}
+
 informar() {
-  local id="$1" codigo="$2"
+  local id="$1" codigo="$2" ejecutadas saltadas detalle=""
   unset 'pids[id]'
 
   if (( codigo == 0 )); then
-    printf 'OK       %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"
-    bien=$((bien + 1))
+    contar_pruebas "$resultados/$id" "${nombres[id]}"
+    if (( ejecutadas )); then
+      if (( saltadas )); then detalle=", saltadas: $saltadas"; fi
+      printf 'OK       %s (%d s%s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))" "$detalle"
+      bien=$((bien + 1))
+    else
+      omitir "${nombres[id]}" "se saltó todas sus pruebas"
+    fi
   else
     printf 'FALLO    %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"
     tail -n 40 -- "$resultados/$id" | sed 's/^/         /'
@@ -172,7 +199,7 @@ ts=0
 [[ "$(node -p '!!process.features.typescript' 2>/dev/null)" == true ]] && ts=1
 
 while IFS= read -r t; do
-  [[ "$t" == *"$filtro"* ]] || continue
+  [[ "${t,,}" == *"$filtro"* ]] || continue
 
   if [[ -n "${orden_jaulas[$t]:-}" ]]; then
     if (( sin_jaulas )); then
@@ -236,7 +263,7 @@ if (( ! sin_binarios )); then
   [[ -d "$HOME/.cargo/bin" ]] && PATH="$HOME/.cargo/bin:$PATH"
   while IFS= read -r crate; do
     [[ -z "$crate" || "$crate" == \#* ]] && continue
-    [[ "$crate" == *"$filtro"* ]] || continue
+    [[ "${crate,,}" == *"$filtro"* ]] || continue
     # Desde su carpeta: ahí está el .cargo/config.toml que compila fuera del repo.
     if command -v cargo >/dev/null; then probar "$crate (Rust)" env -C "$crate" cargo test --quiet --locked; else omitir "$crate (Rust)" "falta cargo"; fi
   done < tests/binarios.txt

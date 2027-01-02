@@ -1,27 +1,6 @@
 #!/usr/bin/env bash
-# limpieza-arranque.sh — decide al iniciar sesión si toca autolimpiar, y si no, sale.
-#
-# Lo lanza gigishell/autostart.lua (t=15). **No es un daemon: no hay bucle ni proceso residente.**
-#
-#   limpieza-arranque.sh          comprobación de arranque (lo que corre en la sesión)
-#   limpieza-arranque.sh --ahora  limpia ya, saltándose intervalo y umbral (botón "Ejecutar ahora")
-#
-# ── Por qué NO es un bucle, que es lo que era antes ──────────────────────────
-# La versión anterior (`limpieza-monitor.sh`) dormía 60 s, comprobaba, y se quedaba en un
-# `while :; do pasada; sleep 3600; done` el resto de la sesión. Coste medido de **cada** pasada:
-# hasta **15 procesos `jq`** —uno por clave de configuración, más uno por cada una de las 11
-# acciones automatizables, dentro del bucle— más un `df`. Y todo eso para responder casi siempre
-# «todavía no toca»: con el intervalo por defecto de 24 h, 23 de cada 24 despertares no hacían
-# absolutamente nada salvo forkear quince veces y volverse a dormir.
-#
-# El coste de este fichero hoy es: **una lectura (un solo `jq` que abre los dos JSON) y un `if`**.
-# Si no toca, el script termina ahí — cero procesos residentes, cero despertares.
-#
-# LO QUE SE PIERDE, Y ES DELIBERADO: un equipo encendido durante días ya no autolimpia hasta el
-# siguiente inicio de sesión. Es aceptable porque lo que esto borra —caché de paquetes, journal,
-# temporales, miniaturas— crece con el USO y no con el reloj, y porque el botón «Ejecutar ahora»
-# de Ajustes cubre el caso raro. Si algún día hiciera falta la comprobación periódica, el sitio
-# correcto es un `systemd --user` timer, no volver al bucle: un timer duerme sin proceso.
+# limpieza-arranque.sh comprueba una vez por sesión si toca autolimpiar; --ahora omite intervalo y umbral.
+# No es un daemon. Reglas, estado y motivos en docs/hyprland-modulos/almacenamiento/autolimpieza.md.
 set -uo pipefail
 
 export LC_ALL=C

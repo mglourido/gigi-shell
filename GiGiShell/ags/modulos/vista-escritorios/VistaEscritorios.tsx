@@ -426,9 +426,8 @@ export default function VistaEscritorios(monitorGdk: Gdk.Monitor) {
       })
     }
 
-    // Se espera al blur suave antes de enseñar la capa: si no, los primeros fotogramas desenfocan la
-    // pantalla entera con el blur normal, que es mucho más caro, justo cuando se nota lo que tarda en
-    // aparecer el menú. Con tope, por si `hyprctl` no responde: entonces se ve otro blur un momento.
+    // Espera al blur suave antes de mostrar la capa; el detalle está en
+    // `docs/hyprland-modulos/ventanas/vista-escritorios.md`.
     const blurPuesto = Promise.race([
       blurSuave("escritorios", true),
       new Promise<void>((resolver) => setTimeout(resolver, ESPERA_MAX_BLUR_MS)),

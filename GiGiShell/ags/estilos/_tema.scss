@@ -14,9 +14,8 @@
 // en `:root` (mismo truco que el acento adaptativo). Sin nada que la defina —tema
 // "negro"— cada `var(--bg-shell, $bg-bar)` cae en el negro de siempre.
 
-// Aplana un tinte translúcido contra un fondo opaco EN SASS (a diferencia de
-// `acento-*-sobre()`, que lo hace en GTK): aquí el fondo es un color de Sass, no
-// un `var()`. Antes era `sobre-fondo-grafito()`, atada a un solo tema.
+// Aplana un tinte translúcido contra un fondo opaco en Sass. Aquí el fondo es un
+// color de Sass, no un `var()` como en `acento-*-sobre()`.
 @function sobre-fondo($tinte, $fondo) {
   @return color.mix(
     color.change($tinte, $alpha: 1),

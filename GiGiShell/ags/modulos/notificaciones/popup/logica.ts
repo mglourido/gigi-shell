@@ -27,16 +27,7 @@ export interface AccionesPopup {
   mostrarPista: boolean
 }
 
-// Reparto de la misma lista entre el gesto y los botones. Es lo único de la decisión
-// que no depende de GTK, así que vive aquí y se puede probar.
-//
-// Con UNA sola acción el popup se queda como estaba —pista de texto y ningún botón—,
-// que es lo más discreto y lo que menos se aparta del `format` de dunst. Los botones
-// aparecen solo cuando hay secundarias, porque entonces el gesto no basta: el clic
-// derecho solo puede invocar una. Y en cuanto hay botones la pista sobra —repetiría la
-// etiqueta del primero—, así que se apaga y su papel lo hereda el "▸" del botón
-// principal. La principal sigue siendo la PRIMERA visible en los dos caminos: ese
-// contrato es el que hace que el gesto y el primer botón nunca discrepen.
+// Reparto puro entre gesto y botones; contrato visual en docs/hyprland-modulos/notificaciones/README.md.
 export function resolverAccionesPopup(notificacion: StoredNotification): AccionesPopup {
   const visibles = obtenerAccionesVisibles(notificacion).slice(0, MAXIMO_BOTONES_POPUP)
   return {
@@ -73,21 +64,7 @@ export function acotarDuracionPopup(ms: number): number {
   return Math.min(Math.max(ms, DURACION_MINIMA_POPUP_MS), DURACION_MAXIMA_POPUP_MS)
 }
 
-// Los popups con acciones necesitan tiempo para poder leerse y accionarse. Los del
-// sistema (`x-gigishell-source:system`, o sea lo que emiten los scripts de `hypr/scripts/`)
-// también, aunque no traigan botón: informan del resultado de una función del equipo
-// —reparar un USB, un análisis, una alerta de disco— y 5,5 s no dan ni para leerlos.
-// El tiempo solicitado por el emisor se respeta dentro de unos límites para que ni un
-// valor muy corto vuelva inútil el aviso ni `-t 0` deje el popup fijado indefinidamente.
-//
-// `meta.popupMs` —la duración que fija una regla o un aviso del sistema en Ajustes— va POR
-// DELANTE de todo eso: es una decisión explícita del usuario sobre ESTA notificación, así que
-// tiene que poder bajar de los suelos de familia (los 3 s de un aviso del sistema que no
-// interesa leer entero) y también ignorar el `expire_timeout` que pida el emisor. Lo único
-// que se le aplica es el acotado a [1 s, 60 s].
-//
-// Las duraciones por defecto llegan por parámetro y no se leen aquí: este módulo es lógica
-// pura y con tests, y `popup/pila.ts` es quien las saca de las preferencias.
+// Prioridad entre duración explícita, suelo de familia y timeout del emisor: docs/hyprland-modulos/notificaciones/README.md.
 export function calcularDuracionPopup(
   notificacion: StoredNotification,
   duraciones: DuracionesPopup = DURACIONES_POPUP_PREDETERMINADAS,

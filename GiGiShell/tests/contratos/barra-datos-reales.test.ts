@@ -104,9 +104,9 @@ test("las funciones GiGiShell.* que llama la barra existen en la config de Hyprl
   const lua = readdirSync(join(raiz, "hypr/gigishell"), { recursive: true, encoding: "utf8" })
     .filter((f) => f.endsWith(".lua") && !f.endsWith(".test.lua"))
     .map((f) => leer(`hypr/gigishell/${f}`)).join("\n")
-  // El adaptador de capturas añade el prefijo al agrupar las llamadas en Hyprland.
-  const adaptador = "ags/servicios/escritorios/repintadoCapturas.ts"
-  const llamadas = [...fuentesBarra(), [adaptador, leer(adaptador)]].flatMap(([fichero, texto]) =>
+  // Servicios que llaman por la barra. El de capturas añade el prefijo al agrupar las llamadas.
+  const servicios = ["ags/servicios/escritorios/repintadoCapturas.ts", "ags/servicios/ventanas/acciones.ts"]
+  const llamadas = [...fuentesBarra(), ...servicios.map((f) => [f, leer(f)])].flatMap(([fichero, texto]) =>
     [...texto.matchAll(/(?:GiGiShell\.|encolar\([`"])([a-z_]+)\(/g)].map((c) => [c[1], fichero]))
   assert.ok(llamadas.length >= 3, "el test ya no encuentra las llamadas: actualízalo")
   for (const [nombre, fichero] of llamadas) {
@@ -118,7 +118,8 @@ test("las funciones GiGiShell.* que llama la barra existen en la config de Hyprl
 test("lo que la barra lanza dentro de una línea de orden está instalado", () => {
   // Las llamadas con lista de argumentos ya las cubre `paquetes.test.py`; el programa que va detrás
   // de `-e`, no.
-  const lanzados = fuentesBarra().flatMap(([fichero, texto]) =>
+  const monitor = "ags/servicios/sistema/monitorRecursos.ts"
+  const lanzados = [...fuentesBarra(), [monitor, leer(monitor)]].flatMap(([fichero, texto]) =>
     [...texto.matchAll(/"-e", "([\w.-]+)"/g)].map(([, programa]) => [programa, fichero]))
   assert.ok(lanzados.some(([p]) => p === "btop"), "el test ya no encuentra el clic de CPU/RAM: actualízalo")
   for (const [programa, fichero] of lanzados) {

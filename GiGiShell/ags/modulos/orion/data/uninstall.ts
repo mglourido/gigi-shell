@@ -1,30 +1,15 @@
-// Lado AGS de la desinstalación de apps desde el panel derecho de Orion.
-// Aquí solo hay E/S: el script detecta el método (pacman/AUR, Flatpak, Steam o
-// borrado de ficheros), ejecuta y notifica el resultado.
-//
-// El script se resuelve por la ruta canónica del symlink (~/.config/hypr), no
-// por la del repo, igual que `launch.ts` con `lanzar-anclado.py`.
+// Coordina el flujo de desinstalación de Orion: aparta la superficie, decide si hace falta una
+// confirmación y delega detección/ejecución del sistema en `uninstall.system.ts`.
 
 import GLib from "gi://GLib"
 import app from "ags/gtk4/app"
-import { execAsync } from "ags/process"
-import { interpretarDeteccion, interpretarSalida, type Deteccion, type ResultadoDesinstalacion } from "./uninstall.parse"
 import { pedirConfirmacion } from "../../confirmacion/Confirmacion"
-import { rutaScriptHypr } from "../../../utilidades/rutaScriptHypr"
-import { prioridadNormal } from "../../../utilidades/prioridadNormal"
+import {
+  avisarScriptAusente, detectarMetodo, ejecutarDesinstalacion, scriptDesinstaladorDisponible,
+  type AppDesinstalable, type Deteccion, type ResultadoDesinstalacion,
+} from "./uninstall.system"
 
-const SCRIPT = rutaScriptHypr("desinstalar-app.sh")
-
-export type { ResultadoDesinstalacion } from "./uninstall.parse"
-
-/** Lo que el panel derecho sabe de la app, y lo único que el script necesita. */
-export interface AppDesinstalable {
-  appId: string
-  /** Ruta del `.desktop`; cadena vacía si no se conoce (favoritos antiguos). */
-  desktopFile: string
-  execRaw: string
-  name: string
-}
+export type { AppDesinstalable, ResultadoDesinstalacion } from "./uninstall.system"
 
 // ── Cederle la pantalla al diálogo de contraseña ─────────────────────────────
 
@@ -71,12 +56,6 @@ export function esperarOrionOculto(): Promise<void> {
   })
 }
 
-function detectar(objetivo: AppDesinstalable): Promise<Deteccion> {
-  return execAsync([
-    SCRIPT, "detectar", objetivo.appId, objetivo.desktopFile, objetivo.execRaw, objetivo.name,
-  ]).then(interpretarDeteccion, () => interpretarDeteccion(""))
-}
-
 /**
  * ¿Confirma el usuario? Solo se pregunta cuando el script dice que ningún diálogo
  * de contraseña de polkit va a hacer de confirmación (`confirmar` de
@@ -118,26 +97,15 @@ export async function desinstalarApp(objetivo: AppDesinstalable): Promise<Result
   // El script es el único que notifica, así que si falta hay que hablar desde
   // aquí: con Orion ya cerrado, un `return "error"` a secas dejaría al usuario
   // mirando un escritorio en el que no ha pasado absolutamente nada.
-  if (!GLib.file_test(SCRIPT, GLib.FileTest.IS_EXECUTABLE)) {
-    execAsync([
-      "notify-send", "-h", "string:x-gigishell-source:system",
-      "-h", "string:x-gigishell-event:desinstalar.falta-script", "-u", "critical",
-      "-a", "Escritorio", `No se pudo desinstalar «${objetivo.name}»`,
-      "Falta hypr/scripts/desinstalar-app.sh: ejecuta bin/link.sh.",
-    ]).catch(() => {})
+  if (!scriptDesinstaladorDisponible()) {
+    avisarScriptAusente(objetivo.name)
     return "error"
   }
   // La detección corre mientras Orion termina de apartarse, pero la tarjeta se
   // pide DESPUÉS: también es OVERLAY con teclado exclusivo y no puede salir con
   // Orion todavía en pantalla.
-  const deteccion = detectar(objetivo)
+  const deteccion = detectarMetodo(objetivo)
   await esperarOrionOculto()
   if (!(await confirmar(objetivo, deteccion))) return "cancelado"
-  try {
-    return interpretarSalida(await execAsync(prioridadNormal([
-      SCRIPT, "desinstalar", objetivo.appId, objetivo.desktopFile, objetivo.execRaw, objetivo.name,
-    ])))
-  } catch (_) {
-    return "error"
-  }
+  return ejecutarDesinstalacion(objetivo)
 }

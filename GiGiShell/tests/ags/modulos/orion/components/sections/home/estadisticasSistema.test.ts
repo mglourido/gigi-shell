@@ -126,6 +126,10 @@ test("NVIDIA: `nvidia-smi` por su dirección PCI y a un tic de cada dos", { skip
   assert.deepEqual(m.vram(), { visible: true, pct: 25, texto: "2.0G" })
   for (let i = 0; i < 4; i++) await tictac()
   assert.equal(ejecutados.length, 3)
+  ponerVisible(false)
+  ponerVisible(true)
+  assert.equal(m.dGpu().visible, true, "al reabrir se conserva lo último mientras `nvidia-smi` responde")
+  await asentar()
 
   sistema.responder = () => "[N/A], [N/A], [N/A]\n"
   await abrir(() => { tarjeta("0000:01:00.0", "0x10de", "nvidia") })

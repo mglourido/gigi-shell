@@ -143,15 +143,8 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
 
     preparacionPendiente = true
 
-    // La animación arranca cuando GTK dice que ya ha medido y pintado, NO a un plazo fijo.
-    // Antes eran 32 ms ("dos fotogramas aproximadamente") apostados a ciegas, y aquí eso
-    // costaba DOS cosas, no una. La primera apertura no había mapeado nunca la superficie,
-    // así que ahí caían de golpe el realize, la primera resolución del CSS global contra
-    // todo el subárbol `.orion-*` y el primer render node — el microcorte. Y además
-    // `calcularDistanciaVertical()` MIDE dentro de esta ventana: sin allocación todavía,
-    // `panelContainer.get_height()` da 0 y la distancia del deslizamiento sale de la
-    // holgura sobre el alto de ventana, no del panel real. El reloj de frames ya sabe
-    // cuándo ha terminado de medir; se le pregunta en vez de adivinar.
+    // Espera al primer frame medido: `calcularDistanciaVertical()` necesita la
+    // altura asignada a `panelContainer` para calcular el recorrido.
     let framesVistos = 0
     idFramePreparacion = panelContainer.add_tick_callback((widget: any) => {
       if (!preparacionPendiente) return false

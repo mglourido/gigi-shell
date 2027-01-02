@@ -29,9 +29,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     ruta se resuelve una vez. Mientras llega la primera lectura, el tooltip usa el `energyRate` de
     UPower.
 - `modulos/barra/indicadores/sistema/Actualizaciones.tsx` — renderiza dos iconos independientes: núcleo (Tux naranja) y controladores de GPU (verde). Cada uno solo aparece cuando su categoría tiene pendientes; el resto figura como contexto dentro del popover. No sondea: `hypr/scripts/updates-monitor.sh` escribe `~/.config/gigishell/updates.json` y un `Gio.FileMonitor` compartido alimenta ambos iconos. Cada popover retiene únicamente la barra de su monitor mediante `ControlVisibilidadBarra`. `Barra.tsx` lo condiciona con `updatesMonitorEnabled`.
-- `modulos/barra/indicadores/audio/Microfono.tsx` + `servicios/multimedia/capturasMicrofono.ts`
-  (lógica pura, con test) + `servicios/multimedia/origenCapturas.ts` (el `pactl`) — el icono de
-  micro en uso. **`audio.recorders` NO es "quién usa el micrófono"**: son todos los nodos
+- `servicios/multimedia/estadoIndicadorMicrofono.ts` + `capturasMicrofono.ts` (lógica pura, con
+  test) + `origenCapturas.ts` (el `pactl`) — el icono de micro en uso. **`audio.recorders` NO es "quién usa el micrófono"**: son todos los nodos
   `Stream/Input/Audio`, y "entrada de audio" incluye capturar el *monitor* de un altavoz o la
   salida de otra app. Medido con Spotify reproduciendo había tres a la vez —`cava` (monitor del
   sink), `discord_capture` (la salida de Spotify) y `WEBRTC VoiceEngine` (el micro de verdad)— y

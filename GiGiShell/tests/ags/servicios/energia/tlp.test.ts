@@ -13,7 +13,7 @@ const existentes = new Set([HELPER])
 simular({
   "gi://GLib": { default: { ...GLib, file_test: (r: string) => existentes.has(r) } },
   "gi://Gio": { default: Gio },
-  "gi://AstalBattery": { default: { get_default: () => bateria } },
+  "./fuenteBateria": { leerDatosBateria: () => bateria ? { presente: bateria.isPresent } : null },
   ags: { createState },
 })
 sistema.programas.add("tlp")

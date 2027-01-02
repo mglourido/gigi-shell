@@ -380,7 +380,7 @@ el fichero al cambiarlo.
 | Orquestador: estado, secuencias, plazo, puerta de salida | `ags/servicios/energia/suspensionFalsa.ts` |
 | Contrato de los efectores y su orden (la salida lo recorre al revés) | `ags/servicios/energia/suspensionFalsa/efectores.ts` |
 | Efectores | `suspensionFalsa/{dnd,leds,tlp,perfilEnergia,bluetooth,audio,congelarApps}.ts` |
-| Los doce ajustes `sf*` (carga, validación, persistencia) y el OR con las suspensiones del shell | `ags/servicios/energia/powerState.ts` |
+| Los doce ajustes `sf*` (carga, persistencia) y el OR con las suspensiones del shell | `ags/servicios/energia/powerState.ts`; su forma y validación, `powerConfig.ts` |
 | Puente «Wake up → suspensión falsa al vencer» | `ags/servicios/energia/wakeUpSuspensionFalsa.ts` |
 | Veto, aviso del veto y sustituto | `hypr/scripts/idle-action.sh` (`alcance_vigente`, `sustituye_suspension`, `blocked`, `SIGNAL_VETO`) |
 | «Suspender» del sistema con el sustituto aplicado | `solicitarSuspension()` en `servicios/energia/accionesSesion.ts`; la usan el menú de energía y `ags request suspend`, que llaman `boton-apagado.lua` y `tapa.lua` |

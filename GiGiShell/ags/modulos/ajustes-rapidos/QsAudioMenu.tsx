@@ -1,12 +1,16 @@
 import { Gtk } from "ags/gtk4"
 import { createState, createBinding, For, createComputed, onCleanup } from "ags"
+import type AstalWp from "gi://AstalWp"
+import { obtenerAudioWirePlumber } from "../../servicios/multimedia/wireplumber"
 import { audioDispositivosOcultos, alternarDispositivoAudioOculto } from "../ajustes/preferences"
-import type { TipoMezcla } from "../../servicios/multimedia/presetsApps"
+import { type TipoMezcla } from "../../servicios/multimedia/presetsApps"
 import { claveEndpoint, repartirEndpoints } from "../../servicios/multimedia/endpointsAudio"
-import AstalWp from "gi://AstalWp"
 import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import { infoEndpoint, seleccionarDispositivoAudio } from "../../servicios/multimedia/cambioSalida"
-import { leerPredeterminadoAudio, observarPredeterminadoAudio } from "../../servicios/multimedia/predeterminadoAudio"
+import {
+  leerPredeterminadoAudio,
+  observarPredeterminadoAudio,
+} from "../../servicios/multimedia/predeterminadoAudio"
 import QsMenuHeader from "./componentes/QsMenuHeader"
 import { QsAudioDeviceRow, QsAudioHiddenRow } from "./QsAudioDeviceRow"
 import { QsAudioStreamRow } from "./QsAudioStreamRow"
@@ -19,7 +23,7 @@ type FilaApp = ReturnType<typeof filasMezcla>[number]
 
 export default function QsAudioMenu({ kind, onBack }: { kind: TipoMezcla; onBack: () => void }) {
   const isSpk = kind === "speaker"
-  const audio = AstalWp.get_default()?.audio
+  const audio = obtenerAudioWirePlumber()
   if (!audio) return <box />
   const [audioMode, setAudioMode] = createState<"devices" | "apps">("devices")
   const streams = createBinding(audio, isSpk ? "streams" : "recorders")(filasMezcla)
@@ -89,6 +93,8 @@ export default function QsAudioMenu({ kind, onBack }: { kind: TipoMezcla; onBack
                   <QsAudioDeviceRow
                     endpoint={ep}
                     kind={kind}
+                    // Una sola fuente: `idActivo`. No se vuelve a mirar
+                    // `isDefault`: mezclarlo con el optimista pintaba dos filas activas a la vez.
                     activeClasses={idActivo((id) =>
                       id === ep.id ? ["qs-audio-item", "active"] : ["qs-audio-item"])}
                     onActivate={() => {

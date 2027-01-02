@@ -1,10 +1,8 @@
 import AstalNetwork from "gi://AstalNetwork"
 import NM from "gi://NM"
 
-// Perfiles Wi-Fi guardados en NetworkManager, leídos del cliente libnm que ya está cargado en
-// memoria (el mismo de `estadoWifi.ts`). Antes eran `nmcli connection show` más un `nmcli -g`
-// POR PERFIL, o sea N+1 procesos cada vez que se abría el menú, al terminar un rescan y en cada
-// cambio de conectividad.
+// Perfiles Wi-Fi guardados en NetworkManager, leídos del cliente libnm compartido con
+// `estadoWifi.ts`.
 
 function perfilesInalambricos() {
   return AstalNetwork.get_default().client.get_connections()

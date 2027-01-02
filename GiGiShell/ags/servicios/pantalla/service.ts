@@ -20,6 +20,7 @@ import { hayJuegosAbiertos, revisionVentanas } from "../juegos/registro"
 import { ticReloj } from "../sistema/reloj"
 import { hayVentanaDeAlgunaClase } from "../ventanas/ventanasAbiertas"
 import { pausaLuzNocturnaApps, pausaLuzNocturnaJuegos } from "../../estado/preferencias.ts"
+import { crearPollerMonitores } from "./pollerMonitores.ts"
 
 export { loadDisplayConfig } from "./persistencia"
 export type { GlobalDisplay } from "./persistencia"
@@ -107,11 +108,8 @@ export function saveDisplayConfigNow() {
 // extra: el compositor arranca ya en el modo bueno, sin el parpadeo de la
 // re-aplicación.
 //
-// Antes esto se resolvía volcando además un `monitor-settings.lua` generado. Ya
-// no: el config tiene condiciones y bucles, así que lee el JSON directamente. Se
-// acabó el dato escrito dos veces, el fichero generado dentro del árbol de git y
-// el escapado de la `description` del EDID, que venía del EDID y se interpolaba
-// en un chunk (una comilla suelta rompía la config entera).
+// El config de Hyprland lee el JSON directamente para evitar duplicar el estado
+// en un Lua generado y para escapar de forma segura la descripción del monitor.
 export function saveMonitorPref(description: string, pref: MonitorPref) {
   if (!description) return
   monitorPrefs[description] = { ...monitorPrefs[description], ...pref }
@@ -128,17 +126,8 @@ export const modoAntesDelAhorro = new Map<string, string>()
 
 // ── Poller de monitores (ref-counted) ────────────────────────────────────────
 export const [monitors, setMonitors] = createState<MonitorActual[]>([])
-let lastSig = ""
-
-export function refreshMonitors() {
-  leerMonitoresDelCompositor().then(list => {
-    if (!list) return
-    const sig = list.map((m) =>
-      `${m.name}|${m.description}|${m.x},${m.y}|${m.colorManagementPreset}|${m.bitdepth}|${m.width}x${m.height}@${Math.round(m.refreshRate)}|${m.scale}|${m.vrr}|${m.currentFormat}|${m.disabled}|${m.mirrorOf}|${m.focused}|${m.transform}|${(m.availableModes || []).join(",")}`
-    ).join(";")
-    if (sig !== lastSig) { lastSig = sig; setMonitors(list) }
-  }).catch(() => {})
-}
+const pollerMonitores = crearPollerMonitores(leerMonitoresDelCompositor, setMonitors)
+export const refreshMonitors = pollerMonitores.refresh
 
 // ── Capacidades por monitor (para ocultar ajustes no soportados) ──────────────
 // Clave = nombre de conector (eDP-1, HDMI-A-1…). Vacío hasta que detectCaps()
@@ -150,19 +139,8 @@ function detectCaps() {
   void detectarCapacidadesDrm().then((caps) => { if (caps) setMonitorCaps(caps) })
 }
 
-let pollId: number | null = null
-let pollRefs = 0
-export function acquirePoll() {
-  pollRefs++
-  if (pollId === null) {
-    refreshMonitors()
-    pollId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => { refreshMonitors(); return GLib.SOURCE_CONTINUE })
-  }
-}
-export function releasePoll() {
-  pollRefs = Math.max(0, pollRefs - 1)
-  if (pollRefs === 0 && pollId !== null) { GLib.source_remove(pollId); pollId = null }
-}
+export const acquirePoll = pollerMonitores.acquire
+export const releasePoll = pollerMonitores.release
 
 // Aplica un patch parcial a un monitor: resuelve pref completa, persiste, emite
 // hyprctl y refresca. `position` sale de patch.position o del estado actual.

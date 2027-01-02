@@ -3,16 +3,25 @@
 // Ver «La franja de Inicio» en el CLAUDE.md de Orion.
 
 import { Gtk } from "ags/gtk4"
+import type Gio from "gi://Gio"
 import GioUnix from "gi://GioUnix?version=2.0"
-import Pango from "gi://Pango"
 import GLib from "gi://GLib"
+import Pango from "gi://Pango"
 import { createState, onCleanup } from "ags"
 import { orionVisible, activeSection, setSection, hidePanel, showAppContext } from "../../../state"
 import {
-  currentWallpaper, currentGroup, wallpapersConfig, applyRandom,
+  currentWallpaper,
+  currentGroup,
+  wallpapersConfig,
+  applyRandom,
 } from "../../../data/wallpaperConfig"
 import {
-  variantesDe, franjaActual, minutosDe, aMinutos, vigente, type Grupo,
+  variantesDe,
+  franjaActual,
+  minutosDe,
+  aMinutos,
+  vigente,
+  type Grupo,
 } from "../../../data/wallpaperSchedule"
 import { historial, borrarHistorial, registrarAtajo, type EntradaHistorial } from "../../../data/historial"
 import { tiempoRelativo } from "../../../data/historial.modelo"
@@ -26,15 +35,18 @@ import { mostrarEnBusqueda } from "../../shell/SearchBar"
 import { clientesJuego } from "../../../../../servicios/juegos/registro"
 import { reproductoresMultimedia } from "../../../../../servicios/multimedia/mpris"
 import {
-  notifications, openNotifPanel, getAppIcon, type StoredNotification,
+  notifications,
+  openNotifPanel,
+  getAppIcon,
+  type StoredNotification,
 } from "../../../../notificaciones/store"
 import { closeAllPanels } from "../../../../../estado/shell"
 import { orionNotisApps } from "../../../../ajustes/preferences"
-import TarjetaJugando from "./TarjetaJugando"
-import { TarjetaSonando, hayJuegos, hayPisoAhora, repartoSonando } from "./TarjetaSonando"
-import { cajaFija, etiqueta, SIN_RECORTE, conReconstruccionPerezosa } from "./utilidadesFranja"
-import PaginaAbiertas from "./PaginaAbiertas"
 import Carrusel from "./CarruselFranja"
+import PaginaAbiertas, { hayVentanas } from "./PaginaAbiertas"
+import TarjetaJugando from "./TarjetaJugando"
+import { TarjetaSonando, repartoSonando } from "./TarjetaSonando"
+import { SIN_RECORTE, cajaFija, conReconstruccionPerezosa, etiqueta, hayJuegos, hayPisoAhora } from "./utilidadesFranja"
 
 // Dos pisos: arriba lo que está pasando AHORA (Sonando / Jugando ahora), que
 // solo aparece si hay algo; abajo Tema + Reciente, que están siempre.

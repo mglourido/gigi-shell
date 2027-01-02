@@ -1,31 +1,7 @@
 #!/usr/bin/env bash
-# WiFi monitor daemon — notifies on disconnect, on reconnect, and when a
-# captive portal needs a login. Fully event-driven via `nmcli monitor`
-# (blocks on NetworkManager's D-Bus signals): zero polling, zero forks while
-# idle — the only work done is when an actual event fires.
-
-# ── ¿Hay wifi que vigilar? Tres desenlaces, y distinguirlos importa ───────────
-# Antes esto era una sola línea: si `nmcli` no daba interfaz, aviso CRÍTICO y a la
-# calle, sin preguntarse por qué no la daba. Eso juntaba dos situaciones opuestas:
-#
-#   - En un SOBREMESA sin wifi (este: solo enp4s0 + tailscale0; ni /sys/class/net/
-#     */wireless, ni entrada de wifi en rfkill, ni tarjeta PCI, ni dongle USB) era
-#     un popup rojo en CADA login para anunciar que un hardware que no existe sigue
-#     sin existir. Ruido puro, y del que enseña a ignorar los avisos críticos.
-#   - En un PORTÁTIL era una CARRERA que se resolvía mintiendo: este script sale de
-#     un `exec-once` a la vez que arranca NetworkManager, así que perder la carrera
-#     significaba avisar de que "no hay WiFi" cuando la había, y encima dejar la
-#     sesión entera sin monitor porque el script ya había salido.
-#
-# Ahora se separan:
-#   1. nmcli da interfaz             → vigilar (camino normal).
-#   2. NO hay hardware wifi          → salir en SILENCIO. No hay nada que vigilar;
-#                                      eso no es un fallo. Se mira /sys/class/net/
-#                                      <if>/wireless, que lo publica el KERNEL: no
-#                                      depende de que NM esté listo, así que no
-#                                      reintroduce la carrera por la puerta de atrás.
-#   3. HAY antena pero NM no la da   → reintentar hasta WAIT_SECS. Si aun así no
-#                                      aparece, ahí sí es un problema real → avisar.
+# Monitoriza desconexión, reconexión y portal cautivo. Distingue hardware ausente
+# de NetworkManager aún no listo; contratos y desenlaces en
+# docs/hyprland-modulos/monitores/wifi.md.
 WAIT_SECS=30
 
 NOTIF_APP="Red"
@@ -90,12 +66,7 @@ notify_portal() {
         "Abre el navegador para iniciar sesión y acceder a internet" -t 0
 }
 
-# La línea global "Connectivity is now 'X'" de `nmcli monitor` refleja la
-# conectividad general de NetworkManager (la de su conexión primaria), no la
-# de $IFACE en concreto — si vas por cable, o tienes wifi + ethernet a la vez,
-# ese evento puede venir del cable. Por eso, ante cualquier cambio de
-# conectividad consultamos la conectividad POR INTERFAZ de nuestra wifi
-# (IP4-CONNECTIVITY de $IFACE) y solo avisamos si el portal es el de wifi.
+# El evento global puede venir del cable; consulta IP4-CONNECTIVITY de $IFACE.
 check_portal() {
     local row state conn
     row=$(nmcli -t -f DEVICE,STATE,IP4-CONNECTIVITY device status 2>/dev/null \
@@ -135,10 +106,7 @@ while true; do
                 check_portal
                 ;;
         esac
-    # LC_ALL=C: los mensajes de estado de `monitor` son palabras clave en
-    # inglés fijas independientemente del locale — es lo que casamos en el
-    # case de arriba. Los textos que sí ve el usuario (notify-send) van en
-    # español, definidos en las funciones notify_* de este script.
+    # Los patrones son tokens ingleses fijos de nmcli; los avisos siguen en español.
     done < <(LC_ALL=C nmcli monitor)
     sleep 2
 done

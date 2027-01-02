@@ -1,25 +1,37 @@
 import app from "ags/gtk4/app"
-import { Gtk, Gdk } from "ags/gtk4"
+import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { createState, createBinding, createComputed, onCleanup } from "ags"
 import GLib from "gi://GLib"
 import { iniciarPreparacion, trasPreparacion } from "../../estado/relevoPaneles"
 import ProfileAvatar from "../ajustes/ProfileAvatar"
 import TextoCentradoPorTinta from "../../componentes/TextoCentradoPorTinta"
-import { formatClock, timeFormat, relojQsSegundos } from "../ajustes/preferences"
+import {
+  barTopMargin,
+  clasesFondoShell,
+  formatClock,
+  timeFormat,
+  relojQsSegundos,
+} from "../ajustes/preferences"
 import { crearEspera } from "../../utilidades/espera.ts"
 import { msHastaSiguienteTickAscendente } from "../../utilidades/intervalos.ts"
 import AstalNotifd from "gi://AstalNotifd"
 import { ticReloj } from "../../servicios/sistema/reloj"
 import {
   quickSettingsVisible,
+  closeAllPanels,
   alternarPanelNotificaciones,
   qsView,
   setQsView,
+  setInfoSsid,
   openSettingsPanel,
 } from "../../estado/shell"
 import { obtenerMovimientoQuickSettings } from "../../estado/movimientoQuickSettings"
+import { gamemodeAvailable, gamemodeActive, toggleGamemode } from "../../servicios/energia/gamemode"
+import { forcePowerSave, setForcePowerSave } from "../../servicios/energia/powerState"
+import { GLIFO_JUEGO as GAME_GLYPH } from "../../servicios/juegos/iconos"
 import { clipWindowInputToContent } from "../../utilidades/inputRegion"
 import TextoAcotadoQs from "./componentes/TextoAcotadoQs"
+import ContenedorAnchoQs from "./componentes/ContenedorAnchoQs"
 import QsCamaraMenu from "./QsCamaraMenu"
 import QsAudioMenu from "./QsAudioMenu"
 import QsMedia from "./QsMedia"
@@ -27,7 +39,6 @@ import QsWifiMenu from "./QsWifiMenu"
 import QsBluetoothMenu from "./QsBluetoothMenu"
 import QsDisplayMenu from "./QsDisplayMenu"
 import { QsTiles } from "./QsTiles"
-export { QsDisplayMenu }
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
 
@@ -185,5 +196,404 @@ function QsFooter() {
   )
 }
 
-
 // ── Main Window ───────────────────────────────────────────────────────────────
+
+export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
+  const { TOP, RIGHT } = Astal.WindowAnchor
+  const PANEL_TOTAL_WIDTH = 350
+  const PANEL_PANEL_WIDTH = 330
+  const PANEL_TOP = 37
+  // Techo de seguridad del arranque de la entrada. El reloj de frames sólo corre mientras
+  // la superficie está mapeada, así que si no llegara ningún tick con allocación la
+  // entrada debe arrancar igual: quedarse en `qs-preparing` es quedarse en opacity 0, o
+  // sea un panel abierto e invisible. Fail-open, como en NotificationPanel y Orion.
+  const PANEL_PREPARE_CAP_MS = 120
+  const PANEL_ENTER_MS = 280
+  // La salida vertical necesita cruzar el borde con suficiente antelación para
+  // que el último muestreo visible no sea una franja del pie. Se calcula sobre
+  // la altura real porque las vistas internas de QS no miden todas lo mismo.
+  const PANEL_EXIT_CLEARANCE_RATIO = 0.2
+  // Tiempo mínimo en el reloj de fotogramas antes de desmapear. La salida CSS
+  // dura 220 ms; después se exige además un frame final ya fuera de pantalla.
+  const PANEL_EXIT_MS = 280
+
+  let qsPanelRef: any = null
+  let qsAnimationRef: any = null
+  let qsWindowRef: any = null
+  const [qsRendered, setQsRendered] = createState(quickSettingsVisible.get())
+  // Pedir foco ON_DEMAND al mapear el layer-surface hace que Hyprland deje el
+  // puntero asociado a la superficie nueva hasta el siguiente motion. Si el
+  // ratón sigue sobre el botón del bar, el clic para cerrar se pierde. El panel
+  // empieza sin foco y solo lo solicita cuando el puntero entra de verdad en él;
+  // así los Entry y Escape siguen funcionando al interactuar con su contenido.
+  const [qsKeyboardActive, setQsKeyboardActive] = createState(false)
+  const [qsExitCss, setQsExitCss] = createState(".qs-wrapper {}")
+  let enterTickId: number | null = null
+  let enterCapTimer: number | null = null
+  let entrancePending = false
+  let entranceGuardTimer: number | null = null
+  let exitTickId: number | null = null
+  let hoverCloseTimer: number | null = null
+  let entranceActive = false
+  // Recorte de la región de entrada; se asigna tras construir la ventana. Debe re-ejecutarse al
+  // terminar la animación de entrada (el transform de deslizamiento falsea la medida mientras corre).
+  let reclipInput: ((inmediato?: boolean) => void) | null = null
+  // Relevo con el panel de notificaciones (`estado/relevoPaneles.ts`): la entrada avisa
+  // de cuándo termina su preparación y la salida espera a la del panel que llega.
+  let listoPreparacion: (() => void) | null = null
+  let cancelarSalidaDiferida: (() => void) | null = null
+
+  function cancelExitWait(): void {
+    if (exitTickId === null || !qsAnimationRef) return
+    qsAnimationRef.remove_tick_callback(exitTickId)
+    exitTickId = null
+  }
+
+  function finishExit(): void {
+    setQsRendered(false)
+    exitTickId = null
+    // Reiniciar el contenido solo después de que `visible=false` se haya
+    // aplicado; hacerlo antes podía redimensionar el panel aún visible.
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      if (!quickSettingsVisible.get() && !qsRendered.get()) {
+        setQsView("main")
+        setInfoSsid(null)
+      }
+      return GLib.SOURCE_REMOVE
+    })
+  }
+
+  function cancelHoverClose(): void {
+    if (hoverCloseTimer === null) return
+    GLib.source_remove(hoverCloseTimer)
+    hoverCloseTimer = null
+  }
+
+  function pointerIsOverQuickSettings(): boolean {
+    try {
+      const surface = qsWindowRef?.get_surface()
+      const pointer = qsWindowRef?.get_display()?.get_default_seat()?.get_pointer()
+      if (!surface || !pointer) return false
+      const [inside] = surface.get_device_position(pointer)
+      return inside
+    } catch (_) {
+      return false
+    }
+  }
+
+  function handlePointerEnter(): void {
+    cancelHoverClose()
+    setQsKeyboardActive(true)
+  }
+
+  function handlePointerLeave(): void {
+    cancelHoverClose()
+    if (entranceActive || !quickSettingsVisible.get()) return
+    hoverCloseTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+      hoverCloseTimer = null
+      if (quickSettingsVisible.get() && !pointerIsOverQuickSettings()) closeAllPanels()
+      return GLib.SOURCE_REMOVE
+    })
+  }
+
+  // Para quien va pegado al borde inferior del panel (la mascota).
+  const { movimiento, fijarMovimiento } = obtenerMovimientoQuickSettings(gdkmonitor)
+
+  /** Suelta el tick y el techo de la preparación, ganen o pierdan. */
+  function cancelPrepare(): void {
+    if (enterTickId !== null) {
+      qsAnimationRef?.remove_tick_callback(enterTickId)
+      enterTickId = null
+    }
+    if (enterCapTimer !== null) {
+      GLib.source_remove(enterCapTimer)
+      enterCapTimer = null
+    }
+    listoPreparacion?.()
+    listoPreparacion = null
+  }
+
+  /** Arranca el deslizamiento visible. Idempotente: la gana el tick o el techo, no ambos. */
+  function startEntrance(): void {
+    if (!entrancePending) return
+    entrancePending = false
+    cancelPrepare()
+    // Región completa mientras dura la entrada; la silueta real la fija el reclip
+    // del guard de abajo. Medir aquí NO vale: `qs-preparing` ya trae su propio
+    // `translateY(-220px)` (no solo la clase de la animación), y GTK4 pliega el
+    // transform de CSS en la asignación, así que `compute_bounds()` devolvía el
+    // panel 220 px más arriba — la región caía fuera de la superficie por arriba y
+    // los 220 px inferiores del panel se quedaban sordos al ratón hasta el reclip.
+    reclipInput?.(true)
+    qsAnimationRef?.remove_css_class("qs-preparing")
+    qsAnimationRef?.add_css_class("qs-entering")
+    fijarMovimiento({
+      tipo: "entrada",
+      alto: qsWindowRef?.get_surface?.()?.get_height?.() || qsWindowRef?.get_height?.() || 0,
+      inicioUs: GLib.get_monotonic_time(),
+    })
+    entranceGuardTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_ENTER_MS, () => {
+      entranceActive = false
+      entranceGuardTimer = null
+      // El transform ya está en identidad: re-medir la región de entrada, que
+      // se había calculado desplazada mientras el panel se deslizaba.
+      reclipInput?.()
+      return GLib.SOURCE_REMOVE
+    })
+  }
+
+  function beginEntrance(): void {
+    entrancePending = false
+    cancelPrepare()
+    if (entranceGuardTimer !== null) { GLib.source_remove(entranceGuardTimer); entranceGuardTimer = null }
+    cancelarSalidaDiferida?.()
+    cancelarSalidaDiferida = null
+    listoPreparacion = iniciarPreparacion()
+    entranceActive = true
+    // Quitar la animación de salida dinámica mientras la ventana aún está oculta.
+    setQsExitCss(".qs-wrapper {}")
+    qsAnimationRef?.remove_css_class("qs-entering")
+    qsAnimationRef?.add_css_class("qs-preparing")
+    setQsRendered(true)
+    entrancePending = true
+
+    // La animación arranca cuando GTK dice que ya ha medido y pintado, NO a un plazo fijo
+    // (eran 32 ms apostados a ciegas). Aquí el tirón no se notaba —el panel es pequeño y
+    // su árbol cabe de sobra en dos fotogramas—, pero el plazo fijo sigue siendo una
+    // apuesta: basta un arranque con la caché fría, un monitor a 60 Hz o un frame perdido
+    // para que la entrada empiece con el layout a medias. Mismo remedio que en
+    // NotificationPanel y Orion; el reloj de frames ya sabe cuándo ha terminado.
+    let framesSeen = 0
+    enterTickId = qsAnimationRef?.add_tick_callback((widget: any) => {
+      if (!entrancePending) return false
+      // El tick corre en la fase de ACTUALIZACIÓN, antes de pintar, y los primeros pueden
+      // llegar sin allocación. Se espera a tener altura real (ya medido) y a un frame más:
+      // ese es el primero con el panel preparado ya pintado.
+      if ((widget.get_height?.() ?? 0) <= 0) return true
+      if (++framesSeen < 2) return true
+      enterTickId = null   // ya nos vamos: que cancelPrepare no lo quite dos veces
+      startEntrance()
+      return false
+    }) ?? null
+
+    enterCapTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_PREPARE_CAP_MS, () => {
+      enterCapTimer = null
+      startEntrance()
+      return GLib.SOURCE_REMOVE
+    })
+  }
+
+  // Mantener la ventana mapeada durante la salida permite completar el recorrido
+  // hacia arriba antes de ocultarla realmente.
+  onCleanup(quickSettingsVisible.subscribe(() => {
+    cancelHoverClose()
+    if (quickSettingsVisible.get()) {
+      setQsKeyboardActive(false)
+      cancelExitWait()
+      beginEntrance()
+      return
+    }
+
+    setQsKeyboardActive(false)
+    entrancePending = false
+    cancelPrepare()
+    if (entranceGuardTimer !== null) {
+      GLib.source_remove(entranceGuardTimer)
+      entranceGuardTimer = null
+    }
+    entranceActive = false
+    // La salida arranca cuando el panel que llega (si llega alguno) ya se ha preparado:
+    // ver `estado/relevoPaneles.ts`. Sin relevo, en el idle siguiente.
+    cancelarSalidaDiferida?.()
+    cancelarSalidaDiferida = trasPreparacion(() => {
+      cancelarSalidaDiferida = null
+      qsAnimationRef?.remove_css_class("qs-preparing")
+      qsAnimationRef?.remove_css_class("qs-entering")
+      // Medir la superficie completa (no solo el wrapper) y añadir holgura hace
+      // que el borde inferior cruce el límite varios frames antes del final.
+      const surfaceHeight = qsWindowRef?.get_surface?.()?.get_height?.() ?? 0
+      const windowHeight = qsWindowRef?.get_height?.() ?? 0
+      const wrapperHeight = qsAnimationRef?.get_height?.() ?? 0
+      const exitBaseHeight = Math.max(1, Math.ceil(Math.max(
+        surfaceHeight,
+        windowHeight,
+        wrapperHeight,
+      )))
+      const exitDistance = Math.ceil(exitBaseHeight * (1 + PANEL_EXIT_CLEARANCE_RATIO))
+      setQsExitCss(`
+        @keyframes qs-panel-slide-out-dynamic {
+          from { transform: translateY(0); }
+          to { transform: translateY(-${exitDistance}px); }
+        }
+        .qs-wrapper {
+          animation: qs-panel-slide-out-dynamic 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+        }
+      `)
+      fijarMovimiento({ tipo: "salida", alto: exitBaseHeight, inicioUs: GLib.get_monotonic_time() })
+      cancelExitWait()
+      let firstFrameUs: number | null = null
+      let finalFramePresented = false
+      exitTickId = qsAnimationRef.add_tick_callback((_widget: any, frameClock: any) => {
+        const nowUs = frameClock.get_frame_time()
+        if (firstFrameUs === null) firstFrameUs = nowUs
+        const elapsedMs = (nowUs - firstFrameUs) / 1000
+        if (elapsedMs < PANEL_EXIT_MS) return true
+
+        // Este tick dibujará el estado final. Esperar al siguiente garantiza que
+        // ese frame llegó al compositor antes de ocultar la superficie.
+        if (!finalFramePresented) {
+          finalFramePresented = true
+          return true
+        }
+
+        finishExit()
+        return false
+      })
+    })
+  }))
+  // El monitor puede irse a mitad de una entrada o de una salida.
+  onCleanup(() => {
+    cancelHoverClose()
+    cancelExitWait()
+    cancelPrepare()
+    cancelarSalidaDiferida?.()
+    if (entranceGuardTimer !== null) GLib.source_remove(entranceGuardTimer)
+  })
+
+  const result = <window
+    name="quick-settings"
+    namespace="quick-settings"
+    visible={qsRendered}
+    gdkmonitor={gdkmonitor}
+    layer={Astal.Layer.TOP}
+    exclusivity={Astal.Exclusivity.NORMAL}
+    keymode={qsKeyboardActive((active) =>
+      active ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE)}
+    anchor={TOP | RIGHT}
+    application={app}
+    widthRequest={PANEL_TOTAL_WIDTH}
+    // La zona exclusiva de la barra mide 38px. Igual que PANEL_TOP=37 cuando
+    // flota, solapamos 1px al quedar fija para evitar una costura transparente.
+    marginTop={barTopMargin(PANEL_TOP, -1)}
+    marginRight={0}
+    decorated={false}
+    cssClasses={clasesFondoShell("qs-window")}
+    $={(self: any) => { qsWindowRef = self }}
+  >
+      <Gtk.EventControllerKey
+        onKeyPressed={(_self, keyval) => {
+          if (keyval === Gdk.KEY_Escape) {
+            if (qsView.get() !== "main") {
+              setQsView("main")
+            } else {
+              closeAllPanels()
+            }
+            return true
+          }
+          return false
+        }}
+      />
+      <box
+        cssClasses={["qs-wrapper"]}
+        css={qsExitCss}
+        orientation={Gtk.Orientation.HORIZONTAL}
+        spacing={0}
+        $={(self: any) => {
+          qsAnimationRef = self
+          if (quickSettingsVisible.get()) beginEntrance()
+        }}
+      >
+      <box cssClasses={["qs-bar-connector"]} valign={Gtk.Align.START} />
+      {/* Los 330 px de contenido y los 20 px de padding conservan el ancho
+          de diseño. widthRequest y min-width por sí solos solo fijan mínimos. */}
+      <ContenedorAnchoQs ancho={PANEL_PANEL_WIDTH + 20}>
+      <box
+        cssClasses={["qs-panel"]}
+        orientation={Gtk.Orientation.VERTICAL}
+        spacing={3}
+        overflow={Gtk.Overflow.HIDDEN}
+        widthRequest={PANEL_PANEL_WIDTH}
+        $={(self: any) => {
+          qsPanelRef = self
+        }}
+      >
+        <Gtk.EventControllerMotion
+          onEnter={handlePointerEnter}
+          onLeave={handlePointerLeave}
+        />
+        <box orientation={Gtk.Orientation.VERTICAL} spacing={3} visible={qsView((v) => v === "main")}>
+          <QsHeader />
+          <QsTiles
+            onWifiClick={() => setQsView("wifi")}
+            onBluetoothClick={() => setQsView("bluetooth")}
+            onDisplayClick={() => setQsView("display")}
+            onAudioClick={() => setQsView("audio")}
+            onMicClick={() => setQsView("mic")}
+            onCamaraClick={() => setQsView("camara")}
+          />
+          <QsMedia />
+          <QsFooter />
+        </box>
+
+        <box orientation={Gtk.Orientation.VERTICAL} visible={qsView((v) => v === "wifi")}>
+          <QsWifiMenu onBack={() => setQsView("main")} />
+        </box>
+
+        <box
+          orientation={Gtk.Orientation.VERTICAL}
+          visible={qsView((v) => v === "display")}
+          widthRequest={PANEL_PANEL_WIDTH - 10}
+          hexpand
+        >
+          <QsDisplayMenu onBack={() => setQsView("main")} />
+        </box>
+
+        <box orientation={Gtk.Orientation.VERTICAL} visible={qsView((v) => v === "bluetooth")}>
+          <QsBluetoothMenu onBack={() => setQsView("main")} />
+        </box>
+
+        <box orientation={Gtk.Orientation.VERTICAL} visible={qsView((v) => v === "audio")}>
+          <QsAudioMenu kind="speaker" onBack={() => setQsView("main")} />
+        </box>
+
+        <box orientation={Gtk.Orientation.VERTICAL} visible={qsView((v) => v === "mic")}>
+          <QsAudioMenu kind="mic" onBack={() => setQsView("main")} />
+        </box>
+
+        {/* Cámara. Se construye siempre (como el resto de submenús) pero no lee
+            nada hasta que la vista está delante: los procesos de `v4l2-ctl` solo
+            se lanzan con el panel abierto y en esta vista. */}
+        <box
+          orientation={Gtk.Orientation.VERTICAL}
+          visible={qsView((v) => v === "camara")}
+          widthRequest={PANEL_PANEL_WIDTH - 10}
+          hexpand
+        >
+          <QsCamaraMenu onBack={() => setQsView("main")} />
+        </box>
+      </box>
+      </ContenedorAnchoQs>
+      </box>
+    </window>
+
+  // El alto cambia con la vista (Wi-Fi, Bluetooth, audio…) sin que el panel se
+  // cierre. La superficie nace en `realize` y se va con él, y su señal también.
+  qsWindowRef.connect("realize", () => {
+    const superficie = qsWindowRef.get_surface()
+    superficie?.connect("notify::height", () => {
+      const actual = movimiento.get()
+      const alto = superficie.get_height()
+      if (actual?.tipo === "entrada" && alto > 0 && alto !== actual.alto) fijarMovimiento({ ...actual, alto })
+    })
+  })
+
+  reclipInput = clipWindowInputToContent(result, qsPanelRef, {
+    superficieCompletaMientras: () => entranceActive,
+    // El panel cambia de alto sin que nadie avise al recorte: el formulario de
+    // contraseña Wi-Fi, las fichas de info de cada red, los desplegables… Sin
+    // esto la franja nueva de abajo se quedaba sin entrada y, al pasar el ratón
+    // por ella, el panel se daba por abandonado y se cerraba.
+    seguirAsignacion: true,
+  })
+  return result
+}

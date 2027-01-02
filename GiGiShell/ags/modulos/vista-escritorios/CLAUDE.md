@@ -7,7 +7,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 - `cierre.ts` — máquina de estados pura de abrir, fijar y cerrar (con test).
 - `estado.ts` — aplica esa máquina: visibilidad, plazo de 250 ms para el segundo toque de Tab y salida del submap. `ags/puentes.ts` le pasa los avisos de `hypr/gigishell/vista-escritorios.lua`.
 - `disposicion.ts` — filas, tamaños, salto de fila de la rueda y tope de iconos, en lógica pura (con test).
-- `servicios/escritorios/capturaEscritorios.ts` — cliente GIO/GDK del ayudante en modo `--sesiones`; la vista recibe fotogramas y envía órdenes por una interfaz pequeña.
+- `servicios/escritorios/capturaEscritorios.ts` — cliente del protocolo `--sesiones`; el lanzamiento y la ubicación del ayudante se comparten en `servicios/escritorios/procesoCaptura.ts`.
 - `VistaEscritorios.tsx` — la ventana, las miniaturas y la vista grande.
 - Fuera de la carpeta: `estilos/_vista-escritorios.scss`; `fondo-bloqueo` en `estilos/_colores.scss`; `utilidades/blurSuave.ts` con `hypr/gigishell/blur-suave.lua`; `GiGiShell.vista_en_vivo_fps()` en `hypr/gigishell/vista-en-vivo.lua`.
 
@@ -33,11 +33,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 
 ## Trampas
 
-- **Sin `backdrop-filter` no hay blur, y no da error.** GTK 4.24 pide la región con `ext_background_effect`, y en esa superficie Hyprland ignora la regla de capa (`CLayerSurface::shouldBlur`). Medido solo con la regla: el detalle y el contraste caían justo lo que da el oscurecido.
-- **El blur no sale del CSS,** sino de `decoration.blur`, global. Por eso `blurSuave` lo baja mientras haya abierto un menú con `fondo-bloqueo`.
 - **Con el menú abierto, las ventanas sin foco pierden la transparencia** (`inactive_opacity` a 1.0). Lo hace `blur-suave.lua` con el mismo aviso de `blurSuave("escritorios", …)` (tabla `OPACAS`), a través de `GiGiShell.opacidad_forzada` en `ventanas.lua`, que la comparte con el modo ahorro: cerrar el menú con el ahorro activo deja las ventanas opacas. Se devuelve con el mismo retraso de 200 ms que el blur.
-- **La capa no se enseña hasta que el blur suave está puesto** (`ESPERA_MAX_BLUR_MS`, 100 ms como tope). Pedido sin esperar, la capa aparecía antes y sus primeros fotogramas desenfocaban la pantalla entera con el blur normal, mucho más caro, justo cuando se nota lo que tarda en abrir. Cuesta un `hyprctl` (unos 3 ms aquí): la capa aparece a 39-61 ms, y en 4 de 4 aperturas el blur ya era el suave.
-- **Reponer el blur al cerrar hay que retrasarlo** (`ESPERA_REPONER_MS`, 200 ms). Al instante hace parpadear el fundido de salida, que dura unos 150 ms: el brillo saltaba de 23 a 25 a los 30 ms en vez de bajar de 23 a 18 sin saltos.
+- **El comportamiento del blur, la espera de 100 ms al abrir y la reposición retrasada al cerrar** están explicados en [`docs/hyprland-modulos/ventanas/vista-escritorios.md`](../../../docs/hyprland-modulos/ventanas/vista-escritorios.md).
 - **El blur ocurre detrás de la superficie,** así que no puede desenfocar la miniatura bajo su rótulo. El rótulo solo sube la opacidad.
 - **Una app oculta puede dejar de pintar:** Hyprland le pone `SUSPENDED` y kitty se para. Lo resuelve `despertar()` en `hypr/gigishell/vista-en-vivo.lua`; sin la solución, 12 de 12 atascos, y con ella, 0 de 50. **Los juegos quedan fuera a propósito** (`steam_app_*`, `gamescope`, `*.exe`): lo que se hace a una ventana para que pinte no se puede deshacer, así que su miniatura enseña el último fotograma en vez de vídeo en vivo.
 - **Probar en vivo sin molestar:** `"9 silent"` en Lua es un **nombre** de escritorio, no un modificador. Unas pruebas cambiaron así el escritorio activo 24 veces. Usa `follow=false`, y no más de 2 ventanas: 20 desbordaron `limite-ventanas.lua`.

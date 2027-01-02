@@ -1,5 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import { createState, createBinding, For, createComputed, onCleanup } from "ags"
+import Interruptor from "../../componentes/Interruptor"
 import AstalBluetooth from "gi://AstalBluetooth"
 import { quickSettingsVisible, qsView } from "../../estado/shell"
 import {
@@ -11,16 +12,17 @@ import {
   volcandoCacheBt,
 } from "../../servicios/bluetooth/descubrimiento"
 import { crearCicloVida } from "../../utilidades/cicloVida"
-import { abrirGestorBluetooth, cambiarConexionBluetooth } from "../../servicios/bluetooth/controlDispositivo"
-import { fijarEnergiaBluetooth } from "../../servicios/bluetooth/restauracion"
-import Interruptor from "../../componentes/Interruptor"
 import QsRowLabel from "./componentes/QsRowLabel"
 import ListaDesplazableQs from "./componentes/ListaDesplazableQs"
 import AvisoListaQs from "./componentes/AvisoListaQs"
+import {
+  abrirGestorBluetooth,
+  cambiarConexionBluetooth,
+} from "../../servicios/bluetooth/controlDispositivo"
+import { fijarEnergiaBluetooth } from "../../servicios/bluetooth/restauracion"
 import QsMenuHeader from "./componentes/QsMenuHeader"
 import { handleSearchSectionKey } from "./tecladoBusqueda"
 import { crearListaDispositivosBluetooth } from "../../servicios/bluetooth/listaDispositivos"
-import { agendaIdleBluetooth } from "../../servicios/bluetooth/agendaIdle"
 
 // ── Bluetooth Menu ────────────────────────────────────────────────────────────
 // Una MAC con `:` o `-`. Constante de módulo: un literal dentro de la función se re-creaba en cada llamada.
@@ -40,7 +42,7 @@ function ordenarPorNombre(lista: any[], clave: (dev: any) => string, conectadosP
   return filas.map((fila) => fila.dev)
 }
 
-function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
+export default function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
   const bt = AstalBluetooth.get_default()
   const btPowered = createBinding(bt, "isPowered")
   const [btSupported, setBtSupported] = createState(!!bt.adapter)
@@ -54,13 +56,14 @@ function QsBluetoothMenu({ onBack }: { onBack: () => void }) {
       .some((v) => v && String(v).toLowerCase().includes(query))
   }
 
+
   const inBtView = () => qsView.get() === "bluetooth"
+  // La lista se refresca con las señales de cada aparato (ver `servicios/bluetooth/listaDispositivos.ts`).
   const listaDispositivos = crearListaDispositivosBluetooth({
     bluetooth: bt,
     estaEnVista: inBtView,
     puedeActualizar: () => !volcandoCacheBt.get(),
     publicar: setDevices,
-    agenda: agendaIdleBluetooth,
   })
   const update = listaDispositivos.actualizar
   const programarUpdate = listaDispositivos.programar

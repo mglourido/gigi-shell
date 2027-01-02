@@ -1,4 +1,4 @@
-/** Lógica pura del indicador de volumen de la barra. */
+/** Lógica pura del indicador de volumen. */
 export interface SalidaAudio {
   icon?: string | null
   name?: string | null
@@ -10,8 +10,6 @@ export interface SalidaAudio {
 
 export const ICONO_AURICULARES = "󰋋"
 
-// En ALSA clásico el jack no cambia los datos del sink: hay que leer la ruta activa,
-// no `routes`, que también conserva rutas de auriculares desenchufados.
 export function esAuricular(salida: SalidaAudio | null): boolean {
   if (!salida) return false
   const ruta = salida.route

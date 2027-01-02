@@ -6,7 +6,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 
 | Zona | Qué hay | Leer |
 |---|---|---|
-| `ags/` | el shell: arquitectura, estado global, estilos y el índice de sus áreas (`modulos/` para la interfaz, `servicios/` para la lógica) | `ags/CLAUDE.md`, y de ahí el de cada área (abajo) |
+| `ags/` | el shell: arquitectura, estado global, estilos y áreas (`modulos/` para la interfaz, `servicios/` para la lógica) | `ags/CLAUDE.md` y la guía de área para límites de edición; para el funcionamiento de cada función, empieza en el índice de [`docs/hyprland-modulos/`](docs/hyprland-modulos/README.md), [`docs/suspension-falsa.md`](docs/suspension-falsa.md) o [`docs/deteccion-juegos.md`](docs/deteccion-juegos.md) |
 | `hypr/` | config de Hyprland en **Lua** (`hyprland.lua` + `gigishell/*.lua`; un `hyprland.conf` se ignora), hypridle/hyprlock, scripts, perfiles de GPU y sus trampas | `hypr/CLAUDE.md` (obligatorio antes de tocar un `.lua`: reglas que no te puedes saltar), `docs/hypr-estructura.md` (orden de carga, qué script se dispara desde dónde), `docs/hyprland-modulos/` (el porqué de cada módulo: un documento por script o grupo, índice en su `README.md`) |
 | `inicializador/` | Arranque de la sesión: repone el estado del hardware y lanza las apps de inicio, repartido en varios scripts | `inicializador/CLAUDE.md` (lista qué hace cada script) |
 | `system/` | ficheros de `/etc` y `/usr/local/bin` (udev, TLP, ClamAV, cámara, sudoers, polkit…) | `system/CLAUDE.md` |
@@ -23,7 +23,7 @@ Los `CLAUDE.md` de subcarpetas solo se cargan al leer un archivo de esa carpeta,
 | `audio/` | sonidos de alarmas y notificaciones | `audio/README.md` |
 | `bin/`, `install.sh` | symlinks, preflight, verificación pre-push, bootstrap | `bin/CLAUDE.md` (symlinks, instalador, compilación de los binarios Rust y el resto de scripts), «Perfiles de aplicación por equipo» de este archivo, `docs/SETUP.md` |
 
-**Buscar código y contexto sin leer de más.** El repo es pequeño (~1000 archivos) pero tiene archivos enormes: `ags/modulos/ajustes-rapidos/QuickSettings.tsx`, `ags/estado/preferencias.ts`, `install.sh`. No los leas enteros: ubica con `rg -n` y lee solo el tramo (`Read` con `offset`/`limit`). `rg` es herramienta de desarrollo, no dependencia del shell (`install.sh` no lo instala); si falta, `grep -rn` hace lo mismo.
+**Buscar código y contexto sin leer de más.** El repo es pequeño (~1000 archivos) pero tiene archivos enormes: `ags/estado/preferencias.ts`, `install.sh`. No los leas enteros: ubica con `rg -n` y lee solo el tramo (`Read` con `offset`/`limit`). `rg` es herramienta de desarrollo, no dependencia del shell (`install.sh` no lo instala); si falta, `grep -rn` hace lo mismo.
 - **Código:** `rg -n -M 200 '<símbolo>' -g '!*.md' -g '!Wallpapers'`. Excluir `*.md` evita que la prosa de `docs/` ahogue los resultados; la lógica está en `ags/servicios/<área>/`, la interfaz en `ags/modulos/<área>/` y los textos visibles de Ajustes en `ags/textos/ajustes/*.json` (para llegar al componente desde un texto de pantalla, busca la cadena literal).
 - **El porqué:** `rg -n -i '<término>' -g '*.md'` (docs, `CLAUDE.md` y READMEs a la vez). `rg --files -g CLAUDE.md` lista todas las guías por zona. Si no aparece, prueba variantes (sinónimos, español/inglés, con y sin tilde) y no asumas que algo no está documentado solo porque una búsqueda no lo encontró.
 - **Un documento de `docs/`:** lista sus encabezados con `rg -n '^#{2,3} ' docs/<archivo>.md`, no con `^#`: así no salen los comentarios de los bloques de shell (en `SETUP.md`). Lee la sección con `Read` desde su línea hasta el siguiente encabezado; si es larga, baja un nivel (`'^#{4,} '`) o busca la palabra clave dentro. El archivo entero solo si es corto.
@@ -126,9 +126,16 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
 - Evita dependencias obsoletas si hay alternativa mantenida y compatible.
 
 **Documentación: al terminar, repasa qué toca y actualízalo en el mismo cambio.**
-- **El porqué y los fallos silenciosos**, no lo que el código ya dice: un bug recurrente o una
-  decisión (tomada o descartada) que evite regresiones, en el `CLAUDE.md` de la carpeta del
-  componente (Hyprland: el documento del módulo en `docs/hyprland-modulos/`, índice en su `README.md`).
+- **El funcionamiento, el uso y las decisiones generales de diseño**, incluidos los fallos que un
+  usuario o mantenedor debe poder entender sin leer el código, viven en el documento canónico de
+  `docs/`. Amplía el documento existente o crea uno bajo el área correspondiente, y enlázalo desde
+  su índice.
+- **Los `CLAUDE.md` orientan el trabajo en el repo**: indican dónde está la fuente, qué guía leer y
+  qué restricciones especiales hay al editar. No repiten la explicación de `docs/`; enlazan a ella.
+  Conserva allí solo instrucciones concretas para quien edita que no ayuden a un usuario final.
+- **Los comentarios de código** explican invariantes locales que no se deducen del bloque y cuya
+  violación causaría un error o una regresión. Las explicaciones generales se escriben en `docs/`
+  y se enlazan desde el `CLAUDE.md` pertinente si hace falta.
 - **Lo que ve el usuario o quien instala**: función añadida o quitada → `docs/caracteristicas.md`;
   dependencias, rutas o instalación → `install.sh`, `bin/link.sh` y `docs/SETUP.md`.
 - **`README.md` y `~/.github/`** (`DEVELOPMENT.md` y plantillas): es lo que ve quien llega

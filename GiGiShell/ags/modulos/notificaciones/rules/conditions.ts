@@ -1,14 +1,17 @@
 // modulos/notificaciones/rules/conditions.ts
-// Adaptador de las condiciones dinámicas al sistema real. Las condiciones se DEFINEN en
-// `rules/condiciones/` (puras, con test); aquí solo se les dan los servicios de verdad —el único
-// `gi://` de todo el motor— y se expone la API que usa la ingesta.
-import AstalBattery from "gi://AstalBattery"
+// Adaptador de las condiciones dinámicas a servicios del sistema. Las condiciones se DEFINEN en
+// `rules/condiciones/` (puras, con test); aquí solo se inyectan interfaces sencillas y se expone
+// la API que usa la ingesta.
 import type { StoredNotification } from "../store.ts"
 import { condicion } from "./condiciones/index.ts"
 import type { ServiciosCondicion } from "./condiciones/tipos.ts"
+import { leerDatosBateria, observarBateria } from "../../../servicios/energia/fuenteBateria"
 
 const servicios: ServiciosCondicion = {
-  bateria: () => AstalBattery.get_default(),
+  bateria: () => ({
+    leerPorcentaje: () => leerDatosBateria()?.fraccion ?? 0,
+    observarPorcentaje: (alCambiar) => observarBateria(["notify::percentage"], alCambiar),
+  }),
 }
 
 export interface ConditionProvider {

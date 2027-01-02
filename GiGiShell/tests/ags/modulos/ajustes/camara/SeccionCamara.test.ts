@@ -46,7 +46,7 @@ if (!sinAgs) {
       "ags/servicios/camara/bloqueo": {
         alternarBloqueo: espia("bloqueo"), bloqueoDisponible: true, bloqueoOcupado: estado(false), camaraBloqueada: estado(false),
       },
-      "ags/servicios/pantalla/controls": { DisplaySelect: (p: any) => widget("DisplaySelect", p) },
+      "ags/componentes/DisplaySelect": { DisplaySelect: (p: any) => widget("DisplaySelect", p) },
       "ags/utilidades/deslizador": { conectarCambioDeslizador: (escala: any, fn: unknown) => { escala.mover = fn } },
       "ags/servicios/camara/dispositivos": { camaras: estado(camaras), camaraPorClave: (k: string) => camaras.find((c) => c.clave === k) ?? null },
       "ags/servicios/camara/controles": {

@@ -1,43 +1,5 @@
--- gigishell/tapa.lua — qué hace el portátil al CERRAR LA TAPA (Ajustes > Energía).
---
--- Atado en gigishell/keybinds.lua a `switch:on:Lid Switch` / `switch:off:Lid Switch`
--- con locked = true: la tapa se cierra sobre todo con la sesión ya bloqueada, que
--- es justo cuando tiene que responder.
---
--- La acción la elige el usuario y se guarda como `accionTapa` en preferences.json.
--- Se lee EN VIVO en cada cierre (util.leer_json, NO util.prefs(), que cachea por
--- ejecución del config): cambiar el ajuste se aplica al cerrar la tapa siguiente,
--- sin relanzar ni recargar nada. Mismo contrato que gigishell/boton-apagado.lua, del
--- que además se REUTILIZA la tabla de acciones: el vocabulario ("suspender",
--- "bloquear", …) tiene que significar exactamente lo mismo en los dos sitios —
--- suspender pasa por AGS para respetar la suspensión falsa, bloquear pasa por
--- bloquear.sh, etc. Duplicarlas aquí era la forma segura de que divergieran.
---
--- ═══ QUIÉN MANDA SOBRE LA TAPA (y por qué NO se toca /etc) ═══
--- systemd-logind gestiona el interruptor de la tapa a nivel de asiento
--- (HandleLidSwitch=suspend de fábrica), igual que la tecla de encendido, y lo hace
--- sin pasar por el compositor: sin desactivarlo, logind suspende pase lo que pase
--- y este bind no se nota.
---
--- Con el botón de encendido eso se resolvió cediéndoselo a Hyprland desde /etc
--- (HandlePowerKey=ignore). Aquí NO: `HandleLidSwitch=ignore` es permanente y vale
--- también para el saludador y para los TTY, así que cerrar la tapa en la pantalla
--- de login o con la sesión caída dejaría el portátil ENCENDIDO dentro de la
--- mochila. Un botón de encendido sordo se nota; un portátil que no se duerme al
--- cerrarlo, no — hasta que quema.
---
--- La alternativa es un INHIBIDOR de logind (`handle-lid-switch`, modo block), que
--- no necesita privilegios y sólo vale mientras alguien lo sostiene: lo sostiene
--- scripts/tapa-inhibidor.sh mientras Hyprland viva, y en cuanto la sesión se cae
--- el inhibidor se suelta y logind vuelve a suspender por su cuenta. El fallo, en
--- vez de "el portátil no se duerme nunca", es "el portátil se duerme al cerrarlo",
--- que es exactamente lo que hay que hacer cuando el escritorio no está.
---
--- ═══ FAIL-OPEN hacia SUSPENDER ═══
--- Cualquier error en el cuerpo suspende, que es a la vez el valor de fábrica de
--- este ajuste y lo que haría logind sin nosotros. La asimetría es la misma que en
--- boton-apagado.lua: degradar a "hace lo de siempre" (visible) y nunca a "no hace
--- nada" (silencioso, y aquí encima peligroso).
+-- Ejecuta la acción configurada al cerrar la tapa; los fallos degradan a suspender.
+-- Inhibidor de logind y vocabulario compartido: docs/hyprland-modulos/energia/tapa.md.
 
 local util = require("gigishell.util")
 

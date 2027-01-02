@@ -74,9 +74,7 @@ pub fn espacio(ruta: &Path) -> Option<Espacio> {
     })
 }
 
-/// Fuerza la escritura del sistema de ficheros que contiene `ruta`. En btrfs el espacio de lo
-/// borrado no vuelve a contar como libre hasta que se confirma la transacción (cada 30 s por
-/// defecto): medir el libre sin esto daba «0 B recuperados» justo después de borrar 5 GB.
+/// Fuerza la escritura del sistema de ficheros antes de medir el espacio recuperado.
 pub fn sincronizar(ruta: &Path) {
     if let Ok(f) = fs::File::open(ruta) {
         use std::os::fd::AsRawFd;
@@ -87,11 +85,8 @@ pub fn sincronizar(ruta: &Path) {
 /// Espacio disponible sumado por sistema de ficheros real. Es la referencia del `recuperado` de
 /// cada limpieza.
 ///
-/// Se deduplica por DISPOSITIVO, no por `f_fsid`: en btrfs cada subvolumen devuelve un `f_fsid`
-/// distinto (el kernel mezcla en él el id del subvolumen), así que con `fsid` los siete
-/// subvolúmenes de esta máquina contaban el mismo disco siete veces y borrar 6,8 GB daba «48 GB
-/// recuperados» (medido; `df` decía 316 → 323 GB). Con el dispositivo de `/proc/self/mounts`
-/// todos ellos son `/dev/nvme0n1p2` y cuentan una vez.
+/// Se deduplica por dispositivo: en btrfs, los subvolúmenes de un mismo disco tienen distintos
+/// `f_fsid`, pero comparten el dispositivo de `/proc/self/mounts`.
 pub fn disponible_total() -> u64 {
     let mut vistos = HashSet::new();
     let mut total = 0;

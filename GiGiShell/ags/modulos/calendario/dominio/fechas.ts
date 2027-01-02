@@ -1,11 +1,5 @@
-// Aritmética de fechas del calendario. Puro y probado: no importa GTK ni toca disco.
-//
-// **Nunca se usa `new Date(cadena)` ni `new Date(y, m, d)` para calcular.** El primero parsea
-// `"2026-07-21"` como UTC y en Europa/Madrid devuelve el día anterior a las 22:00 (así comparaba
-// mal la agenda del store antiguo); el segundo construye en hora local, y sumar días sobre él salta
-// una hora en los cambios de horario de verano, lo que a las 00:00 se convierte en saltarse un día.
-// Todo el cálculo va sobre `Date.UTC`, que es aritmética de calendario pura, y la cadena
-// `YYYY-MM-DD` es la representación canónica.
+// Aritmética pura de fechas del calendario. Usa `Date.UTC` y cadenas `YYYY-MM-DD` para evitar
+// errores de zona horaria y cambios de horario de verano.
 
 export const MESES = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",

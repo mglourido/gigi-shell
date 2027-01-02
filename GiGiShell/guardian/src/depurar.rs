@@ -1,17 +1,3 @@
-// gigishell-guardian: modo `--depurar <fichero>` — protege UN solo fichero
-// (id interno `fichero = 1`, fijo: no hace falta un asignador de ids para
-// depurar un caso a la vez) y saca por stdout, línea a línea y en un formato
-// pensado para que `pruebas/riesgos.sh` lo parsee con `grep`, todo lo que pasa
-// por el BPF y por fanotify. No es el daemon (eso es la Fase 2): es la
-// herramienta con la que el DUEÑO de esta máquina, con sudo, comprueba a mano
-// los cinco riesgos de diseño (orden LSM→fanotify, caída del proceso, guardado
-// atómico, interbloqueos, coste) antes de construir el daemon de verdad encima.
-//
-// Bucle de eventos: un único `poll(2)` sobre tres fds —fanotify, el fd de
-// epoll que expone el ring buffer de libbpf, y un `signalfd` con SIGINT/SIGTERM
-// bloqueadas por `sigprocmask`— sin hilos. Igual que el resto del crate: un
-// proceso más simple es un proceso con menos formas de dejar a medias el
-// estado de los mapas BPF.
 use std::cell::RefCell;
 use std::io::{self, Write};
 use std::os::fd::{AsFd, AsRawFd, RawFd};
@@ -25,9 +11,7 @@ use crate::proceso;
 use crate::senales;
 use crate::tipos;
 
-/// Id interno fijo del único fichero que este modo protege. El daemon de
-/// verdad (Fase 2) tendrá que asignar ids a varios ficheros; aquí no hace
-/// falta: siempre hay como mucho uno.
+/// Id interno fijo del único fichero que protege este modo.
 const FICHERO: u32 = 1;
 
 /// Punto de entrada de `--depurar`. `args` es todo lo que sigue a `--depurar`

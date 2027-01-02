@@ -3,10 +3,11 @@
 // Gtk.DropDown/Gtk.Popover, no crea otra superficie que robe el foco del panel.
 import { Gtk } from "ags/gtk4"
 import { createComputed, createState, For, onCleanup } from "ags"
+import type { Accessor } from "ags"
 import Graphene from "gi://Graphene"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
-import textos from "../../textos/ajustes/general.json" with { type: "json" }
+import textos from "../textos/ajustes/general.json" with { type: "json" }
 
 let closeActiveSelect: (() => void) | null = null
 
@@ -23,8 +24,15 @@ const ANCHO_LISTA_AJUSTES = 260
 // tampoco se queda en el ancho de un botón pequeño.
 const ANCHO_MINIMO_LISTA_AJUSTES = 160
 
+export interface OpcionDisplaySelect {
+  value: string
+  label: string
+  active?: boolean
+}
+
 export function DisplaySelect({ current, options, onSelect, compact = true, buscador, anchoCaracteres, ajustarAlContenido = false, listaFija = !compact }: {
-  current: any, options: any, onSelect: (value: string) => void, compact?: boolean, buscador?: string,
+  current: string | Accessor<string>, options: Accessor<OpcionDisplaySelect[]>,
+  onSelect: (value: string) => void, compact?: boolean, buscador?: string,
   anchoCaracteres?: number,
   ajustarAlContenido?: boolean,
   /** Lista de ancho fijo (`ANCHO_LISTA_AJUSTES`) con opciones que saltan de línea, en vez de
@@ -36,7 +44,7 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
   const [consulta, establecerConsulta] = createState("")
   const filtradas = createComputed(() => {
     const texto = consulta().trim().toLocaleLowerCase()
-    const lista = options() as { value: string; label: string; active?: boolean }[]
+    const lista = options()
     return texto ? lista.filter((opcion) => opcion.label.toLocaleLowerCase().includes(texto)) : lista
   })
 

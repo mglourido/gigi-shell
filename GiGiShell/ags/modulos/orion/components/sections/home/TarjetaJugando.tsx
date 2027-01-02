@@ -1,18 +1,21 @@
 import { Gtk } from "ags/gtk4"
-import { onCleanup } from "ags"
 import GLib from "gi://GLib"
+import { topeFps } from "../../../../../servicios/pantalla/fps"
 import TextoCentradoPorTinta from "../../../../../componentes/TextoCentradoPorTinta"
+import { onCleanup } from "ags"
 import { orionVisible, hidePanel } from "../../../state"
 import { clientesJuego, clienteJuegoEnFoco } from "../../../../../servicios/juegos/registro"
 import { describirJuego, GLIFO_JUEGO } from "../../../../../servicios/juegos/iconos"
 import { leerInicioProceso, leerSegundosDesdeArranque } from "../../../../../servicios/aplicaciones/procfs"
 import { msVivo, duracionSesion, normalizarDireccion } from "../../../data/jugando.modelo"
-import { topeFps } from "../../../../../servicios/pantalla/fps"
-import { streamEsDeJuego, type IdentidadJuego } from "../../../../../servicios/multimedia/streamDeReproductor"
+import { enfocarVentana } from "../../../../../servicios/ventanas/acciones"
+import {
+  streamEsDeJuego,
+  type IdentidadJuego,
+} from "../../../../../servicios/multimedia/streamDeReproductor"
 import { propsDeStream } from "../../../../../servicios/multimedia/presetsApps"
 import { crearVolumenApp } from "./volumenApp"
-import { enfocarVentana } from "../../../../../servicios/ventanas/acciones"
-import { etiqueta, SIN_RECORTE, conReconstruccionPerezosa } from "./utilidadesFranja"
+import { SIN_RECORTE, conReconstruccionPerezosa, etiqueta } from "./utilidadesFranja"
 
 // ── Tarjeta: Jugando ahora ────────────────────────────────────────────────────
 // Sale del registro de juegos del shell (el mismo de la pastilla de la barra), sin

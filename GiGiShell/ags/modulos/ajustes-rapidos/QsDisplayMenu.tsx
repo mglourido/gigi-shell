@@ -1,23 +1,31 @@
 import { Gtk } from "ags/gtk4"
-import { createState, createComputed, For, With, onCleanup } from "ags"
-import { quickSettingsVisible, qsView, brightness } from "../../estado/shell"
+import { createState, For, With, createComputed, onCleanup } from "ags"
 import Interruptor from "../../componentes/Interruptor"
+import { quickSettingsVisible, qsView, brightness } from "../../estado/shell"
 import { applyBrightness, brightnessSupported } from "../../servicios/pantalla/brightness"
 import {
-  matchScalePreset, resolutionOptions, refreshOptions, SCALE_PRESETS,
+  matchScalePreset,
+  resolutionOptions,
+  refreshOptions,
+  SCALE_PRESETS,
 } from "../../servicios/pantalla/modes"
 import {
-  monitors, saveDisplayConfig, applyPatch, acquirePoll, releasePoll,
+  monitors,
+  saveDisplayConfig,
+  applyPatch,
+  acquirePoll,
+  releasePoll,
 } from "../../servicios/pantalla/service"
-import { DisplaySelect } from "../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../componentes/DisplaySelect"
 import { InlineEditableValue } from "../../componentes/InlineEditableValue"
+import conMarcaEnPista from "../../componentes/conMarcaEnPista"
 import { DIM_FLOOR } from "../../servicios/pantalla/atenuacion"
 import LuzNocturnaQs from "./componentes/LuzNocturnaQs"
 import ModosPantallaQs from "./componentes/ModosPantallaQs"
-import { makeScale } from "./componentes/escala"
 import QsMenuHeader from "./componentes/QsMenuHeader"
+import { makeScale } from "./componentes/escala"
 
-// ── Section 5: Brightness ─────────────────────────────────────────────────────
+// ── Pantalla y brillo ────────────────────────────────────────────────────────
 
 export default function QsDisplayMenu({ onBack }: { onBack: () => void }) {
   const [selectedName, setSelectedName] = createState<string>("")

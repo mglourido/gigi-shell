@@ -33,3 +33,19 @@ test("comparte señales y publica solo aperturas y cierres de Rofi", () => {
   bajaDos()
   assert.equal(desconectar, 1)
 })
+
+test("un suscriptor que falla no deja sin el evento a los demás", () => {
+  let callback: ((_origen: unknown, nombre: string, datos: string) => void) | null = null
+  const observador = crearObservadorCapaRofi({ connect: (_senal, f) => { callback = f; return 1 }, disconnect: () => {} })
+  const errores = console.error
+  console.error = () => {}
+  try {
+    const eventos: unknown[] = []
+    observador.suscribir(() => { throw new Error("roto") })
+    observador.suscribir((evento) => eventos.push(evento))
+    callback!(null, "workspacev2", "2,2")
+    assert.deepEqual(eventos, [{ tipo: "escritorio", datos: "2,2" }])
+  } finally {
+    console.error = errores
+  }
+})

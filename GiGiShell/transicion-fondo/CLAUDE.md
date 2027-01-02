@@ -5,7 +5,6 @@ Parte de la guía de GiGiShell (mapa de zonas en el [`CLAUDE.md` raíz](../CLAUD
 `transicion-fondo/` (binario Rust `gigishell-transicion-fondo`): las transiciones «contagio» y
 «perfil» entre fondos, portadas de pocket-dots (`wallfx`). Vive solo lo que dura un cambio
 (~1–1,5 s); la lanza `hypr/scripts/wallpaper.sh` en cada cambio, también al arrancar (desde negro).
-Diseño del contagio en `docs/superpowers/specs/2026-11-27-transicion-fondo-contagio-design.md`.
 
 ## Perfil
 

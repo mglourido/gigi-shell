@@ -1,52 +1,28 @@
 // Franja fija de métricas (CPU / iGPU / RAM / GPU dedicada / VRAM) al pie de la
-// sección Inicio de Orion. Vive en su propio archivo porque el sondeo y el
-// widget no comparten nada con la rejilla de apps favoritas de `favoritosFlow.tsx`
-// más allá de montarse en la misma sección — ver `../HomeSection.tsx`.
+// sección Inicio de Orion: la vista y cuándo se sondea. El muestreo vive en
+// `services/estadisticasHardware.ts`. En su propio archivo porque no comparte nada
+// con la rejilla de apps favoritas de `favoritosFlow.tsx` más allá de montarse en
+// la misma sección — ver `../HomeSection.tsx`.
 
 import { Gtk } from "ags/gtk4"
-import { ticInicio } from "../../../data/ticInicio"
-import { createState, type Accessor, onCleanup } from "ags"
+import { type Accessor, onCleanup } from "ags"
 import GObject from "gi://GObject"
 import Pango from "gi://Pango"
+import { ticInicio } from "../../../data/ticInicio"
 import { orionVisible, activeSection } from "../../../state"
-import { crearSondeadorHardware, type EstadoGpu } from "../../../services/estadisticasHardware"
-
-// ── State ─────────────────────────────────────────────────────────────────────
-
-const [cpuPct,     setCpuPct]     = createState(0)
-const [ramUsed,    setRamUsed]    = createState("0.0")
-const [ramPct,     setRamPct]     = createState(0)
-// Las GPUs sólo se muestran si existen, están activas y se pudieron medir.
-const GPU_OCULTA: EstadoGpu = { visible: false, pct: 0, texto: "" }
-const [iGpu,       setIGpu]       = createState<EstadoGpu>(GPU_OCULTA)
-const [dGpu,       setDGpu]       = createState<EstadoGpu>(GPU_OCULTA)
-const [vram,       setVram]       = createState<EstadoGpu>(GPU_OCULTA)
-const [tituloDGpu, setTituloDGpu] = createState("GPU")
+import {
+  cpuPct, ramUsed, ramPct, iGpu, dGpu, vram, tituloDGpu, muestrear, reiniciarMuestreo,
+} from "../../../services/estadisticasHardware"
 
 export const ALTURA_FRANJA_SISTEMA = 58
 
-/** El sondeador concentra Linux, sysfs, drivers y nvidia-smi fuera de la vista. */
-const sondeador = crearSondeadorHardware((actualizacion) => {
-  if (actualizacion.cpuPct !== undefined) setCpuPct(actualizacion.cpuPct)
-  if (actualizacion.ramUsed !== undefined) setRamUsed(actualizacion.ramUsed)
-  if (actualizacion.ramPct !== undefined) setRamPct(actualizacion.ramPct)
-  if (actualizacion.iGpu !== undefined) setIGpu(actualizacion.iGpu)
-  if (actualizacion.dGpu !== undefined) setDGpu(actualizacion.dGpu)
-  if (actualizacion.vram !== undefined) setVram(actualizacion.vram)
-  if (actualizacion.tituloDGpu !== undefined) setTituloDGpu(actualizacion.tituloDGpu)
-})
-
 // ── Polling ───────────────────────────────────────────────────────────────────
-// Las stats sólo se leen mientras Orion está visible en Inicio. Comparten el tic
-// de la página con la barra de progreso del reproductor.
+// Las stats (CPU/RAM/GPU) sólo se ven en la sección de inicio de Orion. Para no
+// consumir en reposo, el poll sólo corre mientras Orion está visible Y en
+// "inicio"; se para al cerrar o al cambiar de sección. En reposo el consumo es
+// cero.
 
 let _sondeando = false
-let _nvidiaTick = false
-
-function tick() {
-  _nvidiaTick = !_nvidiaTick
-  sondeador.tick(_nvidiaTick)
-}
 
 function pollShouldRun(): boolean {
   return orionVisible.get() && activeSection.get() === "inicio"
@@ -55,14 +31,12 @@ function pollShouldRun(): boolean {
 // El reloj es el tic COMPARTIDO de Inicio (`data/ticInicio.ts`), no uno propio:
 // así las métricas y la barra de progreso de "Sonando" se refrescan en el mismo
 // despertar. `_sondeando` solo marca si el sondeo está activo.
-ticInicio.subscribe(() => { if (_sondeando) tick() })
+ticInicio.subscribe(() => { if (_sondeando) muestrear() })
 
 function startPolling() {
   if (_sondeando) return
-  // Reinicia los deltas y vuelve a detectar GPUs (pueden cambiar tras un MUX).
-  sondeador.iniciar()
-  _nvidiaTick = false // el tic inmediato también refresca NVIDIA
-  tick()
+  reiniciarMuestreo()
+  muestrear()  // refresco inmediato para no mostrar datos rancios al abrir
   _sondeando = true
 }
 

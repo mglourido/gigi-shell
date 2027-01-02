@@ -1,8 +1,8 @@
 //! El motor de análisis: pregunta antes a VirusTotal (`virustotal.rs`) y, con lo que no resuelva, lanza `clamscan`, vigila cada fichero mientras corre y parte los ZIP
 //! grandes en tandas. Lo usan el escáner de Descargas y los análisis forzados.
 //!
-//! - **Uno a la vez** (`TURNO`): cada `clamscan` retiene ~1 GB de RAM.
-//! - **Pausar es matar**, no congelar: un proceso congelado conservaría ese GB. Lo que ya dio
+//! - **Uno a la vez** (`TURNO`): cada `clamscan` carga su propia base de firmas.
+//! - **Pausar es matar**, no congelar: un proceso congelado conservaría esa memoria. Lo que ya dio
 //!   resultado cuenta, y un ZIP por tandas retoma la que estaba a medias (`AVANCES`).
 //! - **Solo cuenta lo que trae su línea de resultado**, acabe como acabe el proceso.
 
@@ -27,8 +27,7 @@ use crate::sistema::{cache_gigishell, en_path};
 const TANDA: u64 = 1024 * 1024 * 1024;
 /// Disco que se deja libre además de la tanda.
 const MARGEN_DISCO: u64 = 2 * 1024 * 1024 * 1024;
-/// Margen para cargar las firmas, que cae en el tiempo del primer fichero. Con prioridad
-/// mínima y el equipo ocupado puede pasar de los ~5 s medidos.
+/// Margen adicional para cargar las firmas durante el primer fichero.
 const MARGEN_CARGA: Duration = Duration::from_secs(120);
 
 static TURNO: Mutex<()> = Mutex::new(());
@@ -268,7 +267,7 @@ fn pasada(lote: &[(PathBuf, u64)], contenedor: Option<&Path>, ctrl: &dyn Control
     }
     let mut arg_lista = OsString::from("--file-list=");
     arg_lista.push(&lista_file);
-    // Que no sobreviva al monitor: puede ser media hora de análisis con ~1 GB de RAM.
+    // Que el análisis no sobreviva al monitor.
     unsafe {
         c.pre_exec(|| {
             libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
@@ -345,7 +344,7 @@ fn pasada(lote: &[(PathBuf, u64)], contenedor: Option<&Path>, ctrl: &dyn Control
                 continue;
             }
             revisado = Instant::now();
-            // Cada segundo de más con un juego arrancando es un segundo con ~1 GB retenido.
+            // Revisa pausas, cancelaciones y plazos durante el análisis.
             if ctrl.corte() {
                 fin = Some(Fin::Cortado);
             } else if actual < lote.len() {

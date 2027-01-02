@@ -22,8 +22,7 @@ pub fn abrir_a_tamanos(ruta: &Path, tamanos: &[(u32, u32)]) -> Result<HashMap<(u
 }
 
 /// Cubre `ancho`×`alto` recortando al aspecto de la salida (centrado) y escalando en u8 RGB con
-/// Lanczos3, el filtro por defecto de awww. Sin intermedio en coma flotante: el de
-/// `image::resize_to_fill` ocupaba ~120 MB con una foto de 6300×3600.
+/// Lanczos3, el filtro por defecto de awww. Evita un búfer intermedio en coma flotante.
 pub fn cubrir(img: &DynamicImage, ancho: u32, alto: u32) -> RgbImage {
     let (ancho, alto) = (ancho.max(1), alto.max(1));
     // Una decodificación ya RGB8 se usa tal cual; solo las demás (RGBA, gris…) se copian.

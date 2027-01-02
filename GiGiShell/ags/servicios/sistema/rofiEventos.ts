@@ -16,8 +16,11 @@ export function crearObservadorCapaRofi(hyprland: FuenteEventosHyprland) {
   let conexion: number | null = null
   let abierta = false
 
+  // La señal es compartida: un suscriptor que falle no puede dejar sin el evento a los demás.
   const emitir = (evento: EventoCapaRofi) => {
-    for (const suscriptor of [...suscriptores]) suscriptor(evento)
+    for (const suscriptor of [...suscriptores]) {
+      try { suscriptor(evento) } catch (error) { console.error("Error atendiendo a Rofi", error) }
+    }
   }
 
   const alEvento = (_origen: unknown, nombre: string, datos: string) => {

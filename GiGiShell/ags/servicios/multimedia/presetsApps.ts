@@ -50,7 +50,8 @@
 // arranque siguiente.
 
 import GLib from "gi://GLib"
-import AstalWp from "gi://AstalWp"
+import type AstalWp from "gi://AstalWp"
+import { obtenerAudioWirePlumber } from "./wireplumber"
 import { createState } from "ags"
 import { aplicarAlInicializar, fijarVolumenEndpoint, olvidarEndpoint } from "./escrituraVolumen"
 
@@ -175,7 +176,7 @@ const vigilados: Record<TipoMezcla, Map<number, Vigilado>> = { speaker: new Map(
 const GRACIA_MS = 1500
 
 function audio(): AstalWp.Audio | null {
-  try { return AstalWp.get_default()?.audio ?? null } catch { return null }
+  return obtenerAudioWirePlumber()
 }
 
 const listaViva = (tipo: TipoMezcla, a: AstalWp.Audio) =>

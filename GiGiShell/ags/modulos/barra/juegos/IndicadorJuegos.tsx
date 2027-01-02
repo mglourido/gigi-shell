@@ -4,14 +4,8 @@ import { For, onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
 
 import { describirJuego, GLIFO_JUEGO } from "../../../servicios/juegos/iconos"
-import { PANTALLA_COMPLETA_REAL } from "../../../servicios/juegos/deteccion"
 import { clientesJuego, iniciarRegistroJuegos } from "../../../servicios/juegos/registro"
-import {
-  alternarPantallaCompletaVentana,
-  cerrarVentana,
-  enfocarVentana,
-  modoPantallaCompleta,
-} from "../../../servicios/ventanas/acciones"
+import { cerrarVentana, enfocarJuego as enfocarVentanaJuego } from "../../../servicios/ventanas/acciones"
 import { panelAutoClose } from "../../../estado/shell"
 import { vaciarArbol } from "../../../utilidades/vaciarWidget"
 import { colgarDeBarra } from "../componentes/anclaBarra"
@@ -66,14 +60,12 @@ export default function IndicadorJuegos({ visibilidad }: { visibilidad: ControlV
   // Ir al juego: enfocar su ventana (lo que te lleva a su workspace) y, si no está ya
   // en pantalla completa de verdad, ponerla (estado leído en vivo de la caché).
   const enfocarJuego = (direccion: string, activarPantallaCompleta: boolean) => {
-    void enfocarVentana(direccion).then(() => {
-      if (activarPantallaCompleta && modoPantallaCompleta(direccion) < PANTALLA_COMPLETA_REAL) {
-        return alternarPantallaCompletaVentana(direccion)
-      }
-    })
+    void enfocarVentanaJuego(direccion, activarPantallaCompleta)
   }
 
-  const cerrarJuego = (direccion: string) => { void cerrarVentana(direccion) }
+  const cerrarJuego = (direccion: string) => {
+    void cerrarVentana(direccion)
+  }
 
   // Un botón por juego: icono real de la app y, con el clic derecho, sus acciones.
   // El <For> lo indexa por dirección, así que se construye una vez por ventana y

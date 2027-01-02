@@ -1,8 +1,8 @@
 import { Gtk, Gdk } from "ags/gtk4"
-import { onCleanup } from "ags"
 import GLib from "gi://GLib"
+import { onCleanup } from "ags"
 import { orionVisible } from "../../../state"
-import { etiqueta, SIN_RECORTE, type Suscribible } from "./utilidadesFranja"
+import { SIN_RECORTE, Suscribible, etiqueta } from "./utilidadesFranja"
 
 // ── Carrusel ──────────────────────────────────────────────────────────────────
 // Cada página declara su título, una acción de cabecera opcional y, si solo tiene
@@ -13,7 +13,7 @@ import { etiqueta, SIN_RECORTE, type Suscribible } from "./utilidadesFranja"
 // contenido. Por eso "Jugando ahora" va delante — con un juego abierto es lo que
 // manda; sin juegos desaparece y queda "Reciente" como única página, sin puntos.
 
-export interface PaginaCarrusel {
+interface PaginaCarrusel {
   id: string
   titulo: string
   widget: Gtk.Widget

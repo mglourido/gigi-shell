@@ -14,7 +14,7 @@ import {
   type AppContextItem,
 } from "../../state"
 import { addFavorite, removeFavorite, isFavorite, favorites } from "../../data/favorites"
-import { abrirConfiguracionApp } from "../../data/abrirConfiguracionApp"
+import { editarConfiguracionApp } from "../../data/editorConfiguracion"
 import { olvidarApp } from "../../data/historial"
 import { invalidarCatalogoApps } from "../../../../servicios/aplicaciones/invalidacionCatalogo"
 import { desinstalarApp } from "../../data/uninstall"
@@ -319,7 +319,7 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
     }
 
     agregarAccion("document-edit-symbolic", "Editar config", () => {
-      abrirConfiguracionApp(app.execRaw, app.appId, app.execName)
+      void editarConfiguracionApp(app.execRaw, app.appId, app.execName)
       hidePanel()
     })
 

@@ -2,7 +2,7 @@
 // cabecera de 4 bytes (clave, little-endian) seguida de los píxeles.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { simular } from "../../servicios/energia/_falsos.ts"
+import { simular } from "../energia/_falsos.ts"
 
 const escritos: string[] = []
 let argumentos: string[] = []

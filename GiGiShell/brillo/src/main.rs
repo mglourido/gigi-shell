@@ -1,13 +1,6 @@
-//! Respaldo de las teclas de brillo (XF86MonBrightnessUp/Down) cuando AGS no responde.
-//!
-//! El bind prueba antes `pedir-ags.sh brightness-up|down`; solo si falla llega aquí. Hace
-//! lo mismo que `servicios/pantalla/brightness.ts` en su tramo de HARDWARE: panel interno
-//! con `brightnessctl -c backlight`, monitor externo con `ddcutil setvcp 10`. No toca el
-//! gamma (`hyprsunset` es de AGS), no enseña OSD ni escribe `display.json`: cuando AGS
-//! vuelva, `detectDdc()` / el watcher de udev releen el hardware y el slider se pone al día.
-//!
-//! Constantes espejo de `atenuacion.ts` (`DIM_FLOOR`) y de `puentes.ts` (salto 0,1): si
-//! cambian allí, cambiarlas aquí. `bin/preflight.sh` avisa si difieren.
+//! Respaldo de las teclas de brillo cuando AGS no responde. Controla el brillo del hardware,
+//! sin gestionar gamma, OSD ni estado de pantalla. Sus constantes reflejan AGS y se validan
+//! con `bin/preflight.sh`. El contrato está en `docs/hyprland-modulos/energia/brillo.md`.
 
 use std::fs::{self, File};
 use std::path::PathBuf;
@@ -46,7 +39,7 @@ fn backlight(delta: f64) -> bool {
     // nombre,clase,actual,porcentaje,max
     let f: Vec<&str> = s.trim().split(',').collect();
     let (Some(act), Some(max)) = (f.get(2).and_then(|v| v.parse::<f64>().ok()), f.get(4).and_then(|v| v.parse::<f64>().ok())) else { return false };
-    if max <= 0.0 { return false }
+    if !act.is_finite() || act < 0.0 || !max.is_finite() || max <= 0.0 || act > max { return false }
     let pct = (paso(act / max, delta) * 100.0).round() as u32;
     Command::new("brightnessctl")
         .args(["-c", "backlight", "-n2", "s", &format!("{pct}%")])
@@ -71,11 +64,15 @@ fn leer_cache() -> Option<(u32, f64, Option<f64>)> {
     let txt = fs::read_to_string(&ruta).ok()?;
     let f: Vec<&str> = txt.split_whitespace().collect();
     let bus = f.first()?.parse().ok()?;
-    let max = f.get(1)?.parse().ok()?;
+    let max = f.get(1)?.parse::<f64>().ok()?;
+    if !max.is_finite() || max <= 0.0 { return None }
     let fresco = fs::metadata(&ruta).and_then(|m| m.modified()).ok()
         .and_then(|t| SystemTime::now().duration_since(t).ok())
         .map(|d| d < VIGENCIA).unwrap_or(false);
-    let actual = if fresco { f.get(2).and_then(|v| v.parse().ok()) } else { None };
+    let actual = if fresco {
+        f.get(2).and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite() && *v >= 0.0 && *v <= max)
+    } else { None };
     Some((bus, max, actual))
 }
 
@@ -83,12 +80,13 @@ fn guardar_cache(d: Ddc) {
     let _ = fs::write(ruta_cache(), format!("{} {} {}\n", d.bus, d.max, d.actual));
 }
 
-/// Interpreta `getvcp 10 --terse`: "VCP 10 C <actual> <max>".
+/// Interpreta `getvcp 10 --terse`: "VCP 10 C <actual> <max>". Un actual por encima del máximo
+/// vale, igual que en `brightness.ts`: `paso` lo recorta.
 fn parsear_vcp(s: &str) -> Option<(f64, f64)> {
     let f: Vec<&str> = s.split_whitespace().collect();
     if f.first() != Some(&"VCP") || f.get(1) != Some(&VCP) { return None }
     let (a, m): (f64, f64) = (f.get(3)?.parse().ok()?, f.get(4)?.parse().ok()?);
-    (m > 0.0).then_some((a, m))
+    (a.is_finite() && a >= 0.0 && m.is_finite() && m > 0.0).then_some((a, m))
 }
 
 fn leer_vcp(bus: u32) -> Option<(f64, f64)> {

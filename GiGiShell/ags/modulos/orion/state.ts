@@ -226,6 +226,8 @@ orionRecordarUltimaSeccion.subscribe(() => {
 // foco de juego es siempre `null` y esto no hace nada.
 let abiertoEnJuego = false
 
+// Orion y el lanzador de apps se relevan. Portapapeles y emojis pueden
+// abrirse sobre Orion para insertar texto en el buscador.
 orionVisible.subscribe(() => {
   if (!orionVisible.get()) return
   abiertoEnJuego = clienteJuegoEnFoco.get() !== null
@@ -246,6 +248,8 @@ observarEventosCapaRofi((evento) => {
     })
     return
   }
+  // Con rofi encima, Hyprland no emite `activewindow` al cambiar de escritorio: se mira
+  // también si el nuevo tiene un juego (ver `servicios/juegos/cierreRofi.ts`).
   if (evento.tipo !== "escritorio") return
   if (!orionVisible.get()) return
   if (abiertoEnJuego) return
