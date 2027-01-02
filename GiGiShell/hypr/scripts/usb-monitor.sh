@@ -76,8 +76,7 @@ fi
 # seguidos diciendo lo mismo. Como todos vencen su espera en el mismo instante, el
 # volcado del temporizador es el lote natural: se encolan y sale un único
 # "3 dispositivos USB conectados" con los tres nombres en el cuerpo. Ver
-# lib/notif-agrupar.sh; aquí NO se usa su ventana de calma (la espera ya la marca
-# DEFER_SECS), solo el formateo del grupo.
+# lib/notif-agrupar.sh.
 if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif-agrupar.sh" 2>/dev/null; then
     declare -A _NGF_EV=() _NGF_URG=() _NGF_TMO=() _NGF_TIT=()
     notif_grupo()   { _NGF_EV[$1]=$2 _NGF_URG[$1]=$3 _NGF_TMO[$1]=$4 _NGF_TIT[$1]=$5; }

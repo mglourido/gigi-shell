@@ -166,7 +166,8 @@ _gg_read_state() {
 # Separarlos de la lectura es lo que permite decidir los dos motivos con una sola
 # lectura del fichero. Las funciones públicas de más abajo son la envoltura que lee.
 
-# ¿Está el modo ahorro pidiendo congelar? 0 = sí.
+# ¿Está el modo ahorro pidiendo congelar? 0 = sí. El valor ya viene combinado por AGS (ahorro
+# activo Y el interruptor de Ajustes > Energía): aquí solo se lee.
 _gg_powersave_from() {
     [[ "$1" =~ \"powerSaveFreeze\"[[:space:]]*:[[:space:]]*true ]]
 }
@@ -216,17 +217,6 @@ escaner_juegos_activo() {
     local raw
     _gg_read_state raw || return 1
     [[ "$raw" =~ \"gameScanner\"[[:space:]]*:[[:space:]]*true ]]
-}
-
-# ¿Está el modo ahorro pidiendo congelar AHORA? 0 = sí.
-#
-# El valor ya viene decidido y combinado por AGS (ahorro activo Y el interruptor de
-# Ajustes > Energía). Aquí solo se lee, con la misma guarda de pid y el mismo fail-open
-# que `gaming_active`: solo congela si el estado solicita explícitamente `powerSaveFreeze`.
-powersave_freeze_active() {
-    local raw
-    _gg_read_state raw || return 1
-    _gg_powersave_from "$raw"
 }
 
 # ¿Está el modo ahorro activo AHORA, con independencia de qué congele? 0 = sí.

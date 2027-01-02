@@ -60,17 +60,17 @@ password` por minuto. Como muchos avisos son críticos con `-t 0`, la pila se de
 **una alerta que satura enseña a ignorarla**. La librería acumula por categoría y emite **una**
 notificación por categoría; **el resumen lleva el mismo id que el aviso individual**.
 
-- **Dos relojes.** `NOTIF_CALMA` (4 s) son los segundos sin eventos que cierran el grupo: un evento
-  aislado sigue avisando casi al instante. `NOTIF_TOPE` (20 s) es el máximo con la ventana abierta: sin él,
+- **Dos relojes** (solo en `eventd`, que sigue flujos continuos). La calma (4 s) son los segundos sin eventos que cierran el grupo: un evento
+  aislado sigue avisando casi al instante. El tope (20 s) es el máximo con la ventana abierta: sin él,
   una actualización que genera eventos durante minutos no cerraría la ventana nunca.
 - **El recuento del título cuenta eventos, no líneas únicas**: cinco fallos de sudo son cinco veces el
   mismo texto, y colapsarlos a uno convertiría una fuerza bruta en un despiste. La lista se deduplica con
   multiplicidad (`· <texto> (×5)`). **Salvo** si el texto repetido es el mismo suceso visto dos veces
-  (`inotifywait` emite `create` y `close_write` por un cambio): se marca con `notif_grupo_unico`. Regla:
+  (`inotifywait` emite `create` y `close_write` por un cambio): lo marca `eventd` en su categoría. Regla:
   ¿dos textos iguales son dos sucesos o uno contado dos veces? `NOTIF_LISTA=8` entradas antes del «… y N
   más»; `NOTIF_CAP=300` únicas retenidas (pasado el tope el evento sigue contando pero no se lista: la
   deduplicación es un barrido lineal).
-- **Categorías inmediatas** (`notif_grupo_inmediato` / `Agrupador::marcar_inmediata` en Rust): en
+- **Categorías inmediatas** (`Agrupador::marcar_inmediata`, solo en `eventd`): en
   autenticación (`ssudo`, `spriv`, `sssh`) esperar la calma era llegar tarde. El primer evento avisa al
   acto y el resumen **sustituye esa tarjeta** (`notify-send -p` para el id, `-r` para reemplazar). El id se
   recoge en segundo plano para que un demonio sin respuesta no cuelgue el monitor; sin id, el resumen sale
@@ -81,15 +81,11 @@ notificación por categoría; **el resumen lleva el mismo id que el aviso indivi
   bloqueo de `pam_faillock`. Una contraseña incorrecta de sudo deja dos líneas (PAM y el resumen
   `N incorrect password attempt`): cuenta la de PAM, y el resumen solo si ese PID no dejó línea PAM.
 - **Con un solo evento el texto es el de siempre**, palabra por palabra.
-- **La ventana usa el timeout de `read`** (`notif_leer` → `read -t`) sobre la misma tubería: sin nada
-  encolado el `read` bloquea sin timeout, así que en reposo no hay temporizador ni proceso extra.
-  `rc > 128` es el vencimiento; otro fallo es fin de tubería → volcar y salir.
-- **Sin ventana, solo lote**: cuando el lote ya existe por otro motivo se usan `notif_encolar` +
-  `notif_volcar` y el reloj sobra (unidades al final de cada `systemctl --failed`, el escáner de Descargas
-  tras leer `clamscan`, `disk-monitor.sh` tras el barrido de `df`).
+- **En bash, solo lote**: `notif_encolar` por evento y `notif_volcar` al acabar, sin reloj, porque el lote ya
+  existe por otro motivo (`disk-monitor.sh` tras el barrido de `df`; `usb-monitor.sh` y `bt-monitor.sh` al vencer su espera).
 - Lo usan `usb-monitor.sh`, `bt-monitor.sh` y `disk-monitor.sh` en bash, y `eventd` en Rust.
   **Excepciones deliberadas**: el kernel panic (4 s pueden ser más de lo que le queda a la sesión) y la
   tormenta de crashes (ya es un resumen con su propio límite).
-- **Límite:** lo encolado y no volcado se pierde si el proceso muere (como mucho una `NOTIF_CALMA`). No hay
+- **Límite:** lo encolado y no volcado se pierde si el proceso muere (como mucho una ventana de calma). No hay
   `trap` a propósito: en un apagado el bus de notificaciones también se cae. Al recargar un monitor a
   mano se pueden perder los últimos segundos.
