@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { arbol, createState, textos } from "../../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../../_tsx.ts"
-import { relojes, vencer } from "../../../../servicios/energia/_falsos.ts"
+import { GLib, relojes, vencer } from "../../../../servicios/energia/_falsos.ts"
 import { anotado, desmontar, deTipo, espia } from "../../../_dobles.ts"
 
 const [formato, ponerFormato] = createState("24h")
@@ -17,10 +17,11 @@ const [congelada] = createState(false)
 
 const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/indicadores/tiempo/Reloj.tsx", {
   dobles: {
+    "gi://GLib": { default: { ...GLib, DateTime: { new_now_local: () => ({ get_hour: () => 13, get_minute: () => 5, get_second: () => 9 }) } } },
     "ags/estado/shell": { toggleCalendar: espia("calendario") },
     "ags/modulos/ajustes/preferences": {
       timeFormat: formato, relojBarraSegundos: segundos,
-      formatClock: (_a: unknown, _b: unknown, con: boolean) => `${formato()}${con ? ":ss" : ""}`,
+      formatClock: (_a: unknown, _b: unknown, con: boolean) => formato() === "12h" ? `01:05${con ? ":09" : ""} PM` : `13:05${con ? ":09" : ""}`,
     },
     "ags/servicios/sistema/reloj": { ticReloj: tic },
     "ags/modulos/calendario/reloj/estadoReloj": {
@@ -59,28 +60,28 @@ test("clic izquierdo abre el calendario; el derecho arranca y para el cronómetr
 test("enseña hora, temporizador y cronómetro, y solo entonces pide refrescos", { skip: sinAgs }, () => {
   const w = montar()
   const leer = () => textos(w).filter((t) => t !== "│" && t !== "󰀠")
-  assert.deepEqual(leer(), ["24h"])
+  assert.deepEqual(leer(), ["13:05"])
   assert.equal(relojes.size, 0, "con nada moviéndose no hay temporizador")
   ponerFormato("12h")
-  assert.deepEqual(leer(), ["12h"])
+  assert.deepEqual(leer(), ["01:05 PM"])
   ponerTemporizador({ estado: "pausado" })
-  assert.deepEqual(leer(), ["12h", "TEMPO"], "un temporizador en pausa sigue a la vista")
+  assert.deepEqual(leer(), ["01:05 PM", "TEMPO"], "un temporizador en pausa sigue a la vista")
   assert.equal(relojes.size, 0)
   ponerTemporizador({ estado: "corriendo" })
   ponerCronometro({ estado: "corriendo" })
-  assert.deepEqual(leer(), ["12h", "TEMPO", "CRONO"])
+  assert.deepEqual(leer(), ["01:05 PM", "TEMPO", "CRONO"])
   assert.equal(relojes.size, 1)
   vencer()
   assert.equal(relojes.size, 1, "se reprograma mientras corre")
   ponerCronometro({ estado: "pausado" })
-  assert.deepEqual(leer(), ["12h", "TEMPO"], "el cronómetro pausado desaparece")
+  assert.deepEqual(leer(), ["01:05 PM", "TEMPO"], "el cronómetro pausado desaparece")
   ponerVisible(false)
   assert.equal(relojes.size, 0, "barra oculta: sin despertares")
   ponerVisible(true)
   assert.equal(relojes.size, 1)
   ponerTemporizador({ estado: "parado" })
   ponerSegundos(true)
-  assert.deepEqual(leer(), ["12h:ss"])
+  assert.deepEqual(leer(), ["01:05:09 PM"])
   assert.equal(relojes.size, 1)
   desmontar()
   assert.equal(relojes.size, 0)
@@ -119,16 +120,16 @@ test("al esconderse la barra la hora no retrocede a una lectura anterior", { ski
   const barra = montarEnBarra()
   // Lo que hace el binding de GTK: leer la etiqueta CADA VEZ que se le avisa, no cuando la mira el test.
   const etiqueta = arbol(barra.w).map((n: any) => n?.props?.label)
-    .find((l: any) => typeof l === "function" && l() === "24h")
+    .find((l: any) => typeof l === "function" && l() === "13:05")
   let pintado = etiqueta()
   const baja = etiqueta.subscribe(() => { pintado = etiqueta() })
   ponerFormato("12h")
   barra.ocultar()
-  assert.equal(pintado, "12h", "mientras se desliza hacia arriba enseña la hora de antes")
+  assert.equal(pintado, "01:05 PM", "mientras se desliza hacia arriba enseña la hora de antes")
   ponerFormato("24h")
-  assert.equal(pintado, "12h", "oculta no repinta")
+  assert.equal(pintado, "01:05 PM", "oculta no repinta")
   barra.revelar()
-  assert.equal(pintado, "24h")
+  assert.equal(pintado, "13:05")
   baja()
   desmontar()
 })
