@@ -42,7 +42,10 @@ export const [notifications, setNotifications] = createState<StoredNotification[
     .map(completarMeta),
 )
 export const [appSettings, setAppSettings] = createState<Record<string, AppSettings>>(
-  sanearMapaObjetos(datosIniciales.appSettings) as unknown as Record<string, AppSettings>,
+  Object.fromEntries(
+    Object.entries(sanearMapaObjetos(datosIniciales.appSettings)).flatMap(([app, { color }]) =>
+      typeof color === "string" ? [[app, { color }]] : []),
+  ),
 )
 
 function datosAlmacen(): DatosAlmacen {
@@ -99,12 +102,8 @@ export function clearSelected(): void {
 
 export function updateAppSettings(appName: string, patch: Partial<AppSettings>): void {
   const actuales = appSettings.get()
-  const existentes = actuales[appName] ?? {
-    muted: false,
-    importance: "normal",
-    showOnLockscreen: true,
-  }
-  setAppSettings({ ...actuales, [appName]: { ...existentes, ...patch } })
+  const { [appName]: _, ...resto } = actuales
+  setAppSettings(patch.color === undefined ? resto : { ...resto, [appName]: { color: patch.color } })
   scheduleStoreSave()
 }
 

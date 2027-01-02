@@ -1,7 +1,7 @@
 // modulos/notificaciones/settings/AppsTab.tsx
 import { Gtk } from "ags/gtk4"
 import { createState, For, With, onCleanup } from "ags"
-import { rulesFile, allRules, upsertUserRule, removeUserRule } from "../rules/rulesStore.ts"
+import { rulesFile, allRules } from "../rules/rulesStore.ts"
 import { historyEntries } from "../history/historyStore.ts"
 import { getAppIcon, resolveAppColor, appSettings, updateAppSettings } from "../store.ts"
 import { hexToRgb } from "../rules/color.ts"
@@ -9,11 +9,7 @@ import ColorPicker from "./ColorPicker.tsx"
 import EmptyState from "../../../componentes/EmptyState.tsx"
 import textos from "../../../textos/ajustes/notificaciones.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear.ts"
-import {
-  crearReglaAplicacion,
-  idReglaAplicacion,
-  type TipoReglaAplicacion,
-} from "./reglasAplicacion.ts"
+import { alternarReglaAplicacion, reglaAplicacionActiva } from "./controlesAplicacion.ts"
 
 export default function AppsTab() {
   const computeApps = (): string[] => {
@@ -27,18 +23,6 @@ export default function AppsTab() {
   onCleanup(historyEntries.subscribe(refresh))
   onCleanup(rulesFile.subscribe(refresh))
 
-  function estaActiva(tipo: TipoReglaAplicacion, app: string): boolean {
-    return allRules().some((regla) =>
-      regla.id === idReglaAplicacion(tipo, app)
-      && regla.enabled
-      && (tipo === "bloqueo" ? !!regla.effects.suppress : !!regla.effects.muteAudio))
-  }
-
-  function alternarRegla(tipo: TipoReglaAplicacion, app: string): void {
-    if (estaActiva(tipo, app)) removeUserRule(idReglaAplicacion(tipo, app))
-    else upsertUserRule(crearReglaAplicacion(tipo, app))
-    refresh()
-  }
   function ruleCount(app: string): number {
     return allRules().filter(r => r.match.app?.op === "equals" && r.match.app.value === app).length
   }
@@ -87,22 +71,22 @@ export default function AppsTab() {
                           <label cssClasses={["ns-color-check"]} label={appSettings((s) => s[app]?.color ? "󰉼" : "")} />
                         </button>
                         <button
-                          cssClasses={rulesFile(() => estaActiva("silencio", app) ? ["ns-mute-btn", "muted"] : ["ns-mute-btn"])}
-                          tooltipText={rulesFile(() => estaActiva("silencio", app)
+                          cssClasses={rulesFile(() => reglaAplicacionActiva("silencio", app) ? ["ns-mute-btn", "muted"] : ["ns-mute-btn"])}
+                          tooltipText={rulesFile(() => reglaAplicacionActiva("silencio", app)
                             ? textos.apps.quitarSonidoInactivo
                             : textos.apps.sonidoInactivo)}
-                          onClicked={() => alternarRegla("silencio", app)}
+                          onClicked={() => alternarReglaAplicacion("silencio", app)}
                         >
-                          <label cssClasses={["ns-mute-icon"]} label={rulesFile(() => estaActiva("silencio", app) ? "󰝟" : "󰕾")} />
+                          <label cssClasses={["ns-mute-icon"]} label={rulesFile(() => reglaAplicacionActiva("silencio", app) ? "󰝟" : "󰕾")} />
                         </button>
                         <button
-                          cssClasses={rulesFile(() => estaActiva("bloqueo", app) ? ["ns-mute-btn", "muted"] : ["ns-mute-btn"])}
-                          tooltipText={rulesFile(() => estaActiva("bloqueo", app)
+                          cssClasses={rulesFile(() => reglaAplicacionActiva("bloqueo", app) ? ["ns-mute-btn", "muted"] : ["ns-mute-btn"])}
+                          tooltipText={rulesFile(() => reglaAplicacionActiva("bloqueo", app)
                             ? textos.apps.quitarBloqueo
                             : textos.apps.crearBloqueo)}
-                          onClicked={() => alternarRegla("bloqueo", app)}
+                          onClicked={() => alternarReglaAplicacion("bloqueo", app)}
                         >
-                          <label cssClasses={["ns-mute-icon"]} label={rulesFile(() => estaActiva("bloqueo", app) ? "󰂛" : "󰂚")} />
+                          <label cssClasses={["ns-mute-icon"]} label={rulesFile(() => reglaAplicacionActiva("bloqueo", app) ? "󰂛" : "󰂚")} />
                         </button>
                       </box>
                       <box cssClasses={["ns-color-editor"]} visible={colorApp((c) => c === app)}>

@@ -19,7 +19,7 @@ test("una app ocupa una sola fila y la lista tiene tope", () => {
 })
 
 test("un fichero editado a mano o roto no tira el historial entero", () => {
-  for (const basura of [null, 3, "x", {}, { entradas: "no" }]) assert.deepEqual(normalizarHistorial(basura), [])
+  for (const basura of [null, 3, "x", {}, [app("suelto", 1)], { entradas: "no" }]) assert.deepEqual(normalizarHistorial(basura), [])
   const r = normalizarHistorial({ version: 1, entradas: [
     null, { tipo: "app" }, { tipo: "otro", id: "x" }, app("viejo", 1), app("viejo", 0),
     { tipo: "atajo", binding: "Super+K", ts: "ayer" }, { tipo: "app", id: "n", nombre: "N", accion: "?", ts: 5, exec: 7 },

@@ -9,10 +9,8 @@ import { createState, onCleanup } from "ags"
 import GLib from "gi://GLib"
 import {
   orionVisible,
-  setOrionVisible,
   rightPanelVisible,
   hidePanel,
-  preparePanelOpen,
   finalizarCierrePanel,
   activeSection,
 } from "./state"
@@ -372,26 +370,6 @@ export default function Orion(gdkmonitor: Gdk.Monitor) {
     if (orionVisible.get()) iniciarEntrada()
     else iniciarSalida()
   }))
-
-  // Compatibilidad con invocaciones manuales de `ags toggle orion`. El atajo
-  // normal usa `ags request toggle-orion`, pero si GTK intenta ocultar la ventana
-  // directamente la remapeamos en el mismo cambio y dejamos que el estado ejecute
-  // la animación antes del cierre real.
-  ;(win as any).connect("notify::visible", () => {
-    const visible = (win as any).visible
-    if (visible) {
-      if (!orionVisible.get()) {
-        preparePanelOpen()
-        setOrionVisible(true)
-      }
-      return
-    }
-
-    if (orionVisible.get()) {
-      ;(win as any).visible = true
-      hidePanel()
-    }
-  })
 
   recalcularRegionEntrada = clipWindowInputToContent(win, panelInner, {
     radioCurvasInferioresLaterales: RADIO_CURVAS_LATERALES,

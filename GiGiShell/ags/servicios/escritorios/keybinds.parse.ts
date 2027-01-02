@@ -102,7 +102,7 @@ const EXEC_PATTERNS: [RegExp, string][] = [
   [/playerctl next/, "Siguiente pista"],
   [/playerctl previous/, "Pista anterior"],
   [/playerctl play-pause/, "Play / Pausa"],
-  [/toggle-orion|ags toggle orion/, "Mostrar/ocultar panel Orion"],
+  [/toggle-orion/, "Mostrar/ocultar panel Orion"],
   [/toggle-bar|ags-bar-toggle/, "Mostrar/ocultar barra"],
   [/toggle-quicksettings/, "Mostrar/ocultar ajustes rápidos"],
   [/toggle-notifications/, "Mostrar/ocultar notificaciones"],
