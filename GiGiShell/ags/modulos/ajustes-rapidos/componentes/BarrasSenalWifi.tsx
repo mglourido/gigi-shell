@@ -1,15 +1,8 @@
 import { Gtk } from "ags/gtk4"
 import { Accessor, createComputed } from "ags"
+import { barrasActivas } from "./nivelBarrasWifi"
 
 const BARRAS = 4
-
-function barrasActivas(intensidad: number) {
-  if (intensidad >= 80) return 4
-  if (intensidad >= 60) return 3
-  if (intensidad >= 35) return 2
-  if (intensidad >= 15) return 1
-  return 0
-}
 
 /** Las cuatro barras de señal (tile de red y filas del menú Wi-Fi).
  *
