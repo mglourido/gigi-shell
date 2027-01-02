@@ -1,5 +1,5 @@
 import GLib from "gi://GLib"
-import { execAsync } from "ags/process"
+import { fijarVolumenConWpctl } from "./wpctl"
 
 /** Escribir un volumen POR ENCIMA del 150 % no se puede hacer con AstalWp.
  *
@@ -162,7 +162,7 @@ function programarAmplificado(ep: Endpoint, estado: Estado) {
       return GLib.SOURCE_REMOVE
     }
     estado.enVuelo = true
-    execAsync(["wpctl", "set-volume", `${ep.id}`, valor.toFixed(2)])
+    fijarVolumenConWpctl(ep.id, valor)
       .catch(() => { })
       .finally(() => {
         estado.enVuelo = false

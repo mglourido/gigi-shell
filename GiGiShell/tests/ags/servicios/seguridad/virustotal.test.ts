@@ -17,6 +17,8 @@ simular({
       return {
         communicate_utf8_async: (entrada: string, _c: unknown, cb: (a: unknown, b: unknown) => void) => { entradas.push(entrada); cb(null, null) },
         communicate_utf8_finish: () => [true, respuesta],
+        get_successful: () => true,
+        get_exit_status: () => 0,
       }
     } },
   } },

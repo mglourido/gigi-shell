@@ -28,14 +28,14 @@
 
 import GLib from "gi://GLib"
 import { createState } from "ags"
-import { execAsync } from "ags/process"
+import { aplicarOrdenFondo, trasladarPerfilesDeFondo } from "./comandosFondos"
+import { guardarJsonFondo, leerJsonFondo } from "./almacenamientoFondos"
 import {
   aHora, horaParaTramoNuevo,
   normalizar, sinRuta, sinFranjasDe, conAjusteDe, normalizarAcentosFondo,
   rutasMovidas, rutasDeConfig, conRutasMovidas, nuevoId, aMinutos, CONFIG_VACIA, FRANJAS_POR_DEFECTO,
   type WallpapersConfig, type Grupo, type Entidad, type Franja,
 } from "./wallpaperSchedule"
-import { RAIZ_REPO } from "../../utilidades/rutas"
 import {
   listWallpapers, huellasDe, alCambiarFondos, sincronizarVigilancia,
 } from "./carpetasFondos"
@@ -43,12 +43,10 @@ import { ACENTOS } from "./acentoCss"
 import { firmaImagen, type GrupoAjustes } from "./ajustesFondo"
 import { avisarSinGuardar, leerObjetoOApartar } from "../../utilidades/apartarRoto.ts"
 import { perderiaAlgo } from "../almacenamiento/saneadoJson.ts"
+import { rutaCache } from "../almacenamiento/rutas.ts"
 import { observarArchivoFondo, CONFIG_PATH, ESTADO_PATH } from "./archivosFondos.ts"
-import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
-import { prioridadNormal } from "../../utilidades/prioridadNormal"
 
 export { listWallpapers }
-const WALLPAPER_SH = rutaScriptHypr("wallpaper.sh")
 
 
 // ── Estado reactivo ───────────────────────────────────────────────────────────
@@ -58,28 +56,11 @@ const [currentGroup,     _setCurrentGroup]     = createState("")
 const [wallpapersConfig, _setWallpapersConfig] = createState<WallpapersConfig>(CONFIG_VACIA)
 export { randomOnStart, currentWallpaper, currentGroup, wallpapersConfig }
 
-// ── E/S ───────────────────────────────────────────────────────────────────────
-function leerJson(path: string): any {
-  try {
-    const [ok, content] = GLib.file_get_contents(path)
-    if (!ok) return {}
-    return JSON.parse(new TextDecoder().decode(content))
-  } catch (_) { return {} }
-}
-
-function escribirSincrono(path: string, datos: unknown) {
-  try {
-    const dir = GLib.path_get_dirname(path)
-    if (!GLib.file_test(dir, GLib.FileTest.EXISTS)) GLib.mkdir_with_parents(dir, 0o755)
-    GLib.file_set_contents(path, JSON.stringify(datos, null, 2))
-  } catch (_) { /* un fallo de escritura no debe romper la UI */ }
-}
-
 function cargarEstado() {
   // Una aplicación anterior puede publicar mientras ya se está preparando la
   // última selección. La cola relee al terminar, sin deshacer su resaltado/acento.
   if (aplicacionEnCurso !== null) return
-  const cfg = leerJson(ESTADO_PATH)
+  const cfg = leerJsonFondo(ESTADO_PATH)
   if (cfg === null || typeof cfg !== "object") return
   if (typeof cfg.randomOnStart === "boolean") _setRandomOnStart(cfg.randomOnStart)
   // Una lectura incompleta no significa que haya desaparecido el fondo real.
@@ -93,14 +74,14 @@ function cargarEstado() {
 export function releerEstadoFondo() { cargarEstado() }
 
 function cargarConfig() {
-  _setWallpapersConfig(normalizar(leerJson(CONFIG_PATH)))
+  _setWallpapersConfig(normalizar(leerJsonFondo(CONFIG_PATH)))
 }
 
 // Escribe `randomOnStart` preservando lo que es de bash (`current`,
 // `currentGroup`): el reparto de escritura es lo que evita que uno pise al otro.
 function guardarRandomOnStart(on: boolean) {
-  const cfg = leerJson(ESTADO_PATH)
-  escribirSincrono(ESTADO_PATH, {
+  const cfg = leerJsonFondo(ESTADO_PATH)
+  guardarJsonFondo(ESTADO_PATH, {
     ...cfg,
     randomOnStart: on,
     current:      typeof cfg.current === "string" ? cfg.current : "",
@@ -116,7 +97,7 @@ export function guardarConfig(next: WallpapersConfig) {
   if (perderiaAlgo(disco, normalizar(disco))) return avisarSinGuardar(CONFIG_PATH)
   const limpia = normalizar(next)
   _setWallpapersConfig(limpia)
-  escribirSincrono(CONFIG_PATH, limpia)
+  guardarJsonFondo(CONFIG_PATH, limpia)
 }
 
 function editar(fn: (cfg: WallpapersConfig) => WallpapersConfig) {
@@ -157,7 +138,7 @@ function ejecutarWallpaper(args: string[]): Promise<void> {
         const argumentos = argumentosPendientes
         argumentosPendientes = null
         try {
-          await execAsync(prioridadNormal([WALLPAPER_SH, ...argumentos]))
+          await aplicarOrdenFondo(argumentos)
         } catch (error) {
           console.error("[fondos] No se pudo aplicar el fondo:", error)
         }
@@ -422,11 +403,11 @@ cargarConfig()
 // Grupos, franjas, ajustes, fondo puesto y lo de «perfil» se guardan por RUTA: sin esto, mover un
 // fondo a una subcarpeta lo sacaría de su grupo y borraría sus ajustes sin ningún aviso. Las huellas
 // se guardan en disco para reconocer también lo que se mueva con AGS cerrado.
-const HUELLAS_PATH = `${GLib.get_user_cache_dir()}/gigishell/fondos-huellas.json`
+const HUELLAS_PATH = rutaCache("gigishell/fondos-huellas.json")
 
 function seguirMovidos() {
   sincronizarVigilancia()   // antes de listar: lo que llegue entre medias ya avisa
-  const antes: Record<string, string> = leerJson(HUELLAS_PATH) ?? {}
+  const antes: Record<string, string> = leerJsonFondo(HUELLAS_PATH) ?? {}
   const ahora = huellasDe(listWallpapers())
   const actual = currentWallpaper.get()
   const mapa = rutasMovidas(antes, ahora)
@@ -438,7 +419,7 @@ function seguirMovidos() {
   }
   const claves = Object.keys(huellas)
   if (claves.length !== Object.keys(antes).length || claves.some(p => huellas[p] !== antes[p])) {
-    escribirSincrono(HUELLAS_PATH, huellas)
+    guardarJsonFondo(HUELLAS_PATH, huellas)
   }
   if (mapa.size === 0) return
 
@@ -446,13 +427,13 @@ function seguirMovidos() {
   if (rutasDeConfig(cfg).some(p => mapa.has(p))) guardarConfig(conRutasMovidas(cfg, mapa))
   // Con `wallpaper.sh` en marcha el estado es suyo: escribirá él el fondo que esté poniendo.
   const nueva = mapa.get(actual)
-  const estado = leerJson(ESTADO_PATH)
+  const estado = leerJsonFondo(ESTADO_PATH)
   if (nueva && aplicacionEnCurso === null && estado?.current === actual) {
-    escribirSincrono(ESTADO_PATH, { ...estado, current: nueva })
+    guardarJsonFondo(ESTADO_PATH, { ...estado, current: nueva })
     cargarEstado()
   }
   try {
-    execAsync(["python3", `${RAIZ_REPO}/transicion-fondo/perfil.py`, "mover", ...[...mapa].flat()])
+    trasladarPerfilesDeFondo(mapa)
       .catch(e => console.error("[fondos] No se pudo trasladar lo de «perfil»:", e))
   } catch (_) { /* sin python3 tampoco hay mapas */ }
 }

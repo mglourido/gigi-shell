@@ -1,11 +1,12 @@
 import GLib from "gi://GLib"
 import { leerObjetoOApartar } from "../../utilidades/apartarRoto"
+import { rutaConfig } from "../almacenamiento/rutas.ts"
 import type { MonitorPref } from "./modes"
 import { normalizeRules, type NightRule } from "./schedule"
 import { normalizarModos, type ModoPantalla } from "./modos"
 
 // Contrato de gigishell/pantalla.lua y del inicializador.
-const DISPLAY_CONFIG_PATH = `${GLib.get_user_config_dir()}/gigishell/display.json`
+const DISPLAY_CONFIG_PATH = rutaConfig("display.json")
 
 export interface GlobalDisplay {
   vrrMode: number             // 0 off, 1 on, 2 pantalla completa, 3 solo videojuegos (fullscreen_game)
