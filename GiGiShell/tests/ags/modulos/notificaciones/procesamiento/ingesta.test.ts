@@ -39,6 +39,7 @@ instalarDobles({
 const { ingest } = await import("../../../../../ags/modulos/notificaciones/procesamiento/ingesta.ts")
 const almacen = await import("../../../../../ags/modulos/notificaciones/store.ts")
 const { alternarReglaAplicacion } = await import("../../../../../ags/modulos/notificaciones/settings/controlesAplicacion.ts")
+const { upsertUserRule, removeUserRule } = await import("../../../../../ags/modulos/notificaciones/rules/rulesStore.ts")
 
 const entrante = (id: number, appName: string, summary = `n${id}`, extra: Record<string, unknown> = {}) => ({
   id, appName, appIcon: "", summary, body: "", urgency: 1, actions: [], timestamp: 2000, diferida: false,
@@ -77,6 +78,18 @@ test("la regla de bloqueo se aplica al alternarla y también a los avisos sin no
   alternarReglaAplicacion("bloqueo", "Sistema")
   assert.ok(ingest(entrante(23, "Ruidosa")))
   assert.ok(ingest(entrante(24, "Anterior")), "el valor antiguo de muted ya no bloquea avisos")
+})
+
+test("el bloqueo gana a una regla anterior de la app que dejó «Descartar» apagado", () => {
+  vaciar()
+  upsertUserRule({
+    id: "user.previa", name: "previa", enabled: true, priority: 100, source: "user",
+    match: { app: { op: "equals", value: "Ruidosa" } }, effects: { suppress: false },
+  })
+  alternarReglaAplicacion("bloqueo", "Ruidosa")
+  assert.equal(ingest(entrante(25, "Ruidosa")), null)
+  alternarReglaAplicacion("bloqueo", "Ruidosa")
+  removeUserRule("user.previa")
 })
 
 test("la que repite título sustituye a la anterior y suelta su copia", () => {
