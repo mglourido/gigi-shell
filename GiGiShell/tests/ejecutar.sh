@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Pasa los tests del shell y resume qué funciona. No instala ni cambia nada.
 #
-#   tests/ejecutar.sh             todos los de esta carpeta (TypeScript, Python, Bash y Lua)
+#   tests/ejecutar.sh             todos: los de esta carpeta (TypeScript, Python, Bash y Lua) y el
+#                                 `cargo test` de cada binario de tests/binarios.txt (compila)
 #   tests/ejecutar.sh antivirus   solo los que lleven ese texto en la ruta
-#   tests/ejecutar.sh --rust      además, `cargo test` de cada binario (compila: tarda)
+#   tests/ejecutar.sh --solo-binarios   solo los de los binarios
+#   tests/ejecutar.sh --sin-binarios    todo menos los de los binarios
 #   tests/ejecutar.sh --sin-jaulas   omite las pruebas que usan jaulas de escritorio
 #   tests/ejecutar.sh --jaulas-en-paralelo   ejecuta hasta siete jaulas de escritorio a la vez
 # Si se combinan ambas opciones de jaulas, prevalece --sin-jaulas.
@@ -19,10 +21,11 @@
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
 
-rust=0 jaulas=0 sin_jaulas=0 filtro=""
+solo_binarios=0 sin_binarios=0 jaulas=0 sin_jaulas=0 filtro=""
 for a in "$@"; do
   case "$a" in
-    --rust) rust=1 ;;
+    --solo-binarios) solo_binarios=1 ;;
+    --sin-binarios) sin_binarios=1 ;;
     --sin-jaulas) sin_jaulas=1 ;;
     --jaulas-en-paralelo) jaulas=1 ;;
     -h|--help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
@@ -30,6 +33,10 @@ for a in "$@"; do
     *) filtro="$a" ;;
   esac
 done
+if (( solo_binarios && sin_binarios )); then
+  echo "--solo-binarios y --sin-binarios se contradicen." >&2
+  exit 2
+fi
 
 trabajos="${TRABAJOS_TEST:-}"
 if [[ -z "$trabajos" ]]; then
@@ -201,7 +208,7 @@ while IFS= read -r t; do
     *.sh) probar "$t" bash "$t" ;;
     *.lua) if command -v lua >/dev/null; then probar "$t" lua "$t"; else omitir "$t" "falta lua"; fi ;;
   esac
-done < <(find tests -type f \( -name '*.test.ts' -o -name '*.test.py' -o -name '*.test.sh' -o -name '*.test.lua' \) | sort)
+done < <((( solo_binarios )) || find tests -type f \( -name '*.test.ts' -o -name '*.test.py' -o -name '*.test.sh' -o -name '*.test.lua' \) | sort)
 esperar_pendientes
 
 # Las jaulas son la única carga activa durante esta fase.
@@ -225,14 +232,14 @@ if (( ${#cola_jaulas[@]} )); then
   esperar_pendientes
 fi
 
-if (( rust )); then
+if (( ! sin_binarios )); then
   [[ -d "$HOME/.cargo/bin" ]] && PATH="$HOME/.cargo/bin:$PATH"
-  for c in */Cargo.toml; do
-    crate="${c%/*}"
+  while IFS= read -r crate; do
+    [[ -z "$crate" || "$crate" == \#* ]] && continue
     [[ "$crate" == *"$filtro"* ]] || continue
     # Desde su carpeta: ahí está el .cargo/config.toml que compila fuera del repo.
-    if command -v cargo >/dev/null; then probar "$crate (Rust)" env -C "$crate" cargo test --quiet; else omitir "$crate (Rust)" "falta cargo"; fi
-  done
+    if command -v cargo >/dev/null; then probar "$crate (Rust)" env -C "$crate" cargo test --quiet --locked; else omitir "$crate (Rust)" "falta cargo"; fi
+  done < tests/binarios.txt
 fi
 
 printf '\n%d bien, %d con fallos, %d omitidos. Tiempo total: %d min %02d s.\n' \

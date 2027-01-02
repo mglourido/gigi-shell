@@ -1,0 +1,9 @@
+# Crates con tests de Rust que pasa tests/ejecutar.sh, uno por línea (ruta desde la raíz del shell).
+# tests/binarios.test.sh falla si un crate con tests no está aquí.
+almacenamiento
+brillo
+eventd
+guardian
+notif-respaldo
+transicion-fondo
+vista-escritorio

@@ -179,9 +179,10 @@ Si activas el modo de desarrollo, el instalador añade `~/.github/`, los tests
 actualización, que la lógica sigue funcionando.
 
 ```sh
-~/GiGiShell/tests/ejecutar.sh             # todos (medio minuto); no cambia nada del equipo
-~/GiGiShell/tests/ejecutar.sh antivirus   # solo los que lleven ese texto en la ruta
-~/GiGiShell/tests/ejecutar.sh --rust      # también los de los binarios Rust, que compila
+~/GiGiShell/tests/ejecutar.sh                  # todos, también los binarios Rust, que compila; no cambia nada del equipo
+~/GiGiShell/tests/ejecutar.sh antivirus        # solo los que lleven ese texto en la ruta
+~/GiGiShell/tests/ejecutar.sh --solo-binarios  # solo los de los binarios Rust
+~/GiGiShell/tests/ejecutar.sh --sin-binarios   # todos menos esos
 ```
 
 No cubren la interfaz ni la instalación: para esta, `~/GiGiShell/bin/preflight.sh --installed`. Puedes

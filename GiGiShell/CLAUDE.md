@@ -205,8 +205,9 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   En un entorno sin escritorio, `bash tests/ejecutar.sh --sin-jaulas ags/` permite comprobar la lógica de AGS
   (Node 22.18 o posterior para TypeScript). `--sin-jaulas` prevalece si se combina con `--jaulas-en-paralelo`.
   Los demás contratos del sistema siguen necesitando sus dependencias. Para un cambio en Rust, ejecuta
-  `cargo test` desde el crate afectado. Usa `--rust` para añadir todos los crates a la suite completa y
-  cuenta su tiempo de compilación aparte al comparar con el objetivo del shell.
+  `cargo test` desde el crate afectado. La suite completa ya pasa los crates de `tests/binarios.txt`
+  (`--solo-binarios` solo esos, `--sin-binarios` los salta); cuenta su compilación aparte al comparar con el
+  objetivo del shell.
 - **`tests/contratos/` es la excepción:** no refleja un fichero de código ni es hermético. Comprueba en solo
   lectura lo que el shell da por hecho del sistema real (Hyprland, comandos, `/sys`, D-Bus, `gi`) y valida el
   config con tus ajustes reales copiados a un `HOME` temporal. Un rojo tras actualizar paquetes es la señal buscada.

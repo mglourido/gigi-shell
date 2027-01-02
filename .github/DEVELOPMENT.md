@@ -13,12 +13,13 @@ The TypeScript, Python and Bash tests live in `GiGiShell/tests/`, mirroring the 
 There is no CI, so run them yourself:
 
 ```sh
-~/GiGiShell/tests/ejecutar.sh             # all of them; changes nothing on the machine
-~/GiGiShell/tests/ejecutar.sh antivirus   # only the paths containing that text
-~/GiGiShell/tests/ejecutar.sh --rust      # also the Rust binaries' tests (compiles them)
+~/GiGiShell/tests/ejecutar.sh                  # all of them, Rust binaries included (compiles them); changes nothing
+~/GiGiShell/tests/ejecutar.sh antivirus        # only the paths containing that text
+~/GiGiShell/tests/ejecutar.sh --solo-binarios  # only the Rust binaries' tests
+~/GiGiShell/tests/ejecutar.sh --sin-binarios   # everything but those
 ```
 
-Rust tests live inside their crate. `tests/contratos/` is the exception to the mirroring: it checks,
+Rust tests live inside their crate; `tests/binarios.txt` lists the crates the runner tests. `tests/contratos/` is the exception to the mirroring: it checks,
 read-only, what the shell takes for granted about the real system, so a failure after a package upgrade is
 the signal it is there to give. The tests do not cover the interface or the installation: check the former
 by hand and the latter with `~/GiGiShell/bin/preflight.sh --installed`.
