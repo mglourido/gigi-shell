@@ -16,12 +16,6 @@
  gigishell alias for developers) whose work‑tree is $HOME: every versioned file lives at its real, final path in the home
  directory. No stow, no copying.
 
-**dev musings:**
-
-Beyond the documentation, there’s a page of text written by the lead developer, discussing the shell and its development. It might be useful if you like the shell but are a bit wary of it—the idea is to show that there’s an actual person behind it, rather than just a folder containing millions of lines of code that seemingly appeared out of thin air. It’s a bit of a chore to read, though, unless you happen to be the developer yourself :)
-
-[`GiGiShell/docs/musings.md`](../GiGiShell/docs/musings.md)
-
 ## 📏 Size of the repository (01/01/2026)
 
 - Total lines (excluding images): **220,687**
