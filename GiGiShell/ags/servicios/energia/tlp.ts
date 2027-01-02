@@ -1,17 +1,7 @@
 // servicios/energia/tlp.ts
 //
-// Servicio de TLP: la configuración "normal" (equilibrada) o "ahorro" (autonomía al
-// máximo) y, aparte, el perfil de energía impuesto sobre ella (SAV, AC o automático).
-// TLP vive en /etc y aplicarlo (`tlp start`) necesita root,
-// así que AGS NO toca /etc directamente: delega en un helper root-owned instalado
-// por install.sh (/usr/local/bin/gigishell-tlp-apply), autorizado sin contraseña por
-// /etc/sudoers.d/gigishell-tlp SOLO para argumentos fijos. La copia versionada
-// vive en ~/GiGiShell/system/tlp/; las de confianza en /etc/gigishell/tlp/, root-owned.
-// Ver docs/hyprland-modulos/energia/tlp.md para el porqué de esta separación.
-//
-// El ayudante anota la configuración en /etc/gigishell/tlp/active y el perfil impuesto en
-// /run/gigishell-tlp-perfil. Sin esas anotaciones la configuración es desconocida y GiGiShell
-// no tiene registrado ningún perfil impuesto.
+// Servicio de perfiles TLP. Instalación, permisos y coordinación con ahorro/juegos:
+// docs/hyprland-modulos/energia/tlp.md.
 
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"

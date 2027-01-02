@@ -1,40 +1,6 @@
-// servicios/energia/suspensionFalsa/congelarApps.ts
-//
-// Congelar las apps del allowlist. Es **lo último de `EFECTORES` a propósito**: lo único de
-// toda la suspensión falsa que puede perder datos del usuario, y por tanto lo primero que se
-// deshace al salir (el orquestador recorre la lista al revés — no hay que forzar ese orden
-// desde aquí, y hacerlo sería duplicar la garantía en dos sitios que pueden divergir).
-//
-// ── LA PRIMITIVA ES EL FREEZER DE CGROUPS, NUNCA SIGSTOP ──────────────────────────────
-// El primer instinto es `kill -STOP <pid>`. Está mal: los hijos se escapan (una app moderna
-// es un árbol de procesos, y `SIGSTOP` para uno), el árbol no se detiene atómicamente y
-// `SIGCONT` no garantiza el orden de reanudación. `systemctl --user freeze <scope>` congela
-// el cgroup entero de una vez y `thaw` lo suelta limpio.
-//
-// ── NUNCA UNA SLICE ENTERA ────────────────────────────────────────────────────────────
-// Solo se congelan unidades `*.scope` de app, y eso lo garantiza el parseo: `scopesACongelar`
-// solo reconoce `app-<nombre>-<pid>.scope`, así que ni `app.slice` ni `init.scope` pueden
-// salir de ahí. Congelar `app.slice` sería un deadlock del escritorio en cuanto algo pidiera
-// un portal (`xdg-desktop-portal-gtk`, `dconf`, el registry de a11y viven ahí dentro), y el
-// síntoma no se parece en nada a la causa.
-//
-// ── LA LISTA NEGRA DURA VA EN EL CÓDIGO, NO SOLO EN LA UI ─────────────────────────────
-// `APPS_PROHIBIDAS` / `esAppProhibida` (en `scopesApps.ts`) se aplican dentro de
-// `scopesACongelar`, en el camino de ejecución. La comprobación de Ajustes solo avisa
-// al escribir; el allowlist también puede editarse a mano. Congelar AGS, Hyprland,
-// PipeWire/WirePlumber o NetworkManager cuelga la sesión.
-//
-// ── EL DESHIELO ES INCONDICIONAL Y TAMBIÉN AL ARRANCAR ────────────────────────────────
-// `restaurar()` descongela TODO scope del allowlist, lo hubiera congelado este proceso o no.
-// No es paranoia: el freezer es propiedad del CGROUP, no del proceso que lo pidió, así que un
-// AGS que muera con apps congeladas las deja congeladas PARA SIEMPRE — la app se queda «sin
-// responder» y no hay ni una línea en ningún log que lo explique. Por eso
-// `initSuspensionFalsa()` llama a todos los efectores al arrancar el shell, y por eso este
-// no puede limitarse a deshacer lo que tiene apuntado en RAM.
-//
-// `systemctl --user thaw` sobre una unidad que NO está congelada es un no-op limpio y sale
-// con 0 (medido aquí sobre `app-code-18197.scope`, `FreezerState=running` antes y después),
-// así que descongelar de más no cuesta nada.
+// Congela scopes de aplicaciones permitidas. Es el último efector: puede detener
+// procesos con datos en curso y debe restaurarse primero al salir. Contrato y
+// recuperación tras un cierre de AGS: docs/suspension-falsa.md.
 import { execAsync } from "ags/process"
 import type { EfectorSuspensionFalsa } from "./efectores"
 import { sfAppsCongeladas } from "../powerState"
