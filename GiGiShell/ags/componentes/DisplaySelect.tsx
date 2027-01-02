@@ -8,6 +8,7 @@ import Graphene from "gi://Graphene"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import textos from "../textos/ajustes/general.json" with { type: "json" }
+import protegido from "../modulos/ajustes/componentes/protegido.tsx"
 
 let closeActiveSelect: (() => void) | null = null
 
@@ -30,7 +31,7 @@ export interface OpcionDisplaySelect {
   active?: boolean
 }
 
-export function DisplaySelect({ current, options, onSelect, compact = true, buscador, anchoCaracteres, ajustarAlContenido = false, listaFija = !compact }: {
+type PropiedadesDisplaySelect = {
   current: string | Accessor<string>, options: Accessor<OpcionDisplaySelect[]>,
   onSelect: (value: string) => void, compact?: boolean, buscador?: string,
   anchoCaracteres?: number,
@@ -39,7 +40,14 @@ export function DisplaySelect({ current, options, onSelect, compact = true, busc
    *  copiar el ancho del botón y cortar con elipsis. Es lo de Ajustes: por defecto, todo
    *  select no `compact`; los compactos de Ajustes (franjas horarias) lo piden a mano. */
   listaFija?: boolean,
-}) {
+}
+
+/** Un selector roto por opciones o preferencias antiguas no debe ocultar la fila ni su sección. */
+export function DisplaySelect(props: PropiedadesDisplaySelect) {
+  return protegido("selector desplegable", () => construirDisplaySelect(props))
+}
+
+function construirDisplaySelect({ current, options, onSelect, compact = true, buscador, anchoCaracteres, ajustarAlContenido = false, listaFija = !compact }: PropiedadesDisplaySelect) {
   const [open, setOpen] = createState(false)
   const [consulta, establecerConsulta] = createState("")
   const filtradas = createComputed(() => {

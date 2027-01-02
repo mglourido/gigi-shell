@@ -3,6 +3,7 @@ import { createState, For, With, type Accessor } from "ags"
 import Pango from "gi://Pango"
 import { type StoredNotification } from "../store"
 import ItemNotificacion from "./item/ItemNotificacion"
+import protegido from "../../ajustes/componentes/protegido.tsx"
 
 // El <For> de ListaAgrupada está indexado por `appName`, así que el grupo se
 // construye UNA vez por aplicación y sobrevive a la llegada de notificaciones: sus
@@ -77,9 +78,9 @@ export default function GrupoAplicacion({
                     identidad es lo que refresca su fila — mismo contrato que
                     `ListaPlana`. Lo que no debe reconstruirse es el GRUPO. */}
                 <For each={notificaciones}>
-                  {(notificacion: StoredNotification) => (
+                  {(notificacion: StoredNotification) => protegido(`notificación ${notificacion.id}`, () => (
                     <ItemNotificacion notif={notificacion} />
-                  )}
+                  ))}
                 </For>
               </box>
             )}

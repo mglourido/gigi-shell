@@ -10,10 +10,11 @@ import { catalogoPorCategoria, type EventoSistema } from "../rules/catalogoSiste
 import {
   archivoSistema, efectosEvento, eventoPersonalizado, alternarSilencio, reglaDeEvento,
 } from "../rules/sistemaStore.ts"
-import RuleEditor from "./RuleEditor.tsx"
+import EditorProtegido from "./EditorProtegido.tsx"
 import EmptyState from "../../../componentes/EmptyState.tsx"
 import textos from "../../../textos/ajustes/notificaciones-sistema.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear.ts"
+import protegido from "../../ajustes/componentes/protegido.tsx"
 
 function FilaEvento({ evento, onEdit }: { evento: EventoSistema; onEdit: () => void }) {
   // Se recalcula con cada cambio del fichero: silenciar desde la lista tiene que repintar la
@@ -73,7 +74,7 @@ export default function SistemaTab() {
     <box orientation={Gtk.Orientation.VERTICAL} spacing={0} hexpand vexpand>
       <With value={editing}>
         {(e: NotifRule | null) => e
-          ? <RuleEditor rule={e} onClose={() => setEditing(null)} />
+          ? <EditorProtegido nombre="aviso del sistema" rule={e} onClose={() => setEditing(null)} />
           : <box orientation={Gtk.Orientation.VERTICAL} spacing={6} hexpand vexpand>
               <label cssClasses={["st-tab-hint"]} label={textos.pestana.cabecera} hexpand xalign={0} wrap={true} />
               <Gtk.Entry
@@ -104,9 +105,9 @@ export default function SistemaTab() {
                                 catálogo, que es una constante de módulo, así que teclear en el
                                 buscador no reconstruye las filas que siguen visibles. */}
                             <For each={busqueda((q) => g.eventos.filter(e => casa(e, q.trim().toLowerCase())))}>
-                              {(evento: EventoSistema) => (
+                              {(evento: EventoSistema) => protegido(`aviso del sistema ${evento.id}`, () => (
                                 <FilaEvento evento={evento} onEdit={() => setEditing(reglaDeEvento(evento.id) ?? null)} />
-                              )}
+                              ))}
                             </For>
                           </box>
                         ))}
