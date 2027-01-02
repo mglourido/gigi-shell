@@ -11,7 +11,7 @@ copiar bt-monitor.sh 'GRACE=10 ' 'GRACE=1 ' 'COALESCE=2 ' 'COALESCE=1 '
 
 falso bluetoothctl "
 if [[ \$1 == show ]]; then echo \" Powered: \$(cat '$T/powered')\"; exit; fi
-printf '\tName: Aparato %s\n\tPaired: yes\n\tConnected: no\n' \"\${2##*:}\""
+printf '\tName: Sala: Aparato %s\n\tPaired: yes\n\tConnected: no\n' \"\${2##*:}\""
 falso dbus-monitor "cat '$T/senales'; sleep 3"
 
 ruta() { echo "path=/org/bluez/hci0/dev_AA_00_00_00_00_$1"; }
@@ -49,6 +49,7 @@ salida=$(correr yes)
 perdidos=$(grep 'bluetooth\.perdido' <<< "$salida")
 veces "las pérdidas salen en un solo aviso" 1 . "$perdidos"
 contiene "agrupado con las dos" '2 dispositivos Bluetooth perdidos .*Aparato 01.*Aparato 06' "$perdidos"
+contiene "el nombre sale entero aunque lleve dos puntos" 'Sala: Aparato 01' "$perdidos"
 no_contiene "lo desconectado a propósito no avisa" 'Aparato 0[235]' "$perdidos"
 no_contiene "un microcorte no es una pérdida" 'Aparato 04' "$perdidos"
 

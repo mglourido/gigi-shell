@@ -103,7 +103,7 @@ pend_fire() {
 }
 
 get_device_name() {
-    bluetoothctl info "$1" 2>/dev/null | awk -F': ' '/^[[:space:]]+Name:/{print $2; exit}'
+    bluetoothctl info "$1" 2>/dev/null | awk 'sub(/^[[:space:]]+Name: /, "") {print; exit}'
 }
 
 is_still_lost() {
