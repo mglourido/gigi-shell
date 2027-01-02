@@ -37,6 +37,7 @@ if (( solo_binarios && sin_binarios )); then
   echo "--solo-binarios y --sin-binarios se contradicen." >&2
   exit 2
 fi
+filtro="${filtro,,}"
 
 trabajos="${TRABAJOS_TEST:-}"
 if [[ -z "$trabajos" ]]; then
@@ -105,11 +106,26 @@ lanzar() {   # $1 nombre; el resto, la orden
 }
 
 informar() {
-  local id="$1" codigo="$2"
+  local id="$1" codigo="$2" python_ejecutadas="" python_omitidas=0
   unset 'pids[id]'
 
-  if (( codigo == 0 )); then
-    printf 'OK       %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"
+  if [[ "${nombres[id]}" == *.test.py ]]; then
+    python_ejecutadas=$(sed -n 's/^Ran \([0-9][0-9]*\) tests in .*/\1/p' "$resultados/$id" | tail -n 1)
+    python_omitidas=$(sed -n 's/^OK (skipped=\([0-9][0-9]*\)).*/\1/p' "$resultados/$id" | tail -n 1)
+    python_omitidas="${python_omitidas:-0}"
+  fi
+
+  if (( codigo == 0 )) && [[ -n "$python_ejecutadas" ]] \
+      && (( python_ejecutadas == python_omitidas )); then
+    printf 'OMITIDO  %s (Python no ejecutó ninguna prueba)\n' "${nombres[id]}"
+    tail -n 8 -- "$resultados/$id" | sed 's/^/         /'
+    omitidos=$((omitidos + 1))
+  elif (( codigo == 0 )); then
+    if (( python_omitidas > 0 )); then
+      printf 'OK       %s (%d s, %d pruebas omitidas)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))" "$python_omitidas"
+    else
+      printf 'OK       %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"
+    fi
     bien=$((bien + 1))
   else
     printf 'FALLO    %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"
@@ -172,7 +188,7 @@ ts=0
 [[ "$(node -p '!!process.features.typescript' 2>/dev/null)" == true ]] && ts=1
 
 while IFS= read -r t; do
-  [[ "$t" == *"$filtro"* ]] || continue
+  [[ "${t,,}" == *"$filtro"* ]] || continue
 
   if [[ -n "${orden_jaulas[$t]:-}" ]]; then
     if (( sin_jaulas )); then
@@ -236,7 +252,7 @@ if (( ! sin_binarios )); then
   [[ -d "$HOME/.cargo/bin" ]] && PATH="$HOME/.cargo/bin:$PATH"
   while IFS= read -r crate; do
     [[ -z "$crate" || "$crate" == \#* ]] && continue
-    [[ "$crate" == *"$filtro"* ]] || continue
+    [[ "${crate,,}" == *"$filtro"* ]] || continue
     # Desde su carpeta: ahí está el .cargo/config.toml que compila fuera del repo.
     if command -v cargo >/dev/null; then probar "$crate (Rust)" env -C "$crate" cargo test --quiet --locked; else omitir "$crate (Rust)" "falta cargo"; fi
   done < tests/binarios.txt

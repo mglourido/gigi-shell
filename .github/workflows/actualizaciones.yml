@@ -1,0 +1,25 @@
+name: Regresiones de actualizaciones
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  actualizaciones:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Instalar utilidades del monitor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends inotify-tools jq
+      - name: Probar estado y acciones de actualizaciones en AGS
+        working-directory: GiGiShell
+        run: TRABAJOS_TEST=2 ./tests/ejecutar.sh actualizaciones
+      - name: Probar el monitor de paquetes
+        working-directory: GiGiShell
+        run: TRABAJOS_TEST=2 ./tests/ejecutar.sh updates-monitor
