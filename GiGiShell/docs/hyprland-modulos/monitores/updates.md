@@ -79,4 +79,6 @@ re-exec al encender): solo periodic/interval piden reiniciar el script.
 
 Pruebas sin red ni instalaciones: `python3 tests/hypr/scripts/updates-monitor.test.py -v` (eventos durante
 consultas, transacciones largas y seguidas, SIGTERM, respaldo sin vigilancia, refresco local, generación del
-JSON, aplazamiento por juego con archivos ausentes y pids muertos).
+JSON, aplazamiento por juego con archivos ausentes y pids muertos; formatos y códigos de salida de Arch/Fedora,
+incluido `checkupdates` sin actualizaciones, error remoto y respaldo local). `bash tests/hypr/scripts/updates-monitor.test.sh`
+comprueba la detección de Debian/Ubuntu, el filtro de GPU y las preferencias de arranque.

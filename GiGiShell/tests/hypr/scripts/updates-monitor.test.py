@@ -305,6 +305,38 @@ printf '%s:%s\\n' "$have_inotify" "$?"
         self.assertEqual(datos["kernel"][0]["name"], "kernel")
         self.assertEqual((self.base / "llamadas").read_text().strip(), "-q --cacheonly check-update")
 
+    def test_arch_checkupdates_distingue_sin_pendientes_de_error_y_fallback_local(self):
+        self.simular_gestor("checkupdates")
+        pacman = self.bin / "pacman"
+        pacman.write_text("""#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$REGISTRO_GESTOR"
+cat "$PENDIENTES_PRUEBA"
+exit "${CODIGO_PACMAN:-0}"
+""")
+        pacman.chmod(0o755)
+
+        # checkupdates usa 2 para "al día". Un fallo de red, en cambio, conserva
+        # el estado publicado en vez de quitar iconos de actualización.
+        self.entorno["CODIGO_GESTOR"] = "2"
+        self.ejecutar("run_check red")
+        datos = json.loads((self.base / "updates.json").read_text())
+        self.assertEqual((datos["kernel"], datos["gpu"], datos["system"]), ([], [], 0))
+
+        salida = self.base / "updates.json"
+        salida.write_text('{"kernel":[{"name":"linux"}]}')
+        self.entorno["CODIGO_GESTOR"] = "1"
+        self.ejecutar("run_check red || :")
+        self.assertEqual(salida.read_text(), '{"kernel":[{"name":"linux"}]}')
+
+        # El refresco local pide --nosync y, si checkupdates falla, consulta
+        # pacman -Qu sin red para retirar solo lo que ya se instaló.
+        (self.base / "pendientes").write_text("linux 1 -> 2\n")
+        self.ejecutar("run_check local")
+        datos = json.loads(salida.read_text())
+        self.assertEqual(datos["kernel"][0]["name"], "linux")
+        self.assertEqual((self.base / "llamadas").read_text().splitlines(),
+                         ["", "", "--nosync", "-Qu"])
+
     def revisar(self, previo="", **entorno):
         self.entorno.update(entorno)
         r = self.ejecutar(f'enabled=true; REPO_SHELL="$2/repo.git"; {previo}\nrevisar')
