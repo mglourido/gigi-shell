@@ -1,43 +1,8 @@
 #!/usr/bin/env bash
-# GiGiShell — ficheros LOCALES de las shells (bash, zsh, fish).
-#
-# La configuración de las shells está partida en dos:
-#
-#   compartida, versionada          local de cada equipo, SIN versionar
-#   ~/.config/bash/bashrc           ~/.bashrc
-#   (sin compartido: fija ZDOTDIR)    ~/.zshenv
-#   ~/.config/zsh/gigishell.zshenv     $ZDOTDIR/.zshenv
-#   ~/.config/zsh/gigishell.zshrc      $ZDOTDIR/.zshrc
-#   ~/.config/fish/conf.d/gigishell.fish  $XDG_CONFIG_HOME/fish/config.fish
-#
-# El fichero local es el que la shell lee de verdad y el que tocan los
-# instaladores (rustup, bun, fnm, opam, el CLI de Antigravity...), que escriben
-# siempre en ~/.bashrc, $ZDOTDIR/.zshrc o config.fish y casi siempre con rutas
-# absolutas (/home/<usuario>/...). Por eso es el local y no el compartido: si
-# esos ficheros se versionaran, cada instalación ensuciaría el repo con rutas
-# que otro equipo no tiene; y uno «compilado» a partir de los dos tampoco sirve,
-# porque el instalador escribiría en el generado y la siguiente regeneración lo
-# borraría. El local empieza cargando el compartido y debajo acumula lo propio
-# de la máquina.
-#
-#   Compartido: alias, funciones, prompt, historial, plugins, ~/.local/bin y todo
-#               lo que deba ser igual en cualquier máquina.
-#   Local:      PATH y `source` de herramientas instaladas, rutas con el nombre
-#               de usuario y cualquier ajuste de un solo equipo.
-#
-# `bin/preflight.sh --installed` falla si el compartido contiene rutas de ese
-# tipo fuera de comentarios (/home/, .cargo/, .bun, opam-init, fnm env, depot_tools).
-# ~/.config/zsh/functions/*.zsh sigue versionado tal cual.
-#
-# ~/.zshenv (el que fija ZDOTDIR) tampoco se versiona, para no dejar ficheros en
-# la raíz del repo ni pisar el de quien instala: se crea si falta, y uno ajeno
-# sin ZDOTDIR no se toca sin --force.
-#
-# Este script crea el fichero local cuando falta. Uno que ya existe y NO carga el
-# compartido (el de /etc/skel de una instalación nueva, o el viejo versionado
-# entero) no se toca salvo con --force, que lo respalda antes: añadirle la línea
-# a ciegas duplicaría toda la configuración si ya la llevaba dentro.
-#
+# Crea los ficheros locales de bash, zsh y fish, que cargan la configuración compartida.
+# Los instaladores escriben rutas propias del equipo en los locales; no se versionan.
+# `--force` respalda antes de reemplazar un local que no cargue la configuración compartida.
+# Diseño y rutas: bin/CLAUDE.md.
 # Uso:
 #   bin/shell-local.sh            crea los que falten; avisa de los que no cargan el compartido
 #   bin/shell-local.sh --check    solo informa (exit 0 si todo OK)

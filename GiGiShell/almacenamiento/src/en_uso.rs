@@ -1,23 +1,6 @@
-//! Guarda de «algo está usando esto ahora mismo».
-//!
-//! Hay acciones que borran lo que un proceso en marcha está usando, y ninguna lo comprueba por sí
-//! misma:
-//!
-//! - **`cacheAur`**: yay/paru compilan dentro de `~/.cache/{yay,paru/clone}/<pkg>`. Un paquete que
-//!   se compila por PRIMERA vez aún no está instalado, así que el planificador ve su clon entero
-//!   como resto y lo borra a mitad de compilación; en una actualización caen `src/`, `pkg/` y el
-//!   `.pkg.tar` recién construido, que todavía no es la versión instalada.
-//! - **`huerfanos`**: yay instala las dependencias de compilación `--asdeps`, así que mientras
-//!   compila son huérfanas para pacman — y entre dos llamadas a pacman nadie tiene `db.lck`.
-//! - **`cachePaquetes`/`cachePaquetesTotal`**: el helper ya se niega con `db.lck`, pero lo dice
-//!   como `error`; aquí sale como lo que es, «ahora no».
-//! - **`cacheDesarrollo`**: un `cargo build` o un `npm install` en marcha lee esas cachés.
-//!
-//! La comprobación es leer `/proc/*/comm` una vez por acción vigilada: sin forks y sin coste
-//! cuando la acción no está en la lista. `comm` es el nombre del ejecutable (o del script, si se
-//! lanzó por shebang: `/usr/bin/npm` da `npm`), recortado a 15 bytes — todos los de abajo caben.
-//! No ve un `python -m pip` (su `comm` es `python`): cubrirlo obligaría a leer `cmdline` de cada
-//! proceso, y es el caso raro.
+//! Evita limpiar cachés mientras los procesos que las usan siguen activos. `bloqueantes` enumera
+//! los procesos por acción; se consulta `/proc/*/comm` (limitado a 15 bytes) una vez por acción.
+//! No detecta `python -m pip`, cuyo `comm` es `python`.
 
 use std::fs;
 

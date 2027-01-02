@@ -77,7 +77,7 @@ struct Datos {
     amenazas: VecDeque<Value>,
     ignorados: Vec<PathBuf>,
     velocidades: HashMap<String, Velocidad>,
-    /// Lo que tardan en cargar las firmas en este equipo.
+    /// Estimación inicial hasta que se mida una carga real.
     carga: f64,
 }
 

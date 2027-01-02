@@ -1,24 +1,6 @@
 #!/usr/bin/env bash
-# gigishell-tlp-apply — cambia la configuración TLP ("normal"/"ahorro") y el perfil de energía.
-#
-# ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-tlp-apply (install.sh paso `sistema`).
-# NO se symlinkea desde ~/GiGiShell: corre como root vía la regla /etc/sudoers.d/gigishell-tlp, y
-# apuntar a un script escribible por el usuario sería una escalada silenciosa (misma regla que
-# la regla udev de USB y i2c-dev; ver system/CLAUDE.md). Sus perfiles de confianza viven en
-# /etc/gigishell/tlp/, también root-owned; la copia versionada en ~/GiGiShell/system/tlp/ solo se
-# vuelve efectiva al reinstalar con sudo a propósito.
-#
-# Uso:  gigishell-tlp-apply {normal|ahorro|sav|ac|auto|status}
-#   normal|ahorro  copia /etc/gigishell/tlp/<modo>.conf -> /etc/tlp.conf (atómico) y aplica `tlp start`.
-#   sav            perfil de bajo consumo (`tlp power-saver`), sin tocar /etc/tlp.conf.
-#   ac             perfil de corriente en modo manual (`tlp ac`).
-#   auto           vuelve a automático con `tlp start`. NO con `tlp auto`: ese conserva el modo
-#                  manual y, si la fuente de alimentación no ha cambiado, también el perfil SAV.
-#   status         imprime el modo activo (contenido de /etc/gigishell/tlp/active, o "desconocido").
-#
-# sav|ac se anotan en /run/gigishell-tlp-perfil, que AGS lee sin root. Todo `tlp start` deshace ese
-# perfil, así que la anotación se borra siempre que se lanza uno. /run se vacía al reiniciar, igual
-# que el estado de TLP.
+# Cambia el perfil de TLP; uso, privilegios y perfiles: docs/hyprland-modulos/energia/tlp.md.
+# El helper es root-owned; sus acciones se limitan en sudoers.
 set -euo pipefail
 
 PROFILE_DIR=/etc/gigishell/tlp
@@ -42,9 +24,7 @@ case "$mode" in
   *) usage ;;
 esac
 
-# El acceso privilegiado puede venir de dos procesos AGS o de la consola.
-# El bloqueo cubre el cambio, su anotación y cualquier restauración.
-# Solo root puede abrirlo: `flock` se conforma con lectura y otro usuario podría retenerlo.
+# Serializa cambios privilegiados y restauraciones; el lock requiere ser root-owned.
 umask_previa=$(umask)
 umask 077
 exec 9>"$BLOQUEO"

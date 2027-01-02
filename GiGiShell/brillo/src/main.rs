@@ -1,13 +1,6 @@
-//! Respaldo de las teclas de brillo (XF86MonBrightnessUp/Down) cuando AGS no responde.
-//!
-//! El bind prueba antes `pedir-ags.sh brightness-up|down`; solo si falla llega aquí. Hace
-//! lo mismo que `servicios/pantalla/brightness.ts` en su tramo de HARDWARE: panel interno
-//! con `brightnessctl -c backlight`, monitor externo con `ddcutil setvcp 10`. No toca el
-//! gamma (`hyprsunset` es de AGS), no enseña OSD ni escribe `display.json`: cuando AGS
-//! vuelva, `detectDdc()` / el watcher de udev releen el hardware y el slider se pone al día.
-//!
-//! Constantes espejo de `atenuacion.ts` (`DIM_FLOOR`) y de `puentes.ts` (salto 0,1): si
-//! cambian allí, cambiarlas aquí. `bin/preflight.sh` avisa si difieren.
+//! Respaldo de las teclas de brillo cuando AGS no responde. Controla el brillo del hardware,
+//! sin gestionar gamma, OSD ni estado de pantalla. Sus constantes reflejan AGS y se validan
+//! con `bin/preflight.sh`. El contrato está en `docs/hyprland-modulos/energia/brillo.md`.
 
 use std::fs::{self, File};
 use std::path::PathBuf;

@@ -1,8 +1,8 @@
 // Tipos compartidos entre el programa BPF (guardian.bpf.c) y el userspace.
 //
 // ESPEJO BYTE A BYTE DEL C: estas structs son las claves/valores de los mapas BPF
-// (BPF_MAP_TYPE_HASH y similares) tal como los declara/declarará guardian.bpf.c
-// (Tarea 2). El kernel y userspace comparten memoria a través del mapa sin pasar
+// (BPF_MAP_TYPE_HASH y similares) tal como los declara guardian.bpf.c. El kernel
+// y userspace comparten memoria a través del mapa sin pasar
 // por (de)serialización: si un campo, su orden o su tamaño no coincide EXACTAMENTE
 // con el lado C, el mapa se lee/escribe con basura sin que nada avise — de ahí
 // `#[repr(C)]` en todas y el test de `size_of` de más abajo, que es lo único que

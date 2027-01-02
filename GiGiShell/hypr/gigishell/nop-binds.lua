@@ -1,37 +1,14 @@
--- gigishell/nop-binds.lua — los binds sordos, antes un fichero generado de 335 líneas
--- (scripts/generar-nop-binds.sh): un bind "sordo" (hl.dsp.no_op) por cada
--- combinación con SUPER que NO sea ya un atajo, para que SUPER+<tecla> no
--- escriba la tecla en la aplicación (comportamiento de Windows con la tecla
--- Win). Hyprland solo se traga una tecla si algún bind la captura; no hay
--- opción global (`catchall` solo se admite dentro de submaps — medido).
---
--- Ya NO hay regeneración ni parseo de `hyprctl binds`: al vivir en el mismo
--- config que los atajos reales, cada reload recalcula la lista solo — la tabla
--- `usados` que llena el envoltorio bind() de gigishell/keybinds.lua es la fuente,
--- fresca en cada ejecución. Desaparecen de paso las dos trampas del generador
--- (el parseo de `hyprctl binds -j` y el filtro de sus propios binds
--- para no auto-apagarse). El único modo de fallo restante: un atajo añadido
--- con hl.bind directo en vez del envoltorio queda con un no_op sordo de más —
--- inofensivo (Hyprland ejecuta ambos binds), ver el aviso gordo en keybinds.lua.
---
--- Este módulo se carga SIEMPRE al final del entry point, cuando ya está
--- registrado todo atajo real. hl.dsp.no_op() es interno al compositor: cero
--- forks por pulsación.
+-- Consume combinaciones SUPER sin atajo mediante binds no-op. Se carga al final,
+-- tras registrar los atajos reales; límites y preferencias: docs/hyprland-modulos/ventanas/nop-binds.md.
 
 local util = require("gigishell.util")
 
--- Ajuste: absorberSuperSinAtajo (Ajustes > Personalización > Ventanas y
--- escritorios). AUSENTE = ACTIVADO: solo un `false` literal desactiva — un
--- truthiness a secas leería el nil de una instalación sin la clave como
--- "apagado" y la función moriría en silencio (el primo Lua del tropiezo del
--- operador `//` de jq documentado por todo el repo). Se aplica en caliente
--- igual que antes: el setter de AGS ya recarga, y el reload re-evalúa esto.
+-- Ausente = activado; solo el booleano false desactiva la preferencia.
 if util.prefs().absorberSuperSinAtajo == false then
   return
 end
 
--- require cachea: esta es LA MISMA tabla que llenó keybinds.lua al registrar
--- sus atajos, y su misma función de normalizar — no una copia ni un re-parseo.
+-- Reutiliza la tabla registrada por keybinds.lua; no mantengas una copia.
 local kb = require("gigishell.keybinds")
 local usados, normalizar = kb.usados, kb.normalizar
 

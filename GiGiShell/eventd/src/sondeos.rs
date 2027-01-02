@@ -1,5 +1,5 @@
-//! Los dos SONDEOS: unidades en `failed` y SMART (disco a punto de fallar). Cada uno en su hilo, con su retardo de
-//! arranque (9 s / 11 s; antes 25/45, comprimidos en el issue #367) y detrás de la puerta de juego.
+//! Sondeos de unidades fallidas y SMART. Cada uno corre en su hilo tras el retardo de arranque y
+//! pasa por la puerta de juego.
 //!
 //! Siguen llamando a `systemctl` y `smartctl`: el trabajo está en esos programas y el
 //! fork cada 2 min / cada hora no cuesta nada.

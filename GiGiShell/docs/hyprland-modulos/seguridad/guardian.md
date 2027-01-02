@@ -13,6 +13,19 @@ Piezas: el daemon Rust `guardian/` (root, `/usr/local/bin/gigishell-guardian`, c
 `servicios/seguridad/guardian.ts` (cliente del socket), `modulos/guardian/VentanaGuardian.tsx` (la pregunta) y
 `modulos/ajustes/proteccion/`.
 
+## Mapa del código
+
+- [`main.rs`](../../../guardian/src/main.rs) es la entrada del daemon; `--tras-parada` limpia un anclaje huérfano y
+  `--depurar` expone el camino de diagnóstico.
+- En ejecución normal, [`daemon.rs`](../../../guardian/src/daemon.rs) multiplexa eventos y aplica los efectos de
+  [`motor.rs`](../../../guardian/src/motor.rs), que decide sin hacer E/S. [`bpf.rs`](../../../guardian/src/bpf.rs)
+  administra mapas y enlaces; [`fanotify.rs`](../../../guardian/src/fanotify.rs) responde a las aperturas pendientes.
+- [`proceso.rs`](../../../guardian/src/proceso.rs) resuelve identidades. [`politica.rs`](../../../guardian/src/politica.rs),
+  [`categorias.rs`](../../../guardian/src/categorias.rs), [`arranque.rs`](../../../guardian/src/arranque.rs) e
+  [`historial.rs`](../../../guardian/src/historial.rs) manejan datos y reconciliación. [`ipc.rs`](../../../guardian/src/ipc.rs)
+  y [`protocolo.rs`](../../../guardian/src/protocolo.rs) definen el límite con AGS. [`depurar.rs`](../../../guardian/src/depurar.rs)
+  es la sonda de un fichero que ejercita [`pruebas/riesgos.sh`](../../../guardian/pruebas/riesgos.sh) por BPF/fanotify.
+
 **Se instala APAGADO y apagado cuesta cero.** `instalar.sh` nunca hace `systemctl enable`; lo enciende el
 interruptor de Ajustes con `pkexec systemctl enable --now` (y lo apaga con `disable --now`), **con contraseña a
 propósito**: apagarlo sin ella sería la forma más fácil de saltárselo. Parado no hay ni un gancho en el kernel.

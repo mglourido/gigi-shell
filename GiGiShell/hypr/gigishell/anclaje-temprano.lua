@@ -1,57 +1,6 @@
--- gigishell/anclaje-temprano.lua — ancla DENTRO del compositor las ventanas
--- posteriores de una app lanzada, sin que lleguen a dibujarse en otro sitio.
---
--- EL PROBLEMA: la regla del exec (`[workspace N silent]`, la que pone
--- lanzar-anclado.py) solo cubre la PRIMERA ventana del proceso. Medido en
--- Hyprland 0.57.1: el token del exec caduca en 1 s y la regla se registra como
--- no persistente (Executor.cpp: `markAsExecRule(token, pid, false /* TODO */)`).
--- Las apps con splash se la gastan en ella: LibreOffice abre la splash en el
--- escritorio correcto, la cierra a los 0,7 s y Writer nace en el ACTIVO. Lo
--- mismo con los multiventana (las ventanas tardías de Steam). El observador de
--- anclaje.py las mueve después, pero llega tarde: socket → Python → hyprctl son
--- varios frames, y la ventana se ve aparecer en tu escritorio y saltar.
---
--- Lo nativo no sirve (leído en el fuente de 0.57.1):
---   · `misc.initial_workspace_tracking = 2` (token persistente) borra el token
---     cuando se cierra la PRIMERA ventana que lo usó (Window.cpp, unmap): justo
---     la splash. Y si no, dura 1337 meses y lo heredan los hijos de cualquier
---     terminal. Medido: con 2, Writer seguía naciendo en el activo.
---   · Una regla de usuario no puede casar por pid: `exec_pid`/`exec_token` son
---     internos, no están en MATCH_PROP_STRINGS (Rule.cpp). Y por clase no vale:
---     en LibreOffice cambia entre ventanas (splash sin clase, libreoffice-writer,
---     soffice).
---
--- LA SOLUCIÓN: `window.open` se emite SÍNCRONO dentro de mapWindow(), antes de
--- dibujar ningún frame. Mover la ventana ahí hace que nunca se pinte en el
--- escritorio equivocado. Medido en vivo: `openwindow …,1` y `movewindow …,9`
--- con la MISMA marca de tiempo, y el usuario sin moverse del 1.
---
--- Quién ancla qué: anclaje.py, al fijar la identidad de la app con su primera
--- ventana, registra aquí su pid con GiGiShell.anclar_pid(pid, ws) y lo suelta
--- al acabar la observación (GiGiShell.soltar_pid). Toda ventana nueva cuyo
--- proceso cuelgue de un pid registrado va a su escritorio; si cuelga de varios,
--- manda el ancestro más cercano. Es la misma regla 1 de `cede()` en anclaje.py
--- (el árbol de procesos manda), así que los dos lados reparten igual. Lo que no
--- cuelga del árbol (casos solo por clase) lo sigue moviendo anclaje.py.
---
--- Antes que el pid manda la ESPERA: mientras un lanzamiento aguarda su primera
--- ventana, la que case con su programa es suya aunque cuelgue del pid de otro
--- lanzamiento (dos Firefox seguidos: el proceso del primero crea la ventana del
--- segundo). Ver `esperas` más abajo.
---
--- El registro caduca solo a los TTL segundos: si el observador muriera sin
--- soltar, la entrada no se queda anclando ventanas para siempre.
---
--- El tope de ventanas manda (la jerarquía de siempre: el lanzador decide dónde
--- nace, el tope si cabe): a un destino LLENO no se trae, la ventana se queda
--- donde nació. No basta con dejárselo a limite-ventanas.lua, que la apartaría
--- después SIGUIÉNDOLA y te arrastraría a otro escritorio. El recuento es el
--- mismo, compartido en util.en_mosaico(). Orden de carga: ANTES que
--- limite-ventanas.lua, para que su `window.open` vea la ventana ya colocada.
---
--- Coste: sin nada registrado (casi siempre), el callback sale en el primer
--- `next()`. Con registro, lee unos pocos /proc/<pid>/stat: microsegundos,
--- lejos del timeout de 50 ms de los callbacks.
+-- Asigna antes del primer frame las ventanas posteriores a su escritorio de lanzamiento.
+-- Diseño y arbitraje con el tope de ventanas: docs/hyprland-modulos/ventanas/anclaje.md.
+
 local util = require("gigishell.util")
 
 local sin_smart_split = function(accion) return accion() end

@@ -235,18 +235,7 @@ end
 
 -- Escritorio ancla
 
--- El motor está en gigishell/ancla-escritorio.lua. Aquí vivía el workspace especial `magic` (toggle_special + mover ventana al
--- especial). Se quitó porque no se usaba, y su modo de fallo era desconcertante:
--- el scratchpad se DESTRUYE al quedarse vacío (misc.close_special_on_empty), y
--- un especial vacío que se abre no dibuja absolutamente nada — ni marco ni
--- fondo. O sea que el atajo funcionaba (verificado: los binds se registraban, el
--- dispatcher respondía y con una ventana dentro se veía a pantalla completa)
--- pero parecía roto en el único estado en que uno lo prueba. Si alguien lo echa
--- de menos: `hl.dsp.workspace.toggle_special("magic")` y
--- `hl.dsp.window.move({ workspace = "special:magic" })`.
---
--- Enlace TARDÍO por el mismo motivo que SUPER+ALT+C: si el módulo no cargó, el
--- atajo calla en vez de tumbar la sesión (util.carga ya avisó del fallo).
+-- Enlace tardío: si el módulo no cargó, el atajo queda inactivo y util.carga ya avisó.
 bind(mod .. " + S", function()
   if GiGiShell.saltar_ancla then GiGiShell.saltar_ancla() end
 end)

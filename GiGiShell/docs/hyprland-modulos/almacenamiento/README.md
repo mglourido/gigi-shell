@@ -31,6 +31,17 @@ Rust da pruebas al filtro de rutas que decide un `rm -rf` (`cargo test`, que `in
 programa en vez de un enjambre de `du`/`find`/`jq` (el análisis pasó de 1,1 s a 0,33 s: las categorías van en
 paralelo). Decisiones por acción:
 
+### Mapa del código
+
+- [`main.rs`](../../../almacenamiento/src/main.rs) despacha el CLI. [`analizar.rs`](../../../almacenamiento/src/analizar.rs)
+  construye el JSON de solo lectura y [`limpiar.rs`](../../../almacenamiento/src/limpiar.rs) ejecuta las acciones.
+- Ambos caminos comparten [`plan.rs`](../../../almacenamiento/src/plan.rs), que obtiene objetivos seguros de
+  [`rutas.rs`](../../../almacenamiento/src/rutas.rs). [`pacman.rs`](../../../almacenamiento/src/pacman.rs) aporta
+  el inventario de paquetes.
+- [`medir.rs`](../../../almacenamiento/src/medir.rs) mide objetivos; [`disco.rs`](../../../almacenamiento/src/disco.rs)
+  calcula espacio recuperado; [`en_uso.rs`](../../../almacenamiento/src/en_uso.rs) evita limpiar datos activos.
+  Las operaciones root cruzan desde `limpiar.rs` al helper `system/limpieza/gigishell-limpieza.sh`.
+
 - **AUR, sin yay.** Por clon de `~/.cache/yay/<pkgbase>` (o `~/.cache/paru/clone/`): pkgbase no instalado → fuera
   entero; instalado → se conserva `.git`, lo versionado (`git ls-files`) y el `.pkg.tar*` **de la versión
   instalada**, y se borra el resto (versiones viejas, tarballs, `src/`, `pkg/`).
