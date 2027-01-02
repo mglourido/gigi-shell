@@ -1,53 +1,5 @@
 #!/bin/bash
-#
-# ~/.config/inicializador/apps-inicio.sh — abre las apps que el usuario haya
-# puesto en la lista de inicio.
-#
-# ── Por qué vive en el inicializador y no en autostart.lua ────────────────────
-# La lista es DATO, no código: la escribe AGS (Ajustes > Apps al inicio) en
-# ~/.config/gigishell/apps-inicio.json y la lee este script. Añadir Spotify al
-# arranque no puede obligar a editar Lua — un error de sintaxis ahí deja la
-# sesión sin atajos salvo SUPER+Q (ver hypr/CLAUDE.md), que es
-# un precio absurdo por una línea de configuración personal. En autostart.lua
-# queda UNA sola línea, la que llama aquí, y no se vuelve a tocar.
-#
-# Ojo con la expectativa: esto NO corre "antes de Hyprland". No existe tal
-# momento para una app gráfica — hasta que el compositor no está en pie no hay
-# WAYLAND_DISPLAY al que conectarse, así que cualquier cosa con ventana nace
-# necesariamente dentro de la sesión. Lo que sí ocurre es que la lista es
-# independiente del config del compositor.
-#
-# ── El retardo entre apps ─────────────────────────────────────────────────────
-# Se lanzan de una en una con RETARDO_ENTRE segundos por medio. Media docena de
-# apps de escritorio arrancando a la vez (cada una con su runtime, su GL y su
-# lectura de configuración) es exactamente la avalancha que autostart.lua se
-# pasa entero evitando; aquí el usuario puede crearla con tres clics. El primer
-# lanzamiento no espera: el retardo va ENTRE apps, no delante de la primera —
-# el retardo del arranque global ya lo pone el `sleep` del punto de llamada.
-#
-# ── Una sola vez por sesión ───────────────────────────────────────────────────
-# `hyprctl reload full-reset` REPITE el autostart (es su razón de ser), y sin
-# guarda eso significaría un segundo Spotify cada vez que se recarga el
-# compositor mientras se afina algo. La marca va en $XDG_RUNTIME_DIR (tmpfs, se
-# vacía al apagar) y lleva el HYPRLAND_INSTANCE_SIGNATURE, que cambia con cada
-# arranque del compositor: así una sesión nueva sí lanza, y una recarga de la
-# misma sesión no. `--forzar` se la salta para poder probar a mano.
-#
-#   apps-inicio.sh                 # arranque normal (una vez por sesión)
-#   apps-inicio.sh --forzar        # lanza todo aunque ya se hiciera
-#   apps-inicio.sh --probar <id>   # lanza SOLO esa entrada, activa o no
-#
-# ── Cómo se lanza cada app ────────────────────────────────────────────────────
-# Por `hl.dsp.exec_cmd(cmd, {workspace='N silent'})`, no por un `sh -c` a secas,
-# porque la regla se aplica AL MAPEAR la ventana: la app nace ya en su
-# escritorio en vez de aparecer en el activo y ser movida después (ver la
-# cabecera de hypr/scripts/lanzar-anclado.py, que documenta ese parpadeo). Y
-# porque `silent` —no llevarte al escritorio de destino— solo existe como regla
-# de exec; probado, `[noinitialfocus]` NO es una regla de exec y la ventana roba
-# el foco igual.
-#
-# Si Hyprland rechaza el dispatch, se abre con `setsid sh -c` en la sesión
-# actual. `hyprctl` puede indicar el rechazo en stdout y salir con código 0.
+# Ejecuta la lista de apps una vez por sesión. Diseño y opciones: docs/hyprland-modulos/inicio/apps-inicio.md.
 
 set -u
 
@@ -66,8 +18,7 @@ esac
 [ -r "$CONFIG" ] || exit 0
 command -v jq >/dev/null 2>&1 || exit 0
 
-# Marca de "ya lanzado en esta sesión". Sin runtime dir no hay dónde ponerla:
-# se sigue lanzando (mejor un duplicado improbable que no arrancar nunca).
+# Sin runtime dir no se puede guardar la marca; se prioriza lanzar las apps.
 marca=""
 if [ "$modo" = "arranque" ] && [ -n "${XDG_RUNTIME_DIR-}" ]; then
     mkdir -p "$XDG_RUNTIME_DIR/gigishell" 2>/dev/null
@@ -75,15 +26,12 @@ if [ "$modo" = "arranque" ] && [ -n "${XDG_RUNTIME_DIR-}" ]; then
     [ -e "$marca" ] && exit 0
 fi
 
-# El comando, como literal de cadena Lua entre comillas simples. Un `Exec=` de
-# .desktop trae comillas de los dos tipos y barras invertidas; se escapa lo que
-# rompería el literal en vez de usar corchetes largos [[…]], que fallarían con
-# un `]]` dentro del comando (mismo razonamiento que lanzar-anclado.py).
+# Escapa el comando como literal Lua; `[[...]]` no sirve si contiene `]]`.
 literal_lua() {
     printf "'%s'" "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/\\\\'/g")"
 }
 
-# ¿Respondió hyprctl "ok"? Ver la nota sobre el código de salida en la cabecera.
+# Hyprland puede rechazar el dispatch y devolver código 0; validar también stdout.
 dispatch_ok() {
     local salida
     salida=$(hyprctl dispatch "$@" 2>/dev/null) || return 1
@@ -109,19 +57,14 @@ lanzar() {
     setsid sh -c "$cmd" >/dev/null 2>&1 &
 }
 
-# Cada entrada viaja en base64 y se vuelve a parsear con jq. Con `@tsv` habría
-# bastado hasta el primer comando con una barra invertida o una tabulación
-# dentro: jq las emite escapadas y el comando llegaría alterado, sin un solo
-# error por medio.
+# Base64 conserva barras y tabuladores del comando al transportar cada entrada por líneas.
 if [ "$modo" = "probar" ]; then
     filtro='if type != "object" then error("la raíz debe ser un objeto") else . end | (if (has("apps") | not) or .apps == null then [] elif (.apps | type) == "array" then .apps else error("apps debe ser una lista") end)[] | select((.id // "") == $id) | @base64'
 else
     filtro='if type != "object" then error("la raíz debe ser un objeto") else . end | (if (has("apps") | not) or .apps == null then [] elif (.apps | type) == "array" then .apps else error("apps debe ser una lista") end)[] | select(.activo != false) | @base64'
 fi
 
-# Capturar la salida permite comprobar el código de jq antes de procesar nada.
-# Con sustitución de proceso, un JSON inválido fallaba dentro del productor y
-# el while acababa vacío, escribiendo igualmente la marca de esta sesión.
+# Comprobar el resultado de jq antes del bucle evita marcar como lanzado un JSON inválido.
 filas=$(jq -r --arg id "$id_probar" "$filtro" "$CONFIG" 2>/dev/null) || exit 0
 
 primera=1
@@ -139,8 +82,7 @@ while IFS= read -r fila || [ -n "$fila" ]; do
     lanzar "$cmd" "$escritorio" "$silencioso"
 done <<< "$filas"
 
-# La marca se pone al final y solo si jq validó y leyó la lista: dejarla antes
-# convertiría un JSON ilegible en "esta sesión ya lanzó sus apps".
+# Escribe la marca solo después de leer la lista correctamente.
 [ -n "$marca" ] && : > "$marca"
 
 exit 0

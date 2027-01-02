@@ -1,57 +1,12 @@
 #!/usr/bin/env bash
-# USB monitor — avisa de conexión/desconexión de dispositivos y, si son de
-# almacenamiento, ofrece expulsarlos con seguridad y reparar el volumen si viene
-# sucio.
-#
-# Totalmente dirigido por eventos: `udevadm monitor` bloquea en el socket de
-# uevents del kernel/udev, cero polling. Con --property las propiedades llegan
-# dentro del propio evento, así que no hay un `udevadm info` extra por dispositivo;
-# el único fork por evento real es notify-send (y los subshells de los botones).
-#
-# ── Dos subsistemas, un solo stream ───────────────────────────────────────────
-# Escuchamos `usb` (el dispositivo físico) y `block` (el disco/particiones que
-# expone si es almacenamiento). Un pendrive genera AMBOS, así que sin cuidado
-# saldrían dos popups por enchufe. Regla: si el dispositivo USB es de la clase
-# "mass storage", el aviso genérico se CALLA y habla el evento de bloque, que
-# sabe el modelo, el sistema de ficheros y puede ofrecer "Expulsar".
-#
-# La clase se lee de ID_USB_INTERFACES (p.ej. ":080650:"), donde cada interfaz son
-# 6 dígitos y 08 es mass-storage. Como las entradas son de largo fijo y van entre
-# ':', buscar ":08" solo puede casar al principio de una entrada.
-#
-# DEVTYPE=usb_device (vs. usb_interface) es la forma canónica de udev de distinguir
-# el dispositivo físico de sus sub-nodos por interfaz.
-#
-# ── Por qué el aviso genérico se DIFIERE en vez de decidirse en el acto ───────
-# Adivinar la clase desde el evento del usb_device es una heurística que falla en
-# los dos sentidos, y cuando falla salen DOS popups por un solo enchufe: primero
-# "USB conectado — dispositivo desconocido" y acto seguido el de almacenamiento
-# con el nombre bueno. Casos vistos: la propiedad no viene en el bloque (llega un
-# evento con las propiedades a medias), o el dispositivo se engancha a usb-storage
-# por una interfaz de clase PROPIETARIA (ff…, típico de lectores de tarjetas y
-# algunas carcasas) y por tanto sin ningún ":08" que mirar.
-#
-# La señal fiable no es la clase declarada: es el hecho OBSERVADO de que el
-# dispositivo acabe exponiendo un dispositivo de bloque. Eso solo se sabe unos
-# instantes después, así que el aviso genérico se retiene DEFER_SECS y se cancela
-# si en esa ventana llega un evento de bloque de ESE mismo dispositivo. El enlace
-# entre ambos es DEVPATH: el del bloque cuelga del árbol del usb_device
-# (…/usb1/1-5 → …/usb1/1-5/1-5:1.0/host…/block/sdb), o sea que el del padre es
-# PREFIJO del hijo. Es una relación exacta, no una correlación por tiempo: dos
-# dispositivos enchufados a la vez no se cancelan el uno al otro.
-#
-# El coste es que un teclado tarda DEFER_SECS en anunciarse. Es un popup
-# informativo y pasivo, así que se prefiere eso a un falso "dispositivo
-# desconocido". Los dos atajos (ID_USB_INTERFACES y sysfs) siguen ahí para el
-# camino común: un pendrive normal se calla YA, sin pagar la espera ni tocar
-# disco.
+# Monitoriza eventos USB y ofrece acciones seguras para almacenamiento.
+# Decisiones del stream, agrupación, caché y reparación: docs/hyprland-modulos/usb/README.md.
 
 EJECT="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/usb-eject.sh"
 OPEN="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/usb-open.sh"
 REPAIR="${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/usb-repair.sh"
 
-# Marca de «sucio» para el menú USB de AGS (ver lib/usb-sucios.sh). Sin la librería no hay
-# marca y el menú no ofrece Reparar; el resto sigue igual.
+# La marca permite que el menú USB ofrezca «Reparar» cuando se conoce el estado del volumen.
 # shellcheck source=lib/usb-sucios.sh
 source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/usb-sucios.sh" 2>/dev/null || {
     usb_marcar_sucio() { :; }; usb_desmarcar_sucio() { :; }
@@ -60,8 +15,7 @@ source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/li
 NOTIF_APP="USB"
 # shellcheck source=lib/notif.sh
 if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif.sh" 2>/dev/null; then
-    # Sin la librería se pierde la IDENTIDAD del aviso (deja de poder configurarse por
-    # separado en Ajustes > Notificaciones > Sistema), pero NO el aviso: eso sería peor.
+    # Sin la librería se pierde la categoría configurable, pero se conserva el aviso.
     notificar() {
         shift
         local -a _a=(); [[ -n "${NOTIF_APP:-}" ]] && _a=(-a "$NOTIF_APP")
@@ -69,14 +23,7 @@ if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scrip
     }
 fi
 
-# ── Agrupación: un enchufe, un aviso; varios a la vez, TAMBIÉN un aviso ───────
-# La fusión por parentesco de más abajo arregla "un dispositivo, varios eventos",
-# pero deja pasar el caso HERMANOS: enchufar (o retirar) un hub con tres pendrives
-# son tres dispositivos distintos, ninguno antecesor de otro, y salían tres popups
-# seguidos diciendo lo mismo. Como todos vencen su espera en el mismo instante, el
-# volcado del temporizador es el lote natural: se encolan y sale un único
-# "3 dispositivos USB conectados" con los tres nombres en el cuerpo. Ver
-# lib/notif-agrupar.sh.
+# ── Agrupación de avisos USB ──────────────────────────────────────────────────
 if ! source "${GIGISHELL_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}/scripts/lib/notif-agrupar.sh" 2>/dev/null; then
     declare -A _NGF_EV=() _NGF_URG=() _NGF_TMO=() _NGF_TIT=()
     notif_grupo()   { _NGF_EV[$1]=$2 _NGF_URG[$1]=$3 _NGF_TMO[$1]=$4 _NGF_TIT[$1]=$5; }
@@ -96,43 +43,15 @@ rm -rf "$PENDING_DIR"
 mkdir -p -m 700 "$PENDING_DIR" || exit 1
 trap 'rm -rf "$PENDING_DIR"' EXIT
 
-# ── Caché de identidad: quién era el que se acaba de ir ──────────────────────
-# El `remove` de un usb_device NO trae ID_MODEL de forma fiable (el del nodo padre
-# casi nunca), y udev tampoco puede consultarlo: el dispositivo ya no está en
-# sysfs. De ahí el «dispositivo desconocido» que solo aparecía al DESCONECTAR,
-# mientras que al conectar el nombre salía bien. La única forma de saberlo es
-# haberlo guardado al ENCHUFAR, indexado por lo único que el remove sí trae
-# siempre: el DEVPATH (o sea, el puerto).
-#
-# A DIFERENCIA de los pendientes, este directorio NO se borra al arrancar ni en el
-# trap de salida, y es deliberado: recargar el monitor es `pkill` + relanzar (o
-# `hyprctl reload full-reset`), y borrar aquí dejaría sin nombre la futura
-# desconexión de todo lo que ya estuviera enchufado — justo el caso que esto
-# existe para arreglar. Un pendiente huérfano es un aviso que nadie reclamará
-# (basura activa); una entrada de caché huérfana es solo un nombre que quizá no
-# haga falta (basura pasiva). De las huérfanas se encarga prune_cache(), no un
-# `rm -rf`. Vive en XDG_RUNTIME_DIR y no en ~/.cache a propósito: los DEVPATH se
-# reutilizan entre arranques, así que sobrevivir al reboot sería nombrar el
-# puerto en vez del dispositivo.
+# ── Caché de identidad por DEVPATH ────────────────────────────────────────────
+# Se conserva al reiniciar el monitor para poder nombrar dispositivos ya conectados.
 CACHE_DIR="${GIGISHELL_USB_CACHE_DIR:-${XDG_RUNTIME_DIR:-/tmp}/gigishell-usb-cache}"
 # Sin caché se sigue: esto es mejor texto, no un requisito de funcionamiento — de
 # ahí que aquí no haya el `|| exit 1` que sí lleva PENDING_DIR.
 mkdir -p -m 700 "$CACHE_DIR" 2>/dev/null || CACHE_DIR=""
 
-# Vencimiento de cada pendiente, en epoch y EN MEMORIA del proceso principal.
-#
-# Antes cada pendiente llevaba su propio `( sleep DEFER_SECS; … ) &`: el reloj vivía
-# en un subshell, y por eso el aviso tenía que salir DESDE el subshell, donde no hay
-# forma de saber que hay otros dos hermanos a punto de notificar lo mismo. Ahora el
-# reloj es el `read -t` del bucle principal (que ya estaba bloqueado ahí sin hacer
-# nada) y quien notifica es el proceso que lo sabe TODO. Ventajas de propina: cero
-# subshells por evento y ninguna carrera entre reclamar y cancelar, porque solo hay
-# un actor tocando los pendientes.
+# Vencimientos en epoch, gestionados por el proceso principal para agrupar y cancelar avisos.
 declare -A pending_at=()
-# Los arrays asociativos de bash NO conservan el orden de inserción (recorrerlos da
-# un orden de hash), y en un aviso agrupado eso se ve: los tres dispositivos del hub
-# salían listados en orden arbitrario. `pending_orden` guarda el orden de llegada,
-# que es el único que le significa algo a quien lee el popup.
 declare -a pending_orden=()
 
 subsystem=""; action=""; devtype=""; devname=""; devpath=""
@@ -306,10 +225,8 @@ defer_usb_notice() {
     pending_orden+=("$f")
 }
 
-# Cancela los avisos de CONEXIÓN pendientes de este dispositivo o de cualquier
-# antecesor suyo. Se llama con el DEVPATH de un evento de bloque (el hijo) y
-# también al desconectar (mismo DEVPATH), para que enchufar y tirar del pendrive
-# antes de DEFER_SECS no saque un "conectado" DESPUÉS del "desconectado".
+# Cancela avisos del dispositivo y sus antecesores; así una retirada rápida no deja
+# vencer un aviso de conexión después del de desconexión.
 cancel_usb_notice() {
     local dev=$1 f stored
     [[ -n "$dev" ]] || return
@@ -321,28 +238,8 @@ cancel_usb_notice() {
     done
 }
 
-# ── Desconexión: un tirón físico, un aviso ───────────────────────────────────
-# Un dispositivo compuesto o detrás de un hub expone VARIOS usb_device anidados,
-# y al retirarlo el kernel emite un `remove` por cada uno. Como el aviso colgaba
-# de ese evento, salían dos popups por un solo tirón — y el del nodo padre suele
-# no traer ID_MODEL, de ahí el "dispositivo desconocido" que acompañaba al bueno.
-# Es la misma causa que en la conexión (ahí el padre es el que se cuela), así que
-# el arreglo es el espejo: retener el aviso DEFER_SECS y fusionar los removes
-# emparentados por DEVPATH en uno solo, con el mejor nombre disponible.
-#
-# La regla de fusión es asimétrica a propósito, y esa asimetría es lo que hace
-# que funcione llegue el padre antes o después que los hijos (el kernel suele
-# emitir hijo→padre, pero no se depende de ello):
-#
-#   · el entrante DESCIENDE de un pendiente → lo absorbe y se queda con SU
-#     devpath (el más profundo, que es la función real y la que tiene nombre);
-#   · el entrante es ANTECESOR de un pendiente → se descarta, porque el hijo ya
-#     cubre ese tirón. Solo cede su etiqueta si el hijo no tenía nombre.
-#
-# Guardar el devpath MÁS PROFUNDO es lo que evita colapsar hermanos: al retirar
-# un hub con tres pendrives, los tres son hermanos entre sí (ninguno desciende de
-# otro) → tres avisos, uno por dispositivo, y el remove del hub se descarta. Si
-# se guardara el del hub, los tres se fusionarían en un único aviso.
+# ── Desconexión: fusiona removes relacionados por DEVPATH ─────────────────────
+# Conserva la ruta más profunda; así un remove del hub no agrupa sus dispositivos hermanos.
 defer_usb_removal() {
     local dev=$1 label=$2 known=$3 f stored slabel sknown covered=0 tmp
     [[ -n "$dev" ]] || { notify_usb usb.desconectado "desconectado" "$label"; return; }
@@ -357,12 +254,7 @@ defer_usb_removal() {
             [[ "$known" == 1 ]] || { label=$slabel; known=$sknown; }
             rm -f "$f"; unset 'pending_at[$f]'
         elif [[ "$stored" == "$dev"/* || "$dev" == "$stored" ]]; then
-            # El pendiente ya cubre este tirón. Solo le pasamos el nombre si él
-            # no lo tenía. La escritura sigue siendo atómica (tmp + mv) aunque ya
-            # no haya subshell que pueda leerlo a medias: el fichero es el registro
-            # y dejarlo a medias por un fallo de disco costaría el aviso entero.
-            # El VENCIMIENTO no se toca: lo marca el primer evento del tirón, para
-            # que mejorar el nombre no retrase el aviso otros DEFER_SECS.
+            # Mejora la etiqueta sin extender el plazo de este tirón.
             if [[ "$known" == 1 && "$sknown" != 1 ]]; then
                 tmp="$PENDING_DIR/.tmp.$$.$((++pending_n))"
                 printf '%s\n%s\n1\n' "$stored" "$label" > "$tmp" && mv "$tmp" "$f"
@@ -378,14 +270,8 @@ defer_usb_removal() {
     pending_orden+=("$f")
 }
 
-# ── Disparo de los pendientes vencidos ────────────────────────────────────────
-# Lo llama el bucle principal cuando se le agota el `read -t`. Todo lo que vence en
-# la misma pasada sale en UNA notificación por verbo (ver notif_grupo arriba).
-#
-# La etiqueta se relee del fichero y no de lo que se guardó al crearlo: un `remove`
-# posterior ha podido mejorar el nombre («dispositivo desconocido» → el bueno)
-# reescribiendo el pendiente, y usar el valor viejo era el bug que la fusión existe
-# para evitar.
+# ── Disparo agrupado de pendientes vencidos ───────────────────────────────────
+# Lee el fichero actual: un remove posterior puede haber mejorado la etiqueta.
 fire_due_pendings() {
     local ahora f stored slabel
     local -a quedan=()

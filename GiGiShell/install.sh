@@ -580,14 +580,8 @@ if [[ "$MODO_INSTALACION" != solo-paquetes ]]; then
   fi
 fi
 
-# Perfil de GPU de esta máquina, deducido del hardware. Vive aquí arriba y no dentro
-# del paso `gpu` porque lo necesitan DOS pasos: `paquetes` (para saber si hay que
-# instalar el driver VA-API de NVIDIA) y `gpu` (para escribir el perfil). Tenerlo dos
-# veces era garantía de que un día dejaran de coincidir.
-#
-# Se lee /sys y no `lspci`: este modo puede correr con --sin-paquetes, donde pciutils
-# no está garantizado, y un `command -v lspci` fallido dejaría el perfil sin elegir sin
-# que se note. Clases PCI 0x03xxxx = VGA / 3D controller / Display controller.
+# Comparte la detección GPU entre los pasos `paquetes` y `gpu`.
+# Lee /sys para que también funcione con --sin-paquetes, sin depender de pciutils.
 detectar_perfil_gpu() {
   local dispositivo clase vendor nvidia=0 integrada=0 amd=0 encontrada=0
   for dispositivo in /sys/bus/pci/devices/*; do
@@ -637,15 +631,8 @@ limpiar_keepalive() {
 }
 trap limpiar_keepalive EXIT
 
-# Descargas largas que NO bloquean a nadie: se lanzan en segundo plano en cuanto es
-# posible y se recogen al final, justo antes de validar.
-#
-# Las dos son puro tráfico de red y ningún paso intermedio depende de ellas:
-#   - pkgfile      lista de archivos de los repositorios; solo la usa `command-not-found`.
-#   - firmas ClamAV ~200 MB; solo las usa el escáner de descargas, ya en sesión.
-# Antes se hacían en serie en mitad del instalador y su tiempo se SUMABA al de todo lo
-# demás. Ahora se solapan con la instalación de paquetes, el checkout, los symlinks, los
-# perfiles, el CSS y las bases MIME.
+# Descarga pkgfile y las firmas de ClamAV en segundo plano; ningún paso intermedio las necesita.
+# Se esperan antes de validar para solaparlas con el resto de la instalación.
 PKGFILE_PID=""
 CLAMAV_PID=""
 esperar_descargas_de_fondo() {
@@ -724,20 +711,8 @@ resumen_degradado() {
   fi
 }
 
-# Instala una regla sudoers a partir de su plantilla versionada.
-#
-# VIVE AQUÍ, EN EL NIVEL SUPERIOR, y no dentro del bloque del paso `mime` como estaba:
-# quien la llama es el paso `sistema` (TLP, ClamAV, limpieza), así que omitir MIME no debe
-# impedir que la función esté definida y pueda usarse.
-# La primera llamada salía con 127 «orden no encontrada», que con `set -e` ABORTA el
-# instalador entero. Una función no es un paso; no puede colgar de que un paso corra. Tres bloques hacían
-# esto mismo copiado y pegado (TLP, ClamAV, limpieza), cada uno con su `mktemp` sin
-# comprobar: si /tmp estaba lleno o era de solo lectura, `mktemp` fallaba, `sed` escribía
-# en una ruta vacía y `visudo -cf ""` validaba cualquier cosa. Aquí se comprueba una vez.
-#
-# El orden importa y es el mismo de antes: se materializa el usuario real en un temporal,
-# se VALIDA con visudo y solo entonces se instala. Una regla sudoers malformada en
-# /etc/sudoers.d rompe sudo en toda la máquina, así que nunca se escribe sin validar.
+# Materializa y valida la plantilla con visudo antes de instalarla: una regla rota puede inutilizar sudo.
+# La función vive fuera de los pasos porque `sistema` la usa aunque se omita MIME.
 instalar_sudoers() {
   local plantilla="$1" destino="$2" aviso="$3" tmp resultado=0
   [[ -r "$plantilla" ]] || { warn "Falta la plantilla sudoers $plantilla; $aviso"; return 1; }
@@ -836,15 +811,8 @@ asegurar_ayudante_aur() {
   AYUDANTE_AUR="$eleccion"
 }
 
-# Rust es OBLIGATORIO: los procesos del shell que pasaron a Rust (eventd, almacenamiento,
-# brillo, notif-respaldo, vista-escritorio, transicion-fondo) ya no tienen versión bash o
-# TypeScript de respaldo, así que sin compilarlos el shell queda a medias. Si falta, se
-# instala con el instalador oficial de rustup; si después sigue sin haber, se cancela.
-# (Cuando la distribución traiga Rust como trae gcc para C, esto pasará a ser un paquete
-# más de la lista.)
-#
-# Se comprueba `cargo --version` y no solo `command -v cargo`: el paquete `rustup` de
-# pacman deja el proxy `cargo` sin toolchain, y ese proxy existe pero no compila nada.
+# Rust es obligatorio porque los binarios no tienen respaldo en Bash o TypeScript.
+# Comprueba `cargo --version`: el proxy de rustup puede existir sin toolchain.
 rust_listo() { cargo --version >/dev/null 2>&1; }
 asegurar_rust() {
   # rustup deja cargo en ~/.cargo/bin, que no siempre está en el PATH de un script no
@@ -867,27 +835,9 @@ asegurar_rust() {
 
 PAQUETES_FALLIDOS=()
 
-# UNA transacción para todo: sincronización, actualización del sistema, repos oficiales y AUR.
-#
-# Antes eran tres pasadas: `sudo pacman -Syyu` (con -yy, que vuelve a bajar TODAS las bases
-# aunque estén al día), `sudo pacman -S` con la lista oficial y `paru/yay -S` con AGS/Astal.
-# Tres confirmaciones, tres resoluciones de dependencias y la base sincronizada dos veces.
-# Con `-Syu --needed` en el ayudante: las bases se bajan solo si cambiaron, lo ya instalado y
-# al día no se reinstala, y si un repo configurado ofrece AGS/Astal como binario
-# (chaotic-aur) se coge esa versión en vez de compilar `libastal-meta`.
-# Contrapartida asumida: el ayudante, con -u, también actualiza los paquetes de AUR.
-#
-# Un solo paquete malo no se lleva por delante al resto: antes, con `set -e`, un nombre
-# renombrado río arriba tumbaba el instalador antes de los symlinks. Si el lote falla
-# (un nombre renombrado, un conflicto) se reintenta paquete a paquete con `-S --needed`
-# —la base ya está sincronizada— para aislar al culpable y seguir con los demás. Lo que no
-# entre se anota y sale en el resumen final.
-#
-# Pero rechazar la confirmación TAMBIÉN sale con 1: pacman, yay y paru no distinguen «el
-# usuario dijo que no» de «un paquete falló». Sin preguntar, un «no» acababa en el bucle de
-# reintentos, con la salida tapada y cada paquete esperando una confirmación invisible:
-# parecía colgado. Así que, con alguien delante, se le pregunta; «no» (el predeterminado)
-# detiene el instalador. Con ASSUME_YES=1 nadie pudo rechazar nada: fue un fallo real.
+# Una sola transacción `-Syu --needed` evita resolver y sincronizar cada grupo por separado.
+# Si falla el lote, reintenta paquete a paquete para aislar el que no se pudo instalar.
+# La confirmación rechazada también devuelve 1; con terminal se distingue de un fallo antes de reintentar.
 paquetes_instalar() {
   local -a disponibles=("$@") fallidos=()
   local paquete
@@ -977,15 +927,7 @@ install_packages() {
   local official=(
     git curl python xdg-utils shared-mime-info base-devel util-linux polkit
     less man-db tar hwinfo openbsd-netcat
-    # Estas cuatro llegaban SIEMPRE como dependencia transitiva de otra cosa, así que
-    # nunca se notó que no estaban declaradas. Se declaran porque su ausencia no da
-    # error, da un escritorio a medias:
-    #   procps-ng  pgrep/pkill — los usan los scripts; sin ellos ningún *-monitor.sh se
-    #              relanza ni se detiene, y `hyprctl reload full-reset` deja duplicados.
-    #   glib2      gsettings (el tema oscuro y los iconos de las apps GTK, autostart.lua)
-    #              y `gio trash`, que es como manda a la papelera Ajustes > Almacenamiento.
-    #   fontconfig fc-match, que es con lo que preflight.sh comprueba las fuentes.
-    #   gawk       awk con extensiones GNU en los scripts de análisis.
+    # Dependencias directas de comandos usados por el shell: procps-ng, glib2, fontconfig y gawk.
     procps-ng glib2 fontconfig gawk
     # expac: el inventario de paquetes de Ajustes > Almacenamiento (nombre, tamaño en bytes,
     # razón de instalación, fecha y descripción de una pasada). `pacman -Qi` hace lo mismo en
@@ -1006,41 +948,15 @@ install_packages() {
     # terminaba "completa" y arrancaba en un TTY, sin nada que lanzara Hyprland. El paso
     # `sddm` lo configura y lo activa; aquí solo se garantiza que el paquete exista.
     sddm
-    # Los tres Qt que necesita el TEMA del saludador (system/sddm/tema/, ver su README):
-    #   qt6-svg               los iconos de Assets/ son SVG; sin él los botones de
-    #                         apagar/reiniciar/usuario salen en blanco.
-    #   qt6-multimedia-ffmpeg el fondo es un .mp4; sin el backend de ffmpeg el vídeo no
-    #                         arranca y se queda el PNG de reserva. No da ningún error:
-    #                         parece que el tema simplemente no está animado.
-    #   qt6-virtualkeyboard   el teclado en pantalla. Es el peligroso de los tres: el paso
-    #                         `sddm` solo escribe InputMethod=qtvirtualkeyboard si encuentra
-    #                         su módulo QML, porque fijarlo sin el paquete deja el greeter
-    #                         sin arrancar (pantalla negra al encender, sin mensaje).
+    # SDDM necesita SVG, FFmpeg para el vídeo y el módulo QML del teclado virtual.
     qt6-svg qt6-multimedia-ffmpeg qt6-virtualkeyboard
-    # hyprcursor: Hyprland ya depende de la librería, pero el paso 10 usa el
-    # BINARIO hyprcursor-util (mismo paquete) para generar la mitad hyprcursor
-    # del tema de puntero. Se pide explícito para que sea una dependencia
-    # declarada del instalador y no un efecto colateral de otro paquete.
-    #
-    # xcur2png NO es adorno: `hyprcursor-util --extract` no lee los XCursor él mismo,
-    # se los pasa a ese binario (comprueba `xcur2png --help` y aborta con "missing
-    # dependency: -x requires xcur2png"). El paquete hyprcursor NO lo arrastra —en Arch
-    # ni siquiera figura como optdepend— así que en una máquina recién instalada el paso
-    # 10 fallaba SIEMPRE, y el aviso que salía ("no pude generar el tema hyprcursor
-    # 'Bibata-Modern-Ice' … elige otro con --list") mandaba a cambiar de tema cuando
-    # ningún tema iba a funcionar. Aquí la única cura es declararlo.
+    # hyprcursor-util genera la mitad del compositor; necesita xcur2png, que no es transitiva.
     hyprcursor xcur2png
-    # xorg-xwayland: hypr/gigishell/reglas.lua tiene reglas específicas para ventanas
-    # XWayland (el arreglo de arrastres) y monitores.lua configura su escalado. Hyprland
-    # solo lo recomienda, no lo requiere: sin él las apps X11 (Steam, juegos, instaladores)
-    # no abren y el fallo aparece como "la app no arranca", no como una dependencia ausente.
+    # XWayland permite abrir apps X11; Hyprland no lo instala como dependencia requerida.
     xorg-xwayland
     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk qt6-wayland qt6ct
     gjs gtk4-layer-shell gobject-introspection dart-sass
-    # noto-fonts (además del -emoji): qt6ct/qt6ct.conf fija "Noto Sans" y "Noto Sans Mono"
-    # como fuentes general y monoespaciada de TODAS las apps Qt, y preflight.sh lo exige.
-    # Solo estaba noto-fonts-emoji, que no trae ninguna de las dos: sin esto Qt cae a la
-    # fuente sustituta que le toque y las ventanas salen con otra tipografía y otra métrica.
+    # Qt usa Noto Sans y Noto Sans Mono, configuradas en qt6ct/qt6ct.conf.
     ttf-meslo-nerd ttf-cascadia-code-nerd noto-fonts noto-fonts-emoji
     # squeekboard: teclado en pantalla de Ajustes > Teclado (apagado de fábrica). Hyprland no trae
     # ninguno; sin él la fila sale insensible y pide instalarlo.
@@ -1052,34 +968,17 @@ install_packages() {
     # y mpv abre la vista previa. Haruna ya traía mpv indirectamente, pero el shell lo
     # ejecuta directamente y debe declararlo por sí mismo.
     v4l-utils psmisc mpv
-    # python-pillow: lo importa ags/scripts/acento-fondo.py, el extractor de «Enfatizar
-    # fondo de escritorio». Nunca estuvo declarado: llegaba como dependencia de otro paquete
-    # y una limpieza de huérfanos se lo llevó (2026-10-02). El extractor sale con 1, el shell
-    # se queda con la paleta de fábrica y el ajuste parece colgado, sin ningún aviso en
-    # pantalla. Declarado aquí queda marcado como explícito y deja de ser huérfano.
+    # python-pillow es importado por el extractor de paleta de fondos.
     python-pillow
     # libcanberra: reproduce el `sound-name` de las notificaciones (alarmas y temporizador del
     # panel de reloj). Sin él la alerta se ve pero no suena, sin error visible.
     libcanberra
-    # sound-theme-freedesktop: los ficheros que libcanberra resuelve por NOMBRE
-    # (`alarm-clock-elapsed`, `complete`). Llegaba siempre como dependencia transitiva y por
-    # eso nunca se notó que no estaba declarado, pero su ausencia es el fallo mudo perfecto:
-    # canberra-gtk-play no encuentra la entrada, no imprime nada, y la alarma simplemente NO
-    # SUENA. Un `sound-name` se resuelve primero contra ~/GiGiShell/audio (ver audio/README.md) y
-    # solo se delega en el tema cuando allí falta, así que el agujero depende de qué sonidos
-    # tenga el usuario en esa carpeta.
-    #
-    # Se declara ahora porque la SUSPENSIÓN FALSA depende de ello: sus ajustes por defecto
-    # prometen que las alarmas siguen sonando con el equipo "dormido"
-    # (docs/suspension-falsa.md, «Alarmas, temporizador y No molestar»), y un despertador que
-    # no suena porque falta un paquete que nadie declaró es el peor fallo de esa función.
+    # libcanberra busca alarm-clock-elapsed y complete en este tema si faltan en audio/.
     sound-theme-freedesktop
-    # cava: la FFT de la onda de Spotify de la barra. Sin él la onda no falla, cae a su
-    # animación procedimental — así que es una mejora, no un requisito.
+    # Cava añade FFT a la onda de Spotify; sin él se usa la animación procedimental.
     cava
     nm-connection-editor blueman fish
-    # kconfig: da kreadconfig6/kwriteconfig6, que usa bin/configurar-dolphin.sh (paso 4
-    # de este instalador) y bin/preflight.sh ya exige explícitamente.
+    # kconfig aporta kreadconfig6/kwriteconfig6 para configurar Dolphin.
     kitty firefox dolphin kservice kconfig breeze ffmpegthumbs kdegraphics-thumbnailers
     ark 7zip unrar elisa filelight gwenview haruna kate kfind kolourpaint
     libreoffice-fresh libreoffice-fresh-es okular partitionmanager simple-scan
@@ -1089,13 +988,13 @@ install_packages() {
     fzf eza bat duf pkgfile fastfetch
     libpulse pipewire pipewire-audio pipewire-pulse pipewire-alsa wireplumber
     gst-plugin-pipewire libnotify awww upower libgudev
-    # Fondos de vídeo: mpvpaper los pinta (repo de CachyOS, AUR en Arch); ffmpeg saca sus fotogramas.
+    # mpvpaper pinta fondos de vídeo; ffmpeg extrae sus fotogramas.
     mpvpaper ffmpeg
     smartmontools lm_sensors pciutils usbutils udisks2 lsof ntfsprogs dosfstools exfatprogs
     alsa-utils inotify-tools dbus kmod
     networkmanager bluez bluez-utils xdg-user-dirs
     clamav firejail bubblewrap file cups geoclue gamemode
-    # mesa-utils (glxinfo/eglinfo) y vulkan-tools (vulkaninfo): los gráficos de Ajustes > Sistema.
+    # mesa-utils y vulkan-tools aportan datos gráficos a Ajustes > Sistema.
     mesa-utils vulkan-tools lshw
   )
   local -a paquetes_desarrollo=(
@@ -1205,19 +1104,8 @@ install_packages() {
   # por dispatcher de NetworkManager).
   if (( TLP_HABILITADO )); then
     unidades+=(tlp.service)
-    # TLP y los demás gestores de energía se pelean por los mismos ajustes del kernel
-    # (governor, EPP, ASPM) y el resultado depende de quién escriba el último: el portátil
-    # acaba con una mezcla que no es ninguno de los dos perfiles. Es un requisito de TLP,
-    # no una preferencia nuestra. CachyOS trae power-profiles-daemon activo en varias de
-    # sus ediciones, así que en una máquina recién instalada esto pasa por defecto.
-    # Se DESACTIVAN, no se enmascaran: revertirlo es un `systemctl enable --now`.
-    #
-    # La lista es la MISMA que comprueba el propio TLP, y por eso no basta con ppd: si
-    # cualquiera de estas sigue viva, `tlp init start` ABORTA con "conflicting power
-    # management service is active" y el arranque en caliente de tlp.service falla —
-    # justo lo que dejaba la instalación avisando de que no pudo activar TLP. `tuned` entra
-    # con nombre propio porque `tuned-ppd` *provee* power-profiles-daemon: mirar solo el
-    # nombre de ppd no la ve.
+    # TLP exige detener los gestores que compiten por ajustes de energía; ver docs/hyprland-modulos/energia/tlp.md.
+    # Incluye `tuned`, que puede proveer power-profiles-daemon con otro nombre de unidad.
     local conflicto
     for conflicto in power-profiles-daemon.service tuned.service auto-cpufreq.service; do
       systemctl is-enabled --quiet "$conflicto" 2>/dev/null ||
@@ -1228,17 +1116,7 @@ install_packages() {
     done
   fi
   info "Activando los servicios que usa el panel de red, Bluetooth y la energía ..."
-  # `enable` y `start` SEPARADOS, y en ese orden. `systemctl enable --now` es UN solo
-  # comando con dos efectos de vidas distintas —dejar la unidad activada para los
-  # próximos arranques, y arrancarla ahora— y basta con que falle el segundo para
-  # perder los dos: eso es lo que pasaba con `tlp.service`, que al arrancar en caliente
-  # puede negarse (TLP aborta si detecta otro gestor de energía todavía vivo, y el
-  # `disable --now` de power-profiles-daemon de más arriba no siempre ha terminado de
-  # soltar los ajustes del kernel). El instalador avisaba "no pude activar tlp.service"
-  # y el equipo se quedaba SIN la unidad activada, cuando el `enable` habría funcionado
-  # perfectamente — de ahí que un `sudo systemctl enable tlp` a mano después lo
-  # arreglara siempre. Ahora un arranque en caliente fallido no cancela la activación:
-  # peor caso, TLP entra en el siguiente reinicio, que es cuando importa.
+  # Separa enable de start: si el arranque inmediato falla, conserva la activación para el próximo inicio.
   local unidad estado_enable estado_start
   for unidad in "${unidades[@]}"; do
     systemctl list-unit-files "$unidad" >/dev/null 2>&1 || {
@@ -1277,27 +1155,8 @@ shell_de_login_es() {
   [[ "$(readlink -f "$actual" 2>/dev/null)" == "$(readlink -f "$objetivo")" ]]
 }
 
-# Cambiar el shell es el ÚLTIMO paso y no puede ser fatal: llegados aquí todo lo demás
-# ya está instalado, y morir por el shell dejaba un escritorio completo reportado como
-# instalación fallida. Va con sudo porque `chsh` a secas pide contraseña otra vez, y a esas
-# alturas puede no haber nadie delante. La pregunta se hace al principio (CAMBIAR_SHELL).
-#
-# El shell de login es ZSH, y Fish NO es una alternativa a medio camino: son dos shells
-# paralelos, corre uno u otro, y todo el trabajo está en Zsh. `fish-parity.zsh` reproduce
-# sobre Zsh lo que da Fish (rutas y MANPAGER de cachyos-config.fish, sus alias y
-# funciones, el historial con fecha, la búsqueda por fragmento con las flechas, la paleta
-# exacta del tema por defecto de Fish y su Ctrl+C). Fish se instala como REFERENCIA de esa
-# paridad —por eso el preflight solo le comprueba la sintaxis—, no para usarlo: un login
-# en Fish pierde los ~270 alias de Zsh (todo el plugin git de Oh My Zsh y los atajos de
-# navegación) y se queda en unos 30.
-#
-# `chsh` NO SIRVE COMO SEÑAL DE ÉXITO. Devuelve 0 en casos donde /etc/passwd no cambia
-# —PAM lo deniega y lo reporta por stderr, o el shell no está en /etc/shells y algunas
-# implementaciones solo avisan—, así que fiarse del código de salida dejaba una
-# instalación "completa" con la terminal abriendo el shell de antes y ni un error a la
-# vista: el mismo fallo mudo que el symlink de `display-manager.service` en el paso
-# `sddm`. Por eso se vuelve a leer /etc/passwd DESPUÉS y es esa lectura, no el rc, la que
-# decide si el paso salió bien.
+# Cambia el shell al final y sin hacer fatal la instalación; la elección se pregunta al principio (docs/SETUP.md).
+# Zsh es el shell de login; se verifica /etc/passwd después porque `chsh` puede devolver 0 sin cambiarlo.
 configure_default_shell() {
   local zsh_path current_shell current_user
 
@@ -1585,16 +1444,8 @@ configure_default_shell() {
     die "No encontré $LINK. El repositorio no contiene GiGiShell/bin/link.sh."
     fi
 
-  # --- 4. Ficheros de sistema (/etc) ---
-    # Los archivos de sistema se instalan aquí, justo detrás de los enlaces simbólicos.
-    # Solo dependen del checkout ($HOME/GiGiShell/system) y de sudo.
-    # NO se symlinkean, se copian: udev y systemd leen /etc antes de que $HOME esté montado, y
-    # apuntar /etc a un directorio escribible por el usuario sería una escalada silenciosa.
-    # Sin este paso la instalación arranca igual, pero con dos fallos mudos:
-    #   • sin la regla udev, una copia a un USB "termina" con cientos de MB aún en RAM y retirar
-    #     el pendrive pierde los datos de verdad (ver docs/hyprland-modulos/usb/README.md);
-    #   • sin i2c-dev no existen los nodos /dev/i2c-*, así que ddcutil no ve el monitor y el
-    #     slider de brillo desaparece en un sobremesa (en un portátil da igual: usa sysfs).
+    # --- 4. Ficheros de sistema (/etc) ---
+    # Se copian, no se symlinkean: udev/systemd leen /etc antes de montar $HOME (bin/CLAUDE.md).
     SYSTEM_DIR="$GIGISHELL/system"
     # shellcheck source=bin/config-xdg.sh
     source "$GIGISHELL/bin/config-xdg.sh"
@@ -1835,28 +1686,8 @@ configure_default_shell() {
   fi
 
   # --- SDDM: configuración + activación como gestor de sesión ---
-    #
-    # Son DOS cosas distintas y cada una falla en silencio por su lado:
-    #
-    #   • La configuración (/etc/sddm.conf.d/zz-gigishell.conf): autologin en Hyprland,
-    #     tema del saludador y rango de usuarios. Sin ella SDDM arranca igual, con su
-    #     aspecto de fábrica y pidiendo contraseña — molesto, no roto.
-    #
-    #   • La ACTIVACIÓN, que en systemd ES UN SYMLINK:
-    #       /etc/systemd/system/display-manager.service -> /usr/lib/systemd/system/sddm.service
-    #     Lo crea `systemctl enable sddm.service`, porque la unidad declara
-    #     `Alias=display-manager.service`. Sin ese enlace no hay ningún error: el equipo
-    #     arranca hasta un TTY y ahí se queda. Todo lo que instalan los pasos anteriores
-    #     está bien y nada lo lanza. Por eso este paso comprueba el enlace DESPUÉS de
-    #     activar, en vez de fiarse del código de salida de systemctl.
-    #
-    # Igual que los ficheros de /etc del paso anterior, la config NO se symlinkea a
-    # ~/GiGiShell: SDDM la lee como root y antes de que exista sesión de usuario, y apuntar
-    # /etc a un directorio escribible por el usuario sería una escalada silenciosa. Se
-    # materializa desde la plantilla system/sddm/zz-gigishell.conf.in sustituyendo los campos
-    # que son de cada máquina (usuario, sesión, tema, método de entrada).
-    #
-    # El prefijo zz ordena este drop-in después de los nombres habituales.
+    # Configurar SDDM y activar display-manager.service son pasos distintos; detalles: system/sddm/CLAUDE.md.
+    # La configuración se materializa desde plantilla y se instala en /etc, no se symlinkea.
     SDDM_DESTINO="$(destino_servicio sddm zz-gigishell.conf "${RUTAS_PEDIDAS[sddm]:-}")" || SDDM_DESTINO=
     SDDM_PLANTILLA="$GIGISHELL/system/sddm/zz-gigishell.conf.in"
     # Último valor no comentado de una clave en un .conf de SDDM. Vale para comprobar si

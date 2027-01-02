@@ -1,24 +1,6 @@
 #!/usr/bin/env bash
-# gigishell-clamav-update — helper interno para actualizar o borrar las firmas de ClamAV.
-# `hypr/scripts/actualizar-firmas.sh --auto` llama a update al iniciar sesión según clamavAutoUpdate.
-
-# ESTE FICHERO SE INSTALA ROOT-OWNED en /usr/local/bin/gigishell-clamav-update (install.sh paso `sistema`).
-# NO se symlinkea desde ~/GiGiShell: corre como root vía /etc/sudoers.d/gigishell-clamav, y apuntar a un
-# script escribible por el usuario sería una escalada silenciosa (misma regla que el helper de TLP,
-# la regla udev de USB y i2c-dev; ver system/CLAUDE.md). La copia versionada en ~/GiGiShell/system/clamav/
-# solo se vuelve efectiva al reinstalar con sudo a propósito.
-#
-# POR QUÉ ROOT: /var/lib/clamav es de `clamav:clamav` y el log de freshclam está en /var/log/clamav.
-# freshclam suelta privilegios él solo (DatabaseOwner), pero necesita poder escribir ahí; detener,
-# y volver a iniciar el servicio son operaciones de root.
-#
-# Uso interno: gigishell-clamav-update {update|purge}
-#   update        detiene el servicio (si corre), actualiza SÍNCRONAMENTE con freshclam y lo deja
-#                 COMO ESTABA. Imprime el resultado; sale != 0 si la actualización falló.
-#   purge         borra la base de firmas entera (todos los ficheros de primer nivel de
-#                 $DB_DIR, incluido freshclam.dat) y NO la vuelve a bajar: ClamAV queda sin motor
-#                 hasta el próximo `update`. No toca el servicio: si alguien mantiene
-#                 clamav-freshclam encendido a mano, él la repondrá en su siguiente pasada.
+# Actualiza o borra firmas de ClamAV con privilegios root; contexto: docs/hyprland-modulos/seguridad/clamav.md.
+# Se instala root-owned y sudoers limita las acciones a `update` y `purge`.
 set -uo pipefail
 
 UNIT=clamav-freshclam.service
@@ -40,15 +22,11 @@ db_date() {
 }
 
 case "${1:-}" in
-  # El servicio periódico no es el interruptor de AGS: la actualización automática ocurre al
-  # iniciar sesión cuando el booleano está activo. `update` solo respeta el estado previo del servicio.
+  # AGS llama a update al iniciar sesión; el helper restaura el estado previo de la unidad.
   update) ;;
   purge)
     [[ -d "$DB_DIR" && ! -L "$DB_DIR" ]] || { echo "no existe $DB_DIR" >&2; exit 1; }
-    # Solo ficheros regulares de primer nivel, sin seguir enlaces: el directorio es de `clamav`,
-    # y un root que siguiera un symlink plantado ahí borraría lo que no debe. `-delete` trabaja
-    # relativo al descriptor del directorio. Los subdirectorios (los tmp.* de un freshclam
-    # interrumpido) se dejan: freshclam los limpia solo y aquí no hacen daño.
+    # Borra solo ficheros regulares de primer nivel; no sigas enlaces ni elimines temporales de subdirectorios.
     find "$DB_DIR" -mindepth 1 -maxdepth 1 -type f -delete \
       || { echo "no pude borrar la base de firmas de $DB_DIR" >&2; exit 1; }
     echo "base de firmas borrada"; exit 0 ;;
@@ -57,10 +35,7 @@ esac
 
 command -v freshclam >/dev/null 2>&1 || { echo "freshclam no está instalado" >&2; exit 1; }
 
-# El servicio mantiene abierto (y bloqueado) freshclam.log, así que un freshclam suelto con el
-# demonio corriendo aborta con "locked by another process". Se para, se actualiza en primer plano
-# —así hay código de salida y salida que enseñarle al usuario, cosa que un `systemctl restart` no
-# da— y se vuelve a levantar. La ventana sin demonio es de segundos.
+# freshclam no puede compartir su log con la unidad activa; se ejecuta en primer plano y se restaura la unidad.
 restaurar_pendiente=false
 actualizacion_completada=false
 restaurar_servicio() {
@@ -85,8 +60,7 @@ al_salir() {
   exit "$rc"
 }
 
-# Si se cierra la sesión, se cancela el proceso o ocurre un error inesperado tras parar el servicio,
-# el trap de salida intenta dejarlo activo otra vez. SIGKILL y un apagado brusco no son atrapables.
+# Restaura la unidad al salir por señal o error; SIGKILL y un apagado brusco no se pueden atrapar.
 trap al_salir EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
@@ -103,8 +77,7 @@ fi
 rc=0
 freshclam --stdout || rc=$?
 
-# Dejar el servicio como estaba. Si la unidad no existe (distro sin ese nombre), la actualización
-# manual ya se hizo y no es un error.
+# Restaura el estado previo; una unidad inexistente no invalida la actualización manual.
 service_rc=0
 restaurar_servicio || service_rc=1
 actualizacion_completada=true

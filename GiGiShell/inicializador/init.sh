@@ -7,6 +7,8 @@ DISPLAY_CONFIG="$CONFIG_DIR/display.json"
 STATE_CONFIG="$CONFIG_DIR/system_state.json"
 PREFS_CONFIG="$CONFIG_DIR/preferences.json"
 
+# Propiedad y precedencia al restaurar: docs/hyprland-modulos/inicio/restaurar-estado.md.
+
 # Espejo de DIM_FLOOR (ags/servicios/pantalla/atenuacion.ts); lo compara su test.
 DIM_FLOOR=0.35
 
@@ -21,9 +23,7 @@ DEFAULT_MIC_MUTE=false       # true/false
 # --- Funciones Modulares ---
 
 apply_brightness() {
-    # Solo un panel interno expone la clase `backlight`. En un sobremesa el directorio
-    # está vacío y `brightnessctl` sin `-c` no falla: cae al primer dispositivo `leds`
-    # y acaba encendiendo el LED de scroll-lock del teclado en cada arranque.
+    # Solo un panel interno expone backlight; sin `-c` brightnessctl puede elegir un LED del teclado.
     if ! compgen -G "/sys/class/backlight/*" > /dev/null; then
         return
     fi
@@ -32,9 +32,7 @@ apply_brightness() {
     if [ -f "$DISPLAY_CONFIG" ]; then
         local raw=$(jq -r '.brightness // empty' "$DISPLAY_CONFIG")
         if [ -n "$raw" ]; then
-            # `brightness` es la posición del slider, no el porcentaje del panel: por encima
-            # de DIM_FLOOR es hardware reescalado y por debajo el hardware va al mínimo (el
-            # gamma lo repone AGS). Aplicarlo tal cual subía el brillo en cada arranque.
+            # Convierte la posición del slider a brillo de hardware.
             val=$(awk -v r="$raw" -v s="$DIM_FLOOR" \
                 'BEGIN{h=(r-s)/(1-s); if (h<0) h=0; if (h>1) h=1; print int(h*100+0.5)}')
         fi
@@ -43,15 +41,12 @@ apply_brightness() {
     brightnessctl -c backlight -n2 s "${val}%"
 }
 
-# La luz nocturna NO se restaura aquí: el único dueño de `hyprsunset` es AGS
-# (servicios/pantalla/service.ts), que además aplica el horario, la pausa por juego y el
-# gamma del brillo bajo. Encenderlo desde aquí con el `nightLightActive` guardado chocaba
-# con el horario: AGS decidía "apagada" y este script la encendía igual (ver CLAUDE.md).
+# AGS es dueño de hyprsunset; no restaurar aquí.
 
 apply_wifi() {
     local active=$DEFAULT_WIFI
     if [ -f "$STATE_CONFIG" ]; then
-        # No `// empty`: jq trata `false` como ausente y un wifi apagado volvía a encenderse.
+    # `false` es válido: `// empty` lo tomaría por ausente.
         local raw=$(jq -r 'if .wifi == null then empty else .wifi end' "$STATE_CONFIG")
         [ -n "$raw" ] && active=$raw
     fi
@@ -70,10 +65,7 @@ apply_bluetooth() {
         [ -n "$raw" ] && active=$raw
     fi
 
-    # Igual que el volumen y el micrófono: la preferencia de Personalización es
-    # la fuente de verdad para el estado inicial —activada apaga la radio,
-    # desactivada la enciende— y con ella el valor de system_state.json solo
-    # actúa de respaldo si el fichero de preferencias todavía no existe.
+    # preferences.json prevalece; system_state.json solo es respaldo.
     if [ -f "$PREFS_CONFIG" ]; then
         if [ "$(jq -r '.startupBluetoothOff // false' "$PREFS_CONFIG")" = "true" ]; then
             active=false
@@ -89,10 +81,7 @@ apply_bluetooth() {
     fi
 }
 
-# init.sh corre desde exec-once de Hyprland, que puede ganarle la carrera al
-# arranque de PipeWire/WirePlumber en la sesión de usuario. Hasta que WirePlumber
-# no publica un sink por defecto, @DEFAULT_AUDIO_SINK@ no resuelve y los wpctl de
-# abajo fallan en silencio: el volumen/mute guardado simplemente no se aplicaba.
+# WirePlumber puede publicar el endpoint después; espera 10 s como máximo.
 wait_for_audio_endpoint() {
     local endpoint=$1
     local i=0
@@ -115,16 +104,13 @@ apply_volume() {
         [ -n "$raw_vol" ] && vol=$(awk -v r="$raw_vol" 'BEGIN{print int(r*100+0.5)}')
     fi
 
-    # La preferencia de Personalización es la fuente de verdad para el estado
-    # inicial: activada fuerza mute; desactivada fuerza sonido.
+    # La preferencia fija el mute inicial.
     if [ -f "$PREFS_CONFIG" ]; then
         mute=$(jq -r '.startupVolumeMuted // false' "$PREFS_CONFIG")
     fi
     
-    # Aplicar volumen
     wpctl set-volume @DEFAULT_AUDIO_SINK@ "${vol}%"
-    
-    # Aplicar mute
+
     if [ "$mute" = "true" ]; then
         wpctl set-mute @DEFAULT_AUDIO_SINK@ 1
     else

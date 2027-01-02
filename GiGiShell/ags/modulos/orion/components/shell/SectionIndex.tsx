@@ -185,13 +185,8 @@ export default function SectionIndex() {
 
   const suavizar = (t: number) => 1 - Math.pow(1 - t, 4)
 
-  // Antes era una animación CSS `translateX() scaleX()` con `transform-origin`
-  // a la derecha al ir hacia la izquierda: escalar desde el borde derecho solo
-  // cuadra si los dos botones miden lo mismo, así que entre «Aplicaciones» y
-  // «Temas» el indicador arrancaba desplazado ~40 px y parecía salir de un
-  // extremo. Además recargaba un CssProvider con un `@keyframes` nuevo por
-  // cambio y esperaba 32 ms antes de moverse. Interpolar los dos bordes de la
-  // asignación es exacto con cualquier ancho y no toca el CSS.
+  // Interpolar ambos bordes mantiene el indicador alineado aunque los botones
+  // tengan anchos distintos.
   function animarIndicador(geometria: { x: number; y: number; ancho: number; alto: number }) {
     detenerAnimacion()
     // Parte de donde se VE el indicador ahora (a mitad de un movimiento, si lo

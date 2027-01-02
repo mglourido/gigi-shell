@@ -64,6 +64,8 @@ nada mire por la cámara sin que se vea, y no se emite un aviso propio (sería u
 la barra hay dos iconos, dos hechos: 󰄀 rojo pulsante = algo mira por la cámara (privacidad); 󱄄 violeta fijo =
 el escritorio obedece a tus manos (modo), que se **ilumina con una mano en el cuadro** (sin esa
 realimentación, «no me hace caso» y «no me ve» son indistinguibles) y cambia de glifo (󱐵) en espera.
+El indicador es informativo, no un botón: está dentro de la pastilla que abre Quick Settings. El modo se
+activa o desactiva desde Ajustes > Cámara > Gestos o con SUPER+SHIFT+G.
 
 - **Con el modo encendido no hay videollamada**: una UVC no admite dos capturas. Si la cámara ya está
   ocupada al arrancar, el demonio no insiste: dice quién la tiene y sale. **El killswitch manda**: con la

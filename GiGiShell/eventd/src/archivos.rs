@@ -1,14 +1,5 @@
-//! Integridad de ficheros con inotify nativo.
-//!
-//! Se vigilan los DIRECTORIOS padre y se filtra por nombre, para cazar también los
-//! reemplazos atómicos (write-temp + rename) de passwd/visudo/editores. Mismas rutas,
-//! mismas categorías y misma desviación a «Actualización del sistema» mientras dura
-//! una transacción de paquetes.
-//!
-//! Tres cosas que inotify no da solo y resuelve `Vigilancia::revisar`: subcarpetas
-//! (`systemctl enable` escribe en `*.wants/`), carpetas que aparecen después de arrancar
-//! (`~/.ssh`) y las que no se pueden leer sin root (`/etc/sudoers.d`), de las que solo
-//! se ve la fecha.
+//! Monitor de ficheros críticos con inotify. La cobertura de directorios y las reglas de
+//! actualización están en `docs/hyprland-modulos/seguridad/eventd-archivos.md`.
 
 use std::collections::HashMap;
 use std::ffi::CString;

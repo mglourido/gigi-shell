@@ -1,14 +1,6 @@
--- gigishell/avisos-steam.lua — que los avisos de Steam («X está jugando a…») no
--- se acumulen. Issues #388 y #389; el porqué, en
--- docs/hyprland-modulos/ventanas/avisos-steam.md.
---
---   · Clic central sobre un aviso: se cierra y no sale otro en SILENCIO_MS.
---   · Como mucho MAXIMO a la vez; los que lleguen de más se pierden.
---   · Con dos a la vista, al primero le quedan RELEVO_MS.
---
--- Un aviso bloqueado se cierra en cuanto abre, y además nace en un
--- escritorio especial que nadie muestra: el cierre es una petición que Steam
--- atiende cuando quiere, y sin la regla se vería un destello.
+-- Limita y descarta avisos de Steam que llegan en ráfaga.
+-- Reglas de cierre y tiempos: docs/hyprland-modulos/ventanas/avisos-steam.md.
+
 local util = require("gigishell.util")
 
 local SILENCIO_MS = 10000

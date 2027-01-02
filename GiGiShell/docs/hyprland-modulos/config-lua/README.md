@@ -44,8 +44,8 @@ cambie algo sin que nadie lo pida en otra máquina).
 
 ## Arranque escalonado
 
-`hypr/gigishell/autostart.lua` es el único sitio donde se lee el calendario entero (tiempos y motivo
-de cada uno, en su cabecera). Las ideas que no se deben perder:
+`hypr/gigishell/autostart.lua` es la fuente del calendario; la tabla de tiempos está en
+[`../hypr-estructura.md`](../../hypr-estructura.md). Las decisiones que condicionan su orden están aquí:
 
 - **Todo cuelga de `hl.on("hyprland.start")`**, equivalente exacto de `exec-once`: se dispara una vez
   por sesión y un `hyprctl reload` no lo repite. El código de nivel superior de un módulo sí se
@@ -57,6 +57,14 @@ de cada uno, en su cabecera). Las ideas que no se deben perder:
   todos, la avalancha solo se movería unos segundos.
 - **Son `sleep N &&`, no `hl.timer`**: un `hyprctl reload` cancela los timers pendientes (medido), y
   una recarga en los primeros segundos se llevaría el arranque sin un solo error.
+- **El fondo va delante del shell, por gusto y no por coste**: se prefiere ver el escritorio vestido y
+  que la barra entre encima, antes que una barra flotando sobre el vacío. El orden inverso se probó y
+  se descartó. Tiene un peaje: `awww-daemon` y el primer render de GTK4 (GSK) inicializan la GPU a la
+  vez (medido en caliente: 935 ms del `exec` a la barra, unos 500 de ellos en GSK). Lanzar AGS antes
+  lo recupera, a cambio de ver la barra antes que el fondo. No merece la pena buscar ahí el CSS, los
+  indicadores de la barra ni los paneles: medidos, apenas pesan. La espera de `wallpaper.sh` antes de
+  animar (con monitor externo la barra sale antes que el fondo de la sesión) está en
+  [`transicion-fondo/CLAUDE.md`](../../../transicion-fondo/CLAUDE.md).
 - **El retardo vive en la llamada, no en el script**: AGS relanza `screencast-monitor` y
   `updates-monitor` desde sus interruptores de Ajustes, y un `sleep` interno haría que encender el
   interruptor pareciera roto. Excepción: `gigishell-eventd` se escalona por dentro (sus monitores del
@@ -74,3 +82,17 @@ de cada uno, en su cabecera). Las ideas que no se deben perder:
   `hyprctl reload full-reset`. Ojo al comprobar: `battery-monitor` y `temp-monitor` salen solos con
   su toggle a `false` en `preferences.json`; `disk-monitor` es de una sola pasada y `wifi-monitor`
   sale en silencio sin hardware wifi. Que no salgan en `ps` no significa que fallen.
+
+### Relanzar AGS
+
+- La cadena compila `out.css` antes de iniciar AGS: el shell lo carga desde la caché y `ags run` no
+  lo recompila.
+- `ags quit` confirma el cierre cuando responde, pero puede quedar bloqueado si la instancia no
+  atiende IPC. `timeout 2` limita esa espera; `pkill` es el respaldo antes del nuevo `ags run`, que
+  si encuentra una instancia viva actúa como cliente y puede devolver código cero sin reemplazarla.
+- El `sleep 0.3` solo corre cuando `pkill` encontró un proceso. `MALLOC_ARENA_MAX` se prepara antes
+  del lanzamiento porque glibc lo lee al arrancar; AGS lo quita después para que no pase a sus hijos.
+- El tope de arenas sale de Ajustes > Personalización > Comportamiento (`limiteArenasMemoria`; 9 = sin
+  límite) y **de fábrica va sin tope**. Medido paginando apps en Ajustes: 254 MB sin tope, 211 con 3 y
+  195 con 2; pero con 2 hay microtirones al abrir Orion, Ajustes y las notificaciones, que el banco a
+  60 Hz no detectó.

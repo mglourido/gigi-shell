@@ -21,19 +21,8 @@ hl.config({
   },
 })
 
--- El puntero NO se teletransporta al centro de la ventana.
---
--- Por defecto Hyprland "warpea" el cursor en un montón de casos: mover una
--- ventana a otro escritorio, enfocar por atajo, etc. Medido cuál lo hace en el
--- caso que lo destapó (gigishell/traer-steam.lua): el culpable es el dispatcher
--- `hl.dsp.window.move` — con el cursor en 348,765 y la ventana en 400,300 de
--- 500x400, tras el move el cursor estaba en 650,500, el centro EXACTO. `focus`
--- y `bring_to_top` no lo tocan, así que no basta con evitar enfocar.
---
--- Es global a propósito y no un apaño local (guardar la posición y restaurarla
--- con hl.dsp.cursor.move, que también funciona): el salto molesta igual venga
--- de donde venga. Afecta por igual al anclaje de hypr/scripts/anclaje.py y a
--- los atajos de foco — que es lo que se quiere.
+-- Desactiva los warps globalmente: `window.move` puede mover el cursor incluso
+-- cuando el movimiento lo inició un atajo o anclaje, no un gesto del ratón.
 hl.config({
   cursor = {
     no_warps = true,

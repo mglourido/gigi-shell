@@ -1,15 +1,6 @@
--- Selector del perfil de GPU por máquina.
---
--- La elección es ESTADO LOCAL, no código versionado (mismo criterio que
--- docs/anadir-perfiles-por-equipo.md: la elección de cada máquina no viaja en
--- git): un fichero de texto plano con el nombre del perfil, fuera del repo.
---
---   echo sobremesa-nvidia > ${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/gpu-perfil
---
--- Perfiles válidos = los módulos de gigishell/gpu/. Sin fichero o con un nombre
--- inválido NO se aplica ningún perfil y se avisa en pantalla: el compositor
--- arranca igualmente (fail-open, como la puerta del Wake Up), solo que sin las
--- variables de entorno/opciones de su GPU.
+-- Selecciona el perfil de GPU de esta máquina desde el fichero XDG local.
+-- Perfiles y detección: docs/hyprland-modulos/config-lua/README.md#perfil-de-gpu.
+
 local util = require("gigishell.util")
 
 local VALIDOS = {

@@ -1,27 +1,4 @@
-// servicios/disco/vigilancia.ts — decidir si el análisis de Ajustes debe AVISAR de un disco
-// casi lleno. Módulo PURO (sin GLib ni Gio): lo prueba `node --test`. El efecto —leer el
-// fichero de estado, mandar el `notify-send`, reescribirlo— vive en `alerta.ts`.
-//
-// ── Por qué existe ──────────────────────────────────────────────────────────
-// `hypr/scripts/disk-monitor.sh` comprueba el espacio UNA vez, al iniciar sesión, y sale. No es
-// un daemon a propósito: el espacio libre **no tiene fuente de eventos en Linux**. No la hay en
-// el kernel (inotify/fanotify vigilan ficheros, y `FAN_FS_ERROR` reporta corrupción, no ENOSPC),
-// no la publica udisks2 (solo montajes y medios), no la da systemd, y CachyOS no trae nada. Lo
-// único parecido es el netlink de CUOTAS (`quota_nl`, que sí empuja un evento al pasar el límite
-// blando), pero es por usuario, exige `quotaon`, y **btrfs no implementa cuotas de usuario** —solo
-// qgroups, que no emiten netlink—, así que en este equipo (todo btrfs sobre un solo NVMe) no
-// existe. GNOME (`gsd-housekeeping`) y KDE (`kded freespacenotifier`) sondean cada 60 s: nadie
-// escucha, todos preguntan.
-//
-// De ahí este módulo: en vez de añadir un sondeo propio, se aprovecha el `df` que **ya** hace
-// `gigishell-almacenamiento analizar` cada vez que se abre Ajustes > Almacenamiento. Coste marginal:
-// cero procesos, cero temporizadores. Cobertura: el aviso deja de ser solo del arranque sin que
-// nada quede corriendo el resto de la sesión.
-//
-// ── Y por qué NO hay un ajuste nuevo para esto ──────────────────────────────
-// El aviso es `disco.casi-lleno`, el MISMO id que emite `disk-monitor.sh`, así que ya se
-// configura (silenciar, color, duración) en Ajustes > Notificaciones > Sistema. Un interruptor
-// aparte para "avisar también desde el análisis" daría dos sitios donde apagar la misma cosa.
+// Decisión pura de avisos de disco; integración y motivos: docs/hyprland-modulos/almacenamiento/README.md.
 import { formatearBytes } from "./formato.ts"
 import type { Disco } from "./analisis.ts"
 

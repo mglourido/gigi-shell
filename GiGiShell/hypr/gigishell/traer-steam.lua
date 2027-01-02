@@ -1,55 +1,5 @@
--- gigishell/traer-steam.lua — traer al escritorio actual la ventana de Steam que
--- Steam se niega a duplicar.
---
--- El caso: la lista de amigos y los chats son single-instance. Si ya tienes uno
--- abierto en otro escritorio y lo pides otra vez desde la ventana principal de
--- Steam, Steam NO abre una segunda ventana — reutiliza la que ya existe, donde
--- esté. Con misc.focus_on_activate = false (gigishell/ventanas.lua) Hyprland
--- tampoco cambia el foco ni el escritorio: solo marca esa ventana como urgent.
--- El síntoma es "hago clic y no pasa nada", cuando en realidad la ventana se
--- abrió en un escritorio que no estás mirando.
---
--- Esto es el mismo razonamiento que ya documenta hypr/scripts/anclaje.py
--- ("urgent de una dirección que YA existía -> relanzamiento single-instance ->
--- mover"), pero aquel solo vigila lo que lanzas DESDE EL LANZADOR, durante una
--- ventana de observación tras el exec. Pedir un chat desde la UI de Steam no
--- pasa por el lanzador, así que ahí no hay nadie escuchando: de ahí este módulo.
---
--- ── Por qué move con selector y no asignar la propiedad ──────────────────────
--- HL.Window.workspace parece escribible y NO lo es: `w.workspace = ws` se acepta
--- sin error, devuelve ok en pcall, y la ventana se queda donde estaba (medido en
--- vivo con la ventana principal de Steam). Es un fallo silencioso perfecto — el
--- código parece correcto y no hace nada. La vía real es dispatcher.
---
--- ── El mensaje de error de la API MIENTE por omisión ─────────────────────────
--- Llamar a hl.dsp.window.move con una clave inválida enumera lo que espera:
--- "direction, x+y(+relative), workspace, into_group, out_of_group". `window` NO
--- sale en esa lista, pero SÍ se acepta y SÍ funciona. Es la diferencia entre
--- esta versión y la anterior, y no es cosmética:
---
---   sin selector -> move actúa sobre la ventana ACTIVA, así que hay que enfocar
---                   primero; focus salta a SU escritorio y move trae la vista de
---                   vuelta. Funciona, pero se ve el PARPADEO del escritorio.
---   con selector -> un solo dispatch, la ventana viene sola, la vista no se
---                   mueve en ningún momento. Sin parpadeo.
---
--- Comprobado en vivo: estando en el escritorio 2 con kitty enfocado y la ventana
--- de Steam en el 3, este único dispatch la trajo al 2 dejando `activews` en 2.
---
--- OJO: la clave `silent` no existe en esta API y se ignora sin error; lo que el
--- código lee es `follow = false`. Lo que garantiza que aquí no haya salto es que
--- la ventana urgente por definición NO es la activa — si lo fuera, ya estarías
--- mirándola y no habría nada que traer.
---
--- ── Acotado a Steam a propósito ──────────────────────────────────────────────
--- Se limita a class = "steam" en vez de valer para cualquier urgent. anclaje.py
--- ya midió el precio de generalizar: cualquier ventana que pida atención acaba
--- viajando al escritorio del usuario, y el síntoma es "ventanas que aparecen de
--- repente y se van solas". Un urgent puede venir de un diálogo de fondo, y
--- teletransportarlo sería peor que el problema que arregla.
--- La excepción es el menú de la bandeja, para cualquier app: ahí acabas de pedirlo
--- tú, y no se compara la app con la clase porque el id de bandeja no tiene por qué
--- coincidir con ella (las apps Electron suelen anunciar `chrome_status_icon_1`).
+-- Trae al escritorio actual la ventana single-instance de Steam que se volvió a solicitar.
+-- Reglas de activación: docs/hyprland-modulos/ventanas/traer-steam.md.
 
 local M = {}
 

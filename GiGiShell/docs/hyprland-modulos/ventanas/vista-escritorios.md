@@ -27,6 +27,8 @@ con otro abierto. Tres fallos sin error visible:
 
 - **Sin `backdrop-filter` en el CSS no hay blur**: GTK 4.24 pide la región con `ext_background_effect` y en esa superficie Hyprland ignora la
   regla de capa (`CLayerSurface::shouldBlur`).
+- **La vista espera el blur suave antes de enseñar su capa** (`ESPERA_MAX_BLUR_MS = 100` en AGS). Sin esa espera, los primeros fotogramas
+  usarían el blur normal de toda la pantalla, que cuesta más. El límite mantiene la apertura acotada si `hyprctl` no responde.
 - **Reponerlo al instante hace parpadear el cierre**: el fundido de salida de la capa dura ~150 ms y lo que se desvanece pasa de golpe a ser
   otra imagen (medido: el brillo saltaba de 23 a 25 a los 30 ms en vez de bajar de 23 a 18). Se repone a los 200 ms (`ESPERA_REPONER_MS`);
   hay que subirlo si se alargan `layersOut` o `fadeLayersOut` (`animaciones.lua`).

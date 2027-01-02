@@ -1,43 +1,7 @@
 // modulos/ajustes/energia/SuspensionFalsa.tsx — Ajustes > Energía > «Suspensión falsa».
 //
-// Los ajustes que se leen aquí son los `sf*` de `servicios/energia/powerState.ts` (se
-// persisten con el resto del modo ahorro, en `~/.config/power-save/config.json`); quien los
-// APLICA es `servicios/energia/suspensionFalsa.ts` con sus efectores. Esta pantalla no
-// entra ni sale de la suspensión falsa: eso son el menú del logo, el menú de energía y el
-// atajo de teclado. El porqué de cada ajuste está en `docs/suspension-falsa.md`.
-//
-// Tres cosas que esta UI tiene que DECIR, y no son adorno:
-//
-//  1. **Sin «bloquear al entrar» la única salida es el atajo de teclado.** Con la pantalla
-//     apagada por nuestra mano, hypridle no emite `on-resume` (solo lo hace de un timeout
-//     que disparó él) y las ventanas de AGS están ocultas: no hay UI donde apagarlo. El
-//     bloqueo es la puerta de salida normal; sin él queda solo la red de seguridad. Un
-//     usuario que apaga ese interruptor sin saberlo se queda encerrado.
-//  2. **Silenciar el reloj nace en NO a propósito.** Es el ajuste más fácil de
-//     malinterpretar y un despertador mudo es el peor fallo posible de esta función, así
-//     que la ayuda dice la consecuencia en los dos sentidos.
-//  3. **Un plazo que no va a saltar es peor que no ofrecerlo.** Con un «Mantener despierto»
-//     vivo, el plazo de suspensión real se ignora — el Wake up promete que el equipo no se
-//     suspende y ese contrato gana. Se avisa en cuanto las dos condiciones coinciden, sin
-//     esperar a que el plazo venza en silencio.
-//
-// El perfil TLP es un SELECTOR de tres valores y no un interruptor, y no duplica al
-// automático del modo ahorro: aquel responde a «¿y cuando la batería esté baja?» y este a
-// «¿y mientras estoy fuera?». Su fila se oculta ENTERA sin `tlpAvailable` (sin `tlp`, sin el
-// helper root o sin batería real, o sea en el sobremesa), igual que la tarjeta del selector
-// manual — ofrecer un ajuste que no puede aplicarse es peor que no ofrecerlo.
-//
-// HAY DOS SELECTORES DE PERFIL Y NO SON EL MISMO. Debajo del de TLP va el de
-// `power-profiles-daemon`, y cada uno se enseña donde su subsistema existe:
-//
-//   · TLP (`tlpAvailable`) gobierna periféricos, disco y radios, escribe /etc y necesita
-//     root. En un sobremesa no aparece nunca — no hay batería.
-//   · PPD (`ppdDisponible`) gobierna el EPP/gobernador de la CPU, habla por D-Bus y no
-//     necesita nada instalado. Es el ÚNICO control de energía de CPU que la suspensión
-//     falsa tiene en un sobremesa, y el que más vatios mueve (ver `perfilEnergia.ts`).
-//
-// En un portátil con los dos se ven las dos filas, que es correcto: son controles de cosas
-// distintas y no se pisan. Por eso el título del de TLP dice «TLP» explícitamente.
+// Esta vista configura la suspensión falsa; no la activa ni la cierra. El flujo y
+// el motivo de cada ajuste están en `docs/suspension-falsa.md`.
 
 import { createComputed } from "ags"
 import { Gtk } from "ags/gtk4"

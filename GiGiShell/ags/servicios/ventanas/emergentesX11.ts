@@ -4,20 +4,12 @@
  * Un cliente X11 **override-redirect** —lo que Chromium/GTK/Qt usan para dibujar
  * un menú o un tooltip cuando corren sobre XWayland— no lo gestiona el
  * compositor, pero **sí sale en `hyprctl clients` y sí emite `openwindow`**, así
- * que Astal lo mete en su lista igual que a una ventana de verdad. Con la clase
- * del programa padre, no una propia: Steam abre sus desplegables desde
- * `steamwebhelper` con `WM_CLASS = (steamwebhelper, steam)`, o sea que llegan
- * como `class: "steam"` y la barra pintaba **un segundo icono de Steam** cada vez
- * que el ratón pasaba por encima de algo que abre un menú. Es el mismo fallo que
- * hace años se atribuyó a Firefox (sus menús de X11 hacían exactamente esto), y
- * que entonces se tapó deduplicando iconos por su glifo — remedio que se retiró
- * al pasar a un icono por ventana, y con él volvió el síntoma.
+ * que Astal lo mete en su lista igual que a una ventana de verdad. La clase es la
+ * del programa padre (por ejemplo, los menús de Steam usan `class: "steam"`), por
+ * lo que sin filtrarlos aparecen como ventanas de la app en la barra.
  *
- * Medido en esta máquina (Hyprland 0.56) creando a mano una ventana
- * override-redirect con `WM_CLASS = (steamwebhelper, steam)`: aparece en
- * `hyprctl clients` con `mapped: true`, `hidden: false`, `visible: true`,
- * `acceptsInput: true` y tamaño real, así que **ningún filtro de "ventana viva"
- * la distingue**. Lo que la delata es la terna:
+ * Hyprland incluye estos clientes como ventanas mapeadas, así que hay que
+ * identificarlos por sus propiedades, no por si están visibles o aceptan entrada:
  *
  *   - `xwayland`: los emergentes nativos de Wayland son `xdg_popup` y no llegan
  *     a ser clientes, así que esto solo puede pasar en X11.

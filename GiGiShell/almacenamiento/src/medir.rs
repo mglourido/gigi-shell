@@ -1,17 +1,6 @@
-//! Medir lo que ocupa una ruta en disco.
-//!
-//! Sustituye a `du -sxb`, con tres diferencias que importan para que la cifra describa lo que se
-//! libera al borrar:
-//!
-//! - **bloques asignados (`st_blocks`), no tamaño aparente.** Un fichero disperso (el journal de
-//!   systemd, imágenes de VM) tiene un tamaño aparente muy superior a lo que ocupa: medido aquí,
-//!   `/var/log/journal` daba 111 MB con `du -b` y 48 MB asignados. Prometer los 111 era mentir.
-//! - **un inodo con varios enlaces cuenta una vez** dentro de una misma medida.
-//! - **no cruza de sistema de ficheros** (igual que `-x`) y **no sigue enlaces simbólicos**.
-//!
-//! Lo que NO puede saber nadie sin root es lo que ahorra la compresión de btrfs: `st_blocks`
-//! informa del tamaño sin comprimir. Por eso el limpiador mide además el espacio libre del sistema
-//! de ficheros antes y después (`recuperado`), que es la única cifra que lo incluye.
+//! Mide bloques asignados (`st_blocks`), cuenta cada inodo una vez y no cruza sistemas de
+//! ficheros ni sigue enlaces simbólicos. El espacio recuperado por la compresión o las
+//! instantáneas de btrfs se mide por separado con `statvfs`.
 
 use std::collections::HashSet;
 use std::fs;

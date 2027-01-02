@@ -20,17 +20,7 @@ hl.env("__GL_THREADED_OPTIMIZATIONS", "1")
 
 hl.config({
   cursor = {
-    -- CURSORES POR HARDWARE ACTIVADOS (false = "no los desactives").
-    --
-    -- Aquí estuvo `true` heredado de la época de los drivers anteriores al 555,
-    -- cuando los HW cursors sobre NVIDIA daban tirones. Con el 610 y explicit
-    -- sync eso ya no aplica, y forzar el cursor por software tiene un coste que
-    -- SÍ se nota: se recompone en cada frame, y el resultado eran tirones
-    -- intermitentes del ratón — justo lo que la opción pretendía evitar.
-    -- Medido en esta máquina (RTX 3060, driver 610.57.04, Hyprland 0.56.2).
-    --
-    -- No hace falta `use_cpu_buffer`: queda en auto (int 2) y los HW cursors
-    -- funcionan igual. No se pone lo que no se necesita.
+    -- Permite los cursores por hardware; Hyprland mantiene el buffer en auto.
     no_hardware_cursors = false,
   },
 })

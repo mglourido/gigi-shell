@@ -5,14 +5,9 @@
 // - no existe y su disco no está montado ⇒ no-disponible, conserva permisos;
 // - no existe con su disco montado ⇒ se borró de verdad: se retira.
 //
-// «Su disco está montado» se decide por el `f_fsid` de `statvfs`, NO por el
-// `dev`: en btrfs cada subvolumen tiene un dev ANÓNIMO que se reparte al
-// montar y no es estable entre arranques, y los majors/minors de mountinfo son
-// los del superbloque (compartido por todos los subvolúmenes). El fsid de btrfs
-// sale del UUID del sistema de ficheros y del id del subvolumen: estable y
-// distinto por subvolumen (medido en esta máquina: /home y /usr dan fsid
-// distintos). La carpeta existente más cercana del fichero ausente se compara
-// con el fsid guardado: si coincide, el disco está ahí y el fichero se borró.
+// «Su disco está montado» se decide por el `f_fsid` de `statvfs`, no por `dev`: en btrfs,
+// los ids de dispositivo de los subvolúmenes no son estables entre montajes. El fsid sí es
+// estable y distinto por subvolumen; se compara con el de la carpeta existente más cercana.
 use std::ffi::CString;
 use std::io;
 use std::mem::MaybeUninit;

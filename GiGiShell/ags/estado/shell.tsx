@@ -33,22 +33,9 @@ export function alternarPanelAjustes() {
   if (settingsPanelVisible.get()) setSettingsPanelVisible(false)
   else openSettingsPanel()
 }
-// ── Diálogos de polkit y la ventana de Ajustes ────────────────────────────────
-// El agente de polkit (hyprpolkitagent) dibuja su diálogo como una ventana
-// NORMAL (un toplevel xdg). La ventana de Ajustes es una superficie layer-shell
-// en la capa OVERLAY, y en wlroots una capa OVERLAY se compone SIEMPRE por
-// encima de cualquier toplevel: no hay regla de ventana que pueda invertir ese
-// orden. Por eso el diálogo de la contraseña quedaba tapado y había que cerrar
-// Ajustes para llegar a él.
-//
-// La única salida es que la ventana de Ajustes se aparte mientras el diálogo
-// está en pantalla: baja a la capa BOTTOM (por encima del fondo de escritorio,
-// por debajo de los toplevels) y suelta el teclado. Sigue viéndose detrás, así
-// que no se pierde el contexto, y vuelve sola a OVERLAY al terminar.
-//
-// Su propio contador de referencias evita que dos operaciones solapadas
-// devuelvan la ventana arriba mientras la otra sigue pidiendo contraseña.
+// Integración de layer-shell y solicitudes concurrentes: docs/hyprland-modulos/utilidades/polkit.md.
 export const [privilegedPromptActive, setPrivilegedPromptActive] = createState(false)
+// Conserva el prompt activo hasta que finalice la última operación solapada.
 let _privilegedCount = 0
 export async function withPrivilegedPrompt<T>(fn: () => Promise<T>): Promise<T> {
   _privilegedCount++
@@ -70,9 +57,8 @@ export const [infoSsid, setInfoSsid] = createState<string | null>(null)
 import { orionVisible, hidePanel as cerrarOrion } from "../modulos/orion/state"
 
 // ── Registro centralizado de paneles ─────────────────────────────────────────
-// Única fuente de verdad. Para que un panel nuevo mantenga la barra visible
-// mientras está abierto, basta con añadir su estado a este array (antes la lista
-// se duplicaba en get() y subscribe(), con riesgo de que divergieran).
+// Única fuente de verdad para visibilidad agregada. Añade aquí cada panel que
+// deba mantener visible la barra mientras está abierto.
 type PanelState = { get: () => boolean; subscribe: (cb: () => void) => unknown }
 
 const panelStates: PanelState[] = [

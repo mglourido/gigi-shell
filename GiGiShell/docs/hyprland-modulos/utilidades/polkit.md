@@ -30,3 +30,7 @@ dos ficheros del repo:
   falla en silencio, dejando roto el agente de autenticación.
 - No se escribe un agente propio dentro de AGS (objeto D-Bus `AuthenticationAgent` más
   `polkit-agent-helper-1` para PAM): cientos de líneas para lo que la config ya da.
+
+## Integración con Ajustes
+
+`hyprpolkitagent` presenta una ventana normal (xdg toplevel). Ajustes es una superficie layer-shell en `OVERLAY`, que wlroots compone por encima de los toplevels; una regla de ventana no invierte ese orden. Alrededor de operaciones privilegiadas, `withPrivilegedPrompt()` baja Ajustes a `BOTTOM` y libera el teclado para que el diálogo quede accesible. Al terminar, Ajustes vuelve a `OVERLAY`. Su contador permite solicitudes solapadas: la ventana solo vuelve arriba cuando acaba la última.

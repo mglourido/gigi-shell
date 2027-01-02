@@ -1,21 +1,9 @@
 // Relevo entre paneles de la barra (Quick Settings ⇄ notificaciones).
 //
-// Al abrir un panel con el otro abierto, los dos se animan a la vez: uno sale y el
-// otro entra. El que entra tiene antes una fase de PREPARACIÓN —mapear la
-// superficie, construir lo que falte, el primer layout y el primer pintado, con el
-// contenido aún invisible (`*-preparing`)— que es el único trabajo pesado del
-// cambio y corre en el hilo principal. Si la salida del otro arranca en el mismo
-// instante, sus primeros fotogramas caen justo encima de ese trabajo y se ven a
-// tirones: el microcorte del issue #330.
-//
-// El remedio no cambia lo que se ve: la salida del panel que se va espera a que el
-// que llega haya terminado de prepararse (dos fotogramas en caliente, decenas de
-// milisegundos en frío) y las dos animaciones arrancan juntas, ya sin nada pesado
-// por medio. Mientras tanto el panel que se va se queda quieto, que es lo que
-// habría parecido de todas formas con el hilo ocupado.
-//
-// Fail-open: la espera tiene su propio techo, por si un panel se quedara sin
-// avisar de que ya está listo.
+// Al intercambiar Quick Settings y notificaciones, el panel entrante prepara su
+// superficie y contenido en el hilo principal. La salida espera a que termine esa
+// preparación para evitar tirones. Un timeout permite continuar si no llega el
+// aviso de finalización.
 import GLib from "gi://GLib"
 
 /** Techo de la espera. Algo por encima del techo de preparación de los paneles

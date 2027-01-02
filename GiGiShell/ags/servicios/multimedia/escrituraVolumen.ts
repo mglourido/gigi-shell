@@ -1,64 +1,17 @@
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
 
-/** Escribir un volumen POR ENCIMA del 150 % no se puede hacer con AstalWp.
- *
- * `astal_wp_node_set_volume` **recorta a 1.5** (está en el propio .gir:
- * "The volume is clamped to be between 0 and 1.5"), y lo hace en silencio:
- * `ep.volume = 2.0` no da error, deja 1.5 y la lectura posterior confirma 1.5 —
- * así que un deslizador que llegue al 200 % se quedaría clavado a dos tercios de
- * su recorrido sin una sola pista de por qué (medido con gjs: `set 2.0` →
- * `1.5000000000000002`).
- *
- * PipeWire sí acepta más: `wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 1.7` deja
- * `Volume: 1.70` y **AstalWp lo LEE bien** (`ep.volume` → 1.6999…). O sea que el
- * recorte es solo del setter. Por eso el tramo amplificado se escribe con
- * `wpctl` y el resto sigue yendo por la propiedad, que es instantánea y no
- * cuesta un proceso.
- *
- * ── Por qué hay estrangulador ────────────────────────────────────────────────
- *
- * Arrastrar el deslizador emite un `change-value` por píxel. Con la propiedad
- * eso es gratis; con `wpctl` sería un proceso por evento. Se mantiene **una
- * escritura en vuelo como mucho** por endpoint y al terminar se lanza el último
- * valor pendiente, igual que las escrituras DDC del brillo.
- *
- * ⚠️ La ruta rápida CANCELA lo que haya pendiente, y al revés: si un `wpctl` ya
- * lanzado termina cuando el usuario ya ha bajado por debajo de 1.5, se re-aplica
- * el pendiente. Sin eso, soltar el deslizador bajando desde el tramo amplificado
- * podía dejar el volumen en el valor alto que iba en vuelo.
+/** Writer compartido por los deslizadores: AstalWp limita el setter a 1.5; por
+ * encima se usa `wpctl` con una sola escritura en vuelo por endpoint. La ruta
+ * rápida invalida escrituras amplificadas pendientes. Detalle: `docs/hyprland-modulos/audio/README.md`.
  */
 
 /** Tope del setter de AstalWp. Por encima hay que ir por `wpctl`. */
 export const LIMITE_ASTAL = 1.5
 
-/**
- * ── Un endpoint recién aparecido NO se puede escribir todavía ──────────────────
- *
- * Al llegar `speaker-added` / `stream-added` (y en general la primera vez que un
- * proceso ve un nodo), `ep.volume` aún no está en la escala de la UI. Medido con un
- * sink nulo y con `paplay` sobre él:
- * - nodo creado en vivo → `volume = 0`, y ~1 ms después `notify::volume` con el real;
- * - nodo ya existente, visto por un cliente recién creado → el valor CRUDO de los
- *   canales (0.0689 = 0.41³), y ~1 ms después `notify::volume` con 0.41.
- *
- * Escribir en ese hueco falla de dos maneras, las dos mudas. Con `volume = 0`,
- * AstalWp no hace nada y avisa `astal_wp_node_set_volume: could not get current
- * volume for node N` (issue #322). Con el valor crudo es peor: la escritura se aplica
- * con la curva equivocada y queda la RAÍZ CÚBICA de lo pedido (medido: `= 0.3` →
- * 0.669 = 0.3^(1/3)), o sea un salto de volumen hacia arriba.
- *
- * Y esperar a la primera notificación NO basta: escribir DENTRO de ese manejador,
- * en el acto, también se pierde. Medido con `paplay`: `= 0.2` en el primer
- * `notify::volume` → se lee 1 y no llega nada más, sin aviso; la misma escritura
- * 50 ms después cuaja (notify con 0.2000000031). Y es una carrera, no una regla
- * fija: en una de las pasadas la escritura temprana sí entró. Por eso
- * `aplicarAlInicializar` escribe un momento DESPUÉS de esa notificación y además
- * COMPRUEBA que el valor ha cuajado, reintentando un número acotado de veces.
- *
- * Si la notificación no llega nunca (el endpoint ya estaba inicializado, o arranca
- * de verdad a 0 y no cambia), se aplica pasado `ESPERA_INICIALIZACION_MS`, holgado
- * de sobra frente al ~1 ms medido.
+/** Los endpoints aún no están listos para escritura al emitir `*-added` ni en
+ * su primera notificación. Todas las escrituras iniciales pasan por este helper,
+ * que espera, verifica y reintenta: `docs/hyprland-modulos/audio/README.md`.
  */
 const ESPERA_INICIALIZACION_MS = 500
 /** Margen tras la notificación de inicialización, y entre comprobaciones. */
