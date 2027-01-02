@@ -42,6 +42,7 @@ comprobación periódica, el sitio es un timer de `systemd --user`, **no** volve
 - **`//` de jq considera falsy a `false`**: `.notificar // true` avisaba aunque el usuario lo hubiera apagado. Las claves
   **booleanas** se leen con `if (… | has("clave")) then …`; las numéricas sí pueden usar `//` (un `0` es truthy).
 
-Prueba de regresiones sin limpiar el sistema: `bash tests/hypr/scripts/limpieza-arranque.test.sh`. Usa un limpiador,
-`df` y `notify-send` falsos; cubre el apagado por defecto, intervalo y umbral, la lista blanca de acciones, las marcas
-manual/automática, `notificar=false` y la restauración de la marca cuando el limpiador devuelve `reintentar`.
+Prueba de regresiones sin limpiar el sistema: `node --test tests/hypr/scripts/limpieza-arranque.test.ts`. Usa un
+limpiador, `df` y `notify-send` falsos; cubre el apagado por defecto, intervalo y umbral, la lista blanca de acciones,
+las marcas manual/automática, el aviso y `notificar=false`, y la restauración de la marca cuando el limpiador devuelve
+`reintentar`.

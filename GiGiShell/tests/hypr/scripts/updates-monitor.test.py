@@ -76,13 +76,13 @@ class PruebasMonitorActualizaciones(unittest.TestCase):
         self.assertTrue(linea, "el monitor terminó antes de responder")
         return linea
 
-    def simular_gestor(self, nombre="checkupdates"):
+    def simular_gestor(self, nombre="checkupdates", codigo="${CODIGO_GESTOR:-0}"):
         ruta = self.bin / nombre
         ruta.write_text("""#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$REGISTRO_GESTOR"
 cat "$PENDIENTES_PRUEBA"
-exit "${CODIGO_GESTOR:-0}"
-""")
+exit CODIGO
+""".replace("CODIGO", f'"{codigo}"'))
         ruta.chmod(0o755)
 
     def guardar_estado_juego(self, **cambios):
@@ -275,6 +275,8 @@ printf '%s:%s\\n' "$have_inotify" "$?"
 
     def test_un_error_no_borra_el_ultimo_estado_y_codigo_dos_si_lo_limpia(self):
         self.simular_gestor()
+        # Un pacman que responde «nada pendiente»: por red no se le puede preguntar.
+        self.simular_gestor("pacman", codigo="0")
         salida = self.base / "updates.json"
         salida.write_text('{"kernel":[{"name":"linux"}]}')
         self.entorno["CODIGO_GESTOR"] = "1"
@@ -285,6 +287,7 @@ printf '%s:%s\\n' "$have_inotify" "$?"
         datos = json.loads(salida.read_text())
         self.assertEqual(datos["kernel"], [])
         self.assertEqual(datos["system"], 0)
+        self.assertEqual((self.base / "llamadas").read_text().splitlines(), ["", "--nosync"])
 
     def test_sin_cache_temporal_consulta_la_bd_del_sistema(self):
         self.simular_gestor()
@@ -305,37 +308,16 @@ printf '%s:%s\\n' "$have_inotify" "$?"
         self.assertEqual(datos["kernel"][0]["name"], "kernel")
         self.assertEqual((self.base / "llamadas").read_text().strip(), "-q --cacheonly check-update")
 
-    def test_arch_checkupdates_distingue_sin_pendientes_de_error_y_fallback_local(self):
-        self.simular_gestor("checkupdates")
-        pacman = self.bin / "pacman"
-        pacman.write_text("""#!/usr/bin/env bash
-printf '%s\\n' "$*" >> "$REGISTRO_GESTOR"
-cat "$PENDIENTES_PRUEBA"
-exit "${CODIGO_PACMAN:-0}"
-""")
-        pacman.chmod(0o755)
-
-        # checkupdates usa 2 para "al día". Un fallo de red, en cambio, conserva
-        # el estado publicado en vez de quitar iconos de actualización.
-        self.entorno["CODIGO_GESTOR"] = "2"
-        self.ejecutar("run_check red")
-        datos = json.loads((self.base / "updates.json").read_text())
-        self.assertEqual((datos["kernel"], datos["gpu"], datos["system"]), ([], [], 0))
-
-        salida = self.base / "updates.json"
-        salida.write_text('{"kernel":[{"name":"linux"}]}')
+    def test_arch_si_checkupdates_falla_en_local_responde_pacman(self):
+        self.simular_gestor()
+        self.simular_gestor("pacman", codigo="0")
         self.entorno["CODIGO_GESTOR"] = "1"
-        self.ejecutar("run_check red || :")
-        self.assertEqual(salida.read_text(), '{"kernel":[{"name":"linux"}]}')
-
-        # El refresco local pide --nosync y, si checkupdates falla, consulta
-        # pacman -Qu sin red para retirar solo lo que ya se instaló.
-        (self.base / "pendientes").write_text("linux 1 -> 2\n")
+        (self.base / "updates.json").write_text('{"kernel":[{"name":"linux"}]}')
+        (self.base / "pendientes").write_text("mesa 1 -> 2\n")
         self.ejecutar("run_check local")
-        datos = json.loads(salida.read_text())
-        self.assertEqual(datos["kernel"][0]["name"], "linux")
-        self.assertEqual((self.base / "llamadas").read_text().splitlines(),
-                         ["", "", "--nosync", "-Qu"])
+        datos = json.loads((self.base / "updates.json").read_text())
+        self.assertEqual((datos["kernel"], datos["systemSample"]), ([], ["mesa"]))
+        self.assertEqual((self.base / "llamadas").read_text().splitlines(), ["--nosync", "-Qu"])
 
     def revisar(self, previo="", **entorno):
         self.entorno.update(entorno)
