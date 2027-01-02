@@ -1,11 +1,4 @@
-// Qué GPU es la integrada y cuál la dedicada, para las métricas de Inicio
-// (`components/sections/home/estadisticasSistema.tsx`). Lógica PURA, con test.
-//
-// Antes solo se contemplaban una Intel (i915, por RC6) como «iGPU» y una NVIDIA
-// como «GPU·NV»: en un sobremesa con una AMD dedicada la tarjeta de la iGPU se
-// quedaba fija en 0 % (no había i915) y la dedicada no salía nunca. Ahora cada
-// tarjeta DRM se clasifica por fabricante y driver, y se lee con lo que su driver
-// expone (ver `lectorDe`).
+// Clasificación de GPU integrada y dedicada para las métricas de Inicio. Lógica pura, con test.
 
 export const VENDOR_INTEL = "0x8086"
 export const VENDOR_AMD = "0x1002"

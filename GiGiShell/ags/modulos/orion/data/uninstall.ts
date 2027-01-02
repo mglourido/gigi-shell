@@ -20,7 +20,7 @@ export type { ResultadoDesinstalacion } from "./uninstall.parse"
 /** Lo que el panel derecho sabe de la app, y lo único que el script necesita. */
 export interface AppDesinstalable {
   appId: string
-  /** Ruta del `.desktop`; cadena vacía si no se conoce (favoritos antiguos). */
+  /** Ruta del `.desktop`; cadena vacía si no se conoce. */
   desktopFile: string
   execRaw: string
   name: string

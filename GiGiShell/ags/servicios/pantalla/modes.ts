@@ -117,9 +117,7 @@ export interface RuleInput {
   pref: MonitorPref
 }
 
-// availableModes trae "…@144.00Hz"; el campo `mode` de hl.monitor (igual que el
-// de la regla legacy) quiere "…@144.00" — verificado en 0.56 con la instancia
-// anidada: hl.monitor acepta el mismo formato sin el sufijo Hz.
+// availableModes trae "…@144.00Hz"; hl.monitor espera "…@144.00".
 export function modeToHyprctl(modeString: string): string {
   return modeString.replace(/Hz$/, "")
 }

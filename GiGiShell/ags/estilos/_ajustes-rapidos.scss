@@ -1469,8 +1469,7 @@ button.qs-user-settings-btn {
     }
   }
 
-  // Red guardada: el azul secundario del shell, como la fila de audio activa. Antes era el rosa
-  // `$red`, que en el resto del panel significa error o «cámara en uso» y no «ya la conozco».
+  // Red guardada usa el acento secundario, igual que la fila de audio activa.
   &.known {
     background: acento-azul-sobre($qs-bg-opaco, 0.07);
     border-color: acento-azul(0.22);

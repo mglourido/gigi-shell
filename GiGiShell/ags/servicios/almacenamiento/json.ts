@@ -1,8 +1,6 @@
 // Lectura y escritura de los almacenes JSON del shell (`$XDG_CONFIG_HOME/gigishell/*.json`).
 //
-// Nació en `modulos/notificaciones/estado/persistencia.ts`; vive aquí porque no tiene nada de
-// específico de las notificaciones y el calendario necesitaba exactamente lo mismo. Aquel módulo
-// se conserva como fachada que reenvía a este, para no tocar sus llamantes.
+// Centraliza la E/S JSON compartida por los módulos, sin dependencias de interfaz.
 //
 // `GLib.file_set_contents` es síncrono y hace fsync: bloquea el bucle principal —y con él el
 // dibujado— mientras el dato baja al disco. Los ficheros son pequeños, pero la escritura suele

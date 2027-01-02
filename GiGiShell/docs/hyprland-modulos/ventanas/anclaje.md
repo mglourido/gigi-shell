@@ -66,8 +66,7 @@ Ninguno de los dos scripts es un daemon: nacen en cada lanzamiento, leen el ajus
 advertencia de los `*-monitor.sh`).
 
 - **`anclarVentanasRofi`** en `preferences.json` (Ajustes > Personalización > Ventanas y escritorios),
-  ausente = activado. **Una sola clave para los dos lanzadores**: es una función para quien la usa. El nombre
-  dice «Rofi» por historia; renombrarla apagaría el anclaje en silencio donde ya está escrita. Desactivado,
+  ausente = activado. **Una sola clave para los dos lanzadores**: el anclaje es una función compartida. Desactivado,
   **tampoco se pone la regla**.
 - **`traerVentanaUnica`** (mismo fichero, ausente = activado) decide si un relanzamiento single-instance
   trae la ventana existente. Independiente de la anterior: el anclaje decide dónde nace una ventana

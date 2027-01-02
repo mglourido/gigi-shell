@@ -1,17 +1,9 @@
 // utilidades/mostrarUbicacion.ts
 //
-// Abre el gestor de archivos en la carpeta de un fichero, con el fichero seleccionado. Lo usan
-// «Mostrar ubicación» de Orion (ficha de app o fichero) y la acción «Abrir ubicación» de las
-// notificaciones que señalan un archivo (capturas y grabaciones).
-//
-// Dolphin es el gestor del sistema y es el que sabe seleccionar (`--select`); va anclado al
-// escritorio actual (`lanzarAnclado`). Sin él se abre la carpeta con lo que diga `xdg-open`. No se
-// usa `org.freedesktop.FileManager1.ShowItems` por D-Bus: lo atiende un Dolphin arrancado por
-// activación de D-Bus, con el entorno del bus y no el de la sesión, y no hace nada que
-// `--select` no haga ya.
-//
-// Si el fichero ya no existe (movido o borrado después del aviso) se abre la carpeta, y si
-// tampoco existe, nada: seleccionar algo que no está dejaría a Dolphin en una carpeta vacía.
+// Abre la carpeta de un fichero y, si existe, lo selecciona. Dolphin ofrece
+// `--select`; si no está instalado, se abre la carpeta con `xdg-open`. Las
+// ventanas se anclan al escritorio actual mediante `lanzarAnclado`. Si el fichero
+// ya no existe, abre la carpeta cuando aún está disponible.
 
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"

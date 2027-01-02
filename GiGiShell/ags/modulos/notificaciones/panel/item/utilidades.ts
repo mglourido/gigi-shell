@@ -11,8 +11,8 @@ export function fondoOpacoDesdeHex(hex: string, opacidad: number): string {
   const azul = colorValido ? parseInt(valorHex.substring(4, 6), 16) : 255
   const alfa = Math.max(0, Math.min(1, opacidad))
 
-  // El panel sólido anterior era rgb(8, 8, 12). Precomponer aquí el tinte
-  // conserva el color visual de las no leídas sin dejar pasar el blur.
+  // Precomponer el tinte sobre el fondo opaco conserva el color de las no leídas
+  // sin dejar pasar el blur.
   const salidaRojo = 8 + (rojo - 8) * alfa
   const salidaVerde = 8 + (verde - 8) * alfa
   const salidaAzul = 12 + (azul - 12) * alfa

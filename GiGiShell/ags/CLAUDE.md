@@ -196,14 +196,14 @@ trabajar aquí» en el `CLAUDE.md` raíz). Lo que hay que saber para cumplirla:
 | Barra | autoocultado, aviso de batería baja, menú del logo Arch (funciones, Mantener despierto), escritorios (pastillas, preview, especiales, menús X11) | `modulos/barra/CLAUDE.md` |
 | Indicadores de la barra | actualizaciones, micrófono y capturas, cadena de estado, captura de pantalla | `modulos/barra/indicadores/CLAUDE.md` |
 | Spotify | carátula y onda en la barra · servicio de la Web API | `modulos/barra/multimedia/spotify/CLAUDE.md` · `servicios/spotify/CLAUDE.md` |
-| Detección de juegos | registro de ventanas, `isGame`, cómo apagarla (más en `docs/deteccion-juegos.md`) | `servicios/juegos/CLAUDE.md` |
-| Cámara | controles V4L2, uso, killswitch | `servicios/camara/CLAUDE.md` |
+| Detección de juegos | registro de ventanas, `isGame`, cómo apagarla | `servicios/juegos/CLAUDE.md` · `../docs/deteccion-juegos.md` |
+| Cámara | controles V4L2, uso, killswitch | `servicios/camara/CLAUDE.md` · `../docs/hyprland-modulos/camara/README.md` |
 | Quick Settings | Wi-Fi, recorte de entrada, Bluetooth | `modulos/ajustes-rapidos/CLAUDE.md` |
-| Audio | switch-on-connect, endpoints, escala del micro, presets de volumen, mezcla de apps | `servicios/multimedia/CLAUDE.md` |
+| Audio | selección de dispositivos, volumen, presets, mezcla y captura de micrófono | `servicios/multimedia/CLAUDE.md` · `../docs/hyprland-modulos/audio/README.md` |
 | Pantalla y brillo | cola de pantallas, `display.json`, reglas horarias, luz nocturna, brillo DDC/backlight | `servicios/pantalla/CLAUDE.md` |
-| Notificaciones | daemon, popup, panel, reglas, catálogo del sistema, historial | `modulos/notificaciones/CLAUDE.md` |
+| Notificaciones | daemon, popup, panel, reglas, catálogo del sistema, historial | `modulos/notificaciones/CLAUDE.md` · `../docs/hyprland-modulos/notificaciones/README.md` |
 | Sonido de notificaciones | reproducción, alarmas, ruta de audio | `modulos/notificaciones/sonido/CLAUDE.md` |
-| Vista de escritorios | menú de SUPER+Tab: miniaturas en vivo, vista grande, filtro, blur suave y lo que falta medir | `modulos/vista-escritorios/CLAUDE.md` |
+| Vista de escritorios | menú de SUPER+Tab: miniaturas en vivo, vista grande y blur suave | `modulos/vista-escritorios/CLAUDE.md` · `../docs/hyprland-modulos/ventanas/vista-escritorios.md` |
 | Orion (el lanzador) | secciones, búsqueda, lanzamiento anclado, desinstalar, Temas, búsqueda de ficheros | `modulos/orion/CLAUDE.md` |
 | Mascota de la barra | sprites generados, gestos, arrastre, altura de la barra | `modulos/mascotas/CLAUDE.md` |
 | Calendario y reloj | agenda, alarmas, temporizador, Google Calendar | `modulos/calendario/CLAUDE.md` |
@@ -212,8 +212,8 @@ trabajar aquí» en el `CLAUDE.md` raíz). Lo que hay que saber para cumplirla:
 | Ajustes > Apps predeterminadas | navegador, PDF, carpetas, terminal | `modulos/ajustes/predeterminadas/CLAUDE.md` |
 | Ajustes > Almacenamiento | análisis, catálogo por tamaño, autolimpieza | `modulos/ajustes/disco/CLAUDE.md` |
 | Ajustes > Seguridad | monitor de seguridad, firmas de ClamAV | `modulos/ajustes/seguridad/CLAUDE.md` |
-| Energía | modo ahorro, botón de encendido, cuenta atrás, tapa del portátil, GameMode, `gamingState` | `servicios/energia/CLAUDE.md` |
-| Fondos | planificador de franjas horarias, acento adaptativo | `servicios/fondos/CLAUDE.md` |
+| Energía | modo ahorro, botón de encendido, cuenta atrás, tapa del portátil, GameMode, `gamingState` | `servicios/energia/CLAUDE.md` · `../docs/hyprland-modulos/energia/README.md` |
+| Fondos | planificador de franjas horarias, acento adaptativo | `servicios/fondos/CLAUDE.md` · `../docs/hyprland-modulos/fondos/README.md` |
 
 Tres piezas pequeñas se quedan aquí:
 

@@ -39,7 +39,7 @@ export function comandoDeFavorito(app: FavoriteApp): string {
   try {
     exec = GioUnix.DesktopAppInfo.new(app.id)?.get_commandline() ?? ""
   } catch (_) {
-    // GJS antiguo lanza en vez de devolver null
+    // Un `.desktop` inválido puede hacer fallar la consulta.
   }
   return limpiarExec(exec) || app.exec
 }

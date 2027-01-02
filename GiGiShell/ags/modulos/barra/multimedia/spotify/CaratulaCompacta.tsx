@@ -79,7 +79,6 @@ export default function CaratulaCompacta({ ruta }: { ruta: FuenteCaratula }) {
     desconectarEscala()
     superficie = imagen.get_native()?.get_surface() ?? null
     if (superficie) {
-      // GTK anterior a 4.12 solo publica el factor entero.
       idEscala = superficie.connect(superficie.get_scale ? "notify::scale" : "notify::scale-factor", aplicar)
     }
     aplicar()

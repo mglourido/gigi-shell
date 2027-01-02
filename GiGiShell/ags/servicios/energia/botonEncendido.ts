@@ -33,7 +33,7 @@ export const ACCIONES_BOTON_ENCENDIDO = [
 
 export type AccionBotonEncendido = typeof ACCIONES_BOTON_ENCENDIDO[number]
 
-/** Valor de fábrica: lo que hacía logind antes de que existiera este ajuste. */
+/** Acción predeterminada al instalar el shell. */
 export const ACCION_BOTON_PREDETERMINADA: AccionBotonEncendido = "apagar"
 
 /** Convierte datos persistidos desconocidos en una acción segura. */
