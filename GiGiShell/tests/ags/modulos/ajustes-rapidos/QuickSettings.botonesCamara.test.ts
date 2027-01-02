@@ -25,7 +25,7 @@ if (!sinAgs) {
     dobles: {
       "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),
       "ags/estado/shell": shell,
-      "ags/servicios/pantalla/controls": { DisplaySelect: (p: any) => widget("DisplaySelect", p) },
+      "ags/componentes/DisplaySelect": { DisplaySelect: (p: any) => widget("DisplaySelect", p) },
       "ags/componentes/InlineEditableValue": { InlineEditableValue: (p: any) => widget("Valor", p) },
       "ags/componentes/Interruptor": { default: (p: any) => widget("Interruptor", p) },
       "ags/utilidades/deslizador": { conectarCambioDeslizador: () => {} },

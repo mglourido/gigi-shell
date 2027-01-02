@@ -20,7 +20,7 @@ const a = await import("../../../../ags/servicios/ventanas/acciones.ts")
 beforeEach(() => {
   ejecutados.length = 0
   escritorio = 4
-  clientes[0].fullscreen = 2
+  clientes.splice(0, clientes.length, { address: "abc", fullscreen: 2 })
   sistema.responder = () => "ok"
 })
 
@@ -81,6 +81,20 @@ test("el juego solo entra en pantalla completa real cuando el modo actual es men
     ["hyprctl", "dispatch", "hl.dsp.window.fullscreen({mode='fullscreen', action='toggle', window='address:0xabc'})"],
     ["hyprctl", "dispatch", "hl.dsp.focus({window='address:0xabc'})"],
   ])
+
+  ejecutados.length = 0
+  clientes[0].fullscreen = 0
+  await a.enfocarJuego("abc", false)
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='address:0xabc'})"],
+  ], "si no se solicita pantalla completa, solo enfoca")
+
+  ejecutados.length = 0
+  clientes.length = 0
+  await a.enfocarJuego("abc", true)
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='address:0xabc'})"],
+  ], "si el cliente ya no está en la lista, no intenta alternar el modo")
 })
 
 test("el foco por nombre usa argumentos directos y cae de clase a título", async () => {
@@ -89,5 +103,15 @@ test("el foco por nombre usa argumentos directos y cae de clase a título", asyn
   assert.deepEqual(ejecutados, [
     ["hyprctl", "dispatch", "hl.dsp.focus({window='class:(?i)apptouch'})"],
     ["hyprctl", "dispatch", "hl.dsp.focus({window='title:(?i)apptouch'})"],
+  ])
+})
+
+test("descarta nombres que se quedan vacíos y no prueba el título tras acertar la clase", async () => {
+  await a.enfocarVentanaDeAplicacion("世界")
+  assert.deepEqual(ejecutados, [], "no construye un selector vacío")
+
+  await a.enfocarVentanaDeAplicacion("Firefox")
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='class:(?i)firefox'})"],
   ])
 })
