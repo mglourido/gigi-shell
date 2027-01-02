@@ -18,6 +18,7 @@ const estadoWifi = createState({ conectada: false, ssid: "", intensidad: 0 })
 const temporizadores = new Map<number, () => unknown>()
 const retirados: number[] = []
 let siguienteTemporizador = 1
+let fallaAlFinalizar = false
 const conectividad = { UNKNOWN: 0, NONE: 1, PORTAL: 2, LIMITED: 3, FULL: 4 }
 const red = Object.assign(new Emisor(), {
   primary: 0,
@@ -29,7 +30,10 @@ const red = Object.assign(new Emisor(), {
     check_connectivity_async(_c: null, fn: (_cliente: unknown, resultado: unknown) => void) {
       this.comprobaciones.push(fn)
     },
-    check_connectivity_finish() { this.finales++ },
+    check_connectivity_finish() {
+      if (fallaAlFinalizar) throw new Error("resultado vencido")
+      this.finales++
+    },
   },
 })
 const AstalNetwork = {
@@ -102,6 +106,35 @@ test("conectividad combina enlace y calidad, sondea portal sin solapar y para al
   red.client.comprobaciones[0](null, {})
   red.client.comprobaciones[1](null, {})
   assert.equal(red.client.finales, 2)
+
+  red.connectivity = conectividad.NONE
+  red.emitir("notify::connectivity")
+  assert.equal(observador.leer().calidad, "limited", "NONE todavía representa una red limitada")
+  red.connectivity = conectividad.LIMITED
+  red.emitir("notify::connectivity")
+  const [idReintento, reintentar] = [...temporizadores.entries()][0]
+  reintentar()
+  assert.equal(red.client.comprobaciones.length, 3)
+  const avisosDeError: unknown[][] = []
+  const advertirOriginal = console.warn
+  console.warn = (...args: unknown[]) => avisosDeError.push(args)
+  fallaAlFinalizar = true
+  try {
+    red.client.comprobaciones[2](null, {})
+    assert.equal(avisosDeError.length, 1)
+    assert.equal(avisosDeError[0][0], "No se pudo recomprobar la conectividad:")
+    fallaAlFinalizar = false
+    reintentar()
+    assert.equal(red.client.comprobaciones.length, 4, "un resultado vencido no bloquea el próximo sondeo")
+  } finally {
+    fallaAlFinalizar = false
+    console.warn = advertirOriginal
+  }
+  red.client.comprobaciones[3](null, {})
+  red.connectivity = conectividad.FULL
+  red.emitir("notify::connectivity")
+  assert.deepEqual(retirados, [id, idReintento])
+
   estadoWifi[1]({ conectada: false, ssid: "", intensidad: 0 })
   assert.deepEqual(observador.leer(), { tipo: "none", calidad: "offline", ssid: "", intensidad: 0 })
   assert.ok(avisos.length >= 2)

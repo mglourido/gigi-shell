@@ -5,6 +5,8 @@ import { simular } from "../energia/_falsos.ts"
 const llamadas: string[][] = []
 const llamadasBus: unknown[][] = []
 let fallarBus = false
+let fallarMetodo = false
+let falloPlayerctl: Error | null = null
 let respuesta = ""
 const Gio = {
   BusType: { SESSION: 1 },
@@ -12,11 +14,18 @@ const Gio = {
   bus_get_sync: (...args: unknown[]) => {
     llamadasBus.push(args)
     if (fallarBus) throw new Error("sin bus")
-    return { call_sync: (...llamada: unknown[]) => { llamadasBus.push(llamada) } }
+    return { call_sync: (...llamada: unknown[]) => {
+      llamadasBus.push(llamada)
+      if (fallarMetodo) throw new Error("reproductor cerrado")
+    } }
   },
 }
 simular({
-  "ags/process": { execAsync: async (argv: string[]) => { llamadas.push(argv); return respuesta } },
+  "ags/process": { execAsync: async (argv: string[]) => {
+    llamadas.push(argv)
+    if (falloPlayerctl) throw falloPlayerctl
+    return respuesta
+  } },
   "gi://Gio": { default: Gio },
 })
 
@@ -27,6 +36,8 @@ beforeEach(() => {
   llamadas.length = 0
   llamadasBus.length = 0
   fallarBus = false
+  fallarMetodo = false
+  falloPlayerctl = null
   respuesta = ""
 })
 
@@ -39,6 +50,9 @@ test("playerctl recibe el nombre MPRIS limpio y no corre con un bus vacío", asy
   respuesta = "251000000"
   assert.equal(await leerDuracionPublicada("org.mpris.MediaPlayer2.spotify"), "251000000")
   assert.deepEqual(llamadas[1], ["playerctl", "-p", "spotify", "metadata", "mpris:length"])
+
+  falloPlayerctl = new Error("sin reproductor")
+  await assert.rejects(cambiarPista("org.mpris.MediaPlayer2.spotify", "next"), /sin reproductor/)
 })
 
 test("los controles de MPRIS toleran reproductores cerrados o posiciones no escribibles", () => {
@@ -65,4 +79,8 @@ test("Firefox recibe Pause y Play por MPRIS; un bus que falla se informa como no
 
   fallarBus = true
   assert.equal(prepararDuracionFirefox("org.mpris.MediaPlayer2.firefox"), false)
+
+  fallarBus = false
+  fallarMetodo = true
+  assert.equal(prepararDuracionFirefox("org.mpris.MediaPlayer2.firefox"), false, "también tolera que Firefox desaparezca durante Pause")
 })

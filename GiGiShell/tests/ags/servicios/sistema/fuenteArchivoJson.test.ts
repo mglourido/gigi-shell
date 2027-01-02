@@ -82,6 +82,16 @@ test("lee el JSON inicial y observa el directorio para sobrevivir al rename ató
   assert.deepEqual(estado.get(), { valor: 2 })
 })
 
+test("si el archivo aún no existe al iniciar, escucha su creación", () => {
+  const estado = crear()
+  assert.deepEqual(estado.get(), { valor: 0 })
+  assert.equal(monitores.length, 1)
+
+  ficheros.set(ruta, { ok: true, texto: '{"valor":4}' })
+  cambio(monitores[0], ruta)
+  assert.deepEqual(estado.get(), { valor: 4 })
+})
+
 test("ignora otros archivos y degrada a vacío si el archivo falta, falla o trae JSON roto", () => {
   ficheros.set(ruta, { ok: true, texto: '{"valor":1}' })
   const estado = crear()

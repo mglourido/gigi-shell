@@ -20,6 +20,7 @@ let siguiente = 1
 const adaptadorInicial = {}
 const bluetooth = Object.assign(new Emisor(), { adapter: adaptadorInicial as object | null, isPowered: false })
 const cambiosEnergia: boolean[] = []
+let leerEnergia: () => Promise<string | null | undefined> = async () => bluetooth.isPowered ? "on" : "off"
 const GLib = {
   PRIORITY_DEFAULT: 0,
   PRIORITY_DEFAULT_IDLE: 1,
@@ -42,7 +43,7 @@ simular({
   "gi://GLib": { default: GLib },
   "../sistema/reanudacion": { alReanudar: () => {} },
   "./energiaAdaptador": {
-    leerEstadoEnergiaAdaptador: async () => bluetooth.isPowered ? "on" : "off",
+    leerEstadoEnergiaAdaptador: () => leerEnergia(),
     setBluetoothPower: async (encendido: boolean) => {
       cambiosEnergia.push(encendido)
       bluetooth.isPowered = encendido
@@ -90,4 +91,14 @@ test("la intención se mantiene al asentarse BlueZ y vuelve a aplicarse tras ree
   await turno()
   assert.equal(leerIntencionBluetooth(), false)
   assert.ok(cambios.length >= 2)
+
+  let entregarLectura!: (estado: string) => void
+  leerEnergia = () => new Promise((resolver) => { entregarLectura = resolver })
+  bluetooth.isPowered = false
+  bluetooth.emitir("notify::is-powered")
+  bluetooth.isPowered = true
+  bluetooth.emitir("notify::is-powered")
+  entregarLectura("off")
+  await turno()
+  assert.equal(leerIntencionBluetooth(), true, "una lectura vieja no pisa un cambio de energía más reciente")
 })

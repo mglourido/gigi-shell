@@ -28,6 +28,7 @@ jobs:
         run: |
           TRABAJOS_TEST=2 ./tests/ejecutar.sh fuenteArchivoJson
           TRABAJOS_TEST=2 ./tests/ejecutar.sh conectividad
-          TRABAJOS_TEST=2 ./tests/ejecutar.sh restauracion
+          TRABAJOS_TEST=2 ./tests/ejecutar.sh bluetooth
+          TRABAJOS_TEST=2 ./tests/ejecutar.sh accionesWifi
           TRABAJOS_TEST=2 ./tests/ejecutar.sh vistaPrevia
           TRABAJOS_TEST=2 ./tests/ejecutar.sh controlReproductor
