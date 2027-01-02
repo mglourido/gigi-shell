@@ -70,9 +70,8 @@ export const [infoSsid, setInfoSsid] = createState<string | null>(null)
 import { orionVisible, hidePanel as cerrarOrion } from "../modulos/orion/state"
 
 // ── Registro centralizado de paneles ─────────────────────────────────────────
-// Única fuente de verdad. Para que un panel nuevo mantenga la barra visible
-// mientras está abierto, basta con añadir su estado a este array (antes la lista
-// se duplicaba en get() y subscribe(), con riesgo de que divergieran).
+// Única fuente de verdad para visibilidad agregada. Añade aquí cada panel que
+// deba mantener visible la barra mientras está abierto.
 type PanelState = { get: () => boolean; subscribe: (cb: () => void) => unknown }
 
 const panelStates: PanelState[] = [

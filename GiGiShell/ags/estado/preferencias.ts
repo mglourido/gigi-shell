@@ -52,7 +52,7 @@ export { wsPreviewEnabled }
 
 // Reproductor de Spotify en el centro de la barra. Al desactivarlo el componente
 // se desmonta por completo, por lo que no mantiene polling, timers ni carátulas.
-// Default: activado para conservar el comportamiento existente.
+// Default: activado.
 const [spotifyBarEnabled, _setSpotifyBarEnabled] = createState(true)
 export { spotifyBarEnabled }
 const [portadaSpotifyEnabled, _setPortadaSpotifyEnabled] = createState(true)
@@ -70,7 +70,7 @@ export { auraCaratulaSpotify }
 // Batería de la barra. Si se desactiva, el widget no se monta y por tanto no
 // inicializa AstalBattery ni sus señales. Si se deja activa, Bateria.tsx oculta
 // el indicador automáticamente cuando el equipo no expone una batería.
-// Default: activada para conservar el comportamiento existente.
+// Default: activada.
 const [batteryBarEnabled, _setBatteryBarEnabled] = createState(true)
 export { batteryBarEnabled }
 
@@ -148,21 +148,20 @@ export { workspacesBarEnabled }
 
 // Mascota lagarto: cuando está activo se pasea por debajo de la barra
 // mientras el escritorio activo no tenga clientes o no haya ninguno enfocado
-// (ver modulos/mascotas/estado/monitorActividad.ts). Puramente cosmético, así que
-// nace DESACTIVADO — a diferencia del resto de indicadores de la barra, aquí
-// no hay comportamiento previo que conservar.
+// (ver modulos/mascotas/estado/monitorActividad.ts). Puramente cosmético y
+// desactivado por defecto.
 const [lagartoBarraEnabled, _setLagartoBarraEnabled] = createState(false)
 export { lagartoBarraEnabled }
 
 // Títulos emergentes de las aplicaciones en el selector de workspaces. Al
 // desactivarlos, pasar el ratón por un icono no crea el tooltip nativo de GTK.
-// Valor predeterminado: activados para conservar el comportamiento existente.
+// Valor predeterminado: activados.
 const [titulosAppsWorkspaceActivos, _setTitulosAppsWorkspaceActivos] = createState(true)
 export { titulosAppsWorkspaceActivos }
 
 // Máximo de iconos de aplicaciones que muestra cada workspace en la barra.
-// Cuatro conserva el comportamiento histórico; el tope evita que una sola
-// pastilla pueda ocupar la barra completa en workspaces muy cargados.
+// Cuatro es el valor predeterminado; el tope evita que una sola pastilla ocupe
+// la barra completa en workspaces muy cargados.
 export const WORKSPACE_APP_LIMIT_MIN = 1
 export const WORKSPACE_APP_LIMIT_MAX = 8
 const [workspaceAppLimit, _setWorkspaceAppLimit] = createState(4)
@@ -232,7 +231,7 @@ const esOpcionFps = (valor: unknown): valor is number =>
 
 // Fondo común de las superficies principales. Se representa mediante una clase
 // reactiva en cada ventana para aplicarlo en caliente sin recompilar ni recargar AGS.
-// Negro conserva el aspecto histórico; Grafito ofrece la alternativa más clara.
+// Negro es el fondo predeterminado; Grafito ofrece la alternativa más clara.
 const [fondoShell, _setFondoShell] = createState<FondoShell>(FONDO_SHELL_PREDETERMINADO)
 export { fondoShell }
 
@@ -284,10 +283,8 @@ export { limpiezaPortapapelesAlIniciar }
 // Anclaje de ventanas al escritorio de lanzamiento (hypr/scripts/anclaje.py).
 // La consumen los DOS lanzadores que usan ese motor: rofi-launch.py (SUPER+SPACE)
 // y lanzar-anclado.py (por el que Orion abre sus apps, modulos/orion/data/launch.ts).
-// Es una sola clave a propósito — para quien la usa es una única función, y
-// partirla solo permitiría dejarla a medias; el nombre dice "Rofi" porque ya está
-// escrito en el preferences.json de la máquina y renombrarlo apagaría el anclaje
-// en silencio. Ninguno de los dos es un daemon: nacen de cero en cada lanzamiento,
+// Es una sola clave porque para quien la usa es una única función. Ninguno de los
+// dos lanzadores es un daemon: nacen de cero en cada lanzamiento,
 // leen esta clave al arrancar y el cambio se aplica en el siguiente — sin pkill ni
 // re-exec, al revés que los monitores.
 // Default: activado.
@@ -299,7 +296,7 @@ export { anclarVentanasRofi }
 // lanzamiento (mismo modelo que anclarVentanasRofi: sin pkill ni re-exec).
 // Independiente del anclaje a propósito: uno decide dónde nace una ventana NUEVA,
 // este qué pasa cuando la app no crea ninguna y reutiliza la que ya tenía.
-// Default: activado (era el comportamiento fijo antes de existir el ajuste).
+// Default: activado.
 const [traerVentanaUnica, _setTraerVentanaUnica] = createState(true)
 export { traerVentanaUnica }
 
@@ -348,8 +345,8 @@ const acotarLimiteArenas = (valor: number): number =>
 // solo se traga una tecla si algún bind la captura, así que sin esto SUPER+C
 // escribe una "c" en la aplicación; `catchall` no sirve porque el compositor
 // solo lo admite dentro de un submap. Bajo config Lua los binds sordos se
-// recalculan SOLOS en cada recarga: el módulo lee esta preferencia y enumera los
-// atajos ya registrados, así que no hay fichero generado ni script de por medio.
+// recalculan en cada recarga: el módulo lee esta preferencia y enumera los
+// atajos ya registrados.
 // Default: activado.
 const [absorberSuperSinAtajo, _setAbsorberSuperSinAtajo] = createState(true)
 export { absorberSuperSinAtajo }
@@ -518,7 +515,7 @@ export type TimeFormat = "24h" | "12h"
 const [timeFormat, _setTimeFormat] = createState<TimeFormat>("24h")
 export { timeFormat }
 
-// Segundos en el reloj, uno por reloj y apagados por defecto (sin segundos, como antes). El de la
+// Segundos en el reloj, uno por reloj y apagados por defecto. El de la
 // barra solo hace que ese reloj tickee a 1 Hz mientras la barra se ve; el de Quick Settings es el
 // valor de partida de cada apertura: el clic derecho sobre su reloj lo invierte solo hasta que el
 // panel se cierra (modulos/ajustes-rapidos/QuickSettings.tsx).
@@ -536,7 +533,7 @@ export { modoDaltonismo }
 // Acción del botón de encendido físico. Quien la ejecuta es
 // hypr/gigishell/boton-apagado.lua (bindl sobre XF86PowerOff), que relee esta clave
 // en cada pulsación: no hay proceso al que relanzar, así que el setter solo
-// persiste. El valor de fábrica es "apagar", que es lo que hacía logind antes.
+// persiste. El valor de fábrica es "apagar".
 const [botonApagado, _setBotonApagado] = createState<AccionBotonEncendido>(ACCION_BOTON_PREDETERMINADA)
 export { botonApagado }
 
@@ -550,13 +547,12 @@ export { botonCuentaAtras }
 // Acción al cerrar la tapa del portátil. Mismo contrato que `botonApagado`: la
 // ejecuta hypr/gigishell/tapa.lua (bind sobre `switch:on:Lid Switch`) releyendo esta
 // clave en cada cierre, así que el setter solo persiste. El valor de fábrica es
-// "suspender", que es lo que hacía logind antes.
+// "suspender".
 const [accionTapa, _setAccionTapa] = createState<AccionTapa>(ACCION_TAPA_PREDETERMINADA)
 export { accionTapa }
 
 // Excepción de "docked": no hacer nada al cerrar la tapa si hay una pantalla
-// externa. De fábrica ENCENDIDA, y no es un capricho — es lo que hacía logind
-// (HandleLidSwitchDocked=ignore) y que se perdía en silencio al quitarle la tapa.
+// externa. Viene activada por defecto.
 const [tapaIgnorarConPantallaExterna, _setTapaIgnorarConPantallaExterna] = createState(true)
 export { tapaIgnorarConPantallaExterna }
 
@@ -617,10 +613,8 @@ const [medirEsperaArranque, _setMedirEsperaArranque] = createState(false)
 export { medirEsperaArranque }
 
 // Acciones retiradas del menú de energía (ids de modulos/menu-energia/acciones.ts).
-// Se guardan las OCULTAS y no las visibles a propósito: así una acción nueva aparece
-// sola en los perfiles que ya existen, en vez de quedarse invisible por no estar en
-// una lista escrita antes de que existiera. La lista nunca puede vaciar el menú del
-// todo (ver normalizarAccionesOcultas).
+// Se guardan las acciones ocultas para que las nuevas aparezcan visibles por defecto.
+// La lista nunca puede vaciar el menú (ver normalizarAccionesOcultas).
 const [accionesEnergiaOcultas, _setAccionesEnergiaOcultas] = createState<string[]>([])
 export { accionesEnergiaOcultas }
 
@@ -1122,11 +1116,8 @@ export function setEscanerAppsInicio(on: boolean) {
   _setEscanerAppsInicio(on)
   save()
 }
-// Se aplica en CALIENTE: gigishell/nop-binds.lua relee esta preferencia y recalcula
-// los binds sordos en CADA recarga (enumerando los atajos ya registrados por los
-// módulos anteriores), así que basta con persistir y recargar — ya no hay
-// fichero generado ni script que regenerar, y los atajos nuevos de keybinds se
-// recogen solos en la misma recarga.
+// Se aplica en caliente: nop-binds.lua relee esta preferencia y recalcula los
+// binds sordos en cada recarga de Hyprland.
 export function setAbsorberSuperSinAtajo(on: boolean) {
   _setAbsorberSuperSinAtajo(on)
   save()   // síncrono: preferences.json ya está en disco cuando el reload lo relea

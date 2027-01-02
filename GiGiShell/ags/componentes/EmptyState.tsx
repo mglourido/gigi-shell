@@ -1,11 +1,8 @@
 import { Gtk } from "ags/gtk4"
 
-// Patrón "icono grande + título + subtítulo opcional" usado por varios paneles
-// (notificaciones, historial, apps, agenda). Cada sitio mantiene sus propias
-// clases SCSS (np-*/ns-*/cal-*) vía props, así que este componente no fuerza
-// una convención de nombres nueva. Devuelve Gtk.Widget (no solo JSX.Element)
-// para poder usarse tanto embebido en JSX como llamado directamente en código
-// imperativo (ver modulos/calendario/calendario/AgendaDia.tsx).
+// Patrón compartido de estado vacío. Las clases de estilo llegan por props para
+// que cada panel conserve su propio tema; devuelve Gtk.Widget para admitir uso
+// declarativo e imperativo.
 export default function EmptyState({
   icon,
   title,

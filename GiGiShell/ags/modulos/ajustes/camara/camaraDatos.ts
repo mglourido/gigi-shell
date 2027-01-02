@@ -63,11 +63,7 @@ export function camarasConocidas(presentes: Camara[], estado: EstadoCamara): Cam
     if (vistas.has(clave)) continue
     lista.push({
       clave,
-      // Se guardó el nombre justo para esto: enseñar «Logitech C920
-      // (desconectada)» sin tener el aparato delante. Si falta (un JSON escrito
-      // por una versión anterior), la clave cruda es mejor que "Cámara" a secas,
-      // que sería indistinguible entre dos entradas. `camara.json` puede traer una entrada
-      // `null` o un nombre que no es texto, y eso tumbaba la sección entera.
+      // Si falta un nombre válido, la clave distingue esta entrada de las demás.
       nombre: typeof ajustes?.nombre === "string" && ajustes.nombre ? ajustes.nombre : clave,
       presente: false,
       nodo: null,

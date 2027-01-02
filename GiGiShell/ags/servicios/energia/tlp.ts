@@ -25,10 +25,6 @@ const HELPER = "/usr/local/bin/gigishell-tlp-apply"
 const ACTIVE_FILE = "/etc/gigishell/tlp/active"
 const PERFIL_FILE = "/run/gigishell-tlp-perfil"
 
-// Cuándo falla el helper con una instalación anterior a una versión del shell: el helper y la
-// regla sudoers solo se actualizan al ejecutar install.sh. Con la regla vieja `sudo -n` responde
-// «se requiere contraseña» (que oculta cualquier pista), y con el helper viejo, «uso: …». El
-// shell nunca pide sudo por su cuenta: es el instalador quien lo pide, una sola vez.
 const AVISO_REINSTALAR = "Si el permiso sudo o el ayudante son de una versión anterior, ejecuta "
   + "`bash ~/GiGiShell/install.sh --sin-paquetes` (pedirá la contraseña una vez)."
 

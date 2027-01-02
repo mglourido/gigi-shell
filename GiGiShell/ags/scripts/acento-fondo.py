@@ -1,76 +1,21 @@
 #!/usr/bin/env python3
-"""
-acento-fondo.py — saca la paleta de acentos del shell a partir de un fondo de escritorio.
+"""Extrae tres acentos adaptativos de un fondo de escritorio.
 
-    acento-fondo.py <ruta-de-la-imagen> [--fondo-barra=#rrggbb] [--parametros=<json>]
+Uso: `acento-fondo.py <imagen> [--fondo-barra=#rrggbb] [--parametros=<json>]`.
 
-LOS UMBRALES NO ESTÁN EN ESTE FICHERO: los valores de fábrica, con su rango, viven
-en `ags/config/acento-parametros.json`, que es también lo que lee Ajustes >
-Personalización > Enfatizar > Ajustes avanzados para pintar los deslizadores y
-para "Restablecer". Una sola fuente: cambiar un valor de fábrica es editar ese
-JSON, no este script. `--parametros` trae un objeto `{clave: número}` con los que
-el usuario haya cambiado (lo pasa `acento.ts`, desde `~/.config/gigishell/acento.json`);
-cada valor se ACOTA al rango del JSON de fábrica, y una clave desconocida o un
-valor que no es número es un error (rc 1), no se ignora: sería medir con un umbral
-que nadie ha elegido. Qué hace cada clave está explicado junto a `PARAMETROS`.
+Los valores y rangos predeterminados viven en `config/acento-parametros.json`;
+`--parametros` contiene los cambios del usuario y cada valor se valida contra esos
+rangos. `--fondo-barra` fija el color de fondo usado para comprobar contraste.
 
-EL FONDO DE LA BARRA NO ES UNA CONSTANTE. Es el tema "Color de fondo global" de
-Ajustes > Personalización (negro, grafito o gris) y el usuario lo cambia cuando
-quiere; la corrección de legibilidad mide el contraste contra ÉL, así que quien
-llama (`acento.ts`) pasa el vigente en `--fondo-barra`. Sin la opción vale el negro
-de fábrica (`FONDO_BARRA_DEFECTO`), que es lo cómodo para probar el script a mano.
-La corrección SUBE el brillo hasta llegar al contraste, o sea que da por hecho un
-fondo oscuro: vale para los tres temas, y un tema claro habría que tratarlo aparte.
+Éxito devuelve una línea JSON con `acentos` corregidos y `brutos` extraídos. Los
+acentos conservan tres papeles visuales (principal, secundario y terciario). Los
+fallos devuelven código 1 sin salida JSON, para que AGS use la paleta de fábrica.
+Un fondo sin acento emite además `sin-acento` por stderr: AGS puede cachear ese
+resultado por imagen, pero no los errores del entorno.
 
-SALIDA: una línea JSON `{"acentos": [3 hex], "brutos": [3 hex]}` por stdout.
-`brutos` son los colores tal cual salieron de la imagen y `acentos` los mismos ya
-corregidos para que se lean sobre la barra; se devuelven los dos porque cuando un
-acento sorprende lo primero que hay que saber es si la culpa es de la extracción o
-de la corrección.
-
-SON TRES Y NO UNO, y esto es lo que hace que la barra cambie de verdad. El tema
-tiene tres acentos con papeles distintos —el violeta de los workspaces y el reloj,
-el azul de los controles, el turquesa de los iconos— y colapsarlos en un color deja
-la barra monocroma. Van ordenados por peso: `acentos[0]` es el principal.
-
-CÓDIGOS DE SALIDA: 0 con línea. Cualquier fallo (Pillow ausente, imagen ilegible,
-ruta vacía, fondo sin color) sale con 1 y SIN línea, y el llamador se queda con la
-paleta de fábrica del tema. Un fondo no puede dejar el shell sin colores.
-
-⚠️ EL FONDO SIN COLOR SE DISTINGUE POR STDERR, y no es un adorno: es la única
-respuesta que el llamador puede CACHEAR. `sin-acento` por stderr (con rc 1) quiere
-decir "esta imagen no tiene acento que sacar", que es una propiedad de la imagen y
-vale para siempre; los demás fallos con rc 1 son del entorno (Pillow desinstalado,
-fichero a medio copiar) y cachearlos congelaría el tema de fábrica hasta que
-alguien vaciara la caché a mano. `execAsync` de AGS solo entrega stderr —el código
-de salida no llega—, así que la marca va por ahí.
-
-QUIÉN LO LLAMA: `servicios/fondos/acento.ts` de AGS, cada vez que cambia el fondo
-y solo si el ajuste "acento adaptativo" está activado. No lo llama `wallpaper.sh`:
-el acento es cosa del shell, no de quien aplica el fondo, y así el arranque de la
-sesión —que aplica fondo antes de que AGS exista— no paga esto.
-
-POR QUÉ NO VALEN LOS COLORES DOMINANTES A SECAS
------------------------------------------------
-El dominante de casi cualquier foto es un gris o un marrón apagado, y sobre la
-barra (negro casi puro) eso no se distingue del texto atenuado: el acento tiene que
-CANTAR. Por eso la puntuación premia la saturación por encima de la cobertura, y
-por eso después hay una corrección con suelo de saturación y de luminosidad más una
-comprobación de contraste WCAG contra el fondo de la barra. Sin ese suelo, un fondo
-de bosque nocturno daba un verde oscuro que sobre negro era ilegible; sin el techo
-de la cobertura en la puntuación, cuatro píxeles de neón se llevaban el acento.
-
-⚠️ LA SATURACIÓN HSV NO SIRVE PARA DESCARTAR GRISES, Y ESTE ES EL FALLO MEDIDO
-------------------------------------------------------------------------------
-`#010000` (negro, a efectos prácticos) tiene saturación **1.0** en HSV, y `#0f1318`
-tiene 0.37: filtrar por `s` deja pasar justo los colores cuyo TONO es ruido de
-cuantización, y como el tono es lo único que la corrección respeta, el acento
-salía inventado. Medido sobre la carpeta real: `gojo.png` (dominante `#010000`)
-daba un rojo puro `#f00c0c`, y `arcade_decay_red.png` (`#0f1318`) daba un AZUL.
-El filtro que sí discrimina es el **croma absoluto** `max(rgb) - min(rgb)`, que no
-se dispara al acercarse al negro ni al blanco. Un fondo de verdad gris (una captura,
-un boceto a lápiz) no tiene acento que sacar: se sale con 1 y el tema se queda con
-el suyo, que es la respuesta honesta y no un color inventado.
+La selección limita la influencia de la cobertura y requiere croma real: el tono
+de píxeles casi negros o grises no es fiable. La corrección eleva luminosidad y,
+si hace falta, reduce saturación para cumplir el contraste con la barra.
 """
 
 from __future__ import annotations
@@ -109,40 +54,21 @@ ENTEROS = {"cromaMin", "cromaMinRelajado", "coloresCuantizacion"}
 # Qué hace cada uno, y por qué el valor de fábrica es el que es:
 #
 # CORRECCIÓN (`corregir`)
-#   satMin, satMax, valMin — suelos de la corrección. Son deliberadamente altos: el
-#     acento histórico del tema es #89b4fa (s=0.45, v=0.98), así que cualquier cosa
-#     por debajo se vería como un color "roto" al lado del resto de la paleta.
+#   satMin, satMax, valMin — límites de saturación y luminosidad del resultado.
 #   contrasteMin — 4.5 es el AA de WCAG para texto normal.
 #   satMinLavado — hasta dónde se puede lavar la saturación cuando ni con v=1 se
 #     llega al contraste (azules y rojos puros).
 #
 # CANDIDATOS (`candidatos`)
-#   cromaMin, cromaMinRelajado — un candidato tiene que tener color de verdad para
-#     que su TONO signifique algo. El primero es el bueno; el relajado es el segundo
-#     intento para paletas apagadas (nieblas, sepias) antes de rendirse. Ver la nota
-#     del croma arriba.
-#   satMinCandidato, satMinCandidatoRelajado — ...y el croma tampoco basta SOLO, por
-#     el motivo simétrico: es absoluto, así que un beige (#c0b0a7) o una tinta china
-#     sobre crema (#f0ebd8) lo pasan de sobra mientras su tono sigue siendo ruido — y
-#     como la corrección sube la saturación hasta satMin conservando el tono, el
-#     acento salía INVENTADO: naranja de una foto gris de un gato, amarillo de un
-#     dibujo a tinta. Medido sobre la carpeta real. El suelo de saturación RELATIVA
-#     (la `s` de HSV) descarta eso sin tocar los colores de verdad apagados, y arregla
-#     el caso contrario: en una foto con neones, un cielo lavado que ocupa media
-#     imagen le ganaba el acento principal a los neones por cobertura.
+#   cromaMin* y satMinCandidato* — descartan tonos sin color suficiente; los
+#     umbrales relajados permiten extraer candidatos de paletas apagadas.
 #   valMinCandidato, valMaxCandidato — fuera de ahí el color es casi negro o casi
 #     blanco y su tono vuelve a ser ruido.
 #
 # PALETA (`candidatos` / `paleta`)
-#   coloresCuantizacion — 24 y no 16: con tres acentos que sacar hacen falta más
-#     tonos sobre la mesa para que la separación mínima tenga de dónde elegir.
-#   separacionTono (grados) — sin ella los tres acentos salían del mismo cielo azul
-#     de la foto: el monocromo que tener tres viene a evitar.
-#   giroAnalogo (grados) — giro para inventar los análogos cuando la imagen no da
-#     tonos suficientes. Ver `paleta()`.
-#   pesoCobertura — exponente (< 1) con el que la cobertura entra en la puntuación,
-#     para APLASTAR su ventaja: con 0.45 un color que ocupa el 40 % vale ~2,3 veces
-#     uno que ocupa el 3 %, no 13. Así el cielo de una foto no gana siempre por tamaño.
+#   coloresCuantizacion — cantidad de colores candidatos.
+#   separacionTono, giroAnalogo — separan los acentos o completan los tonos que falten.
+#   pesoCobertura — exponente (< 1) que reduce la ventaja de los colores extensos.
 PARAMETROS: dict[str, float] = {}
 
 
@@ -201,7 +127,7 @@ def candidatos(ruta: str) -> list[tuple[int, int, int]]:
             # al decodificador que descomprima ya reducido (la escala 1/2, 1/4 o 1/8
             # del propio DCT), así que el 4K nunca llega a existir entero en RAM. En
             # PNG no hace nada —no hay decodificado parcial que pedir— y por eso el
-            # resultado de esos no cambia ni un dígito respecto a antes.
+            # PNG no admite esa reducción durante la decodificación.
             im.draft("RGB", (160, 160))
             # El convert va ANTES del thumbnail a propósito: reducir una imagen en
             # modo P (paleta) resampla ÍNDICES, que Pillow resuelve con NEAREST, y
@@ -341,9 +267,8 @@ def main(argv: list[str]) -> int:
         return 1
     except Exception as error:
         # El motivo va a stderr: es lo que `acento.ts` deja en `acento-estado.json`.
-        # Sin esto un Pillow desinstalado se registraba como `fallo` con el detalle
-        # vacío. La marca se retira del texto por si viniera en la ruta de la imagen:
-        # si no, un fallo del entorno se cachearía como "fondo sin acento".
+        # La marca se retira por si apareciera en el error de una ruta; solo el
+        # mensaje exacto `sin-acento` debe tratarse como resultado cacheable.
         motivo = f"{type(error).__name__}: {error}".replace(MARCA_SIN_ACENTO, "sin_acento")
         print(motivo, file=sys.stderr)
         return 1

@@ -66,8 +66,7 @@ const PUENTES = new Map<string, Atender>([
   ["toggle-quicksettings", sinRespuesta(alternarQuickSettings)],
   ["toggle-settings", sinRespuesta(alternarPanelAjustes)],
   ["toggle-notifications", sinRespuesta(alternarPanelNotificaciones)],
-  // El calendario era el único panel sin `request`: solo se abría pinchando el reloj de la barra.
-  // Con la barra autoocultada eso obliga a ir a buscarla, y no había forma de atarlo a una tecla.
+  // Request IPC para abrir o cerrar el calendario desde Hyprland.
   ["toggle-calendar", sinRespuesta(toggleCalendar)],
 
   // Los manda hypr/scripts/captura-pantalla.sh antes y después de la captura completa.

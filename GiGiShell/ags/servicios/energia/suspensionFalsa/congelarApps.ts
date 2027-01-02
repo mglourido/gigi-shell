@@ -20,10 +20,9 @@
 //
 // ── LA LISTA NEGRA DURA VA EN EL CÓDIGO, NO SOLO EN LA UI ─────────────────────────────
 // `APPS_PROHIBIDAS` / `esAppProhibida` (en `scopesApps.ts`) se aplican dentro de
-// `scopesACongelar`, o sea en el camino de ejecución. La comprobación de Ajustes es un aviso
-// al escribir; el allowlist es un JSON editable a mano y puede venir de una instalación
-// anterior a que la lista existiera. AGS, Hyprland, pipewire/wireplumber y NetworkManager
-// congelados cuelgan la sesión sin un solo error.
+// `scopesACongelar`, en el camino de ejecución. La comprobación de Ajustes solo avisa
+// al escribir; el allowlist también puede editarse a mano. Congelar AGS, Hyprland,
+// PipeWire/WirePlumber o NetworkManager cuelga la sesión.
 //
 // ── EL DESHIELO ES INCONDICIONAL Y TAMBIÉN AL ARRANCAR ────────────────────────────────
 // `restaurar()` descongela TODO scope del allowlist, lo hubiera congelado este proceso o no.

@@ -277,8 +277,7 @@ function Firmas() {
         <TextoInformativo label={textos.firmas.sinAyudante} visible={!clamavHelperInstalled}
           halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} selectable />
       </box>
-      {/* Sin helper, `sinAyudante` de arriba ya dice qué instalar; con un helper anterior a
-          `purge`, el botón fallaría en sudo, así que cede el sitio a la orden de reinstalar. */}
+      {/* Sin el helper, la sección superior indica cómo instalarlo. */}
       <box orientation={Gtk.Orientation.VERTICAL} spacing={6} cssClasses={["dev-row"]} visible={clamavHelperInstalled}>
         <TituloSubseccion label={textos.firmas.borrar.titulo} halign={Gtk.Align.START} />
         <TextoInformativo label={textos.firmas.borrar.descripcion} halign={Gtk.Align.START} wrap maxWidthChars={62} xalign={0} />
