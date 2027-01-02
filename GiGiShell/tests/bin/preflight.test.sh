@@ -6,10 +6,16 @@ falso git 'exit 1'
 
 SALIDA=$(TOPE=60 aislado "$BASH_REAL" "$RAIZ/bin/preflight.sh" 2>&1); rc=$?
 igual "checkout completo" "0 " "$rc $(grep '^ERROR' <<< "$SALIDA")"
-mkdir -p "$T/vacio"
+# Un árbol sin nada salvo dos scripts rotos fuera de `scripts/`, uno de ellos sin `.sh`.
+mkdir -p "$T/vacio/system"
+echo 'if' > "$T/vacio/system/roto.sh"
+printf '#!/usr/bin/env bash\nif\n' > "$T/vacio/gancho"
+chmod +x "$T/vacio/gancho"
 SALIDA=$(aislado GIGISHELL="$T/vacio" "$BASH_REAL" "$RAIZ/bin/preflight.sh" 2>&1); rc=$?
 igual "checkout vacío: falla" 1 "$rc"
 contiene "y nombra lo que falta" '^ERROR +falta install\.sh$' "$SALIDA"
+contiene "analiza la sintaxis en cualquier carpeta" '^ERROR +sintaxis Bash: system/roto\.sh$' "$SALIDA"
+contiene "y la del shell sin extensión" '^ERROR +sintaxis Bash: gancho$' "$SALIDA"
 
 # El instalador y preflight comparten la misma comprobación.
 source "$RAIZ/bin/lib/iconos-workspace.sh"
@@ -40,9 +46,4 @@ GIGISHELL=$RAIZ
 eval "$(grep -E '^ +ts_(floor|salto)=' "$RAIZ/bin/preflight.sh")"
 contiene "lee DIM_FLOOR de atenuacion.ts" '^0\.[0-9]+$' "${ts_floor:-}"
 contiene "lee el salto de puentes.ts" '^0\.[0-9]+$' "${ts_salto:-}"
-
-# Los helpers que se instalan como root quedan fuera de la comprobación de sintaxis de preflight.
-for f in "$RAIZ"/system/*/*.sh; do
-    bash -n "$f" || fallo "sintaxis: ${f#"$RAIZ"/}"
-done
 fin

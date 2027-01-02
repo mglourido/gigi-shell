@@ -115,11 +115,21 @@ if command -v Hyprland >/dev/null 2>&1; then
     || fail "hypr/hyprland.lua no pasa --verify-config"
 fi
 
-while IFS= read -r script; do
+# Sintaxis de todo el shell de producción, también el que no lleva `.sh` (hooks, envoltorios).
+while IFS= read -r -d '' script; do
+  if [[ "$script" != *.sh ]]; then
+    linea=""
+    IFS= read -r linea < "$script"
+    [[ "$linea" =~ ^#!.*[/[:space:]](ba)?sh([[:space:]]|$) ]] || continue
+  fi
   bash -n "$script" || fail "sintaxis Bash: ${script#"$GIGISHELL"/}"
+done < <(find "$GIGISHELL" \( -path "$GIGISHELL/tests" -o -path "$GIGISHELL/Wallpapers" -o -name .claude -o -name .worktrees \) \
+  -prune -o -type f \( -name '*.sh' -o -perm -u+x \) -print0)
+
+while IFS= read -r script; do
   # Lo que vive en un `lib/` se SOURCEA, no se ejecuta (hoy: lib/gaming-gate.sh),
   # así que exigirle el bit +x era un falso positivo: el bit invitaría a ejecutar
-  # algo que ejecutado no hace nada. La comprobación de sintaxis sí aplica.
+  # algo que ejecutado no hace nada.
   case "$script" in */scripts/lib/*) continue ;; esac
   [[ -x "$script" ]] || fail "no es ejecutable: ${script#"$GIGISHELL"/}"
 done < <(find "$GIGISHELL/hypr/scripts" "$GIGISHELL/ags/scripts" -type f -name '*.sh' -print)
@@ -132,11 +142,8 @@ for script in \
   "$GIGISHELL/bin/configurar-dolphin.sh" \
   "$GIGISHELL/bin/configurar-vscode.sh" \
   "$GIGISHELL/inicializador/init.sh"; do
-  bash -n "$script" || fail "sintaxis Bash: ${script#"$GIGISHELL"/}"
   [[ -x "$script" ]] || fail "no es ejecutable: ${script#"$GIGISHELL"/}"
 done
-
-bash -n "$GIGISHELL/bin/lib/perfiles.sh" || fail "sintaxis Bash: bin/lib/perfiles.sh"
 
 # Comprueba la sintaxis de lanzadores Python; un fallo puede desactivar su alternativa en silencio.
 if command -v python3 >/dev/null 2>&1; then
