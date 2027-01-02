@@ -40,7 +40,13 @@ export function obtenerControlVisibilidadBarra(monitor: object): ControlVisibili
   let menusAbiertos = 0
   const retenerPorMenu = () => {
     menusAbiertos++
-    if (menusAbiertos === 1) fijarMenuAbierto(true)
+    if (menusAbiertos === 1) {
+      try { fijarMenuAbierto(true) } catch (error) {
+        menusAbiertos--
+        try { fijarMenuAbierto(false) } catch (_) {}
+        throw error
+      }
+    }
     let retenido = true
     return () => {
       if (!retenido) return

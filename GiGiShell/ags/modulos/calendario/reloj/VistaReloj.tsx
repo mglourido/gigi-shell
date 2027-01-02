@@ -96,23 +96,31 @@ export function VistaReloj({ visible }: { visible: Visible }): Gtk.Widget {
   overlay.set_child(contenido)
 
   const formulario = crearFormularioEnOverlay(overlay)
-  function sincronizarFormulario() {
+  function sincronizarFormulario(reintento = false) {
     const estado = editandoAlarma.get()
-    if (estado) {
-      formulario.montar(() => FormularioAlarma({
-        alarma: estado.alarma,
-        alCerrar: () => establecerEditandoAlarma(null),
-      }))
-    } else {
-      formulario.desmontar()
+    try {
+      if (estado) {
+        if (!reintento || !formulario.montado()) formulario.montar(() => FormularioAlarma({
+          alarma: estado.alarma,
+          alCerrar: () => establecerEditandoAlarma(null),
+        }))
+      } else {
+        formulario.desmontar()
+      }
+    } catch (error) {
+      console.error("[reloj] no se pudo abrir o cerrar el formulario de alarma:", error)
     }
   }
   // Igual que el editor de eventos: `subscribe` solo avisa de los cambios, así que el estado
   // inicial hay que aplicarlo a mano.
-  const bajaFormulario = editandoAlarma.subscribe(sincronizarFormulario)
+  const bajaFormulario = editandoAlarma.subscribe(() => sincronizarFormulario())
+  const bajaReintento = visible.subscribe(() => {
+    if (visible.get() && editandoAlarma.get() && !formulario.montado()) sincronizarFormulario(true)
+  })
   sincronizarFormulario()
   onCleanup(() => {
     if (typeof bajaFormulario === "function") bajaFormulario()
+    if (typeof bajaReintento === "function") bajaReintento()
     formulario.desmontar()
   })
 

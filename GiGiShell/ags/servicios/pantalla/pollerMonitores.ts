@@ -34,20 +34,22 @@ export function crearPollerMonitores(
   }
 
   function acquire(): void {
-    referencias++
-    if (idTemporizador !== null) return
-    void refresh()
-    idTemporizador = GLib.timeout_add(GLib.PRIORITY_DEFAULT, intervaloMs, () => {
+    if (idTemporizador === null) {
       void refresh()
-      return GLib.SOURCE_CONTINUE
-    })
+      idTemporizador = GLib.timeout_add(GLib.PRIORITY_DEFAULT, intervaloMs, () => {
+        void refresh()
+        return GLib.SOURCE_CONTINUE
+      })
+    }
+    referencias++
   }
 
   function release(): void {
     referencias = Math.max(0, referencias - 1)
     if (referencias === 0 && idTemporizador !== null) {
-      GLib.source_remove(idTemporizador)
+      const anterior = idTemporizador
       idTemporizador = null
+      GLib.source_remove(anterior)
     }
   }
 

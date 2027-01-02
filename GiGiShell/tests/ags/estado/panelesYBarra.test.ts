@@ -35,6 +35,20 @@ test("estado de barra por monitor; los menús la retienen hasta que se cierran t
   assert.deepEqual([c.visible.get(), c.congelada.get()], [false, true])
 })
 
+test("una retención fallida no impide abrir y soltar otro menú", () => {
+  const c = barra.obtenerControlVisibilidadBarra({})
+  const baja = c.menuAbierto.subscribe(() => {
+    if (c.menuAbierto.get()) throw new Error("falló el observador")
+  })
+  assert.throws(() => c.retenerPorMenu())
+  baja()
+  assert.equal(c.menuAbierto.get(), false)
+  const soltar = c.retenerPorMenu()
+  assert.equal(c.menuAbierto.get(), true)
+  soltar()
+  assert.equal(c.menuAbierto.get(), false)
+})
+
 test("sin nadie preparándose, el panel sale en el siguiente hueco", () => {
   let salidas = 0
   relevo.trasPreparacion(() => salidas++)

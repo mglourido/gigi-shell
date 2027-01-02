@@ -42,7 +42,7 @@ if (!sinAgs) {
     },
     "ags/modulos/calendario/reloj/FormularioAlarma": { FormularioAlarma: (p: any) => widget("formulario", p) },
     "ags/modulos/calendario/formularioEnOverlay": {
-      crearFormularioEnOverlay: () => ({ montar: (f: () => any) => { formulario = f() }, desmontar: () => { formulario = null } }),
+      crearFormularioEnOverlay: () => ({ montar: (f: () => any) => { formulario = f() }, desmontar: () => { formulario = null }, montado: () => formulario !== null }),
     },
     "ags/modulos/calendario/estado": { hoyReactivo: estado("2030-01-01") },
     "ags/servicios/sistema/reloj": { ticReloj: estado(0) },

@@ -30,3 +30,20 @@ test("montar sustituye al anterior y desmontar lo deja todo como estaba", () => 
   assert.deepEqual([puestos.size, clases.size, desechados], [0, 0, 2])
   assert.deepEqual(vaciados, [[a, 1], [b, 2]], "cada formulario se vacía una vez, ya sin su ámbito")
 })
+
+test("un montaje fallido libera su ámbito y se puede intentar de nuevo", () => {
+  const puestos = new Set<object>()
+  const f = crearFormularioEnOverlay({
+    add_overlay: (w: object) => puestos.add(w), remove_overlay: (w: object) => puestos.delete(w),
+    get_child: () => ({ add_css_class() {}, remove_css_class() {} }),
+  } as any)
+  const antes = desechados
+  assert.throws(() => f.montar(() => { throw new Error("formulario inválido") }))
+  assert.equal(desechados, antes + 1)
+  assert.equal(f.montado(), false)
+  const widget = { set_hexpand() {}, set_vexpand() {}, set_halign() {}, set_valign() {} }
+  f.montar(() => widget as any)
+  assert.equal(f.montado(), true)
+  assert.equal(puestos.has(widget), true)
+  f.desmontar()
+})

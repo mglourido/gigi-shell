@@ -62,6 +62,9 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   let shownAt = 0
   let lastY = 0
   const BAR_HEIGHT = 38
+  const actualizarBarra = (accion: () => void) => {
+    try { accion() } catch (error) { console.error("[barra] falló el cambio de visibilidad:", error) }
+  }
 
   // La barra arranca visible y con refresco activo. Las suscripciones no ejecutan
   // su callback al registrarse, así que este estado inicial debe ser explícito para
@@ -81,11 +84,11 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
     if (showTimer) clearTimeout(showTimer)
     if (hideTimer) { clearTimeout(hideTimer); hideTimer = null }
     if (!visible()) lastY = 0  // limpiar coordenada del bar oculto (y=38 relativo)
-    setWidgetsRefresh(true)
+    actualizarBarra(() => setWidgetsRefresh(true))
     showTimer = setTimeout(() => {
-      shownAt = Date.now()
-      setVisible(true)
       showTimer = null
+      actualizarBarra(() => { shownAt = Date.now() })
+      actualizarBarra(() => setVisible(true))
     }, 200)
   }
 
@@ -95,9 +98,9 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   function showNow() {
     if (showTimer) { clearTimeout(showTimer); showTimer = null }
     if (hideTimer) { clearTimeout(hideTimer); hideTimer = null }
-    setWidgetsRefresh(true)
-    shownAt = Date.now()
-    setVisible(true)
+    actualizarBarra(() => setWidgetsRefresh(true))
+    actualizarBarra(() => { shownAt = Date.now() })
+    actualizarBarra(() => setVisible(true))
   }
 
   // Ocultado explícito por teclado: no depende del auto-ocultado, del hover ni
@@ -105,8 +108,8 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   function hideNow() {
     if (showTimer) { clearTimeout(showTimer); showTimer = null }
     if (hideTimer) { clearTimeout(hideTimer); hideTimer = null }
-    setVisible(false)
-    setWidgetsRefresh(false)
+    actualizarBarra(() => setVisible(false))
+    actualizarBarra(() => setWidgetsRefresh(false))
   }
 
   function handleHide() {
@@ -120,12 +123,14 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
     if (barPinnedByKey.get()) return
     if (hideTimer) clearTimeout(hideTimer)
     hideTimer = setTimeout(() => {
+      hideTimer = null
+      actualizarBarra(() => {
       if (barAutoHideEnabled.get() && !isHovered() && !anyPanelVisible.get() && !visibilidad.menuAbierto.get() && !isWsPreview.get() && !isWsDragging() && !barPinnedByKey.get()) {
         if (Date.now() - shownAt < SHOW_LOCK_MS) return
         if (lastY <= CLOSE_GUARD_Y) return
-        setVisible(false)
-        setWidgetsRefresh(false)
+        hideNow()
       }
+      })
     }, 300)
   }
 
@@ -345,7 +350,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
     if (hideTimer) clearTimeout(hideTimer)
     if (showTimer) clearTimeout(showTimer)
     if (startupTimer) clearTimeout(startupTimer)
-    bajas.forEach((baja) => { if (typeof baja === "function") baja() })
+    bajas.forEach((baja) => { if (typeof baja === "function") actualizarBarra(baja) })
   })
 
   // La franja para revelar la barra al pasar el ratón por arriba aparece cuando está

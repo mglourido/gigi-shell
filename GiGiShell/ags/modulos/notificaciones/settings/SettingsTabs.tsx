@@ -68,7 +68,7 @@ export default function SettingsTabs({ mostrarTitulo = true }: { mostrarTitulo?:
       <With value={reglaEnEdicion}>
         {(regla: NotifRule | null) => regla
           ? <EditorProtegido nombre="notificación" rule={regla} onClose={cerrarEdicionNotificacion} />
-          : contenido() as unknown as any}
+          : protegido("pestañas de notificaciones", contenido) as unknown as any}
       </With>
     </box>
   )

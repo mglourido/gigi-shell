@@ -1,6 +1,6 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
-import { createState, createBinding, createComputed, onCleanup } from "ags"
+import { createState, createBinding, createComputed, onCleanup, With } from "ags"
 import GLib from "gi://GLib"
 import { iniciarPreparacion, trasPreparacion } from "../../estado/relevoPaneles"
 import ProfileAvatar from "../ajustes/ProfileAvatar"
@@ -196,6 +196,46 @@ function QsFooter() {
   )
 }
 
+/** Un submenú que falle se vuelve a construir al reabrir el panel o entrar en él. */
+function SeccionRecuperable({ nombre, vista, crear }: {
+  nombre: string
+  vista: string
+  crear: () => any
+}) {
+  const [intento, fijarIntento] = createState(1)
+  let fallo = false
+  const reintentar = () => {
+    if (fallo && quickSettingsVisible.get() && qsView.get() === vista) {
+      fallo = false
+      fijarIntento(intento.get() + 1)
+    }
+  }
+  onCleanup(quickSettingsVisible.subscribe(reintentar))
+  onCleanup(qsView.subscribe(reintentar))
+  return (
+    <With value={intento}>
+      {() => {
+        try {
+          return crear()
+        } catch (error) {
+          fallo = true
+          console.error(`[quicksettings] no se pudo abrir ${nombre}:`, error)
+          return (
+            <box orientation={Gtk.Orientation.VERTICAL}>
+              <label label="No se pudo cargar esta sección." />
+              <button onClicked={() => {
+                fallo = false
+                fijarIntento(intento.get() + 1)
+              }}><label label="Reintentar" /></button>
+              {vista !== "main" && <button onClicked={() => setQsView("main")}><label label="Volver" /></button>}
+            </box>
+          )
+        }
+      }}
+    </With>
+  )
+}
+
 // ── Main Window ───────────────────────────────────────────────────────────────
 
 export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
@@ -216,6 +256,7 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
   // Tiempo mínimo en el reloj de fotogramas antes de desmapear. La salida CSS
   // dura 220 ms; después se exige además un frame final ya fuera de pantalla.
   const PANEL_EXIT_MS = 280
+  const PANEL_EXIT_CAP_MS = 700
 
   let qsPanelRef: any = null
   let qsAnimationRef: any = null
@@ -233,6 +274,7 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
   let entrancePending = false
   let entranceGuardTimer: number | null = null
   let exitTickId: number | null = null
+  let exitCapTimer: number | null = null
   let hoverCloseTimer: number | null = null
   let entranceActive = false
   // Recorte de la región de entrada; se asigna tras construir la ventana. Debe re-ejecutarse al
@@ -244,21 +286,26 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
   let cancelarSalidaDiferida: (() => void) | null = null
 
   function cancelExitWait(): void {
-    if (exitTickId === null || !qsAnimationRef) return
-    qsAnimationRef.remove_tick_callback(exitTickId)
+    const tick = exitTickId
+    const techo = exitCapTimer
     exitTickId = null
+    exitCapTimer = null
+    try { if (tick !== null && qsAnimationRef) qsAnimationRef.remove_tick_callback(tick) }
+    finally { if (techo !== null) GLib.source_remove(techo) }
   }
 
   function finishExit(): void {
+    cancelExitWait()
     setQsRendered(false)
-    exitTickId = null
     // Reiniciar el contenido solo después de que `visible=false` se haya
     // aplicado; hacerlo antes podía redimensionar el panel aún visible.
     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      if (!quickSettingsVisible.get() && !qsRendered.get()) {
-        setQsView("main")
-        setInfoSsid(null)
-      }
+      protegerTransicion(() => {
+        if (!quickSettingsVisible.get() && !qsRendered.get()) {
+          setQsView("main")
+          setInfoSsid(null)
+        }
+      })
       return GLib.SOURCE_REMOVE
     })
   }
@@ -301,16 +348,45 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
 
   /** Suelta el tick y el techo de la preparación, ganen o pierdan. */
   function cancelPrepare(): void {
-    if (enterTickId !== null) {
-      qsAnimationRef?.remove_tick_callback(enterTickId)
-      enterTickId = null
-    }
-    if (enterCapTimer !== null) {
-      GLib.source_remove(enterCapTimer)
-      enterCapTimer = null
-    }
-    listoPreparacion?.()
+    const tick = enterTickId
+    const techo = enterCapTimer
+    const listo = listoPreparacion
+    enterTickId = null
+    enterCapTimer = null
     listoPreparacion = null
+    try { if (tick !== null) qsAnimationRef?.remove_tick_callback(tick) }
+    finally {
+      try { if (techo !== null) GLib.source_remove(techo) }
+      finally { listo?.() }
+    }
+  }
+
+  /** Una animación rota no deja el panel invisible ni el relevo bloqueado. */
+  function protegerTransicion(accion: () => void): void {
+    try {
+      accion()
+    } catch (error) {
+      console.error("[quicksettings] transición fallida:", error)
+      entrancePending = false
+      entranceActive = false
+      try { cancelPrepare() } catch (e) { console.error("[quicksettings] limpieza de entrada:", e) }
+      try { cancelExitWait() } catch (e) { console.error("[quicksettings] limpieza de salida:", e) }
+      try { cancelarSalidaDiferida?.() } catch (e) { console.error("[quicksettings] limpieza de relevo:", e) }
+      cancelarSalidaDiferida = null
+      if (entranceGuardTimer !== null) {
+        try { GLib.source_remove(entranceGuardTimer) } catch (_) {}
+        entranceGuardTimer = null
+      }
+      const intentar = (reparar: () => void) => {
+        try { reparar() } catch (e) { console.error("[quicksettings] no se pudo recuperar el panel:", e) }
+      }
+      intentar(() => qsAnimationRef?.remove_css_class("qs-preparing"))
+      intentar(() => qsAnimationRef?.remove_css_class("qs-entering"))
+      intentar(() => setQsExitCss(".qs-wrapper {}"))
+      intentar(() => setQsKeyboardActive(false))
+      intentar(() => setQsRendered(quickSettingsVisible.get()))
+      intentar(() => reclipInput?.())
+    }
   }
 
   /** Arranca el deslizamiento visible. Idempotente: la gana el tick o el techo, no ambos. */
@@ -337,7 +413,7 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
       entranceGuardTimer = null
       // El transform ya está en identidad: re-medir la región de entrada, que
       // se había calculado desplazada mientras el panel se deslizaba.
-      reclipInput?.()
+      protegerTransicion(() => reclipInput?.())
       return GLib.SOURCE_REMOVE
     })
   }
@@ -365,27 +441,32 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
     // NotificationPanel y Orion; el reloj de frames ya sabe cuándo ha terminado.
     let framesSeen = 0
     enterTickId = qsAnimationRef?.add_tick_callback((widget: any) => {
-      if (!entrancePending) return false
-      // El tick corre en la fase de ACTUALIZACIÓN, antes de pintar, y los primeros pueden
-      // llegar sin allocación. Se espera a tener altura real (ya medido) y a un frame más:
-      // ese es el primero con el panel preparado ya pintado.
-      if ((widget.get_height?.() ?? 0) <= 0) return true
-      if (++framesSeen < 2) return true
-      enterTickId = null   // ya nos vamos: que cancelPrepare no lo quite dos veces
-      startEntrance()
-      return false
+      try {
+        if (!entrancePending) return false
+        // El tick corre en la fase de ACTUALIZACIÓN, antes de pintar, y los primeros pueden
+        // llegar sin allocación. Se espera a tener altura real (ya medido) y a un frame más:
+        // ese es el primero con el panel preparado ya pintado.
+        if ((widget.get_height?.() ?? 0) <= 0) return true
+        if (++framesSeen < 2) return true
+        enterTickId = null   // ya nos vamos: que cancelPrepare no lo quite dos veces
+        protegerTransicion(startEntrance)
+        return false
+      } catch (error) {
+        protegerTransicion(() => { throw error })
+        return false
+      }
     }) ?? null
 
     enterCapTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_PREPARE_CAP_MS, () => {
       enterCapTimer = null
-      startEntrance()
+      protegerTransicion(startEntrance)
       return GLib.SOURCE_REMOVE
     })
   }
 
   // Mantener la ventana mapeada durante la salida permite completar el recorrido
   // hacia arriba antes de ocultarla realmente.
-  onCleanup(quickSettingsVisible.subscribe(() => {
+  onCleanup(quickSettingsVisible.subscribe(() => protegerTransicion(() => {
     cancelHoverClose()
     if (quickSettingsVisible.get()) {
       setQsKeyboardActive(false)
@@ -405,7 +486,7 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
     // La salida arranca cuando el panel que llega (si llega alguno) ya se ha preparado:
     // ver `estado/relevoPaneles.ts`. Sin relevo, en el idle siguiente.
     cancelarSalidaDiferida?.()
-    cancelarSalidaDiferida = trasPreparacion(() => {
+    cancelarSalidaDiferida = trasPreparacion(() => protegerTransicion(() => {
       cancelarSalidaDiferida = null
       qsAnimationRef?.remove_css_class("qs-preparing")
       qsAnimationRef?.remove_css_class("qs-entering")
@@ -434,30 +515,45 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
       let firstFrameUs: number | null = null
       let finalFramePresented = false
       exitTickId = qsAnimationRef.add_tick_callback((_widget: any, frameClock: any) => {
-        const nowUs = frameClock.get_frame_time()
-        if (firstFrameUs === null) firstFrameUs = nowUs
-        const elapsedMs = (nowUs - firstFrameUs) / 1000
-        if (elapsedMs < PANEL_EXIT_MS) return true
+        try {
+          const nowUs = frameClock.get_frame_time()
+          if (firstFrameUs === null) firstFrameUs = nowUs
+          const elapsedMs = (nowUs - firstFrameUs) / 1000
+          if (elapsedMs < PANEL_EXIT_MS) return true
 
-        // Este tick dibujará el estado final. Esperar al siguiente garantiza que
-        // ese frame llegó al compositor antes de ocultar la superficie.
-        if (!finalFramePresented) {
-          finalFramePresented = true
-          return true
+          // Este tick dibujará el estado final. Esperar al siguiente garantiza que
+          // ese frame llegó al compositor antes de ocultar la superficie.
+          if (!finalFramePresented) {
+            finalFramePresented = true
+            return true
+          }
+
+          exitTickId = null
+          finishExit()
+          return false
+        } catch (error) {
+          protegerTransicion(() => { throw error })
+          return false
         }
-
-        finishExit()
-        return false
       })
-    })
-  }))
+      exitCapTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PANEL_EXIT_CAP_MS, () => {
+        exitCapTimer = null
+        protegerTransicion(finishExit)
+        return GLib.SOURCE_REMOVE
+      })
+    }))
+  })))
   // El monitor puede irse a mitad de una entrada o de una salida.
   onCleanup(() => {
-    cancelHoverClose()
-    cancelExitWait()
-    cancelPrepare()
-    cancelarSalidaDiferida?.()
-    if (entranceGuardTimer !== null) GLib.source_remove(entranceGuardTimer)
+    for (const limpiar of [
+      cancelHoverClose,
+      cancelExitWait,
+      cancelPrepare,
+      () => cancelarSalidaDiferida?.(),
+      () => { if (entranceGuardTimer !== null) GLib.source_remove(entranceGuardTimer) },
+    ]) {
+      try { limpiar() } catch (error) { console.error("[quicksettings] error al desmontar:", error) }
+    }
   })
 
   const result = <window
@@ -500,7 +596,7 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
         spacing={0}
         $={(self: any) => {
           qsAnimationRef = self
-          if (quickSettingsVisible.get()) beginEntrance()
+          if (quickSettingsVisible.get()) protegerTransicion(beginEntrance)
         }}
       >
       <box cssClasses={["qs-bar-connector"]} valign={Gtk.Align.START} />
@@ -522,21 +618,21 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
           onLeave={handlePointerLeave}
         />
         <box orientation={Gtk.Orientation.VERTICAL} spacing={3} visible={qsView((v) => v === "main")}>
-          <QsHeader />
-          <QsTiles
+          <SeccionRecuperable nombre="cabecera" vista="main" crear={() => <QsHeader />} />
+          <SeccionRecuperable nombre="mosaicos" vista="main" crear={() => <QsTiles
             onWifiClick={() => setQsView("wifi")}
             onBluetoothClick={() => setQsView("bluetooth")}
             onDisplayClick={() => setQsView("display")}
             onAudioClick={() => setQsView("audio")}
             onMicClick={() => setQsView("mic")}
             onCamaraClick={() => setQsView("camara")}
-          />
-          <QsMedia />
-          <QsFooter />
+          />} />
+          <SeccionRecuperable nombre="reproductor" vista="main" crear={() => <QsMedia />} />
+          <SeccionRecuperable nombre="pie" vista="main" crear={() => <QsFooter />} />
         </box>
 
         <box orientation={Gtk.Orientation.VERTICAL} visible={qsView((v) => v === "wifi")}>
-          <QsWifiMenu onBack={() => setQsView("main")} />
+          <SeccionRecuperable nombre="wifi" vista="wifi" crear={() => <QsWifiMenu onBack={() => setQsView("main")} />} />
         </box>
 
         <box
@@ -545,19 +641,19 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
           widthRequest={PANEL_PANEL_WIDTH - 10}
           hexpand
         >
-          <QsDisplayMenu onBack={() => setQsView("main")} />
+          <SeccionRecuperable nombre="pantalla" vista="display" crear={() => <QsDisplayMenu onBack={() => setQsView("main")} />} />
         </box>
 
         <box orientation={Gtk.Orientation.VERTICAL} visible={qsView((v) => v === "bluetooth")}>
-          <QsBluetoothMenu onBack={() => setQsView("main")} />
+          <SeccionRecuperable nombre="bluetooth" vista="bluetooth" crear={() => <QsBluetoothMenu onBack={() => setQsView("main")} />} />
         </box>
 
         <box orientation={Gtk.Orientation.VERTICAL} visible={qsView((v) => v === "audio")}>
-          <QsAudioMenu kind="speaker" onBack={() => setQsView("main")} />
+          <SeccionRecuperable nombre="audio" vista="audio" crear={() => <QsAudioMenu kind="speaker" onBack={() => setQsView("main")} />} />
         </box>
 
         <box orientation={Gtk.Orientation.VERTICAL} visible={qsView((v) => v === "mic")}>
-          <QsAudioMenu kind="mic" onBack={() => setQsView("main")} />
+          <SeccionRecuperable nombre="micrófono" vista="mic" crear={() => <QsAudioMenu kind="mic" onBack={() => setQsView("main")} />} />
         </box>
 
         {/* Cámara. Se construye siempre (como el resto de submenús) pero no lee
@@ -569,7 +665,7 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
           widthRequest={PANEL_PANEL_WIDTH - 10}
           hexpand
         >
-          <QsCamaraMenu onBack={() => setQsView("main")} />
+          <SeccionRecuperable nombre="cámara" vista="camara" crear={() => <QsCamaraMenu onBack={() => setQsView("main")} />} />
         </box>
       </box>
       </ContenedorAnchoQs>
@@ -578,14 +674,18 @@ export default function QuickSettings(gdkmonitor: Gdk.Monitor) {
 
   // El alto cambia con la vista (Wi-Fi, Bluetooth, audio…) sin que el panel se
   // cierre. La superficie nace en `realize` y se va con él, y su señal también.
-  qsWindowRef.connect("realize", () => {
-    const superficie = qsWindowRef.get_surface()
-    superficie?.connect("notify::height", () => {
-      const actual = movimiento.get()
-      const alto = superficie.get_height()
-      if (actual?.tipo === "entrada" && alto > 0 && alto !== actual.alto) fijarMovimiento({ ...actual, alto })
+  try {
+    qsWindowRef.connect("realize", () => {
+      const superficie = qsWindowRef.get_surface()
+      superficie?.connect("notify::height", () => {
+        const actual = movimiento.get()
+        const alto = superficie.get_height()
+        if (actual?.tipo === "entrada" && alto > 0 && alto !== actual.alto) fijarMovimiento({ ...actual, alto })
+      })
     })
-  })
+  } catch (error) {
+    console.error("[quicksettings] no se pudo observar el tamaño de la ventana:", error)
+  }
 
   reclipInput = clipWindowInputToContent(result, qsPanelRef, {
     superficieCompletaMientras: () => entranceActive,
