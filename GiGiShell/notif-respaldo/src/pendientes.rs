@@ -240,6 +240,50 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn un_fallo_al_abrir_temporal_conserva_el_archivo_previo() {
+        let dir = dir_prueba("temporal-no-escribible");
+        fs::create_dir_all(&dir).unwrap();
+        let ruta = dir.join("notif-pendientes.json");
+        fs::write(&ruta, "contenido previo").unwrap();
+        fs::create_dir(ruta.with_extension("json.tmp")).unwrap();
+
+        assert!(escribir(&ruta, &[entrada(2, "nuevo").a_json()]).is_err());
+        assert_eq!(fs::read_to_string(&ruta).unwrap(), "contenido previo");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn un_fallo_de_rename_conserva_el_destino() {
+        let dir = dir_prueba("rename-falla");
+        let ruta = dir.join("notif-pendientes.json");
+        fs::create_dir_all(ruta.join("respaldo")).unwrap();
+        fs::write(ruta.join("respaldo/anterior"), "contenido previo").unwrap();
+
+        assert!(escribir(&ruta, &[entrada(2, "nuevo").a_json()]).is_err());
+        assert_eq!(
+            fs::read_to_string(ruta.join("respaldo/anterior")).unwrap(),
+            "contenido previo"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn leer_filtra_ids_malformados_sin_descartar_los_validos() {
+        let dir = dir_prueba("ids-malformados");
+        fs::create_dir_all(&dir).unwrap();
+        let ruta = dir.join("notif-pendientes.json");
+        fs::write(
+            &ruta,
+            r#"{"notificaciones":[{"id":1},{"id":"2"},{"titulo":"sin id"},{"id":4294967296},{"id":3}]}"#,
+        )
+        .unwrap();
+
+        let lista = leer(&ruta);
+        assert_eq!(lista.iter().filter_map(id_de).collect::<Vec<_>>(), [1, 3]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     /// El contrato con `pendientes.ts`: un campo que cambie de nombre aquí no da
     /// ningún error, las notificaciones llegan al panel vacías o no llegan.
     #[test]
