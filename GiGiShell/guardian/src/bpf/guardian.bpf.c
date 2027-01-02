@@ -491,8 +491,10 @@ int BPF_PROG(g_unlink, struct inode *dir, struct dentry *dentry, int ret)
 	return 0;
 }
 
-SEC("lsm/inode_link")
-int BPF_PROG(g_link, struct dentry *old_dentry, struct inode *dir, struct dentry *new_dentry, int ret)
+// Dos firmas según el kernel: 7.4 pasa además el `mnt_idmap` delante (6.18 no). El verificador
+// rechaza el objeto entero si `ret` se lee de otra posición, así que `bpf.rs` mira el BTF y carga
+// solo el programa que casa.
+static __always_inline int exigir_enlace(struct dentry *old_dentry, int ret)
 {
 	struct inode *origen;
 
@@ -501,6 +503,19 @@ int BPF_PROG(g_link, struct dentry *old_dentry, struct inode *dir, struct dentry
 
 	origen = BPF_CORE_READ(old_dentry, d_inode);
 	return exigir(origen, OP_BORRAR);
+}
+
+SEC("lsm/inode_link")
+int BPF_PROG(g_link, struct dentry *old_dentry, struct inode *dir, struct dentry *new_dentry, int ret)
+{
+	return exigir_enlace(old_dentry, ret);
+}
+
+SEC("lsm/inode_link")
+int BPF_PROG(g_link_idmap, struct mnt_idmap *idmap, struct dentry *old_dentry, struct inode *dir,
+	     struct dentry *new_dentry, int ret)
+{
+	return exigir_enlace(old_dentry, ret);
 }
 
 // El hook LSM real (bpf_lsm_inode_rename, BTF id 46425) tiene 4 parámetros, SIN
