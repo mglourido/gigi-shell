@@ -10,6 +10,7 @@ Con `bus_real=True` ve además los servicios del sistema de verdad (red, baterí
 a través de `xdg-dbus-proxy`, que solo deja LEER: cualquier escritura se deniega."""
 
 import json
+import errno
 import os
 import select
 import shutil
@@ -39,8 +40,21 @@ LECTURAS_PROPIAS = {
 
 
 def _nodo_render():
-    """El primer nodo DRM de render presente; dentro de bwrap se conserva el nombre esperado."""
-    return next((str(n) for n in sorted(Path("/dev/dri").glob("renderD*")) if n.is_char_device()), None)
+    """Devuelve un nodo accesible y si hubo nodos denegados, sin inicializar la GPU."""
+    denegado = False
+    for nodo in sorted(Path("/dev/dri").glob("renderD*")):
+        if not nodo.is_char_device():
+            continue
+        try:
+            fd = os.open(nodo, os.O_RDWR | os.O_CLOEXEC)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EPERM):
+                raise
+            denegado = True
+            continue
+        os.close(fd)
+        return str(nodo), denegado
+    return None, denegado
 
 
 def _bus_de_solo_lectura(carpeta):
@@ -83,11 +97,12 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
     `requisitos` añade condiciones del test como pares (descripción, disponible)."""
     if os.environ.get("GIGI_JAULA"):
         return
-    nodo = _nodo_render()
+    nodo, sin_permiso = _nodo_render()
     faltan = [] if shutil.which("bwrap") else ["bwrap"]
     faltan.extend(p for p in ("dbus-daemon", *programas) if not shutil.which(p, path=PATH_JAULA))
     if not nodo:
-        faltan.append("un nodo de render DRM (/dev/dri/renderD*)")
+        faltan.append("permiso para abrir un nodo de render DRM" if sin_permiso else
+                      "un nodo de render DRM (/dev/dri/renderD*)")
     faltan.extend(nombre for nombre, disponible in requisitos if not disponible)
     if bus_real and not os.path.exists("/run/dbus/system_bus_socket"):
         faltan.append("/run/dbus/system_bus_socket")
