@@ -18,15 +18,27 @@ case "$CRATE" in
   guardian)
     binario=/usr/local/bin/gigishell-guardian
     fuentes+=(system/guardian)
-    otros=(/usr/local/share/gigishell-guardian/categorias.json /etc/systemd/system/gigishell-guardian.service) ;;
+    categorias=/usr/local/share/gigishell-guardian/categorias.json
+    unidad=/etc/systemd/system/gigishell-guardian.service
+    otros=("$categorias" "$unidad") ;;
   notif-respaldo)
     binario="$HOME/.local/bin/gigishell-notif-respaldo"
-    otros=("${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.Notifications.service") ;;
+    servicio="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.Notifications.service"
+    otros=("$servicio") ;;
   *)
     binario="$HOME/.local/bin/gigishell-$CRATE"
     otros=() ;;
 esac
 for f in "$binario" "${otros[@]}"; do [[ -s "$f" ]] || exit 1; done
+if [[ "$CRATE" == notif-respaldo ]]; then
+  esperado="$(printf '[D-BUS Service]\nName=org.freedesktop.Notifications\nExec=%s' "$binario")"
+  [[ "$(< "$servicio")" == "$esperado" ]] || exit 1
+fi
+if [[ "$CRATE" == guardian ]]; then
+  cmp -s guardian/categorias.json "$categorias" || exit 1
+  esperado="$(sed "s/__UID__/$(id -u)/" system/guardian/gigishell-guardian.service)"
+  [[ "$(< "$unidad")" == "$esperado" ]] || exit 1
+fi
 
 # La elección de CPU nativa y el modelo de CPU: install.sh solo reescribe el fichero si cambian.
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/gigishell/compilacion-rust.conf"
