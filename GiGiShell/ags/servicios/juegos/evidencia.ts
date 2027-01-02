@@ -64,5 +64,12 @@ export function recogerEvidenciaJuego(
 }
 
 export function esClienteJuego(cliente: ClienteConProceso | null | undefined): boolean {
-  return esJuego(cliente, recogerEvidenciaJuego)
+  try {
+    return esJuego(cliente, recogerEvidenciaJuego)
+  } catch (e) {
+    // Leer /proc y el catálogo .desktop es externo a la heurística; una ventana
+    // ilegible no debe interrumpir las demás señales del escáner.
+    console.error("[juegos] no se pudo evaluar la ventana:", e)
+    return false
+  }
 }

@@ -4,17 +4,33 @@
 import os
 import shlex
 import subprocess
+import sys
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 LANZADOR = os.path.join(SCRIPTS, "lanzar-anclado.py")
 CONTROL = os.path.join(SCRIPTS, "rofi-control.sh")
 
 
+def ejecutar(argv):
+    """Arranca un helper externo sin dejar una excepción sin manejar en el binding."""
+    try:
+        return subprocess.run(argv)
+    except OSError as error:
+        print(f"rofi-launch: no se pudo iniciar {argv[0]}: {error}", file=sys.stderr)
+        return None
+
+
 def main():
-    if subprocess.run([CONTROL, "alternar", "apps"]).returncode == 0:
-        return
-    if subprocess.run([CONTROL, "relevar"]).returncode != 0:
-        return
+    alternar = ejecutar([CONTROL, "alternar", "apps"])
+    if alternar is None:
+        return 127
+    if alternar.returncode == 0:
+        return 0
+    relevar = ejecutar([CONTROL, "relevar"])
+    if relevar is None:
+        return 127
+    if relevar.returncode != 0:
+        return 0
 
     # rofi sustituye {cmd} y vuelve a trocear la plantilla como un shell, así
     # que la ruta va citada. `{terminal} -e {cmd}` es la plantilla de fábrica.
@@ -29,7 +45,7 @@ def main():
 
     # El resto del diseño está en rofi/config.rasi.
     tema_busqueda = 'entry { placeholder: "Buscar aplicaciones"; }'
-    subprocess.run([
+    resultado = ejecutar([
         "rofi", "-show", "drun",  # rofi-control.sh identifica el lanzador por estos argumentos
         "-display-drun", "",
         "-no-drun-use-desktop-cache",
@@ -49,7 +65,8 @@ def main():
         "-timeout-action", "kb-cancel",
         *lanzar,
     ])
+    return 0 if resultado is not None else 127
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
