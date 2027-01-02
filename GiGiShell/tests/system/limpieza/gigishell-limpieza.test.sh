@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gigishell-limpieza (root, sin contraseña): que borre solo lo que se regenera.
-source "$(dirname "$(readlink -f "$0")")/../../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/system/limpieza
 utilidades awk du find rm grep touch mkdir
 CACHE=$T/cache BD=$T/bd TMPD=$T/vartmp

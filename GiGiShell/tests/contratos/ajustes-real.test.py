@@ -661,6 +661,7 @@ class JsonEstropeado(Caso):
 
 
 if __name__ == "__main__":
-    ejecutar_en_jaula(__file__, ("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session", "ags", "awww"))
+    ejecutar_en_jaula(__file__, ("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session", "ags", "awww",
+                                 "locale"), requiere_atspi=True)
     probar_grupos(("JsonEstropeado.test_a_medio_escribir", "JsonEstropeado.test_con_huecos_dentro",
                    "JsonEstropeado.test_de_solo_lectura"), ("JsonEstropeado",))

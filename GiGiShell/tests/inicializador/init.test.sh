@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # init.sh: qué estado de hardware repone al entrar a partir de los JSON de AGS.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/inicializador
 utilidades jq awk
 falso sleep ':'

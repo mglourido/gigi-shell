@@ -2,7 +2,7 @@
 # captura-pantalla.sh: aviso solo si el fichero existe (hyprshot miente con su código), y los popups
 # ocultos para la captura completa vuelven siempre.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades mkdir date sleep rm cat flock dirname
 anotar notify-send
 mkdir -p "$CASA/.config/hypr/scripts"

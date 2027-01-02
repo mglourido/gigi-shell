@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # generar-hyprcursor.sh: añade la mitad hyprcursor sin degradar ni romper un tema existente.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
 utilidades basename mkdir mktemp cp mv rm sed find wc cat
 copiar generar-hyprcursor.sh

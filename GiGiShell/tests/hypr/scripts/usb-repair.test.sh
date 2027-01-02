@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pruebas de usb-repair.sh: bash tests/hypr/scripts/usb-repair.test.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades basename grep mkdir rm
 MONTAJES=$T/mounts
 MARCA=$RUN/gigishell-usb-sucios/1111-AAAA

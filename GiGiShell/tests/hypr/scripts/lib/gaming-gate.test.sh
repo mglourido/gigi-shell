@@ -2,7 +2,7 @@
 # lib/gaming-gate.sh: cuándo se congela el trabajo de fondo. Ante la duda se TRABAJA: un fallo que
 # dejara la puerta cerrada pararía actualizaciones y escáneres para siempre sin que se note.
 # shellcheck source=../_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/../_aislado.sh"
+source "$(dirname "$0")/../_aislado.sh"
 utilidades jq mktemp mkfifo rm cat grep
 ESTADO=$CASA/.config/gigishell/runtime-state.json
 PREFS=$CASA/.config/gigishell/preferences.json

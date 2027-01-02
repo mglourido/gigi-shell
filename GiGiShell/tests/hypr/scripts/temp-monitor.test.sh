@@ -2,7 +2,7 @@
 # temp-monitor.sh: qué sensor elige, histéresis y no despertar una GPU dormida.
 # /sys es un árbol falso y cada espera entre vueltas aplica el siguiente paso.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat jq rm grep
 anotar notify-send
 S=$T/sys

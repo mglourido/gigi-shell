@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # rust-optimizacion.sh: las elecciones de install.sh llegan a `cargo`.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 utilidades sed tail grep
 anotar cargo
 CONF=$CASA/.config/gigishell/compilacion-rust.conf

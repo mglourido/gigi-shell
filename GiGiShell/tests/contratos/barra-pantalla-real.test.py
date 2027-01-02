@@ -450,5 +450,5 @@ class C_Aspecto(Caso):
 
 if __name__ == "__main__":
     ejecutar_en_jaula(__file__, ("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session", "ags", "awww",
-                                 "grim", "notify-send"))
+                                 "grim", "notify-send"), requiere_atspi=True)
     unittest.main(verbosity=2)

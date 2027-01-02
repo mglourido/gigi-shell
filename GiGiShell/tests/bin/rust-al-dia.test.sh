@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de bin/rust-al-dia.sh en un árbol y un HOME temporales: no toca los binarios reales.
 set -u
-RAIZ=$(readlink -f "$(dirname "$0")/../..")
+RAIZ=$(cd "$(dirname "$0")/../.." && pwd -P)
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "${T:?}"' EXIT
 FALLOS=0

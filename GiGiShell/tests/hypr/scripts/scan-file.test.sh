@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de scan-file.sh: bash tests/hypr/scripts/scan-file.test.sh
 # Contrato: «Sin amenazas» solo si de verdad se ha analizado entero. ClamAV y eventd son falsos.
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash realpath basename head wc grep
 # Como el de verdad: cualquier argumento con «-» delante es una opción desconocida y no sale nada.
 falso notify-send "

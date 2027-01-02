@@ -28,8 +28,11 @@ RGB8, RGBA8, R32F, R16F, LINEAR, NEAREST, BORDE = 0x8051, 0x8058, 0x822E, 0x822D
 
 class Contexto:
     def __init__(self):
-        egl = C.CDLL(find_library("EGL") or "libEGL.so.1")
-        self.gl = C.CDLL(find_library("GLESv2") or "libGLESv2.so.2")
+        try:
+            egl = C.CDLL(find_library("EGL") or "libEGL.so.1")
+            self.gl = C.CDLL(find_library("GLESv2") or "libGLESv2.so.2")
+        except OSError as error:
+            raise unittest.SkipTest(f"faltan EGL/GLES: {error}") from None
         P = C.c_void_p
         egl.eglGetPlatformDisplay.restype = egl.eglCreateContext.restype = P
         egl.eglGetPlatformDisplay.argtypes = [C.c_uint, P, P]

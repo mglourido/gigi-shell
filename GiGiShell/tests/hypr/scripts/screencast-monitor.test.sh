@@ -2,7 +2,7 @@
 # screencast-monitor.sh: qué cuenta como «están capturando la pantalla», el JSON que lee la barra y
 # que PipeWire caído no convierta la resuscripción en un bucle sin freno.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades jq awk grep date mv rm mkdir cat dirname sleep bash stat
 SALIDA=$CASA/.config/gigishell/screencast.json
 PREFS=$CASA/.config/gigishell/preferences.json

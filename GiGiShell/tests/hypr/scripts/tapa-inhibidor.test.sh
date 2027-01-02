@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tapa-inhibidor.sh: qué bloqueo toma, atado a qué, y que relanzarlo no apile otro.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat head grep
 falso systemd-inhibit "printf 'systemd-inhibit %s\n' \"\$*\" >> '$REG'"
 # pgrep falso: -x Hyprland responde el pid de $T/hypr; -f casa la expresión contra $T/procesos.

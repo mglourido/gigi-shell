@@ -2,7 +2,7 @@
 # lib/notif.sh: identidad y remitente de cada aviso. Todo id del catálogo tiene que ser válido
 # (uno inválido sale sin identidad y no se puede configurar) y tener remitente.
 # shellcheck source=../_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/../_aislado.sh"
+source "$(dirname "$0")/../_aislado.sh"
 utilidades cat jq grep
 anotar notify-send
 printf 'source %q\nfor id in "$@"; do notificar "$id" "Título" "cuerpo"; done\n' "$LIB/notif.sh" > "$T/driver.sh"

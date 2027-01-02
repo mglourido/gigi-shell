@@ -2,7 +2,7 @@
 # accion-energia.sh y lib/inhibidor.sh: un apagado rechazado por «Bloquear apagado» no puede
 # fallar en silencio, y cada verbo mira el bloqueo que le toca.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat grep
 anotar notify-send
 falso systemctl "echo \"systemctl \$*\" >> '$REG'; exit \$(cat '$T/rc')"

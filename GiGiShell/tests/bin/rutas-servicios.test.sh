@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 source "$RAIZ/bin/rutas-servicios.sh"
 
 warn() { printf '%s\n' "$*" >&2; }

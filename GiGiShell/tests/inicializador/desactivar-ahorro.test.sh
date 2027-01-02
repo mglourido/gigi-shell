@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # desactivar-ahorro.sh: apaga solo el ahorro forzado y no daña la configuración.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/inicializador
 utilidades jq readlink mktemp chmod mv rm cat
 copiar desactivar-ahorro.sh

@@ -2,7 +2,7 @@
 # gestos.sh: encender, apagar y explicar por qué no arranca. El «python» del venv es un demonio de
 # mentira (toma el cerrojo y publica el estado como gestos.py); no se abre ninguna cámara.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat tr grep rm mkdir dirname seq sleep setsid sed tail id
 anotar notify-send
 DATOS=$CASA/.local/share/gigishell/gestos

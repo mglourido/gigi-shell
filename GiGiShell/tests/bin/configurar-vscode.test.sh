@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # configurar-vscode.sh: edita un JSON con comentarios sin romperlo.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
 utilidades sed grep tail awk mkdir cp mv rm cat
 copiar configurar-vscode.sh

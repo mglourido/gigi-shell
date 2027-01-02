@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # hyprlock-faillock.sh: solo tapa el campo cuando pam_faillock bloquearía de verdad.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat date grep awk id
 mkdir -p "$T/tally"
 echo x > "$T/tally/ana"

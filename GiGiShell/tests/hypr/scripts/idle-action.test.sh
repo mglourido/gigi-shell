@@ -3,7 +3,7 @@
 # (El veto de la suspensión falsa y los modos de hibernación ya los cubren
 # tests/ags/servicios/energia/{suspensionFalsa,hibernacion}.test.ts.)
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat date dirname readlink jq
 anotar systemctl hyprctl
 copiar idle-action.sh

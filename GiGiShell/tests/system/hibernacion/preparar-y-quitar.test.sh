@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Preparar y quitar la hibernación: qué le hacen a /etc/fstab y a la línea del kernel en GRUB.
 # Corre sobre una raíz falsa y sin la comprobación de root.
-source "$(dirname "$(readlink -f "$0")")/../../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/system/hibernacion
 utilidades bash dirname mktemp rm sed chmod awk cp date grep tail stat cmp mkdir cat truncate du cut find
 R=$T/raiz

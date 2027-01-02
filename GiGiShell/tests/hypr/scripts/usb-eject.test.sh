@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de usb-eject.sh: bash tests/hypr/scripts/usb-eject.test.sh
 # Lo que se protege: antes de decir «ya puedes retirarlo» está desmontado TODO lo que cuelga del disco.
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades basename sed grep awk tail sort paste
 MONTAJES=$T/mounts
 anotar notify-send

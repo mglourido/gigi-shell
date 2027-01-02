@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ejecutar.sh: opciones, filtro, fallos y las dos ejecuciones en paralelo (AGS y jaulas).
-source "$(dirname "$(readlink -f "$0")")/hypr/scripts/_aislado.sh"
-utilidades bash dirname find mktemp readlink rm sed sleep sort tail timeout touch
+source "$(dirname "$0")/hypr/scripts/_aislado.sh"
+utilidades bash dirname env find mktemp rm sed sleep sort tail timeout touch
 
 # node y python3 falsos: ejecutan cada «test» con bash, así no hacen falta aquí.
 falso node '[[ $1 == -p ]] && { echo true; exit; }
@@ -23,7 +23,9 @@ echo 'exit 0' > "$ARBOL/tests/contratos/barra-real.test.py"
 mkdir -p "$ARBOL/tests/saltos"
 printf 'printf "%%s\\n" s "Ran 1 test in 0.000s" "OK (skipped=1)"\n' > "$ARBOL/tests/saltos/una.test.py"
 printf 'printf "%%s\\n" "Ran 0 tests in 0.000s" "OK (skipped=1)"\n' > "$ARBOL/tests/saltos/clase.test.py"
+printf 'printf "%%s\\n" "Ran 0 tests in 0.000s" "OK"\n' > "$ARBOL/tests/saltos/cero.test.py"
 printf 'printf "%%s\\n" s. "Ran 1 test in 0.000s" "OK (skipped=1)"\n' > "$ARBOL/tests/saltos/clase-y-una.test.py"
+printf 'printf "%%s\\n" "SALTADO: falta bwrap, Hyprland"\n' > "$ARBOL/tests/saltos/jaula.test.py"
 printf 'printf "%%s\\n" "ℹ tests 2" "ℹ skipped 2"\n' > "$ARBOL/tests/saltos/node.test.ts"
 printf 'printf "%%s\\n" "ℹ tests 2" "ℹ skipped 1"\n' > "$ARBOL/tests/saltos/Parte.test.ts"
 
@@ -64,9 +66,11 @@ contiene "resume el fallo" '0 bien, 1 con fallos, 0 omitidos' "$SALIDA"
 
 correr --sin-binarios SALTOS/
 igual "saltarse pruebas no es un fallo" 0 "$rc"
-veces "lo que se salta entero sale como omitido" 3 'OMITIDO +tests/saltos/(una\.test\.py|clase\.test\.py|node\.test\.ts)' "$SALIDA"
+veces "lo que se salta entero sale como omitido" 5 'OMITIDO +tests/saltos/(una\.test\.py|clase\.test\.py|cero\.test\.py|jaula\.test\.py|node\.test\.ts)' "$SALIDA"
+contiene "cero pruebas no es un éxito" 'OMITIDO +tests/saltos/cero\.test\.py \(unittest no ejecutó ninguna prueba\)' "$SALIDA"
+contiene "la jaula omitida explica sus dependencias" 'OMITIDO +tests/saltos/jaula\.test\.py \(falta bwrap, Hyprland\)' "$SALIDA"
 veces "lo que se salta en parte sale bien y lo dice" 2 'OK +tests/saltos/(clase-y-una\.test\.py|Parte\.test\.ts) .*saltadas: 1' "$SALIDA"
-contiene "el recuento separa los omitidos, sin mirar mayúsculas en el filtro" '2 bien, 0 con fallos, 3 omitidos' "$SALIDA"
+contiene "el recuento separa los omitidos, sin mirar mayúsculas en el filtro" '2 bien, 0 con fallos, 5 omitidos' "$SALIDA"
 
 TRABAJOS=2 PLAZO=2 correr --sin-binarios tests/ags/
 igual "un fallo en paralelo hace fallar el ejecutor" 1 "$rc"
@@ -81,5 +85,23 @@ veces "barra reparte sus casos en dos jaulas" 2 'OK +tests/contratos/barra-real\
 
 correr --sin-binarios --sin-jaulas contratos/
 contiene "--sin-jaulas las omite" 'OMITIDO +tests/contratos/barra-real\.test\.py' "$SALIDA"
+
+# Sin Cargo, cada crate debe quedar visible como omitido; con Cargo se conserva su resultado.
+mkdir -p "$ARBOL/crate-ejemplo"
+printf '%s\n' crate-ejemplo > "$ARBOL/tests/binarios.txt"
+correr --solo-binarios
+igual "sin cargo no falla el ejecutor" 0 "$rc"
+contiene "sin cargo se informa el crate omitido" 'OMITIDO +crate-ejemplo \(Rust\) \(falta cargo\)' "$SALIDA"
+contiene "sin cargo no se cuenta como éxito" '0 bien, 0 con fallos, 1 omitidos' "$SALIDA"
+
+falso cargo '[[ "$*" == "test --quiet --locked" ]]'
+correr --solo-binarios
+igual "cargo recibe las opciones previstas" 0 "$rc"
+contiene "cargo correcto cuenta como éxito" '1 bien, 0 con fallos, 0 omitidos' "$SALIDA"
+
+falso cargo 'exit 7'
+correr --solo-binarios
+igual "un fallo de cargo sigue siendo fallo" 1 "$rc"
+contiene "el fallo se atribuye al crate" 'FALLO +crate-ejemplo \(Rust\)' "$SALIDA"
 
 fin

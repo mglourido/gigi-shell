@@ -10,7 +10,9 @@ Con `bus_real=True` ve además los servicios del sistema de verdad (red, baterí
 a través de `xdg-dbus-proxy`, que solo deja LEER: cualquier escritura se deniega."""
 
 import json
+import errno
 import os
+import select
 import shutil
 import subprocess
 import sys
@@ -22,6 +24,7 @@ from pathlib import Path
 from comun import RAIZ
 
 NODO = "/dev/dri/renderD128"
+PATH_JAULA = "/usr/local/bin:/usr/bin"
 APUNTADAS = ("brightnessctl", "ddcutil", "playerctl", "systemctl", "loginctl", "hyprlock",
              "qalculate-gtk", "shutdown", "poweroff")
 
@@ -36,32 +39,99 @@ LECTURAS_PROPIAS = {
 }
 
 
+def _nodo_render():
+    """Devuelve un nodo accesible y si hubo nodos denegados, sin inicializar la GPU."""
+    denegado = False
+    for nodo in sorted(Path("/dev/dri").glob("renderD*")):
+        if not nodo.is_char_device():
+            continue
+        try:
+            fd = os.open(nodo, os.O_RDWR | os.O_CLOEXEC)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EPERM):
+                raise
+            denegado = True
+            continue
+        os.close(fd)
+        return str(nodo), denegado
+    return None, denegado
+
+
+def _atspi_disponible():
+    """Prueba PyGObject y el typelib de Atspi con el entorno limpio que verá la jaula."""
+    codigo = """\
+try:
+    import gi
+    gi.require_version('Atspi', '2.0')
+    from gi.repository import Atspi
+except (ImportError, ValueError):
+    raise SystemExit(3)
+"""
+    try:
+        r = subprocess.run([sys.executable, "-c", codigo], env={"PATH": PATH_JAULA},
+                           capture_output=True, text=True, timeout=5)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("la comprobación de PyGObject/Atspi no terminó en 5 s") from None
+    if r.returncode not in (0, 3):
+        raise RuntimeError(f"falló la comprobación de PyGObject/Atspi: {r.stderr.strip()}")
+    return r.returncode == 0
+
+
 def _bus_de_solo_lectura(carpeta):
     """El proxy del bus del sistema escuchando en `carpeta/bus`, o None si aquí no se puede.
-    Vive mientras viva este proceso: se cierra solo al cerrarse el descriptor que se le pasa."""
+    Vive mientras viva este proceso: se cierra solo al cerrarse el descriptor que se le pasa.
+    Espera como máximo cinco segundos a que el proxy confirme que está listo."""
     real = "/run/dbus/system_bus_socket"
-    if not shutil.which("xdg-dbus-proxy") or not os.path.exists(real):
+    proxy = shutil.which("xdg-dbus-proxy", path=PATH_JAULA)
+    if not proxy or not os.path.exists(real):
         return None
-    orden = ["xdg-dbus-proxy", f"unix:path={real}", str(carpeta / "bus"), "--filter"]
+    orden = [proxy, f"unix:path={real}", str(carpeta / "bus"), "--filter"]
     for servicio in SERVICIOS:
         orden += [f"--see={servicio}", f"--broadcast={servicio}=*@/*"]
         propias = [f"{servicio}.{m}" for m in LECTURAS_PROPIAS.get(servicio, ())]
         orden += [f"--call={servicio}={m}@/*" for m in (*LECTURAS, *propias)]
     lee, escribe = os.pipe()
-    subprocess.Popen([orden[0], f"--fd={escribe}", *orden[1:]], pass_fds=(escribe,))
-    os.close(escribe)
-    return lee if os.read(lee, 1) else None
+    try:
+        proceso = subprocess.Popen([orden[0], f"--fd={escribe}", *orden[1:]], pass_fds=(escribe,))
+    except OSError:
+        os.close(lee)
+        return None
+    finally:
+        os.close(escribe)
+    if select.select([lee], [], [], 5)[0] and os.read(lee, 1):
+        return lee
+    os.close(lee)
+    if proceso.poll() is None:
+        proceso.terminate()
+        try:
+            proceso.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            proceso.kill()
+            proceso.wait()
+    return None
 
 
 def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcli", "dbus-run-session"),
-                      bus_real=False, exigir=False, opciones=(), envoltorio=()):
+                      bus_real=False, exigir=False, opciones=(), envoltorio=(), requisitos=(), requiere_atspi=False):
     """En el proceso de fuera: relanza `fichero` dentro de la jaula y sale con su resultado. Con `exigir`,
-    que falte algo es un fallo y no un salto; `opciones` son de bwrap y `envoltorio` va delante de Python."""
+    que falte algo es un fallo y no un salto; `opciones` son de bwrap, `envoltorio` va delante de Python y
+    `requisitos` añade condiciones del test como pares (descripción, disponible). `requiere_atspi` verifica
+    PyGObject y el typelib que usan los tests de accesibilidad antes de arrancar Hyprland."""
     if os.environ.get("GIGI_JAULA"):
         return
-    faltan = [p for p in ("bwrap", *programas) if not shutil.which(p)]
-    if faltan or not os.path.exists(NODO):
-        print(f"{'FALTA' if exigir else 'SALTADO: falta'} {', '.join(faltan) or NODO}")
+    nodo, sin_permiso = _nodo_render()
+    faltan = [] if shutil.which("bwrap") else ["bwrap"]
+    faltan.extend(p for p in ("dbus-daemon", *programas) if not shutil.which(p, path=PATH_JAULA))
+    if not nodo:
+        faltan.append("permiso para abrir un nodo de render DRM" if sin_permiso else
+                      "un nodo de render DRM (/dev/dri/renderD*)")
+    faltan.extend(nombre for nombre, disponible in requisitos if not disponible)
+    if requiere_atspi and not _atspi_disponible():
+        faltan.append("PyGObject/Atspi-2.0")
+    if bus_real and not os.path.exists("/run/dbus/system_bus_socket"):
+        faltan.append("/run/dbus/system_bus_socket")
+    if faltan:
+        print(f"{'FALTA' if exigir else 'SALTADO: falta'} {', '.join(faltan)}")
         sys.exit(int(exigir))
     casa_real = Path.home()
     with tempfile.TemporaryDirectory(prefix="gigi-jaula-") as tmp:
@@ -90,22 +160,31 @@ def ejecutar_en_jaula(fichero, programas=("Hyprland", "hyprctl", "kitty", "xkbcl
         if binarios.is_dir():
             (casa / ".local/bin").mkdir(parents=True)
             montajes += ["--ro-bind", str(binarios), str(binarios)]
+        fd_bus = None
         if bus_real:
             proxy = Path(tmp, "bus")
             proxy.mkdir()
-            if _bus_de_solo_lectura(proxy) is not None:
-                montajes += ["--ro-bind", str(proxy), "/run/bus-real",
-                             "--setenv", "GIGI_BUS_SISTEMA", "unix:path=/run/bus-real/bus"]
+            fd_bus = _bus_de_solo_lectura(proxy)
+            if fd_bus is None:
+                print(f"{'FALTA' if exigir else 'SALTADO: falta'} xdg-dbus-proxy no quedó listo en 5 s")
+                sys.exit(int(exigir))
+            montajes += ["--ro-bind", str(proxy), "/run/bus-real",
+                         "--setenv", "GIGI_BUS_SISTEMA", "unix:path=/run/bus-real/bus"]
         orden = ["bwrap", "--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev",
-                 "--dev-bind", NODO, NODO, "--proc", "/proc", "--ro-bind", "/sys", "/sys",
+                 "--dev-bind", nodo, NODO, "--proc", "/proc", "--ro-bind", "/sys", "/sys",
                  "--tmpfs", "/run", "--tmpfs", "/tmp", "--tmpfs", "/home",
                  "--bind", str(casa), str(casa_real), "--ro-bind", str(RAIZ), str(RAIZ),
                  "--clearenv", *montajes, "--ro-bind", str(sin_arranque), str(repo / "hypr/gigishell/autostart.lua"),
                  "--setenv", "GIGI_JAULA", "1", "--setenv", "HOME", str(casa_real),
-                 "--setenv", "PATH", "/usr/local/bin:/usr/bin", "--setenv", "LANG", "es_ES.UTF-8",
+                 "--setenv", "PATH", PATH_JAULA, "--setenv", "LANG", "es_ES.UTF-8",
                  "--setenv", "XDG_RUNTIME_DIR", "/run/u", *opciones,
                  "dbus-run-session", "--", *envoltorio, sys.executable, "-B", str(Path(fichero).resolve()), *sys.argv[1:]]
-        sys.exit(subprocess.run(orden, stdin=subprocess.DEVNULL).returncode)
+        try:
+            codigo = subprocess.run(orden, stdin=subprocess.DEVNULL).returncode
+        finally:
+            if fd_bus is not None:
+                os.close(fd_bus)
+        sys.exit(codigo)
 
 
 def probar_grupos(*grupos):

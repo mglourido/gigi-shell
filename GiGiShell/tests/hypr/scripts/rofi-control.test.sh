@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # rofi-control.sh: qué línea de comandos reconoce cada selector y cuánto espera el relevo al pidfile.
 # Que cada script abra, cierre o releve su selector se prueba en su propio test.
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash env grep
 
 # pgrep/pkill sobre una lista inventada de procesos del usuario, evaluando el patrón de verdad.

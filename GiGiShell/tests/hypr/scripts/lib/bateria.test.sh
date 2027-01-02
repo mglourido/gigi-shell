@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lib/bateria.sh: qué entradas de power_supply son del equipo y cómo se suman.
 # shellcheck source=../_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/../_aislado.sh"
+source "$(dirname "$0")/../_aislado.sh"
 SUMINISTROS=$T/ps
 source "$GUIONES/lib/bateria.sh"
 

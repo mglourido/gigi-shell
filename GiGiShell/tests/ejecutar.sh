@@ -19,7 +19,7 @@
 # Sale con 1 si falla alguno. Lo que no se puede ejecutar aquí (falta node, cargo…) sale como
 # OMITIDO, que no es un fallo pero tampoco una comprobación.
 set -uo pipefail
-cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
+cd "$(dirname "$0")/.." || exit 1
 
 solo_binarios=0 sin_binarios=0 jaulas=0 sin_jaulas=0 filtro=""
 for a in "$@"; do
@@ -108,12 +108,24 @@ lanzar() {   # $1 nombre; el resto, la orden
 # Deja en `ejecutadas` y `saltadas` lo que dice el resumen de unittest o de node --test. Con `ejecutadas=0`
 # no se comprobó nada, aunque el proceso saliera bien.
 contar_pruebas() {
-  local salida="$1" total
+  local salida="$1" total linea
   ejecutadas=1 saltadas=0
+  motivo_omision="se saltó todas sus pruebas"
   case "$2" in
     *.test.py*)
+      # Las jaulas pueden salir 0 antes de unittest cuando falta su entorno. No llegaron a probar nada.
+      if IFS= read -r linea < "$salida" && [[ "$linea" == "SALTADO: "* ]]; then
+        ejecutadas=0
+        motivo_omision="${linea#SALTADO: }"
+        return
+      fi
       total="$(sed -n 's/^Ran \([0-9]*\) tests\{0,1\} in .*/\1/p' "$salida" | tail -n 1)"
       saltadas="$(sed -n 's/^OK (.*skipped=\([0-9]*\).*/\1/p' "$salida" | tail -n 1)"
+      if [[ "$total" == 0 ]]; then
+        ejecutadas=0
+        motivo_omision="unittest no ejecutó ninguna prueba"
+        return
+      fi
       # Una clase omitida entera suma un salto y ninguna prueba: el punto de una que pasó desempata.
       if (( ${saltadas:-0} > 0 && saltadas >= ${total:-0} )) \
           && [[ -z "$(sed -n '/^[sx.]*\.[sx.]*$/p' "$salida")" ]]; then ejecutadas=0; fi ;;
@@ -136,7 +148,7 @@ informar() {
       printf 'OK       %s (%d s%s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))" "$detalle"
       bien=$((bien + 1))
     else
-      omitir "${nombres[id]}" "se saltó todas sus pruebas"
+      omitir "${nombres[id]}" "$motivo_omision"
     fi
   else
     printf 'FALLO    %s (%d s)\n' "${nombres[id]}" "$(( SECONDS - inicios[id] ))"

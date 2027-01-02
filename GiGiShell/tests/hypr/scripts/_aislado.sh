@@ -6,7 +6,7 @@
 # que cada prueba pide. Lo que llegan por ruta absoluta (/sys, /proc, /usr/local) se sustituye en
 # una COPIA del script con `copiar`, que aborta si el texto a sustituir ya no está.
 set -u
-RAIZ=$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/../../..")
+RAIZ=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 GUIONES=$RAIZ/hypr/scripts
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "${T:?}"' EXIT

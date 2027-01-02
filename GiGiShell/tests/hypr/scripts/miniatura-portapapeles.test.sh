@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pruebas de miniatura-portapapeles.sh: bash tests/hypr/scripts/miniatura-portapapeles.test.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash cat
 falso cliphist "read -r l; echo \"cliphist \$1 \${l%\$'\t'*}\" >> '$REG'"
 falso magick "cat >/dev/null; echo \"magick \${@: -5}\" >> '$REG'"

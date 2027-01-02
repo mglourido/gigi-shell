@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de borrar-cache-antivirus.sh: bash tests/hypr/scripts/borrar-cache-antivirus.test.sh
 # Contrato: borra solo sus cachés, y nunca con eventd vivo. /proc y eventd son falsos.
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash tr cat rm sleep
 falso pgrep 'exit 1'
 falso setsid "echo \"setsid \$*\" >> '$REG'"

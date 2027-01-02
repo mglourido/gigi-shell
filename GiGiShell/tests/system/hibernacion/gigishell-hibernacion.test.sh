@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gigishell-hibernacion (root): retardo en el drop-in de systemd y disponibilidad según logind.
-source "$(dirname "$(readlink -f "$0")")/../../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/system/hibernacion
 utilidades sed tail mkdir install mktemp rm chmod mv cat dirname
 DROPIN=$T/sleep.conf.d/99-gigishell-hibernacion.conf

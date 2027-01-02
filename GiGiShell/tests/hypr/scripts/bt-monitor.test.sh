@@ -2,7 +2,7 @@
 # bt-monitor.sh: avisa de las pérdidas inesperadas y calla las que pide el propio usuario.
 # dbus-monitor y bluetoothctl son falsos; las esperas se acortan a 1 s en la copia.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat awk grep sleep
 # gawk admite `\s` y mawk no: en modo POSIX una regex así deja el aviso sin nombre, como en mawk.
 if gawk=$(type -P gawk); then falso awk "exec '$gawk' --posix \"\$@\""; fi

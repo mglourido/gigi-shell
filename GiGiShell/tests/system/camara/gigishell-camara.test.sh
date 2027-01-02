@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gigishell-camara: el bloqueo es un fichero de regla udev más los permisos de los nodos vivos.
-source "$(dirname "$(readlink -f "$0")")/../../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/system/camara
 utilidades cat rm ln
 REGLA=$T/rules.d/71-gigishell-camara-bloqueada.rules

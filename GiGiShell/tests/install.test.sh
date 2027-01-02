@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # install.sh: las funciones que borran, escriben en /etc o deciden por hardware. Se extraen del
 # instalador y se ejecutan sueltas; el instalador entero no se lanza nunca desde aquí.
-source "$(dirname "$(readlink -f "$0")")/hypr/scripts/_aislado.sh"
-RAIZ=$(readlink -f "$(dirname "$0")/..")
+source "$(dirname "$0")/hypr/scripts/_aislado.sh"
+RAIZ=$(cd "$(dirname "$0")/.." && pwd -P)
 utilidades cat sed id mktemp rm rmdir mkdir chmod xargs grep
 FUNCIONES=$T/funciones.sh
 # funcion NOMBRE… → añade a $FUNCIONES la definición tal cual está en install.sh: desde su cabecera

@@ -2,7 +2,7 @@
 # configurar-dolphin.sh: qué fija del perfil de Dolphin, sin tocar el resto, y cómo lo comprueba.
 # kreadconfig6/kwriteconfig6 son falsos sobre un fichero «grupo|clave|valor».
 set -u
-RAIZ=$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/../..")
+RAIZ=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 SCRIPT=$RAIZ/bin/configurar-dolphin.sh
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "${T:?}"' EXIT

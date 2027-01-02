@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # La lista de la que tira ejecutar.sh: un crate con tests que falte en ella no se probaría, sin aviso.
-cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
+cd "$(dirname "$0")/.." || exit 1
 
 listados="$(grep -Ev '^(#|$)' tests/binarios.txt | sort)"
 con_tests="$(for c in */Cargo.toml; do

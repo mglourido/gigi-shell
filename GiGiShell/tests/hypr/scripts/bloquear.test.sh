@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # bloquear.sh: pase lo que pase con el fondo, la sesión se bloquea; y nunca dos hyprlock.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat dirname readlink
 anotar hyprlock
 copiar bloquear.sh

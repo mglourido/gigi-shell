@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pruebas de lib/firmas.sh: bash tests/hypr/scripts/lib/firmas.test.sh
-source "$(dirname "$(readlink -f "$0")")/../_aislado.sh"
+source "$(dirname "$0")/../_aislado.sh"
 utilidades bash jq mktemp cat rm sleep
 SEC=$CASA/.config/gigishell/security.json
 LIBR='source "$HOME/.config/hypr/scripts/lib/firmas.sh"'

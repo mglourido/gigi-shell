@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lib/espera.sh: esperar hasta el próximo múltiplo del periodo, sin fork y en cualquier locale.
 # shellcheck source=../../../../hypr/scripts/lib/espera.sh
-source "$(dirname "$(readlink -f "$0")")/../../../../hypr/scripts/lib/espera.sh"
+source "$(dirname "$0")/../../../../hypr/scripts/lib/espera.sh"
 fallos=0
 comprobar() { [[ "$2" == "$3" ]] || { echo "FALLO: $1: esperaba $2 y dio $3"; fallos=$((fallos + 1)); }; }
 

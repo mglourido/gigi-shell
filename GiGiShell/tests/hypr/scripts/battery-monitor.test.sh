@@ -2,7 +2,7 @@
 # battery-monitor.sh: porcentaje desde sysfs, avisos latcheados y disparo del apagado preventivo.
 # No se arranca el bucle de eventos: se llama a check_battery sobre una batería falsa.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat jq rm sed grep
 anotar notify-send setsid
 

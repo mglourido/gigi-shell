@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de abrir-terminal.sh: bash tests/hypr/scripts/abrir-terminal.test.sh
 # Contrato: SUPER+Q nunca se queda sin terminal.
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash sh jq
 anotar kitty otra-terminal
 CONF=$CASA/.config/gigishell/apps-predeterminadas.json

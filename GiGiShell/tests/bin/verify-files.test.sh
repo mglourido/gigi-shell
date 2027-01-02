@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # verify-files.sh (pre-push): qué detiene el push y qué no se repite.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
 utilidades dirname file sha256sum realpath mkdir mktemp mv tail rm cat chmod grep
 copiar verify-files.sh

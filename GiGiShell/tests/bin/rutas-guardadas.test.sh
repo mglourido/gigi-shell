@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Las rutas de servicio que comparten Ajustes y el instalador.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 command -v jq >/dev/null || { echo "OMITIDO: falta jq"; exit 0; }
 HOME="$T/hogar"
 export XDG_CONFIG_HOME="$T/mi config"

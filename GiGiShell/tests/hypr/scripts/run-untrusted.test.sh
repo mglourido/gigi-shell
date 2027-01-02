@@ -2,7 +2,7 @@
 # Pruebas de run-untrusted.sh: bash tests/hypr/scripts/run-untrusted.test.sh
 # Contrato: nunca se ejecuta fuera de la jaula, el malware no se lanza y el HOME real no se ve.
 # ClamAV y Firejail son falsos: nada se ejecuta de verdad.
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash realpath basename head grep jq chmod
 falso notify-send "
 for a in \"\$@\"; do

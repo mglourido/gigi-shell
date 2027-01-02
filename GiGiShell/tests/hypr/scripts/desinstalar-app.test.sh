@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de desinstalar-app.sh: bash tests/hypr/scripts/desinstalar-app.test.sh
 # Contrato: ante la duda no se desinstala nada. pacman, pkexec, flatpak y steam son falsos.
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash jq grep head sed paste tail readlink rm
 APPS=$CASA/.local/share/applications
 SIS=$T/sistema          # hace de /usr: fuera de la carpeta personal
