@@ -34,11 +34,13 @@ simular({ "gi://Gio": { default: {
 const { curlSecreto } = await import("../../../ags/utilidades/curlSecreto.ts")
 
 const cuerpos: string[] = []
+const autorizaciones: (string | undefined)[] = []
 const servidor = createServer((peticion, respuesta) => {
   let cuerpo = ""
   peticion.on("data", (d) => { cuerpo += d })
   peticion.on("end", () => {
     cuerpos.push(cuerpo)
+    autorizaciones.push(peticion.headers.authorization)
     respuesta.statusCode = peticion.url === "/mal" ? 401 : 200
     respuesta.end(`respuesta ${peticion.method}`)
   })
@@ -54,6 +56,12 @@ test("el secreto llega entero al servidor y no aparece en los argumentos", { ski
   assert.equal(salida, "respuesta POST")
   assert.equal(cuerpos.at(-1), 'refresh_token=ab"c\\d #e&grant_type=x')
   assert.doesNotMatch(argumentos.at(-1)!.join(" "), /ab"c|refresh_token/)
+})
+
+test("una cabecera secreta llega al servidor y no aparece en los argumentos", { skip: sinCurl }, async () => {
+  assert.equal(await curlSecreto(["-s", url("/yo")], [], ['Authorization: Bearer ab"c\\d']), "respuesta GET")
+  assert.equal(autorizaciones.at(-1), 'Bearer ab"c\\d')
+  assert.doesNotMatch(argumentos.at(-1)!.join(" "), /Bearer/)
 })
 
 test("un fallo de curl rechaza la promesa con su código", { skip: sinCurl }, async () => {

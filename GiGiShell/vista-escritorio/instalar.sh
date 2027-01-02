@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compila gigishell-vista-escritorio y lo deja en ~/.local/bin, que es donde lo busca
 # ags/modulos/barra/escritorios/vistaEnVivo.ts cada vez que se abre una miniatura (y el menú de
-# SUPER+Tab, ags/modulos/vista-escritorios/capturaEscritorios.ts).
+# SUPER+Tab, ags/servicios/escritorios/capturaEscritorios.ts).
 #
 #   vista-escritorio/instalar.sh   compilar, pasar los tests e instalar
 #

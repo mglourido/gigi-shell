@@ -1,9 +1,17 @@
 import { ejecutar } from "../../utilidades/ejecutar"
 import { rutaScriptHypr } from "../../utilidades/rutaScriptHypr"
+import { obtenerHyprland } from "../escritorios/controlador"
+import { crearObservadorCapaRofi, esCapaRofi } from "./rofiEventos"
+
+const observadorCapaRofi = crearObservadorCapaRofi(obtenerHyprland())
 
 const control = () => rutaScriptHypr("rofi-control.sh")
 
-export const esCapaRofi = (namespace: string) => namespace.trim().toLowerCase().startsWith("rofi")
+export { esCapaRofi }
+
+export const estaCapaRofiAbierta = observadorCapaRofi.estaAbierta
+export const marcarCapaRofiCerrada = observadorCapaRofi.marcarCerrada
+export const observarEventosCapaRofi = observadorCapaRofi.suscribir
 
 export async function estaAbiertoElLanzadorRofi(): Promise<boolean> {
   try {

@@ -27,7 +27,7 @@ if (!sinAgs) {
     "ags/modulos/ajustes/preferences": {
       transicionFondo: transicion, setTransicionFondo: (v: string) => { espia("setTransicionFondo")(v); transicion.poner(v) },
     },
-    "ags/servicios/pantalla/controls": { DisplaySelect },
+    "ags/componentes/DisplaySelect": { DisplaySelect },
     "ags/modulos/ajustes/wallpapers/miniaturasEnVista": {
       crearMiniaturasEnVista: () => ({ miniatura: (ruta: string) => widget("miniatura", { ruta }), seguir() {} }),
     },

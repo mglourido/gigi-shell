@@ -3,12 +3,12 @@
 
 import app from "ags/gtk4/app"
 import type { Gdk } from "ags/gtk4"
-import AstalHyprland from "gi://AstalHyprland"
+import { nombreMonitorEnfocado } from "../../servicios/escritorios/monitor"
 
 export function monitorEnfocado(): Gdk.Monitor | undefined {
   const monitores = app.get_monitors()
   try {
-    const nombre = AstalHyprland.get_default()?.get_focused_monitor()?.name
+    const nombre = nombreMonitorEnfocado()
     const m = monitores.find((g) => g.get_connector() === nombre)
     if (m) return m
   } catch (_) {}

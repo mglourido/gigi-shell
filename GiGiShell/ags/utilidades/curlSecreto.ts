@@ -1,18 +1,22 @@
-// `curl` con datos que no pueden ir en los argumentos, porque los vería cualquiera con `ps`: entran
-// por la entrada estándar como fichero de configuración (`-K -`). Falla igual que `execAsync`: con
-// un código de salida distinto de 0 la promesa se rechaza.
+// `curl` con datos o cabeceras que no pueden ir en los argumentos, porque los vería cualquiera con
+// `ps`: entran por la entrada estándar como fichero de configuración (`-K -`). Falla igual que
+// `execAsync`: con un código de salida distinto de 0 la promesa se rechaza.
 import Gio from "gi://Gio"
 
 const comillas = (v: string) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
 
-/** `datos` son pares `clave=valor` que viajan como `-d`, en el orden dado. */
-export function curlSecreto(args: string[], datos: string[]): Promise<string> {
+/** `datos` viajan como `-d` y `cabeceras` como `-H`, en el orden dado. */
+export function curlSecreto(args: string[], datos: string[], cabeceras: string[] = []): Promise<string> {
   return new Promise((resolver, rechazar) => {
     const curl = Gio.Subprocess.new(
       ["curl", ...args, "-K", "-"],
       Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
     )
-    curl.communicate_utf8_async(datos.map((d) => `data = ${comillas(d)}\n`).join(""), null, (_origen, resultado) => {
+    const configuracion = [
+      ...datos.map((d) => `data = ${comillas(d)}\n`),
+      ...cabeceras.map((c) => `header = ${comillas(c)}\n`),
+    ].join("")
+    curl.communicate_utf8_async(configuracion, null, (_origen, resultado) => {
       try {
         const [, salida] = curl.communicate_utf8_finish(resultado)
         if (curl.get_successful()) resolver(salida ?? "")

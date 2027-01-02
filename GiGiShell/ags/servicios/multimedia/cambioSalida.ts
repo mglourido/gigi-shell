@@ -1,10 +1,11 @@
 import { execAsync } from "ags/process"
-import AstalWp from "gi://AstalWp"
+import type AstalWp from "gi://AstalWp"
 import GLib from "gi://GLib"
 import { etiquetaEndpoint, esSalidaDigital, esEndpointMuerto, type InfoEndpoint } from "./endpointsAudio"
 import { clasificarCapturas } from "./capturasMicrofono"
 import type { TipoMezcla } from "./presetsApps"
 import { vigilarSalidaTrasSuspension } from "./salidaTrasSuspension"
+import { obtenerWirePlumber } from "./wireplumber"
 
 const AUDIO_SETTLE_MS = 1500
 const LIMITE_ORDEN_S = 3
@@ -122,7 +123,7 @@ export async function seleccionarDispositivoAudio(ep: AstalWp.Endpoint, tipo: Ti
 
 export function iniciarCambioSalidaAudio() {
   try {
-    const wp = AstalWp.get_default()
+    const wp = obtenerWirePlumber()
     const audio = wp?.audio
     if (audio) {
       const recuperacion = vigilarSalidaTrasSuspension(

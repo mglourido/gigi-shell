@@ -51,7 +51,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     muestre esa carpeta en vez de abrir otra.
   - `utilidades/abrirTerminal.ts` (actualizaciones, hibernación, login de Google) **sí sigue el
     terminal elegido**, y **sin nombrar ningún terminal en el código**: `lanzadorTerminal()`
-    (`appsPredeterminadas.ts`) toma el elegido (o la reserva de `actualTerminal`: kitty, o el primero
+    (`terminalesPredeterminados.ts`) toma el elegido (o la reserva de `actualTerminal`: kitty, o el primero
     instalado) y lee de SU `.desktop` el comando (`Exec`) y la sintaxis de la especificación
     xdg-terminal-exec: `X-TerminalArgExec` (separador antes del comando; `-e` si falta) y
     `X-TerminalArgHold` (bandera de «no cierres»). Lo ejecuta `scripts/abrir-en-terminal.sh`, que

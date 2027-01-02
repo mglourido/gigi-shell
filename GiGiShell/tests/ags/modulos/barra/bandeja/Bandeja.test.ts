@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { arbol, createState, creados, emitir, widget } from "../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../_tsx.ts"
-import { ejecutados, relojes, vencer } from "../../../servicios/energia/_falsos.ts"
+import { relojes, vencer } from "../../../servicios/energia/_falsos.ts"
 import { desmontar, deTipo, emisor, espia, anotado } from "../../_dobles.ts"
 
 const elemento = (id: string) => emisor({ id, menuModel: {}, gicon: null, status: 0, actionGroup: { id } as any,
@@ -13,6 +13,7 @@ const bandeja = emisor({ items: [] as any[] })
 const [ocultas, ponerOcultas] = createState([] as string[])
 const [umbral] = createState(3)
 let retenciones = 0
+let pedidosBandeja = 0
 const visibilidad = { retenerPorMenu: () => { retenciones++; return () => { retenciones-- } } }
 let autoCierre: any
 
@@ -26,6 +27,7 @@ if (!sinAgs) {
     "ags/modulos/ajustes/trayApps": { hiddenTrayApps: ocultas, trayOverflowAt: umbral },
     "ags/modulos/barra/componentes/anclaBarra": { colgarDeBarra() {} },
     "ags/modulos/barra/bandeja/limitesMenu": { limitarMenuBandeja: () => espia("sinLimites") },
+    "ags/servicios/ventanas/acciones": { marcarPedidoDeEnfoqueBandeja: () => { pedidosBandeja++ } },
   }
   botonElemento = await cargarTsx("ags/modulos/barra/bandeja/BotonElementoBandeja.tsx", { dobles })
   desbordamiento = await cargarTsx("ags/modulos/barra/bandeja/DesbordamientoBandeja.tsx", {
@@ -78,10 +80,10 @@ test("un icono: abrir su menú retiene la barra y pide el contenido; desmontar l
   assert.equal(retenciones, 1)
   assert.deepEqual(anotado().map((a) => a[0]), ["sinLimites", "about_to_show app-x", "menu"],
     "al cambiar de popover se sueltan los límites del anterior")
-  ejecutados.length = 0
+  pedidosBandeja = 0
   const controladores = popover.llamadas.filter(([n]: [string]) => n === "add_controller").map(([, a]: any) => a[0])
   emitir(controladores.find((c: any) => c.tipo === "Gtk.GestureClick"), "pressed")
-  assert.deepEqual(ejecutados, [["hyprctl", "eval", "GiGiShell.traer_pedido_bandeja()"]])
+  assert.equal(pedidosBandeja, 1, "el clic informa el pedido al servicio de ventanas")
   emitir(popover, "closed")
   assert.equal(retenciones, 0)
   w.active = true

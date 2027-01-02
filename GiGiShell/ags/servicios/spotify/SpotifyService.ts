@@ -1,5 +1,5 @@
 // Cliente de la Web API de Spotify. Las credenciales y los tokens viven en autenticacion.ts.
-import { execAsync } from "ags/process"
+import { curlSecreto } from "../../utilidades/curlSecreto.ts"
 import { parsearDispositivoConnect, type DispositivoConnect } from "./dispositivoConnect"
 import { getAccessToken } from "./autenticacion"
 
@@ -26,10 +26,9 @@ export async function isLiked(trackId: string): Promise<LikeState> {
   const token = await getAccessToken()
   if (!token) return "unavailable"
   try {
-    const out = await execAsync(["curl", "-s", "--max-time", "10", "-w", "\n%{http_code}",
+    const out = await curlSecreto(["-s", "--max-time", "10", "-w", "\n%{http_code}",
       `${LIBRARY}/contains?uris=${trackUri(trackId)}`,
-      "-H", `Authorization: Bearer ${token}`,
-    ])
+    ], [], [`Authorization: Bearer ${token}`])
     const { body, code } = splitHttpCode(out)
     if (code === 401 || code === 403) return "denied"
     if (code !== 200) return "unavailable"
@@ -43,12 +42,11 @@ export async function setLiked(trackId: string, liked: boolean): Promise<boolean
   const token = await getAccessToken()
   if (!token) return false
   try {
-    const out = await execAsync(["curl", "-s", "--max-time", "10", "-o", "/dev/null", "-w", "%{http_code}",
+    const out = await curlSecreto(["-s", "--max-time", "10", "-o", "/dev/null", "-w", "%{http_code}",
       "-X", liked ? "PUT" : "DELETE",
       `${LIBRARY}?uris=${trackUri(trackId)}`,
-      "-H", `Authorization: Bearer ${token}`,
       "-H", "Content-Length: 0",
-    ])
+    ], [], [`Authorization: Bearer ${token}`])
     const code = parseInt(out.trim(), 10)
     return code >= 200 && code < 300
   } catch (e) { return false }
@@ -71,10 +69,9 @@ export async function leerDispositivoActivo(): Promise<DispositivoConnect | null
   const token = await getAccessToken()
   if (!token) return null
   try {
-    const out = await execAsync(["curl", "-s", "-m", "5", "-w", "\n%{http_code}",
+    const out = await curlSecreto(["-s", "-m", "5", "-w", "\n%{http_code}",
       "https://api.spotify.com/v1/me/player",
-      "-H", `Authorization: Bearer ${token}`,
-    ])
+    ], [], [`Authorization: Bearer ${token}`])
     const { body, code } = splitHttpCode(out)
     return code === 200 ? parsearDispositivoConnect(body) : null
   } catch (e) { return null }

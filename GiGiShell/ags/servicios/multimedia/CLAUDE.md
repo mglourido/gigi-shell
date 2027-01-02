@@ -7,6 +7,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 - `cambioSalida.ts` — selección manual y switch-on-connect de entrada y salida.
 - `salidaTrasSuspension.ts` — protección de la salida activa al reanudar.
 - `predeterminadoAudio.ts` — estado observable de los endpoints predeterminados.
+- `estadoIndicadorVolumen.ts`, `estadoIndicadorMicrofono.ts` — estado y órdenes de los indicadores de la barra; `datosVolumen.ts` (puro) elige auriculares e icono.
+- `iconoMezcla.ts` — glifo de las filas de aparatos y aplicaciones de Quick Settings.
 - `endpointsAudio.ts` — filtros, nombres y visibilidad de endpoints.
 - `escrituraVolumen.ts`, `volumenAmplificado.ts`, `volumenMicrofono.ts` — escritura, tramo amplificado y conversión del nivel de micrófono.
 - `presetsDispositivos.ts`, `presetsApps.ts`, `puntosDulces.ts` — persistencia de niveles elegidos y puntos dulces.

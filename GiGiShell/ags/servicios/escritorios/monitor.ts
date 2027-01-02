@@ -24,3 +24,8 @@ export function resolverMonitorHyprland(monitorGdk: Gdk.Monitor, hyprland = obte
   const { x, y } = monitorGdk.get_geometry()
   return hyprland.get_monitors().find((monitor) => monitor.x === x && monitor.y === y)
 }
+
+/** Nombre de la salida enfocada, para vistas que no necesitan resolver un Gdk.Monitor. */
+export function nombreMonitorEnfocado(): string {
+  try { return obtenerHyprland().get_focused_monitor()?.name ?? "" } catch (_) { return "" }
+}

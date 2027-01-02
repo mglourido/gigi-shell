@@ -647,7 +647,7 @@ class Desplegables(Caso):
         self.hasta(lambda: not capa("functions-menu"), "el logo de Arch no cierra su menú")
 
     def test_funciones_cpu_y_ram(self):
-        self.instalado("btop", "modulos/barra/indicadores/sistema/Recursos.tsx")
+        self.instalado("btop", "servicios/sistema/monitorRecursos.ts")
         self.esperados = ["Could not move child process into a systemd scope"]  # la jaula no tiene systemd
         menu = self.abrir_funciones()
         menu.pulsar("CPU / RAM OFF")
@@ -785,7 +785,7 @@ class Indicadores(Caso):
         original = volumen()
         self.addCleanup(lambda: (orden("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", str(original[0])),
                                  orden("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", str(int(original[1])))))
-        fichero = "modulos/barra/indicadores/audio/Volumen.tsx"
+        fichero = "servicios/multimedia/estadoIndicadorVolumen.ts"
         punto = centro(icono_de_volumen())
         e.entrada.mover(*punto)
         time.sleep(0.5)
@@ -803,7 +803,7 @@ class Indicadores(Caso):
         for nivel, glifo in (("0.1", VOLUMEN[2]), ("0.4", VOLUMEN[1]), ("0.8", VOLUMEN[0]), ("0", VOLUMEN[3])):
             orden("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", nivel)
             self.hasta(lambda: icono_de_volumen().get_name() == glifo,
-                       f"con el volumen a {nivel} el icono no cambia. {rompe('modulos/barra/indicadores/audio/datosVolumen.ts')}")
+                       f"con el volumen a {nivel} el icono no cambia. {rompe('servicios/multimedia/datosVolumen.ts')}")
         self.assertEqual(capas(), BARRA)
 
     def test_volumen_clic_izquierdo_abre_ajustes_rapidos(self):
@@ -1052,7 +1052,7 @@ class Bandeja(Caso):
 
 
 class Escritorios(Caso):
-    FICHEROS = ("modulos/barra/escritorios/BotonEscritorio.tsx",)
+    FICHEROS = ("modulos/barra/escritorios/BotonEscritorio.tsx", "servicios/ventanas/acciones.ts")
 
     def ir(self, ident):
         e.evaluar(f"hl.dispatch(hl.dsp.focus({{ workspace = {ident} }}))")

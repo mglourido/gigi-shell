@@ -1,17 +1,17 @@
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
 import { curlSecreto } from "../../utilidades/curlSecreto.ts"
+import { rutaConfig, rutaRuntime } from "../almacenamiento/rutas.ts"
 import { tokenExpired } from "./parse"
 
 interface Creds { client_id: string; client_secret: string; refresh_token: string }
 interface TokenCache { access_token: string; expires_at: number }
 
-const RUNTIME_DIR = GLib.getenv("XDG_RUNTIME_DIR") || GLib.get_user_runtime_dir()
-const TOKEN_CACHE = `${RUNTIME_DIR}/ags/spotify-token.json`
+const TOKEN_CACHE = rutaRuntime("ags/spotify-token.json")
 // Credenciales de larga duración en texto plano. Fichero personal (chmod 600),
 // fuera de git. Formato: { client_id, client_secret, refresh_token }. Las crea
 // `scripts/spotify-auth.sh`, lanzado desde Ajustes (`vinculacion.ts`) o a mano.
-export const CREDS_FILE = `${GLib.get_user_config_dir()}/gigishell/spotify-creds.json`
+export const CREDS_FILE = rutaConfig("spotify-creds.json")
 
 let credsCache: Creds | null | undefined
 let enVuelo: Promise<string | null> | null = null

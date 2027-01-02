@@ -1,11 +1,11 @@
 import { createBinding } from "ags"
-import AstalWp from "gi://AstalWp"
 import type { CapturaAudio } from "./capturasMicrofono"
 import { sincronizarOrigenes } from "./origenCapturas"
+import { obtenerAudioWirePlumber } from "./wireplumber"
 
 export function observarCapturasWp() {
   try {
-    const audio = AstalWp.get_default()?.audio
+    const audio = obtenerAudioWirePlumber()
     if (!audio) return null
     sincronizarOrigenes(audio.recorders ?? [])
     return createBinding(audio, "recorders")((capturas): CapturaAudio[] => capturas ?? [])

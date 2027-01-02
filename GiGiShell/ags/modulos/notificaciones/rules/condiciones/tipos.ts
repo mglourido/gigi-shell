@@ -5,15 +5,14 @@
 // importar desde Node y el test comprueba el registro entero.
 //
 // UNA CONDICIÓN = UN FICHERO aquí + una línea en `index.ts` + sus textos. Si necesita un
-// servicio que aún no existe, se añade a `ServiciosCondicion` y a su implementación real en
-// `rules/conditions.ts` (el único fichero con `gi://`).
+// servicio que aún no existe, se añade a `ServiciosCondicion` y a su adaptador en
+// `rules/conditions.ts`.
 import type { StoredNotification } from "../../estado/modelos.ts"
 
-/** Lo mínimo de AstalBattery que usan las condiciones de batería. */
+/** Interfaz mínima y pura para observar el porcentaje de batería. */
 export interface BateriaVigilable {
-  percentage: number
-  connect(senal: string, cb: () => void): number
-  disconnect(id: number): void
+  leerPorcentaje(): number
+  observarPorcentaje(alCambiar: () => void): () => void
 }
 
 export interface ServiciosCondicion {

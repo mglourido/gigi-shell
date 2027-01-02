@@ -1,15 +1,15 @@
 import GLib from "gi://GLib"
-import AstalWp from "gi://AstalWp"
 import type { EstadoReproductor } from "./mpris"
 import { connectSpotify, pedirDispositivoConnect } from "../spotify/connect"
 import { resolverDispositivo, type DispositivoReproduccion } from "./dispositivoReproduccion"
+import { obtenerAudioWirePlumber } from "./wireplumber"
 
 export { connectSpotify as cambiosDispositivo, pedirDispositivoConnect as pedirDispositivo }
 
 /** Nombres de la salida de audio por defecto de este PC, el más legible primero. */
 function salidasLocales(): string[] {
   try {
-    const altavoz = AstalWp.get_default()?.audio?.defaultSpeaker
+    const altavoz = obtenerAudioWirePlumber()?.defaultSpeaker
     if (!altavoz) return []
     let nick: string | null = null
     try { nick = altavoz.get_pw_property("node.nick") } catch (_) {}

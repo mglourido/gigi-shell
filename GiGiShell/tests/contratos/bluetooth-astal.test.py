@@ -14,7 +14,7 @@ from pathlib import Path
 from comun import correr, exigir, leer, rompe
 
 AQUI = Path(__file__).resolve().parent
-QS = "ags/modulos/ajustes-rapidos/QuickSettings.tsx"
+QS = "ags/modulos/ajustes-rapidos/QsTiles.tsx"
 
 PASOS = [
     ("apagar", False), ("encender", True),

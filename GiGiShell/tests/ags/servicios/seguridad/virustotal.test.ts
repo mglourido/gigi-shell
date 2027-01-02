@@ -6,6 +6,7 @@ const lanzados: string[][] = []
 const entradas: string[] = []
 const guardados: unknown[][] = []
 let respuesta = "200"
+let curlFalla = false
 let discoLleno = false
 let existe = false
 simular({
@@ -17,6 +18,8 @@ simular({
       return {
         communicate_utf8_async: (entrada: string, _c: unknown, cb: (a: unknown, b: unknown) => void) => { entradas.push(entrada); cb(null, null) },
         communicate_utf8_finish: () => [true, respuesta],
+        get_successful: () => !curlFalla,
+        get_exit_status: () => curlFalla ? 6 : 0,
       }
     } },
   } },
@@ -40,6 +43,7 @@ test("una clave con caracteres raros no llega a la configuración de curl", asyn
 test("la clave va por stdin (nunca en los argumentos) y se guarda en 0600", async () => {
   assert.equal(await vt.guardarClave("  Abc123  "), true)
   assert.equal(lanzados.at(-1)!.join(" ").includes("Abc123"), false)
+  assert.match(lanzados.at(-1)!.join(" "), /^curl -q .*--proto =https .*https:\/\/www\.virustotal\.com\//)
   assert.match(entradas.at(-1)!, /x-apikey: Abc123"/)
   assert.deepEqual(guardados, [["/falso/config/gigishell/virustotal-creds.json", { api_key: "Abc123" }, 0o600]])
   assert.equal(vt.virustotalActivo.get(), true)
@@ -52,6 +56,9 @@ test("rechazada, sin red o sin poder escribir: no se da por guardada", async () 
     assert.equal(await vt.guardarClave("abc"), false, codigo)
     errores.add(vt.errorClave.get())
   }
+  curlFalla = true
+  assert.equal(await vt.guardarClave("abc"), false, "curl salió con error")
+  curlFalla = false
   respuesta = "429" // cuota agotada: la clave es buena
   discoLleno = true
   assert.equal(await vt.guardarClave("abc"), false)

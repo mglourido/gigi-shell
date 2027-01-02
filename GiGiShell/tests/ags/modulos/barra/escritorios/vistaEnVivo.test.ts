@@ -25,7 +25,7 @@ let vista: any, fondo: any
 if (!sinAgs) {
   const Gio = {
     Cancellable: class { cancel() { cancelado = true } is_cancelled() { return cancelado } },
-    Subprocess: { new: (argv: string[]) => Object.assign(Subprocess.new(argv), { get_stdout_pipe: () => ({}) }) },
+    Subprocess: { new: (argv: string[]) => Object.assign(Subprocess.new(argv), { get_stdin_pipe: () => ({}), get_stdout_pipe: () => ({}) }) },
     SubprocessFlags: { STDIN_PIPE: 1, STDOUT_PIPE: 2, STDERR_SILENCE: 4 },
     BufferedInputStream: { new_sized: () => flujo },
     File: { new_for_path: (r: string) => ({ read_async: (_p: number, _c: unknown, cb: (a: unknown, l: unknown) => void) => {

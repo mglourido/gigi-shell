@@ -12,7 +12,7 @@ export interface CampoAviso {
  * Selector del recordatorio: `‹ 10 min antes ›`.
  *
  * **Flechas y no un desplegable.** `Gtk.DropDown` abre un popover, que es otra superficie y le roba
- * el foco al panel layer-shell (por eso `servicios/pantalla/controls.tsx` tiene su propio select en
+ * el foco al panel layer-shell (por eso `componentes/DisplaySelect.tsx` tiene su propio select en
  * overlay); y ese select flotante dentro del `ScrolledWindow` del formulario se recortaría contra él.
  * Son siete u ocho opciones ordenadas, así que recorrerlas con flechas no cuesta y no crea nada.
  *

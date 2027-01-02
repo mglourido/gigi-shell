@@ -3,7 +3,7 @@
 # dejar el escritorio en negro, y el relevo con un fondo de vídeo (mpvpaper y su IPC falsos).
 # shellcheck source=_aislado.sh
 source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
-utilidades jq readlink dirname mkdir mktemp mv rm grep shuf cat setsid ln
+utilidades jq readlink dirname mkdir mktemp mv rm grep shuf cat setsid ln ps
 PYTHON=$(command -v python3) || { echo "FALLO: hace falta python3"; exit 1; }
 limpiar_procesos() {   # solo los falsos que ha arrancado este test
     local p; while read -r p; do kill "$p" 2>/dev/null; done < <(cat "$T/mpv.pids" 2>/dev/null)
@@ -141,8 +141,14 @@ limpiar_registro; correr "$UNO"; wait "$IPC" 2>/dev/null; IPC=""
 igual "primero el fotograma congelado sin transición, luego el fondo nuevo" \
     "awww img $RUN/gigishell/fondo-congelado.png --transition-type none|awww img $UNO" \
     "$(grep -o "^awww img $RUN/gigishell/fondo-congelado.png --transition-type none\|^awww img $UNO" "$REG" | { mapfile -t l; IFS='|'; echo "${l[*]}"; })"
-for _ in {1..20}; do kill -0 "$MPV" 2>/dev/null || break; "$(type -P sleep)" 0.05; done
-kill -0 "$MPV" 2>/dev/null && fallo "mpvpaper sigue vivo tapando el fondo nuevo"
+estado_mpv() { ps -o stat= -p "$MPV" 2>/dev/null; }
+for _ in {1..20}; do
+    estado=$(estado_mpv)
+    [[ -z "$estado" || "$estado" == Z* ]] && break
+    "$(type -P sleep)" 0.05
+done
+estado=$(estado_mpv)
+[[ -n "$estado" && "$estado" != Z* ]] && fallo "mpvpaper sigue vivo tapando el fondo nuevo"
 [[ -e $RUN/gigishell/fondo-congelado.png || -e $RUN/gigishell/mpvpaper.pid ]] && fallo "quedan restos en RUN"
 
 # Un PID que ya no es de mpvpaper no se toca.
