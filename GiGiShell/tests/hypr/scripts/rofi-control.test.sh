@@ -1,87 +1,57 @@
 #!/usr/bin/env bash
-# Patrones de selector, alcance por usuario y relevo del proceso/pidfile de Rofi.
+# rofi-control.sh: qué línea de comandos reconoce cada selector y cuánto espera el relevo al pidfile.
+# El toggle y el relevo de cada selector se prueban en los tests de quien lo usa.
 source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
-utilidades bash cat env grep rm timeout
+utilidades bash env grep
 
-falso pgrep '
-printf "pgrep %s\n" "$*" >> "$REG"
-if [[ "$*" == "-u $UID -f "* ]]; then
-    [[ -e "$T/rofi" ]] && exit 0 || exit 1
-elif [[ "$*" == "-u $UID -x rofi" ]]; then
-    [[ -e "$T/rofi" ]] || exit 1
-    if [[ ${DESAPARECE_EN:-0} =~ ^[1-9][0-9]*$ ]]; then
-        vueltas=0
-        [[ ! -f "$T/vueltas" ]] || read -r vueltas < "$T/vueltas"
-        vueltas=$((vueltas + 1))
-        echo "$vueltas" > "$T/vueltas"
-        if (( vueltas >= DESAPARECE_EN )); then rm -f "$T/rofi"; exit 1; fi
-    fi
-    exit 0
-fi
-exit 1'
-falso pkill '
-printf "pkill %s\n" "$*" >> "$REG"
-[[ ${FALLA_PKILL:-0} != 1 ]] || exit 1
-if [[ "$*" == "-u $UID -x rofi" && ${MANTENER:-0} != 1 ]]; then rm -f "$T/rofi"; fi
-exit 0'
-falso sleep 'printf "sleep %s\n" "$1" >> "$REG"'
+# pgrep/pkill sobre una lista inventada de procesos del usuario, evaluando el patrón de verdad.
+# Sin `-u $UID` no ven nada. Con -x, Rofi sigue vivo las primeras $VIDAS consultas.
+falso pgrep "[[ \$1 == -u && \$2 == \$UID ]] || exit 3
+[[ \$3 == -f ]] && exec grep -Eq -- \"\$4\" '$T/procesos'
+n=0; [[ -f '$T/consultas' ]] && read -r n < '$T/consultas'
+echo \$((n + 1)) > '$T/consultas'
+(( n < \${VIDAS:-0} ))"
+falso pkill "printf 'pkill %s\n' \"\$*\" >> '$REG'
+[[ \$3 == -f ]] && grep -Ev -- \"\$4\" '$T/procesos' > '$T/quedan'
+exit \${RC_PKILL:-0}"
+falso sleep "printf 'sleep %s\n' \"\$1\" >> '$REG'"
 
-correr() {
-    limpiar_registro
-    aislado T="$T" REG="$REG" "$@" "$BASH_REAL" -c 'source "$1"; shift; "$@"' \
-        x "$GUIONES/rofi-control.sh" "${ARGS[@]}" > "$T/salida" 2>&1
-    rc=$?
-    SALIDA=$(< "$T/salida")
-}
-ARGS=()
+control() { aislado "$GUIONES/rofi-control.sh" "$@"; }
 
-ARGS=(patron_selector_rofi apps); correr
-igual "patrón del selector de apps" '^([^ ]*/)?rofi -show drun( |$)' "$SALIDA"
-ARGS=(patron_selector_rofi portapapeles); correr
-igual "patrón del historial" '^([^ ]*/)?rofi -dmenu -display-columns 2( |$)' "$SALIDA"
-ARGS=(patron_selector_rofi emojis); correr
-igual "patrón del selector de emojis" '^([^ ]*/)?rofi .*emoji-grid\.rasi("? |"?$)' "$SALIDA"
-ARGS=(patron_selector_rofi desconocido); correr
-igual "un selector desconocido se rechaza" 2 "$rc"
+# selector | 0 si es el suyo, 1 si no | línea de comandos del proceso
+while IFS='|' read -r selector esperado linea; do
+    printf '%s\n' "$linea" > "$T/procesos"
+    control abierto "$selector"
+    igual "$selector ante «$linea»" "$esperado" "$?"
+done <<'FIN'
+apps|0|rofi -show drun
+apps|0|/usr/bin/rofi -show drun -display-drun Apps
+apps|1|rofi -show drunx
+apps|1|sh -c rofi -show drun
+apps|1|rofi -dmenu -display-columns 2
+portapapeles|0|rofi -dmenu -display-columns 2 -i
+portapapeles|1|rofi -dmenu -display-columns 21
+portapapeles|1|rofi -show drun
+emojis|0|rofi -dmenu -theme /x/rofi/emoji-grid.rasi -i
+emojis|0|rofi -dmenu -theme "/x/rofi/emoji-grid.rasi"
+emojis|1|rofi -dmenu -theme /x/rofi/emoji-grid.rasi.bak
+emojis|1|rofi -show drun
+FIN
 
-: > "$T/rofi"
-ARGS=(selector_rofi_abierto apps); correr
-igual "reconoce el selector propio abierto" 0 "$rc"
-igual "consulta el patrón de apps bajo el usuario actual" \
-    "pgrep -u $UID -f ^([^ ]*/)?rofi -show drun( |$)" "$(registro)"
+control abierto otro; igual "un selector desconocido se rechaza" 2 "$?"
+control otra-orden; igual "una orden desconocida se rechaza" 2 "$?"
 
-ARGS=(cerrar_selector_rofi emojis); correr
-igual "cerrar termina el proceso con el patrón del selector" 0 "$rc"
-igual "cierra solo el selector de emojis del usuario actual" \
-    "pkill -u $UID -f ^([^ ]*/)?rofi .*emoji-grid\\.rasi(\"? |\"?$)" "$(registro)"
+printf '%s\n' 'rofi -show drun' 'rofi -dmenu -display-columns 2' > "$T/procesos"
+control cerrar apps; igual "cerrar sale bien" 0 "$?"
+igual "cierra solo el suyo" 'rofi -dmenu -display-columns 2' "$(< "$T/quedan")"
 
-limpiar_registro
-ARGS=(alternar_selector_rofi portapapeles); correr FALLA_PKILL=1
-igual "alternar tolera que Rofi termine entre consulta y cierre" 0 "$rc"
-veces "consulta antes de cerrar" 1 '^pgrep ' "$(registro)"
-veces "intenta un solo cierre" 1 '^pkill ' "$(registro)"
+aislado RC_PKILL=1 "$GUIONES/rofi-control.sh" alternar apps
+igual "alternar tolera que Rofi se cierre entre la consulta y la señal" 0 "$?"
 
-rm -f "$T/rofi"
-ARGS=(alternar_selector_rofi apps); correr
-igual "alternar devuelve 1 si no hay selector que cerrar" 1 "$rc"
-no_contiene "no mata si la consulta dice que está cerrado" '^pkill ' "$(registro)"
-
-ARGS=(relevar_rofi); correr
-igual "relevar no falla si no hay ningún Rofi" 0 "$rc"
-no_contiene "no manda señales si no hay proceso" '^pkill ' "$(registro)"
-
-: > "$T/rofi"
-ARGS=(relevar_rofi); correr MANTENER=1 DESAPARECE_EN=3
-igual "espera a que se libere el pidfile" 0 "$rc"
-igual "solo espera mientras Rofi sigue vivo" $'sleep 0.05' "$(grep '^sleep ' <<< "$(registro)")"
-
-: > "$T/rofi"
-ARGS=(relevar_rofi); correr MANTENER=1
-igual "el relevo falla si Rofi no libera el pidfile" 1 "$rc"
-veces "limita la espera a veinte intentos" 20 '^sleep 0\.05$' "$(registro)"
-
-SALIDA=$(aislado T="$T" REG="$REG" "$GUIONES/rofi-control.sh" comando-invalido 2>&1)
-rc=$?
-igual "el CLI rechaza comandos desconocidos" 2 "$rc"
+relevar() { limpiar_registro; rm -f "${T:?}/consultas"; aislado VIDAS="$1" "$GUIONES/rofi-control.sh" relevar; }
+relevar 2; igual "el relevo termina cuando se libera el pidfile" 0 "$?"
+veces "y espera solo mientras Rofi sigue vivo" 1 '^sleep ' "$(registro)"
+relevar 999; igual "falla si Rofi no libera el pidfile" 1 "$?"
+veces "tras veinte esperas" 20 '^sleep 0\.05$' "$(registro)"
 
 fin

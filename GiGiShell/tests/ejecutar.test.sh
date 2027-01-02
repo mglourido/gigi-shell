@@ -1,27 +1,28 @@
 #!/usr/bin/env bash
-# El ejecutor debe filtrar bien, validar opciones y propagar fallos de tests.
+# ejecutar.sh: opciones, filtro, fallos y las dos ejecuciones en paralelo (AGS y jaulas).
 source "$(dirname "$(readlink -f "$0")")/hypr/scripts/_aislado.sh"
-utilidades bash dirname find grep mktemp readlink rm sed sort tail timeout
+utilidades bash dirname find mktemp readlink rm sed sleep sort tail timeout touch
+
+# node y python3 falsos: ejecutan cada «test» con bash, así no hacen falta aquí.
+falso node '[[ $1 == -p ]] && { echo true; exit; }
+exec bash "$2"'
+falso python3 'shift; exec bash "$@"'
 
 ARBOL=$T/arbol
-mkdir -p "$ARBOL/tests"
+mkdir -p "$ARBOL/tests/ags" "$ARBOL/tests/contratos"
 cp "$RAIZ/tests/ejecutar.sh" "$ARBOL/tests/ejecutar.sh"
 : > "$ARBOL/tests/binarios.txt"
-cat > "$ARBOL/tests/pasa.test.sh" <<'FIN'
-#!/usr/bin/env bash
-exit 0
-FIN
-cat > "$ARBOL/tests/otro.test.sh" <<'FIN'
-#!/usr/bin/env bash
-exit 88
-FIN
-cat > "$ARBOL/tests/falla.test.sh" <<'FIN'
-#!/usr/bin/env bash
-exit 7
-FIN
+echo 'exit 0' > "$ARBOL/tests/pasa.test.sh"
+echo 'exit 7' > "$ARBOL/tests/falla.test.sh"
+# `a` solo pasa si `b` corre a la vez; `b` falla con `a` todavía en marcha; `c` no termina.
+echo 'for i in {1..100}; do [[ -e marca ]] && break; sleep 0.02; done; sleep 0.3; [[ -e marca ]]' > "$ARBOL/tests/ags/a.test.ts"
+echo 'touch marca; sleep 0.1; exit 7' > "$ARBOL/tests/ags/b.test.ts"
+echo 'sleep 10' > "$ARBOL/tests/ags/c.test.ts"
+echo 'exit 0' > "$ARBOL/tests/contratos/barra-real.test.py"
 
 correr() {
-    SALIDA=$(aislado TRABAJOS_TEST=1 PLAZO_TEST=3 "$BASH_REAL" "$ARBOL/tests/ejecutar.sh" "$@" 2>&1)
+    SALIDA=$(aislado TRABAJOS_TEST="${TRABAJOS:-1}" PLAZO_TEST="${PLAZO:-10}" \
+        "$BASH_REAL" "$ARBOL/tests/ejecutar.sh" "$@" 2>&1)
     rc=$?
 }
 
@@ -40,19 +41,32 @@ correr no-coincide
 igual "un filtro vacío se detecta" 2 "$rc"
 contiene "nombra el filtro sin coincidencias" 'Ningún test coincide' "$SALIDA"
 
-SALIDA=$(aislado TRABAJOS_TEST=0 "$BASH_REAL" "$ARBOL/tests/ejecutar.sh" --sin-binarios 2>&1)
-rc=$?
+TRABAJOS=0 correr --sin-binarios
 igual "una cantidad de trabajos inválida se rechaza" 2 "$rc"
 contiene "nombra la variable inválida" 'TRABAJOS_TEST debe ser un entero positivo' "$SALIDA"
 
 correr --sin-binarios pasa.test.sh
 igual "el filtro ejecuta el test coincidente" 0 "$rc"
 contiene "el coincidente pasa" '1 bien, 0 con fallos, 0 omitidos' "$SALIDA"
-no_contiene "el filtro no ejecuta otro test" 'falla.test.sh|otro.test.sh' "$SALIDA"
+no_contiene "el filtro no ejecuta otro test" 'falla\.test\.sh' "$SALIDA"
 
 correr --sin-binarios falla.test.sh
 igual "un fallo de prueba hace fallar el ejecutor" 1 "$rc"
-contiene "identifica el test que falló" 'FALLO +tests/falla.test.sh' "$SALIDA"
+contiene "identifica el test que falló" 'FALLO +tests/falla\.test\.sh' "$SALIDA"
 contiene "resume el fallo" '0 bien, 1 con fallos, 0 omitidos' "$SALIDA"
+
+TRABAJOS=2 PLAZO=2 correr --sin-binarios tests/ags/
+igual "un fallo en paralelo hace fallar el ejecutor" 1 "$rc"
+contiene "dos tests de AGS corren a la vez" 'OK +tests/ags/a\.test\.ts' "$SALIDA"
+contiene "cada fallo se atribuye a su test" 'FALLO +tests/ags/b\.test\.ts' "$SALIDA"
+contiene "el que no termina se corta" 'No ha terminado en 2 s' "$SALIDA"
+contiene "cuenta todos los resultados" '1 bien, 2 con fallos, 0 omitidos' "$SALIDA"
+
+TRABAJOS=4 correr --sin-binarios --jaulas-en-paralelo contratos/
+igual "las jaulas en paralelo salen bien" 0 "$rc"
+veces "barra reparte sus casos en dos jaulas" 2 'OK +tests/contratos/barra-real\.test\.py \(grupo [12]\)' "$SALIDA"
+
+correr --sin-binarios --sin-jaulas contratos/
+contiene "--sin-jaulas las omite" 'OMITIDO +tests/contratos/barra-real\.test\.py' "$SALIDA"
 
 fin

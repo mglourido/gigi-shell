@@ -4,6 +4,8 @@
 # shellcheck source=_aislado.sh
 source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
 utilidades cat awk grep sleep
+# gawk admite `\s` y mawk no: en modo POSIX una regex así deja el aviso sin nombre, como en mawk.
+if gawk=$(type -P gawk); then falso awk "exec '$gawk' --posix \"\$@\""; fi
 anotar notify-send
 copiar bt-monitor.sh 'GRACE=10 ' 'GRACE=1 ' 'COALESCE=2 ' 'COALESCE=1 '
 
