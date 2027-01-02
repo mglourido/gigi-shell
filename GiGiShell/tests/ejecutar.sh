@@ -67,6 +67,7 @@ declare -A orden_jaulas=(
   [tests/contratos/orion-real.test.py]=3
   [tests/contratos/barra-dispositivos-real.test.py]=7
   [tests/contratos/atajos-reales.test.py]=8
+  [tests/contratos/transicion-real.test.py]=9
 )
 resultados="$(mktemp -d)" || exit 1
 

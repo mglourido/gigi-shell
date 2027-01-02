@@ -221,6 +221,8 @@ la vez sin colisionar. Mantenlos juntos solo si de verdad mejora la cohesión.
   y desconectar monitores y, con varias resoluciones y escalas, que la barra y sus paneles caben y se pintan. `barra-dispositivos-real`
   prueba batería, USB, Spotify y micrófono con aparatos simulados dentro de la jaula (`_dispositivos_falsos.py`, sobre
   las interfaces D-Bus instaladas): en estos tres contratos de la barra, que falte un programa es un fallo, no un salto.
+  `transicion-real` cambia el fondo con el binario instalado en esa jaula, a escala fraccionaria y escondiéndole
+  las extensiones Wayland opcionales.
 - Los cambios de interfaz se verifican a mano: `ags/scripts/compilar-css.sh`, `ags quit` y después `ags/scripts/arrancar.sh` (acaba en `ags run` con la prioridad de Ananicy; `ags run` no recompila el CSS: sin el primer paso ves los estilos viejos).
 - `hyprctl reload` aplica la config de Hyprland sin reiniciar los `exec-once`;
   `hyprctl reload full-reset` los reinicia y vuelve a ejecutar `hypr/gigishell/autostart.lua`.
