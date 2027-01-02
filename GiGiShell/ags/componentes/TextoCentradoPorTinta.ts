@@ -3,29 +3,18 @@ import Pango from "gi://Pango"
 import PangoCairo from "gi://PangoCairo"
 
 /**
- * Un texto corto (iniciales del avatar, glifo de Nerd Font de una portada vacía) centrado por la
- * TINTA y no por la caja del texto. Sirve para cualquier texto de una sola línea dentro de una caja
- * de tamaño fijo; los glifos de Nerd Font desbordan su avance, así que sin esto salen desplazados.
+ * Centra un texto de una línea por su tinta, no por la caja lógica de Pango. Esto
+ * corrige el desplazamiento de mayúsculas y glifos Nerd Font en cajas fijas.
  *
- * Un `Gtk.Label` centra su caja lógica (ascendente + descendente de la fuente), y las mayúsculas
- * no ocupan esa caja por igual: no tienen descendentes, así que quedan por encima del centro, y
- * cuánto depende de la fuente y del redondeo de sus métricas a píxel. Medido con la fuente del
- * sistema (Adwaita Sans 10 px negrita) dentro del círculo de 28 px: las letras caían ~1,5 px por
- * encima del centro y ~0,5 px a la izquierda. Ningún `yalign`, `padding` ni `line-height` lo
- * arregla de forma estable, porque el desfase cambia con la fuente. Aquí se mide el rectángulo de
- * tinta del propio layout y se coloca ese rectángulo en el centro, sea cual sea la fuente.
- *
- * Tamaño, color y peso de la fuente salen del CSS del contenedor (se heredan), así que el aspecto
- * lo siguen decidiendo `.qs-avatar` y `.account-avatar.fallback`. Solo se dibuja cuando GTK lo
- * pide: sin animaciones ni temporizadores.
+ * El rectángulo de tinta depende de la fuente, así que se mide en cada dibujo.
+ * Tamaño, color y peso se heredan del CSS del contenedor; GTK solo lo dibuja cuando
+ * el widget lo necesita.
  */
 export default function TextoCentradoPorTinta(
   { texto, cssClasses = [] }: { texto: string; cssClasses?: string[] },
 ): Gtk.DrawingArea & { texto: string } {
-  // Sin tamaño propio, el área solo llena su caja si se EXPANDE. Esa expansión sube por todos
-  // los padres (estiraba la tarjeta de Ajustes > Cuenta hasta llenar el panel), así que el
-  // contenedor la corta con `hexpand`/`vexpand` explícitos en `false`
-  // (`AvatarPerfil.tsx`, `franjaInicio.tsx`): un widget con la expansión fijada ya no hereda la de sus hijos.
+  // El área necesita expandirse para llenar su caja; sus contenedores deben fijar
+  // `hexpand`/`vexpand` en `false` para que no estire la tarjeta que la contiene.
   const area = new Gtk.DrawingArea({
     cssClasses,
     hexpand: true,

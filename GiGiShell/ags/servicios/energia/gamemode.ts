@@ -1,39 +1,9 @@
 // servicios/energia/gamemode.ts
 //
-// Interruptor manual de **Feral GameMode** (paquete `gamemode`), el que sale en el
-// encabezado de Quick Settings al lado de la campana. GameMode es lo que de verdad
-// reduce la carga del SISTEMA mientras juegas: sube el gobernador de CPU a
-// `performance`, ajusta prioridades/ioprio y aplica los tweaks de GPU que tenga
-// configurados. No lo confundas con `gamingState.ts`, que es lo NUESTRO: detectar
-// que hay un juego abierto para congelar los sondeos de mantenimiento del shell.
-// Son complementarios y no se hablan.
-//
-// **El botón es el «modo gaming» entero**, no solo GameMode: excluye al modo ahorro
-// (`fijarModoGaming` en `powerState.ts`) y pone TLP en AC (`tlpPerfil.ts`). Orden: al
-// activar, primero TLP y después el registro; al apagar, primero se suelta el registro.
-// Activar el ahorro a mano apaga el modo gaming.
-//
-// **Cómo se enciende, y por qué con un proceso hijo.** GameMode no tiene un
-// "modo global": el demonio lo mantiene activo mientras haya al menos un cliente
-// REGISTRADO, y libera en cuanto ese cliente muere. `gamemoded -r` sin PID es
-// justo eso — se registra y se queda pausado —, así que el hijo ES el registro:
-// mientras vive, GameMode está activo; al matarlo, el demonio devuelve el sistema
-// a su estado normal él solo. La alternativa (registrar el PID de AGS por D-Bus)
-// se descartó: GameMode renicia a quien registra, y renicear el shell para pedir
-// un ajuste de CPU que no es suyo es un efecto colateral gratuito.
-//
-// **Que el hijo muera es el camino SEGURO, no un fallo**: si AGS se cae, el
-// registro se va con él y el sistema vuelve solo. Lo único que hay que limpiar es
-// el caso contrario — un hijo huérfano sobreviviendo a un AGS muerto dejaría el
-// gobernador clavado en `performance` sin UI donde apagarlo (mismo razonamiento
-// que `initWakeUp()`), y de ahí `initGamemode()`.
-//
-// El hijo se lanza con un argv0 propio (`gigishell-gamemode`) por lo mismo que el
-// coproceso de `screencast-monitor.sh`: hace que la limpieza por `pkill -f` sea
-// inequívoca y no pueda llevarse por delante un `gamemoded` ajeno.
-//
-// Estado SOLO en RAM, por sesión: al reiniciar el shell no hay registro que valga,
-// así que persistirlo solo podría mentir.
+// El proceso hijo mantiene el registro de GameMode: su vida define el estado y
+// morir lo libera. La limpieza distingue su argv0 para no afectar otros clientes.
+// Interacción con TLP/ahorro y motivos del ciclo de vida:
+// docs/hyprland-modulos/energia/tlp.md.
 
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"

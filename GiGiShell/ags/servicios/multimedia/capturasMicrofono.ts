@@ -1,55 +1,8 @@
 // servicios/multimedia/capturasMicrofono.ts
 //
-// Quién está usando el MICRÓFONO — que NO es lo mismo que `audio.recorders`.
-//
-// ── El fallo que originó este módulo ─────────────────────────────────────────
-// El indicador de micro de la barra se encendía al **dar a play en Spotify**.
-// No había ningún micro abierto: `audio.recorders` son todos los nodos
-// `Stream/Input/Audio` de PipeWire, y "entrada de audio" incluye capturar el
-// MONITOR de un altavoz o la salida de otra aplicación. Medido con Spotify
-// reproduciendo (`wpctl status`):
-//
-//   cava            input_FL < SIMGOT EW300 DSP:monitor_FL   ← el monitor del sink
-//   discord_capture input_FL < spotify:output_FL             ← la salida de Spotify
-//   WEBRTC VoiceEngine input_MONO < SIMGOT EW300 DSP:capture_MONO  ← el micro DE VERDAD
-//
-// Los tres son `Stream/Input/Audio` y los tres llegaban como "alguien graba".
-// Y `cava` es **nuestro propio proceso**: `servicios/multimedia/espectro.ts` lo
-// lanza para la onda de la barra en cuanto Spotify reproduce, así que el shell
-// se estaba delatando a sí mismo — de ahí que el bug pareciera "Spotify usa el
-// micro".
-//
-// ── Se clasifica solo, con DOS campos del propio stream ──────────────────────
-// No hace falta ir apuntando apps a mano: PipeWire ya etiqueta lo que es cada
-// captura, y `pactl -f json list source-outputs` lo entrega junto. Medido con
-// los tres casos vivos:
-//
-//   node.name            source        stream.capture.sink
-//   WEBRTC VoiceEngine   60            —                    → micrófono
-//   cava                 59            true                 → el MONITOR de un altavoz
-//   discord_capture      4294967295    —                    → enganchado a otro stream
-//
-// `stream.capture.sink` la pone el propio PipeWire a todo lo que graba la salida
-// de un altavoz, tanto por la API nativa (cava) como por la de PulseAudio
-// (comprobado con `parec -d <sink>.monitor`, que es como graba OBS). Y
-// `4294967295` es `PA_INVALID_INDEX`: el stream no cuelga de ninguna fuente
-// porque va unido nodo a nodo a la salida de otra app. Ninguno es el micro.
-//
-// La lista manual (`microfonoAppsIgnoradas`) queda solo como escotilla para lo
-// que esto no cace; el caso normal no la necesita.
-//
-// ── Por qué `pactl` y no leer el nodo desde el propio proceso ────────────────
-// Sería mejor, y no se puede: AstalWp expone `Endpoint.description`, `.serial` y
-// poco más — la propiedad `node` (el `WpNode` de debajo) está marcada
-// `introspectable="0"` en el GIR, así que desde GJS no hay props que leer. La
-// otra vía sería abrir una conexión propia a WirePlumber con `gi://Wp` (existe
-// `Wp-0.5.typelib`), pero **medido: `Wp.Core.connect_()` desde gjs mata el
-// proceso** (sale con rc=1 sin ni un mensaje). Eso, dentro del shell, es la
-// barra entera cayéndose. `pactl` es un proceso corto y solo se lanza cuando aparece una captura
-// que no conocemos (ver `origenCapturas.ts`).
-//
-// Este fichero es lógica pura (sin GTK ni subprocesos, con test); quien lanza
-// `pactl` y publica el resultado es `servicios/multimedia/origenCapturas.ts`.
+// `audio.recorders` incluye capturas de micrófono y del audio de sistema. Este
+// módulo clasifica los streams; `origenCapturas.ts` consulta los metadatos de
+// `pactl` solo para capturas nuevas. Contrato y campos: `docs/hyprland-modulos/audio/README.md`.
 
 /** Lo mínimo que este módulo necesita de un `AstalWp.Endpoint`. */
 export type CapturaAudio = { name: string | null; description: string | null; serial: number }

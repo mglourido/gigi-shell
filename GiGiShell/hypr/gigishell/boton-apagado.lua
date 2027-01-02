@@ -1,29 +1,5 @@
--- gigishell/boton-apagado.lua — la acción del
--- botón de encendido físico (tecla XF86PowerOff, bind con locked=true en
--- gigishell/keybinds.lua — tiene que responder también con la sesión bloqueada,
--- que es justo cuando más se pulsa).
---
--- La acción la elige el usuario en Ajustes > Energía y se guarda como
--- `botonApagado` en preferences.json. Se lee EN VIVO, en cada pulsación —
--- util.leer_json, NO util.prefs(): prefs() cachea por ejecución del config y
--- cambiar el ajuste no se aplicaría hasta el siguiente reload. Igual que el
--- script (que releía el JSON con jq en cada invocación), cambiar el ajuste se
--- aplica al momento, sin relanzar nada.
---
--- OJO — systemd-logind maneja esta MISMA tecla por su cuenta (HandlePowerKey,
--- `poweroff` de fábrica) a nivel de asiento, sin pasar por el compositor. Si
--- logind no está en `ignore`, gana su apagado elijas lo que elijas aquí. Ver
--- system/logind.conf.d/99-gigishell-powerkey.conf y docs/hyprland-modulos/energia/boton-encendido.md.
---
--- ═══ FAIL-OPEN, y la asimetría es el diseño ═══
--- Cualquier error de Lua en el cuerpo (JSON con forma inesperada, io.popen
--- fallando, lo que sea) ejecuta la acción de fábrica (apagar) en vez de tragar
--- el error: el botón físico NUNCA puede quedar muerto por un fallo nuestro —
--- el script funcionaba igual con AGS caído o jq ausente. Un fallo aquí debe
--- degradar a "el botón hace lo de fábrica" (visible: el PC se apaga y lo
--- notas), nunca a "el botón no hace nada", que es silencioso y deja el
--- hardware aparentemente roto. Mismo patrón que la puerta del Wake Up
--- (idle-action.sh): ante la duda, la acción sale.
+-- Ejecuta la acción elegida para el botón físico de encendido, también con la sesión bloqueada.
+-- Cuenta atrás y respaldo de logind: docs/hyprland-modulos/energia/boton-encendido.md.
 
 local util = require("gigishell.util")
 

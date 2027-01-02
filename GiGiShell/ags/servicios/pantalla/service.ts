@@ -107,11 +107,8 @@ export function saveDisplayConfigNow() {
 // extra: el compositor arranca ya en el modo bueno, sin el parpadeo de la
 // re-aplicación.
 //
-// Antes esto se resolvía volcando además un `monitor-settings.lua` generado. Ya
-// no: el config tiene condiciones y bucles, así que lee el JSON directamente. Se
-// acabó el dato escrito dos veces, el fichero generado dentro del árbol de git y
-// el escapado de la `description` del EDID, que venía del EDID y se interpolaba
-// en un chunk (una comilla suelta rompía la config entera).
+// El config de Hyprland lee el JSON directamente para evitar duplicar el estado
+// en un Lua generado y para escapar de forma segura la descripción del monitor.
 export function saveMonitorPref(description: string, pref: MonitorPref) {
   if (!description) return
   monitorPrefs[description] = { ...monitorPrefs[description], ...pref }

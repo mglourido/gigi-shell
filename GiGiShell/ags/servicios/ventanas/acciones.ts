@@ -1,15 +1,12 @@
 // Acciones sobre UNA ventana de Hyprland por su dirección, para la página
 // "Abiertas" de Orion y su menú lateral. Todo va por `hyprctl dispatch` con la
-// forma Lua (`hl.dsp.…`): con el config en Lua la sintaxis legacy no existe, y
-// ninguna de las dos falla por código de salida en la sesión equivocada.
+// forma Lua (`hl.dsp.…`), que es la API de dispatch usada por esta configuración.
 //
 // Pantalla completa y maximizar van DIRIGIDOS a la ventana (`window=`) y enfocan
 // DESPUÉS, igual que la barra (`BotonEscritorio`, `IndicadorJuegos`). Enfocar primero
-// y actuar sobre la activa fallaba con otra ventana maximizada en el escritorio:
-// `misc.on_focus_under_fullscreen = 0` ignora ese focus y el toggle caía sobre la
-// maximizada (issue #337). Y van con `action='toggle'` en TABLA, nunca con una cadena
-// suelta: un dispatcher conmutable con argumento de cadena es un toggle silencioso
-// que ignora lo que le pidas (ver hypr/CLAUDE.md, "El config es LUA").
+// y actuar sobre la activa puede caer sobre otra ventana maximizada. Van con
+// `action='toggle'` en TABLA: un dispatcher conmutable con argumento de cadena
+// ignora la acción solicitada.
 
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
@@ -25,11 +22,7 @@ function despachar(expr: string): Promise<string> {
   return execAsync(["hyprctl", "dispatch", expr])
 }
 
-/** Actuar y enfocar en UN solo proceso (`hyprctl --batch`) en vez de dos en fila.
- *  El lote parte por `;`, así que ninguna expresión puede llevar uno (aquí solo
- *  van números y direcciones hex). Diferencia asumida con el `.then` de antes: el
- *  lote ejecuta el foco aunque falle la acción, y eso solo enfoca la ventana
- *  pedida, lo mismo que hace `enfocarVentana`. */
+/** Actúa y enfoca en un solo proceso. El lote también enfoca si la acción falla. */
 function despacharYEnfocar(expr: string, dir: string): Promise<string> {
   return execAsync([
     "hyprctl",

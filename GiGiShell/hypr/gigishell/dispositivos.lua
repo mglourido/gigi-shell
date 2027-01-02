@@ -1,17 +1,5 @@
--- Teclado, ratón y touchpad del usuario: se LEEN de
--- ~/.config/gigishell/devices.json, la misma fuente de verdad que usa AGS (Ajustes
--- > Dispositivos). Antes AGS volcaba además un `input-settings.lua` generado que
--- este config cargaba con dofile; el dato se escribía dos veces y el fichero
--- generado quedaba dentro del árbol de git. Ver hypr/CLAUDE.md.
---
--- Se carga DESPUÉS de gigishell/userprefs.lua, para que estas preferencias pisen a
--- las de ahí. Fichero ausente (máquina recién instalada, el usuario no ha tocado
--- nada) → no se aplica NADA y manda userprefs, igual que cuando el generado no
--- existía todavía.
---
--- Los defaults de abajo son el espejo de DEFAULT_DEVICE_SETTINGS
--- (ags/servicios/dispositivos/service.ts) y solo entran en juego por clave
--- ausente o de tipo raro: AGS ya escribe el JSON normalizado.
+-- Aplica al input las preferencias compartidas en devices.json, después de userprefs.lua.
+-- Orden de carga y contrato JSON: docs/hyprland-modulos/config-lua/README.md.
 
 local util = require("gigishell.util")
 

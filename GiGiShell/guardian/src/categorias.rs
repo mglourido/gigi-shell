@@ -1,9 +1,8 @@
 // gigishell-guardian: categorías de accesos habituales (miniaturas, búsqueda,
 // indexadores, antivirus, copias) — qué ejecutables forman cada una. La lista
 // vive en guardian/categorias.json y se instala root-owned en
-// /usr/local/share/gigishell-guardian/: ampliar una categoría es editar el repo
-// y reinstalar. Las rutas son CANDIDATAS: el daemon ignora las que no existen
-// en esta máquina (no se pueden traducir a un inodo).
+// /usr/local/share/gigishell-guardian/. Las rutas son candidatas; el daemon ignora
+// las que no existen al traducirlas a inodos.
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;

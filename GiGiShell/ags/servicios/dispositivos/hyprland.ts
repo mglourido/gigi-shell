@@ -12,11 +12,9 @@ export function aplicarEntrada(patch: Partial<DeviceSettings>, estado: DeviceSet
 // del aplicado en vivo, y una comilla sin escapar rompería el chunk.
 const luaStr = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
 
-// Aplica puntero en vivo. El tema del ajuste manda; con el ajuste vacío se cae a
-// la cadena de siempre (entorno → `default`), que es lo que mantiene el
-// comportamiento anterior en una máquina que aún no lo ha elegido. Ese `default`
-// solo resuelve porque seguimos su `Inherits` nosotros — libhyprcursor no lo
-// hace, y sin nombre resoluble acaba cogiendo un tema cualquiera; ver cursores.ts.
+// Aplica el puntero en vivo. El tema elegido tiene prioridad; si está vacío, se
+// prueban las variables del entorno y `default`. `resolverTemaHyprcursor` resuelve
+// la herencia de `default`, que libhyprcursor no procesa por sí solo.
 export function aplicarCursor(tamano: number, temaElegido: string) {
   // GTK no sigue `hyprctl setcursor`; GSettings cubre GTK y persiste por su lado.
   ejecutar(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", String(tamano)]).catch(() => {})
@@ -27,7 +25,7 @@ export function aplicarCursor(tamano: number, temaElegido: string) {
 
   // HL.ConfigOpt no tiene sección env: las variables van por hl.env(). El --batch
   // admite mezclar `eval …` con `setcursor …` separados por " ; " (verificado en
-  // 0.56); lo que NO admite es dispatch con sintaxis legacy.
+  // 0.56).
   const comandos = [
     `eval hl.env('XCURSOR_SIZE','${tamano}')`,
     `eval hl.env('HYPRCURSOR_SIZE','${tamano}')`,

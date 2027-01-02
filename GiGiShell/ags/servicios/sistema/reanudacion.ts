@@ -20,17 +20,12 @@
 // UNA SOLA SUSCRIPCIÓN PARA TODOS
 // -------------------------------
 // La suscripción se hace **perezosa, al registrar la primera escucha**, y se comparte:
-// varios servicios interesados no abren varias conexiones al bus. Antes esto
-// vivía suelto dentro de `servicios/fondos/planificador.ts` (que fue el primero
-// en necesitarlo, por las franjas horarias de fondos: suspendes de día y
-// despiertas de noche); ahora aquel usa este servicio y el código del bus está
-// en un solo sitio.
+// varios servicios interesados no abren varias conexiones al bus.
 //
 // FALLO BLANDO A PROPÓSITO
 // ------------------------
 // Sin logind, o si el bus no está, no hay señal y no se levanta ninguna
-// excepción: se degrada a "cada servicio se corregirá en su siguiente ciclo",
-// que es exactamente el comportamiento que había antes de existir este fichero.
+// excepción: cada servicio se corregirá en su siguiente ciclo.
 // Y una escucha que lance NO puede llevarse por delante a las demás: se avisa y
 // se sigue con la siguiente.
 

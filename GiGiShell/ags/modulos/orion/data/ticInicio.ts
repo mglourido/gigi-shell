@@ -1,8 +1,4 @@
-// Un ÚNICO tic de 1 s para todo lo que se refresca solo en Inicio de Orion (las
-// métricas de CPU/RAM/GPU y la barra de progreso de "Sonando"). Antes cada uno
-// llevaba su propio temporizador, desalineados entre sí —y el de la barra, uno
-// por monitor—, así que el proceso despertaba varias veces por segundo para lo
-// que cabe en una: con un solo tic, todo se actualiza en el mismo despertar.
+// Un tic compartido de 1 s para las métricas y la barra de progreso de Inicio.
 //
 // Solo corre con Orion ABIERTO y en la sección Inicio, que es donde se ve todo
 // esto; cerrado o en otra sección no hay temporizador. 1 s basta: las métricas

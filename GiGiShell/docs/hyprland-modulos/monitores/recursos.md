@@ -49,7 +49,7 @@ un 0 %: con él no se avisa ni se apaga.
   - **El interruptor «Monitor de batería» NO mata el script**, solo silencia sus avisos (colgar el apagado de él dejaría el equipo sin
     apagado preventivo por haber quitado notificaciones). Sin batería (sobremesa) sí sale.
   - **El mínimo es 3 % por UPower**: su `PercentageAction` (2 % de fábrica, `/etc/UPower/UPower.conf`) es un corte sin aviso y con un
-    umbral igual o menor actuaría primero. El máximo (20 %) es `APAGADO_TECHO` (= `PREVENTIVO_MAX` de `preferencias.ts`): por encima
+    umbral igual o menor actuaría primero. El máximo (20 %) es `APAGADO_TECHO` (= `APAGADO_PREVENTIVO_MAX` de `preferencias.ts`): por encima
     ni se lee la preferencia; si se sube uno hay que subir el otro.
   - **El `notify-send --wait` en segundo plano cierra el descriptor del `flock` (`exec 9>&-`)**: heredado, retenía el cerrojo hasta
     que la notificación caducaba y bloqueaba en silencio el siguiente disparo tras un apagado cancelado al enchufar.

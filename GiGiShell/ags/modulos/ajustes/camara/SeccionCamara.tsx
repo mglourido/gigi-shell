@@ -1,30 +1,6 @@
-// modulos/ajustes/camara/SeccionCamara.tsx — Ajustes > Cámara.
-//
-// La vista amplia y explicativa que complementa al panel rápido: qué cámaras
-// hay, qué resoluciones dan, cuál prefiere GiGiShell y —lo que de verdad justifica
-// la sección— los controles de imagen del aparato, generados de lo que publique
-// su firmware y REPUESTOS en cada arranque.
-//
-// Todo lo de sistema vive en `servicios/camara/`; aquí no se enumera, ni se
-// parsea, ni se persiste nada a mano.
-//
-// ── LA UI SE GENERA, NO SE ESCRIBE ──────────────────────────────────────────
-// No hay ni un slider fijo. El juego de controles y sus rangos los decide el
-// firmware (`brightness` va de 0..255 en unas cámaras y de -64..64 en otras), y
-// `v4l2-ctl --set-ctrl` ACOTA EN SILENCIO: un slider 0..100 mandando el valor
-// tal cual movería la imagen en el primer tramo y no haría nada en el resto,
-// sin dar un solo error. Ver la cabecera de `servicios/camara/controlesDatos.ts`.
-//
-// ── TRES TRAMPAS QUE ESTA SECCIÓN TIENE QUE ESQUIVAR ────────────────────────
-// 1. **`inactivo`**: un control encadenado a un automático encendido acepta la
-//    escritura, devuelve 0 y NO cambia. El mando se deshabilita y se dice por
-//    qué, en vez de dejar arrastrar algo que no hace nada.
-// 2. **Releer tras escribir**: encender un automático cambia el `inactivo` de
-//    OTROS controles, y el valor final puede no ser el pedido (acotado al paso).
-//    Toda escritura termina en una relectura del aparato.
-// 3. **Un proceso por escritura**: `v4l2-ctl` es un `execAsync` cada vez. El
-//    arrastre de un slider se estrangula (ver `MS_ARRASTRE`) y solo se PERSISTE
-//    al soltar; escribir el JSON 60 veces por segundo no aporta nada.
+// Ajustes > Cámara. Los controles y sus rangos se generan desde V4L2; el servicio
+// concentra enumeración, escrituras y persistencia. Detalles de UI y V4L2:
+// `docs/hyprland-modulos/camara/README.md`.
 import { For, With, createComputed, createState, type Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
@@ -54,12 +30,9 @@ import TarjetaGestos from "./TarjetaGestos"
 import textos from "../../../textos/ajustes/camara.json" with { type: "json" }
 import { formatearTexto } from "../../../textos/formatear"
 
-/** Coalescencia del arrastre: como mucho una escritura cada tanto. Por debajo
- *  de ~100 ms se encadenan procesos `v4l2-ctl` más rápido de lo que terminan. */
+/** Intervalo mínimo entre escrituras durante un arrastre. */
 const MS_ARRASTRE = 120
-/** Silencio que se considera «ha soltado el deslizador». Solo entonces se
- *  persiste y se relee: hacerlo en cada píxel reescribiría `camara.json` a
- *  ritmo de vídeo y despertaría a cualquiera que lo esté monitorizando. */
+/** Silencio tras el que se persiste el valor final y se releen los controles. */
 const MS_POSAR = 400
 
 // ── Ficha de formatos ───────────────────────────────────────────────────────
