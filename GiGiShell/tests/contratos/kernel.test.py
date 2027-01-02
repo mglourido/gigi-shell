@@ -19,7 +19,7 @@ def lineas(ruta):
 class Proc(unittest.TestCase):
     def test_stat_meminfo_uptime(self):
         ficheros = ("ags/servicios/sistema/recursosDatos.ts",
-                    "ags/modulos/orion/components/sections/home/estadisticasSistema.tsx", "eventd/src/sistema.rs")
+                    "ags/modulos/orion/services/estadisticasHardware.ts", "eventd/src/sistema.rs")
         stat = lineas("/proc/stat")
         self.assertRegex(stat[0], r"^cpu\s+(\d+\s+){7,}\d+", rompe(*ficheros))
         self.assertTrue(any(re.match(r"btime \d+$", l) for l in stat),
@@ -168,7 +168,7 @@ class Graficas(unittest.TestCase):
                 if (leer_sistema(f"{d}/class") or "").startswith("0x03")]
         if not gpus:
             self.skipTest("sin GPU en el bus PCI")
-        ficheros = ("ags/modulos/orion/components/sections/home/estadisticasSistema.tsx",
+        ficheros = ("ags/modulos/orion/services/estadisticasHardware.ts",
                     "hypr/scripts/temp-monitor.sh")
         for gpu in gpus:
             self.assertRegex(leer_sistema(gpu / "vendor") or "", r"^0x[0-9a-f]{4}$", rompe(*ficheros))
@@ -177,7 +177,7 @@ class Graficas(unittest.TestCase):
             self.assertTrue((gpu / "driver").is_symlink(), rompe(*ficheros))
 
     def test_atributos_de_uso_de_las_gpu_despiertas(self):
-        ficheros = ("ags/modulos/orion/components/sections/home/estadisticasSistema.tsx",)
+        ficheros = ("ags/modulos/orion/services/estadisticasHardware.ts",)
         vistas = 0
         for d in glob.glob("/sys/bus/pci/devices/*"):
             gpu = Path(d)

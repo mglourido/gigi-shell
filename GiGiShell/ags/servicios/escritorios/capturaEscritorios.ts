@@ -2,7 +2,7 @@ import Gdk from "gi://Gdk"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import System from "system"
-import { iniciarProcesoCapturaEscritorio } from "../../servicios/escritorios/procesoCaptura"
+import { iniciarProcesoCapturaEscritorio } from "./procesoCaptura"
 import { esperarBytesBinarios } from "../../utilidades/leerBloqueBinario"
 
 const BYTES_CABECERA = 4

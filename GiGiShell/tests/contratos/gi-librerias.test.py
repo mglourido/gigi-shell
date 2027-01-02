@@ -64,7 +64,7 @@ OBJETOS = {
                                  ["adapter", "devices", "is-powered"], ["get_devices"], "ags/servicios/bluetooth/"),
     "AstalBluetooth.Adapter": ([], ["discovering"], ["start_discovery"], "ags/servicios/bluetooth/"),
     "AstalBluetooth.Device": ([], ["address", "alias", "name", "paired", "connected"], [],
-                              "ags/modulos/ajustes-rapidos/QuickSettings.tsx"),
+                              "ags/modulos/ajustes-rapidos/QsTiles.tsx, ags/modulos/ajustes-rapidos/QsBluetoothMenu.tsx"),
     "AstalMpris.Mpris": (["player-added", "player-closed"], ["players"], [], "ags/servicios/multimedia/mpris.ts"),
     "AstalMpris.Player": ([], ["bus-name", "title", "artist", "identity", "entry", "length", "position",
                                "playback-status", "can-play", "can-pause", "can-seek", "cover-art",

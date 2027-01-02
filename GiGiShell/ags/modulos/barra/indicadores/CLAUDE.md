@@ -2,7 +2,8 @@
 
 Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE.md)). Aquí: actualizaciones, micrófono y capturas, cadena de estado y captura de pantalla.
 
-- `audio/Volumen.tsx` sigue la salida viva mediante [`predeterminadoAudio.ts`](../../../servicios/multimedia/predeterminadoAudio.ts). Si Astal conserva la referencia a un nodo retirado, las señales de la lista permiten reengancharse a la salida vigente.
+- `audio/Volumen.tsx` dibuja el indicador y la raya de auriculares; [`estadoIndicadorVolumen.ts`](../../../servicios/multimedia/estadoIndicadorVolumen.ts) sigue y controla la salida viva mediante [`predeterminadoAudio.ts`](../../../servicios/multimedia/predeterminadoAudio.ts). La detección e iconos puros viven en `servicios/multimedia/datosVolumen.ts`.
+- `audio/Microfono.tsx` presenta el indicador; [`estadoIndicadorMicrofono.ts`](../../../servicios/multimedia/estadoIndicadorMicrofono.ts) sigue el hardware, las capturas y el mute mediante AstalWp. La clasificación de capturas y el motivo de no contar monitores de audio están en [`capturasMicrofono.ts`](../../../servicios/multimedia/capturasMicrofono.ts).
 
 - `conectividad/Red.tsx` pinta el estado que lee de [`servicios/red/conectividad.ts`](../../../servicios/red/conectividad.ts).
   NetworkManager puede tardar varios minutos en detectar que se inició sesión en un portal cautivo.
@@ -28,9 +29,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../../CLAUDE
     ruta se resuelve una vez. Mientras llega la primera lectura, el tooltip usa el `energyRate` de
     UPower.
 - `modulos/barra/indicadores/sistema/Actualizaciones.tsx` — renderiza dos iconos independientes: núcleo (Tux naranja) y controladores de GPU (verde). Cada uno solo aparece cuando su categoría tiene pendientes; el resto figura como contexto dentro del popover. No sondea: `hypr/scripts/updates-monitor.sh` escribe `~/.config/gigishell/updates.json` y un `Gio.FileMonitor` compartido alimenta ambos iconos. Cada popover retiene únicamente la barra de su monitor mediante `ControlVisibilidadBarra`. `Barra.tsx` lo condiciona con `updatesMonitorEnabled`.
-- `modulos/barra/indicadores/audio/Microfono.tsx` + `servicios/multimedia/capturasMicrofono.ts`
-  (lógica pura, con test) + `servicios/multimedia/origenCapturas.ts` (el `pactl`) — el icono de
-  micro en uso. **`audio.recorders` NO es "quién usa el micrófono"**: son todos los nodos
+- `servicios/multimedia/estadoIndicadorMicrofono.ts` + `capturasMicrofono.ts` (lógica pura, con
+  test) + `origenCapturas.ts` (el `pactl`) — el icono de micro en uso. **`audio.recorders` NO es "quién usa el micrófono"**: son todos los nodos
   `Stream/Input/Audio`, y "entrada de audio" incluye capturar el *monitor* de un altavoz o la
   salida de otra app. Medido con Spotify reproduciendo había tres a la vez —`cava` (monitor del
   sink), `discord_capture` (la salida de Spotify) y `WEBRTC VoiceEngine` (el micro de verdad)— y

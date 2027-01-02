@@ -43,50 +43,54 @@ const Gdk = { ScrollUnit: { WHEEL: "rueda", SURFACE: "tactil" }, Rectangle: clas
 
 let m: any
 if (!sinAgs) {
-  m = await cargarTsx("ags/modulos/orion/components/sections/home/franjaInicio.tsx", {
-    dobles: {
-      "ags/gtk4": { Gtk, Gdk },
-      "gi://GioUnix?version=2.0": { default: { DesktopAppInfo: { new: (id: string) =>
-        id === "editor.desktop" ? { get_icon: () => null, get_filename: () => "/falso/apps/editor.desktop" } : null } } },
-      "gi://Gio": { default: {} },
-      "gi://AstalHyprland": { default: { get_default: () => ({ get_clients: () => ventanas }) } },
-      "ags/servicios/pantalla/fps": { topeFps: (n: number) => n },
-      "ags/modulos/orion/state": { orionVisible, activeSection,
-        setSection: apunta("seccion"), hidePanel: apunta("cerrar"), showAppContext: apunta("ficha") },
-      "ags/modulos/orion/data/wallpaperConfig": { currentWallpaper, currentGroup, wallpapersConfig, applyRandom: apunta("aleatorio") },
-      "ags/modulos/orion/data/historial": { historial, borrarHistorial: () => ponerHistorial([]), registrarAtajo: apunta("atajo") },
-      "ags/modulos/orion/data/launch": { launchApp: apunta("lanzar") },
-      "ags/modulos/orion/data/appResolver": { extractBin: (e: string) => e.split(" ")[0] },
-      "ags/modulos/orion/data/ticInicio": { ticInicio },
-      "ags/modulos/orion/components/sections/rice/comunes": { miniatura: () => widget("miniatura"), nombreDe: (r: string) => r.split("/").at(-1)!.replace(/\.\w+$/, "") },
-      "ags/modulos/orion/components/shared/tarjetaApp": { crearIconoApp: () => widget("icono") },
-      "ags/modulos/orion/components/shell/SearchBar": { mostrarEnBusqueda: apunta("buscar") },
-      "ags/modulos/orion/components/sections/home/volumenApp": { crearVolumenApp: () => ({
-        fila: widget("volumen"), enlazar() {}, arrastrando: () => false, alSoltar() {} }) },
-      "ags/servicios/escritorios/escritorioEnfocado": { idEscritorioEnfocado: () => 2 },
-      "ags/servicios/escritorios/controlador": { suscribirDatosEscritorios: (f: () => void) => {
-        avisarVentanas = f; f(); return () => { avisarVentanas = null } } },
-      "ags/servicios/ventanas/emergentesX11": { filtrarVentanasDeUsuario: (v: any[]) => v },
-      "ags/servicios/aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: (c: any) => ({ nombre: c.class.toUpperCase() }) },
-      "ags/servicios/escritorios/iconos": { obtenerIconosClientesEscritorio: (cs: any[]) =>
-        cs.map((c) => ({ direccion: c.address, icono: c.class, esGlifo: false, iconoGio: null })) },
-      "ags/utilidades/fpsRecorrido": { escalaDeWidget: () => 1, hzDeWidget: () => 60, intervaloPorPixel: () => 16 },
-      "ags/servicios/juegos/registro": { clientesJuego, clienteJuegoEnFoco: juegoEnFoco },
-      "ags/servicios/juegos/iconos": { GLIFO_JUEGO: "J", describirJuego: (c: any) => ({ nombre: c.title, icono: null, nombreIcono: "j" }) },
-      "ags/servicios/multimedia/mpris": { reproductoresMultimedia: reproductores, revisionMultimedia: revision,
-        obtenerEstadoReproductor: (r: any) => r.estado },
-      "ags/servicios/multimedia/mediaClient": { findMediaClient: (r: any, cs: any[]) => cs.find((c) => c.class === r.ventana) },
-      "ags/servicios/multimedia/colorCaratula": { ACENTO_MEDIA_PREDETERMINADO: 0, semillaDeCaratula: () => 0,
-        tonosDeAcento: () => ({ acentoLegible: [1, 2, 3] }) },
-      "ags/servicios/multimedia/dispositivoActual": { cambiosDispositivo: spotify, describirDispositivo: () => dispositivo,
-        pedirDispositivo: () => { escuchasDispositivo++; return () => { escuchasDispositivo-- } } },
-      "ags/servicios/multimedia/streamDeReproductor": { streamEsDeReproductor: () => false, streamEsDeJuego: () => false },
-      "ags/servicios/multimedia/presetsApps": { propsDeStream: () => ({}) },
-      "ags/modulos/notificaciones/store": { notifications, openNotifPanel: apunta("panelNotis"), getAppIcon: () => "N" },
-      "ags/estado/shell": { closeAllPanels: apunta("cerrarPaneles") },
-      "ags/modulos/ajustes/preferences": { orionNotisApps: appsNotis },
-    },
-  })
+  const dobles: Record<string, Record<string, unknown>> = {
+    "ags/gtk4": { Gtk, Gdk },
+    "gi://GioUnix?version=2.0": { default: { DesktopAppInfo: { new: (id: string) =>
+      id === "editor.desktop" ? { get_icon: () => null, get_filename: () => "/falso/apps/editor.desktop" } : null } } },
+    "gi://Gio": { default: {} },
+    "gi://AstalHyprland": { default: { get_default: () => ({ get_clients: () => ventanas }) } },
+    "ags/servicios/pantalla/fps": { topeFps: (n: number) => n },
+    "ags/modulos/orion/state": { orionVisible, activeSection,
+      setSection: apunta("seccion"), hidePanel: apunta("cerrar"), showAppContext: apunta("ficha") },
+    "ags/modulos/orion/data/wallpaperConfig": { currentWallpaper, currentGroup, wallpapersConfig, applyRandom: apunta("aleatorio") },
+    "ags/modulos/orion/data/historial": { historial, borrarHistorial: () => ponerHistorial([]), registrarAtajo: apunta("atajo") },
+    "ags/modulos/orion/data/launch": { launchApp: apunta("lanzar") },
+    "ags/modulos/orion/data/appResolver": { extractBin: (e: string) => e.split(" ")[0] },
+    "ags/modulos/orion/data/ticInicio": { ticInicio },
+    "ags/modulos/orion/components/sections/rice/comunes": { miniatura: () => widget("miniatura"), nombreDe: (r: string) => r.split("/").at(-1)!.replace(/\.\w+$/, "") },
+    "ags/modulos/orion/components/shared/tarjetaApp": { crearIconoApp: () => widget("icono") },
+    "ags/modulos/orion/components/shell/SearchBar": { mostrarEnBusqueda: apunta("buscar") },
+    "ags/modulos/orion/components/sections/home/volumenApp": { crearVolumenApp: () => ({
+      fila: widget("volumen"), enlazar() {}, arrastrando: () => false, alSoltar() {} }) },
+    "ags/servicios/escritorios/escritorioEnfocado": { idEscritorioEnfocado: () => 2 },
+    "ags/servicios/escritorios/controlador": { obtenerHyprland: () => ({ get_clients: () => ventanas }), suscribirDatosEscritorios: (f: () => void) => {
+      avisarVentanas = f; f(); return () => { avisarVentanas = null } } },
+    "ags/servicios/ventanas/emergentesX11": { filtrarVentanasDeUsuario: (v: any[]) => v },
+    "ags/servicios/aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: (c: any) => ({ nombre: c.class.toUpperCase() }) },
+    "ags/servicios/escritorios/iconos": { obtenerIconosClientesEscritorio: (cs: any[]) =>
+      cs.map((c) => ({ direccion: c.address, icono: c.class, esGlifo: false, iconoGio: null })) },
+    "ags/utilidades/fpsRecorrido": { escalaDeWidget: () => 1, hzDeWidget: () => 60, intervaloPorPixel: () => 16 },
+    "ags/servicios/juegos/registro": { clientesJuego, clienteJuegoEnFoco: juegoEnFoco },
+    "ags/servicios/juegos/iconos": { GLIFO_JUEGO: "J", describirJuego: (c: any) => ({ nombre: c.title, icono: null, nombreIcono: "j" }) },
+    "ags/servicios/multimedia/mpris": { reproductoresMultimedia: reproductores, revisionMultimedia: revision,
+      obtenerEstadoReproductor: (r: any) => r.estado },
+    "ags/servicios/multimedia/mediaClient": { findMediaClient: (r: any, cs: any[]) => cs.find((c) => c.class === r.ventana) },
+    "ags/servicios/multimedia/colorCaratula": { ACENTO_MEDIA_PREDETERMINADO: 0, semillaDeCaratula: () => 0,
+      tonosDeAcento: () => ({ acentoLegible: [1, 2, 3] }) },
+    "ags/servicios/multimedia/dispositivoActual": { cambiosDispositivo: spotify, describirDispositivo: () => dispositivo,
+      pedirDispositivo: () => { escuchasDispositivo++; return () => { escuchasDispositivo-- } } },
+    "ags/servicios/multimedia/streamDeReproductor": { streamEsDeReproductor: () => false, streamEsDeJuego: () => false },
+    "ags/servicios/multimedia/presetsApps": { propsDeStream: () => ({}) },
+    "ags/modulos/notificaciones/store": { notifications, openNotifPanel: apunta("panelNotis"), getAppIcon: () => "N" },
+    "ags/estado/shell": { closeAllPanels: apunta("cerrarPaneles") },
+    "ags/modulos/ajustes/preferences": { orionNotisApps: appsNotis },
+  }
+  // Las tarjetas y el carrusel van en archivos propios: se cargan de verdad, con los mismos dobles.
+  const ruta = "ags/modulos/orion/components/sections/home"
+  for (const pieza of ["CarruselFranja", "PaginaAbiertas", "TarjetaJugando", "TarjetaSonando"]) {
+    dobles[`${ruta}/${pieza}`] = await cargarTsx(`${ruta}/${pieza}.tsx`, { dobles })
+  }
+  m = await cargarTsx(`${ruta}/franjaInicio.tsx`, { dobles })
 }
 
 let raiz: any

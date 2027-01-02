@@ -18,6 +18,7 @@ const audio = {
   get_speakers: () => altavoces, connect: () => 1, disconnect() {},
 }
 const [presets, ponerPresets] = createState({} as Record<string, number>)
+const [marcas, ponerMarcas] = createState({} as Record<string, number>)
 const escritos: [number, number][] = []
 const guardados: object[] = []
 
@@ -25,6 +26,28 @@ let menu: any, crearMenu: any
 let audioDisponible = true
 if (!sinAgs) {
   ponerReloj()
+  const doblesFilas = {
+    "ags/gtk4": { Gdk: { BUTTON_PRIMARY: 1, BUTTON_SECONDARY: 3 } },
+    "ags/estado/shell": await cargarTsx("ags/estado/shell.tsx"),
+    "gi://AstalWp": { default: { get_default: () => audioDisponible ? { audio } : null } },
+    "ags/servicios/multimedia/escrituraVolumen": {
+      fijarVolumenEndpoint: (e: { id: number }, v: number) => { escritos.push([e.id, v]) },
+    },
+    "ags/servicios/multimedia/presetsApps": {
+      audioPresets: presets, setAudioPresets: ponerPresets,
+      guardarAudioPresets: (p: object) => { guardados.push(p) },
+      clavePreset: (_t: string, n: string) => `app:${n}`, nombreDeProps: () => "Reproductor", propsDeStream: () => ({}),
+    },
+    "ags/servicios/multimedia/puntosDulces": {
+      puntosDulces: marcas, fijarPuntoDulce: (k: string, v: number) => { ponerMarcas({ ...marcas(), [k]: v }) },
+    },
+    "ags/servicios/multimedia/presentacionApps": {
+      presentacionApp: () => ({ nombre: "Reproductor", icono: "audio", gicono: null, glifo: null }),
+    },
+    "ags/utilidades/deslizador": { conectarCambioDeslizador: () => {} },
+  }
+  const filasDispositivo = await cargarTsx("ags/modulos/ajustes-rapidos/QsAudioDeviceRow.tsx", { dobles: doblesFilas })
+  const filaMezcla = await cargarTsx("ags/modulos/ajustes-rapidos/QsAudioStreamRow.tsx", { dobles: doblesFilas })
   const m = await cargarTsx("ags/modulos/ajustes-rapidos/QsAudioMenu.tsx", {
     dobles: {
       "ags/gtk4": { Gdk: { BUTTON_PRIMARY: 1, BUTTON_SECONDARY: 3 } },
@@ -42,6 +65,8 @@ if (!sinAgs) {
         guardarAudioPresets: (p: object) => { guardados.push(p) },
         clavePreset: (_t: string, n: string) => `app:${n}`, nombreDeProps: () => "Reproductor", propsDeStream: () => ({}),
       },
+      "ags/modulos/ajustes-rapidos/QsAudioDeviceRow": filasDispositivo,
+      "ags/modulos/ajustes-rapidos/QsAudioStreamRow": filaMezcla,
     },
   })
   crearMenu = m.default

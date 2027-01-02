@@ -521,7 +521,7 @@ $j-font-sans: 'Inter', system-ui, sans-serif;
   padding: 1px 6px;
 }
 // Tarjeta "Sonando". `--fs-acento` es el color de la carátula, publicado por la
-// propia tarjeta (`pintarAcento` en franjaInicio.tsx): progreso, play, volumen y
+// propia tarjeta (`pintarAcento` en TarjetaSonando.tsx): progreso, play, volumen y
 // glifo sin carátula van con él para que casen; el fallback es el acento del tema.
 .Orion .fs-abrir {
   padding: 2px;

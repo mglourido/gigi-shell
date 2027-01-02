@@ -132,12 +132,9 @@ class Eventos(unittest.TestCase):
 
     EVENTOS = {
         "openwindow": ["hypr/scripts/anclaje.py"],
-        "openlayer": ["ags/servicios/dispositivos/tecladoVirtual.ts", "ags/servicios/juegos/cierreRofi.ts",
-                      "ags/modulos/orion/state.ts"],
-        "closelayer": ["ags/servicios/dispositivos/tecladoVirtual.ts", "ags/servicios/juegos/cierreRofi.ts",
-                       "ags/modulos/orion/state.ts"],
-        "workspacev2": ["ags/servicios/juegos/cierreRofi.ts", "ags/modulos/orion/state.ts",
-                        "ags/servicios/juegos/registro.ts"],
+        "openlayer": ["ags/servicios/dispositivos/tecladoVirtual.ts", "ags/servicios/sistema/rofiEventos.ts"],
+        "closelayer": ["ags/servicios/dispositivos/tecladoVirtual.ts", "ags/servicios/sistema/rofiEventos.ts"],
+        "workspacev2": ["ags/servicios/sistema/rofiEventos.ts", "ags/servicios/juegos/registro.ts"],
         "focusedmon": ["ags/servicios/escritorios/cierreAlCambiarEscritorio.ts", "ags/servicios/juegos/registro.ts"],
         "activewindowv2": ["ags/servicios/juegos/registro.ts"],
     }

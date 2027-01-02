@@ -23,7 +23,7 @@ const notifd: any = { notifications: [], dontDisturb: false, connect: () => 0, d
 
 const deslizadores: ((v: number) => void)[] = []
 const clientes: any[] = []
-let m: any, montarReproductor: any
+let m: any, montarReproductor: any, mosaicos: any, menuPantalla: any
 if (!sinAgs) {
   const hora = () => ({ format: () => "10:00", get_hour: () => 10 })
   GLib.DateTime = { new_now_local: hora, new_local: hora }
@@ -72,9 +72,12 @@ if (!sinAgs) {
   dobles["ags/modulos/ajustes-rapidos/componentes/LuzNocturnaQs"] = await cargarTsx(
     "ags/modulos/ajustes-rapidos/componentes/LuzNocturnaQs.tsx", { dobles },
   )
+  mosaicos = await cargarTsx("ags/modulos/ajustes-rapidos/QsTiles.tsx", { dobles })
+  dobles["ags/modulos/ajustes-rapidos/QsTiles"] = mosaicos
+  menuPantalla = await cargarTsx("ags/modulos/ajustes-rapidos/QsDisplayMenu.tsx", { dobles })
   montarReproductor = (await cargarTsx("ags/modulos/ajustes-rapidos/QsMedia.tsx", { dobles })).default
   m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsHeader", "QsFooter", "QsDisplayMenu", "QsTiles"],
+    exportar: ["QsHeader", "QsFooter"],
     dobles,
   })
 }
@@ -130,7 +133,7 @@ test("pantalla: elegir monitor, resolución, frecuencia, escala y duplicado parc
   const a = pantalla("A", { focused: true }), b = pantalla("B")
   monitores.poner([a, b])
   visible.poner(true)
-  const v = m.QsDisplayMenu({ onBack: espia("volver") })
+  const v = menuPantalla.default({ onBack: espia("volver") })
   anotado()
   pulsar(porClase(v, "qs-icon-btn")[0])
   assert.equal(anotado()[0][0], "volver")
@@ -153,7 +156,7 @@ test("pantalla: elegir monitor, resolución, frecuencia, escala y duplicado parc
 test("pantalla: no se puede apagar el último monitor activo; uno apagado se enciende", { skip: sinAgs }, () => {
   const a = pantalla("A", { focused: true }), b = pantalla("B", { disabled: true })
   monitores.poner([a, b])
-  const v = m.QsDisplayMenu({ onBack: () => {} })
+  const v = menuPantalla.default({ onBack: () => {} })
   anotado()
   const encendido = () => porClase(v, "qs-toggle")[0]
   pulsar(encendido())
@@ -167,7 +170,7 @@ test("pantalla: no se puede apagar el último monitor activo; uno apagado se enc
 test("pantalla: al quedar un solo monitor se van sus pastillas sin crear otras", { skip: sinAgs }, () => {
   const a = pantalla("A", { focused: true })
   monitores.poner([a, pantalla("B")])
-  const v = m.QsDisplayMenu({ onBack: () => {} })
+  const v = menuPantalla.default({ onBack: () => {} })
   assert.equal(porClase(v, "qs-display-monitor-pill").length, 2)
   monitores.poner([a])
   assert.equal(porClase(v, "qs-display-monitor-pill").length, 0)
@@ -182,8 +185,8 @@ test("pantalla: con un menú por monitor, cada uno pide y suelta el sondeo una s
   visible.poner(false)
   vista.poner("main")
   anotado()
-  m.QsDisplayMenu({ onBack: () => {} })
-  m.QsDisplayMenu({ onBack: () => {} })
+  menuPantalla.default({ onBack: () => {} })
+  menuPantalla.default({ onBack: () => {} })
   visible.poner(true)
   assert.equal(contar(), 0, "abierto en otra vista no suelta lo que no pidió")
   vista.poner("display")
@@ -202,7 +205,7 @@ test("pantalla: brillo, temperatura y luz nocturna; sondea solo con la vista a l
   monitores.poner([pantalla("A")])
   visible.poner(false)
   anotado()
-  const v = m.QsDisplayMenu({ onBack: () => {} })
+  const v = menuPantalla.default({ onBack: () => {} })
   visible.poner(true)
   assert.ok(anotado().some((a) => a[0] === "sondear"))
   visible.poner(false)
@@ -296,11 +299,11 @@ test("reproductor: anterior, pausa, siguiente y cambio de reproductor", { skip: 
 })
 
 test("mosaicos: cada uno abre su vista", { skip: sinAgs }, () => {
-  const v = m.QsTiles(Object.fromEntries(["onWifiClick", "onAudioClick", "onDisplayClick", "onBluetoothClick", "onMicClick", "onCamaraClick"]
+  const v = mosaicos.QsTiles(Object.fromEntries(["onWifiClick", "onAudioClick", "onDisplayClick", "onBluetoothClick", "onMicClick", "onCamaraClick"]
     .map((n) => [n, espia(n)])))
   anotado()
-  const mosaicos = deTipo(v, "QsTile")
-  for (const m of mosaicos) m.props.onToggle()
+  const fichas = deTipo(v, "QsTile")
+  for (const f of fichas) f.props.onToggle()
   assert.deepEqual(anotado().map((a) => a[0]).sort(),
     ["onAudioClick", "onBluetoothClick", "onCamaraClick", "onDisplayClick", "onMicClick", "onWifiClick"])
   desmontar()

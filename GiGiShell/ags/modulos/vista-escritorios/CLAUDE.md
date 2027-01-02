@@ -7,7 +7,7 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
 - `cierre.ts` — máquina de estados pura de abrir, fijar y cerrar (con test).
 - `estado.ts` — aplica esa máquina: visibilidad, plazo de 250 ms para el segundo toque de Tab y salida del submap. `ags/puentes.ts` le pasa los avisos de `hypr/gigishell/vista-escritorios.lua`.
 - `disposicion.ts` — filas, tamaños, salto de fila de la rueda y tope de iconos, en lógica pura (con test).
-- `capturaEscritorios.ts` — cliente del protocolo `--sesiones`; el lanzamiento y la ubicación del ayudante se comparten en `servicios/escritorios/procesoCaptura.ts`.
+- `servicios/escritorios/capturaEscritorios.ts` — cliente del protocolo `--sesiones`; el lanzamiento y la ubicación del ayudante se comparten en `servicios/escritorios/procesoCaptura.ts`.
 - `VistaEscritorios.tsx` — la ventana, las miniaturas y la vista grande.
 - Fuera de la carpeta: `estilos/_vista-escritorios.scss`; `fondo-bloqueo` en `estilos/_colores.scss`; `utilidades/blurSuave.ts` con `hypr/gigishell/blur-suave.lua`; `GiGiShell.vista_en_vivo_fps()` en `hypr/gigishell/vista-en-vivo.lua`.
 

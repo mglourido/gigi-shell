@@ -2,7 +2,7 @@
 // cabecera de 4 bytes (clave, little-endian) seguida de los píxeles.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { simular } from "../../servicios/energia/_falsos.ts"
+import { simular } from "../energia/_falsos.ts"
 
 const escritos: string[] = []
 let argumentos: string[] = []
@@ -39,7 +39,7 @@ simular({
     },
   },
 })
-const { iniciarCapturaEscritorios } = await import("../../../../ags/modulos/vista-escritorios/capturaEscritorios.ts")
+const { iniciarCapturaEscritorios } = await import("../../../../ags/servicios/escritorios/capturaEscritorios.ts")
 const opciones = { ancho: 2, alto: 1, intervaloMs: 33, recorte: [0, 48, 0, 0], buferes: 3, imagenFija: false }
 
 test("cada fotograma llega con su clave, y las órdenes van una por línea", () => {

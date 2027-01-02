@@ -785,7 +785,7 @@ class Indicadores(Caso):
         original = volumen()
         self.addCleanup(lambda: (orden("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", str(original[0])),
                                  orden("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", str(int(original[1])))))
-        fichero = "modulos/barra/indicadores/audio/Volumen.tsx"
+        fichero = "servicios/multimedia/estadoIndicadorVolumen.ts"
         punto = centro(icono_de_volumen())
         e.entrada.mover(*punto)
         time.sleep(0.5)
@@ -803,7 +803,7 @@ class Indicadores(Caso):
         for nivel, glifo in (("0.1", VOLUMEN[2]), ("0.4", VOLUMEN[1]), ("0.8", VOLUMEN[0]), ("0", VOLUMEN[3])):
             orden("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", nivel)
             self.hasta(lambda: icono_de_volumen().get_name() == glifo,
-                       f"con el volumen a {nivel} el icono no cambia. {rompe('modulos/barra/indicadores/audio/datosVolumen.ts')}")
+                       f"con el volumen a {nivel} el icono no cambia. {rompe('servicios/multimedia/datosVolumen.ts')}")
         self.assertEqual(capas(), BARRA)
 
     def test_volumen_clic_izquierdo_abre_ajustes_rapidos(self):

@@ -67,10 +67,14 @@ if (!sinAgs) {
     "ags/utilidades/deslizador": { conectarCambioDeslizador: () => {} },
     "ags/utilidades/inputRegion": { clipWindowInputToContent: () => () => {} },
   }
-  for (const componente of ["QsAudioMenu", "QsMedia"]) {
+  // Las filas antes que el menú que las monta: así se cargan de verdad y no como huecos vacíos.
+  for (const componente of ["QsAudioDeviceRow", "QsAudioStreamRow", "QsAudioMenu", "QsMedia", "QsBluetoothMenu", "QsDisplayMenu"]) {
     const ruta = `ags/modulos/ajustes-rapidos/${componente}`
     dobles[ruta] = await cargarTsx(`${ruta}.tsx`, { dobles })
   }
+  dobles["ags/modulos/ajustes-rapidos/QsTiles"] = await cargarTsx(
+    "ags/modulos/ajustes-rapidos/QsTiles.tsx", { dobles },
+  )
   m = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", { dobles })
 }
 

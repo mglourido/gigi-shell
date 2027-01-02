@@ -53,9 +53,9 @@ if (!sinAgs) {
     } },
   }
   const QsWifiMenu = (await cargarTsx("ags/modulos/ajustes-rapidos/QsWifiMenu.tsx", { dobles })).default
-  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", { exportar: ["QsBluetoothMenu"], dobles })
+  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QsBluetoothMenu.tsx", { dobles })
   wifiMenu = QsWifiMenu({ onBack() { volverWiFi++ } })
-  btMenu = modulo.QsBluetoothMenu({ onBack() {} })
+  btMenu = modulo.default({ onBack() {} })
 }
 
 const asentar = async () => { for (let i = 0; i < 6; i++) await turno() }

@@ -40,8 +40,7 @@ let menu: any
 if (!sinAgs) {
   ponerReloj()
   shell = await cargarTsx("ags/estado/shell.tsx")
-  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsBluetoothMenu"],
+  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QsBluetoothMenu.tsx", {
     dobles: {
       "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),
       "ags/estado/shell": shell,
@@ -57,7 +56,7 @@ if (!sinAgs) {
     },
   })
   await avanzar(0)
-  menu = modulo.QsBluetoothMenu({ onBack() {} })
+  menu = modulo.default({ onBack() {} })
 }
 
 const cabecera = (texto: string) => arbol(menu).find((n) => n.props?.label === texto)?.padre

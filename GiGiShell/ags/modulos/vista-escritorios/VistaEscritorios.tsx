@@ -15,7 +15,7 @@ import { filtrarVentanasDeUsuario } from "../../servicios/ventanas/emergentesX11
 import { obtenerIconosClientesEscritorio } from "../../servicios/escritorios/iconos"
 import type { ClienteEscritorio, IconoClienteEscritorio } from "../../servicios/escritorios/modelo"
 import { ordenarClientesEscritorio } from "../../servicios/escritorios/orden"
-import { iniciarCapturaEscritorios } from "./capturaEscritorios"
+import { iniciarCapturaEscritorios } from "../../servicios/escritorios/capturaEscritorios"
 import {
   maximoIconos, repartirFilas, SEPARACION_ICONOS, TAMANO_ICONO, tamanoMiniatura, tamanoVistaGrande, valorFilaSiguiente,
 } from "./disposicion"

@@ -19,8 +19,7 @@ let shell: any
 let mosaico: any
 if (!sinAgs) {
   shell = await cargarTsx("ags/estado/shell.tsx")
-  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
-    exportar: ["QsTiles"],
+  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QsTiles.tsx", {
     dobles: {
       "ags/estado/shell": shell,
       "ags/servicios/bluetooth/descubrimiento": { escaneandoBt: createState(false)[0], volcandoCacheBt: createState(false)[0], rutaAdaptador: () => "/org/bluez/hci0" },

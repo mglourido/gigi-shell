@@ -143,6 +143,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   existe si hay reproductor o juego; **Jugando ahora** sola ocupa el ancho entero, pero **Sonando**
   nunca pasa de la mitad: si va sola, la otra mitad es un `hueco` vacío reservado) y abajo **Tema
   actual** + el carrusel (**Notificaciones**, **Reciente** y **Abiertas**, según los datos disponibles).
+  `franjaInicio.tsx` coloca los pisos; `TarjetaSonando.tsx`, `TarjetaJugando.tsx`, `CarruselFranja.tsx`
+  y `PaginaAbiertas.tsx` son sus piezas y `utilidadesFranja.ts` lo que comparten.
   - **Todo tiene TAMAÑO FIJO, y no es estética.** Las filas son homogéneas (cada mitad pide el
     natural de la más ancha) y una `Gtk.Picture` pide de natural el tamaño de su textura aunque tenga
     `set_size_request`: sin las cajas fijas, un nombre de fondo largo ensanchaba y alargaba la layer
@@ -218,8 +220,8 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
     **bordes incluidos**, para no saltar de página a quien solo bajaba por la lista; el touchpad sí
     sale por los bordes. Una página desplazable nueva debe hacer lo mismo.
 
-  **Métricas de Inicio (`components/sections/home/estadisticasSistema.tsx` + `data/gpus.modelo.ts`,
-  puro y con test): GPU integrada y dedicada, de cualquier fabricante, cada una solo si existe y
+  **Métricas de Inicio (vista y sondeo en `components/sections/home/estadisticasSistema.tsx`, lectura en
+  `services/estadisticasHardware.ts`, clasificación en `data/gpus.modelo.ts`, puro y con test): GPU integrada y dedicada, de cualquier fabricante, cada una solo si existe y
   está EN USO.** Antes había una iGPU Intel (RC6 de i915) y una NVIDIA y nada más: en un sobremesa
   con una AMD dedicada la tarjeta «iGPU» se quedaba en 0 % y la dedicada no salía nunca. Ahora se
   recorren los dispositivos PCI de clase `0x03` (sysfs, **nunca `lspci`**, que despierta una GPU en

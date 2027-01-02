@@ -3,7 +3,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   auricularSilenciado, esAuricular, ICONO_AURICULARES, iconoVolumen,
-} from "../../../../../../ags/modulos/barra/indicadores/audio/datosVolumen.ts"
+} from "../../../../ags/servicios/multimedia/datosVolumen.ts"
 
 const salida = (extra: object = {}) => ({
   icon: "audio-card-analog-pci", name: null, description: "Audio Interno Estéreo analógico",
