@@ -120,8 +120,7 @@ function QsHeader() {
   // el reloj, y solo vale mientras el panel está abierto (ver `sincronizarReloj`).
   const [segundosForzados, setSegundosForzados] = createState<boolean | null>(null)
   // La lógica lee los estados directamente (`.get()`): un derivado de gnim se invalida en el mismo
-  // recorrido de suscriptores que las suscripciones de abajo, y a una que corra antes le daría la caché
-  // vieja.
+  // recorrido de suscriptores que las suscripciones de abajo, y a una que corra antes le daría la caché vieja.
   const segundosActivos = () => segundosForzados.get() ?? relojQsSegundos.get()
   const [time, setTime] = createState(formatClock(undefined, undefined, segundosActivos()))
   const [date, setDate] = createState(obtenerFecha())

@@ -1,9 +1,7 @@
-// Planificador de alarmas. Puro: decide CUÁNDO debe sonar cada cosa; quién arma el temporizador y
-// quién notifica vive en `estadoReloj.ts`.
+// Planificador de alarmas. Puro: decide CUÁNDO debe sonar cada cosa; quién avisa es `estadoReloj.ts`.
 //
-// **Se guarda un único vencimiento: el más próximo de todas las alarmas.** No hay un bucle que
-// repase la lista: al cambiar cualquier alarma se recalcula ese número, y el tic global del minuto
-// solo lo compara con la hora (`estadoReloj.ts`).
+// **Se guarda un único vencimiento: el más próximo de todas las alarmas.** El tic global del minuto
+// solo lo compara con la hora, sin repasar la lista.
 //
 // La aritmética aquí SÍ usa fechas locales (`new Date(y, m, d, h, min)`), al revés que
 // `dominio/fechas.ts`. Es lo correcto: una alarma es hora de pared. «Las 7:00» tienen que ser las

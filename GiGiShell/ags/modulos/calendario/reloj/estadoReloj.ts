@@ -90,7 +90,7 @@ export function alternarAlarma(id: string) {
   establecerAlarmas(alarmas.get().map((a) => (a.id === id ? { ...a, activa: !a.activa } : a)))
 }
 
-/** Prepara las alarmas y los contadores de sesión. */
+/** Arranca las alarmas y los contadores de sesión. Idempotente. */
 export function inicializarReloj() {
   if (iniciado) return
   iniciado = true

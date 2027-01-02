@@ -58,7 +58,7 @@ function alCambiarEventos() {
   recalcular()
 }
 
-/** Arranca el planificador de avisos de eventos. */
+/** Arranca el planificador. Idempotente. */
 export function inicializarAvisosCalendario() {
   if (iniciado) return
   iniciado = true
