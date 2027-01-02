@@ -5,6 +5,7 @@ import assert from "node:assert/strict"
 import { ejecutados, execAsync, simular, sistema } from "../energia/_falsos.ts"
 
 let escritorio: number | null = 4
+let falloAlLanzar = false
 const clientes = [{ address: "abc", fullscreen: 2 }]
 const hypr = {
   get_clients: () => clientes,
@@ -13,13 +14,17 @@ const hypr = {
 }
 simular({
   "gi://AstalHyprland": { default: { get_default: () => hypr } },
-  "ags/process": { execAsync },
+  "ags/process": { execAsync: (argv: string[]) => {
+    if (falloAlLanzar) throw new Error("no se pudo lanzar hyprctl")
+    return execAsync(argv)
+  } },
 })
 const a = await import("../../../../ags/servicios/ventanas/acciones.ts")
 
 beforeEach(() => {
   ejecutados.length = 0
   escritorio = 4
+  falloAlLanzar = false
   clientes.splice(0, clientes.length, { address: "abc", fullscreen: 2 })
   sistema.responder = () => "ok"
 })
@@ -114,4 +119,24 @@ test("descarta nombres que se quedan vacíos y no prueba el título tras acertar
   assert.deepEqual(ejecutados, [
     ["hyprctl", "dispatch", "hl.dsp.focus({window='class:(?i)firefox'})"],
   ])
+})
+
+test("escapa puntos del nombre antes de meterlo en el regex Lua de Hyprland", async () => {
+  await a.enfocarVentanaDeAplicacion("com.example.App")
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='class:(?i)com\\\\.example\\\\.app'})"],
+  ])
+})
+
+test("el pedido de bandeja usa eval y un fallo síncrono al lanzar no escapa al widget", async () => {
+  await a.marcarPedidoDeEnfoqueBandeja()
+  assert.deepEqual(ejecutados, [["hyprctl", "eval", "GiGiShell.traer_pedido_bandeja()"]])
+
+  ejecutados.length = 0
+  falloAlLanzar = true
+  let enfoque!: Promise<unknown>
+  assert.doesNotThrow(() => { enfoque = a.enfocarVentana("abc") })
+  await assert.doesNotReject(enfoque)
+  await assert.doesNotReject(a.marcarPedidoDeEnfoqueBandeja())
+  assert.deepEqual(ejecutados, [])
 })

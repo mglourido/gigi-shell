@@ -2,12 +2,12 @@ import AstalTray from "gi://AstalTray"
 import type Gio from "gi://Gio"
 import { createBinding } from "ags"
 import { Gtk } from "ags/gtk4"
-import { execAsync } from "ags/process"
 
 import { crearCicloVida } from "../../../utilidades/cicloVida"
 import { panelAutoClose } from "../../../estado/shell"
 import { colgarDeBarra } from "../componentes/anclaBarra"
 import { crearControlPopoverAnclado } from "../componentes/controlPopoverAnclado"
+import { marcarPedidoDeEnfoqueBandeja } from "../../../servicios/ventanas/acciones"
 import { limitarMenuBandeja } from "./limitesMenu"
 import type { ControlVisibilidadBarra } from "../../../estado/visibilidadBarra"
 
@@ -73,7 +73,7 @@ export default function BotonElementoBandeja({
     // `hypr/gigishell/traer-steam.lua` no distingue el pedido de una ventana que pide atención.
     const pulsacion = new Gtk.GestureClick({ propagation_phase: Gtk.PropagationPhase.CAPTURE })
     pulsacion.connect("pressed", () => {
-      void execAsync(["hyprctl", "eval", "GiGiShell.traer_pedido_bandeja()"]).catch(() => {})
+      void marcarPedidoDeEnfoqueBandeja()
     })
     popover.add_controller(pulsacion)
     popover.connect("closed", () => {

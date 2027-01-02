@@ -4,7 +4,6 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createState, creados, emitir, textos } from "../../../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../../../_tsx.ts"
-import { ejecutados } from "../../../../servicios/energia/_falsos.ts"
 import { desmontar, deTipo } from "../../../_dobles.ts"
 
 const [cpu, ponerCpu] = createState("proc-a 10%")
@@ -13,6 +12,7 @@ const [uso, ponerUso] = createState(7)
 const [gib] = createState("3.1")
 const [refrescar, ponerRefrescar] = createState(true)
 let metricas = 0, detalle = 0, retenciones = 0
+let aperturasMonitor = 0
 
 const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/indicadores/sistema/Recursos.tsx", {
   dobles: {
@@ -23,6 +23,7 @@ const m = sinAgs ? null : await cargarTsx("ags/modulos/barra/indicadores/sistema
       adquirirMetricas: () => { metricas++; return () => { metricas-- } },
       procesoCpu: cpu, procesoRam: ram, ramUsadaGiB: gib, usoCpu: uso,
     },
+    "ags/servicios/sistema/monitorRecursos": { abrirMonitorDeRecursos: () => { aperturasMonitor++ } },
     "ags/modulos/barra/componentes/anclaBarra": { colgarDeBarra() {} },
   },
 })
@@ -66,8 +67,8 @@ test("clic abre y cierra el top de procesos; se actualiza en vivo", { skip: sinA
 
 test("clic derecho abre btop en una terminal flotante", { skip: sinAgs }, () => {
   const w = m.default({ visibilidad })
-  ejecutados.length = 0
+  aperturasMonitor = 0
   deTipo(w, "Gtk.GestureClick")[1].props.onPressed()
-  assert.deepEqual(ejecutados, [["kitty", "--class", "floating_terminal", "-e", "btop"]])
+  assert.equal(aperturasMonitor, 1, "el clic delega el lanzamiento al servicio de sistema")
   desmontar()
 })

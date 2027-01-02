@@ -23,8 +23,14 @@ function normalizar(direccion: string): string {
   return direccion.startsWith("0x") ? direccion : `0x${direccion}`
 }
 
+/** execAsync puede lanzar de forma síncrona si no encuentra el binario. Mantén
+ * las acciones con la misma interfaz asíncrona tanto si el comando arranca como si no. */
+function ejecutarHyprctl(argumentos: string[]): Promise<string> {
+  try { return execAsync(argumentos) } catch (error) { return Promise.reject(error) }
+}
+
 function despachar(expr: string): Promise<string> {
-  return execAsync(["hyprctl", "dispatch", expr])
+  return ejecutarHyprctl(["hyprctl", "dispatch", expr])
 }
 
 /** Actuar y enfocar en UN solo proceso (`hyprctl --batch`) en vez de dos en fila.
@@ -33,11 +39,17 @@ function despachar(expr: string): Promise<string> {
  *  lote ejecuta el foco aunque falle la acción, y eso solo enfoca la ventana
  *  pedida, lo mismo que hace `enfocarVentana`. */
 function despacharYEnfocar(expr: string, dir: string): Promise<string> {
-  return execAsync([
+  return ejecutarHyprctl([
     "hyprctl",
     "--batch",
     `dispatch ${expr} ; dispatch hl.dsp.focus({window='address:${dir}'})`,
   ])
+}
+
+/** Avisa a Hyprland de que el próximo aviso urgente viene de un menú de bandeja.
+ * El foco de esa ventana lo resuelve `traer-steam.lua`; aquí solo se abre el plazo. */
+export function marcarPedidoDeEnfoqueBandeja(): Promise<unknown> {
+  return ejecutarHyprctl(["hyprctl", "eval", "GiGiShell.traer_pedido_bandeja()"]).catch(() => {})
 }
 
 /** Enfoca la ventana (y con ello salta a su escritorio). */
@@ -79,7 +91,7 @@ export function cerrarVentana(direccion: string): Promise<unknown> {
  * El nombre llega desde `app_name` de una notificación; se filtra aquí antes de
  * incorporarlo a una expresión Lua para que la UI no construya órdenes de shell. */
 export async function enfocarVentanaDeAplicacion(nombreAplicacion: string): Promise<void> {
-  const nombre = nombreAplicacion.toLowerCase().replace(/[^a-z0-9._-]/g, "")
+  const nombre = nombreAplicacion.toLowerCase().replace(/[^a-z0-9._-]/g, "").replaceAll(".", "\\\\.")
   if (!nombre) return
 
   try {
