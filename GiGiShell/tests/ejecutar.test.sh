@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ejecutar.sh: opciones, filtro, fallos y las dos ejecuciones en paralelo (AGS y jaulas).
 source "$(dirname "$0")/hypr/scripts/_aislado.sh"
-utilidades bash dirname find mktemp rm sed sleep sort tail timeout touch
+utilidades bash dirname env find mktemp rm sed sleep sort tail timeout touch
 
 # node y python3 falsos: ejecutan cada «test» con bash, así no hacen falta aquí.
 falso node '[[ $1 == -p ]] && { echo true; exit; }
@@ -85,5 +85,23 @@ veces "barra reparte sus casos en dos jaulas" 2 'OK +tests/contratos/barra-real\
 
 correr --sin-binarios --sin-jaulas contratos/
 contiene "--sin-jaulas las omite" 'OMITIDO +tests/contratos/barra-real\.test\.py' "$SALIDA"
+
+# Sin Cargo, cada crate debe quedar visible como omitido; con Cargo se conserva su resultado.
+mkdir -p "$ARBOL/crate-ejemplo"
+printf '%s\n' crate-ejemplo > "$ARBOL/tests/binarios.txt"
+correr --solo-binarios
+igual "sin cargo no falla el ejecutor" 0 "$rc"
+contiene "sin cargo se informa el crate omitido" 'OMITIDO +crate-ejemplo \(Rust\) \(falta cargo\)' "$SALIDA"
+contiene "sin cargo no se cuenta como éxito" '0 bien, 0 con fallos, 1 omitidos' "$SALIDA"
+
+falso cargo '[[ "$*" == "test --quiet --locked" ]]'
+correr --solo-binarios
+igual "cargo recibe las opciones previstas" 0 "$rc"
+contiene "cargo correcto cuenta como éxito" '1 bien, 0 con fallos, 0 omitidos' "$SALIDA"
+
+falso cargo 'exit 7'
+correr --solo-binarios
+igual "un fallo de cargo sigue siendo fallo" 1 "$rc"
+contiene "el fallo se atribuye al crate" 'FALLO +crate-ejemplo \(Rust\)' "$SALIDA"
 
 fin
