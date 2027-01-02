@@ -75,6 +75,11 @@ test("GJS, que es quien ejecuta el shell, sabe nombrar idiomas en español", (t:
 })
 
 test("un idioma sin sufijo ya generado se reconoce y no vuelve a pedir la contraseña", async (t: TestContext) => {
+  // `localedef` puede estar instalado sin las fuentes de locales de glibc. Sin ambas no se puede
+  // construir el fixture aislado, así que este contrato del sistema real no es ejecutable aquí.
+  if (!existsSync("/usr/share/i18n/locales/en_IN") || !existsSync("/usr/share/i18n/charmaps/UTF-8.gz")) {
+    return t.skip("sin fuentes de locales de glibc para localedef")
+  }
   const dir = mkdtempSync(join(tmpdir(), "locale-"))
   const real = sistema.responder
   try {

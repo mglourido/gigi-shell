@@ -33,16 +33,14 @@
 
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
-import { cargarJson, rutaConfig, saveJsonAsync } from "../almacenamiento/json"
-import { sanearComando } from "./appsInicioModelo"
-import { programarRefrescoAsociacionesKde, sincronizarTerminalKde } from "./integracionKde"
+import { programarRefrescoAsociacionesKde } from "./integracionKde"
+import type { AppCandidata } from "./appsPredeterminadas.modelo"
+
+export { actualTerminal, candidatasTerminal, fijarTerminal, lanzadorTerminal } from "./terminalesPredeterminados"
+export type { AppCandidata } from "./appsPredeterminadas.modelo"
+export type { LanzadorTerminal } from "./terminalesPredeterminados"
 
 const ETIQUETA = "apps-predeterminadas"
-const RUTA = rutaConfig("apps-predeterminadas.json")
-const VERSION = 1
-const TERMINAL_POR_DEFECTO = "kitty.desktop"
-
-let terminalElegida: string | null = null
 
 export type IdCategoria =
   | "navegador" | "correo" | "archivos" | "pdf"
@@ -56,7 +54,6 @@ export interface CategoriaMime {
   /** El primero es el representante (candidatas y app actual). */
   mimes: string[]
 }
-
 export const CATEGORIAS: (CategoriaMime & { id: IdCategoria })[] = [
   {
     id: "navegador", icono: "󰖟",
@@ -219,13 +216,6 @@ export function categoriaDeTipo(mime: string): CategoriaMime {
   return { id: mime, icono: "󰈔", mimes: [mime] }
 }
 
-export interface AppCandidata {
-  id: string
-  nombre: string
-  /** `Gio.Icon.to_string()`, igual que en Apps al inicio (ver `catalogoApps.ts`). */
-  icono: string
-}
-
 function aCandidata(app: Gio.AppInfo): AppCandidata {
   return {
     id: app.get_id() ?? "",
@@ -290,7 +280,6 @@ export function fijarCategoria(categoria: CategoriaMime, idApp: string): boolean
     return false
   }
 }
-
 // ── La lista de «Abrir con» ──────────────────────────────────────────────────
 // Las candidatas de una categoría SON la lista que enseñan Dolphin («Abrir
 // con») y los diálogos GTK: sale de las mismas tres secciones de mimeapps.list
@@ -329,96 +318,4 @@ export function anadirACategoria(categoria: CategoriaMime, idApp: string): boole
     console.error(`[${ETIQUETA}] no se pudo añadir ${idApp} a ${categoria.id}:`, e)
     return false
   }
-}
-
-// ── Terminal ─────────────────────────────────────────────────────────────────
-
-function categoriasDe(app: Gio.AppInfo): string {
-  // `get_categories` es de GioUnix.DesktopAppInfo; todo lo que devuelve
-  // `get_all()` en Linux lo es, pero el tipo declarado es el genérico.
-  return (app as unknown as { get_categories?: () => string | null }).get_categories?.() ?? ""
-}
-
-function terminalesInstaladas(): Gio.AppInfo[] {
-  return (Gio.AppInfo.get_all() as Gio.AppInfo[])
-    .filter((a) => a.should_show() && categoriasDe(a).split(";").includes("TerminalEmulator"))
-}
-
-export function candidatasTerminal(): AppCandidata[] {
-  return terminalesInstaladas().map(aCandidata).sort((a, b) => a.nombre.localeCompare(b.nombre))
-}
-
-/** La guardada si sigue instalada; si no, kitty (lo que ya lanzaba SUPER+Q); si no, la primera. */
-function appTerminalActual(): Gio.AppInfo | null {
-  const instaladas = terminalesInstaladas()
-  // La memoria va primero porque el JSON se escribe asíncrono: releerlo justo
-  // después de `fijarTerminal` devolvería todavía la elección anterior.
-  terminalElegida ??= cargarJson<{ terminal?: { id?: string } }>(RUTA, {}, ETIQUETA).terminal?.id ?? null
-  const guardada = terminalElegida
-  return instaladas.find((a) => a.get_id() === guardada)
-    ?? instaladas.find((a) => a.get_id() === TERMINAL_POR_DEFECTO)
-    ?? instaladas[0]
-    ?? null
-}
-
-export function actualTerminal(): AppCandidata | null {
-  const app = appTerminalActual()
-  return app ? aCandidata(app) : null
-}
-
-export interface LanzadorTerminal {
-  /** Comando del terminal (`Exec` sin códigos de campo), ya partido en argumentos. */
-  argv: string[]
-  /** `X-TerminalArgExec`: separa el terminal de lo que ejecuta. La especificación fija `-e` por defecto. */
-  argExec: string
-  /** `X-TerminalArgHold`: bandera de «no cierres al terminar», o `""` si el terminal no declara ninguna. */
-  argHold: string
-}
-
-/**
- * Cómo ejecutar un comando en el terminal elegido (o en el de reserva de `appTerminalActual`), con
- * la sintaxis que declara SU `.desktop` según xdg-terminal-exec. Así `utilidades/abrirTerminal.ts`
- * no necesita saber qué terminales existen. `null` si no hay ninguno instalado o su comando no
- * está en el PATH. Se calcula en cada llamada: abrir un terminal es raro y no se retiene nada.
- */
-export function lanzadorTerminal(): LanzadorTerminal | null {
-  const app = appTerminalActual()
-  if (!app) return null
-  try {
-    const [ok, argv] = GLib.shell_parse_argv(sanearComando(app.get_commandline() ?? ""))
-    if (!ok || !argv.length || !GLib.find_program_in_path(argv[0])) return null
-    const leer = (clave: string) =>
-      (app as unknown as { get_string?: (k: string) => string | null }).get_string?.(clave)?.trim() ?? ""
-    return { argv, argExec: leer("X-TerminalArgExec") || "-e", argHold: leer("X-TerminalArgHold") }
-  } catch (e) {
-    console.error(`[${ETIQUETA}] no se pudo leer el lanzador del terminal:`, e)
-    return null
-  }
-}
-
-/** Antepone `id` a ~/.config/xdg-terminals.list conservando el resto del orden. */
-function anteponerEnListaTerminales(id: string) {
-  const ruta = `${GLib.get_user_config_dir()}/xdg-terminals.list`
-  let lineas: string[] = []
-  try {
-    if (GLib.file_test(ruta, GLib.FileTest.EXISTS)) {
-      const [, contenido] = GLib.file_get_contents(ruta)
-      lineas = new TextDecoder().decode(contenido).split("\n").map((l) => l.trim()).filter(Boolean)
-    }
-    GLib.file_set_contents(ruta, [id, ...lineas.filter((l) => l !== id)].join("\n") + "\n")
-  } catch (e) {
-    console.error(`[${ETIQUETA}] no se pudo escribir ${ruta}:`, e)
-  }
-}
-
-export function fijarTerminal(idApp: string): boolean {
-  const app = terminalesInstaladas().find((a) => a.get_id() === idApp)
-  const comando = app ? sanearComando(app.get_commandline() ?? "") : ""
-  if (!app || !comando) return false
-
-  terminalElegida = idApp
-  saveJsonAsync(RUTA, { version: VERSION, terminal: { id: idApp, comando } }, ETIQUETA)
-  anteponerEnListaTerminales(idApp)
-  void sincronizarTerminalKde(idApp, comando)
-  return true
 }

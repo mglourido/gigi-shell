@@ -1,5 +1,5 @@
 import GLib from "gi://GLib"
-import { execAsync } from "ags/process"
+import { fijarVolumenConWpctl } from "./wpctl"
 
 /** Writer compartido por los deslizadores: AstalWp limita el setter a 1.5; por
  * encima se usa `wpctl` con una sola escritura en vuelo por endpoint. La ruta
@@ -115,7 +115,7 @@ function programarAmplificado(ep: Endpoint, estado: Estado) {
       return GLib.SOURCE_REMOVE
     }
     estado.enVuelo = true
-    execAsync(["wpctl", "set-volume", `${ep.id}`, valor.toFixed(2)])
+    fijarVolumenConWpctl(ep.id, valor)
       .catch(() => { })
       .finally(() => {
         estado.enVuelo = false

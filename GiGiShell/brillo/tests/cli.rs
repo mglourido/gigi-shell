@@ -104,12 +104,16 @@ impl Mesa {
 
     /// Un monitor externo en el bus `bus` que está a `actual` sobre 100.
     fn monitor(&self, bus: u32, actual: u32) {
+        self.monitor_vcp(bus, actual, 100);
+    }
+
+    fn monitor_vcp(&self, bus: u32, actual: u32, max: u32) {
         self.falso(
             "ddcutil",
             &format!(
                 "case \"$*\" in\n\
                  'detect --terse') echo 'Display 1'; echo '   I2C bus:  /dev/i2c-{bus}' ;;\n\
-                 '--bus {bus} getvcp 10 --terse') echo 'VCP 10 C {actual} 100' ;;\n\
+                 '--bus {bus} getvcp 10 --terse') echo 'VCP 10 C {actual} {max}' ;;\n\
                  '--bus {bus} --noverify setvcp 10 '*) exit 0 ;;\n\
                  *) exit 1 ;;\n\
                  esac"
@@ -157,7 +161,13 @@ fn en_el_portatil_mueve_el_panel_solo_de_la_clase_backlight() {
 #[test]
 fn si_brightnessctl_falla_o_responde_raro_sale_con_1_sin_escribir() {
     let Some(mesa) = Mesa::nueva("panel-roto", Equipo::Portatil) else { return };
-    for cuerpo in ["exit 1", "echo basura", "echo panel,backlight,5,0%,0"] {
+    for cuerpo in [
+        "exit 1",
+        "echo basura",
+        "echo panel,backlight,5,0%,0",
+        "echo panel,backlight,NaN,NaN%,100",
+        "echo panel,backlight,120,120%,100",
+    ] {
         mesa.falso("brightnessctl", cuerpo);
         assert_eq!(mesa.pulsar(&["up"]), 1, "{cuerpo}");
         assert_eq!(mesa.ordenes(), ["brightnessctl -c backlight -m"], "{cuerpo}");
@@ -227,6 +237,44 @@ fn sin_monitor_o_si_la_escritura_falla_sale_con_1_y_no_guarda() {
     mesa.falso("ddcutil", "exit 1");
     assert_eq!(mesa.pulsar(&["up"]), 1);
     assert_eq!(mesa.cache().as_deref(), Some("7 100 50"), "no se apunta un valor que no se puso");
+}
+
+#[test]
+fn cache_ddc_incompleta_o_fuera_de_rango_se_relee() {
+    let Some(mesa) = Mesa::nueva("ddc-cache-rota", Equipo::Sobremesa) else { return };
+    mesa.monitor(7, 50);
+    for (cache, ordenes) in [
+        ("7 100", vec!["ddcutil --bus 7 getvcp 10 --terse", "ddcutil --bus 7 --noverify setvcp 10 65"]),
+        ("7 100 NaN", vec!["ddcutil --bus 7 getvcp 10 --terse", "ddcutil --bus 7 --noverify setvcp 10 65"]),
+        (
+            "7 NaN 90",
+            vec![
+                "ddcutil detect --terse",
+                "ddcutil --bus 7 getvcp 10 --terse",
+                "ddcutil --bus 7 --noverify setvcp 10 65",
+            ],
+        ),
+        (
+            "7 100 110",
+            vec!["ddcutil --bus 7 getvcp 10 --terse", "ddcutil --bus 7 --noverify setvcp 10 65"],
+        ),
+    ] {
+        mesa.cache_de_hace(&format!("{cache}\n"), 0);
+        assert_eq!(mesa.pulsar(&["up"]), 0, "cache: {cache}");
+        assert_eq!(mesa.ordenes(), ordenes, "cache: {cache}");
+    }
+}
+
+#[test]
+fn lectura_ddc_con_actual_mayor_que_maximo_no_escribe() {
+    let Some(mesa) = Mesa::nueva("ddc-vcp-raro", Equipo::Sobremesa) else { return };
+    mesa.monitor_vcp(7, 110, 100);
+    assert_eq!(mesa.pulsar(&["up"]), 1);
+    assert_eq!(
+        mesa.ordenes(),
+        ["ddcutil detect --terse", "ddcutil --bus 7 getvcp 10 --terse"]
+    );
+    assert_eq!(mesa.cache(), None, "no guardar datos DDC inválidos");
 }
 
 #[test]

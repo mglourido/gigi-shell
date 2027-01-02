@@ -101,7 +101,13 @@ pub fn contiene(lista: &[Value], id: u32) -> bool {
 /// Siguiente id libre. Empieza en 1 (el 0 es «no reemplaza nada» en el spec).
 pub fn siguiente_id(lista: &[Value]) -> u32 {
     let max = lista.iter().filter_map(id_de).max().unwrap_or(0);
-    if max == u32::MAX { 1 } else { max + 1 }
+    let mut candidato = max.wrapping_add(1);
+    if candidato == 0 { candidato = 1 }
+    while contiene(lista, candidato) {
+        candidato = candidato.wrapping_add(1);
+        if candidato == 0 { candidato = 1 }
+    }
+    candidato
 }
 
 /// Inserta, o sustituye en su sitio si el id ya estaba, y aplica el tope quitando lo más viejo.
@@ -200,6 +206,15 @@ mod tests {
     }
 
     #[test]
+    fn al_desbordarse_busca_un_id_libre() {
+        let lista = vec![
+            serde_json::json!({"id": u32::MAX}),
+            serde_json::json!({"id": 1}),
+        ];
+        assert_eq!(siguiente_id(&lista), 2);
+    }
+
+    #[test]
     fn recorta_sin_partir_caracteres() {
         assert_eq!(recortar("ñañaña", 3), "ñañ");
         let mut e = entrada(1, &"á".repeat(MAX_TITULO + 50));
@@ -222,6 +237,50 @@ mod tests {
         assert_eq!(leida[0]["hints"]["x-gigishell-event"], "usb.conectado");
         let modo = fs::metadata(&ruta).unwrap().permissions().mode() & 0o777;
         assert_eq!(modo, 0o600);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn un_fallo_al_abrir_temporal_conserva_el_archivo_previo() {
+        let dir = dir_prueba("temporal-no-escribible");
+        fs::create_dir_all(&dir).unwrap();
+        let ruta = dir.join("notif-pendientes.json");
+        fs::write(&ruta, "contenido previo").unwrap();
+        fs::create_dir(ruta.with_extension("json.tmp")).unwrap();
+
+        assert!(escribir(&ruta, &[entrada(2, "nuevo").a_json()]).is_err());
+        assert_eq!(fs::read_to_string(&ruta).unwrap(), "contenido previo");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn un_fallo_de_rename_conserva_el_destino() {
+        let dir = dir_prueba("rename-falla");
+        let ruta = dir.join("notif-pendientes.json");
+        fs::create_dir_all(ruta.join("respaldo")).unwrap();
+        fs::write(ruta.join("respaldo/anterior"), "contenido previo").unwrap();
+
+        assert!(escribir(&ruta, &[entrada(2, "nuevo").a_json()]).is_err());
+        assert_eq!(
+            fs::read_to_string(ruta.join("respaldo/anterior")).unwrap(),
+            "contenido previo"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn leer_filtra_ids_malformados_sin_descartar_los_validos() {
+        let dir = dir_prueba("ids-malformados");
+        fs::create_dir_all(&dir).unwrap();
+        let ruta = dir.join("notif-pendientes.json");
+        fs::write(
+            &ruta,
+            r#"{"notificaciones":[{"id":1},{"id":"2"},{"titulo":"sin id"},{"id":4294967296},{"id":3}]}"#,
+        )
+        .unwrap();
+
+        let lista = leer(&ruta);
+        assert_eq!(lista.iter().filter_map(id_de).collect::<Vec<_>>(), [1, 3]);
         let _ = fs::remove_dir_all(&dir);
     }
 

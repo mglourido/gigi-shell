@@ -31,6 +31,7 @@ beforeEach(() => {
   ficheros.set(CREDS, JSON.stringify({ client_id: "c", client_secret: "s", refresh_token: "r" }))
   s.credencialesCambiaron()
   ejecutados.length = 0
+  entradas.length = 0
   tokens = JSON.stringify({ access_token: "nuevo", expires_in: 3600 })
   sistema.responder = (argv) => {
     if (argv[0] !== "curl") return ""
@@ -103,6 +104,16 @@ test("«me gusta»: cada código HTTP tiene su significado", async () => {
     assert.equal(await s.isLiked(ID), esperado, salida)
   }
   assert.ok(peticiones(`/me/library/contains?uris=spotify%3Atrack%3A${ID}`).length)
+})
+
+test("las llamadas autenticadas envían el bearer por stdin y lo omiten de argv", async () => {
+  api = (url) => url.includes("/contains") ? "[true]\n200"
+    : url.includes("/player") ? '{"device":{"name":"PC","type":"Computer"}}\n200' : "204"
+  assert.equal(await s.isLiked(ID), "liked")
+  assert.equal(await s.setLiked(ID, true), true)
+  assert.deepEqual(await s.leerDispositivoActivo(), { nombre: "PC", tipo: "Computer" })
+  assert.ok(ejecutados.every((argv) => !argv.join(" ").includes("Bearer nuevo")))
+  assert.equal(entradas.filter((entrada) => entrada.includes('header = "Authorization: Bearer nuevo"')).length, 3)
 })
 
 test("guardar y quitar usan PUT y DELETE, y solo un 2xx es éxito", async () => {

@@ -3,9 +3,8 @@
 // apagar el PC), o dejar `hyprsunset` en un estado distinto del que enseña el shell.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
 import {
-  consolaAislada, createComputed, createState, ejecutados, execAsync, ficheros, GLib, simular, sistema, turno, vencer,
+  createComputed, createState, ejecutados, execAsync, ficheros, GLib, simular, sistema, turno, vencer,
 } from "../energia/_falsos.ts"
 
 // Estado externo al módulo: se puede vaciar de oyentes para que una instancia anterior no reaccione.
@@ -64,6 +63,9 @@ simular({
       colorSolicitado.push([temperatura, atenuacion])
       return Promise.resolve()
     },
+  },
+  "../almacenamiento/rutas.ts": {
+    rutaConfig: (nombre: string) => `/falso/config/gigishell/${nombre}`,
   },
   "../juegos/registro": { hayJuegosAbiertos: juegos.leer, revisionVentanas: ventanas.leer },
   "../sistema/reloj": { ticReloj: tic.leer },
@@ -308,18 +310,13 @@ test("cambiar la escala no olvida la profundidad de color guardada", async () =>
 })
 
 test("si modetest falla para una GPU no se pierden las capacidades de las demás", async (t) => {
-  const consola = consolaAislada([])
-  t.after(consola.borrar)
-  consola.falso("modetest", [
-    '[ "$2" = gpu-buena ] || exit 255',
-    'printf \'90\\t89\\tconnected\\tDP-1\\t600x340\\t1\\t89\\n\\t95 vrr_capable:\\n\\t\\tvalue: 1\\n\'',
-  ].join("\n"))
   const s = await arrancar({ disco: {} })
   const responder = (argv: string[]) => {
     const orden = argv[2] ?? ""
     if (orden.includes("device/driver")) return "gpu-buena\ngpu-muda\n"
     if (orden.includes("modetest")) {
-      return execFileSync("/bin/bash", ["-c", orden], { env: { PATH: `${consola.casa}/bin` }, encoding: "utf8" })
+      // Simula la salida agregada: gpu-buena aporta DP-1; gpu-muda falla y no aporta texto.
+      return "90\t89\tconnected\tDP-1\t600x340\t1\t89\n\t95 vrr_capable:\n\t\tvalue: 1\n"
     }
     return ""
   }

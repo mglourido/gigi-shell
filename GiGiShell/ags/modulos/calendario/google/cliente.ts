@@ -1,11 +1,7 @@
-// Cliente HTTP de la API de Google Calendar. Todo pasa por `curl` vía `execAsync`, igual que
-// `servicios/spotify/SpotifyService.ts`: es asíncrono de verdad (proceso aparte), así que **ninguna
-// petición bloquea el hilo de GTK**, y no añade una dependencia de HTTP dentro de GJS.
+// Cliente HTTP de la API de Google Calendar. Pasa por el adaptador `curlSecreto`, así sigue siendo
+// asíncrono y los tokens no quedan visibles en la lista de procesos.
 //
-// Los tokens no aparecen nunca en un mensaje de error ni en un log: se pasan como argumento de
-// `-H`, y lo que se registra al fallar es el código de estado, no la petición.
-
-import { execAsync } from "ags/process"
+import { curlSecreto } from "../../../utilidades/curlSecreto.ts"
 import { invalidarToken, obtenerAccessToken } from "./autenticacion.ts"
 
 const BASE = "https://www.googleapis.com/calendar/v3"
@@ -42,10 +38,9 @@ async function peticion<T>(
     .join("&")
 
   const argumentos = [
-    "curl", "-s", "--max-time", "30",
+    "-s", "--max-time", "30",
     "-w", "\n%{http_code}",
     "-X", metodo,
-    "-H", `Authorization: Bearer ${token}`,
     "-H", "Content-Type: application/json",
   ]
   // Con `If-Match`, Google rechaza (412) la escritura si el evento ya no está en esa versión.
@@ -55,7 +50,7 @@ async function peticion<T>(
 
   let salida: string
   try {
-    salida = await execAsync(argumentos)
+    salida = await curlSecreto(argumentos, [], [`Authorization: Bearer ${token}`])
   } catch (e) {
     // Sin red no hay estado HTTP: se devuelve 0, que quien llama distingue de un rechazo del
     // servidor. Un fallo de red nunca debe interpretarse como «el evento ya no existe».
