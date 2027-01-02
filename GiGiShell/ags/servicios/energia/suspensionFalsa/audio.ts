@@ -28,7 +28,8 @@
 // muera aquí deja el sistema mudo hasta que el usuario lo vea (el icono de la barra sale
 // tachado, `.qs`/`OSD` incluidos) y le dé un clic. Es visible y reversible, que es lo que
 // distingue esto del brillo — aquel se pierde en silencio y por eso lleva apunte en disco.
-import AstalWp from "gi://AstalWp"
+import type AstalWp from "gi://AstalWp"
+import { obtenerAudioWirePlumber } from "../../multimedia/wireplumber"
 import type { EfectorSuspensionFalsa } from "./efectores"
 import { sfSilenciarAudio } from "../powerState"
 
@@ -36,11 +37,7 @@ import { sfSilenciarAudio } from "../powerState"
 let silenciado: AstalWp.Endpoint | null = null
 
 function altavozPorDefecto(): AstalWp.Endpoint | null {
-  try {
-    return AstalWp.get_default()?.audio?.defaultSpeaker ?? null
-  } catch {
-    return null
-  }
+  return obtenerAudioWirePlumber()?.defaultSpeaker ?? null
 }
 
 export const efectorAudio: EfectorSuspensionFalsa = {

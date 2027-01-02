@@ -2,6 +2,7 @@ import { Gtk, Gdk } from "ags/gtk4"
 import { pulsar } from "../../componentes/pulso"
 import { createState } from "ags"
 import AstalWp from "gi://AstalWp"
+import { obtenerAudioWirePlumber } from "../../../../servicios/multimedia/wireplumber"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
 import { hayUsoDeMicrofono } from "../../../../servicios/multimedia/capturasMicrofono"
 import {
@@ -27,7 +28,7 @@ export default function Microfono() {
     const [visible, setVisible] = createState(false)
     const [isMuted, setIsMuted] = createState(false)
 
-    const audio = AstalWp.get_default()?.audio
+    const audio = obtenerAudioWirePlumber()
     let mic = audio?.defaultMicrophone ?? null
 
     const syncMute = () => setIsMuted(!!mic?.mute)

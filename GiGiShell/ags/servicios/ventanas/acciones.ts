@@ -1,5 +1,5 @@
-// Acciones sobre UNA ventana de Hyprland por su dirección, para la página
-// "Abiertas" de Orion y su menú lateral. Todo va por `hyprctl dispatch` con la
+// Acciones sobre UNA ventana de Hyprland por su dirección, compartidas por Orion,
+// la barra y las notificaciones. Todo va por `hyprctl dispatch` con la
 // forma Lua (`hl.dsp.…`): con el config en Lua la sintaxis legacy no existe, y
 // ninguna de las dos falla por código de salida en la sesión equivocada.
 //
@@ -13,7 +13,9 @@
 
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
+import { PANTALLA_COMPLETA_REAL } from "../juegos/deteccion"
 import { idEscritorioEnfocado } from "../escritorios/escritorioEnfocado"
+import { enfocarEscritorio } from "../escritorios/operaciones"
 
 const hypr = AstalHyprland.get_default()
 
@@ -71,6 +73,57 @@ export function alternarMaximizarVentana(direccion: string): Promise<unknown> {
 /** Pide a la ventana que se cierre (como SUPER+C: la app puede preguntar antes). */
 export function cerrarVentana(direccion: string): Promise<unknown> {
   return despachar(`hl.dsp.window.close({window='address:${normalizar(direccion)}'})`).catch(() => {})
+}
+
+/** Enfoca una ventana de una aplicación, probando su clase y después su título.
+ * El nombre llega desde `app_name` de una notificación; se filtra aquí antes de
+ * incorporarlo a una expresión Lua para que la UI no construya órdenes de shell. */
+export async function enfocarVentanaDeAplicacion(nombreAplicacion: string): Promise<void> {
+  const nombre = nombreAplicacion.toLowerCase().replace(/[^a-z0-9._-]/g, "")
+  if (!nombre) return
+
+  try {
+    const salida = await despachar(`hl.dsp.focus({window='class:(?i)${nombre}'})`)
+    if (salida.trim() === "ok") return
+  } catch (_) {
+    // El fallback por título cubre una clase sin coincidencia y errores de foco.
+  }
+
+  try {
+    await despachar(`hl.dsp.focus({window='title:(?i)${nombre}'})`)
+  } catch (_) {}
+}
+
+/** Alterna el modo de una ventana tras activar el escritorio que la contiene.
+ * Activar el escritorio primero importa para los especiales, donde el foco por
+ * id puede responder `ok` sin abrir la ventana. */
+export async function alternarModoVentanaEnEscritorio(
+  direccion: string,
+  modo: "fullscreen" | "maximized",
+  idEscritorio: number,
+  nombreEscritorio: string,
+): Promise<void> {
+  const dir = normalizar(direccion)
+  try {
+    await enfocarEscritorio(idEscritorio, nombreEscritorio)
+    await despachar(`hl.dsp.window.fullscreen({mode='${modo}', action='toggle', window='address:${dir}'})`)
+    await despachar(`hl.dsp.focus({window='address:${dir}'})`)
+  } catch (_) {}
+}
+
+/** Enfoca un juego y, si se pide, lo pone en pantalla completa real.
+ * El toggle solo se ejecuta cuando el modo actual es menor que 2: maximizado
+ * (modo 1) y pantalla completa (modo 2) no son el mismo estado en Hyprland. */
+export async function enfocarJuego(direccion: string, activarPantallaCompleta: boolean): Promise<void> {
+  const dir = normalizar(direccion)
+  try {
+    await despachar(`hl.dsp.focus({window='address:${dir}'})`)
+    const cliente = hypr.get_clients().find((c: any) => normalizar(String(c.address ?? "")) === dir)
+    if (!activarPantallaCompleta || !cliente
+      || Number(cliente.fullscreen ?? 0) >= PANTALLA_COMPLETA_REAL) return
+    await despachar(`hl.dsp.window.fullscreen({mode='fullscreen', action='toggle', window='address:${dir}'})`)
+    await despachar(`hl.dsp.focus({window='address:${dir}'})`)
+  } catch (_) {}
 }
 
 /** Modo de pantalla completa actual de la ventana (0 nada, 1 maximizada, 2 completa). */

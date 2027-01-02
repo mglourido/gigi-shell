@@ -1,8 +1,8 @@
-import AstalBattery from "gi://AstalBattery"
 import { For } from "ags"
 import { Gtk } from "ags/gtk4"
 import { createState } from "ags"
 import { suscribirPotenciaBateria } from "../../../../servicios/energia/potenciaBateria"
+import { leerDatosBateria, observarBateria } from "../../../../servicios/energia/fuenteBateria"
 import { crearCicloVida } from "../../../../utilidades/cicloVida"
 import {
   claseEstadoBateria,
@@ -17,39 +17,39 @@ import { pulsar } from "../../componentes/pulso"
 
 export default function Bateria({ visibilidad }: { visibilidad: EstadoVisibilidadBarra }) {
   const cicloVida = crearCicloVida()
-  const bateria = AstalBattery.get_default()
-  const porcentaje = () => Math.round((bateria?.percentage ?? 0) * 100)
-  const estaCompleta = () => bateria?.state === AstalBattery.State.FULLY_CHARGED
+  const porcentaje = () => leerDatosBateria()?.porcentaje ?? 0
+  const estaCompleta = () => leerDatosBateria()?.completa ?? false
 
   let potenciaInstantanea: number | null = null
 
   const crearTooltip = () => {
+    const bateria = leerDatosBateria()
     if (!bateria) return ""
-    let texto = `  ${porcentaje()}%`
-    if (estaCompleta() || (bateria.charging && bateria.percentage >= 1)) {
+    let texto = `  ${bateria.porcentaje}%`
+    if (bateria.completa || (bateria.cargando && bateria.fraccion >= 1)) {
       texto += "\n✓"
-    } else if (bateria.charging) {
-      if (bateria.timeToFull > 0) texto += `\n↑ ${formatearTiempoBateria(bateria.timeToFull)}`
+    } else if (bateria.cargando) {
+      if (bateria.tiempoHastaCarga > 0) texto += `\n↑ ${formatearTiempoBateria(bateria.tiempoHastaCarga)}`
     } else {
-      if (bateria.timeToEmpty > 0) texto += `\n↓ ${formatearTiempoBateria(bateria.timeToEmpty)}`
+      if (bateria.tiempoHastaDescarga > 0) texto += `\n↓ ${formatearTiempoBateria(bateria.tiempoHastaDescarga)}`
     }
     const vatios = potenciaInstantanea && potenciaInstantanea > 0
       ? potenciaInstantanea
-      : Math.abs(bateria.energyRate)
+      : Math.abs(bateria.tasaEnergia)
     if (vatios > 0) {
-      texto += `\n${bateria.charging ? "↑" : "↓"} ${vatios.toFixed(1).replace(".", ",")} W`
+      texto += `\n${bateria.cargando ? "↑" : "↓"} ${vatios.toFixed(1).replace(".", ",")} W`
     }
     return texto
   }
 
-  const [presente, establecerPresente] = createState(!!bateria?.isPresent)
+  const [presente, establecerPresente] = createState(!!leerDatosBateria()?.presente)
   // `equals` por contenido: ver `mismasClases` en datosBateria.ts.
   const [clasesCuerpo, establecerClasesCuerpo] = createState([
     "battery-body",
-    claseEstadoBateria(porcentaje(), !!bateria?.charging),
+    claseEstadoBateria(porcentaje(), !!leerDatosBateria()?.cargando),
   ], { equals: mismasClases })
   const [clasesSegmentos, establecerClasesSegmentos] = createState(
-    clasesSegmentosBateria(porcentaje(), !!bateria?.charging, estaCompleta()),
+    clasesSegmentosBateria(porcentaje(), !!leerDatosBateria()?.cargando, estaCompleta()),
     { equals: mismosSegmentos },
   )
   const [tooltip, establecerTooltip] = createState(crearTooltip())
@@ -60,9 +60,10 @@ export default function Bateria({ visibilidad }: { visibilidad: EstadoVisibilida
   let punteroDentro = false
 
   const sincronizar = () => {
-    establecerPresente(!!bateria?.isPresent)
-    establecerClasesCuerpo(["battery-body", claseEstadoBateria(porcentaje(), !!bateria?.charging)])
-    establecerClasesSegmentos(clasesSegmentosBateria(porcentaje(), !!bateria?.charging, estaCompleta()))
+    const bateria = leerDatosBateria()
+    establecerPresente(!!bateria?.presente)
+    establecerClasesCuerpo(["battery-body", claseEstadoBateria(porcentaje(), !!bateria?.cargando)])
+    establecerClasesSegmentos(clasesSegmentosBateria(porcentaje(), !!bateria?.cargando, estaCompleta()))
     if (punteroDentro) establecerTooltip(crearTooltip())
   }
 
@@ -72,7 +73,7 @@ export default function Bateria({ visibilidad }: { visibilidad: EstadoVisibilida
     cancelarPotencia = null
   }
   const empezarAConsumirPotencia = () => {
-    if (cancelarPotencia || !punteroDentro || !bateria?.isPresent || !visibilidad.refrescar.get()) return
+    if (cancelarPotencia || !punteroDentro || !leerDatosBateria()?.presente || !visibilidad.refrescar.get()) return
     cancelarPotencia = suscribirPotenciaBateria((vatios) => {
       potenciaInstantanea = vatios
       establecerTooltip(crearTooltip())
@@ -80,30 +81,23 @@ export default function Bateria({ visibilidad }: { visibilidad: EstadoVisibilida
   }
   cicloVida.registrar(dejarDeConsumirPotencia)
 
-  if (bateria) {
-    // Lo que se VE: nivel, carga y presencia. Con la barra sin refrescar no se pinta nada,
-    // y la suscripción a `refrescar` de abajo sincroniza al volver.
-    cicloVida.conectarSenales(bateria, [
-      "notify::percentage",
-      "notify::charging",
-      "notify::state",
-      "notify::is-present",
-    ], () => {
-      if (!visibilidad.refrescar.get()) return
-      sincronizar()
-      if (bateria.isPresent) empezarAConsumirPotencia()
-      else dejarDeConsumirPotencia()
-    })
-    // Solo alimentan el tooltip, y UPower los cambia en casi cada refresco descargando:
-    // sin el puntero encima no hay nada que recalcular.
-    cicloVida.conectarSenales(bateria, [
-      "notify::time-to-empty",
-      "notify::time-to-full",
-      "notify::energy-rate",
-    ], () => {
-      if (punteroDentro) establecerTooltip(crearTooltip())
-    })
-  }
+  // Lo que se VE: nivel, carga y presencia. Con la barra sin refrescar no se pinta nada,
+  // y la suscripción a `refrescar` de abajo sincroniza al volver.
+  cicloVida.registrar(observarBateria([
+    "notify::percentage", "notify::charging", "notify::state", "notify::is-present",
+  ], () => {
+    if (!visibilidad.refrescar.get()) return
+    sincronizar()
+    if (leerDatosBateria()?.presente) empezarAConsumirPotencia()
+    else dejarDeConsumirPotencia()
+  }))
+  // Solo alimentan el tooltip, y UPower los cambia en casi cada refresco descargando:
+  // sin el puntero encima no hay nada que recalcular.
+  cicloVida.registrar(observarBateria([
+    "notify::time-to-empty", "notify::time-to-full", "notify::energy-rate",
+  ], () => {
+    if (punteroDentro) establecerTooltip(crearTooltip())
+  }))
 
   cicloVida.suscribir(visibilidad.refrescar, () => {
     if (visibilidad.refrescar.get()) {

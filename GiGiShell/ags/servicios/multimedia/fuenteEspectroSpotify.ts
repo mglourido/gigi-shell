@@ -1,6 +1,7 @@
 // Selecciona el stream local de Spotify mientras algún monitor necesita su espectro.
 // AstalWp ya vigila PipeWire: aquí solo se conectan señales durante esa adquisición.
 import AstalWp from "gi://AstalWp"
+import { obtenerWirePlumber } from "./wireplumber"
 import { estadoSpotify } from "./mpris"
 import { propsDeStream } from "./presetsApps"
 import { streamEsDeReproductor } from "./streamDeReproductor"
@@ -98,7 +99,7 @@ export function observarFuenteEspectroSpotify(
   }
 
   try {
-    wireplumber = AstalWp.get_default()
+    wireplumber = obtenerWirePlumber()
     audio = wireplumber?.audio ?? null
     if (audio) {
       senalesAudio.push(audio.connect("stream-added", () => revisar()))

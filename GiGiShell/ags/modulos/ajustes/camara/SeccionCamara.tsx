@@ -32,7 +32,7 @@ import Interruptor from "../../../componentes/Interruptor"
 import {
   alternarBloqueo, bloqueoDisponible, bloqueoOcupado, camaraBloqueada,
 } from "../../../servicios/camara/bloqueo"
-import { DisplaySelect } from "../../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../../componentes/DisplaySelect"
 import { conectarCambioDeslizador } from "../../../utilidades/deslizador"
 import { crearCicloVida } from "../../../utilidades/cicloVida"
 import {

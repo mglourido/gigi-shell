@@ -1,5 +1,7 @@
 import { Gtk, Gdk } from "ags/gtk4"
 import { createState, createBinding, For, createComputed, onCleanup } from "ags"
+import type AstalWp from "gi://AstalWp"
+import { obtenerAudioWirePlumber } from "../../servicios/multimedia/wireplumber"
 import { audioDispositivosOcultos, alternarDispositivoAudioOculto } from "../ajustes/preferences"
 import { porcentajeMic, crudoDesdePorcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
 import { PASO_VOLUMEN, VOLUMEN_MAX, ajustarVolumen } from "../../servicios/multimedia/volumenAmplificado"
@@ -18,7 +20,6 @@ import { fijarPuntoDulce, puntosDulces } from "../../servicios/multimedia/puntos
 import { pedirConfirmacion } from "../confirmacion/Confirmacion"
 import { presentacionApp } from "../../servicios/multimedia/presentacionApps"
 import { claveEndpoint, repartirEndpoints } from "../../servicios/multimedia/endpointsAudio"
-import AstalWp from "gi://AstalWp"
 import { closeAllPanels } from "../../estado/shell"
 import { InlineEditableValue } from "../../componentes/InlineEditableValue"
 import TextoAcotadoQs from "./componentes/TextoAcotadoQs"
@@ -38,7 +39,7 @@ type FilaApp = ReturnType<typeof filasMezcla>[number]
 
 export default function QsAudioMenu({ kind, onBack }: { kind: TipoMezcla; onBack: () => void }) {
   const isSpk = kind === "speaker"
-  const audio = AstalWp.get_default()?.audio
+  const audio = obtenerAudioWirePlumber()
   if (!audio) return <box />
   const [audioMode, setAudioMode] = createState<"devices" | "apps">("devices")
   const streams = createBinding(audio, isSpk ? "streams" : "recorders")(filasMezcla)

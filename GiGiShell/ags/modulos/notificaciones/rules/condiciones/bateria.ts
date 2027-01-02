@@ -8,10 +8,9 @@ export default definirCondicion({
   resumen: textos.resumen.condiciones.bateria,
   vigilar(_notificacion, resolver, servicios) {
     const bateria = servicios.bateria()
-    const base = bateria.percentage
-    const senal = bateria.connect("notify::percentage", () => {
-      if (bateria.percentage > base) resolver()
+    const base = bateria.leerPorcentaje()
+    return bateria.observarPorcentaje(() => {
+      if (bateria.leerPorcentaje() > base) resolver()
     })
-    return () => bateria.disconnect(senal)
   },
 })

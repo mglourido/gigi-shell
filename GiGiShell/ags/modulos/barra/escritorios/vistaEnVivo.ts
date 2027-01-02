@@ -2,8 +2,7 @@ import Gdk from "gi://Gdk"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import System from "system"
-
-const RUTA_AYUDANTE = `${GLib.get_home_dir()}/.local/bin/gigishell-vista-escritorio`
+import { iniciarProcesoCapturaEscritorio } from "../../../servicios/escritorios/procesoCaptura"
 
 /** Periodo de refresco con la miniatura abierta (30 fps, el `FPS_VISTA` de
  * `hypr/gigishell/vista-en-vivo.lua`): ver las medidas en `modulos/barra/CLAUDE.md`. Hyprland no da
@@ -34,22 +33,16 @@ export function iniciarVistaEnVivo(
   const bytesFotograma = ancho * alto * 4
   let fotogramas = 0
 
-  let proceso: Gio.Subprocess
+  let proceso: ReturnType<typeof iniciarProcesoCapturaEscritorio>
   try {
     // stdin queda en un tubo abierto: el ayudante termina cuando se cierra, también si AGS muere.
-    proceso = Gio.Subprocess.new(
-      [
-        RUTA_AYUDANTE,
-        "--escritorio", nombreEscritorio,
-        "--ancho", String(ancho),
-        "--alto", String(alto),
-        "--intervalo-ms", String(INTERVALO_MS),
-        "--recorte", recorte.join(","),
-      ],
-      Gio.SubprocessFlags.STDIN_PIPE
-        | Gio.SubprocessFlags.STDOUT_PIPE
-        | Gio.SubprocessFlags.STDERR_SILENCE,
-    )
+    proceso = iniciarProcesoCapturaEscritorio([
+      "--escritorio", nombreEscritorio,
+      "--ancho", String(ancho),
+      "--alto", String(alto),
+      "--intervalo-ms", String(INTERVALO_MS),
+      "--recorte", recorte.join(","),
+    ])
   } catch (_) {
     eventos.alNoDisponible()
     return () => {}
@@ -57,7 +50,7 @@ export function iniciarVistaEnVivo(
 
   // Con el búfer del tamaño de un fotograma, `fill` lo acumula en C y `read_bytes` lo entrega como
   // un GBytes: ningún array de JS de cientos de KB por fotograma.
-  const entrada = Gio.BufferedInputStream.new_sized(proceso.get_stdout_pipe()!, bytesFotograma)
+  const entrada = Gio.BufferedInputStream.new_sized(proceso.salida, bytesFotograma)
 
   const leer = () => {
     const falta = bytesFotograma - entrada.get_available()
@@ -94,6 +87,6 @@ export function iniciarVistaEnVivo(
 
   return () => {
     cancelable.cancel()
-    proceso.force_exit()
+    proceso.detener()
   }
 }

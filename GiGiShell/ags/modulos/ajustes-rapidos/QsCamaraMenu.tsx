@@ -3,7 +3,7 @@ import { createState, For, createComputed } from "ags"
 import GLib from "gi://GLib"
 import Interruptor from "../../componentes/Interruptor"
 import { quickSettingsVisible, qsView } from "../../estado/shell"
-import { DisplaySelect } from "../../servicios/pantalla/controls"
+import { DisplaySelect } from "../../componentes/DisplaySelect"
 import { InlineEditableValue } from "../../componentes/InlineEditableValue"
 import { camaras, hayCamara, type Camara } from "../../servicios/camara/dispositivos"
 import {

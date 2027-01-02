@@ -17,7 +17,12 @@ simular({
 })
 const a = await import("../../../../ags/servicios/ventanas/acciones.ts")
 
-beforeEach(() => { ejecutados.length = 0; escritorio = 4; sistema.responder = () => "ok" })
+beforeEach(() => {
+  ejecutados.length = 0
+  escritorio = 4
+  clientes[0].fullscreen = 2
+  sistema.responder = () => "ok"
+})
 
 test("enfocar y cerrar van dirigidos a la dirección, con o sin 0x", async () => {
   await a.enfocarVentana("abc")
@@ -51,4 +56,38 @@ test("un hyprctl que falla no rechaza, y el modo se lee del cliente", async () =
   await a.alternarPantallaCompletaVentana("abc")
   assert.equal(a.modoPantallaCompleta("0xabc"), 2)
   assert.equal(a.modoPantallaCompleta("zzz"), 0)
+})
+
+test("activa el escritorio antes de alternar y reenfocar la ventana", async () => {
+  await a.alternarModoVentanaEnEscritorio("abc", "fullscreen", 4, "4")
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({workspace=4})"],
+    ["hyprctl", "dispatch", "hl.dsp.window.fullscreen({mode='fullscreen', action='toggle', window='address:0xabc'})"],
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='address:0xabc'})"],
+  ])
+})
+
+test("el juego solo entra en pantalla completa real cuando el modo actual es menor que 2", async () => {
+  await a.enfocarJuego("abc", true)
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='address:0xabc'})"],
+  ])
+
+  ejecutados.length = 0
+  clientes[0].fullscreen = 1
+  await a.enfocarJuego("abc", true)
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='address:0xabc'})"],
+    ["hyprctl", "dispatch", "hl.dsp.window.fullscreen({mode='fullscreen', action='toggle', window='address:0xabc'})"],
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='address:0xabc'})"],
+  ])
+})
+
+test("el foco por nombre usa argumentos directos y cae de clase a título", async () => {
+  sistema.responder = (argv) => argv[2].includes("class:") ? "warning: sin match" : "ok"
+  await a.enfocarVentanaDeAplicacion("App$(touch)")
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='class:(?i)apptouch'})"],
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='title:(?i)apptouch'})"],
+  ])
 })
