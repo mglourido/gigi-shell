@@ -31,10 +31,8 @@ const p = await import("../../../../ags/servicios/camara/persistencia.ts")
 const { fijarControles, restablecerControles } = await import("../../../../ags/servicios/camara/controles.ts")
 const escrito = () => JSON.parse(ficheros.get(RUTA)!)
 
-test("un camara.json roto arranca vacío y no lanza ni un proceso", async () => {
+test("un camara.json roto arranca vacío",  () => {
   assert.deepEqual(p.estadoCamara.get().dispositivos, {})
-  await p.restaurarTodas()
-  assert.equal(ejecutados.length, 0)
 })
 
 test("recordar acumula por cámara y olvidar la borra del fichero", () => {
@@ -53,7 +51,7 @@ test("al restaurar, los automáticos se escriben antes que el manual al que gobi
   p.recordarControl(camara, "white_balance_temperature", 5200)
   p.recordarControl(camara, "white_balance_automatic", 0)
   aplicados.length = 0
-  await p.restaurarTodas()
+  await p.restaurarControles(camara)
   assert.deepEqual(aplicados, ["white_balance_automatic", "white_balance_temperature"])
 })
 
@@ -90,7 +88,6 @@ test("una entrada sin controles (fichero editado a mano) no rompe la reposición
   for (const entrada of [null, {}, { nombre: "x", controles: null }]) {
     p.setEstadoCamara({ version: 1, preferida: null, dispositivos: { [camara.clave]: entrada as any } })
     assert.deepEqual(p.ajustesDe(camara.clave).controles, {})
-    await p.restaurarTodas()
     await p.restaurarControles(camara)
   }
 })

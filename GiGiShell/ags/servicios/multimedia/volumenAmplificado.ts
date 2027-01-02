@@ -63,8 +63,3 @@ export function ajustarVolumen(valor: number, max: number = VOLUMEN_MAX): number
   }
   return puntos * PASO_VOLUMEN
 }
-
-/** ¿Este valor está amplificando por software (por encima del 100 %)? */
-export function estaAmplificado(valor: number): boolean {
-  return Number.isFinite(valor) && valor > 1
-}

@@ -4,7 +4,7 @@
 
 import { createState } from "ags"
 import GLib from "gi://GLib"
-import { validateFavorites, resolveExec, invalidateCache } from "./appResolver"
+import { validateFavorites } from "./appResolver"
 import { registrarApp } from "./historial"
 
 const DISK_PATH = `${GLib.get_user_data_dir()}/orion/favorites.json`
@@ -74,23 +74,4 @@ export function removeFavorite(id: string) {
 
 export function isFavorite(id: string): boolean {
   return favorites.get().some(f => f.id === id)
-}
-
-/**
- * Called when launching an app fails. Tries to find the new exec location,
- * updates state + disk if found, and returns the new exec to retry (or null).
- */
-export function healAndGetExec(app: FavoriteApp): string | null {
-  invalidateCache(app.exec)
-  const r = resolveExec(app)
-  if (!r.available) return null
-
-  if (r.changed) {
-    const cur = favorites.get()
-    const updated = cur.map(f => f.id === app.id ? { ...f, exec: r.exec } : f)
-    setFavorites(updated)
-    saveFavorites(updated)
-  }
-
-  return r.exec
 }

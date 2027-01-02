@@ -51,12 +51,11 @@ test("apagado enseña el motivo del último fallo", () => {
   assert.equal(g.descripcionGestos(r), "cámara ocupada")
 })
 
-test("la barra monta el indicador, muestra el motivo y marca la pausa según lo publicado", () => {
-  const ver = () => [g.gestosActivos.get(), g.gestosMotivo.get(), g.gestosEnEspera.get()]
+test("la barra monta el indicador solo con el modo encendido", () => {
   actual = leer({ activo: true, estado: "espera", motivo: "viejo" })
-  assert.deepEqual(ver(), [true, null, true])
+  assert.equal(g.gestosActivos.get(), true)
   actual = leer({ activo: false, estado: "apagado", motivo: "cámara ocupada" })
-  assert.deepEqual(ver(), [false, "cámara ocupada", false])
+  assert.equal(g.gestosActivos.get(), false)
   actual = null
-  assert.deepEqual(ver(), [false, null, false])
+  assert.equal(g.gestosActivos.get(), false)
 })

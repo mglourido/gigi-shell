@@ -94,7 +94,6 @@ export const [estadoServicio, setEstadoServicio] = createState<EstadoServicio>("
 export const [conectado, setConectado] = createState(false)
 export const [ficheros, setFicheros] = createState<Fichero[]>([])
 export const [categoriasPorDefecto, setCategoriasPorDefecto] = createState<Record<string, ModoCategoria>>({})
-export const [programasCategoria, setProgramasCategoria] = createState<Record<string, string[]>>({})
 export const [preguntas, setPreguntas] = createState<Pregunta[]>([])
 export const [denegados, setDenegados] = createState<Denegado[]>([])
 /** Accesos denegados mientras AGS no estaba conectado (0 = no hay resumen). */
@@ -213,7 +212,6 @@ function procesar(aviso: any) {
     case "lista":
       setFicheros(aviso.ficheros ?? [])
       setCategoriasPorDefecto(aviso.categorias_por_defecto ?? {})
-      setProgramasCategoria(aviso.categorias ?? {})
       break
     case "historial": {
       const indice = historialesPedidos.findIndex(({ ruta }) => ruta === aviso.ruta)

@@ -106,11 +106,6 @@ export function accionAutomatica(id: IdAccion) {
   return acciones[id][0]
 }
 
-/** Las acciones marcadas ahora mismo. Es lo que usa la estimación de espacio liberable. */
-export function accionesActivas(): IdAccion[] {
-  return ACCIONES_AUTOMATIZABLES.filter(id => acciones[id][0].get())
-}
-
 /**
  * El fichero existe pero no se entiende: en memoria hay valores por defecto, no lo que eligió el
  * usuario. Se enseña el aviso y no se escribe encima, que se llevaría sus listas de rutas.

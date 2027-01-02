@@ -86,21 +86,3 @@ export function textoChipSuspensionFalsa(
   if (plazoSuprimido) return "sin suspender (Wake up)"
   return segundosRestantes === null ? "ON" : formatearTiempoRestante(segundosRestantes)
 }
-
-/** Tooltip de la fila: explica el chip, que por sí solo no dice de qué plazo habla. */
-export function textoTooltipSuspensionFalsa(
-  activa: boolean,
-  segundosRestantes: number | null,
-  plazoSuprimido: boolean,
-): string {
-  if (!activa) {
-    return "Apaga el escritorio sin detener el kernel.\nLas descargas, compilaciones y sesiones SSH siguen vivas."
-  }
-  if (plazoSuprimido) {
-    return "Suspensión falsa puesta.\nEl plazo para suspender de verdad NO corre: hay un Wake up activo.\nAl apagarlo, el plazo empieza a contar desde cero."
-  }
-  if (segundosRestantes === null) {
-    return "Suspensión falsa puesta.\nNo hay plazo: el equipo no se suspenderá de verdad por su cuenta."
-  }
-  return `Suspensión falsa puesta.\nSuspensión real en ${formatearTiempoRestante(segundosRestantes)}.`
-}

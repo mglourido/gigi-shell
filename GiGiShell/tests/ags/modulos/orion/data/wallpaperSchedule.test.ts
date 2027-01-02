@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import {
   normalizar, sinRuta, sinFranjasDe, conAjusteDe, rutasMovidas, conRutasMovidas,
-  normalizarHora, horaParaTramoNuevo, franjaActual, esApto, tramoVigente, entidades, limites,
+  normalizarHora, horaParaTramoNuevo, franjaActual, esApto, tramoVigente, entidades,
 } from "../../../../../ags/modulos/orion/data/wallpaperSchedule.ts"
 
 const franjas = [{ id: "dia", nombre: "Día", start: "07:00" }, { id: "noche", nombre: "Noche", start: "21:00" }]
@@ -108,9 +108,9 @@ import json, sys
 sys.path.insert(0, sys.argv[1])
 import seleccion_fondos as s
 cfg, rutas = json.load(sys.stdin)
-print(json.dumps({"limites": s.limites(cfg), "horas": [
+print(json.dumps([
   [s.franja_actual(cfg, m), [s.es_apto(cfg, r, m) for r in rutas],
-   [s.tramo_actual(g, m, rutas) for g in cfg["grupos"]]] for m in range(0, 1440, 5)]}))
+   [s.tramo_actual(g, m, rutas) for g in cfg["grupos"]]] for m in range(0, 1440, 5)]))
 `
 
 const sinPython = spawnSync("python3", ["--version"]).status !== 0
@@ -119,12 +119,9 @@ test("Orion y seleccion_fondos.py ven la misma vigencia a cualquier hora", { ski
   const lib = fileURLToPath(new URL("../../../../../hypr/scripts/lib", import.meta.url))
   const r = spawnSync("python3", ["-B", "-c", PYTHON, lib], { input: JSON.stringify([cfg, PATHS]), encoding: "utf8" })
   assert.equal(r.status, 0, r.stderr)
-  assert.deepEqual(JSON.parse(r.stdout), {
-    limites: limites(cfg),
-    horas: Array.from({ length: 288 }, (_, i) => i * 5).map(m => [
-      franjaActual(cfg, m)?.id ?? null,
-      PATHS.map(p => esApto(cfg, p, m)),
-      cfg.grupos.map(g => tramoVigente(g, m)),
-    ]),
-  })
+  assert.deepEqual(JSON.parse(r.stdout), Array.from({ length: 288 }, (_, i) => i * 5).map(m => [
+    franjaActual(cfg, m)?.id ?? null,
+    PATHS.map(p => esApto(cfg, p, m)),
+    cfg.grupos.map(g => tramoVigente(g, m)),
+  ]))
 })

@@ -94,14 +94,6 @@ export const gestos = crearFuenteArchivoJson<Gestos>({
 /** Lo único que necesita la ranura de la barra para montar o desmontar. */
 export const gestosActivos = createComputed([gestos], (g) => g.activo)
 
-/** Motivo por el que el último encendido no llegó a cuajar, si lo hubo. */
-export const gestosMotivo = createComputed([gestos], (g) => (g.activo ? null : g.motivo))
-
-/** El modo está encendido pero PAUSADO con el gesto de doble apertura. Es un
- *  estado que hay que poder ver de un vistazo: en él no responde nada, y sin
- *  señal es indistinguible de que se haya roto. */
-export const gestosEnEspera = createComputed([gestos], (g) => g.activo && g.estado === "espera")
-
 const NOMBRES_GESTO: Record<string, string> = {
   "swipe-derecha": "escritorio siguiente",
   "swipe-izquierda": "escritorio anterior",

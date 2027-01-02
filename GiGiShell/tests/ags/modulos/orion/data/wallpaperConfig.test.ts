@@ -116,7 +116,7 @@ test("grupos y tramos", () => {
   m.alternarEnTramo(gid, "13:00", "/f/nuevo.png")
   m.borrarTramo(gid, "13:00")
   assert.deepEqual([grupo().nombre, grupo().tramos.length], ["Mío", 2])
-  m.sacarDeGrupo("/f/a.png")
+  m.alternarEnTramo(gid, "07:00", "/f/a.png")
   assert.equal(JSON.stringify(cfg().grupos).includes("/f/a.png"), false)
 })
 

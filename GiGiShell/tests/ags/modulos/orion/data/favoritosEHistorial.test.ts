@@ -7,17 +7,12 @@ const RUTA = "/falso/datos/orion/favorites.json"
 const HISTORIAL = "/falso/datos/orion/historial.json"
 const app = (id: string, exec = id) => ({ id, name: id.toUpperCase(), exec, iconName: `i-${id}` })
 let validar: (l: any[]) => { list: any[]; anyChanged: boolean } = (list) => ({ list, anyChanged: false })
-let resolver: (a: any) => any = (a) => ({ available: true, changed: false, exec: a.exec })
-const invalidados: string[] = []
 const escritos: [string, any][] = []
 ficheros.set(RUTA, JSON.stringify([app("a"), app("viejo", "/opt/v1")]))
 validar = (l) => ({ list: l.map((x) => (x.id === "viejo" ? { ...x, exec: "/opt/v2" } : x)), anyChanged: true })
 simular({
   "gi://GLib": { default: GLib }, ags: { createState },
-  "./appResolver": {
-    validateFavorites: (l: any[]) => validar(l), resolveExec: (a: any) => resolver(a),
-    invalidateCache: (e: string) => invalidados.push(e),
-  },
+  "./appResolver": { validateFavorites: (l: any[]) => validar(l) },
   "../../../servicios/almacenamiento/json": {
     cargarJsonCrudo: () => ({ version: 1, entradas: [{ tipo: "app", accion: "abierta", id: "z", nombre: "Z", exec: "z", icono: "", ts: 1 }, { tipo: "raro" }] }),
     saveJsonAsync: (r: string, d: unknown) => escritos.push([r, d]),
@@ -51,16 +46,6 @@ test("fijar y quitar persiste, sin duplicados, y queda en el historial", () => {
     [1, [["b", "fijada", "i-b"], ["z", "abierta", ""]]])
   f.removeFavorite("b")
   assert.deepEqual([disco().map((x: any) => x.id), f.isFavorite("b")], [["a", "viejo"], false])
-})
-
-test("lanzar un favorito: olvida la caché, corrige la ruta o devuelve null", () => {
-  resolver = () => ({ available: true, changed: true, exec: "/opt/v3" })
-  assert.equal(f.healAndGetExec(f.favorites.get()[1]), "/opt/v3")
-  assert.equal(disco()[1].exec, "/opt/v3")
-  assert.equal(invalidados.at(-1), "/opt/v2")
-  resolver = () => ({ available: false })
-  assert.equal(f.healAndGetExec(f.favorites.get()[0]), null)
-  assert.equal(disco().length, 2, "no se borra el favorito por no encontrarlo")
 })
 
 test("historial: apps y atajos; olvidar lo que no está no reescribe", () => {

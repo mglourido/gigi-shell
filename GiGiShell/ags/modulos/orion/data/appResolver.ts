@@ -1,6 +1,6 @@
 // Auto-heals favoritos cuyo binario se movió o se reinstaló con otro nombre
 // (rolling releases, un `-bin`/`-git` cambiado por el estable…). Se ejecuta
-// al arrancar (`favorites.ts`) y al fallar un lanzamiento.
+// al arrancar (`favorites.ts`).
 
 import type Gio from "gi://Gio"
 import GLib from "gi://GLib"
@@ -55,10 +55,6 @@ export function checkExecExists(exec: string): boolean {
   const result = ENVOLTORIOS.has(extractBin(exec)) || estaInstalado(exec)
   _exists.set(programa, result)
   return result
-}
-
-export function invalidateCache(exec: string) {
-  _exists.delete(programaDe(exec))
 }
 
 // ── Alternative finder ────────────────────────────────────────────────────────

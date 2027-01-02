@@ -409,11 +409,6 @@ export function alternarEnTramo(gid: string, start: string, path: string) {
   })
 }
 
-/** Saca una imagen del grupo: vuelve a ser un fondo suelto. */
-export function sacarDeGrupo(path: string) {
-  editar(cfg => sinRuta(cfg, path))
-}
-
 // Vigilar ANTES de leer: wallpaper.sh puede publicar el fondo automático
 // durante el arranque. Leer primero dejaba un intervalo sin vigilancia y Orion
 // conservaba el tema anterior si el script escribía justo dentro de él.

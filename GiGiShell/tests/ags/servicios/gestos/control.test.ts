@@ -63,14 +63,15 @@ test("guardar escribe la versión y, si estaba encendido, lo reinicia", async ()
 test("los gestos solo se ofrecen con el entorno Python y el modelo, y el botón alterna", async () => {
   const hay = new Set<string>()
   glib.file_test = (r: string) => [...hay].some((n) => r.endsWith(n))
-  c.refrescarDisponibilidad()
-  assert.equal(c.gestosDisponibles.get(), false)
+  // Se mira al arrancar el shell: cada carga del módulo es un arranque.
+  let carga = 0
+  const disponibles = async () =>
+    (await import(`../../../../ags/servicios/gestos/control.ts?arranque=${++carga}`)).gestosDisponibles.get()
+  assert.equal(await disponibles(), false)
   hay.add("venv/bin/python")
-  c.refrescarDisponibilidad()
-  assert.equal(c.gestosDisponibles.get(), false, "sin modelo tampoco")
+  assert.equal(await disponibles(), false, "sin modelo tampoco")
   hay.add(".task")
-  c.refrescarDisponibilidad()
-  assert.equal(c.gestosDisponibles.get(), true)
+  assert.equal(await disponibles(), true)
 
   for (const [activo, verbo] of [[false, "on"], [true, "off"]] as const) {
     publicar({ activo })

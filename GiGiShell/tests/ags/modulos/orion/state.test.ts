@@ -96,7 +96,7 @@ test("suspender para un diálogo y reanudar tal cual, o soltando la app", () => 
   resuelto = { results: [fila({ meta: { exec: "c" } })] }
   m.setQuery("c")
   assert.equal(m.suspenderPanel(), true)
-  assert.deepEqual([m.orionVisible.get(), m.panelSuspendido()], [false, true])
+  assert.equal(m.orionVisible.get(), false)
   m.finalizarCierrePanel()
   m.reanudarPanel()
   assert.deepEqual([m.orionVisible.get(), m.searchQuery.get(), m.activeSection.get(), m.rightPanelVisible.get()],

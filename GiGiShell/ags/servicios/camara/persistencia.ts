@@ -160,13 +160,3 @@ export async function restaurarControles(camara: Camara) {
   await fijarControles(camara.nodo, Object.fromEntries(validos))
   return leerControles(camara.nodo)
 }
-
-/** Repone TODAS las cámaras presentes. Es lo que se llama al arrancar y en cada
- *  hotplug; sin cámaras conocidas no hace absolutamente nada. */
-export async function restaurarTodas() {
-  for (const camara of camaras.get()) {
-    if (Object.keys(ajustesDe(camara.clave).controles).length) {
-      await restaurarControles(camara)
-    }
-  }
-}

@@ -67,15 +67,6 @@ export const [suspensionFalsaActiva, _setActiva] = createState(false)
  *  suprimido (ver `plazoSuprimidoPorWakeUp`). */
 export const [segundosParaSuspensionReal, _setRestante] = createState<number | null>(null)
 
-/** Por qué el plazo de suspensión real no va a cumplirse, o `null` si sí va a cumplirse.
- *  Son dos motivos distintos y la UI tiene que poder decir CUÁL:
- *   · "wake-up"   → temporal: hay un Wake up vivo y al soltarlo el plazo se rearma.
- *   · "sustituto" → permanente mientras el ajuste esté puesto: no hay ninguna suspensión
- *                   real a la que salir, así que el plazo no es que esté en pausa, es que
- *                   no existe. */
-export const [motivoPlazoInactivo, _setMotivoPlazo] =
-  createState<"wake-up" | "sustituto" | null>(null)
-
 /** El plazo existe pero NO va a saltar porque hay un Wake up vivo. Es un estado propio y no
  *  un `null` a secas para que la UI pueda DECIRLO: un plazo que calladamente no se cumple es
  *  peor que no ofrecerlo. */
@@ -158,7 +149,6 @@ function replanificarPlazo() {
   const suprimido = !sustituto && mantenerDespiertoActivo.get()
   const hayPlazo = suspensionFalsaActiva.get() && minutos > 0
   _setSuprimido(hayPlazo && suprimido)
-  _setMotivoPlazo(!hayPlazo ? null : sustituto ? "sustituto" : suprimido ? "wake-up" : null)
 
   if (!suspensionFalsaActiva.get() || minutos <= 0 || suprimido || sustituto) {
     instanteSuspension = null

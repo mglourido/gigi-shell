@@ -20,7 +20,7 @@ test("cargar valida campo a campo y la autolimpieza no se enciende sola", () => 
   assert.equal(p.retenerJournal.get(), "200M")
   assert.equal(p.diasPapelera.get(), 30)
   assert.deepEqual(p.rutasPersonalizadas.get(), ["/falso/casa/proyecto/tmp"])
-  assert.deepEqual(p.accionesActivas(), ["papelera"])
+  assert.deepEqual([p.accionAutomatica("papelera").get(), p.accionAutomatica("registros").get()], [true, false])
 })
 
 test("los setters rechazan lo inválido sin tocar el fichero", () => {

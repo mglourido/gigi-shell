@@ -81,9 +81,6 @@ interface PanelSuspendido {
 
 let suspendido: PanelSuspendido | null = null
 
-/** Está Orion apartado a la fuerza (y por tanto su estado, congelado). */
-export function panelSuspendido(): boolean { return suspendido !== null }
-
 /**
  * Cierra Orion conservando exactamente dónde estaba. Devuelve `false` si no
  * había nada que suspender (Orion ya cerrado), para que quien llama sepa que no

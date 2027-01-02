@@ -117,21 +117,14 @@ function leer(): ConfigGestos {
 export const [configGestos, setConfigGestos] = createState<ConfigGestos>(leer())
 
 /** Hay entorno instalado, o sea que el modo puede llegar a arrancar. Sin esto,
- *  Ajustes enseñaría un interruptor que solo sabe fallar. */
-export const [gestosDisponibles, setGestosDisponibles] = createState(
+ *  Ajustes enseñaría un interruptor que solo sabe fallar. Se mira al arrancar el shell. */
+export const [gestosDisponibles] = createState(
   GLib.file_test(VENV, GLib.FileTest.IS_EXECUTABLE) && GLib.file_test(MODELO, GLib.FileTest.EXISTS),
 )
 
 /** Una orden en vuelo: el interruptor se deshabilita mientras dura. Encender
  *  tarda ~1 s (abrir la cámara) y dos pulsaciones seguidas se pisarían. */
 export const [gestosOcupado, setGestosOcupado] = createState(false)
-
-export function refrescarDisponibilidad() {
-  setGestosDisponibles(
-    GLib.file_test(VENV, GLib.FileTest.IS_EXECUTABLE) &&
-    GLib.file_test(MODELO, GLib.FileTest.EXISTS),
-  )
-}
 
 async function ejecutar(verbo: "on" | "off") {
   setGestosOcupado(true)

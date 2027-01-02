@@ -278,31 +278,6 @@ export function entidades(
   return salida
 }
 
-// ── Próximo límite ────────────────────────────────────────────────────────────
-
-/**
- * Todos los instantes del día en que la decisión (o esta vista) puede cambiar.
- *
- * NO existe aquí el "próximo cambio": esa cuenta atrás depende de QUÉ fondo hay
- * puesto (con un grupo mandan solo sus tramos; con un fondo suelto, solo las
- * franjas globales) y es la que arma el temporizador del planificador, así que
- * vive donde vive la decisión — `proximo_cambio` en `seleccion_fondos.py`.
- * Duplicarla aquí sería una segunda cuenta atrás capaz de discrepar de la que de
- * verdad se usa.
- */
-export function limites(cfg: WallpapersConfig): number[] {
-  const marcas = new Set<number>()
-  for (const f of cfg.franjas ?? []) {
-    const m = aMinutos(f.start); if (m !== null) marcas.add(m)
-  }
-  for (const g of cfg.grupos ?? [])
-    for (const t of g.tramos ?? []) {
-      const m = aMinutos(t.start); if (m !== null) marcas.add(m)
-    }
-  return [...marcas].sort((a, b) => a - b)
-}
-
-
 // ── Edición ───────────────────────────────────────────────────────────────────
 
 /**
