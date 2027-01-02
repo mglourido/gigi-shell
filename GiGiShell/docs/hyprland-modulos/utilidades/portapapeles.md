@@ -1,10 +1,9 @@
 # Portapapeles y selectores de rofi (`clipboard-history.sh`, `limpiar-portapapeles.sh`, `miniatura-portapapeles.sh`, `rofi-control.sh`, `rofi-launch.py`, `emoji-picker.sh`)
 
 `clipboard-history.sh start` arranca el watcher (`wl-paste --watch cliphist store`) con **`setsid --fork`**, no con `exec`:
-queda reparentado a init y sobrevive a quien lo lanzó (Hyprland y AGS llaman a `start`; con `exec` moría con AGS). Dos
-patrones de proceso con roles distintos: uno general (cualquier `-max-items`) detecta y **sustituye** un watcher con un
-límite antiguo sin perder el historial (`stop` no vale: también hace `cliphist wipe`), y uno exacto (límite actual) cubre
-«ya corre bien, no hacer nada».
+queda reparentado a init y sobrevive a quien lo lanzó (Hyprland y AGS llaman a `start`; con `exec` moría con AGS). `start`
+y `stop` reconocen solo el watcher con el límite actual (`-max-items 500`): **si cambias `limite_historial` con la sesión
+abierta, el anterior sigue grabando** y `stop` no lo mata; cierra la sesión para retirarlo.
 
 ## Selector (`picker`, SUPER+V)
 

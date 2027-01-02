@@ -24,7 +24,7 @@
 // BOOLEANO de GiGiShell (`clamavAutoUpdate` en security.json, ver modulos/ajustes/seguridad/
 // preferencias.ts) y quien actualiza es hypr/scripts/actualizar-firmas.sh --auto **una sola vez,
 // al arrancar Hyprland**, en silencio y solo si la base falta o pasa de un día. Durante la sesión
-// no queda nada corriendo: ni reloj, ni servicio, ni reintentos.
+// GiGiShell no deja nada corriendo: ni reloj, ni servicio, ni reintentos.
 //
 // **Este módulo tampoco sondea nada.** `refreshClamavState()` se llama al montar la tarjeta y tras
 // una orden del helper — no hay `setInterval` ni `Gio.FileMonitor`. Si se añade uno algún día,
@@ -92,7 +92,7 @@ function readDbEpoch(): number | null {
 
 export const [clamavDbEpoch, _setClamavDbEpoch] = createState<number | null>(readDbEpoch())
 // Estado del servicio PERIÓDICO heredado (`clamav-freshclam`). Ya no es el interruptor de nada:
-// solo sirve para detectar que sigue encendido y apagarlo (ver `apagarServicioPeriodico`).
+// solo sirve para avisar en la tarjeta de que está corriendo; gestionarlo es del administrador.
 // `null` = todavía no se ha podido consultar (no es lo mismo que "desactivado"), igual que el
 // `boolean | null` de teclaCedidaAHyprland.
 export const [clamavServicioPeriodico, _setClamavServicioPeriodico] = createState<boolean | null>(null)

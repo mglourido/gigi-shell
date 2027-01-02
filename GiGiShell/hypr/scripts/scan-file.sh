@@ -54,18 +54,18 @@ name="$(basename -- "$f")"
 [[ -n "$f" && -e "$f" ]] || { notificar analisis.sin-archivo -u critical "$APP" "No existe: $f" -t 8000; exit 1; }
 
 # La cola de eventd recibe el análisis cuando hay un monitor atendiendo.
-# El código 3 indica que no hay respuesta del monitor y permite el análisis local.
+# Solo el código 1 es un rechazo suyo, con el motivo en stderr. Con cualquier otro (3: no hay
+# monitor; 101, 127, 132…: el binario no funciona) se analiza aquí: un eventd roto no puede
+# dejar el archivo sin analizar.
 eventd="$HOME/.local/bin/gigishell-eventd"
 if [[ -x "$eventd" ]]; then
-    if "$eventd" --pedir analizar "$f" 2>/dev/null; then
-        exit 0
-    else
-        rc=$?
-        if (( rc != 3 )); then
-            notificar analisis.sin-analizar -u critical "$APP" "El monitor no aceptó el análisis de $name." -t 8000
-            exit "$rc"
-        fi
-    fi
+    motivo=$("$eventd" --pedir analizar "$f" 2>&1 >/dev/null)
+    case $? in
+        0) exit 0 ;;
+        1) notificar analisis.sin-analizar -u critical "$APP" \
+               "El monitor no aceptó el análisis de $name${motivo:+: $motivo}" -t 8000
+           exit 1 ;;
+    esac
 fi
 
 # Opciones de clamscan y lectura de su salida. Sin la librería no se analiza: un veredicto a
