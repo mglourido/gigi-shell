@@ -4,7 +4,7 @@
 // añade al final, y el recorte (500 entradas por fichero) se hace al arrancar.
 use std::collections::HashMap;
 use std::fs;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 
@@ -54,10 +54,21 @@ impl Historial {
         let mut linea = serde_json::to_string(entrada).map_err(io::Error::other)?;
         linea.push('\n');
         let mut f = fs::OpenOptions::new()
+            .read(true)
             .append(true)
             .create(true)
             .mode(0o600)
             .open(&self.ruta)?;
+        // Una escritura cortada deja la última línea sin cerrar: pegada a ella, esta
+        // entrada tampoco se entendería y se perdería sin avisar.
+        if f.seek(SeekFrom::End(0))? > 0 {
+            f.seek(SeekFrom::End(-1))?;
+            let mut ultimo = [0u8; 1];
+            f.read_exact(&mut ultimo)?;
+            if ultimo != *b"\n" {
+                linea.insert(0, '\n');
+            }
+        }
         // Una sola escritura por línea: con O_APPEND, dos no se entrelazan.
         f.write_all(linea.as_bytes())
     }
@@ -198,7 +209,7 @@ mod tests {
     }
 
     /// Disco lleno o apagón a media escritura: la línea puede quedar cortada a
-    /// mitad de un carácter, y lo que se añada después se pega a ella.
+    /// mitad de un carácter. Solo se pierde ella: lo que se añada después va en su propia línea.
     #[test]
     fn una_linea_cortada_a_mitad_de_caracter_no_tumba_el_historial() {
         let dir = tempfile::tempdir().unwrap();
@@ -207,12 +218,12 @@ mod tests {
         h.anadir(&entrada(10, "/a", Resultado::Denegado)).unwrap();
         let mut f = fs::OpenOptions::new().append(true).open(&ruta).unwrap();
         f.write_all(b"{\"fecha\":20,\"ruta\":\"/contrase\xc3").unwrap();
-        h.anadir(&entrada(30, "/a", Resultado::Denegado)).unwrap(); // se pega a la rota
+        h.anadir(&entrada(30, "/a", Resultado::Denegado)).unwrap();
         h.anadir(&entrada(40, "/a", Resultado::Denegado)).unwrap();
 
         let fechas: Vec<u64> = h.leer("/a", 10).unwrap().iter().map(|e| e.fecha).collect();
-        assert_eq!(fechas, vec![40, 10]);
-        assert_eq!(h.contar_denegados_desde(0).unwrap(), 2);
+        assert_eq!(fechas, vec![40, 30, 10]);
+        assert_eq!(h.contar_denegados_desde(0).unwrap(), 3);
     }
 
     #[test]
