@@ -1163,36 +1163,36 @@ configure_default_shell() {
   zsh_path="$(command -v zsh 2>/dev/null || true)"
   [[ -n "$zsh_path" ]] || {
     warn "Zsh no está instalado; el shell predeterminado se queda como estaba."
-    return
+    return 1
   }
   # Sin esta línea en /etc/shells, chsh lo rechaza para un usuario sin privilegios (y
   # login/SDDM tratarían la cuenta como restringida). El paquete `zsh` la añade solo;
   # comprobarlo distingue "falta el paquete a medio instalar" de "no pude cambiarlo".
   grep -Fxq "$zsh_path" /etc/shells || {
     warn "$zsh_path no figura en /etc/shells; no puedo activarlo como shell predeterminado."
-    return
+    return 1
   }
 
   current_user="$(id -un)"
   current_shell="$(getent passwd "$current_user" | cut -d: -f7)"
   if shell_de_login_es "$current_user" "$zsh_path"; then
     info "Zsh ya es el shell predeterminado de $current_user."
-    return
+    return 0
   fi
 
   if (( ! CAMBIAR_SHELL )); then
     info "Se conserva el shell de inicio actual ($current_shell)."
-    return
+    return 0
   fi
 
   info "Estableciendo Zsh como shell predeterminado de $current_user (shell actual: $current_shell) ..."
-  sudo chsh -s "$zsh_path" "$current_user" || true
-  if shell_de_login_es "$current_user" "$zsh_path"; then
+  if sudo chsh -s "$zsh_path" "$current_user" && shell_de_login_es "$current_user" "$zsh_path"; then
     info "Zsh quedó como shell predeterminado de $current_user; surte efecto al volver a iniciar sesión."
-    return
+    return 0
   fi
   warn "No se pudo cambiar el shell a Zsh (sigue siendo $current_shell). Ejecuta: chsh -s '$zsh_path'"
-  }
+  return 1
+}
 
   case "$MODO_INSTALACION" in
   solo-paquetes) info "Modo: solo instalar paquetes." ;;
@@ -2252,7 +2252,6 @@ configure_default_shell() {
     fi
 
   # --- 11. Verificación y notas finales ---
-  if (( ! ACTUALIZAR )); then configure_default_shell; fi
 
 # La validación ya no aborta con `die`. Morir aquí imprimía "la instalación no está
 # completa" y CORTABA antes de las notas finales, que es justo donde se explica qué hacer
@@ -2267,11 +2266,22 @@ if (( ! DESARROLLO )); then limpiar_temporales; fi
 preflight_fallo=0
 if [ -x "$GIGISHELL/bin/preflight.sh" ]; then
   info "Validando la instalación ..."
-  HOME="$HOME" GIGISHELL="$GIGISHELL" "$GIGISHELL/bin/preflight.sh" --installed \
-    || preflight_fallo=1
+  if (( ! ACTUALIZAR && CAMBIAR_SHELL )); then
+    # Primero comprueba que Zsh y sus ficheros arrancan bien. Solo tras pasar
+    # preflight cambia el shell de login, para no dejar al usuario en una shell
+    # recién seleccionada cuya configuración esté rota.
+    HOME="$HOME" GIGISHELL="$GIGISHELL" PREFLIGHT_DEFER_LOGIN_SHELL=1 \
+      "$GIGISHELL/bin/preflight.sh" --installed || preflight_fallo=1
+  else
+    HOME="$HOME" GIGISHELL="$GIGISHELL" "$GIGISHELL/bin/preflight.sh" --installed \
+      || preflight_fallo=1
+  fi
 else
   warn "No se encontró bin/preflight.sh; no puedo validar la instalación."
   preflight_fallo=1
+fi
+if (( ! preflight_fallo && ! ACTUALIZAR && CAMBIAR_SHELL )); then
+  configure_default_shell || preflight_fallo=1
 fi
 # Los de los binarios Rust ya se han pasado al compilarlos.
 if (( DESARROLLO && EJECUTAR_TESTS )) && [[ -f "$GIGISHELL/tests/ejecutar.sh" ]]; then

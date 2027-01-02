@@ -31,12 +31,22 @@ local function modo(m)
   return (m:gsub("Hz$", ""))
 end
 
+-- Una preferencia antigua o una API nueva puede rechazar solo este monitor.
+-- El comodín de monitores.lua ya está registrado y las demás preferencias deben
+-- seguir aplicándose.
+local function aplicar_monitor(descripcion, spec)
+  local ok, err = pcall(hl.monitor, spec)
+  if not ok then
+    util.notificar("no se pudo aplicar el monitor «" .. descripcion .. "»: " .. tostring(err):sub(1, 120))
+  end
+end
+
 for descripcion, pref in pairs(monitores) do
   if type(descripcion) == "string" and descripcion ~= "" and type(pref) == "table" then
     local salida = "desc:" .. descripcion
 
     if pref.enabled == false then
-      hl.monitor({ output = salida, disabled = true })
+      aplicar_monitor(descripcion, { output = salida, disabled = true })
     else
       -- Los campos ausentes se OMITEN a propósito, para que mande el default del
       -- compositor en vez de un valor inventado aquí.
@@ -56,7 +66,7 @@ for descripcion, pref in pairs(monitores) do
       if type(pref.sdrBrightness) == "number" then spec.sdrbrightness = pref.sdrBrightness end
       if type(pref.sdrSaturation) == "number" then spec.sdrsaturation = pref.sdrSaturation end
 
-      hl.monitor(spec)
+      aplicar_monitor(descripcion, spec)
     end
   end
 end
