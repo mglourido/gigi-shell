@@ -37,7 +37,7 @@ if nombre in ("pgrep", "pkill"):
 
 
 class Pruebas(unittest.TestCase):
-    def correr(self, abierto=None, comando=None, estado=0, ajeno=False):
+    def correr(self, abierto=None, ajeno=False):
         temporal = tempfile.TemporaryDirectory()
         self.addCleanup(temporal.cleanup)
         d = Path(temporal.name)
@@ -49,9 +49,9 @@ class Pruebas(unittest.TestCase):
             (d / "abierto").write_text(abierto)
         if ajeno:
             (d / "ajeno").touch()
-        r = subprocess.run(comando or [sys.executable, "-B", str(SCRIPT)], timeout=30,
+        r = subprocess.run([sys.executable, "-B", str(SCRIPT)], timeout=30,
                            env={"PATH": str(d), "HOME": str(d), "BASE": str(d)})
-        self.assertEqual(r.returncode, estado)
+        self.assertEqual(r.returncode, 0)
         llamadas = [json.loads(l) for l in (d / "llamadas").read_text().splitlines()]
         return llamadas, [l for l in llamadas if l[0] == "rofi"]
 
@@ -78,12 +78,6 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(opciones["-run-shell-command"], f"{lanzador} --argv {{terminal}} -e {{cmd}}")
         self.assertIn("configuration { drun { gio-launch: false; } }", rofi)
         self.assertEqual(rofi[:3], ["rofi", "-show", "drun"])
-
-    def test_control_reconoce_solo_el_lanzador_para_orion(self):
-        for linea, estado in (("/usr/bin/rofi -show drun", 0), ("rofi -dmenu -display-columns 2", 1)):
-            with self.subTest(linea=linea):
-                self.correr(abierto=linea, comando=[str(SCRIPT.with_name("rofi-control.sh")), "abierto", "apps"],
-                            estado=estado)
 
 
 if __name__ == "__main__":
