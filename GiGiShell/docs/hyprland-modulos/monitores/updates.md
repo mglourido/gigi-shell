@@ -45,6 +45,10 @@ perdía una instalación terminada durante `run_check` y dejaba `updates.json` o
   --cacheonly`, caché de APT). El arranque y el intervalo mantienen sus consultas completas, y antes de la
   primera se refresca localmente el estado de la sesión anterior. Sin `inotify-tools` o si falla la
   vigilancia queda el respaldo periódico; con `updatesPeriodic` apagado, el proceso sale.
+- **`pacman -Qu` sale con 1 tanto sin pendientes como al fallar**; se distinguen por stderr. Tratar todo 1 como
+  error dejaba el icono puesto tras instalarlo todo. Además, en un refresco local (p. ej. al arrancar, con `/tmp`
+  vacío) la BD del sistema puede ser más vieja que la de `checkupdates`: si no ve pendientes, el aviso solo se
+  retira cuando ningún paquete con icono sigue en la versión `from` publicada.
 - **`blocking()`** (hijo en segundo plano + `wait`) envuelve la lectura del pipe y los `sleep`: un `read`
   directo tenía una carrera (un SIGTERM justo antes de entrar a leer quedaba pendiente hasta otro evento).
   Al salir se cierra el descriptor y se mata y recoge el vigilante: desactivar el monitor no deja un
@@ -79,4 +83,6 @@ re-exec al encender): solo periodic/interval piden reiniciar el script.
 
 Pruebas sin red ni instalaciones: `python3 tests/hypr/scripts/updates-monitor.test.py -v` (eventos durante
 consultas, transacciones largas y seguidas, SIGTERM, respaldo sin vigilancia, refresco local, generación del
-JSON, aplazamiento por juego con archivos ausentes y pids muertos).
+JSON, aplazamiento por juego con archivos ausentes y pids muertos; formatos y códigos de salida de Arch/Fedora,
+incluido `checkupdates` sin actualizaciones, error remoto y respaldo local con `pacman`). `bash tests/hypr/scripts/updates-monitor.test.sh`
+comprueba la detección de Debian/Ubuntu, el filtro de GPU y las preferencias de arranque.
