@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pruebas de usb-open.sh: bash tests/hypr/scripts/usb-open.test.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades basename sed awk
 MONTAJES=$T/mounts
 anotar notify-send

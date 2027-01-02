@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shell-local.sh: crea los locales de las shells sin pisar nunca uno del usuario sin respaldo.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
 utilidades date mkdir mktemp chmod mv ln rm cat grep awk dirname readlink find sort xargs
 copiar shell-local.sh

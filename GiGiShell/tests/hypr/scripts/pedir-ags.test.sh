@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de pedir-ags.sh: bash tests/hypr/scripts/pedir-ags.test.sh
 # Contrato: código 0 solo si AGS atendió; todo lo demás deja actuar a la reserva del llamador.
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades sh timeout sleep
 pedir() { falso ags "$1"; aislado "$GUIONES/pedir-ags.sh" suspend 2>/dev/null; }
 

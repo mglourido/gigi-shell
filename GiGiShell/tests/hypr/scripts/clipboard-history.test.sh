@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pruebas de clipboard-history.sh: bash tests/hypr/scripts/clipboard-history.test.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash awk cat cmp dirname jq grep mktemp rm tr wc
 CONFIG="$CASA/config alternativa"
 mkdir -p "$CONFIG/gigishell"

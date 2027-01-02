@@ -2,7 +2,7 @@
 # esperar-arranque.sh: sale en cuanto systemd terminó y hay ruta, nunca antes del mínimo ni después
 # del máximo. Si saliera antes, el chequeo de arranque avisaría en un equipo sano.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat grep rm
 falso sleep "echo \"sleep \$1\" >> '$REG'"
 # estado: una palabra por consulta; agotadas, se repite la última.

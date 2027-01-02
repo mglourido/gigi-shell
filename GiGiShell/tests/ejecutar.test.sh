@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ejecutar.sh: opciones, filtro, fallos y las dos ejecuciones en paralelo (AGS y jaulas).
-source "$(dirname "$(readlink -f "$0")")/hypr/scripts/_aislado.sh"
-utilidades bash dirname find mktemp readlink rm sed sleep sort tail timeout touch
+source "$(dirname "$0")/hypr/scripts/_aislado.sh"
+utilidades bash dirname find mktemp rm sed sleep sort tail timeout touch
 
 # node y python3 falsos: ejecutan cada «test» con bash, así no hacen falta aquí.
 falso node '[[ $1 == -p ]] && { echo true; exit; }

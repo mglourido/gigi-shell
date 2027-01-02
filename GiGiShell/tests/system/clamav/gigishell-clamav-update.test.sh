@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gigishell-clamav-update: actualiza dejando el servicio como estaba; `purge` no sigue enlaces.
-source "$(dirname "$(readlink -f "$0")")/../../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/system/clamav
 utilidades find date
 copiar gigishell-clamav-update.sh '/var/lib/clamav' "$T/db"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ram-monitor.sh: parseo de meminfo e histéresis del aviso.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat jq rm grep
 anotar notify-send
 copiar ram-monitor.sh '< /proc/meminfo' "< $T/meminfo"

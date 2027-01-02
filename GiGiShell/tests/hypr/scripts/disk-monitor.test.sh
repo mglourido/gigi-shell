@@ -2,7 +2,7 @@
 # disk-monitor.sh: parseo de `df`, agrupación y marca. El umbral y la marca compartida con AGS
 # ya los cubre tests/ags/servicios/disco/alerta.test.ts.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat tail mkdir rm grep
 anotar notify-send
 falso df "cat '$T/df'"

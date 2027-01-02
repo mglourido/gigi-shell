@@ -19,7 +19,7 @@
 # Sale con 1 si falla alguno. Lo que no se puede ejecutar aquí (falta node, cargo…) sale como
 # OMITIDO, que no es un fallo pero tampoco una comprobación.
 set -uo pipefail
-cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
+cd "$(dirname "$0")/.." || exit 1
 
 solo_binarios=0 sin_binarios=0 jaulas=0 sin_jaulas=0 filtro=""
 for a in "$@"; do

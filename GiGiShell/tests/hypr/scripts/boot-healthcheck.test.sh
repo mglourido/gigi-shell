@@ -3,7 +3,7 @@
 # arranque), cada problema con su dato legible, y el resumen a partir de tres.
 # Los falsos imitan el formato real de systemctl, journalctl y systemd-analyze.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades ls grep wc tail mv date mkdir awk paste sort tr sed head cat basename timeout id rm dirname
 LOG=$CASA/.cache/gigishell/boot-healthcheck.log
 S=$T/sis

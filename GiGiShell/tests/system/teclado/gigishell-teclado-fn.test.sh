@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gigishell-teclado-fn: el estado sale de los ficheros y del parámetro de hid_apple.
-source "$(dirname "$(readlink -f "$0")")/../../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/system/teclado
 utilidades cat rm chmod ls grep
 copiar gigishell-teclado-fn.sh '/etc/modprobe.d' "$T/modprobe.d" '/etc/tmpfiles.d' "$T/tmpfiles.d" \

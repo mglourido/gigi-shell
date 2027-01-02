@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lib/notif-agrupar.sh: recuentos, lista y texto literal.
 # shellcheck source=../_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/../_aislado.sh"
+source "$(dirname "$0")/../_aislado.sh"
 utilidades cat rm sleep grep
 falso notify-send "a=\"\$*\"; printf 'notify-send %s\n' \"\${a//\$'\n'/⏎}\" >> '$REG'; [[ \" \$* \" != *' -p '* ]] || echo 77"
 

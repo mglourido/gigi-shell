@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # apps-inicio.sh: qué apps lanza, con qué reglas, una vez por sesión, y sus reservas.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/inicializador
 utilidades jq sed base64 mkdir cat
 anotar sleep setsid

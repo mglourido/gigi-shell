@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # preflight.sh: este checkout pasa la validación, y uno incompleto no.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 utilidades bash dirname find sed grep sort python3 jq
 falso git 'exit 1'
 

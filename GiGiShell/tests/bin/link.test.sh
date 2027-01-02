@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # link.sh: enlaza sin destruir nada (ni lo del usuario ni el origen en el repo) y usa las rutas XDG activas.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
 utilidades readlink date dirname basename mkdir mv ln rm rmdir cmp grep find sort xargs cat cp mktemp
 falso git 'exit 1'

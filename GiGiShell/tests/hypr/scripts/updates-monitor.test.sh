@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de updates-monitor.sh (arranque, --revisar y ramas que no toca updates-monitor.test.py):
 #   bash tests/hypr/scripts/updates-monitor.test.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash jq awk tr dirname mktemp mv rm mkdir nice cat grep date timeout
 falso ionice 'shift; exec "$@"'
 PREFS=$CASA/.config/gigishell/preferences.json

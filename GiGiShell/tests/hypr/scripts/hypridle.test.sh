@@ -2,7 +2,7 @@
 # hypridle.sh: traduce los tiempos de Ajustes a las variables que usa hypridle.conf. Un valor malo
 # no puede colarse: 0 dispararía la suspensión al instante. Mismo criterio que normalizarInactividad().
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades jq mkdir mktemp mv sleep cat grep tail
 JSON=$CASA/.config/gigishell/inactividad.json
 DERIVADO=$CASA/.cache/gigishell/hypridle.conf

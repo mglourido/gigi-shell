@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de actualizar-firmas.sh: bash tests/hypr/scripts/actualizar-firmas.test.sh
 # Contrato: --auto nunca avisa y solo descarga si toca. sudo y el ayudante son falsos.
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash date stat mkdir dirname jq flock
 anotar notify-send
 falso sudo "echo \"sudo \$*\" >> '$REG'; [[ -f '$T/err' ]] && { printf '%s\n' \"\$(< '$T/err')\" >&2; exit 1; }; exit 0"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # kitty-profile.sh: elige por batería real, no pisa archivos y vuelve atrás si Kitty no valida.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
 utilidades dirname mkdir ln mv rm readlink cat
 mkdir -p "$T/guion/lib"

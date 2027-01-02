@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pruebas de abrir-gestor-archivos.sh: bash tests/hypr/scripts/abrir-gestor-archivos.test.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash
 anotar gio dolphin
 falso xdg-mime "printf '%s\n' \"\$(< '$T/mime')\""

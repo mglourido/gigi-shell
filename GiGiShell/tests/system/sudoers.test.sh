@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plantillas de sudoers: las acepta el sudo instalado y solo conceden helpers propios.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 utilidades sed grep
 command -v visudo >/dev/null || { echo "sin visudo: nada que comprobar"; exit 0; }
 utilidades visudo

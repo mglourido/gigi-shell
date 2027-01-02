@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de lib/usb-sucios.sh: bash tests/hypr/scripts/lib/usb-sucios.test.sh
 # El UUID sale del propio pendrive y acaba siendo un nombre de fichero: hay que validarlo.
-source "$(dirname "$(readlink -f "$0")")/../_aislado.sh"
+source "$(dirname "$0")/../_aislado.sh"
 utilidades mkdir rm
 falso lsblk "printf '%s\n' \"\$(< '$T/uuid')\""
 DIR=$RUN/gigishell-usb-sucios

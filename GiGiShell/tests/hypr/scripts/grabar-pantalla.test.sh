@@ -3,7 +3,7 @@
 # codificador degrada sin perder la grabación y un estado viejo nunca mata un proceso ajeno.
 # El wf-recorder es un falso, pero un PROCESO de verdad: el script lo reconoce por /proc.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades jq awk grep flock tail mkdir rm date sleep cat dirname
 PYTHON=$(command -v python3) || { echo "FALLO: hace falta python3"; exit 1; }
 anotar notify-send

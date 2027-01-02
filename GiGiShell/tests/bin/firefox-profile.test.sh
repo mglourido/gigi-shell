@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # firefox-profile.sh: en qué perfil de Firefox acaba el user.js y qué pasa si algo falla.
-source "$(dirname "$(readlink -f "$0")")/../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/bin
 utilidades dirname grep sed sort uniq cat chmod mktemp rm ln mv cmp readlink mkdir rmdir head awk date find
 anotar firefox

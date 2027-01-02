@@ -2,7 +2,7 @@
 # emoji-picker.sh: la segunda pulsación cierra SU rofi y no otro; con otro rofi abierto lo cambia por
 # el suyo; si falta una pieza avisa sin cerrar nada.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades grep sleep cat rm dirname
 anotar notify-send rofi wl-copy wl-paste wtype
 falso rofimoji "printf '%s\n' \"\$@\" > '$T/rofimoji'"

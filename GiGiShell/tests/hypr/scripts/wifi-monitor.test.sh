@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # wifi-monitor.sh: transiciones de `nmcli monitor`, portal cautivo y equipos sin wifi.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat awk grep
 anotar notify-send
 S=$T/net

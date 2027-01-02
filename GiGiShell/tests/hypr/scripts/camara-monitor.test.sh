@@ -2,7 +2,7 @@
 # camara-monitor.sh: qué nodos vigila y qué JSON deja para el indicador de la barra.
 # Los nodos son enlaces a /dev/null (nodos de carácter); no se toca ninguna cámara.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat sed head sort date mkdir mv rm jq grep
 anotar notify-send inotifywait
 mkdir -p "$T/dev"

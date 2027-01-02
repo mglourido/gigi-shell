@@ -2,7 +2,7 @@
 # apagado-preventivo.sh: cuándo apaga, cuándo hiberna y cuándo NO debe cerrar nada.
 # systemctl, hyprctl, busctl y sleep son falsos: nada se apaga de verdad.
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades cat rm flock jq grep touch
 anotar notify-send sync
 

@@ -2,7 +2,7 @@
 # wallpaper.sh: que el fondo pedido se aplique y se guarde, que un fallo de cada pieza se degrade sin
 # dejar el escritorio en negro, y el relevo con un fondo de vídeo (mpvpaper y su IPC falsos).
 # shellcheck source=_aislado.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades jq readlink dirname mkdir mktemp mv rm grep shuf cat setsid ln ps
 PYTHON=$(command -v python3) || { echo "FALLO: hace falta python3"; exit 1; }
 limpiar_procesos() {   # solo los falsos que ha arrancado este test

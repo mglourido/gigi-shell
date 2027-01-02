@@ -2,7 +2,7 @@
 # Pruebas de lib/clamav.sh: bash tests/hypr/scripts/lib/clamav.test.sh
 set -u
 # shellcheck source=../../../../hypr/scripts/lib/clamav.sh
-source "$(dirname "$(readlink -f "$0")")/../../../../hypr/scripts/lib/clamav.sh"
+source "$(dirname "$0")/../../../../hypr/scripts/lib/clamav.sh"
 fallos=0
 comprobar() {   # $1 esperado  $2 código  $3 salida
     local r; r=$(clamav_veredicto "$3" "$2")

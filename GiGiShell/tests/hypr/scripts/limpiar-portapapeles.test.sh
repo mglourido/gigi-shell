@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pruebas de limpiar-portapapeles.sh: bash tests/hypr/scripts/limpiar-portapapeles.test.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash dirname jq
 CONFIG="$CASA/config alternativa"
 mkdir -p "$CONFIG/gigishell"

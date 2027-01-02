@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pruebas de scan-downloads.sh: bash tests/hypr/scripts/scan-downloads.test.sh
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades bash
 anotar notify-send
 falso xdg-user-dir "printf '%s\n' \"\$(< '$T/xdg')\""

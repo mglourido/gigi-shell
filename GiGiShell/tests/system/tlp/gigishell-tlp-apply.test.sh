@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gigishell-tlp-apply: cambia /etc/tlp.conf y, si TLP lo rechaza, deja lo anterior.
-source "$(dirname "$(readlink -f "$0")")/../../hypr/scripts/_aislado.sh"
+source "$(dirname "$0")/../../hypr/scripts/_aislado.sh"
 GUIONES=$RAIZ/system/tlp
 utilidades cat rm cp mv chmod mktemp awk grep flock sleep
 ETC=$T/etc

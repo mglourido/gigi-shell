@@ -2,7 +2,7 @@
 # Pruebas de usb-monitor.sh: bash tests/hypr/scripts/usb-monitor.test.sh
 # Se le da un flujo de udev inventado: un enchufe un aviso, hermanos agrupados, nombre al
 # desconectar y la marca de «sucio».
-source "$(dirname "$(readlink -f "$0")")/_aislado.sh"
+source "$(dirname "$0")/_aislado.sh"
 utilidades rm mkdir mv basename sleep
 anotar notify-send
 USB=/devices/falso/usb9
