@@ -28,6 +28,23 @@ test("enfocar y cerrar van dirigidos a la dirección, con o sin 0x", async () =>
   ])
 })
 
+test("enfocar una app prueba clase y cae al título si Hyprland no encuentra la clase", async () => {
+  sistema.responder = () => "warning: window not found"
+  await a.enfocarAplicacionPorNombre("Editor")
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='class:(?i)editor'})"],
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='title:(?i)editor'})"],
+  ])
+})
+
+test("el nombre de app externo se filtra antes de construir Lua, y vacío no ejecuta", async () => {
+  await a.enfocarAplicacionPorNombre(`a'\"; $(touch malo) \`touch malo\``)
+  await a.enfocarAplicacionPorNombre("$()'")
+  assert.deepEqual(ejecutados, [
+    ["hyprctl", "dispatch", "hl.dsp.focus({window='class:(?i)atouchmalotouchmalo'})"],
+  ])
+})
+
 test("pantalla completa y maximizar actúan sobre la ventana antes de enfocarla", async () => {
   await a.alternarPantallaCompletaVentana("abc")
   await a.alternarMaximizarVentana("abc")

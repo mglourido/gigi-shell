@@ -1,6 +1,6 @@
 import { createState } from "ags"
 import GLib from "gi://GLib"
-import AstalHyprland from "gi://AstalHyprland"
+import { nombreMonitorEnfocado } from "../../servicios/escritorios/monitor"
 
 // Los llamadores (botón de encendido y apagado preventivo) ejecutan la acción por su cuenta.
 // El margen retira el aviso si perdemos su cierre, por ejemplo tras un hyprctl reload.
@@ -81,11 +81,7 @@ function pararTemporizadores() {
 }
 
 function monitorEnfocado(): string {
-  try {
-    return AstalHyprland.get_default()?.get_focused_monitor()?.name ?? ""
-  } catch (_) {
-    return ""
-  }
+  return nombreMonitorEnfocado()
 }
 
 /** Abre (o reinicia) la cuenta atrás. Devuelve false si la acción no se conoce. */

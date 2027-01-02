@@ -12,10 +12,10 @@
 // que ignora lo que le pidas (ver hypr/CLAUDE.md, "El config es LUA").
 
 import { execAsync } from "ags/process"
-import AstalHyprland from "gi://AstalHyprland"
 import { idEscritorioEnfocado } from "../escritorios/escritorioEnfocado"
+import { obtenerHyprland } from "../escritorios/controlador"
 
-const hypr = AstalHyprland.get_default()
+const hypr = obtenerHyprland()
 
 function normalizar(direccion: string): string {
   return direccion.startsWith("0x") ? direccion : `0x${direccion}`
@@ -41,6 +41,19 @@ function despacharYEnfocar(expr: string, dir: string): Promise<string> {
 /** Enfoca la ventana (y con ello salta a su escritorio). */
 export function enfocarVentana(direccion: string): Promise<unknown> {
   return despachar(`hl.dsp.focus({window='address:${normalizar(direccion)}'})`).catch(() => {})
+}
+
+/** Busca la app por clase y luego título (el app_name de una notificación es dato externo). */
+export async function enfocarAplicacionPorNombre(nombreAplicacion: string): Promise<void> {
+  const nombre = nombreAplicacion.toLowerCase().replace(/[^a-z0-9._-]/g, "")
+  if (!nombre) return
+  try {
+    const salida = await despachar(`hl.dsp.focus({window='class:(?i)${nombre}'})`)
+    if (salida.trim() === "ok") return
+  } catch {
+    // Igual que antes: si clase no encuentra o no puede enfocar, se prueba el título.
+  }
+  try { await despachar(`hl.dsp.focus({window='title:(?i)${nombre}'})`) } catch (_) {}
 }
 
 /** Mueve la ventana al escritorio activo del monitor con foco y la enfoca. */

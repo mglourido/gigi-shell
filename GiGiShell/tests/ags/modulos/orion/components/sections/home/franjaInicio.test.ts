@@ -64,7 +64,7 @@ if (!sinAgs) {
       "ags/modulos/orion/components/sections/home/volumenApp": { crearVolumenApp: () => ({
         fila: widget("volumen"), enlazar() {}, arrastrando: () => false, alSoltar() {} }) },
       "ags/servicios/escritorios/escritorioEnfocado": { idEscritorioEnfocado: () => 2 },
-      "ags/servicios/escritorios/controlador": { suscribirDatosEscritorios: (f: () => void) => {
+      "ags/servicios/escritorios/controlador": { obtenerHyprland: () => ({ get_clients: () => ventanas }), suscribirDatosEscritorios: (f: () => void) => {
         avisarVentanas = f; f(); return () => { avisarVentanas = null } } },
       "ags/servicios/ventanas/emergentesX11": { filtrarVentanasDeUsuario: (v: any[]) => v },
       "ags/servicios/aplicaciones/entradasEscritorio": { obtenerEntradaEscritorio: (c: any) => ({ nombre: c.class.toUpperCase() }) },

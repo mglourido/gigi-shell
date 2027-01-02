@@ -1,7 +1,7 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { createComputed, createState, onCleanup } from "ags"
-import AstalHyprland from "gi://AstalHyprland"
+import { obtenerHyprland } from "../../servicios/escritorios/controlador"
 import { cpuRamHabilitado } from "./funciones/estado"
 
 import Reloj from "./indicadores/tiempo/Reloj"
@@ -295,7 +295,7 @@ export default function Barra(gdkmonitor: Gdk.Monitor) {
   bajas.push(powerSaveActive.subscribe(sincronizarCongelada))
   sincronizarCongelada()
 
-  const hyprland = AstalHyprland.get_default()
+    const hyprland = obtenerHyprland()
   const nombreMonitor = gdkmonitor.get_connector() ?? ""
   const esMonitorEnfocado = () => {
     const enfocado = (hyprland as any).focusedMonitor ?? (hyprland as any).get_focused_monitor?.()

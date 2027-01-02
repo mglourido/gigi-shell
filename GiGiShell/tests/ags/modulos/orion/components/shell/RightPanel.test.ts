@@ -31,8 +31,12 @@ if (!sinAgs) {
         addFavorite: (f: any) => ponerFavoritos([...favorites(), f]),
         removeFavorite: (id: string) => ponerFavoritos(favorites().filter((f: any) => f.id !== id)),
       },
-      "ags/modulos/orion/data/configuracionApps": {
-        localizarConfiguracionApp: () => ficheros.has(rutaConfigApp) ? rutaConfigApp : null,
+      "ags/modulos/orion/data/abrirConfiguracionApp": {
+        abrirConfiguracionApp: (_exec: string, _id: string, nombre: string) => {
+          ejecutados.push(ficheros.has(rutaConfigApp)
+            ? ["xdg-open", rutaConfigApp]
+            : ["kitty", "--", "bash", "-c", 'printf "No config para %s\\n" "$1"; sleep 3', "bash", nombre])
+        },
       },
       "ags/modulos/orion/data/historial": { olvidarApp: apunta("olvidar") },
       "ags/servicios/aplicaciones/invalidacionCatalogo": { invalidarCatalogoApps: apunta("invalidar") },

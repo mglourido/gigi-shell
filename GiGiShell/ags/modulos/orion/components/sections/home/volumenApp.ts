@@ -13,7 +13,6 @@ import { Gtk, Gdk } from "ags/gtk4"
 import TextoCentradoPorTinta from "../../../../../componentes/TextoCentradoPorTinta"
 import conMarcaEnPista from "../../../../../componentes/conMarcaEnPista"
 import GLib from "gi://GLib"
-import AstalWp from "gi://AstalWp"
 import { orionVisible } from "../../../state"
 import {
   propsDeStream, nombreDeProps, clavePreset, audioPresets, setAudioPresets, guardarAudioPresets,
@@ -21,6 +20,7 @@ import {
 import { fijarVolumenEndpoint } from "../../../../../servicios/multimedia/escrituraVolumen"
 import { vaciarArbol } from "../../../../../utilidades/vaciarWidget"
 import { ajustarVolumen, VOLUMEN_MAX } from "../../../../../servicios/multimedia/volumenAmplificado"
+import { obtenerFuenteStreamsApp, type FuenteStreamsApp } from "../../../../../servicios/multimedia/fuenteStreamsApp"
 
 export interface VolumenApp {
   /** La fila (icono + deslizador), lista para meter en la tarjeta. */
@@ -35,8 +35,7 @@ export interface VolumenApp {
 
 /** `filtrar` recibe todos los streams de audio y devuelve los de la app de la tarjeta. */
 export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp {
-  let audioWp: AstalWp.Audio | null = null
-  try { audioWp = AstalWp.get_default()?.audio ?? null } catch (_) {}
+  const audioWp: FuenteStreamsApp | null = obtenerFuenteStreamsApp()
 
   const volumen = new Gtk.Scale({
     orientation: Gtk.Orientation.HORIZONTAL, cssClasses: ["fs-volumen"], widthRequest: 50,
@@ -149,7 +148,7 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
     // Cerrado no se enlaza nada: ni se recorren los streams ni se escucha el volumen de la app
     // (que cambia cada vez que alguien lo toca, en cualquier sitio). Se vuelve a enlazar al abrir.
     if (!orionVisible.get()) { streamsApp = []; return }
-    streamsApp = audioWp ? filtrar(audioWp.get_streams() ?? []) : []
+    streamsApp = audioWp ? filtrar(audioWp.obtenerStreams() ?? []) : []
     const hayVolumen = streamsApp.length > 0
     fila.set_opacity(hayVolumen ? 1 : 0)
     fila.can_target = hayVolumen
@@ -186,7 +185,7 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
   // se sueltan al cerrar, junto con la del volumen.
   let senalesStreams: number[] = []
   const soltarSenales = () => {
-    for (const id of senalesStreams) { try { audioWp?.disconnect(id) } catch (_) {} }
+    for (const id of senalesStreams) { try { audioWp?.desconectar(id) } catch (_) {} }
     senalesStreams = []
     soltarVolumen()
     streamsApp = []
@@ -198,8 +197,8 @@ export function crearVolumenApp(filtrar: (streams: any[]) => any[]): VolumenApp 
     if (orionVisible.get()) {
       if (senalesStreams.length === 0) {
         senalesStreams = [
-          audioWp.connect("stream-added", () => enlazarVolumen()),
-          audioWp.connect("stream-removed", () => enlazarVolumen()),
+          audioWp.conectar("stream-added", () => enlazarVolumen()),
+          audioWp.conectar("stream-removed", () => enlazarVolumen()),
         ]
       }
     } else {

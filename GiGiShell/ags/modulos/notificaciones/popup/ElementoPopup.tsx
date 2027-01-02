@@ -1,5 +1,4 @@
 import { Gtk } from "ags/gtk4"
-import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import {
@@ -9,6 +8,7 @@ import {
   type StoredNotification,
 } from "../store"
 import { invocarAccion } from "../acciones"
+import { enfocarAplicacionPorNombre } from "../../../servicios/ventanas/acciones"
 import IconoAppNotificacion from "../panel/item/IconoAplicacion"
 import { aMarcadoPango, aplanarParrafos, limpiarMarcado } from "../marcado"
 import { resolverAccionesPopup } from "./logica.ts"
@@ -30,23 +30,6 @@ interface PropiedadesElementoPopup {
   alCambiarCursor: (dentro: boolean) => void
   alDescartar: () => void
   registrarDescarte: (descartar: () => void, cancelar: () => void) => void
-}
-
-function enfocarVentanaAplicacion(nombreAplicacion: string): void {
-  // El nombre lo pone quien manda la notificación (cualquier proceso de la sesión) y acaba
-  // dentro de un `bash -c` y de una cadena Lua: solo pasan caracteres que no significan nada
-  // en ninguno de los dos. Sin esto, un `app_name` con `$(…)` se ejecutaba con un clic derecho.
-  const nombreNormalizado = nombreAplicacion.toLowerCase().replace(/[^a-z0-9._-]/g, "")
-  if (!nombreNormalizado) return
-  // Forma Lua de `focuswindow class:… || focuswindow title:…`. El fallback ya no
-  // puede colgar del código de salida: un hl.dsp.focus sin match imprime
-  // «warning: … window not found» en stdout pero sale con rc 0 (verificado en
-  // instancia anidada), así que se compara el stdout con el "ok" del match.
-  execAsync([
-    "bash", "-c",
-    `[ "$(hyprctl dispatch "hl.dsp.focus({window='class:(?i)${nombreNormalizado}'})" 2>/dev/null)" = "ok" ] || \
-     hyprctl dispatch "hl.dsp.focus({window='title:(?i)${nombreNormalizado}'})" >/dev/null 2>&1 || true`,
-  ]).catch(() => {})
 }
 
 export default function ElementoPopup({
@@ -240,7 +223,7 @@ export default function ElementoPopup({
     if (clicPrematuro()) return
     if (accionPrincipal) invocarYDescartar(accionPrincipal.id)
     else {
-      enfocarVentanaAplicacion(notificacion.appName)
+      void enfocarAplicacionPorNombre(notificacion.appName)
       descartar()
     }
   })

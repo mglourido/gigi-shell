@@ -7,7 +7,6 @@
 
 import { onCleanup } from "ags"
 import { Gtk } from "ags/gtk4"
-import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import {
   rightPanelApp, rightPanelVisible, hidePanel, hideRightPanel, orionVisible,
@@ -15,7 +14,7 @@ import {
   type AppContextItem,
 } from "../../state"
 import { addFavorite, removeFavorite, isFavorite, favorites } from "../../data/favorites"
-import { localizarConfiguracionApp } from "../../data/configuracionApps"
+import { abrirConfiguracionApp } from "../../data/abrirConfiguracionApp"
 import { olvidarApp } from "../../data/historial"
 import { invalidarCatalogoApps } from "../../../../servicios/aplicaciones/invalidacionCatalogo"
 import { desinstalarApp } from "../../data/uninstall"
@@ -35,7 +34,6 @@ import type {
   ElementoNavegacionBusqueda,
   NavegacionBusqueda,
 } from "../shared/NavegacionBusqueda"
-import { prioridadNormal } from "../../../../utilidades/prioridadNormal"
 
 interface PropiedadesPanelDerecho {
   navegacion: NavegacionBusqueda
@@ -321,11 +319,7 @@ export default function RightPanel({ navegacion }: PropiedadesPanelDerecho) {
     }
 
     agregarAccion("document-edit-symbolic", "Editar config", () => {
-      const p = localizarConfiguracionApp(app.execRaw, app.appId)
-      execAsync(prioridadNormal(p
-        ? ["xdg-open", p]
-        : ["kitty", "--", "bash", "-c", 'printf "No config para %s\\n" "$1"; sleep 3', "bash", app.execName])
-      ).catch(() => {})
+      abrirConfiguracionApp(app.execRaw, app.appId, app.execName)
       hidePanel()
     })
 

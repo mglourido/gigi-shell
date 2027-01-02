@@ -40,7 +40,7 @@ let menu: any
 if (!sinAgs) {
   ponerReloj()
   shell = await cargarTsx("ags/estado/shell.tsx")
-  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", {
+  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QsBluetoothMenu.tsx", {
     exportar: ["QsBluetoothMenu"],
     dobles: {
       "ags/modulos/ajustes-rapidos/componentes/QsMenuHeader": await cargarTsx("ags/modulos/ajustes-rapidos/componentes/QsMenuHeader.tsx"),

@@ -48,7 +48,7 @@ if (!sinAgs) {
     } },
   }
   const QsWifiMenu = (await cargarTsx("ags/modulos/ajustes-rapidos/QsWifiMenu.tsx", { dobles })).default
-  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", { exportar: ["QsBluetoothMenu"], dobles })
+  const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QsBluetoothMenu.tsx", { exportar: ["QsBluetoothMenu"], dobles })
   wifiMenu = QsWifiMenu({ onBack() {} })
   btMenu = modulo.QsBluetoothMenu({ onBack() {} })
 }

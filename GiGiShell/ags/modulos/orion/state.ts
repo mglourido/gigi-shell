@@ -9,10 +9,14 @@ import {
   orionAppsDefault,
   orionRecordarUltimaSeccion,
 } from "../ajustes/preferences"
-import AstalHyprland from "gi://AstalHyprland"
 import { clienteJuegoEnFoco } from "../../servicios/juegos/registro"
 import { escritorioTieneJuego } from "../../servicios/juegos/cierreRofi"
-import { cerrarLanzadorRofi, esCapaRofi, estaAbiertoElLanzadorRofi } from "../../servicios/sistema/rofi"
+import {
+  cerrarLanzadorRofi,
+  estaAbiertoElLanzadorRofi,
+  estaCapaRofiAbierta,
+  observarEventosCapaRofi,
+} from "../../servicios/sistema/rofi"
 import { alActualizarEjecutables } from "./data/ejecutables"
 import { separarConsulta } from "./data/ejecutables.modelo"
 import { alActualizarRutas } from "./data/rutas"
@@ -222,14 +226,10 @@ orionRecordarUltimaSeccion.subscribe(() => {
 // foco de juego es siempre `null` y esto no hace nada.
 let abiertoEnJuego = false
 
-// Orion y el lanzador de apps se relevan. Portapapeles y emojis pueden
-// abrirse sobre Orion para insertar texto en el buscador.
-let rofiAbierto = false
-
 orionVisible.subscribe(() => {
   if (!orionVisible.get()) return
   abiertoEnJuego = clienteJuegoEnFoco.get() !== null
-  if (rofiAbierto) cerrarLanzadorRofi()
+  if (estaCapaRofiAbierta()) cerrarLanzadorRofi()
 })
 
 clienteJuegoEnFoco.subscribe(() => {
@@ -237,24 +237,19 @@ clienteJuegoEnFoco.subscribe(() => {
   if (clienteJuegoEnFoco.get() !== null) hidePanel()
 })
 
-// Con rofi encima, Hyprland no emite `activewindow` al cambiar de escritorio: se mira
-// también si el nuevo tiene un juego (ver `servicios/juegos/cierreRofi.ts`).
-AstalHyprland.get_default().connect("event", (_origen, nombre: string, datos: string) => {
-  if (nombre === "closelayer" && esCapaRofi(datos)) {
-    rofiAbierto = false
-    return
-  }
-  if (nombre === "openlayer" && esCapaRofi(datos)) {
-    rofiAbierto = true
+// El adaptador de Rofi comparte la única señal cruda de capas con el cierre automático de juegos.
+observarEventosCapaRofi((evento) => {
+  if (evento.tipo === "abierta") {
     if (!orionVisible.get()) return
     void estaAbiertoElLanzadorRofi().then(abierto => {
-      if (abierto && rofiAbierto && orionVisible.get()) hidePanel()
+      if (abierto && estaCapaRofiAbierta() && orionVisible.get()) hidePanel()
     })
     return
   }
+  if (evento.tipo !== "escritorio") return
   if (!orionVisible.get()) return
-  if (nombre !== "workspacev2" || abiertoEnJuego) return
-  if (escritorioTieneJuego(datos)) hidePanel()
+  if (abiertoEnJuego) return
+  if (escritorioTieneJuego(evento.datos)) hidePanel()
 })
 
 export function setQuery(query: string) {
