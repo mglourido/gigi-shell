@@ -101,7 +101,13 @@ pub fn contiene(lista: &[Value], id: u32) -> bool {
 /// Siguiente id libre. Empieza en 1 (el 0 es «no reemplaza nada» en el spec).
 pub fn siguiente_id(lista: &[Value]) -> u32 {
     let max = lista.iter().filter_map(id_de).max().unwrap_or(0);
-    if max == u32::MAX { 1 } else { max + 1 }
+    let mut candidato = max.wrapping_add(1);
+    if candidato == 0 { candidato = 1 }
+    while contiene(lista, candidato) {
+        candidato = candidato.wrapping_add(1);
+        if candidato == 0 { candidato = 1 }
+    }
+    candidato
 }
 
 /// Inserta, o sustituye en su sitio si el id ya estaba, y aplica el tope quitando lo más viejo.
@@ -197,6 +203,15 @@ mod tests {
         assert!(contiene(&lista, 7));
         assert!(quitar(&mut lista, 7));
         assert!(!quitar(&mut lista, 7));
+    }
+
+    #[test]
+    fn al_desbordarse_busca_un_id_libre() {
+        let lista = vec![
+            serde_json::json!({"id": u32::MAX}),
+            serde_json::json!({"id": 1}),
+        ];
+        assert_eq!(siguiente_id(&lista), 2);
     }
 
     #[test]
