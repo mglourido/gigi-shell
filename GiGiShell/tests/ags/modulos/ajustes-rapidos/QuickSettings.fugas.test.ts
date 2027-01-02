@@ -1,9 +1,9 @@
 // Hay un Ajustes rápidos por monitor y se monta y desecha con él: nada de lo que se suscribe, conecta
 // o programa puede sobrevivirle. Se monta el panel entero, con todos sus submenús.
 import test from "node:test"
-import { createState } from "../../_gtk.ts"
+import { createState, universal, widget } from "../../_gtk.ts"
 import { cargarTsx, GLib, sinAgs } from "../../_tsx.ts"
-import { emisor, sinRestos } from "../_dobles.ts"
+import { deTipo, desmontar, emisor, sinRestos } from "../_dobles.ts"
 
 const estado = <T>(inicial: T) => createState(inicial)[0]
 const apagado = estado(false)
@@ -36,7 +36,10 @@ if (!sinAgs) {
   GLib.get_user_name = () => "ana"
   GLib.get_host_name = () => "equipo"
   shell = await cargarTsx("ags/estado/shell.tsx")
+  const Gdk = Object.assign(universal("Gdk"), { KEY_Escape: 65307 })
   const dobles: Record<string, any> = {
+    "ags/gtk4": { Gtk: universal("Gtk"), Gdk, Astal: universal("Astal") },
+    "ags/modulos/ajustes-rapidos/componentes/QsTile": { default: (props: any) => widget("QsTile", props) },
     "ags/estado/shell": shell,
     "gi://AstalNotifd": { default: { get_default: () => notifd } },
     "gi://AstalHyprland": { default: { get_default: () => hypr } },
@@ -80,4 +83,24 @@ test("el panel de un monitor que se va no deja suscripciones, señales ni tempor
     shell.setQuickSettingsVisible(true)
     shell.setQsView("bluetooth")
   }, [notifd, hypr, cliente, wired, wifi, red, aparato, bluetooth, salida, audio])
+})
+
+test("cada mosaico abre su sección y Escape vuelve al menú principal", { skip: sinAgs }, () => {
+  const monitor = { get_connector: () => "PANT-1", get_geometry: () => ({ x: 0, y: 0, width: 1920, height: 1080 }) }
+  shell.setQuickSettingsVisible(false)
+  shell.setQsView("main")
+  const panel = m.default(monitor)
+  const teclas = deTipo(panel, "Gtk.EventControllerKey")[0]
+  const mosaicos = deTipo(panel, "QsTile")
+  const secciones = ["wifi", "audio", "display", "bluetooth", "mic", "camara"]
+  assert.equal(mosaicos.length, secciones.length)
+
+  mosaicos.forEach((mosaico, i) => {
+    mosaico.props.onClicked()
+    assert.equal(shell.qsView.get(), secciones[i])
+    assert.equal(teclas.props.onKeyPressed(teclas, 65307), true)
+    assert.equal(shell.qsView.get(), "main")
+  })
+  desmontar()
+  shell.setQuickSettingsVisible(false)
 })

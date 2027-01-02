@@ -30,6 +30,7 @@ const conEntrada = {
 }
 
 let shell: any, wifiMenu: any, btMenu: any
+let volverWiFi = 0
 if (!sinAgs) {
   shell = await cargarTsx("ags/estado/shell.tsx")
   const Interruptor = await cargarTsx("ags/componentes/Interruptor.tsx")
@@ -49,7 +50,7 @@ if (!sinAgs) {
   }
   const QsWifiMenu = (await cargarTsx("ags/modulos/ajustes-rapidos/QsWifiMenu.tsx", { dobles })).default
   const modulo = await cargarTsx("ags/modulos/ajustes-rapidos/QuickSettings.tsx", { exportar: ["QsBluetoothMenu"], dobles })
-  wifiMenu = QsWifiMenu({ onBack() {} })
+  wifiMenu = QsWifiMenu({ onBack() { volverWiFi++ } })
   btMenu = modulo.QsBluetoothMenu({ onBack() {} })
 }
 
@@ -76,12 +77,15 @@ test("Wi-Fi: editor, volver a buscar, buscador, ficha y formulario de contraseñ
 
   const buscador = arbol(wifiMenu).find((n) => n.llamadas?.some(([f, a]: [string, unknown[]]) => f === "set_placeholder_text" && a[0] === "Buscar redes"))
   assert.ok(buscador, "buscador")
-  buscador.text = "lib"
+  buscador.text = "  LIB  "
   buscador.senales.get("changed")[0]()
   await asentar()
   assert.deepEqual(redes(), ["Libre"])
   buscador.text = ""
   buscador.senales.get("changed")[0]()
+
+  pulsar(conIcono(wifiMenu, "󰅁"))
+  assert.equal(volverWiFi, 1, "la flecha de cabecera devuelve al menú anterior")
 
   const cafe = () => porClase(wifiMenu, "qs-wifi-item").find((b) => arbol(b).some((n) => n.tipo === "QsRowLabel" && prop(n, "title") === "Cafe"))!
   const derecho = arbol(cafe()).find((n) => n.tipo.endsWith("GestureClick") && n.props.button !== undefined)

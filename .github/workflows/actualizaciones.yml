@@ -23,6 +23,12 @@ jobs:
       - name: Probar el monitor de paquetes
         working-directory: GiGiShell
         run: TRABAJOS_TEST=2 ./tests/ejecutar.sh updates-monitor
+      - name: Probar la búsqueda y el estado de Ajustes rápidos
+        working-directory: GiGiShell
+        run: |
+          TRABAJOS_TEST=2 ./tests/ejecutar.sh listaWifi
+          TRABAJOS_TEST=2 ./tests/ejecutar.sh tecladoBusqueda
+          TRABAJOS_TEST=2 ./tests/ejecutar.sh velocidadRedQs
       - name: Probar adaptadores de sistema, red, Bluetooth, cámara y audio
         working-directory: GiGiShell
         run: |
