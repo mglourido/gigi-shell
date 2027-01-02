@@ -7,14 +7,17 @@ import { cargarTsx, sinAgs } from "../../../../_tsx.ts"
 import { anotado, espia } from "../../../_dobles.ts"
 import { estado } from "../../../ajustes/_comunes.ts"
 
-const ajustesApp = estado({} as Record<string, { muted?: boolean }>)
+const archivoReglas = estado({ userRules: [] as any[] })
 
 let dbus: any, laterales: any, contenido: any
 if (!sinAgs) {
   const dobles: Record<string, any> = {
     "ags/modulos/notificaciones/store": {
-      appSettings: ajustesApp, markRead: espia("leida"), updateAppSettings: espia("app"),
+      markRead: espia("leida"),
       getAppIcon: () => "i", getRelativeTime: () => "ahora", timeTick: estado(0),
+    },
+    "ags/modulos/notificaciones/rules/rulesStore": {
+      rulesFile: archivoReglas, upsertUserRule: espia("guardar"), removeUserRule: espia("borrar"),
     },
     "ags/modulos/notificaciones/acciones": { invocarAccion: (n: any, id: string) => espia("accion")(n.id, id) },
     "ags/modulos/notificaciones/popup/logica": { obtenerAccionesVisibles: (n: any) => n.actions },
@@ -41,24 +44,28 @@ test("acciones de la app: como mucho tres; pulsar la invoca y la marca leída", 
 })
 
 test("acciones laterales: silenciar la app, editar, marcar leída y descartar", { skip: sinAgs }, () => {
-  const silenciada = estado(false)
+  archivoReglas.poner({ userRules: [] })
   const montar = (read: boolean) => laterales.default({
-    notificacion: { id: 3, appName: "Chat", read }, accionesAbiertas: estado(true), silenciada,
+    notificacion: { id: 3, appName: "Chat", read }, accionesAbiertas: estado(true),
     alDescartar: espia("descartar"),
   })
   const v = montar(false)
   anotado()
   const [silenciar, editar, leida, descartar] = porClase(v, "notif-action-btn")
   pulsar(silenciar)
-  ajustesApp.poner({ Chat: { muted: true } })
-  silenciada.poner(true)
+  const [[operacion, regla]] = anotado()
+  assert.equal(operacion, "guardar")
+  assert.equal((regla as any).id, "user.mute.Chat")
+  assert.deepEqual((regla as any).match.app, { op: "equals", value: "Chat" })
+  assert.deepEqual((regla as any).effects, { suppress: true })
+  archivoReglas.poner({ userRules: [regla] })
   assert.ok(tiene(silenciar, "active"))
   pulsar(silenciar)
   pulsar(editar)
   pulsar(leida)
   pulsar(descartar)
   assert.deepEqual(anotado().map((a) => a.slice(0, 3)), [
-    ["app", "Chat", { muted: true }], ["app", "Chat", { muted: false }], ["editar", 3], ["leida", 3], ["descartar", descartar],
+    ["borrar", "user.mute.Chat"], ["editar", 3], ["leida", 3], ["descartar", descartar],
   ])
   assert.equal(porClase(montar(true), "notif-action-btn").length, 3, "leída, sin «marcar leída»")
 })

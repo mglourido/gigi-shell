@@ -22,13 +22,8 @@ local util = require("gigishell.util")
 
 local RUTA_PREFS = util.CONFIG_USUARIO .. "/gigishell/preferences.json"
 
--- La parte que SÍ tiene que salir a un shell: es una llamada a AGS y su
--- repuesto. Durante una recarga, el config en disco puede actualizarse antes
--- que la instancia de AGS en marcha; conservar el toggle directo evita dejar el
--- atajo inservible en esa breve ventana. Va por hl.exec_cmd (asíncrono): un
--- `ags request` dentro del callback del bind lo bloquearía, y los callbacks
--- tienen 100 ms.
-local CMD = util.script_hypr("pedir-ags.sh") .. " toggle-orion >/dev/null || timeout 2 ags toggle orion"
+-- El bind delega el request a un proceso asíncrono con tiempo límite.
+local CMD = util.script_hypr("pedir-ags.sh") .. " toggle-orion >/dev/null"
 
 function GiGiShell.toggle_orion()
   local ok = pcall(function()

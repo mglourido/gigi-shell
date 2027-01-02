@@ -11,7 +11,7 @@ instalarDobles({
   // Lo que dejó guardado la sesión anterior.
   "notifications.json": {
     notifications: [{ id: 1, appName: "Editor", summary: "de ayer", body: "", timestamp: 1000, actions: [] }],
-    appSettings: { Ruidosa: { muted: true }, Sistema: { muted: true } },
+    appSettings: { Anterior: { muted: true } },
   },
   "notif-rules.json": {
     userRules: [
@@ -38,6 +38,7 @@ instalarDobles({
 
 const { ingest } = await import("../../../../../ags/modulos/notificaciones/procesamiento/ingesta.ts")
 const almacen = await import("../../../../../ags/modulos/notificaciones/store.ts")
+const { alternarReglaAplicacion } = await import("../../../../../ags/modulos/notificaciones/settings/controlesAplicacion.ts")
 
 const entrante = (id: number, appName: string, summary = `n${id}`, extra: Record<string, unknown> = {}) => ({
   id, appName, appIcon: "", summary, body: "", urgency: 1, actions: [], timestamp: 2000, diferida: false,
@@ -62,13 +63,20 @@ test("un reemplazo de verdad la sustituye en su sitio", () => {
   assert.deepEqual(titulos(), ["uno, al 50 %", "otro"])
 })
 
-test("silenciar una app desde su tarjeta funciona también con las que llegan sin nombre", () => {
+test("la regla de bloqueo se aplica al alternarla y también a los avisos sin nombre", () => {
   vaciar()
+  alternarReglaAplicacion("bloqueo", "Ruidosa")
+  alternarReglaAplicacion("bloqueo", "Sistema")
   assert.equal(ingest(entrante(20, "Ruidosa")), null)
   assert.equal(ingest(entrante(21, "")), null)
   assert.equal(ingest(entrante(22, "Basura")), null)
   assert.deepEqual([titulos(), g.__cerradas], [[], [20, 21, 22]])
   assert.equal(g.__sonidos.length, 0)
+
+  alternarReglaAplicacion("bloqueo", "Ruidosa")
+  alternarReglaAplicacion("bloqueo", "Sistema")
+  assert.ok(ingest(entrante(23, "Ruidosa")))
+  assert.ok(ingest(entrante(24, "Anterior")), "el valor antiguo de muted ya no bloquea avisos")
 })
 
 test("la que repite título sustituye a la anterior y suelta su copia", () => {

@@ -26,8 +26,5 @@ export interface StoredNotification {
 }
 
 export interface AppSettings {
-  muted: boolean
-  importance: "low" | "normal" | "urgent"
-  showOnLockscreen: boolean
   color?: string
 }

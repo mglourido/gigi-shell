@@ -1,17 +1,13 @@
 import type { Accessor } from "ags"
 import { Gtk } from "ags/gtk4"
-import {
-  appSettings,
-  markRead,
-  updateAppSettings,
-  type StoredNotification,
-} from "../../store"
+import { markRead, type StoredNotification } from "../../store"
+import { rulesFile } from "../../rules/rulesStore.ts"
+import { alternarReglaAplicacion, reglaAplicacionActiva } from "../../settings/controlesAplicacion.ts"
 import { abrirEdicionNotificacion } from "../../settings/edicionDirecta.ts"
 
 interface PropiedadesAccionesLaterales {
   notificacion: StoredNotification
   accionesAbiertas: Accessor<boolean>
-  silenciada: Accessor<boolean>
   alDescartar: () => void
 }
 
@@ -19,9 +15,11 @@ interface PropiedadesAccionesLaterales {
 export default function AccionesLateralesItemNotificacion({
   notificacion,
   accionesAbiertas,
-  silenciada,
   alDescartar,
 }: PropiedadesAccionesLaterales) {
+  const app = notificacion.appName || "Sistema"
+  const bloqueada = rulesFile(() => reglaAplicacionActiva("bloqueo", app))
+
   return (
     <Gtk.Revealer
       revealChild={accionesAbiertas((abiertas) => abiertas)}
@@ -31,17 +29,15 @@ export default function AccionesLateralesItemNotificacion({
     >
       <box cssClasses={["notif-hover-actions"]} spacing={2}>
         <button
-          cssClasses={silenciada((estaSilenciada) => estaSilenciada
+          cssClasses={bloqueada((estaBloqueada) => estaBloqueada
             ? ["notif-action-btn", "active"]
             : ["notif-action-btn"])}
-          tooltipText={silenciada((estaSilenciada) => estaSilenciada
+          tooltipText={bloqueada((estaBloqueada) => estaBloqueada
             ? "Activar app"
             : "Silenciar app")}
-          onClicked={() => updateAppSettings(notificacion.appName, {
-            muted: !appSettings.get()?.[notificacion.appName]?.muted,
-          })}
+          onClicked={() => alternarReglaAplicacion("bloqueo", app)}
         >
-          <label label={silenciada((estaSilenciada) => estaSilenciada ? "󰂛" : "󰂚")} />
+          <label label={bloqueada((estaBloqueada) => estaBloqueada ? "󰂛" : "󰂚")} />
         </button>
 
         {/* Editar: abre los ajustes de notificaciones ya dentro del editor de ESTA

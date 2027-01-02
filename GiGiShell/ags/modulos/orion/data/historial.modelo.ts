@@ -62,17 +62,15 @@ function texto(v: unknown): string {
 }
 
 /**
- * Sanea lo leído de disco: el fichero es del usuario y puede venir editado a
- * mano, truncado o de una versión anterior. Lo que no se entiende se descarta
- * entrada a entrada en vez de tirar el historial entero.
+ * Sanea las entradas del objeto que escribe Orion en disco.
+ * Si una entrada es inválida, se conservan las demás.
  */
 export function normalizarHistorial(bruto: unknown): EntradaHistorial[] {
-  const lista = Array.isArray(bruto)
-    ? bruto
-    : Array.isArray((bruto as any)?.entradas) ? (bruto as any).entradas : []
+  const entradas = (bruto as { entradas?: unknown } | null)?.entradas
+  if (!Array.isArray(entradas)) return []
   const salida: EntradaHistorial[] = []
   const vistas = new Set<string>()
-  for (const e of lista) {
+  for (const e of entradas) {
     if (!e || typeof e !== "object") continue
     const ts = typeof e.ts === "number" && Number.isFinite(e.ts) ? e.ts : 0
     let entrada: EntradaHistorial | null = null

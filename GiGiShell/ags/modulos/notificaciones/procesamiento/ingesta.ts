@@ -4,7 +4,7 @@
 // (`procesamiento/recepcion.ts`, en vivo) y `drenado.ts` (lo que guardó el respaldo con AGS caído).
 import { noMolestarActivo } from "../daemon/astal.ts"
 import type { NotifEntrante } from "./entrante.ts"
-import { notifications, setNotifications, removeNotification, scheduleStoreSave, appSettings, NOTIF_CAP, type StoredNotification } from "../store.ts"
+import { notifications, setNotifications, removeNotification, scheduleStoreSave, NOTIF_CAP, type StoredNotification } from "../store.ts"
 import { ruleIndex } from "../rules/rulesStore.ts"
 import { evaluate } from "../rules/engine.ts"
 import { applyTemplate } from "../rules/template.ts"
@@ -82,11 +82,6 @@ export function ingest(
   n: NotifEntrante,
   esPopupDuplicado?: (notificacion: StoredNotification) => boolean,
 ): StoredNotification | null {
-  // El silencio por aplicación se guarda en las preferencias.
-  // Lo que no llega al almacén (app silenciada, regla `suppress`) no tiene tarjeta desde la que
-  // usar su copia de Astal: se cierra ya, o se quedaría en dconf para siempre.
-  if (appSettings.get()[n.appName || "Sistema"]?.muted) { cerrarCopiaAstalAlTerminar(n.id); return null }
-
   // Origen e identidad se leen ANTES de evaluar: las reglas casan por ambos (`match.source`,
   // `match.event`). Del primero depende la builtin que da el skin dunst a lo que sale de
   // hypr/scripts; del segundo, la configuración individual de cada aviso del sistema.
@@ -102,6 +97,7 @@ export function ingest(
     event,
   }
   const { meta, suppress, rewrite, soundFile: sonidoRegla } = evaluate(input, ruleIndex.get(), n.timestamp)
+  // Una notificación bloqueada tampoco conserva su copia de Astal en dconf.
   if (suppress) { cerrarCopiaAstalAlTerminar(n.id); return null }
 
   // Text rewriting: placeholders resolve against the ORIGINAL notification fields + its hints.

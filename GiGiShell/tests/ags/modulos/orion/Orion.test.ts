@@ -1,8 +1,7 @@
-// La ventana de Orion: cada tecla, el clic fuera, la entrada y la salida animadas y los avisos
-// de GTK cuando algo la muestra o la oculta por su cuenta.
+// La ventana de Orion: cada tecla, el clic fuera y las animaciones de entrada y salida.
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createState, emitir, universal, widget } from "../../_gtk.ts"
+import { createState, universal, widget } from "../../_gtk.ts"
 import { cargarTsx, sinAgs } from "../../_tsx.ts"
 import { relojes, vencer } from "../../servicios/energia/_falsos.ts"
 import { controladores, hondo } from "./_orion.ts"
@@ -31,8 +30,7 @@ if (!sinAgs) {
       "ags/gtk4": { Gtk: universal("Gtk"), Gdk, Astal: universal("Astal") },
       "ags/modulos/orion/state": {
         orionVisible, activeSection, rightPanelVisible,
-        setOrionVisible: (v: boolean) => { hecho.push(["visible", v]); ponerVisible(v) },
-        hidePanel: apunta("cerrar"), preparePanelOpen: apunta("preparar"), finalizarCierrePanel: apunta("finalizar"),
+        hidePanel: apunta("cerrar"), finalizarCierrePanel: apunta("finalizar"),
       },
       "ags/modulos/orion/components/shell/CentroComandos": { default: () => widget("CentroComandos") },
       "ags/modulos/orion/components/shell/SearchBar": { focusSearchAndType: apunta("teclear") },
@@ -202,20 +200,6 @@ test("sin fotogramas arranca por el techo; cerrar a media preparación no anima;
   vencer()
   assert.deepEqual(hecho.at(-1), ["finalizar"])
   assert.equal(relojes.size, 0, "no queda ningún temporizador")
-})
-
-test("si GTK la muestra u oculta por su cuenta, se pasa por el estado", { skip: sinAgs }, () => {
-  relojes.clear(); limpiar()
-  ventana.visible = true
-  emitir(ventana, "notify::visible")
-  assert.deepEqual(hecho, [["preparar"], ["visible", true]])
-  limpiar()
-  ventana.visible = false
-  emitir(ventana, "notify::visible")
-  assert.equal(valor(ventana.visible), true, "se remapea para poder animar la salida")
-  assert.deepEqual(hecho, [["cerrar"]])
-  ponerVisible(false)
-  relojes.clear()
 })
 
 test("la ficha contextual cambia la reserva lateral y recalcula la región de clic", { skip: sinAgs }, () => {

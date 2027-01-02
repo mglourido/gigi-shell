@@ -53,9 +53,9 @@ test("se guardan como mucho 200, las últimas, con los ajustes por app", () => {
   s.updateAppSettings("Nueva", { color: "#222222" })
   const datos = programado() as any
   assert.deepEqual([datos.notifications.length, datos.notifications[0].id], [200, 30])
-  assert.deepEqual(datos.appSettings.Nueva, { muted: false, importance: "normal", showOnLockscreen: true, color: "#222222" })
-  s.updateAppSettings("Chat", { muted: false })
-  assert.equal((programado() as any).appSettings.Chat.color, "#111111")
+  assert.deepEqual(datos.appSettings, { Nueva: { color: "#222222" }, Chat: { color: "#111111" } })
+  s.updateAppSettings("Nueva", { color: undefined })
+  assert.deepEqual((programado() as any).appSettings, { Chat: { color: "#111111" } })
   let ok = false
   s.guardarAlmacenYa((r) => { ok = r })
   assert.deepEqual([guardados.at(-1)![0], ok], [RUTA, true])
