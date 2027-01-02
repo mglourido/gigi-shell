@@ -7,6 +7,7 @@ import MenuEnergia from "./modulos/menu-energia/MenuEnergia"
 import VistaEscritorios from "./modulos/vista-escritorios/VistaEscritorios"
 import CuentaAtras from "./modulos/cuenta-atras/CuentaAtras"
 import OSD, { showOSD } from "./modulos/osd/OSD"
+import { showMicOSD } from "./modulos/osd/MicOSD"
 import QuickSettings from "./modulos/ajustes-rapidos/QuickSettings"
 import NotificationPopup, { abrirVentanaReanudacion, gestionarPopupEntrante } from "./modulos/notificaciones/NotificationPopup"
 import { iniciarRecepcionNotificaciones } from "./modulos/notificaciones/procesamiento/recepcion"
@@ -47,7 +48,7 @@ import { initPresetsApps } from "./servicios/multimedia/presetsApps"
 import { initPresetsDispositivos } from "./servicios/multimedia/presetsDispositivos"
 import { initTecladoVirtual } from "./servicios/dispositivos/tecladoVirtual"
 import { initGuardian } from "./servicios/seguridad/guardian"
-import { showBrightnessOSD } from "./estado/shell"
+import { brilloDetectado, showBrightnessOSD } from "./estado/shell"
 import { iniciarCambioSalidaAudio } from "./servicios/multimedia/cambioSalida"
 import { iniciarEstadoSistema } from "./servicios/sistema/estadoSistema"
 import { initDisplayService } from "./servicios/pantalla/service"
@@ -139,11 +140,16 @@ app.start({
       for (const sincronizar of alDia) sincronizar()
     })
     // Resumen inicial simultáneo: cada tarjeta aplica su propia condición (el
-    // volumen se omite si arranca silenciado o a cero, y el brillo si ya está al
-    // máximo), pero las que procedan aparecen juntas.
+    // volumen y el micrófono se omiten si arrancan silenciados o a cero, y el brillo
+    // si ya está al máximo), pero las que procedan aparecen juntas. Por eso se espera al sondeo
+    // DDC del brillo, con tope: un bus mudo no puede retener los de audio.
     setTimeout(() => {
-      showOSD(true)
-      showBrightnessOSD(true)
+      const tope = new Promise<void>((resolver) => setTimeout(resolver, 2000))
+      void Promise.race([brilloDetectado, tope]).then(() => {
+        showBrightnessOSD(true)
+        showOSD(true)
+        showMicOSD(true)
+      }).catch((e) => console.error("[app] OSD de arranque:", e))
     }, 1200)
     // Las dos ventanas de ajustes tapan la pantalla entera y no viven en ningún
     // escritorio: se cierran al cambiar de workspace. Va a t=0 (una conexión de

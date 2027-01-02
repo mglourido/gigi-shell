@@ -3,7 +3,7 @@ import { createComputed, createState, onCleanup } from "ags"
 import { micOsdVisible, setMicOsdVisible } from "../../estado/shell"
 import { micOsdEnabled } from "../ajustes/preferences"
 import { fraccionMostradaMic, porcentajeMic } from "../../servicios/multimedia/volumenMicrofono"
-import { observarEstadoAudioPredeterminado, type EstadoAudioPredeterminado } from "../../servicios/multimedia/estadoAudioPredeterminado"
+import { leerEstadoAudioPredeterminado, observarEstadoAudioPredeterminado, type EstadoAudioPredeterminado } from "../../servicios/multimedia/estadoAudioPredeterminado"
 import { puntosDulces } from "../../servicios/multimedia/puntosDulces"
 import conMarcaEnPista from "../../componentes/conMarcaEnPista"
 
@@ -17,12 +17,20 @@ function hideMicOSD() {
     micOsdTimeout = null
 }
 
-export function showMicOSD() {
+/** `startup`: resumen del arranque, que solo sale si el micrófono está abierto. */
+export function showMicOSD(startup = false) {
     // Algunos dispositivos publican un cambio de mute al inicializar PipeWire.
     // No tiene valor mostrarlo durante el arranque de la sesión.
-    if (!micOsdReady || !micOsdEnabled.get()) {
+    if ((!startup && !micOsdReady) || !micOsdEnabled.get()) {
         hideMicOSD()
         return
+    }
+    if (startup) {
+        const microfono = leerEstadoAudioPredeterminado("mic")
+        if (!microfono || microfono.silenciado || microfono.volumen <= 0) {
+            hideMicOSD()
+            return
+        }
     }
     setMicOsdVisible(true)
     if (micOsdTimeout) {

@@ -255,6 +255,7 @@ export {
   brightnessSupported,
   brightnessOsdVisible,
   showBrightnessOSD,
+  brilloDetectado,
   applyBrightness,
   stepBrightness,
 } from "../servicios/pantalla/brightness"

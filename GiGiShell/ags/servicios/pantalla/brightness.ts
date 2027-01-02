@@ -263,13 +263,6 @@ export function showBrightnessOSD(startup = false) {
     hideBrightnessOSD()
     return
   }
-  // El resumen del arranque existe para delatar un panel de portátil que quedó atenuado.
-  // Por DDC no aplica: el valor lo acabamos de leer del monitor y además la detección es
-  // asíncrona, así que saldría un OSD tardío y sin motivo.
-  if (startup && _backend === "ddc") {
-    hideBrightnessOSD()
-    return
-  }
   if (startup && _backend === "backlight") {
     // Cambio hecho fuera del shell: sysfs manda y udev puede tardar en avisar.
     const current = readBacklight()
@@ -297,10 +290,14 @@ brightnessOsdEnabled.subscribe(() => {
 
 // ── Arranque ────────────────────────────────────────────────────────────────
 
+/** Se cumple al acabar la detección, haya backend o no (nunca se rechaza). El resumen del
+ *  arranque (`app.ts`) la espera para enseñar el brillo a la vez que el audio, también por DDC. */
+export let brilloDetectado: Promise<void> = Promise.resolve()
+
 if (BACKLIGHT_PATH) {
   _backend = "backlight"
   setBrightnessSupported(true)
   watchBacklight()
 } else {
-  void detectDdc() // asíncrono: no bloquea el arranque del shell
+  brilloDetectado = detectDdc() // asíncrono: no bloquea el arranque del shell
 }

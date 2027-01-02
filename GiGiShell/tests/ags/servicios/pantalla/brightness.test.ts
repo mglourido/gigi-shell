@@ -4,7 +4,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createState, ejecutados, execAsync, ficheros, Gio, GLib, simular, sistema, turno } from "../energia/_falsos.ts"
 
-const [brightnessOsdEnabled] = createState(false)
+const [brightnessOsdEnabled, ponerOsdActivo] = createState(false)
 let udev: (action: string, device: any) => void = () => {}
 const sysfs = { brillo: 0, max: 400 }
 const dispositivo = {
@@ -126,4 +126,22 @@ test("sobremesa: un arrastre se agrupa y al soltar se escribe el último valor",
   assert.equal(ejecutados.length, 1, "una sola escritura en vuelo")
   for (let i = 0; i < 4; i++) await turno()
   assert.deepEqual(ejecutados.map((a) => a.at(-1)), ["46", "200"])
+})
+
+test("arranque: el OSD sale con los dos backends si el brillo no está al máximo", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] })
+  ponerOsdActivo(true)
+  t.after(() => ponerOsdActivo(false))
+  for (const [cargarEquipo, visible] of [
+    [() => portatil(0.5), true], [() => portatil(1), false],
+    [() => sobremesa(DETECT(BUENO)), true], [() => sobremesa(DETECT(BUENO), "VCP 10 C 100 100\n"), false],
+    [() => sobremesa(DETECT("")), false],
+  ] as const) {
+    const b = await cargarEquipo()
+    await b.brilloDetectado
+    b.showBrightnessOSD(true)
+    assert.equal(b.brightnessOsdVisible.get(), visible)
+    t.mock.timers.tick(2000)
+    assert.equal(b.brightnessOsdVisible.get(), false)
+  }
 })

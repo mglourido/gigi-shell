@@ -11,6 +11,7 @@ import { clipWindowInputToContent } from "../../utilidades/inputRegion"
 import { leerEstadoAudioPredeterminado, observarEstadoAudioPredeterminado, type EstadoAudioPredeterminado } from "../../servicios/multimedia/estadoAudioPredeterminado"
 import { puntosDulces } from "../../servicios/multimedia/puntosDulces"
 import conMarcaEnPista from "../../componentes/conMarcaEnPista"
+import { DIM_FLOOR } from "../../servicios/pantalla/atenuacion"
 import { obtenerControlVisibilidadBarra } from "../../estado/visibilidadBarra"
 
 // Debe coincidir con `$radius-ajustes` (estilos/_colores.scss): recorta la región de entrada a la silueta de la tarjeta.
@@ -117,6 +118,31 @@ export default function OSD(gdkmonitor: Gdk.Monitor) {
                     las separa y mantiene centrado el grupo completo. */}
                 <box orientation={Gtk.Orientation.HORIZONTAL} homogeneous spacing={12}>
                     <box
+                        visible={brightnessOsdVisible}
+                        cssClasses={["osd-container", "osd-brightness"]}
+                        orientation={Gtk.Orientation.HORIZONTAL}
+                        halign={Gtk.Align.CENTER}
+                        valign={Gtk.Align.START}
+                        overflow={Gtk.Overflow.HIDDEN}
+                        spacing={15}
+                        $={(self: Gtk.Box) => { tarjetaBrillo = self }}
+                    >
+                        <label cssClasses={["osd-icon"]} label={brightnessIcon} />
+                        <box cssClasses={["osd-progress-container"]} valign={Gtk.Align.CENTER} hexpand>
+                            {/* La raya marca dónde empieza la atenuación por software. */}
+                            {conMarcaEnPista(
+                                <Gtk.ProgressBar
+                                    cssClasses={["osd-progress"]}
+                                    fraction={brightness}
+                                    valign={Gtk.Align.CENTER}
+                                    hexpand
+                                /> as Gtk.ProgressBar,
+                                DIM_FLOOR, { tirador: 0 },
+                            )}
+                        </box>
+                        <label cssClasses={["osd-percentage"]} label={brightnessPercent} />
+                    </box>
+                    <box
                         visible={osdVisible}
                         cssClasses={volumeAppearance((kind) => ["osd-container", `osd-${kind}`])}
                         orientation={Gtk.Orientation.HORIZONTAL}
@@ -140,27 +166,6 @@ export default function OSD(gdkmonitor: Gdk.Monitor) {
                         </box>
                         <label cssClasses={["osd-percentage"]} label={volumePercent} />
                     </box>
-                    <box
-                        visible={brightnessOsdVisible}
-                        cssClasses={["osd-container", "osd-brightness"]}
-                        orientation={Gtk.Orientation.HORIZONTAL}
-                        halign={Gtk.Align.CENTER}
-                        valign={Gtk.Align.START}
-                        overflow={Gtk.Overflow.HIDDEN}
-                        spacing={15}
-                        $={(self: Gtk.Box) => { tarjetaBrillo = self }}
-                    >
-                        <label cssClasses={["osd-icon"]} label={brightnessIcon} />
-                        <box cssClasses={["osd-progress-container"]} valign={Gtk.Align.CENTER} hexpand>
-                            <Gtk.ProgressBar
-                                cssClasses={["osd-progress"]}
-                                fraction={brightness}
-                                valign={Gtk.Align.CENTER}
-                                hexpand
-                            />
-                        </box>
-                        <label cssClasses={["osd-percentage"]} label={brightnessPercent} />
-                    </box>
                     <TarjetaMicrofonoOSD
                         onSetup={(self) => { tarjetaMicrofono = self }}
                     />
@@ -171,7 +176,7 @@ export default function OSD(gdkmonitor: Gdk.Monitor) {
 
     recalcularRegionEntrada = clipWindowInputToContent(
         win,
-        [tarjetaVolumen, tarjetaBrillo, tarjetaMicrofono],
+        [tarjetaBrillo, tarjetaVolumen, tarjetaMicrofono],
         {
             radioEsquinas: RADIO_ESQUINAS_OSD,
             vaciarAlMapear: true,

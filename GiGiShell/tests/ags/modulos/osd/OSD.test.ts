@@ -61,6 +61,23 @@ const tarjeta = () => {
   return { w, ver: () => [textos(w, false), w.props.cssClasses().at(-1)] }
 }
 
+test("al arrancar, el del micrófono sale solo si está abierto", { skip: sinAgs }, () => {
+  mic.showMicOSD(true)
+  assert.equal(micOsdVisible(), true)
+  mock.timers.tick(2000)
+  assert.equal(micOsdVisible(), false)
+  for (const cerrado of [{ mute: true, volume: 0.25 }, { mute: false, volume: 0 }]) {
+    Object.assign(micro, cerrado)
+    mic.showMicOSD(true)
+    assert.equal(micOsdVisible(), false)
+  }
+  Object.assign(micro, { mute: false, volume: 0.25 })
+  audio.defaultMicrophone = null
+  mic.showMicOSD(true)
+  assert.equal(micOsdVisible(), false)
+  audio.defaultMicrophone = micro
+})
+
 test("el del micrófono se calla en los primeros segundos de la sesión y luego dura dos", { skip: sinAgs }, () => {
   mic.showMicOSD()
   assert.equal(micOsdVisible(), false)
@@ -114,6 +131,8 @@ test("la tarjeta del micrófono sigue sus señales y cambia de dispositivo sin d
 
 test("la ventana enseña el volumen y el brillo vigentes y sigue al altavoz por defecto", { skip: sinAgs }, () => {
   const ventana = osd.default({})
+  assert.deepEqual(porClase(ventana, "osd-container").map((w) => textos(w, false).at(-1)), ["80", "50", "—"],
+    "orden: brillo, volumen, micrófono (sin dispositivo, por el test anterior)")
   const de = (clase: (c: string[]) => boolean) => porClase(ventana, "osd-container")
     .find((w) => clase([w.props.cssClasses].flat().map((c: any) => typeof c === "function" ? c() : c).flat()))
   const volumen = de((c) => c.includes("osd-volume") || c.includes("osd-muted") && !c.includes("osd-microphone"))

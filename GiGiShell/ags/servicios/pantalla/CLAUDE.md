@@ -218,6 +218,10 @@ Parte de la guía de `ags/` (mapa de áreas en [`ags/CLAUDE.md`](../../CLAUDE.md
   el watcher de udev cuando ocurre de verdad. El slider de Quick Settings no pasaba por aquí (llama a
   `applyBrightness` a secas), que es por qué el panel funcionaba bien y solo fallaba el atajo.
 
+  **El resumen del arranque (brillo, volumen y micrófono abierto) sale a la vez, también por DDC** (decisión del usuario).
+  `app.ts` espera a `brilloDetectado` antes de enseñarlos: a los 1,2 s el sondeo DDC puede no haber
+  acabado y el del brillo no saldría. La espera tiene un tope de 2 s; pasado ese tiempo salen solo los de audio.
+
 - **Lo que no es como parece** (cada uno fue un bug sin error visible, con test en `tests/ags/servicios/pantalla/`):
   `brightnessctl -n2` deja el panel en 2 crudo, no en 0, así que con atenuación activa toda lectura menor o
   igual es propia y no un cambio externo; `hyprctl monitors -j` no da `cm` sino `colorManagementPreset`; el
