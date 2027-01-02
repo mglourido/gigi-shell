@@ -1,5 +1,7 @@
 # Características de GiGiShell
 
+Para empezar a usar los paneles y funciones del shell, consulta la [guía de uso de AGS](ags/README.md).
+
 ```
 GiGiShell
 ├── Barra
