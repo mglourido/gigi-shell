@@ -33,10 +33,14 @@ export function actualizarMemoriaPosiciones(
 ): void {
   const vivas = new Set<string>()
   for (const cliente of clientes) {
-    if (!cliente.address) continue
-    vivas.add(cliente.address)
-    if ((cliente.fullscreen ?? 0) === 0 && esFinito(cliente.x) && esFinito(cliente.y))
-      memoria.set(cliente.address, { x: cliente.x, y: cliente.y })
+    try {
+      if (!cliente.address) continue
+      vivas.add(cliente.address)
+      if ((cliente.fullscreen ?? 0) === 0 && esFinito(cliente.x) && esFinito(cliente.y))
+        memoria.set(cliente.address, { x: cliente.x, y: cliente.y })
+    } catch (error) {
+      console.error("[escritorios] no se pudo recordar la posición de un cliente", error)
+    }
   }
   for (const direccion of memoria.keys()) if (!vivas.has(direccion)) memoria.delete(direccion)
 }

@@ -134,40 +134,49 @@ export default function Escritorios(
     const clientesPorEscritorio = new Map<number, ClienteEscritorio[]>()
 
     for (const cliente of hyprland.get_clients() as ClienteEscritorio[]) {
-      const idEscritorio = cliente.workspace?.id ?? cliente.get_workspace?.()?.id
-      if (typeof idEscritorio !== "number" || !idsLocales.has(idEscritorio)) continue
-      // Los menús y tooltips de una app X11 llegan como clientes con la clase de
-      // su padre (un desplegable de Steam = otro `class: "steam"`), así que sin
-      // esto la barra pintaba un icono duplicado mientras el menú estaba abierto.
-      // El filtro va aquí y no en `iconos.ts` porque también decide si un
-      // escritorio "tiene clientes", o sea si se muestra.
-      if (esVentanaEmergenteX11(cliente)) continue
-      const clientes = clientesPorEscritorio.get(idEscritorio) ?? []
-      clientes.push(cliente)
-      clientesPorEscritorio.set(idEscritorio, clientes)
+      try {
+        const idEscritorio = cliente.workspace?.id ?? cliente.get_workspace?.()?.id
+        if (typeof idEscritorio !== "number" || !idsLocales.has(idEscritorio)) continue
+        // Los menús y tooltips de una app X11 llegan como clientes con la clase de
+        // su padre (un desplegable de Steam = otro `class: "steam"`), así que sin
+        // esto la barra pintaba un icono duplicado mientras el menú estaba abierto.
+        // El filtro va aquí y no en `iconos.ts` porque también decide si un
+        // escritorio "tiene clientes", o sea si se muestra.
+        if (esVentanaEmergenteX11(cliente)) continue
+        const clientes = clientesPorEscritorio.get(idEscritorio) ?? []
+        clientes.push(cliente)
+        clientesPorEscritorio.set(idEscritorio, clientes)
+      } catch (error) {
+        console.error("[escritorios] no se pudo leer un cliente", error)
+      }
     }
     // Astal fija x/y/fullscreen del cliente en el mismo tick y el evento
     // `fullscreen` que nos despierta llega después (medido), así que aquí nunca se
     // ve una ventana con coordenadas de maximizada y `fullscreen = 0`.
     actualizarMemoriaPosiciones(memoriaPosiciones, [...clientesPorEscritorio.values()].flat())
 
-    const candidatos = escritoriosLocales.map((escritorio) => {
-      const clientes = clientesPorEscritorio.get(escritorio.id) ?? []
-      // El nombre solo se usa para los ESPECIALES, que se abren por nombre y no
-      // por id (ver `enfocarEscritorio`). Para los normales es el id en texto.
-      const nombre = escritorio.name ?? String(escritorio.id)
-      return {
-        id: escritorio.id,
-        nombre,
-        // Astal 0.1 todavía traduce Workspace.focus() al dispatcher legacy
-        // `workspace N`, inválido cuando Hyprland carga configuración Lua.
-        enfocar: () => {
-          void enfocarEscritorio(escritorio.id, nombre).catch((error) => {
-            console.error(`No se pudo enfocar el escritorio ${escritorio.id}`, error)
-          })
-        },
-        tieneClientes: clientes.length > 0,
-        clientes: obtenerIconosClientesEscritorio(ordenarClientesEscritorio(clientes, memoriaPosiciones)),
+    const candidatos = escritoriosLocales.flatMap((escritorio) => {
+      try {
+        const clientes = clientesPorEscritorio.get(escritorio.id) ?? []
+        // El nombre solo se usa para los ESPECIALES, que se abren por nombre y no
+        // por id (ver `enfocarEscritorio`). Para los normales es el id en texto.
+        const nombre = escritorio.name ?? String(escritorio.id)
+        return [{
+          id: escritorio.id,
+          nombre,
+          // Astal 0.1 todavía traduce Workspace.focus() al dispatcher legacy
+          // `workspace N`, inválido cuando Hyprland carga configuración Lua.
+          enfocar: () => {
+            void enfocarEscritorio(escritorio.id, nombre).catch((error) => {
+              console.error(`No se pudo enfocar el escritorio ${escritorio.id}`, error)
+            })
+          },
+          tieneClientes: clientes.length > 0,
+          clientes: obtenerIconosClientesEscritorio(ordenarClientesEscritorio(clientes, memoriaPosiciones)),
+        }]
+      } catch (error) {
+        console.error("[escritorios] no se pudo preparar un escritorio", error)
+        return []
       }
     })
     const siguientes = seleccionarEscritoriosRecientes(
@@ -274,7 +283,9 @@ export default function Escritorios(
           icono) en vez del que cambió. `enfocar` se captura en la primera
           construcción y no se refresca: solo depende del id, que es la clave. */}
       <For each={escritoriosRenderizados} id={(escritorio) => escritorio.id} cleanup={vaciarArbol}>
-        {(escritorio) => (
+        {(escritorio) => {
+          try {
+            return (
           <BotonEscritorio
             escritorio={escritorio}
             clientes={clientesDeEscritorio(escritorio.id)}
@@ -289,7 +300,12 @@ export default function Escritorios(
             alRenumerar={renumerar}
             obtenerEscritorios={() => escritorios.get()}
           />
-        )}
+            )
+          } catch (error) {
+            console.error(`[escritorios] no se pudo construir el escritorio ${escritorio.id}`, error)
+            return <box />
+          }
+        }}
       </For>
     </box>,
   )
